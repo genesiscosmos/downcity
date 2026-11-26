@@ -103,7 +103,7 @@ test("Group decision selects responders and receives the whole completed round",
       calls.push(input);
       return { answers: input.questions.map((question) => ({
         question_id: question.id,
-        value: calls.length === 1,
+        value: calls.length === 1 && question.id !== JSON.stringify(["single_sufficient"]),
         probability: 0.9,
       })) };
     },
@@ -121,6 +121,7 @@ test("Group decision selects responders and receives the whole completed round",
   assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), ["architect", "reviewer"]);
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].questions.map((question) => JSON.parse(question.id)), [
+    ["single_sufficient"],
     ["architect", "relevance"], ["architect", "response_need"],
     ["reviewer", "relevance"], ["reviewer", "response_need"],
   ]);

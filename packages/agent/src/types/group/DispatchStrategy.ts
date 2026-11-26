@@ -2,13 +2,17 @@
  * Group 成员选择协议与决策模型策略。
  *
  * 每次只选择本轮需要并行回复的成员。整轮执行结束后再次判断，空集合表示回到空闲。
- * 用户轮优先选择双因子 true 概率均严格大于 50% 的成员；空闲输入无人达标时兜底一位。
+ * 用户轮双因子均大于 50% 才进入候选；模型判断单人足够的概率大于 50% 时只选最合适的一位。
+ * 单人足够的概率未过阈值时保留候选集合；空闲输入无人达标时兜底一位。
  * 自动接力保留保守的布尔判定。所有选择均为确定性规则，不做随机抽样。
  * 决策模型不生成任务指令、阶段计划或聊天文本；成员根据共享对话自行执行。
  */
 
 import type { GroupMessage } from "@/types/group/Group.js";
-import { find_idle_fallback_member } from "@/group/IdleFallbackSelection.js";
+import { select_user_dispatch_members } from "@/group/UserDispatchSelection.js";
+
+/** 用户轮的全局问题 ID；单元素编码不与成员双因子问题的二元素编码冲突。 */
+const single_sufficient_question_id = JSON.stringify(["single_sufficient"]);
 
 /** 本次成员选择的触发来源。 */
 export type DispatchTrigger = "user" | "auto";
@@ -41,6 +45,8 @@ export interface DispatchDecision {
   readonly member_ids: readonly string[];
   /** 默认策略逐成员的因子判断和选择记录；自定义策略可省略。 */
   readonly member_decisions?: readonly DispatchMemberDecision[];
+  /** 默认用户轮对“一位成员是否足以满足当前批次”的全局判断；true 概率严格大于 0.5 时只选最合适的达标候选。自动轮省略，自定义策略可省略。 */
+  readonly single_sufficient?: DispatchFactorDecision;
 }
 
 /** 布尔判断的审计事实；自动接力允许模型省略置信度。 */
@@ -71,7 +77,7 @@ export type DispatchMemberDecision = {
   readonly relevance: DispatchFactorDecision;
   /** 用户此刻是否期待该成员回应，或该成员是否仍有必要回应。 */
   readonly response_need: DispatchFactorDecision;
-  /** 两项 true 概率均严格大于 0.5，或该成员被空闲兜底选中时为 true。 */
+  /** 双因子达标后按单人充分性判断筛选，或被空闲兜底选中时为 true；原始因子不因排序落选而改变。 */
   readonly selected: boolean;
   /** 仅在用户空闲输入且全员未达阈值时，为确定性兜底选中的成员标记 true。 */
   readonly idle_fallback?: true;
@@ -116,9 +122,9 @@ export interface DispatchStrategy {
 export interface GroupDecisionInput {
   /** JSON 序列化的群聊上下文；不包含成员工具或执行权限。 */
   readonly state: { /** 状态载荷类型。 */ type: "text"; /** 完整判定上下文。 */ text: string };
-  /** 用户轮每个成员两个因子问题；自动轮每个成员一个接力问题。 */
+  /** 用户轮包含一个全局单人充分性问题与每个成员两个因子问题；自动轮每个成员一个接力问题。 */
   readonly questions: Array<{
-    /** 问题稳定标识；用户轮由成员 ID 与因子编码，自动轮为成员 ID。 */ id: string;
+    /** 问题稳定标识；用户轮全局问题为单元素编码，成员因子为双元素编码，自动轮为成员 ID。 */ id: string;
     /** 成员选择只需要布尔判断。 */ type: "boolean";
     /** 当前因子或自动接力的布尔判定要求。 */ instructions: string;
   }>;
@@ -130,7 +136,7 @@ export interface GroupDecisionResult {
   readonly answers: readonly {
     /** 必须与输入 questions 中某个问题的 id 完全一致。 */ readonly question_id: string;
     /** boolean 问题的值；策略拒绝非布尔值。 */ readonly value: unknown;
-    /** 所选 value 的置信度，范围为 0–1；用户轮两个因子均必须提供，false 时用 1 - probability 还原 true 概率。 */
+    /** 所选 value 的置信度，范围为 0–1；用户轮全局问题和成员因子都必须提供，false 时用 1 - probability 还原 true 概率。 */
     readonly probability?: number;
   }[];
 }
@@ -159,6 +165,13 @@ export class DecisionDispatchStrategy implements DispatchStrategy {
     if (!this.model) throw new Error("Group requires a configured decision model for dispatch");
     input.abort_signal.throwIfAborted();
     const questions = input.members.flatMap((member) => create_member_questions(member, input.trigger));
+    if (input.trigger === "user") {
+      questions.unshift({
+        id: single_sufficient_question_id,
+        type: "boolean",
+        instructions: "当前这批消息是否由一位最合适的群成员回应就能充分满足用户需求？结合最新用户请求、历史参与者和待处理消息判断，不预设普通问题必须单人或群聊必须多人。一位成员即可完整回答或完成当前回应时为 true；需要不同成员分别贡献、共同参与、相互交互或承担不同职责时为 false。大家、你们等称呼本身不意味着需要多人；你们分别给建议、两位各自承担工作、你俩剪刀石头布等需要多个参与者时为 false。继续、再来一次继承最近相关活动：如果该活动需要多人，仍为 false。这只判断回复人数是否可收缩，不判断具体成员相关性或授权新工作。",
+      });
+    }
     const result = await this.model.decision({
       state: {
         type: "text",
@@ -209,13 +222,15 @@ export class DecisionDispatchStrategy implements DispatchStrategy {
       const continuation = read_boolean_decision(answers.get(member.agent_id)!);
       return { agent_id: member.agent_id, trigger: "auto", continuation, selected: continuation.value };
     });
-    const fallback_member_id = find_idle_fallback_member(member_decisions, input.trigger === "user" && input.require_response === true);
-    const final_decisions = member_decisions.map((decision) => decision.trigger === "user" && decision.agent_id === fallback_member_id
-      ? { ...decision, selected: true, idle_fallback: true as const }
-      : decision);
+    const single_sufficient = input.trigger === "user"
+      ? read_factor_decision(answers.get(single_sufficient_question_id)!) : undefined;
+    const final_decisions = input.trigger === "user"
+      ? select_user_dispatch_members(member_decisions, input.require_response === true, single_sufficient!.true_probability > 0.5)
+      : member_decisions;
     return {
       member_ids: final_decisions.filter((decision) => decision.selected).map((decision) => decision.agent_id),
       member_decisions: final_decisions,
+      ...(single_sufficient ? { single_sufficient } : {}),
     };
   }
 }

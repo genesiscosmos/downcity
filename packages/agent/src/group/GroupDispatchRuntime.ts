@@ -6,7 +6,7 @@
  */
 
 import { nanoid } from "nanoid";
-import { find_idle_fallback_member } from "@/group/IdleFallbackSelection.js";
+import { select_user_dispatch_members } from "@/group/UserDispatchSelection.js";
 import type {
   GroupDispatchInput,
   GroupDispatchResult,
@@ -222,6 +222,11 @@ function normalize_dispatch_decision(
   require_response: boolean,
 ): DispatchDecision {
   if (!Array.isArray(decision?.member_ids)) throw new Error("Group dispatch requires member_ids");
+  if (decision.single_sufficient !== undefined && (trigger !== "user"
+    || !is_valid_boolean_decision(decision.single_sufficient, true)
+    || !Array.isArray(decision.member_decisions))) {
+    throw new Error("Group dispatch has invalid single sufficiency decision");
+  }
   const valid_member_ids = new Set(members.map((member) => member.agent_id));
   const selected_ids = new Set<string>();
   for (const member_id of decision.member_ids) {
@@ -244,24 +249,25 @@ function normalize_dispatch_decision(
       audited_ids.add(member_decision.agent_id);
     }
     if (audited_ids.size !== valid_member_ids.size) throw new Error("Group dispatch omitted a member decision");
-    // 始终按配置顺序重建兜底，审计数组重排不能改变同分成员的选择。
+    // 按配置顺序重建单人筛选与兜底，审计数组重排不能改变同分成员的选择。
     const decisions_by_id = new Map(decision.member_decisions.map((item) => [item.agent_id, item]));
     const ordered_decisions = members.map((member) => decisions_by_id.get(member.agent_id)!);
-    const fallback_member_id = find_idle_fallback_member(ordered_decisions, trigger === "user" && require_response);
-    for (const item of ordered_decisions) {
-      if (item.trigger !== "user") continue;
-      const is_fallback = item.agent_id === fallback_member_id;
-      const passes_threshold = item.relevance.true_probability > 0.5 && item.response_need.true_probability > 0.5;
+    const expected_decisions = select_user_dispatch_members(ordered_decisions, trigger === "user" && require_response,
+      decision.single_sufficient !== undefined && decision.single_sufficient.true_probability > 0.5);
+    for (let index = 0; index < ordered_decisions.length; index += 1) {
+      const item = ordered_decisions[index]!;
+      const expected = expected_decisions[index]!;
+      if (item.trigger !== "user" || expected.trigger !== "user") continue;
       if ((item.idle_fallback !== undefined && item.idle_fallback !== true)
-        || (item.idle_fallback === true) !== is_fallback
-        || item.selected !== (passes_threshold || is_fallback)) {
-        throw new Error(`Group dispatch has inconsistent idle fallback: ${item.agent_id}`);
+        || item.idle_fallback !== expected.idle_fallback || item.selected !== expected.selected) {
+        throw new Error(`Group dispatch has inconsistent member selection: ${item.agent_id}`);
       }
     }
   }
   return {
     member_ids: [...selected_ids],
     ...(decision.member_decisions ? { member_decisions: decision.member_decisions } : {}),
+    ...(decision.single_sufficient ? { single_sufficient: decision.single_sufficient } : {}),
   };
 }
 
