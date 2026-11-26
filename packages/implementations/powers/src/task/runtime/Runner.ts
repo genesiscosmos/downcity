@@ -27,6 +27,8 @@ import {
   formatTaskRunTimestamp,
   getTaskRunDir,
 } from "./Paths.js";
+import { resolve_task_model } from "./TaskModelBinding.js";
+import { read_power_model_configuration } from "../../shared/PowerModelSelection.js";
 import { ensureRunDir, readTask } from "./Store.js";
 import { createRunProgressWriter, serializeDebugSnapshot, summarizeText } from "./TaskRunnerProgress.js";
 import { createTaskSessionRuntimePort } from "./TaskRunnerSession.js";
@@ -80,7 +82,11 @@ export async function runTaskNow(params: {
   taskId: string;
   /** 受理时的任务定义快照，编辑不改变本次输入。 */
   task_snapshot?: ShipTaskDefinitionV1;
-  /** 宿主模型基线读取和绑定端口；执行前再次核对，绝不自动改账号。 */
+  /** 受理边界固定的模型；执行阶段不再读取 Agent 或 Power 的模型设置。 */
+  model_binding?: import("../types/TaskModelBinding.js").TaskModelBinding;
+  /** 可信专用会话创建端口，允许传递持久运行键。 */
+  session_host?: Pick<import("@downcity/city/power").PowerLifecycleContext["system"], "create_agent_session">;
+  /** 直接执行未受理快照时使用的模型解析端口。 */
   model_host?: import("../types/TaskModelBinding.js").TaskModelHost;
   trigger: ShipTaskRunTriggerV1;
   executionId?: string;
@@ -118,6 +124,9 @@ export async function runTaskNow(params: {
   const executionId = String(params.executionId || `${params.taskId}:${timestamp}`).trim();
 
   const definition = params.task_snapshot ?? await readTask({ taskId: params.taskId, storage: params.storage });
+  const model_binding = definition.kind === "agent"
+    ? params.model_binding ?? await resolve_task_model(definition, params.model_host, read_power_model_configuration(context.config))
+    : undefined;
   // 已确认说明作为执行目标；修订反馈随执行快照保存，脚本正文不拼接说明。
   const preparation = definition.preparing;
   const recurring = definition.when !== "@manual" && !definition.when.startsWith("time:");
@@ -126,7 +135,7 @@ export async function runTaskNow(params: {
     .filter((item) => item.kind === "review" && item.resolved && item.feedback && (!recurring || item.occurrence_id === occurrence_id))
     .map((item) => `结果修改要求（${item.created_at}）：\n${item.feedback}`) ?? [];
   const task = definition.kind === "agent"
-    ? { ...definition, body: [preparation?.analyzed_body ?? definition.body, ...feedback].join("\n\n") }
+    ? { ...definition, ...model_binding, body: [preparation?.analyzed_body ?? definition.body, ...feedback].join("\n\n") }
     : definition;
   if (task.agent_id !== context.agent.id) {
     throw new Error(`Task Agent mismatch: expected ${task.agent_id}, got ${context.agent.id}`);
@@ -215,7 +224,7 @@ export async function runTaskNow(params: {
   } else {
     const taskSessionRuntime = await createTaskSessionRuntimePort({
       task,
-      model_host: params.model_host,
+      session_host: params.session_host,
       context,
       storage: params.storage,
       runDirAbs,

@@ -8,13 +8,13 @@
  * - 当前只有 api 执行模式。
  */
 
-import type { PowerContext, PowerSessionHandle, PowerStorage } from "@downcity/city/power";
+import { randomUUID } from "node:crypto";
+import type { PowerContext, PowerLifecycleContext, PowerSessionHandle, PowerStorage } from "@downcity/city/power";
 import { SESSION_KIND_TASK, SESSION_TYPE_WORK } from "@downcity/type";
 import type { TaskSessionRuntimePort } from "@/task/types/TaskRunner.js";
 import type { TaskDefinitionV1, TaskDeliverySession } from "@/task/types/Task.js";
-import { validate_task_model } from "./TaskModelBinding.js";
-import { authorize_task_session, TASK_EXECUTION_PROFILE } from "./TaskSessionAuthorization.js";
-import type { TaskModelHost } from "../types/TaskModelBinding.js";
+import { require_task_model } from "./TaskModelBinding.js";
+import { authorize_task_run, authorize_task_session, TASK_EXECUTION_PROFILE } from "./TaskSessionAuthorization.js";
 
 /**
  * 构建 task 专用 Session 运行时。
@@ -27,8 +27,8 @@ import type { TaskModelHost } from "../types/TaskModelBinding.js";
 export async function createTaskSessionRuntimePort(params: {
   /** 受理时固定的完整任务模型基线。 */
   task: TaskDefinitionV1;
-  /** 宿主校验执行 Agent 的当前模型是否符合任务已确认的来源与授权基线。 */
-  model_host?: TaskModelHost;
+  /** 可信会话创建端口，创建前已保存运行授权，恢复时沿用同一快照。 */
+  session_host?: Pick<PowerLifecycleContext["system"], "create_agent_session">;
   context: PowerContext;
   /** Task 运行记录所属的 TaskPower 生命周期级存储。 */
   storage: PowerStorage;
@@ -38,24 +38,26 @@ export async function createTaskSessionRuntimePort(params: {
   delivery_session?: TaskDeliverySession;
 }): Promise<TaskSessionRuntimePort> {
   const { context, runSessionId, userSimulatorSessionId } = params;
-  const binding = await validate_task_model(params.task, params.model_host);
-  if (!binding || !params.model_host) throw new Error("task_model_configuration_required");
-  // 执行器和评审器统一继承执行 Agent 的模型。
-  const task_session = await context.agent.sessions.create({
-    type: SESSION_TYPE_WORK,
-    kind: SESSION_KIND_TASK,
-    execution_profile: TASK_EXECUTION_PROFILE,
-  });
-  const user_simulator_session = await context.agent.sessions.create({
-    type: SESSION_TYPE_WORK,
-    kind: SESSION_KIND_TASK,
-    execution_profile: TASK_EXECUTION_PROFILE,
-    // 独立评审会话仍使用 task 用途，执行器和评审器均禁止继续分派。
-  });
-  // 授权回执属于本次 Task 运行；后续每次模型使用校验 Turn 捕获的模型。
-  await authorize_task_session(params.storage, params.task, task_session.id);
-  await authorize_task_session(params.storage, params.task, user_simulator_session.id);
-  await validate_task_model(params.task, params.model_host);
+  require_task_model(params.task);
+  const session_host = params.session_host;
+  if (!session_host) throw new Error("Task execution requires the trusted Session host");
+  const run_id = randomUUID();
+  // profile.resolve 在创建期间执行，因此必须先保存运行快照，再创建执行与评审会话。
+  await authorize_task_run(params.storage, params.task, run_id);
+  const create_session = async (role: "executor" | "reviewer") => {
+    const created = await session_host.create_agent_session({
+      agent_id: params.task.agent_id, workspace_id: params.task.workspace_id, inherit_workspace: false,
+      type: SESSION_TYPE_WORK, kind: SESSION_KIND_TASK,
+      execution_profile_id: TASK_EXECUTION_PROFILE.id, execution_profile_version: TASK_EXECUTION_PROFILE.version,
+      creation_key: `task:${run_id}:${role}`,
+    });
+    // 可信创建只记录 Workspace 范围；通过当前 Agent 句柄恢复真实项目资源后才能执行。
+    const session = await context.agent.sessions.get(created.session_id, SESSION_TYPE_WORK);
+    await authorize_task_session(params.storage, params.task, session.id);
+    return session;
+  };
+  const task_session = await create_session("executor");
+  const user_simulator_session = await create_session("reviewer");
   const sessions_by_alias = new Map<string, PowerSessionHandle>([
     [runSessionId, context.agent.sessions.runtime(task_session.id, SESSION_TYPE_WORK)],
     [userSimulatorSessionId, context.agent.sessions.runtime(user_simulator_session.id, SESSION_TYPE_WORK)],

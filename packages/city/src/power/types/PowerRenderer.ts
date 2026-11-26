@@ -5,6 +5,7 @@
  * 为页签 ID 添加 Power 命名空间，并注入当前 Agent、业务网关与统一 UI。
  */
 
+import type { CityModelDescriptor, ModelReference } from "@downcity/type";
 import type { SessionAgentViewPart, SessionAgentToolPart, SessionViewContent, JsonObject } from "@downcity/type";
 
 import type { ReactNode } from "react";
@@ -615,8 +616,31 @@ export interface PowerRendererStatusDotProps {
   readonly label: string;
 }
 
+/** 宿主共享模型控件的最小展示协议；目录和保存仍由 Power 管理。 */
+export interface PowerRendererModelSelectorProps {
+  /** 当前显式模型；缺省使用 trigger_label 表达跟随 Agent。 */
+  readonly selected_model?: ModelReference;
+  /** Town 文本模型的只读展示投影，不包含凭据。 */
+  readonly models: readonly (Pick<CityModelDescriptor, "id" | "name" | "description" | "modalities" | "tags"> & {
+    /** 结构化模型引用。 */
+    model: ModelReference;
+    /** 来源展示名称。 */
+    source_name: string;
+  })[];
+  /** 读取或保存中禁止重复操作。 */
+  readonly loading?: boolean;
+  /** 未选择或不可用时的触发器文案。 */
+  readonly trigger_label?: string;
+  /** 显式来源失效时保留当前引用，不替换为目录内的其他模型。 */
+  readonly unavailable?: boolean;
+  /** 用户明确选择模型后的持久化回调。 */
+  readonly on_select_model: (model: ModelReference) => void | Promise<void>;
+}
+
 /** 宿主注入的稳定 UI 组件集合。 */
 export interface PowerRendererUiComponents {
+  /** 与宿主设置和聊天一致的共享模型选择器。 */
+  readonly ModelSelector: (props: PowerRendererModelSelectorProps) => ReactNode;
   /** 通用列表根布局，持有操作区、工具栏、滚动内容与底部入口。 */
   readonly List: (props: PowerRendererListProps) => ReactNode;
   /** 通用列表的标准分区。 */

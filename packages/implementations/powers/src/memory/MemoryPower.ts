@@ -11,6 +11,8 @@
  * - 不依赖 Workspace FileSystem；具体文件布局仍封装在 Provider/Adapter 内。
  * - Provider 生命周期跟随 City 持有的 MemoryPower 唯一实例。
  */
+import { register_power_model_config_actions } from "../shared/host/PowerModelConfigActions.js";
+
 import { is_model_reference } from "@downcity/type";
 import type { Command } from "commander";
 import path from "node:path";
@@ -177,6 +179,7 @@ export class MemoryPower extends Power {
 
   /** 启动当前 City 唯一的 Memory Provider，并注册界面管理 actions。 */
   async initialize(context: PowerLifecycleContext): Promise<void> {
+    register_power_model_config_actions(context);
     context.abort_signal.throwIfAborted();
     this.host_context = context;
     const platform_root = this.platform_root_path ?? context.data_root_path;

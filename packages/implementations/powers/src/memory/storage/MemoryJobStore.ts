@@ -6,6 +6,7 @@ import { with_memory_scope_lock } from "./MemoryScopeLock.js";
 import { canonical_memory_json } from "./MemoryRecordStore.js";
 import { FileMemoryStorageAdapter } from "../adapters/FileMemoryStorageAdapter.js";
 import type { MemoryJob, MemoryJobInput } from "../types/MemoryJob.js";
+import type { MemoryModelBinding } from "../types/MemoryModelBinding.js";
 
 /** 在写入之前计算请求身份，允许先持久化完成反馈订阅以封闭崩溃窗口。 */
 export function memory_job_identity(input: MemoryJobInput): string {
@@ -66,7 +67,20 @@ export class MemoryJobStore {
     return content ? JSON.parse(content) as MemoryJob : null;
   }
 
-  /** 原子替换一个已存在 Job，身份与来源不能经此路径改写。 */
+  /** 新 attempt 在创建会话前原子固定模型；已开始的 attempt 不能经此入口换模。 */
+  async begin_attempt(job_id: string, binding: MemoryModelBinding): Promise<MemoryJob> {
+    if (!is_model_reference(binding.model) || !binding.binding_id.trim()) throw new Error("Invalid Memory attempt model");
+    return await this.serial(async () => {
+      const job = await this.read(job_id);
+      if (!job || !["queued", "retry_wait"].includes(job.status) || job.session_id) throw new Error("Memory Job is not ready for a new attempt");
+      const updated: MemoryJob = { ...job, model: { ...binding.model }, binding_id: binding.binding_id,
+        status: "running", attempt: job.attempt + 1, updated_at: new Date().toISOString() };
+      await this.storage.write(this.key(job_id), JSON.stringify(updated));
+      return updated;
+    });
+  }
+
+  /** 原子替换一个已存在 Job，身份与已固定的模型不能经此路径改写。 */
   async update(job_id: string, change: Partial<Pick<MemoryJob,
     "status" | "attempt" | "session_id" | "turn_id" | "scope_version" | "changes" | "change_details" | "skip_reason" | "memory_ids" | "error"
   >>): Promise<MemoryJob> {

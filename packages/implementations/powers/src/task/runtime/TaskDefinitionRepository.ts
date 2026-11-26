@@ -5,10 +5,10 @@
  * `task.toml` 或删除 Task 聚合目录的操作都在这里串行提交，避免 read-check-write 彼此覆盖。
  */
 
-import type { PowerStorage } from "@downcity/city/power";
+import type { PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
 import type { TaskExecutionCoordinator } from "./TaskExecutionCoordinator.js";
 import { readTask, writeTask } from "./Store.js";
-import { require_task_model, task_model_target, validate_task_model } from "./TaskModelBinding.js";
+import { resolve_task_model } from "./TaskModelBinding.js";
 import type { TaskDefinitionV1 } from "../types/Task.js";
 import type { TaskModelBinding, TaskModelHost } from "../types/TaskModelBinding.js";
 
@@ -26,18 +26,16 @@ export class TaskDefinitionRepository {
     private readonly invalidate: () => void = () => {},
     /** 可信宿主注入的模型读取与绑定能力。 */
     readonly model_host?: TaskModelHost,
+    /** 可信专用会话创建端口；执行代码不能注册或更换执行配置。 */
+    readonly session_host?: Pick<PowerLifecycleContext["system"], "create_agent_session">,
+    /** 每次受理时读取当前 Power 的模型配置，未配置时跟随执行 Agent。 */
+    private readonly read_model_configuration?: () => TaskModelBinding | undefined,
   ) {}
 
-  /** 只供显式创建或模型确认调用；读取不到来源时保留未配置，不猜测当前 Town。 */
-  async capture_model(task: Pick<TaskDefinitionV1, "agent_id" | "workspace_id" | "delivery_session">): Promise<Partial<TaskModelBinding>> {
-    if (!this.model_host) return {};
-    const binding = await this.model_host.read(task_model_target(task));
-    return binding ? require_task_model(binding) : {};
-  }
-
-  /** 受理前核对定义中的模型来源，绝不更新该基线。 */
-  async validate_model(task: TaskDefinitionV1): Promise<void> {
-    await validate_task_model(task, this.model_host);
+  /** 在新运行受理时读取一次配置；返回值由该次运行持有，不写回任务定义。 */
+  async resolve_model(task: TaskDefinitionV1): Promise<TaskModelBinding | undefined> {
+    if (task.kind !== "agent") return undefined;
+    return await resolve_task_model(task, this.model_host, this.read_model_configuration?.());
   }
 
   /**

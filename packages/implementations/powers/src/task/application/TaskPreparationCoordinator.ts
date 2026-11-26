@@ -1,5 +1,6 @@
 /** 持久化准备协调器：模型在事务外运行，提交时检查版本与处理身份。 */
 import { randomUUID } from "node:crypto";
+import { resolve_task_analysis_model } from "./TaskAnalysisModel.js";
 import { resolve_task_delegation } from "./TaskDelegationService.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
 import type { TaskAnalyzer, TaskAnalysis } from "../types/TaskPreparation.js";
@@ -45,9 +46,9 @@ export class TaskPreparationCoordinator {
   }
 
   /** 排队不阻塞录入响应；失败已写入任务，不作为未处理异常抛出。 */
-  enqueue(task_id: string, capture_model = false): void {
+  enqueue(task_id: string): void {
     if (this.abort.signal.aborted || this.pending.has(task_id)) return;
-    const operation = Promise.resolve().then(() => this.prepare(task_id, capture_model)).catch((error) => {
+    const operation = Promise.resolve().then(() => this.prepare(task_id)).catch((error) => {
       this.context.logger.warn("[TASK] Preparation failed", { task_id, error: String(error) });
     }).finally(async () => {
       this.pending.delete(task_id);
@@ -61,7 +62,7 @@ export class TaskPreparationCoordinator {
   /** 等待同一任务的准备请求收口，包括处理中收到的新版本；失败信息保留在任务中。 */
   async generate(task_id: string): Promise<void> {
     if (this.abort.signal.aborted) throw new Error("任务生成服务已关闭");
-    this.enqueue(task_id, true);
+    this.enqueue(task_id);
     while (this.pending.has(task_id)) {
       await this.pending.get(task_id);
       if (this.abort.signal.aborted) throw new Error("任务生成已中断");
@@ -74,7 +75,7 @@ export class TaskPreparationCoordinator {
     await Promise.allSettled([...this.pending.values()]);
   }
 
-  private async prepare(task_id: string, capture_model: boolean): Promise<void> {
+  private async prepare(task_id: string): Promise<void> {
     const processing_id = randomUUID();
     const task = await this.definitions.mutate(async (storage) => {
       const current = await readTask({ storage, taskId: task_id });
@@ -89,6 +90,8 @@ export class TaskPreparationCoordinator {
     try {
       if (!this.analyze) throw new Error("尚未配置任务分析模型，可在详情中手动设置任务");
       const [agents, workspaces] = await Promise.all([this.context.system.list_agents(), this.context.system.list_workspaces()]);
+      const agent_id = task.delivery_session?.agent_id || task.source_agent_id || task.agent_id;
+      const model = await resolve_task_analysis_model(this.context, this.definitions.model_host, agent_id);
       const text = [task.source ?? task.body, ...task.preparing.supplements].join("\n\n补充：\n");
       let analysis: TaskAnalysis = task_analysis_schema.parse(await this.analyze({
         text,
@@ -104,7 +107,7 @@ export class TaskPreparationCoordinator {
         revision, received_at: new Date().toISOString(),
         timezone: task.workflow.timezone, planned_at: task.workflow.planned_at,
         catalog: { agents: agents.map(({ agent_id, name }) => ({ agent_id, name })), workspaces: workspaces.map(({ workspace_id, name }) => ({ workspace_id, name })) },
-      }, AbortSignal.any([this.abort.signal, AbortSignal.timeout(60000)])));
+      }, AbortSignal.any([this.abort.signal, AbortSignal.timeout(60000)]), model));
       // 显式选择优先于模型建议，目标是否仍存在由委派服务校验。
       if (task.source_agent_id) {
         analysis.kind = "agent";
@@ -130,12 +133,9 @@ export class TaskPreparationCoordinator {
         const current = await readTask({ storage, taskId: task_id });
         const preparation = current.preparing;
         if (task_work_is_closed(current) || preparation?.revision !== revision || preparation.processing_id !== processing_id || this.abort.signal.aborted) return;
-        const same_target = current.kind === analysis.kind && current.agent_id === analysis.agent_id && current.workspace_id === analysis.workspace_id;
-        const baseline = analysis.kind === "agent" && capture_model && !same_target
-          ? await this.definitions.capture_model({ agent_id: analysis.agent_id, workspace_id: analysis.workspace_id, delivery_session: current.delivery_session })
-          : analysis.kind === "agent" && same_target ? { model: current.model, binding_id: current.binding_id } : {};
-        current.model = baseline.model;
-        current.binding_id = baseline.binding_id;
+        // 任务定义不保存执行模型；每次运行受理时解析独立模型快照。
+        current.model = undefined;
+        current.binding_id = undefined;
         current.title = analysis.title;
         current.kind = analysis.kind;
         current.agent_id = analysis.kind === "agent" ? analysis.agent_id : "";

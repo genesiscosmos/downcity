@@ -125,11 +125,11 @@ export interface MemoryJob {
   memory_kind: MemoryKind;
   /** 本次允许的有界原始来源。 */
   sources: MemoryJobSource[];
-  /** 提交时固定的执行 Agent；模型配置属于该 Agent，目标记忆范围仍由 access 决定。 */
+  /** 提交时固定的执行 Agent；Power 未配置模型时继承其模型，目标记忆范围由 access 决定。 */
   execution_agent_id?: string;
-  /** 提交时固定的精确执行模型；历史缺失时必须先配置，重试不得捕获当前模型。 */
+  /** 当前 attempt 固定的精确执行模型；新 attempt 读取当前 Power 或 Agent 配置。 */
   model?: ModelReference;
-  /** 提交时确认的非秘密持久授权来源；与 model 配对并跨 attempt 保留。 */
+  /** 当前 attempt 的非秘密持久授权来源；与 model 配对，恢复时保持不变。 */
   binding_id?: string;
   /** 当前处理状态。 */
   status: "queued" | "running" | "committing" | "retry_wait" | "succeeded" | "skipped" | "failed";

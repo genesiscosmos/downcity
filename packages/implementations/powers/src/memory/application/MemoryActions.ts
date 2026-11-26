@@ -68,7 +68,7 @@ export function create_memory_actions(get_provider: () => MemoryProvider, get_se
       get_service().job_status(resolve_memory_access(context), job_id_schema.parse(raw).job_id)),
     job_detail: define(job_id_schema, "Read fixed before/after and original captured evidence. Staged changes are not saved.", "read", ["job_id"], async (context, raw) =>
       get_service().job_detail(resolve_memory_access(context), job_id_schema.parse(raw).job_id)),
-    retry: define(job_id_schema, "Retry a failed job with its original scope, sources, model and authorization binding.", "write", ["job_id"], async (context, raw) =>
+    retry: define(job_id_schema, "Retry a failed job with its original scope and sources; the new attempt uses the current Power model setting or execution Agent model.", "write", ["job_id"], async (context, raw) =>
       get_service().retry(resolve_memory_access(context), job_id_schema.parse(raw).job_id, context)),
   };
 }

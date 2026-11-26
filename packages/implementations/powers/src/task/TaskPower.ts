@@ -4,8 +4,10 @@
  * 一个 City 中只有一个 TaskPower 实例、一份统一 Task Store 和一个 scheduler。
  * Agent 与 Workspace 只作为 Task 定义中的执行目标，在触发瞬间进入对应动态上下文。
  */
+import { read_power_model_configuration } from "../shared/PowerModelSelection.js";
+import { register_power_model_config_actions } from "../shared/host/PowerModelConfigActions.js";
 
-import { task_execution_hooks, TASK_EXECUTION_PROFILE } from "./runtime/TaskSessionAuthorization.js";
+import { task_execution_hooks, register_task_execution_profile } from "./runtime/TaskSessionAuthorization.js";
 import { TaskNotificationDispatcher } from "./runtime/TaskNotificationDispatcher.js";
 import { randomUUID } from "node:crypto";
 import type { TaskGenerateInput, TaskGenerateResult } from "./types/TaskGenerate.js";
@@ -44,6 +46,7 @@ import {
   resolve_task_timezone,
 } from "@/task/Scheduler.js";
 import { register_task_power_host_actions } from "@/task/host/TaskPowerHostActions.js";
+import { register_task_analysis_actions } from "./host/TaskAnalysisActions.js";
 import { register_task_workspace_actions } from "@/task/host/TaskWorkspaceActions.js";
 
 /** Task Session 只消费本次执行正文，不参与任务管理。 */
@@ -337,14 +340,17 @@ export class TaskPower extends Power {
 
   /** 注册宿主管理 actions，并从统一 Store 恢复 schedule。 */
   async initialize(context: PowerLifecycleContext): Promise<void> {
+    register_power_model_config_actions(context);
     context.abort_signal.throwIfAborted();
     this.lifecycle_context = context;
-    context.system.register_execution_profile({ ...TASK_EXECUTION_PROFILE, resolve: () => ({}) });
+    register_task_execution_profile(context);
     const definitions = new TaskDefinitionRepository(
       context.storage,
       this.executions,
       () => this.notify_changed(),
       this.options.model_host,
+      { create_agent_session: (input) => context.system.create_agent_session(input) },
+      () => read_power_model_configuration(context.config.get()),
     );
     this.definitions = definitions;
     const scheduler = new TaskSchedulerCoordinator(
@@ -355,6 +361,7 @@ export class TaskPower extends Power {
       this.notification_dispatcher,
     );
     this.scheduler = scheduler;
+    register_task_analysis_actions(context, this.options.analyze_task, this.options.model_host);
     register_task_power_host_actions(context, {
       storage: context.storage,
       definitions,

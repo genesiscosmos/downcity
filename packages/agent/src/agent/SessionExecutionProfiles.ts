@@ -28,7 +28,7 @@ export class SessionExecutionProfiles {
     }
   }
 
-  /** 创建或恢复时解析能力和限制，不参与 Agent 模型定义。 */
+  /** 创建或恢复时解析能力、限制与本次固定模型，不修改 Agent 定义。 */
   async resolve(
     selection: SessionExecutionProfileSelection,
     context: SessionExecutionProfileContext,
@@ -38,7 +38,9 @@ export class SessionExecutionProfiles {
     if (!profile) throw new Error(`execution_profile_unavailable: ${selection.execution_profile_id}@${selection.execution_profile_version}`);
     const creation_key = persisted ? persisted.creation_key : selection.creation_key;
     const resources = await profile.resolve({ ...context, creation_key });
-    if ("model" in resources) throw new Error("agent_model_owned: execution profiles cannot provide a model");
+    if (resources.model !== undefined && (typeof resources.model?.id !== "string" || typeof resources.model?.stream !== "function")) {
+      throw new Error("execution_profile_resources_invalid: model must be a ModelClient");
+    }
     if (resources.instruction !== undefined && !Array.isArray(resources.instruction)) {
       throw new Error("execution_profile_resources_invalid: instruction must be an array");
     }

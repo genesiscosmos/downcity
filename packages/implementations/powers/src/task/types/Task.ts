@@ -96,9 +96,9 @@ export interface TaskDefinitionV1 {
 
   /** 创建时捕获的结果交付 Session；未指定时为空。 */
   delivery_session?: TaskDeliverySession;
-  /** 显式创建或确认时固定的精确执行模型；缺失的历史任务必须先配置。 */
+  /** 运行产物快照中的精确模型；任务定义不依赖此字段选择下一次执行模型。 */
   model?: ModelReference;
-  /** 与 model 配对的非秘密授权来源；定时触发不得从当前账号补全。 */
+  /** 与运行模型配对的非秘密授权来源；本次运行与会话恢复保持不变。 */
   binding_id?: string;
 
   /** 是否多轮复核（仅 `kind=agent` 生效；默认单轮）。 */

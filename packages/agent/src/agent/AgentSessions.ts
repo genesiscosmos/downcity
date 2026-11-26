@@ -717,6 +717,8 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     const cached = this.sessions_by_id.get(cache_key);
     if (cached) return cached;
     const profile = input?.execution_profile;
+    // 可信配置的模型在装配时固定；未指定时保留 Agent 引用，继续逐轮读取其当前模型。
+    const execution_model = profile?.resources.model;
     const assert_profile = () => { if (profile) this.execution_profiles.assert_registered(profile.reference); };
     const instruction_blocks = () => profile?.resources.instruction ? create_instruction_system_blocks({
       agent_id: this.agent_id, agent_name: this.get_agent_name(), role: this.get_agent_role?.(),
@@ -760,7 +762,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       instruction_system_blocks: instruction_blocks(),
       get_instruction_system_blocks: instruction_blocks,
       get_workspace: () => context.get_workspace(),
-      agent: this.agent,
+      agent: execution_model ? Object.freeze({ model: execution_model }) : this.agent,
       get_hooks: () => { assert_profile(); return profile?.resources.hooks ?? context.get_hooks(); },
       completions: profile ? context.result_completions : context.completions,
       child_work: profile ? undefined : context.child_work,

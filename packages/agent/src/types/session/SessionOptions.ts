@@ -147,7 +147,7 @@ export interface SessionOptions extends SessionDescriptor {
   /** 在每个 Step 检查点读取当前生效的扩展处理器集合。 */
   get_hooks: () => ToolHookSet;
 
-  /** 所属 Agent 的权威定义，Turn 在开始时读取其 model。 */
+  /** 模型读取源：普通会话引用 Agent；可信执行配置可提供固定模型，Turn 在开始时读取。 */
   agent: Pick<Agent, "model">;
 
   /**

@@ -1,7 +1,7 @@
 /**
  * 官方后台 Power 的可信模型适配器。
- * 从真实 City/Agent/Session SDK 读取已确认基线，核对 Town 当前身份和持久来源，
- * 执行会话继承 Agent 模型，任务领域只校验已确认的执行基线。不会从裸模型 ID 捕获当前账号，也不读取凭据。
+ * 每次执行优先解析 Power 显式配置，否则读取执行 Agent 模型；
+ * 核对 Town 当前身份和持久来源后返回快照，不读取凭据或回退到其他来源。
  */
 import { DeferredModelClient } from "@downcity/agent";
 import type { City } from "@downcity/city";
@@ -39,7 +39,7 @@ export function create_background_model_host(get_city: () => City): BackgroundMo
     return { model: model.model_reference, binding_id: model.binding_id };
   };
 
-  /** 只解析 Agent 已定义的客户端，不使用 Task/Job 基线创建另一份执行模型。 */
+  /** 解析 Agent 延迟客户端，保留宿主已经绑定的来源与授权身份。 */
   const resolve_model = async (model: ModelClient | undefined): Promise<ModelClient | undefined> => {
     const seen = new Set<ModelClient>();
     while (model instanceof DeferredModelClient) {
@@ -50,21 +50,27 @@ export function create_background_model_host(get_city: () => City): BackgroundMo
     return model;
   };
 
-  const read_task_model = async (target: TaskModelTarget): Promise<TaskModelBinding> => {
+  /** 显式配置不依赖 Agent 是否配置默认模型，但执行主体必须存在。 */
+  const select_model = async (agent_id: string, configured?: TaskModelBinding): Promise<TaskModelBinding> => {
+    const agent = require_agent(agent_id);
+    const model = configured
+      ? get_city().town.models.client(configured.model, { binding_id: configured.binding_id })
+      : await resolve_model(agent.model);
+    return await validate_model(model);
+  };
+
+  const read_task_model = async (target: TaskModelTarget, configured?: TaskModelBinding): Promise<TaskModelBinding> => {
     const agent = require_agent(target.agent_id);
     const source = target.delivery_session;
-    if (!source) return await validate_model(await resolve_model(agent.model));
+    if (!source) return await select_model(target.agent_id, configured);
     if (source.agent_id !== target.agent_id || source.workspace_id !== target.workspace_id) throw new Error("Task model source is outside the execution scope");
     const session = await agent.sessions.get(source.session_id, source.type);
     if ((session.workspace_id ?? null) !== source.workspace_id) throw new Error("Task model source Workspace changed");
-    return await validate_model(await resolve_model(agent.model));
+    return await select_model(target.agent_id, configured);
   };
 
   return {
     task: { read: read_task_model },
-    memory: async (agent_id) => {
-      const model = await resolve_model(require_agent(agent_id).model);
-      return await validate_model(model);
-    },
+    memory: select_model,
   };
 }

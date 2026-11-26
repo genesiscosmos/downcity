@@ -1,5 +1,6 @@
 /** Memory 处理编排：持久化请求、受限 Session 计算、幂等提交；模型最终文字不代表记忆已保存。 */
 import { same_model } from "@downcity/type";
+import { read_power_model_configuration } from "../../shared/PowerModelSelection.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
 import type { MemoryProvider } from "../types/MemoryProtocol.js";
 import type { MemoryJob, MemoryJobInput } from "../types/MemoryJob.js";
@@ -21,7 +22,7 @@ export interface MemoryCoordinatorOptions {
   jobs: MemoryJobStore;
   /** 已登记的专用执行 Agent；不提供模型覆盖。 */
   execution_agent_id?: string;
-  /** 提交与执行时校验同一执行 Agent 的模型来源和授权。 */
+  /** 新 attempt 解析 Power 显式配置或执行 Agent 的模型，并校验来源授权。 */
   resolve_model_binding?: MemoryModelResolver;
   /** 自动 Job 每次开始前核对持久开关；普通显式请求不受影响。 */
   can_run_background?: (job: MemoryJob) => Promise<boolean>;
@@ -72,8 +73,8 @@ export class MemoryCoordinator {
     // 幂等重送不重新选择账号；同 request key 的既有 Job 永远保留提交时基线。
     const existing = await this.options.jobs.read(memory_job_identity(input));
     const execution_agent_id = existing ? existing.execution_agent_id ?? existing.access.agent_id : input.execution_agent_id ?? this.options.execution_agent_id ?? input.access.agent_id;
-    const configured = existing ? undefined : await this.options.resolve_model_binding?.(execution_agent_id);
-    if (!existing && input.model && (!same_model(input.model, configured?.model) || input.binding_id !== configured?.binding_id)) throw new Error("memory_model_configuration_required: execution Agent does not match the requested baseline");
+    const configured = existing ? undefined : await this.options.resolve_model_binding?.(execution_agent_id,
+      read_power_model_configuration(this.options.host.config.get()));
     const baseline = existing ? { model: existing.model, binding_id: existing.binding_id } : configured;
     const job = await this.options.jobs.create({ ...input, execution_agent_id, model: baseline?.model, binding_id: baseline?.binding_id });
     if (["queued", "retry_wait", "running", "committing"].includes(job.status)) this.schedule(job.job_id, job.kind === "dream");
@@ -94,7 +95,6 @@ export class MemoryCoordinator {
   async retry(job: MemoryJob): Promise<MemoryJob> {
     if (job.status !== "failed") throw new Error("Only failed Memory Jobs can be retried");
     const committed = await require_memory_transactions(this.options.provider).read_commit_receipt({ access: job.access, scope: job.scope, commit_id: `job:${job.job_id}` });
-    if (!committed) require_memory_model(job);
     const updated = await this.options.jobs.update(job.job_id, {
       status: committed ? "committing" : "queued",
       ...(committed ? {} : { session_id: undefined, turn_id: undefined, changes: undefined, change_details: undefined, scope_version: undefined }),
@@ -151,26 +151,29 @@ export class MemoryCoordinator {
       if (job.status === "succeeded") return;
     }
     if (job.status === "committing") { await this.commit(job); return; }
-    if (job.attempt >= 3 && !job.session_id) throw new Error("Memory Job attempt budget exhausted");
     const { host } = this.options;
-    // 每次执行和跨 attempt 都只校验 Job 自有基线；提交回执修复可在上方无模型完成。
-    const baseline = require_memory_model(job);
     const execution_agent_id = job.execution_agent_id ?? job.access.agent_id;
-    const current = await this.options.resolve_model_binding?.(execution_agent_id);
-    if (!current || !same_model(current.model, baseline.model) || current.binding_id !== baseline.binding_id) throw new Error("memory_model_binding_changed: execution Agent changed; retry preserves the confirmed baseline");
+    // 新 attempt 读取当前设置并先持久化；running 的恢复路径只读原快照。
+    if (["queued", "retry_wait"].includes(job.status)) {
+      if (job.attempt >= 3) throw new Error("Memory Job attempt budget exhausted");
+      const selected = await this.options.resolve_model_binding?.(execution_agent_id,
+        read_power_model_configuration(host.config.get()));
+      job = await this.options.jobs.begin_attempt(job.job_id, require_memory_model(selected));
+    }
+    const baseline = require_memory_model(job);
     const model = this.options.host.town?.models.client(baseline.model, { binding_id: baseline.binding_id });
     if (!model || !same_model(model.model_reference, baseline.model) || model.binding_id !== baseline.binding_id) {
       throw Object.assign(new Error("Memory Job model authorization is unavailable or changed"), { code: "memory_model_binding_changed" });
     }
     if (!job.session_id) {
-      const attempt = job.attempt + 1;
+      const attempt = job.attempt;
       const session = await host.system.create_agent_session({
         agent_id: execution_agent_id, workspace_id: job.access.workspace_id, inherit_workspace: false,
         execution_profile_id: "memory", execution_profile_version: MEMORY_SESSION_PROFILE_VERSION,
         creation_key: `memory:${job.job_id}:${attempt}`,
         type: "work", kind: MEMORY_SESSION_KIND,
       });
-      job = await this.options.jobs.update(job.job_id, { status: "running", attempt, session_id: session.session_id });
+      job = await this.options.jobs.update(job.job_id, { session_id: session.session_id });
     }
     if (job.scope_version === undefined) {
       const version = await require_memory_transactions(this.options.provider).read_version({ access: job.access, scope: job.scope });

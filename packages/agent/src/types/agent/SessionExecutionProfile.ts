@@ -1,8 +1,8 @@
 /**
  * 宿主可信的 Session 执行配置协议。
- * 配置替换指令、Composer、工具和执行限制；模型始终属于 Agent。
+ * 配置替换指令、Composer、工具和执行限制，并可固定一次后台执行的可信模型。
  */
-import type { AgentTool, SessionDescriptor, ToolHookSet } from "@downcity/type";
+import type { AgentTool, ModelClient, SessionDescriptor, ToolHookSet } from "@downcity/type";
 import type { SessionComposer } from "@/types/session/SessionComposer.js";
 
 /** 随 Session 持久化的不可变执行身份。 */
@@ -30,6 +30,8 @@ export interface SessionExecutionProfileContext extends SessionDescriptor {
 
 /** 一次 Session 使用的完整受限执行资源。 */
 export interface SessionExecutionProfileResources {
+  /** 宿主为本次执行解析的固定模型；恢复时由领域持久快照重建，省略时跟随 Agent。 */
+  model?: ModelClient;
   /** 提供时替换 Agent 指令；省略时沿用 Agent 指令。 */
   instruction?: string[];
   /** 提供时使用专用 Composer；省略时沿用 Agent Composer。 */

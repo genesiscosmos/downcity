@@ -1,5 +1,6 @@
 /** Downcity 官方 Power 的浏览器安全 Renderer 注册表，组合 activity 与已有业务 UI 插槽。 */
 
+import { power_model_config_view } from "./shared/renderer/PowerModelConfig.js";
 import type { PowerRendererDefinition } from "@downcity/city/power/react";
 import { TASK_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
 import { PRESENTATION_POWER_RENDERER } from "@/presentation/renderer/PresentationRenderer.js";
@@ -20,7 +21,7 @@ export type { EmailComposeSession, EmailRendererOptions } from "@/email/types/Em
 
 /** 官方 Power ID 到 Renderer 定义的稳定映射。 */
 export const BUILTIN_POWER_RENDERERS: Readonly<Record<string, PowerRendererDefinition>> = {
-  task: { activity: TASK_ACTIVITY_RENDERER },
+  task: { activity: TASK_ACTIVITY_RENDERER, config: power_model_config_view },
   notification: NOTIFICATION_POWER_RENDERER,
   presentation: PRESENTATION_POWER_RENDERER,
   skill: SKILL_POWER_RENDERER,

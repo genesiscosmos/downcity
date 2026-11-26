@@ -52,7 +52,7 @@ digest requires session_id, type (chat/work), scope and kind, with an optional b
 
 The dedicated Session has one memory_stage tool for both kinds. It reads sources, searches before creating, and reads exact records and versions before updating or invalidating. Every staged change cites authorized original material. Consolidation preserves applicable agreements, conditions and evidence; it does not move records across scopes or turn Knowledge into Agreements.
 
-jobs and job_status omit source text. job_detail shows captured before/after, labels, actual read versions and source excerpts, rather than reconstructing history from current data. retry keeps the original sources, scope, model and authorization binding. Automatic batches are retried through their scope management.
+jobs and job_status omit source text. job_detail shows captured before/after, labels, actual read versions and source excerpts, rather than reconstructing history from current data. retry keeps the original sources, scope and kind, then resolves the current model configuration for its new attempt. Automatic batches are retried through their scope management.
 
 The original calling Session/Turn receives a completion summary only while it can accept one. Otherwise the result remains in processing records, without starting another turn. delivery_status describes result delivery, not memory commit status. Delivery retries never repeat the memory commit.
 
@@ -75,14 +75,15 @@ Mutations check the read version and use a scope lock. Same-request replay retur
 Forgetting removes a record from active use but does not erase original Sessions, Job inputs, retained history or backups. Exact-content suppression cannot guarantee suppression of semantic paraphrases. Recreating forgotten content requires explicit current user authorization.
 
 ```ts
-const memory_power = new MemoryPower({
-  platform_root_path: "/absolute/platform-root",
+await city.powers.invoke("memory", "model.config.save", {
   model: selected.model,
   binding_id: selected.binding_id,
 });
+// Follow the execution Agent again.
+await city.powers.invoke("memory", "model.config.save", { model: null });
 ```
 
-New Jobs bind their model and service authorization when submitted. Account switches do not rewrite an existing Job's binding or silently change retry billing. The host controls channel access; switching Downtown accounts does not change the single local User.
+Memory settings default to **Follow Agent**. An explicit Memory Power model takes priority; otherwise processing uses the execution Agent's model. Every new attempt fixes the selected model and authorization before Session creation. The attempt and its recovery retain this snapshot, while configuration changes apply to the next attempt. Town validates the selected source and authorization. An unavailable explicit model fails without fallback. The host controls channel access; switching Downtown accounts does not change the single local User.
 
 On first use, the builtin provider prepares each scope resolved from the trusted access context. If its manifest is absent, it rechecks the scope under the same cross-process lock used for record commits. Only a scope with no stored or legacy material receives a `confirmed_empty` manifest at scope version `0`. This applies to User, new Agents, ordinary Workspaces and internal main Workspaces. Existing manifests are read without replacement; each required scope is checked independently.
 
@@ -90,4 +91,4 @@ The empty check uses metadata, including external User/Agent Profile files, Prof
 
 A scope with legacy material and no manifest fails with `MEMORY_MIGRATION_REQUIRED`. The SDK exports preview_memory_migration, memory_migration_preview_hash and publish_memory_migration accept explicitly supplied materials and reviewed mappings, require complete history/suppression preservation and a trusted write barrier, and do not collect a live data root automatically. Preview and review all existing records before activation; preserve original text, missing-source information, stable IDs and forgotten states. Unresolved agreement coverage or titles block activation. Running a migration, restarting a service and deploying require their own authorization.
 
-Memory Jobs execute on the requesting Agent or a trusted-host `execution_agent_id` naming an existing registered Agent. Model definitions belong to that Agent. Jobs retain the submitted source and authorization baseline; retries never replace it. Execution profiles provide instructions, tools and restrictions only. A changed Agent model or authorization blocks execution.
+Memory Jobs execute on the requesting Agent or a trusted-host `execution_agent_id` naming an existing registered Agent. A dedicated execution profile restores the attempt's fixed model and supplies restricted instructions and tools. Changing Agent or Power model settings does not alter an active attempt; failed-request retries start a new attempt using the current settings.

@@ -1,5 +1,6 @@
 /** 后台准备的持久化事实与模型无关端口。 */
 import type { TaskWorkspaceSnapshot } from "./TaskWorkflow.js";
+import type { ModelClient } from "@downcity/type";
 
 export interface TaskPreparation {
   /** 输入版本，每次补充或人工编辑时递增。 */
@@ -73,4 +74,11 @@ export interface TaskAnalysisInput {
 }
 
 /** 模型只返回建议，不持有存储或启动执行的能力。 */
-export type TaskAnalyzer = (input: TaskAnalysisInput, signal: AbortSignal) => Promise<TaskAnalysis>;
+export type TaskAnalyzer = (
+  /** 已绑定本次生成请求的业务输入。 */
+  input: TaskAnalysisInput,
+  /** 本次生成的取消信号。 */
+  signal: AbortSignal,
+  /** Power 为本次生成解析的固定模型，分析器不另行选择模型。 */
+  model: ModelClient,
+) => Promise<TaskAnalysis>;

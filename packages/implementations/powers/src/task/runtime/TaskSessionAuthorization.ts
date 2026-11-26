@@ -1,4 +1,4 @@
-/** Task 执行授权回执：会话只引用执行 Agent，Task 自己保存并校验该次运行已确认的来源与授权。 */
+/** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Town 授权。 */
 import { z } from "zod";
 import { is_model_reference, SESSION_HOOK_POINTS, SESSION_KIND_TASK } from "@downcity/type";
 import type { PowerHooks, PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
@@ -6,8 +6,8 @@ import type { TaskDefinitionV1 } from "../types/Task.js";
 import { require_task_model } from "./TaskModelBinding.js";
 import { assert_execution_model } from "../../builtin/ExecutionModelAuthorization.js";
 
-/** Task profile 只固定 Power 执行权限依赖，不替换 Agent 能力或模型。 */
-export const TASK_EXECUTION_PROFILE = Object.freeze({ id: "task", version: 1 });
+/** Task profile 固定本次运行模型及授权，工具与指令仍沿用执行 Agent。 */
+export const TASK_EXECUTION_PROFILE = Object.freeze({ id: "task", version: 2 });
 
 const authorization_schema = z.object({
   agent_id: z.string().min(1), workspace_id: z.string().min(1), task_id: z.string().min(1),
@@ -19,7 +19,30 @@ function authorization_path(session_id: string): string {
   return `session-authorizations/${z.uuid().parse(session_id)}.json`;
 }
 
-/** 在 prompt 前保存本次任务基线；此回执只限制执行，不成为 Session 模型配置。 */
+/** 为创建与恢复共享同一份运行模型，模型请求另由会话授权回执逐次校验。 */
+export async function authorize_task_run(storage: PowerStorage, task: TaskDefinitionV1, run_id: string): Promise<void> {
+  const record = authorization_schema.parse({ agent_id: task.agent_id, workspace_id: task.workspace_id, task_id: task.taskId, ...require_task_model(task) });
+  await storage.files.ensure_directory("run-authorizations");
+  await storage.files.write_file_atomically(`run-authorizations/${z.uuid().parse(run_id)}.json`, JSON.stringify(record));
+}
+
+/** 恢复只读取原运行快照；不读取当前 Power 或 Agent 的模型设置。 */
+export function register_task_execution_profile(host: PowerLifecycleContext): void {
+  host.system.register_execution_profile({
+    ...TASK_EXECUTION_PROFILE,
+    resolve: async (context) => {
+      const run_id = /^task:([0-9a-f-]+):(executor|reviewer)$/u.exec(context.creation_key ?? "")?.[1];
+      if (!run_id) throw new Error("Task Session requires a run authorization key");
+      const record = authorization_schema.parse(JSON.parse((await host.storage.files.read_file(`run-authorizations/${z.uuid().parse(run_id)}.json`)).toString("utf8")));
+      if (record.agent_id !== context.agent_id || record.workspace_id !== context.workspace_id || context.kind !== SESSION_KIND_TASK) throw new Error("Task execution authorization is outside its Agent or Workspace");
+      if (!host.town) throw new Error("Task execution requires Town model authorization");
+      const model = host.town.models.client(record.model, { binding_id: record.binding_id });
+      return { model };
+    },
+  });
+}
+
+/** 在 prompt 前保存会话授权；每次请求检查本轮实际模型和当前 Town 授权。 */
 export async function authorize_task_session(storage: PowerStorage, task: TaskDefinitionV1, session_id: string): Promise<void> {
   const baseline = require_task_model(task);
   const record = authorization_schema.parse({ agent_id: task.agent_id, workspace_id: task.workspace_id, task_id: task.taskId, ...baseline });

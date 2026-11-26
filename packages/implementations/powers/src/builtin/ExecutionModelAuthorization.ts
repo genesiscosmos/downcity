@@ -12,7 +12,7 @@ export function assert_execution_model(
   if (!actual || typeof actual !== "object" || !("model_reference" in actual) || !("binding_id" in actual) || !("model_id" in actual)
     || !is_model_reference(actual.model_reference) || !same_model(actual.model_reference, baseline.model)
     || actual.model_id !== baseline.model.id || actual.binding_id !== baseline.binding_id) {
-    throw Object.assign(new Error("Execution Agent model differs from the confirmed model and authorization; configure the Agent and explicitly confirm a new job"), { code: "execution_model_authorization_changed" });
+    throw Object.assign(new Error("Execution model differs from this run's fixed model and authorization"), { code: "execution_model_authorization_changed" });
   }
   if (!town) throw new Error("Execution model authorization requires Town");
   town.models.client(baseline.model, { binding_id: baseline.binding_id });

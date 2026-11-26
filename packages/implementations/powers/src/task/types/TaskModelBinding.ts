@@ -2,9 +2,9 @@
 import type { ModelReference } from "@downcity/type";
 import type { TaskDeliverySession } from "./Task.js";
 
-/** 在显式创建或确认时捕获的、可跨触发恢复的模型来源。 */
+/** 一次执行捕获的模型来源；运行期间和恢复时保持不变。 */
 export interface TaskModelBinding {
-  /** 精确模型 ID，不能按下一次运行的 Agent 默认值替换。 */
+  /** 本次执行选定的精确模型引用。 */
   model: ModelReference;
   /** 已确认的非秘密授权来源；后台任务要求可持久恢复的来源。 */
   binding_id: string;
@@ -22,6 +22,6 @@ export interface TaskModelTarget {
 
 /** 补充普通 Power 句柄未暴露的模型读取和绑定；由可信宿主注入。 */
 export interface TaskModelHost {
-  /** 读取执行 Agent 已确认的模型；不得补全来源不明的历史。 */
-  read(target: TaskModelTarget): Promise<TaskModelBinding | undefined>;
+  /** 解析本次执行的有效模型：显式 Power 配置优先，否则读取执行 Agent。 */
+  read(target: TaskModelTarget, configured?: TaskModelBinding): Promise<TaskModelBinding | undefined>;
 }

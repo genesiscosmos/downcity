@@ -110,6 +110,7 @@ export type {
   PowerRendererSectionProps,
   PowerRendererSelectOption,
   PowerRendererSelectProps,
+  PowerRendererModelSelectorProps,
   PowerRendererListItemProps,
   PowerRendererListProps,
   PowerRendererCreateMenuProps,
