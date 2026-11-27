@@ -15,7 +15,6 @@ export function Inbox_sidebar({ store, options, ...props }: PowerMainviewCompone
   /** 与详情共用的宿主头像和关注状态适配。 */ options: NotificationRendererOptions;
 }) {
   const { state } = use_inbox(store, props);
-  const [query, set_query] = useState("");
   const [filter, set_filter] = useState("all");
   const choose = async (entry: InboxEntry) => {
     props.navigation.navigate({ entry_key: entry.key });
@@ -23,9 +22,9 @@ export function Inbox_sidebar({ store, options, ...props }: PowerMainviewCompone
     view_id: "inbox_detail", resource_key: entry.key, title: entry.title, input: { entry_key: entry.key },
   });
   };
-  const { Sidebar, Inline, List, Input, Tabs, ListSection, ListHint, ItemMenu, EmptyState, LoadingState, Button } = props.ui.components;
+  const { Sidebar, Tabs, ListSection, ListHint, ItemMenu, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
-  const entries = inbox_entries(data, "all").filter((entry) => `${entry.title} ${entry.summary ?? ""} ${entry.source}`.toLowerCase().includes(query.trim().toLowerCase()));
+  const entries = inbox_entries(data, "all");
   const attention_keys = new Set(inbox_entries(data, "pending").map((entry) => entry.key));
   // 失效请求仍可查看；未读失败只在关注组展示，阅读后自然归入通知组。
   const groups = [
@@ -39,7 +38,9 @@ export function Inbox_sidebar({ store, options, ...props }: PowerMainviewCompone
     props.ui.invalidate();
   };
   const busy = !!state.update_action;
-  return <Sidebar toolbar={<Inline><Input type="search" value={query} placeholder="搜索事项…" on_value_change={set_query} /><Tabs value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} /></Inline>} actions={
+  return <Sidebar
+    filters={<Tabs variant="segmented" value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} />}
+    actions={
     <ItemMenu label="收件箱操作" actions={[
       { action_id: "read_all_updates", label: "全部通知标为已读", disabled: busy || !data?.unread_update_count, on_select: () => update_notifications("read") },
       { action_id: "clear_read_updates", label: "清除已读通知", disabled: busy || !data?.items.some((item) => item.scope === "inbox" && item.read), on_select: () => update_notifications("clear_read") },

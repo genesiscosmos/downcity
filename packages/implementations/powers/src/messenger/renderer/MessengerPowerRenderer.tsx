@@ -16,12 +16,11 @@ const create_route = (provider: MessengerProvider) => ({ view: "create", provide
 export const MESSENGER_POWER_RENDERER = define_power_renderer({
   activity: MESSENGER_ACTIVITY_RENDERER,
   sidebar: function messenger_sidebar({ power, navigation, ui }) {
-    const { Callout, EmptyState, LoadingState, Sidebar, List, CreateMenu, ListItem, ListSection, Status } = ui.components;
+    const { Callout, EmptyState, LoadingState, Sidebar, CreateMenu, ListItem, ListSection, Status } = ui.components;
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [error, set_error] = useState("");
-    const [query, set_query] = useState("");
     const [provider_filter, set_provider_filter] = useState("");
-    const { Input, Select, Inline } = ui.components;
+    const { Select } = ui.components;
     const open_account = (input: { /** 账号身份；创建时省略。 */ account_id?: string; /** 管理页签。 */ view: string; /** 创建账号的平台。 */ provider?: MessengerProvider }, title: string) => navigation.navigate(input);
 
     useEffect(() => {
@@ -41,9 +40,12 @@ export const MESSENGER_POWER_RENDERER = define_power_renderer({
       on_select: () => open_account(create_route(provider.value), "添加 Bot Account"),
     }))} />;
 
-    return <Sidebar actions={create_menu} toolbar={<Inline><Input type="search" value={query} placeholder="搜索 Bot Accounts…" on_value_change={set_query} /><Select value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} /></Inline>}>
+    return <Sidebar
+      filters={<Select fill value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} />}
+      actions={create_menu}
+    >
       <ListSection label="Bot Accounts">
-        {snapshot?.accounts.filter((account) => (!provider_filter || account.provider === provider_filter) && `${account.name} ${account.account_id}`.toLowerCase().includes(query.trim().toLowerCase())).map((account) => <ListItem
+        {snapshot?.accounts.filter((account) => !provider_filter || account.provider === provider_filter).map((account) => <ListItem
           key={account.account_id}
           active={navigation.route.account_id === account.account_id}
           label={account.name}

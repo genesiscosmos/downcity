@@ -116,6 +116,7 @@ export type {
   PowerRendererModelSelectorProps,
   PowerRendererListItemProps,
   PowerRendererListProps,
+  PowerRendererSidebarProps,
   PowerRendererCreateMenuProps,
   PowerRendererListSectionProps,
   PowerRendererListHintProps,

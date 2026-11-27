@@ -147,6 +147,21 @@ export interface PowerRendererListProps {
   readonly footer?: ReactNode;
 }
 
+/** Sidebar 的业务布局属性；分类筛选与操作由宿主统一排版。 */
+export interface PowerRendererSidebarProps {
+  /** 可滚动的资源列表与导航内容。 */
+  readonly children: ReactNode;
+
+  /** 顶部行右侧的紧凑操作入口，如创建菜单或更多菜单。 */
+  readonly actions?: ReactNode;
+
+  /** 顶部行左侧的分类或范围筛选，不随资源列表滚动。 */
+  readonly filters?: ReactNode;
+
+  /** 固定在列表底部、独立于内容滚动区的次要入口，如设置。 */
+  readonly footer?: ReactNode;
+}
+
 /** 通用列表分区属性。 */
 export interface PowerRendererListSectionProps {
   /** 分区的用户可见名称。 */
@@ -644,8 +659,8 @@ export interface PowerRendererUiComponents {
   /** 通用列表根布局，持有操作区、工具栏、滚动内容与底部入口。 */
   readonly List: (props: PowerRendererListProps) => ReactNode;
 
-  /** 填满宿主 Sidebar 的业务布局，工具栏与底部入口独立于列表滚动。 */
-  readonly Sidebar: (props: PowerRendererListProps) => ReactNode;
+  /** 填满宿主 Sidebar；顶部分类筛选、操作和底部入口独立于列表滚动。 */
+  readonly Sidebar: (props: PowerRendererSidebarProps) => ReactNode;
   /** 通用列表的标准分区。 */
   readonly ListSection: (props: PowerRendererListSectionProps) => ReactNode;
   /** 通用列表的标准项。 */

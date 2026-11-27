@@ -1,6 +1,6 @@
 /**
  * Skill Power 资源浏览界面。
- * 完整资源列表支持 Skills / MCP 分类与搜索。
+ * 完整资源列表按 Skills / MCP 分类展示。
  * 独立详情视图展示正文、来源和使用信息。
  */
 import { useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { Skill_document } from "./SkillDocument.js";
 
 /** Load each resource family independently so one unavailable source does not hide the other. */
 export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
-  const { Sidebar, Inline, List, ListSection, ListItem, EmptyState, Tabs, Input, StatusDot, Callout, LoadingState } = ui.components;
+  const { Sidebar, ListSection, ListItem, EmptyState, Tabs, StatusDot, Callout, LoadingState } = ui.components;
   const [snapshot, set_snapshot] = useState<SkillPageSnapshot>();
   const [mcp, set_mcp] = useState<McpStatusResult>();
   const [skill_error, set_skill_error] = useState("");
@@ -30,11 +30,8 @@ export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewC
   }, [power, ui.revision]);
   const { route, navigate } = navigation;
   const resource_kind = route.resource_kind === "mcp" ? "mcp" : "skill";
-  const stored_query = route[`${resource_kind}_query`];
-  const query = typeof stored_query === "string" ? stored_query : "";
-  const normalized_query = query.trim().toLowerCase();
-  const resources = collect_skills(snapshot).filter((item) => `${item.name} ${item.skill_id} ${item.description}`.toLowerCase().includes(normalized_query));
-  const servers = (mcp?.servers ?? []).filter((server) => server.id.toLowerCase().includes(normalized_query)).slice().sort((left, right) => left.id.localeCompare(right.id));
+  const resources = collect_skills(snapshot);
+  const servers = (mcp?.servers ?? []).slice().sort((left, right) => left.id.localeCompare(right.id));
   const select_resource = (selected_id: string, title: string) => navigate({ ...route, resource_kind, resource_id: selected_id, title });
   const switch_kind = (value: string) => {
     const next_kind = value === "mcp" ? "mcp" : "skill";
@@ -42,20 +39,19 @@ export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewC
     navigate({ ...route, resource_kind: next_kind, resource_id: "", title: "" });
   };
   return <Sidebar
-    toolbar={<Inline><Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />
-      <Input type="search" value={query} placeholder={resource_kind === "skill" ? "搜索 Skills…" : "搜索 MCP…"} on_value_change={(value) => navigate({ ...route, [`${resource_kind}_query`]: value })} /></Inline>}
+    filters={<Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />}
   >
     <ListSection spacing="comfortable">
       {resource_kind === "skill" ? <>
         {!snapshot && !skill_error ? <LoadingState label="正在读取 Skills…" /> : null}
         {skill_error ? <Callout tone="danger">{skill_error}</Callout> : null}
         {resources.map((item) => <ListItem key={item.route_id} resource_kind="skill" active={route.resource_id === item.route_id} label={item.name} description={item.description} on_select={() => select_resource(item.route_id, item.name)} />)}
-        {snapshot && !resources.length ? <EmptyState size="compact" title={normalized_query ? "没有匹配的 Skill" : "还没有 Skill"} /> : null}
+        {snapshot && !resources.length ? <EmptyState size="compact" title="还没有 Skill" /> : null}
       </> : <>
         {!mcp && !mcp_error ? <LoadingState label="正在读取 MCP…" /> : null}
         {mcp_error ? <Callout tone="danger">{mcp_error}</Callout> : null}
         {servers.map((server) => <ListItem key={server.id} resource_kind="mcp" active={route.resource_id === server.id} label={server.id} trailing={<StatusDot tone={server.state === "ready" ? "success" : server.state === "error" ? "danger" : server.state === "idle" || server.state === "disabled" ? "muted" : "warning"} label={server.state} />} on_select={() => select_resource(server.id, server.id)} />)}
-        {mcp && !servers.length ? <EmptyState size="compact" title={normalized_query ? "没有匹配的 MCP Server" : "还没有 MCP Server"} /> : null}
+        {mcp && !servers.length ? <EmptyState size="compact" title="还没有 MCP Server" /> : null}
       </>}
     </ListSection>
   </Sidebar>;

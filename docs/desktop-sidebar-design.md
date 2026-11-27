@@ -152,7 +152,7 @@ Workspace 会话树不占行首槽：它的行首是 24px 的箭头按钮（`tre
 
 窗口行包含同级的左侧工作区与右侧 BayBar。左侧主 Header 下方，整行容器固定左右 8px 留白、顶部不留空隙，底部仅 Mainview 保留 8px，Sidebar 延伸到底边，Sidebar 与 Mainview 在内部直接并排且无额外间距；只有 Mainview 使用 `rounded-shell bg-background`；Sidebar 只承载当前业务列表、筛选和操作，Mainview 展示当前页面。BayBar 位于整个左侧工作区之外的最右侧。Sidebar Panel 使用透明背景透出窗口底色，左右外围留白由整行容器承担，Mainview 单独负责底部间距，内部行契约不变，列表左内边距 4px，右侧内容内缩与滚动槽合计 12px，顶部操作右缘同步；滚动条仍直接贴齐 Mainview 边缘；Mainview 使用 `bg-background`，列表与正文之间不绘制分隔线。业务 SidebarHeader 与 Mainview Header 同为 40px，在公共顶栏下方对齐，承载新建等页面操作。公共顶栏中间空白用于窗口拖拽，按钮显式关闭拖拽；Mainview 内部 Header 不拖动窗口。原生窗口控件避让由公共顶栏负责。
 
-业务侧栏不重复业务标题，原生页面和 Power 的 `ui.Sidebar` 共用宿主 Header / Panel / Content，业务内容从业务 Header 下方独立滚动。Power 成对声明 `sidebar` / `mainview`，共享路由与刷新版本；`ui.Page` 组织主内容。资源 `views` 与 BayBar 保持独立。Notification 响应表单只在具备标签上下文、关闭 guard 和私密 IPC 的 BayBar 详情中挂载。Task 业务侧栏选择集合，主内容保留搜索、排序、筛选、日期和滚动状态。设置条目继续复用既有组件。
+业务侧栏不重复业务标题，原生页面和 Power 的 `ui.Sidebar` 共用宿主 Header / Panel / Content。`Sidebar` 分别声明 `filters` 和 `actions`：固定 40px 顶部行左侧放分类或范围筛选，右侧放紧凑操作入口，与列表共用左右对齐线。侧栏不提供搜索框，Memory 记录集合关闭搜索并保留分页。顶部行固定，资源内容独立滚动。Power 成对声明 `sidebar` / `mainview`，共享路由与刷新版本；`ui.Page` 组织主内容。资源 `views` 与 BayBar 保持独立。Notification 响应表单只在具备标签上下文、关闭 guard 和私密 IPC 的 BayBar 详情中挂载。Task 业务侧栏选择集合，主内容保留搜索、排序、筛选、日期和滚动状态。设置条目继续复用既有组件。
 
 
 ### 3.1 Works 树的置顶区

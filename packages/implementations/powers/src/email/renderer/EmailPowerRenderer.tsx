@@ -29,7 +29,7 @@ function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
     Callout,
     EmptyState,
     LoadingState,
-    Sidebar, Input,
+    Sidebar,
     CreateMenu,
     ListItem,
     ListSection,
@@ -52,7 +52,6 @@ function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
       disposed = true;
     };
   }, [power, ui.revision, revision]);
-  const [query, set_query] = useState("");
   const agent_id = route_text(navigation.route.agent_id);
   const open_account = (account_id: string, title: string, view = "inbox") => navigation.navigate({ account_id, agent_id, view });
   return (
@@ -70,10 +69,9 @@ function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
           ]}
         />
       }
-      toolbar={<Input type="search" value={query} placeholder="搜索邮箱…" on_value_change={set_query} />}
     >
       <ListSection label="邮箱账号">
-        {snapshot?.accounts.filter((account) => `${account.label} ${account.address}`.toLowerCase().includes(query.trim().toLowerCase())).map((account) => (
+        {snapshot?.accounts.map((account) => (
           <ListItem
             key={account.id}
             active={navigation.route.account_id === account.id}
