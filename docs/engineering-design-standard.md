@@ -287,9 +287,9 @@ Workspace 是 GroupSession 的执行资源，随后由成员 AgentSession 使用
 Plugin 可以独立提供两类可选能力：
 
 - `main`：统一导出 City Plugin 实例、生命周期与宿主管理 actions。
-- `renderer`：按宿主协议声明的 React ESM 入口，默认导出完整 `page` 业务页面；`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息 `view` 独立声明。
+- `renderer`：按宿主协议声明的 React ESM 入口，成对导出 `sidebar` / `mainview` 业务插槽；`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息 `view` 独立声明。
 
-这些能力属于同一个 Plugin ID，不再引入 Agent Plugin 身份或 contributions DSL。`page` 与 `config` 是独立界面能力。`PowerRendererDefinition.page?: PowerPageComponent` 接收 `{ power, navigation, notifications, ui }`，注册能力为 `has_page`，页面 action surface 为 `page`。完整页面使用 `Page`；集合复用 `List`、`ListSection`、`ListItem`、`TreeItem`、`ListHint` 与 `CreateMenu`。SDK 用户也可以不经过安装协议，直接把 Plugin 模块交给 City。
+这些能力属于同一个 Plugin ID。工作页面成对声明 `sidebar` 与 `mainview`，两者接收 `{ power, navigation, notifications, ui }`，共享业务网关、路由和刷新版本。注册能力为 `has_sidebar` / `has_mainview`，业务 action surface 为 `mainview`。Sidebar 使用宿主 `Sidebar` 布局展示资源和筛选，主内容使用 `Page`；集合复用 `List`、`ListSection`、`ListItem`、`TreeItem`、`ListHint` 与 `CreateMenu`。`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息渲染独立声明。SDK 用户可直接把 Plugin 模块交给 City。
 
 Plugin 执行实例可以提供：
 

@@ -1,7 +1,7 @@
 /** Messenger 完整账号资源列表与独立管理视图。 */
 
 import { useEffect, useRef, useState } from "react";
-import type { PowerPageComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
 import type { PowerJsonValue } from "@downcity/city/power";
 import { define_power_renderer } from "@downcity/city/power/react";
 import { MESSENGER_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
@@ -15,14 +15,14 @@ const create_route = (provider: MessengerProvider) => ({ view: "create", provide
 /** Messenger Power Renderer 定义。 */
 export const MESSENGER_POWER_RENDERER = define_power_renderer({
   activity: MESSENGER_ACTIVITY_RENDERER,
-  page: function messenger_page({ power, ui }) {
-    const { Callout, EmptyState, LoadingState, Page, List, CreateMenu, ListItem, ListSection, Status } = ui.components;
+  sidebar: function messenger_sidebar({ power, navigation, ui }) {
+    const { Callout, EmptyState, LoadingState, Sidebar, List, CreateMenu, ListItem, ListSection, Status } = ui.components;
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [error, set_error] = useState("");
     const [query, set_query] = useState("");
     const [provider_filter, set_provider_filter] = useState("");
     const { Input, Select, Inline } = ui.components;
-    const open_account = (input: { /** 账号身份；创建时省略。 */ account_id?: string; /** 管理页签。 */ view: string; /** 创建账号的平台。 */ provider?: MessengerProvider }, title: string) => ui.open_view({ view_id: "account", resource_key: input.account_id ?? `create:${input.provider}`, title, input });
+    const open_account = (input: { /** 账号身份；创建时省略。 */ account_id?: string; /** 管理页签。 */ view: string; /** 创建账号的平台。 */ provider?: MessengerProvider }, title: string) => navigation.navigate(input);
 
     useEffect(() => {
       let disposed = false;
@@ -41,10 +41,11 @@ export const MESSENGER_POWER_RENDERER = define_power_renderer({
       on_select: () => open_account(create_route(provider.value), "添加 Bot Account"),
     }))} />;
 
-    return <Page><List actions={create_menu} toolbar={<Inline><Input type="search" value={query} placeholder="搜索 Bot Accounts…" on_value_change={set_query} /><Select value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} /></Inline>}>
+    return <Sidebar actions={create_menu} toolbar={<Inline><Input type="search" value={query} placeholder="搜索 Bot Accounts…" on_value_change={set_query} /><Select value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} /></Inline>}>
       <ListSection label="Bot Accounts">
         {snapshot?.accounts.filter((account) => (!provider_filter || account.provider === provider_filter) && `${account.name} ${account.account_id}`.toLowerCase().includes(query.trim().toLowerCase())).map((account) => <ListItem
           key={account.account_id}
+          active={navigation.route.account_id === account.account_id}
           label={account.name}
           description={provider_label(account.provider)}
           trailing={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>}
@@ -54,8 +55,10 @@ export const MESSENGER_POWER_RENDERER = define_power_renderer({
         {snapshot && snapshot.accounts.length === 0 ? <EmptyState size="compact" title="还没有 Bot Account" /> : null}
       </ListSection>
       {error ? <Callout tone="danger">{error}</Callout> : null}
-    </List></Page>;
+    </Sidebar>;
   },
+
+  mainview: Messenger_account_content,
 
   views: [{ id: "account", label: "Bot Account", component: messenger_account_view }],
 });
@@ -67,7 +70,7 @@ function messenger_account_view({ input, power, ui }: PowerViewComponentProps) {
 }
 
 /** 独立账号管理内容，包含配置、路由、授权及活动。 */
-function Messenger_account_content({ power, navigation, ui }: Pick<PowerPageComponentProps, "power" | "navigation" | "ui">) {
+function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainviewComponentProps, "power" | "navigation" | "ui">) {
     const { Button, Callout, EmptyState, Group, Inline, Input, LoadingState, Page, Row, Section, Select, Stack, Status, Switch, Tabs, Toolbar } = ui.components;
     const account_id = read_route(navigation.route.account_id);
     const view = read_route(navigation.route.view) || "overview";
@@ -288,7 +291,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerPageComp
         title={account.name}
         description={provider_label(account.provider)}
         leading={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>}
-        actions={<><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.test", { account_id }, "连接测试已完成")}>测试连接</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.restart", { account_id }, "Bot 已重连")}>重连</Button><Button variant="destructive" disabled={busy} on_click={() => void remove()}>删除</Button></>}
+        actions={<><Button on_click={() => ui.open_view({ view_id: "account", resource_key: account_id, title: account.name, input: account_route(account_id, view) })}>在详情栏打开</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.test", { account_id }, "连接测试已完成")}>测试连接</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.restart", { account_id }, "Bot 已重连")}>重连</Button><Button variant="destructive" disabled={busy} on_click={() => void remove()}>删除</Button></>}
       />
       <Tabs value={view} label="Bot Account 管理页面" items={tabs} on_value_change={(next) => navigation.navigate(account_route(account_id, next))} />
       {error ? <Callout tone="danger">{error}</Callout> : null}

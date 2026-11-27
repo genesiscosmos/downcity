@@ -272,7 +272,8 @@ export interface PowerDefinition {
 export interface CityPowerRegistration {
   /** 用户文档绝对路径。 */ readonly readme: string;
   /** 是否提供与工作区分离的设置中心 Config 面板。 */ readonly has_config: boolean;
-  /** 是否提供完整业务页面。 */ readonly has_page: boolean;
+  /** 是否提供业务资源侧栏。 */ readonly has_sidebar: boolean;
+  /** 是否提供配套主内容。 */ readonly has_mainview: boolean;
   /** City 持有的唯一 PowerDefinition 实例。 */ readonly power: PowerDefinition;
 }
 

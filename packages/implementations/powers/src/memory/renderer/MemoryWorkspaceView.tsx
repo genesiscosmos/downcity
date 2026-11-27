@@ -1,11 +1,11 @@
 /** Workspace 共享知识管理：使用现有 Page/Field/Select，只选择宿主授权项目。 */
 import { useEffect, useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { MemoryManagementScopes } from "../types/MemoryManagement.js";
 import { Memory_records_view } from "./MemoryRecordsView.js";
 
 /** 项目切换以真实 Workspace 身份重建内容，草稿不跨项目复用。 */
-export function memory_workspace_view({ power, ui }: PowerPageComponentProps) {
+export function memory_workspace_view({ power, ui }: PowerMainviewComponentProps) {
   const { Stack, Field, Select, EmptyState, Callout } = ui.components;
   const [scopes, set_scopes] = useState<MemoryManagementScopes>();
   const [workspace_id, set_workspace_id] = useState("");

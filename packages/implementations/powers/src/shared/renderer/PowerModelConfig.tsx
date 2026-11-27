@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { same_model } from "@downcity/type";
 import type { ModelReference } from "@downcity/type";
-import type { PowerConfigComponentProps, PowerActionGateway, PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerConfigComponentProps, PowerActionGateway, PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { PowerModelSnapshot } from "../types/PowerModelConfig.js";
 
 /** 只依赖已绑定 Power 的网关和宿主 UI，不访问 Desktop 私有 API。 */
-export function PowerModelConfig({ power, ui }: Pick<PowerPageComponentProps, "power" | "ui">) {
+export function PowerModelConfig({ power, ui }: Pick<PowerMainviewComponentProps, "power" | "ui">) {
   const [snapshot, set_snapshot] = useState<PowerModelSnapshot>();
   const [error, set_error] = useState("");
   const [saving, set_saving] = useState(false);

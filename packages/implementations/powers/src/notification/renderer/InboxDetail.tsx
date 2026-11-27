@@ -1,6 +1,6 @@
 /** Inbox 主页面事项：宿主唯一顶栏承载操作，标题、来源和内容共用阅读列；保留原交互与可见已读规则。 */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { RespondSessionInteractionInput } from "@downcity/type";
 import type { InboxEntry } from "../types/Inbox.js";
 import type { NotificationRendererOptions } from "../types/NotificationRenderer.js";
@@ -21,7 +21,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
   /** 当前界面是否成功完成了该交互。 */ handled: boolean;
   /** 共享展示状态。 */ store: InboxStore;
   /** 复用的宿主表单与导航。 */ options: NotificationRendererOptions;
-  /** 当前宿主接口，仍由原Session验证提交。 */ props: Pick<PowerPageComponentProps, "power" | "ui">;
+  /** 当前宿主接口，仍由原Session验证提交。 */ props: Pick<PowerMainviewComponentProps, "power" | "ui">;
   /** 用户确认后选择的下一项。 */ next?: InboxEntry;
   /** 带草稿确认的选择动作。 */ choose: (entry: InboxEntry) => Promise<void>;
   /** 只有实际可见的详情允许自动已读，由主视图控制。 */ can_read: boolean;

@@ -1,5 +1,5 @@
 /**
- * Power Page、Config、Agent Profile、独立视图、Message 与宿主 UI 注入协议。
+ * Power Sidebar、Mainview、Config、Agent Profile、独立视图、Message 与宿主 UI 注入协议。
  *
  * Agent Profile 通过可选 agent_config 声明单个页签。宿主按已启用 Power 收集，
  * 为页签 ID 添加 Power 命名空间，并注入当前 Agent、业务网关与统一 UI。
@@ -30,7 +30,7 @@ export interface PowerConfigGateway {
   ): Promise<Result>;
 }
 
-/** Power Page 使用的宿主导航。 */
+/** Power 业务侧栏与主内容共享的宿主导航。 */
 export interface PowerRendererNavigation {
   /** 当前 Power 工作区的 JSON 路由状态。 */
   readonly route: PowerJsonObject;
@@ -643,6 +643,9 @@ export interface PowerRendererUiComponents {
   readonly ModelSelector: (props: PowerRendererModelSelectorProps) => ReactNode;
   /** 通用列表根布局，持有操作区、工具栏、滚动内容与底部入口。 */
   readonly List: (props: PowerRendererListProps) => ReactNode;
+
+  /** 填满宿主 Sidebar 的业务布局，工具栏与底部入口独立于列表滚动。 */
+  readonly Sidebar: (props: PowerRendererListProps) => ReactNode;
   /** 通用列表的标准分区。 */
   readonly ListSection: (props: PowerRendererListSectionProps) => ReactNode;
   /** 通用列表的标准项。 */
@@ -742,8 +745,8 @@ export interface PowerRendererUi {
   readonly components: PowerRendererUiComponents;
 }
 
-/** Power 完整业务页面接收的属性。 */
-export interface PowerPageComponentProps {
+/** Power 主内容接收的业务属性；与资源侧栏共享相同的宿主状态。 */
+export interface PowerMainviewComponentProps {
   /** 已绑定当前 Power 的业务 action 网关。 */
   readonly power: PowerActionGateway;
 
@@ -757,6 +760,12 @@ export interface PowerPageComponentProps {
   readonly ui: PowerRendererUi;
 }
 
+/** Power 业务侧栏与主内容共享路由、网关和刷新语义。 */
+export interface PowerSidebarComponentProps extends PowerMainviewComponentProps {}
+
+/** Power 的业务资源列表或筛选组件。 */
+export type PowerSidebarComponent = (props: PowerSidebarComponentProps) => ReactNode;
+
 /** Power Config 接收的属性。 */
 export interface PowerConfigComponentProps {
   /** 已绑定当前 Power 身份的 Config action 网关。 */
@@ -766,9 +775,9 @@ export interface PowerConfigComponentProps {
   readonly ui: PowerRendererUi;
 }
 
-/** Power 自己拥有的完整业务页面组件。 */
-export type PowerPageComponent = (
-  props: PowerPageComponentProps,
+/** Power 自己拥有的业务主内容组件。 */
+export type PowerMainviewComponent = (
+  props: PowerMainviewComponentProps,
 ) => ReactNode;
 
 /** Agent 配置页签接收的属性；Agent 身份由宿主提供，业务操作由所属 Power 校验。 */
@@ -887,8 +896,11 @@ export interface PowerRendererDefinition {
   /** 操作过程的纯文本描述与按需挂载的详情；允许单独注册。 */
   readonly activity?: import("./PowerActivityRenderer.js").PowerActivityRenderer;
 
-  /** Power 在宿主中呈现的完整业务页面；允许独立注册。 */
-  readonly page?: PowerPageComponent;
+  /** Power 业务资源侧栏；必须与 mainview 成对注册。 */
+  readonly sidebar?: PowerSidebarComponent;
+
+  /** 与业务侧栏成对注册的主内容。 */
+  readonly mainview?: PowerMainviewComponent;
 
   /** 设置中心内由宿主绑定当前 Power 的独立配置界面。 */
   readonly config?: PowerConfigComponent;

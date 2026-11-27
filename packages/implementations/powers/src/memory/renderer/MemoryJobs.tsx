@@ -1,6 +1,6 @@
 /** Memory 处理记录：列表只展示状态，独立授权详情接口展示有界的固定差异与证据。 */
 import { useEffect, useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { MemoryJobView } from "../types/MemoryJob.js";
 
 /** 与宿主 jobs action 对齐的分页结果。 */
@@ -12,7 +12,7 @@ interface MemoryJobsPage {
 }
 
 /** Records are bound to their owning user or Agent, with no project filter. */
-interface MemoryJobsProps extends Pick<PowerPageComponentProps, "power" | "ui"> {
+interface MemoryJobsProps extends Pick<PowerMainviewComponentProps, "power" | "ui"> {
   /** Owning category; the main page defaults to user records. */
   scope?: "user" | "agent";
   /** Required when displaying a specific Agent's records. */

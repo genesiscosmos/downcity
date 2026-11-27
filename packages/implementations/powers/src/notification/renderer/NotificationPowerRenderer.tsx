@@ -5,8 +5,9 @@ import { NOTIFICATION_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivi
 import type { PowerRendererDefinition } from "@downcity/city/power/react";
 import type { NotificationRendererOptions } from "../types/NotificationRenderer.js";
 import { InboxStore } from "./InboxStore.js";
-import { Inbox_page } from "./InboxPage.js";
+import { Inbox_sidebar } from "./InboxSidebar.js";
 import { Inbox_detail_view } from "./InboxDetailView.js";
+import { NotificationMainview } from "./NotificationMainview.js";
 
 /** 普通宿主使用标准只读与响应适配。 */
 export const NOTIFICATION_POWER_RENDERER = create_notification_power_renderer();
@@ -15,10 +16,11 @@ export const NOTIFICATION_POWER_RENDERER = create_notification_power_renderer();
 export function create_notification_power_renderer(options: NotificationRendererOptions = {}): PowerRendererDefinition {
   return define_power_renderer({
     activity: NOTIFICATION_ACTIVITY_RENDERER,
-    page: function notification_page(props) {
+    sidebar: function notification_sidebar(props) {
       const [store] = useState(() => new InboxStore());
-      return <Inbox_page {...props} store={store} options={options} />;
+      return <Inbox_sidebar {...props} store={store} options={options} />;
     },
+    mainview: NotificationMainview,
     views: [{ id: "inbox_detail", label: "Inbox", component: function notification_detail(props) {
       const [store] = useState(() => new InboxStore());
       return <Inbox_detail_view {...props} store={store} options={options} />;

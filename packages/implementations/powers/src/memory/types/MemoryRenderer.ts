@@ -1,13 +1,13 @@
 /** Memory 记录界面的宿主依赖与固定范围。 */
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { MemoryKind, MemoryScopeType } from "./MemoryRecord.js";
 
 /** 同一界面只绑定一个真实管理对象和种类。 */
 export interface MemoryRecordsViewProps {
   /** 可信宿主 action gateway。 */
-  power: PowerPageComponentProps["power"];
+  power: PowerMainviewComponentProps["power"];
   /** 现有主题与共享组件。 */
-  ui: PowerPageComponentProps["ui"];
+  ui: PowerMainviewComponentProps["ui"];
   /** 数据归属类别。 */
   scope: MemoryScopeType;
   /** 当前视图的内容种类。 */

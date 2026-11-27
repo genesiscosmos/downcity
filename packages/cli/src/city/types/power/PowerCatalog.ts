@@ -23,7 +23,9 @@ export interface PowerCatalogItem {
   has_main: boolean;
 
   /** Power 是否提供完整业务页面。 */
-  has_page: boolean;
+  has_sidebar: boolean;
+  /** 是否提供业务主内容插槽，与 sidebar 成对声明。 */
+  has_mainview: boolean;
 
   /** Power 是否提供与工作区分离的设置中心 Config 面板。 */
   has_config: boolean;

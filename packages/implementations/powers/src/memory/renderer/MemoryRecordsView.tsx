@@ -1,6 +1,6 @@
 /** User、Agent、Workspace 复用的按条管理内容；沿用宿主共享组件与实际读取版本。 */
 import { useEffect, useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { MemoryKind, MemoryRecord, MemoryReadResult, MemoryListResult, MemoryWriteResult, MemoryScopeType } from "../types/MemoryProtocol.js";
 import type { MemoryAgreementBudget } from "../types/MemoryManagement.js";
 import { memory_display_label } from "../runtime/MemorySchema.js";

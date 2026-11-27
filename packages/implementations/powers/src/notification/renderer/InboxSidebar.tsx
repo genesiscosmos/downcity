@@ -1,6 +1,6 @@
-/** Inbox 完整资源页：按关注与通知组织内容预览，统一承载整理操作、读取重试和列表焦点。 */
+/** Inbox 业务侧栏：按关注与通知组织内容预览，统一承载整理操作、读取重试和列表焦点。 */
 import { useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { NotificationRendererOptions } from "../types/NotificationRenderer.js";
 import type { InboxEntry } from "../types/Inbox.js";
 import { InboxStore } from "./InboxStore.js";
@@ -10,17 +10,20 @@ import { InboxList } from "./InboxList.js";
 import { InboxIcon } from "./InboxIcon.js";
 
 /** 列表只打开独立详情视图，不挂载交互表单。 */
-export function Inbox_page({ store, options, ...props }: PowerPageComponentProps & {
+export function Inbox_sidebar({ store, options, ...props }: PowerMainviewComponentProps & {
   /** Renderer 工厂拥有的临时共享状态。 */ store: InboxStore;
   /** 与详情共用的宿主头像和关注状态适配。 */ options: NotificationRendererOptions;
 }) {
   const { state } = use_inbox(store, props);
   const [query, set_query] = useState("");
   const [filter, set_filter] = useState("all");
-  const choose = async (entry: InboxEntry) => props.ui.open_view({
+  const choose = async (entry: InboxEntry) => {
+    props.navigation.navigate({ entry_key: entry.key });
+    props.ui.open_view({
     view_id: "inbox_detail", resource_key: entry.key, title: entry.title, input: { entry_key: entry.key },
   });
-  const { Page, Inline, List, Input, Tabs, ListSection, ListHint, ItemMenu, EmptyState, LoadingState, Button } = props.ui.components;
+  };
+  const { Sidebar, Inline, List, Input, Tabs, ListSection, ListHint, ItemMenu, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
   const entries = inbox_entries(data, "all").filter((entry) => `${entry.title} ${entry.summary ?? ""} ${entry.source}`.toLowerCase().includes(query.trim().toLowerCase()));
   const attention_keys = new Set(inbox_entries(data, "pending").map((entry) => entry.key));
@@ -36,7 +39,7 @@ export function Inbox_page({ store, options, ...props }: PowerPageComponentProps
     props.ui.invalidate();
   };
   const busy = !!state.update_action;
-  return <Page><List toolbar={<Inline><Input type="search" value={query} placeholder="搜索事项…" on_value_change={set_query} /><Tabs value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} /></Inline>} actions={
+  return <Sidebar toolbar={<Inline><Input type="search" value={query} placeholder="搜索事项…" on_value_change={set_query} /><Tabs value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} /></Inline>} actions={
     <ItemMenu label="收件箱操作" actions={[
       { action_id: "read_all_updates", label: "全部通知标为已读", disabled: busy || !data?.unread_update_count, on_select: () => update_notifications("read") },
       { action_id: "clear_read_updates", label: "清除已读通知", disabled: busy || !data?.items.some((item) => item.scope === "inbox" && item.read), on_select: () => update_notifications("clear_read") },
@@ -53,5 +56,5 @@ export function Inbox_page({ store, options, ...props }: PowerPageComponentProps
         <InboxList entries={group.entries} busy={busy} choose={choose} update_notifications={update_notifications} props={props} options={options} />
       </ListSection>)}
     </div>
-  </List></Page>;
+  </Sidebar>;
 }

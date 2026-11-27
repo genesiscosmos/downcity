@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { define_power_renderer } from "@downcity/city/power/react";
 import type {
-  PowerPageComponentProps,
+  PowerMainviewComponentProps,
 } from "@downcity/city/power/react";
 import type {
   EmailAgentSnapshot,
@@ -23,13 +23,13 @@ function route_text(value: unknown): string {
 }
 
 /** 账号列表只展示配置，不触发联网收取，也不自行推断连接状态。 */
-function email_page({ power, navigation, ui }: PowerPageComponentProps) {
+function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
   const {
     Button,
     Callout,
     EmptyState,
     LoadingState,
-    Page, List, Input,
+    Sidebar, Input,
     CreateMenu,
     ListItem,
     ListSection,
@@ -54,12 +54,9 @@ function email_page({ power, navigation, ui }: PowerPageComponentProps) {
   }, [power, ui.revision, revision]);
   const [query, set_query] = useState("");
   const agent_id = route_text(navigation.route.agent_id);
-  const open_account = (account_id: string, title: string, view = "inbox") => ui.open_view({
-    view_id: "email_account", resource_key: account_id || "create", title,
-    input: { account_id, agent_id, view },
-  });
+  const open_account = (account_id: string, title: string, view = "inbox") => navigation.navigate({ account_id, agent_id, view });
   return (
-    <Page><List
+    <Sidebar
       actions={
         <CreateMenu
           label="添加邮箱"
@@ -79,6 +76,7 @@ function email_page({ power, navigation, ui }: PowerPageComponentProps) {
         {snapshot?.accounts.filter((account) => `${account.label} ${account.address}`.toLowerCase().includes(query.trim().toLowerCase())).map((account) => (
           <ListItem
             key={account.id}
+            active={navigation.route.account_id === account.id}
             label={account.label}
             description={account.address}
             on_select={() => open_account(account.id, account.label)}
@@ -99,7 +97,7 @@ function email_page({ power, navigation, ui }: PowerPageComponentProps) {
           </Button>
         </Callout>
       ) : null}
-    </List></Page>
+    </Sidebar>
   );
 }
 
@@ -109,7 +107,7 @@ function Email_account_content({
   navigation,
   ui,
   options,
-}: Pick<PowerPageComponentProps, "power" | "navigation" | "ui"> & {
+}: Pick<PowerMainviewComponentProps, "power" | "navigation" | "ui"> & {
   /** 宿主注入的 Chat 导航，普通只读 Renderer 可以省略。 */
   options?: EmailRendererOptions;
 }) {
@@ -149,7 +147,7 @@ function Email_account_content({
   const agent_id = route_text(navigation.route.agent_id);
   const creating = navigation.route.view === "create";
   const account_id =
-    route_text(navigation.route.account_id) || snapshot?.accounts[0]?.id || "";
+    route_text(navigation.route.account_id);
   const account = snapshot?.accounts.find((item) => item.id === account_id);
   const on_saved = (next_id: string) =>
     navigation.navigate({ account_id: next_id, agent_id });
@@ -201,7 +199,7 @@ function Email_account_content({
     (agent) => agent.agent_id === agent_id,
   );
   const scope_control = (
-    <Inline><Button on_click={() => navigation.navigate({ account_id, agent_id, view: "settings" })}>邮箱设置</Button><Field label="执行 Agent">
+    <Inline><Button on_click={() => ui.open_view({ view_id: "email_account", resource_key: account_id, title: account.label, input: { account_id, agent_id, view: "inbox" } })}>在详情栏打开</Button><Button on_click={() => navigation.navigate({ account_id, agent_id, view: "settings" })}>邮箱设置</Button><Field label="执行 Agent">
       <Select
         value={selected_agent ? agent_id : ""}
         options={[
@@ -245,7 +243,8 @@ function Email_account_content({
 export function create_email_power_renderer(options?: EmailRendererOptions) {
   return define_power_renderer({
     activity: EMAIL_ACTIVITY_RENDERER,
-    page: email_page,
+    sidebar: email_sidebar,
+    mainview: function email_mainview(props) { return <Email_account_content {...props} options={options} />; },
     views: [{ id: "email_account", label: "Email", component: function email_account_view({ input, power, ui }) {
       const [route, set_route] = useState(input);
       return <Email_account_content power={power} ui={ui} navigation={{ route, navigate: set_route }} options={options} />;

@@ -1,5 +1,5 @@
 /**
- * Power Page、Config、Agent Profile 与独立视图的 React 契约。
+ * Power Sidebar、Mainview、Config、Agent Profile 与独立视图的 React 契约。
  *
  * Renderer 作为受信任本地 ESM 模块在宿主 React 树中运行。宿主负责注入统一 UI
  * Components 与按界面隔离的 action gateway，Power 不读取宿主内部状态。
@@ -20,10 +20,11 @@ export function define_power_renderer(
 export function get_power_renderer_definition_error(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return "default export must be an object";
   const definition = value as PowerRendererDefinition;
-  if (Object.keys(value).some((key) => !["page", "config", "view", "preview", "activity", "input", "agent_config", "views"].includes(key))) return "unknown renderer capability";
-  for (const slot of ["page", "config", "view", "preview"] as const) {
+  if (Object.keys(value).some((key) => !["sidebar", "mainview", "config", "view", "preview", "activity", "input", "agent_config", "views"].includes(key))) return "unknown renderer capability";
+  for (const slot of ["sidebar", "mainview", "config", "view", "preview"] as const) {
     if (definition[slot] !== undefined && typeof definition[slot] !== "function") return `${slot} must be a component or function`;
   }
+  if (Boolean(definition.sidebar) !== Boolean(definition.mainview)) return "sidebar and mainview must be registered together";
   const activity = definition.activity;
   if (activity !== undefined) {
     if (!activity || typeof activity !== "object" || Array.isArray(activity)) return "activity must be an object";
@@ -56,7 +57,7 @@ export function get_power_renderer_definition_error(value: unknown): string | un
       if (typeof view.component !== "function") return "views.component must be a component";
     }
   }
-  if (!definition.page && !definition.config && !definition.view && !activity && !input && !agent_config && !views?.length) return "at least one UI capability is required";
+  if (!definition.mainview && !definition.config && !definition.view && !activity && !input && !agent_config && !views?.length) return "at least one UI capability is required";
   return undefined;
 }
 
@@ -79,8 +80,10 @@ export type {
   PowerConfigComponent,
   PowerConfigComponentProps,
   PowerConfigGateway,
-  PowerPageComponent,
-  PowerPageComponentProps,
+  PowerSidebarComponent,
+  PowerSidebarComponentProps,
+  PowerMainviewComponent,
+  PowerMainviewComponentProps,
   PowerOpenViewInput,
   PowerViewComponent,
   PowerViewComponentProps,

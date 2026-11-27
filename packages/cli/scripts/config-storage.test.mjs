@@ -19,7 +19,7 @@ function write_power_source(root, input = {}) {
   const main = input.main === null ? undefined : input.main ?? "dist/main.js";
   const renderer_input = input.renderer === null ? undefined : input.renderer ?? "dist/page.js";
   const renderer = typeof renderer_input === "string"
-    ? { entry: renderer_input, capabilities: { page: true, config: true } }
+    ? { entry: renderer_input, capabilities: { sidebar: true, mainview: true, config: true } }
     : renderer_input;
   const readme_path = input.readme_path === null ? undefined : input.readme_path ?? "README.md";
   fs.writeFileSync(
@@ -229,7 +229,7 @@ test("第三方 Power 使用 definition ID 目录和统一入口协议", async (
     const installed = await installer.install_power(power_source);
     assert.equal(installed.id, "example");
     assert.equal(installed.main, "dist/main.js");
-    assert.deepEqual(installed.renderers, { "downcity.desktop.react.v1": { entry: "dist/page.js", capabilities: { page: true, config: true } } });
+    assert.deepEqual(installed.renderers, { "downcity.desktop.react.v1": { entry: "dist/page.js", capabilities: { sidebar: true, mainview: true, config: true } } });
     assert.equal(installed.readme, "README.md");
     assert.match(installed.integrity, /^sha256-[a-f0-9]{64}$/u);
     const power_dir = path.join(platform_root, "powers", "example");
@@ -557,21 +557,25 @@ test("内建 Power Catalog 暴露统一运行与 Renderer 能力", async () => {
     assert.equal(chat.has_main, true);
     // Chat 在完整业务页面内提供 Channel 管理，与内置注册表保持一致。
     assert.equal(chat.has_config, false);
-    assert.equal(chat.has_page, true);
+    assert.equal(chat.has_sidebar, true);
+    assert.equal(chat.has_mainview, true);
     const memory = await catalog.resolve_power_catalog_item("memory");
     assert.equal(memory.has_main, true);
     assert.equal(memory.has_config, false);
     // Memory 页面提供浏览、详情与写入。
-    assert.equal(memory.has_page, true);
+    assert.equal(memory.has_sidebar, true);
+    assert.equal(memory.has_mainview, true);
     const web = await catalog.resolve_power_catalog_item("web");
     assert.equal(web.has_main, true);
     assert.equal(web.has_config, false);
     // Web 在完整业务页面内配置，不提供独立 Config 面板。
-    assert.equal(web.has_page, true);
+    assert.equal(web.has_sidebar, true);
+    assert.equal(web.has_mainview, true);
     const skill = await catalog.resolve_power_catalog_item("skill");
     assert.equal(skill.has_main, true);
     assert.equal(skill.has_config, false);
-    assert.equal(skill.has_page, true);
+    assert.equal(skill.has_sidebar, true);
+    assert.equal(skill.has_mainview, true);
     const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "power", "list"], {
       encoding: "utf8",
       env: { ...process.env, NO_COLOR: "1" },

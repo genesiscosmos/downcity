@@ -4,7 +4,7 @@
  * 独立详情视图展示正文、来源和使用信息。
  */
 import { useEffect, useState } from "react";
-import type { PowerPageComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
 import type { SkillPageSnapshot, SkillPageReadResult } from "@/skill/types/SkillPage.js";
 import type { McpStatusResult } from "@/mcp/types/Mcp.js";
 import { mcp_resource_detail as Mcp_resource_detail } from "@/mcp/renderer/McpResources.js";
@@ -12,8 +12,8 @@ import { collect_skills, find_skill_resource } from "./SkillResourceModel.js";
 import { Skill_document } from "./SkillDocument.js";
 
 /** Load each resource family independently so one unavailable source does not hide the other. */
-export function skill_resource_page({ power, navigation, ui }: PowerPageComponentProps) {
-  const { Page, Inline, List, ListSection, ListItem, EmptyState, Tabs, Input, StatusDot, Callout, LoadingState } = ui.components;
+export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
+  const { Sidebar, Inline, List, ListSection, ListItem, EmptyState, Tabs, Input, StatusDot, Callout, LoadingState } = ui.components;
   const [snapshot, set_snapshot] = useState<SkillPageSnapshot>();
   const [mcp, set_mcp] = useState<McpStatusResult>();
   const [skill_error, set_skill_error] = useState("");
@@ -35,16 +35,13 @@ export function skill_resource_page({ power, navigation, ui }: PowerPageComponen
   const normalized_query = query.trim().toLowerCase();
   const resources = collect_skills(snapshot).filter((item) => `${item.name} ${item.skill_id} ${item.description}`.toLowerCase().includes(normalized_query));
   const servers = (mcp?.servers ?? []).filter((server) => server.id.toLowerCase().includes(normalized_query)).slice().sort((left, right) => left.id.localeCompare(right.id));
-  const select_resource = (selected_id: string, title: string) => ui.open_view({
-    view_id: "skill_resource", resource_key: `${resource_kind}:${selected_id}`, title,
-    input: { resource_kind, resource_id: selected_id },
-  });
+  const select_resource = (selected_id: string, title: string) => navigate({ ...route, resource_kind, resource_id: selected_id, title });
   const switch_kind = (value: string) => {
     const next_kind = value === "mcp" ? "mcp" : "skill";
     if (next_kind === resource_kind) return;
-    navigate({ ...route, resource_kind: next_kind });
+    navigate({ ...route, resource_kind: next_kind, resource_id: "", title: "" });
   };
-  return <Page><List
+  return <Sidebar
     toolbar={<Inline><Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />
       <Input type="search" value={query} placeholder={resource_kind === "skill" ? "搜索 Skills…" : "搜索 MCP…"} on_value_change={(value) => navigate({ ...route, [`${resource_kind}_query`]: value })} /></Inline>}
   >
@@ -52,17 +49,30 @@ export function skill_resource_page({ power, navigation, ui }: PowerPageComponen
       {resource_kind === "skill" ? <>
         {!snapshot && !skill_error ? <LoadingState label="正在读取 Skills…" /> : null}
         {skill_error ? <Callout tone="danger">{skill_error}</Callout> : null}
-        {resources.map((item) => <ListItem key={item.route_id} resource_kind="skill" label={item.name} description={item.description} on_select={() => select_resource(item.route_id, item.name)} />)}
+        {resources.map((item) => <ListItem key={item.route_id} resource_kind="skill" active={route.resource_id === item.route_id} label={item.name} description={item.description} on_select={() => select_resource(item.route_id, item.name)} />)}
         {snapshot && !resources.length ? <EmptyState size="compact" title={normalized_query ? "没有匹配的 Skill" : "还没有 Skill"} /> : null}
       </> : <>
         {!mcp && !mcp_error ? <LoadingState label="正在读取 MCP…" /> : null}
         {mcp_error ? <Callout tone="danger">{mcp_error}</Callout> : null}
-        {servers.map((server) => <ListItem key={server.id} resource_kind="mcp" label={server.id} trailing={<StatusDot tone={server.state === "ready" ? "success" : server.state === "error" ? "danger" : server.state === "idle" || server.state === "disabled" ? "muted" : "warning"} label={server.state} />} on_select={() => select_resource(server.id, server.id)} />)}
+        {servers.map((server) => <ListItem key={server.id} resource_kind="mcp" active={route.resource_id === server.id} label={server.id} trailing={<StatusDot tone={server.state === "ready" ? "success" : server.state === "error" ? "danger" : server.state === "idle" || server.state === "disabled" ? "muted" : "warning"} label={server.state} />} on_select={() => select_resource(server.id, server.id)} />)}
         {mcp && !servers.length ? <EmptyState size="compact" title={normalized_query ? "没有匹配的 MCP Server" : "还没有 MCP Server"} /> : null}
       </>}
     </ListSection>
-  </List></Page>;
+  </Sidebar>;
 }
+
+/** 资源正文使用与 BayBar 标签相同的业务组件，路由只保存资源身份。 */
+export function skill_resource_mainview({ power, navigation, ui }: PowerMainviewComponentProps) {
+  const { Page, EmptyState, Button } = ui.components;
+  const resource_id = typeof navigation.route.resource_id === "string" ? navigation.route.resource_id : "";
+  const resource_kind = navigation.route.resource_kind === "mcp" ? "mcp" : "skill";
+  const title = typeof navigation.route.title === "string" ? navigation.route.title : resource_id;
+  if (!resource_id) return <Page><EmptyState title="选择一个资源" /></Page>;
+  return <><Button on_click={() => ui.open_view({ view_id: "skill_resource", resource_key: `${resource_kind}:${resource_id}`, title, input: { resource_kind, resource_id } })}>在详情栏打开</Button><SkillResourceContent power={power} ui={ui} input={{ resource_kind, resource_id }} /></>;
+}
+
+/** 用稳定组件身份复用业务详情。 */
+const SkillResourceContent = skill_resource_view;
 
 /** Dispatch detail rendering by resource kind; each detail owns its own asynchronous reads. */
 export function skill_resource_view(props: PowerViewComponentProps) {

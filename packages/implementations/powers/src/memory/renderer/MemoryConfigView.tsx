@@ -1,11 +1,11 @@
 /** Memory Power 配置页：知识后端、语义处理和后台整理分别归属，Profile 独立管理。 */
 import { PowerModelConfig } from "../../shared/renderer/PowerModelConfig.js";
 import { useEffect, useState } from "react";
-import type { PowerPageComponentProps } from "@downcity/city/power/react";
+import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { MemoryConfigSnapshot } from "../types/MemoryManagement.js";
 
 /** 资源列表和 Provider 页共用无范围的状态读取契约，卸载后忽略迟到响应。 */
-export function use_memory_config({ power, ui }: Pick<PowerPageComponentProps, "power" | "ui">) {
+export function use_memory_config({ power, ui }: Pick<PowerMainviewComponentProps, "power" | "ui">) {
   const [snapshot, set_snapshot] = useState<MemoryConfigSnapshot>();
   const [error, set_error] = useState("");
   useEffect(() => {
@@ -28,7 +28,7 @@ export function provider_state_label(state: string): string {
 }
 
 /** 默认 Provider 页只展示真实可用能力和当前配置边界。 */
-export function memory_config_view(props: PowerPageComponentProps) {
+export function memory_config_view(props: PowerMainviewComponentProps) {
   const { ui } = props;
   const { Button, Callout, Group, Inline, LoadingState, Stack, Row, Status, Toolbar } = ui.components;
   const { snapshot, error } = use_memory_config(props);
