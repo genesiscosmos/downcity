@@ -49,12 +49,13 @@ import {
 import { wait_shell_session } from "./ShellQueryActions.js";
 
 /**
- * 启动一个 shell session。
+ * 启动一个 shell session；执行方式由调用入口指定，供活动会话投影区分一次性命令。
  */
 export async function start_shell_session(
   state: ShellRuntimeState,
   context: PrivateShellHostContext,
   request: ShellStartRequest,
+  execution_mode: ShellSessionSnapshot["execution_mode"] = "session",
 ): Promise<ShellActionResponse> {
   // Input references have already been resolved exactly once by the caller.
   // Construct redaction state before filesystem writes, approval or spawn.
@@ -113,7 +114,7 @@ export async function start_shell_session(
     approval_status = approval.status;
     if (approval.status !== "approved") {
       return build_denied_approval_response({
-        shell_id,
+        shell_id, execution_mode,
         ...(owner_context_id ? { owner_context_id } : {}),
         cmd: public_metadata.cmd,
         cwd: public_metadata.cwd,
@@ -127,7 +128,7 @@ export async function start_shell_session(
 
   // 同一个脱敏快照用于启动观察与持久化可信回投目标。
   const starting_snapshot: ShellSessionSnapshot = {
-    shell_id, ...(owner_context_id ? { owner_context_id } : {}),
+    shell_id, execution_mode, ...(owner_context_id ? { owner_context_id } : {}),
     ...(request.completion_target ? { completion_target: request.completion_target } : {}),
     cmd: public_metadata.cmd, cwd: public_metadata.cwd, shell_path: public_metadata.shell_path,
     target, execution_backend: target, status: "starting", started_at: Date.now(), updated_at: Date.now(),
@@ -153,7 +154,7 @@ export async function start_shell_session(
   }).catch(async (error: unknown) => {
     if (request.completion_target) {
       await write_shell_snapshot(snapshot_file_path, {
-        shell_id, ...(owner_context_id ? { owner_context_id } : {}),
+        shell_id, execution_mode, ...(owner_context_id ? { owner_context_id } : {}),
         completion_target: request.completion_target,
         cmd: public_metadata.cmd, cwd: public_metadata.cwd, shell_path: public_metadata.shell_path,
         target, execution_backend: target, status: "failed",
@@ -182,7 +183,7 @@ export async function start_shell_session(
   });
   const session: ShellSessionRuntimeState = {
     snapshot: {
-      shell_id,
+      shell_id, execution_mode,
       ...(owner_context_id ? { owner_context_id } : {}),
       ...(request.completion_target ? { completion_target: request.completion_target } : {}),
       cmd: public_metadata.cmd,

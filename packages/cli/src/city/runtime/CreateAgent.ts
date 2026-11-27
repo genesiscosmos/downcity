@@ -26,7 +26,7 @@ export async function create_cli_persistent_agent(
   });
   let agent: Agent | undefined;
   try {
-    agent = await create_cli_agent({ config, root_path: data.root_path, town: city.town });
+    agent = await create_cli_agent({ config, root_path: data.root_path, town: city.town, city });
     city.agents.add(agent);
     return agent;
   } catch (error) {

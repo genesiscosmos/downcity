@@ -49,7 +49,7 @@ export interface AgentSessionActor extends SessionDescriptor {
   /** 当前 session 稳定标识。 */
   readonly id: string;
 
-  /** 当前 Session 创建时确定的当前目录；可在会话中切换。 */
+  /** 当前 Session 创建时确定的 Workspace；归属不可变。 */
   readonly workspace_id?: string;
 
   /** 读取当前 session 详情。 */
@@ -88,6 +88,8 @@ export interface AgentSessionActor extends SessionDescriptor {
  * 本地 Agent 返回的公开 session 接口。
  */
 export interface AgentSession extends AgentSessionActor {
+  /** 本地可信宿主接收；选项不进入远程输入协议。 */
+  prompt(input: AgentSessionPromptInput, options?: import("../sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle>;
   /** 受信宿主提交私密问答；只持久化引用，明文仅存当前 Session 内存。 */
   submit_private_question(input: RespondSessionInteractionInput): Promise<SessionInteractionResult>;
   /** 宿主释放 Session 时清除私密内存；不会删除用户明确配置的目标文件。 */

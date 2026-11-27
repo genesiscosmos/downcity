@@ -1,5 +1,6 @@
 /** Chat Composer 与历史消息编辑器共用的 Tiptap schema。 */
 
+import { AgentMention } from "./agentMentions";
 import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { ChatAttachmentNode, ChatDataNode, ChatReferenceNode } from "./ChatComposerNodes";
@@ -48,5 +49,6 @@ export function create_chat_composer_extensions(placeholder?: string) {
     ChatReferenceNode,
     ChatDataNode,
     DraftAgentRecipient,
+    AgentMention,
   ];
 }

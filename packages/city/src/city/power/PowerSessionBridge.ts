@@ -66,10 +66,10 @@ export function create_power_session_collection(input: {
       const session = await sessions.get(session_id, type);
       return { title: await session.rename(session_title_input.parse({ title: input.title }).title) };
     },
-    archive: async (input) => {
+    archive: async (input, assert_workspace_access) => {
       const { session_id, type, operation_id, root_session_id } = session_archive_input.parse(input);
       try {
-        return session_archive_result.parse({ ...await read_sessions().archive({ id: session_id, type, operation_id, root_session_id }), status: "archived" });
+        return session_archive_result.parse({ ...await read_sessions().archive({ id: session_id, type, operation_id, root_session_id }, assert_workspace_access), status: "archived" });
       } catch (error) {
         if (!(error instanceof Error) || !("code" in error) || error.code !== "session_archive_incomplete") throw error;
         // Worker 的异常通道只保留文本；固定计划的恢复标识必须通过结果通道传递。

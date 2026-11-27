@@ -53,6 +53,8 @@ export type ShellExternalRef = {
  * - 内部运行态（child process / waiter 集合）不会暴露给上层。
  */
 export type ShellSessionSnapshot = {
+  /** 执行入口：exec 为等待完成的一次性命令，session 为独立管理的后台会话。 */
+  execution_mode: "exec" | "session";
   /** shell 唯一标识。 */
   shell_id: string;
   /** 发起该 shell 的 chat/context 标识；不存在时表示非聊天上下文触发。 */

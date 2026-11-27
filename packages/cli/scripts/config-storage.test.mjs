@@ -551,14 +551,14 @@ test("内建 Power Catalog 暴露统一运行与 Renderer 能力", async () => {
   process.env.DC_PLATFORM_ROOT = platform_root;
   try {
     const catalog = await import("../bin/city/process/power/PowerCatalog.js");
-    const chat = await catalog.resolve_power_catalog_item("chat");
-    assert.equal(chat.power_id, "chat");
-    assert.equal(chat.source, "builtin");
-    assert.equal(chat.has_main, true);
-    // Chat 在完整业务页面内提供 Channel 管理，与内置注册表保持一致。
-    assert.equal(chat.has_config, false);
-    assert.equal(chat.has_sidebar, true);
-    assert.equal(chat.has_mainview, true);
+    const messenger = await catalog.resolve_power_catalog_item("messenger");
+    assert.equal(messenger.power_id, "messenger");
+    assert.equal(messenger.source, "builtin");
+    assert.equal(messenger.has_main, true);
+    // Messenger 以独立业务侧栏与主内容管理账号，与内置注册表保持一致。
+    assert.equal(messenger.has_config, false);
+    assert.equal(messenger.has_sidebar, true);
+    assert.equal(messenger.has_mainview, true);
     const memory = await catalog.resolve_power_catalog_item("memory");
     assert.equal(memory.has_main, true);
     assert.equal(memory.has_config, false);
@@ -573,7 +573,7 @@ test("内建 Power Catalog 暴露统一运行与 Renderer 能力", async () => {
     assert.equal(web.has_mainview, true);
     const skill = await catalog.resolve_power_catalog_item("skill");
     assert.equal(skill.has_main, true);
-    assert.equal(skill.has_config, false);
+    assert.equal(skill.has_config, true);
     assert.equal(skill.has_sidebar, true);
     assert.equal(skill.has_mainview, true);
     const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "power", "list"], {
@@ -582,8 +582,8 @@ test("内建 Power Catalog 暴露统一运行与 Renderer 能力", async () => {
     });
     assert.equal(result.status, 0, result.stderr);
     // 断言稳定的 power_id，而不是展示名：`power list` 输出的是 Power 的 title
-    //（chat 的 title 是 "Channels"），title 属于可调整的展示文案。
-    assert.match(result.stdout, /\(chat\)/u);
+    // 展示 title 属于可调整的文案。
+    assert.match(result.stdout, /^messenger\s+/mu);
   } finally {
     delete process.env.DC_PLATFORM_ROOT;
     fs.rmSync(platform_root, { recursive: true, force: true });

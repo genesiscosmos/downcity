@@ -15,6 +15,8 @@ interface ComposerMentionMenuProps {
   files: ChatInputWorkspaceFile[];
   /** 新建页自动展开时只提供 Agent，使用对应的菜单名称与空态文案。 */
   agent_only?: boolean;
+  /** 同名主体使用准确 ID 区分；只用于展示，不从名称推断路由。 */
+  show_agent_id?: boolean;
   /** 当前选中项，先排列 Agent，再排列文件。 */
   selected_index: number;
   /** 指针悬停时同步键盘索引。 */
@@ -33,7 +35,7 @@ export function ComposerMentionMenu(props: ComposerMentionMenuProps) {
     <div ref={props.menu_ref} role="listbox" aria-label={translate(props.agent_only ? "composer.choose_agent" : "composer.mention_candidates")} className="max-h-64 overflow-y-auto">
     {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{translate(props.agent_only ? "composer.no_agent_match" : "composer.no_mention_match")}</p> : null}
     {props.agents.map((agent, index) => <button key={agent.agent_id} type="button" role="option" aria-selected={index === props.selected_index} onMouseEnter={() => props.set_index(index)} className={row_class_name(index)} onMouseDown={event => event.preventDefault()} onClick={() => props.select_agent(agent)}>
-      <AgentAvatar agent={agent} class_name="size-5" /><span className="min-w-0 flex-1 truncate">@{agent.name}</span>
+      <AgentAvatar agent={agent} class_name="size-5" /><span className="min-w-0 flex-1 truncate">@{agent.name}{props.show_agent_id ? <span className="ml-2 text-2xs text-muted-foreground">{agent.agent_id}</span> : null}</span>
     </button>)}
     {props.files.map((file, file_index) => {
       const index = props.agents.length + file_index;

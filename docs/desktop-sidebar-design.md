@@ -146,11 +146,11 @@ Workspace 会话树不占行首槽：它的行首是 24px 的箭头按钮（`tre
 
 ### 2.8 应用公共顶栏与 Power 双插槽
 
-左侧工作区顶部是 40 设计像素高的主 Header（Navbar），位于 Sidebar 与 Mainview 共用圆角区域之外；独立 BayBar 在右侧拥有自己的 Header。顶栏常驻，切换业务保持同一实例；Sidebar 收起后仍可使用。Chat、Work 与各工作 Power 使用同时显示图标和名称的横向标签，我的固定右侧，提供账户和应用设置。Power 包括 Notification、Task、Skills、Messenger、Memory、Web、Email 与具有工作页面的扩展；入口随可用宽度连续收入更多菜单，通常先收纳 Power；极窄窗口也可收纳 Chat、Work，确保顶栏不溢出。更多入口显示被收纳的当前选中项名称与未读提示。添加扩展保留独立入口。
+左侧工作区顶部是 40 设计像素高的主 Header（Navbar），位于 Sidebar 与 Mainview 内容行上方；独立 BayBar 在右侧拥有自己的 Header。顶栏常驻，切换业务保持同一实例；Sidebar 收起后仍可使用。Chat、Work 与各工作 Power 使用同时显示图标和名称的横向标签，右侧以纯设置齿轮按钮打开账户和应用设置，不显示 Me 文字，也不参与模块下划线。Power 包括 Notification、Task、Skills、Messenger、Memory、Web、Email 与具有工作页面的扩展；入口随可用宽度连续收入更多菜单，通常先收纳 Power；极窄窗口也可收纳 Chat、Work，确保顶栏不溢出。更多入口显示被收纳的当前选中项名称与未读提示。加号入口打开完整 Powers 管理 Mainview，Sidebar 提供 Power 目录、来源项目与添加扩展。内置条目只开放实际工作页或配置；来源项目拥有重载、配置及确认后的移除操作，移除保留源码和用户数据。
 
-标签采用 14px 图标与 12px 名称，默认透明；选中文字加深，底部 20px 短横线复用共享测量与动画连续移动，不绘制整块选中底色。悬停仅显示轻量主题底色；更多、我的和添加入口降低视觉权重。导航保持同步原子选中（atomic selection）：业务入口、恢复的页面与 Sidebar 业务选中项在同一次同步提交中更新。首次显示和尺寸变化直接定位，减少动态效果偏好关闭动画。数字快捷键按完整业务目录顺序绑定前九项，包含更多菜单中的入口，编号不随可见数量或窗口宽度变化；我的使用设置快捷键 `⌘/Ctrl + ,`；方向键和 Home/End 支持切换。
+标签采用 14px 图标与 12px 名称，默认透明；选中文字加深，底部 20px 短横线复用共享测量与动画连续移动，不绘制整块选中底色。悬停仅显示轻量主题底色；更多与右侧 Powers 管理、设置图标入口降低视觉权重。导航保持同步原子选中（atomic selection）：业务入口、恢复的页面与 Sidebar 业务选中项在同一次同步提交中更新。首次显示和尺寸变化直接定位，减少动态效果偏好关闭动画。数字快捷键按完整业务目录顺序绑定前九项，包含更多菜单中的入口，编号不随可见数量或窗口宽度变化；设置图标使用快捷键 `⌘/Ctrl + ,`；方向键和 Home/End 支持切换。
 
-窗口行包含同级的左侧工作区与右侧 BayBar。左侧主 Header 下方，Sidebar 与 Mainview 作为整体共用 `rounded-surface bg-background`，顶部不留空隙，左右与底部保留 8px；Sidebar 只承载当前业务列表、筛选和操作，Mainview 展示当前页面。BayBar 位于整个左侧工作区之外的最右侧。Sidebar Panel 与 Mainview 统一使用 `bg-background`，列表与正文之间用细 `border-divider` 分隔。业务 SidebarHeader 与 Mainview Header 同为 40px，在公共顶栏下方对齐，承载新建等页面操作。公共顶栏中间空白用于窗口拖拽，按钮显式关闭拖拽；Mainview 内部 Header 不拖动窗口。原生窗口控件避让由公共顶栏负责。
+窗口行包含同级的左侧工作区与右侧 BayBar。左侧主 Header 下方，整行容器固定左右 8px 留白、顶部不留空隙，底部仅 Mainview 保留 8px，Sidebar 延伸到底边，Sidebar 与 Mainview 在内部直接并排且无额外间距；只有 Mainview 使用 `rounded-shell bg-background`；Sidebar 只承载当前业务列表、筛选和操作，Mainview 展示当前页面。BayBar 位于整个左侧工作区之外的最右侧。Sidebar Panel 使用透明背景透出窗口底色，左右外围留白由整行容器承担，Mainview 单独负责底部间距，内部行契约不变，列表左内边距 4px，右侧内容内缩与滚动槽合计 12px，顶部操作右缘同步；滚动条仍直接贴齐 Mainview 边缘；Mainview 使用 `bg-background`，列表与正文之间不绘制分隔线。业务 SidebarHeader 与 Mainview Header 同为 40px，在公共顶栏下方对齐，承载新建等页面操作。公共顶栏中间空白用于窗口拖拽，按钮显式关闭拖拽；Mainview 内部 Header 不拖动窗口。原生窗口控件避让由公共顶栏负责。
 
 业务侧栏不重复业务标题，原生页面和 Power 的 `ui.Sidebar` 共用宿主 Header / Panel / Content，业务内容从业务 Header 下方独立滚动。Power 成对声明 `sidebar` / `mainview`，共享路由与刷新版本；`ui.Page` 组织主内容。资源 `views` 与 BayBar 保持独立。Notification 响应表单只在具备标签上下文、关闭 guard 和私密 IPC 的 BayBar 详情中挂载。Task 业务侧栏选择集合，主内容保留搜索、排序、筛选、日期和滚动状态。设置条目继续复用既有组件。
 
@@ -210,7 +210,7 @@ Workspace A  [▶ 24]─4─名称    ＋  ⋯
 ## 五、响应式与折叠
 
 - Sidebar 宽度默认 288、最小 240 设计像素，全部用于业务列表。BayBar 默认 400、最小 360 设计像素。所有尺寸随 UI scale 缩放，**无上限常量**；上限由窗口实时算出，见 §8.4.1。
-  Sidebar 折叠时业务列表宽度归零并保持挂载，应用公共顶栏仍可使用。BayBar 收起后释放空间给 Mainview；窄窗主动打开 BayBar 时，从窗口右缘覆盖当前页面，Sidebar 保持可见。BayBar 的调宽把手位于左边缘；整列使用 `bg-muted` 并贴边排列，不添加圆角或外留白；普通标签栏左侧排列标签、右侧保留折叠按钮，正文直接填满下方区域。
+  Sidebar 折叠时业务列表宽度归零并保持挂载，应用公共顶栏仍可使用。BayBar 收起后释放空间给 Mainview；所有入口共用布局预算，最后明确展开的一侧优先；空间不足时另一侧自动折叠，极窄时正文与当前面板共同收窄。BayBar 的调宽把手位于左边缘；整列使用 `bg-muted` 并贴边排列，不添加圆角或外留白；普通标签栏左侧排列标签、右侧保留折叠按钮，正文直接填满下方区域。
 - **Workspace 展开状态是持久化的显示偏好**（`localStorage`，与侧栏宽度同一层）：
   切走再切回来与重启都能保持。当前所在的 Workspace 在初始值里总是展开的，
   代价是手动折叠它后重新挂载会重新展开——「我在哪」比「我折过它」更需要被看到。
@@ -220,7 +220,7 @@ Workspace A  [▶ 24]─4─名称    ＋  ⋯
   「更多」是**一条会话行**：下箭头走 `tree.leading`（与归属头像同格），因此它的文字与上面那些
   会话落在同一条线上，只靠 `tone="secondary"` 的灰字与它们区分。
   箭头不能走 `tree.icon`：那是名字前的图标位，会把文字推后「图标 16 + 间距 4」，多缩进一列。
-- 窗口缩小时 Sidebar 保持用户选择的展开或收起状态，可用空间约束实际宽度；BayBar 先收窄再自动收起，窄窗主动打开时使用从窗口右缘覆盖当前页面的浮层，宽度预算保留 Sidebar 的可见空间。
+- 窗口缩小时，最后明确展开侧优先保留，另一侧自动退让；展开 Sidebar 与 BayBar 完全对称。关闭优先面板或空间恢复后按用户意图恢复另一侧，手动关闭的面板不恢复。三列先按舒适下限分配，极窄时正文与当前面板共同收窄，不覆盖正文。
 - 行内文字一律 `truncate`；行首槽、状态图标、操作入口都不参与收缩（`shrink-0`），
   被截断的永远是名称与描述。
 - 树形缩进是**数据**（`depth`），用内联 `marginLeft` 表达，不拼类名——
@@ -334,7 +334,7 @@ Workspace A  [▶ 24]─4─名称    ＋  ⋯
 
 ### 8.3 壳层与全局导航
 
-Shell 最外层横向排列左侧工作区与右侧 BayBar。左侧工作区纵向包含常驻的 40px 主 Header，以及顶部无空隙、左右与底部带 8px 留白的共用圆角表面；表面内部横向排列 Sidebar 与 Mainview。主 Header 位于圆角区域外，负责导航、Sidebar 开关、窗口拖拽与原生窗口控件避让。BayBar 保持自己的 Header 和正文。
+Shell 最外层横向排列左侧工作区与右侧 BayBar。左侧工作区纵向包含常驻的 40px 主 Header 和横向内容行。内容行自身只提供固定左右 8px 留白，顶部无空隙；Mainview 自身保留底部 8px，Sidebar 直接延伸到底边；Sidebar 与 Mainview 直接并排，只有 Mainview 主容器承担圆角与裁切。折叠只改变 Sidebar 宽度，不改变 Mainview 留白。主 Header 位于圆角区域外，负责导航、Sidebar 开关、窗口拖拽与原生窗口控件避让。BayBar 保持自己的 Header 和正文。
 
 | 列 | 职责与宽度 |
 | --- | --- |
@@ -343,23 +343,23 @@ Shell 最外层横向排列左侧工作区与右侧 BayBar。左侧工作区纵�
 | BayBar | 位于 main 之外最右侧的辅助区，默认 400、最小 360 设计像素；资源详情与编辑，可收起，拖左边缘调宽 |
 
 公共顶栏保持同一实例，切换业务同步恢复业务列表与当前页面。Sidebar 与 BayBar 共用可折叠面板规则，收起时各自宽度动画到 0；公共顶栏保持可用。
-Shell 只观察最外层窗口行，先扣除左侧外围留白，再统一计算 Sidebar、BayBar 与 Mainview 的宽度预算。BayBar 人工收起或自动隐藏时布局宽度为零，不保留 rail 或空白列。窗口尺寸、UI scale、面板拖拽与浮层布局共用这份预算，内部不新增面板测量。
-BayBar 开关是单一常驻实例，始终固定在窗口右上角，top/right 均为 8 设计像素并使用 rem；展开、收起、自动隐藏与调宽不改变按钮坐标或挂载状态，只切换图标与状态。BayBar 标签行右侧保留 40px 槽，正文填满下方区域；主 Header 按视觉宽度连续补足按钮安全槽。窄窗浮层锚定窗口右缘，主 Header 缩到浮层左侧保持可用。业务 Header 不再避让面板开关，窗口 chrome 避让归主 Header。
+Shell 只观察最外层窗口行，先扣除左侧外围留白，再统一计算 Sidebar、BayBar 与 Mainview 的宽度预算。BayBar 人工收起时布局宽度为零，不保留 rail 或空白列。窗口尺寸、UI scale 与面板拖拽共用这份预算，内部不新增面板测量。
+BayBar 开关是单一常驻实例，始终固定在窗口右上角，top/right 均为 8 设计像素并使用 rem；展开、收起与调宽不改变按钮坐标或挂载状态，只切换图标与状态。BayBar 标签行右侧保留 40px 槽，正文填满下方区域；主 Header 始终保留固定按钮安全槽，不随面板动画逐帧变化。面板只使用普通布局流，主 Header 跟随左侧工作区自然伸缩。业务 Header 不再避让面板开关，窗口 chrome 避让归主 Header。
 BayBar 标签、草稿与关闭 guard 按既有视图契约保留。
 
 ### 8.3.1 正文区与 BayBar 表面
 
 `main` 直接承载当前页面，没有额外内边距，使用 `bg-background`；`MainView` 是纵向 flex 容器，不添加整页边框与圆角。BayBar 整列使用 `bg-muted`，普通标签栏与正文贴边排列，不添加圆角、外留白或正文卡片包装。
 
-- 主 Header 与 BayBar 自己的 Header 均高 40 设计像素；Sidebar 与 Mainview 的业务 Header 在共用圆角表面内对齐。BayBar 不继承左侧留白。
+- 主 Header 与 BayBar 自己的 Header 均高 40 设计像素；Sidebar 与 Mainview 的业务 Header 在主 Header 下方对齐。BayBar 不继承左侧留白。
 - 正文目标最小宽度来自 `SHELL_MAIN_VIEW_MIN_WIDTH`，经统一预算计算成 `main_min` 后只在 main 落一次下限；工作区外围留白另行扣除。
 - Sidebar 的右缘与 BayBar 的左缘为拖拽边界，把手不进入裁切层。
-- BayBar 控件固定距窗口右缘 8px（设计像素，样式使用 rem）；标签行保留 40px 右槽。主 Header 的额外右预留为 `max(0px, 32px - visual_width)`，面板收起时连续让出按钮空间；覆盖层保留到收起动画完成。
+- BayBar 控件固定距窗口右缘 8px（设计像素，样式使用 rem）；标签行保留 40px 右槽。主 Header 固定保留 32px 额外右安全槽，不依赖面板动画宽度；面板仅运行普通列宽动画。
 
 
 ### 8.4 Sidebar 与 BayBar 共用 `ShellPanel`
 
-Sidebar 位于 Mainview 左方，BayBar 位于 Mainview 之外右方，把手分别贴 Sidebar 右缘和 BayBar 左缘。统一几何提供宽度范围并保存偏好；`ShellPanel` 共用折叠动画、裁切层与把手接线。BayBar 仅向最外层行发布动画视觉宽度，用于主 Header 的安全槽；该值不参与宽度预算，不产生测量反馈。
+Sidebar 位于 Mainview 左方，BayBar 位于 Mainview 之外右方，把手分别贴 Sidebar 右缘和 BayBar 左缘。统一几何提供宽度范围并保存偏好；`ShellPanel` 共用折叠动画、裁切层与把手接线。两侧共用纯宽度动画，不向窗口行发布逐帧继承变量。Navbar 单独缓存标签 border box，容器 ResizeObserver 只用快照宽度计算溢出；标签名称、计数、字体或密度变化时更新缓存。选中下划线观察选项尺寸与目录变化，不观察仅改变宽度的根容器。
 
 ```text
 div（列，relative：把手定位基准）
@@ -392,7 +392,7 @@ Sidebar 宽 = 业务列表宽
 `另一面板保留宽度` 读取统一几何中的实际布局宽度，关闭或覆盖时为零。拖拽开始时记录另一面板的当前宽度，拖动期间保持它稳定；窗口尺寸或 UI scale 变化后快照失效。
 
 测量统一使用当前 CSS 像素，Sidebar 总宽随 UI scale 更新；正文下限与面板宽度使用同一缩放口径。
-Sidebar 的 `ShellPanel` 位于左侧共用圆角表面内部，BayBar 的 `ShellPanel` 位于最外层窗口行。Shell 只观察整个窗口行及根字号，拖拽通过统一状态重新分配，不观察兄弟面板。窄窗覆盖层从窗口右缘定位，最大宽度为扣除外围留白后的可用行宽减 Sidebar 宽度与 48 设计像素；覆盖层不计入布局宽度。
+Sidebar 的 `ShellPanel` 位于左侧内容行，与 Mainview 直接同级，BayBar 的 `ShellPanel` 位于最外层窗口行。Shell 只观察整个窗口行及根字号，拖拽通过统一状态重新分配，不观察兄弟面板。两侧面板总是计入布局宽度；三列不能同时容纳舒适下限时保留最后展开侧并折叠另一侧，恢复面板使用 48 设计像素余量防止反复开合；极窄时正文与当前面板共同收窄。不保留第二套覆盖定位或视觉宽度预算。
 
 被窗口挤窄时（上限低于本侧最小宽度）下限退到上限，**且不把宽度写回偏好**：
 那个宽度用户并没选过，写回去会让「缩一次窗口」永久覆盖用户原本的宽度。

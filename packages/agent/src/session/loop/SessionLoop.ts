@@ -212,8 +212,8 @@ export class SessionLoop {
   }
 
   /** 接收普通输入；缺省身份为本地用户，归一化后用于占用、去重与恢复。 */
-  async prompt(input: AgentSessionPromptInput): Promise<AgentSessionTurnHandle> {
-    return await this.receive_prompt(input);
+  async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
+    return await this.receive_prompt(input, false, options);
   }
 
   /** 可信后台输入沿用占用身份，但 canonical 主体始终是 Agent input。 */
@@ -222,7 +222,7 @@ export class SessionLoop {
   }
 
   /** 所有接收入口共享取消、Powers 快照及 callback 校验。 */
-  private async receive_prompt(input: AgentSessionPromptInput, force_input = false): Promise<AgentSessionTurnHandle> {
+  private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
     input.abort_signal?.throwIfAborted();
     const actor = session_prompt_actor_schema.parse(input.actor ?? local_user_prompt_actor);
     let normalized: NormalizedAgentSessionPromptInput = {
@@ -240,12 +240,13 @@ export class SessionLoop {
       const data = z.json().parse(normalized.callback.data ?? null);
       normalized = { ...normalized, callback: { name: normalized.callback.name, data: structuredClone(data) } };
     }
-    return await this.submit_normalized_prompt(normalized);
+    return await this.submit_normalized_prompt(normalized, options);
   }
 
   /** 已确定调用对象的接收流程；所有内部路径共用这一份实现。 */
   private async submit_normalized_prompt(
     input: NormalizedAgentSessionPromptInput,
+    options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions,
   ): Promise<AgentSessionTurnHandle> {
     const stop_generation = this.stop_generation;
     input.abort_signal?.throwIfAborted();
@@ -260,7 +261,7 @@ export class SessionLoop {
         assert_prompt_actor(previous, input);
         const existing = await resolve_idempotent_prompt({ identity, messages: this.messages, active_turn: this.active_turn, completions: this.completions, session_id: this.session_id });
         input.abort_signal?.throwIfAborted();
-        if (existing) return await this.prompt_with_identity(input, identity);
+        if (existing) return await this.prompt_with_identity(input, identity, stop_generation, options);
       }
     }
     if (this.stopping || stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
@@ -271,7 +272,7 @@ export class SessionLoop {
       }
       await this.active_turn.deferred_finished.promise;
       input.abort_signal?.throwIfAborted();
-      return await this.submit_normalized_prompt(input);
+      return await this.submit_normalized_prompt(input, options);
     }
     const pending_actor = identity ? this.pending_actors.get(identity.turn_id) : undefined;
     if (pending_actor && !same_session_prompt_actor(pending_actor, input.actor)) throw new Error("request_id belongs to a different Session prompt actor");
@@ -281,7 +282,7 @@ export class SessionLoop {
     const release = this.occupation.acquire(input.actor, this.session_id, this.current_turn_id());
     if (identity) this.pending_actors.set(identity.turn_id, input.actor);
     try {
-      const handle = await this.submit_prompt(input, stop_generation);
+      const handle = await this.submit_prompt(input, stop_generation, options);
       // 终态持久化失败时不释放占用，防止未知执行被新对象覆盖。
       const recovered_release = this.recovered_release;
       this.recovered_release = undefined;
@@ -376,7 +377,7 @@ export class SessionLoop {
   }
 
   /** 已通过占用校验的请求沿用幂等接收和 Session 队列。 */
-  private async submit_prompt(input: NormalizedAgentSessionPromptInput, stop_generation: number): Promise<AgentSessionTurnHandle> {
+  private async submit_prompt(input: NormalizedAgentSessionPromptInput, stop_generation: number, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
     if (is_agent_session_prompt_input_empty(input)) {
       throw new Error("session.prompt requires a non-empty query");
     }
@@ -398,7 +399,7 @@ export class SessionLoop {
       return handle;
     }
     this.pending_power_descriptors.set(request_identity.turn_id, powers_descriptors);
-    const operation = this.prompt_with_identity(input, request_identity, stop_generation);
+    const operation = this.prompt_with_identity(input, request_identity, stop_generation, options);
     this.pending_request_handles.set(request_identity.turn_id, operation);
     try {
       return await operation;
@@ -415,6 +416,7 @@ export class SessionLoop {
     input: NormalizedAgentSessionPromptInput,
     request_identity: PromptRequestIdentity,
     stop_generation = this.stop_generation,
+    options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions,
   ): Promise<AgentSessionTurnHandle> {
     const previous = await read_prompt_input(this.messages, request_identity);
     input.abort_signal?.throwIfAborted();
@@ -441,6 +443,12 @@ export class SessionLoop {
     if (this.closing && this.active_turn) {
       await this.active_turn.deferred_finished.promise;
       if (stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
+    }
+    // 自动接收不得恢复未知副作用；检查位于最后一次 canonical 查询后的真实入队边界。
+    if (persisted_message && options?.resume_interrupted === false) {
+      throw Object.assign(new Error("session_interrupted: review canonical input before resuming"), {
+        code: "session_interrupted", turn_id: persisted_message.message.turn_id ?? request_identity.turn_id,
+      });
     }
     // 已丢失执行方的请求只能失败收口，不允许通过重试接管未知副作用。
     const lost_powers = persisted_message?.meta?.powers !== undefined;

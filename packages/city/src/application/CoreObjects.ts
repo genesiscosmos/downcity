@@ -13,11 +13,11 @@ const title_input = session_title_input;
 const bound_archive_input = session_archive_input.omit({ session_id: true, type: true });
 const session_contract = z.object({
   get: z.function({ input: [empty], output: summary.extend({ archived: z.boolean() }) }).describe("Read this Session's public metadata without restoring an executor."),
-  rename: z.function({ input: [title_input], output: z.object({ title: z.string() }) }).describe("Persist this Session's title and emit canonical mutation events. Archived Sessions cannot be renamed."),
-  archive: z.function({ input: [bound_archive_input], output: session_archive_result }).describe("Archive this idle Session and all descendant Work Sessions. Busy or queued descendants reject the operation. Preserve recovery identifiers after partial failure."),
+  rename: z.function({ input: [title_input], output: z.object({ title: z.string() }) }).describe("Persist this Session's title and emit canonical mutation events. Only the calling Agent's active Sessions can be renamed."),
+  archive: z.function({ input: [bound_archive_input], output: session_archive_result }).describe("Archive this idle Session and its descendant Work Sessions in the same Agent, subject to the caller's Workspace access. Busy or queued nodes reject the operation. For a batch, skip busy items, continue after failures, and report unarchived items with recovery identifiers."),
 });
 const session_collection_contract = z.object({
-  list: z.function({ input: [session_list_input], output: session_page_schema }).describe("Page through this Agent's active Sessions, optionally filtered by Workspace. Timestamps are milliseconds; retain all filters when continuing a cursor."),
+  list: z.function({ input: [session_list_input], output: session_page_schema }).describe("Page through this Agent's active Sessions within the caller's Workspace access, optionally filtered by Workspace. Timestamps are milliseconds; retain all filters when continuing a cursor. Collect all pages before archiving a batch."),
   get: z.function({ input: [session_ref.omit({ agent_id: true })], output: session_contract }).describe("Bind a Session belonging to this Agent. Reading and archiving do not restore an executor."),
 });
 const agent_contract = z.object({
@@ -28,7 +28,7 @@ const city_contract = z.object({
   get: z.function({ input: [empty], output: z.object({ id: z.string() }) }).describe("Read the current City identity."),
   agents: z.object({
     list: z.function({ input: [empty], output: z.array(identity) }).describe("List the current City's visible Agent identities."),
-    get: z.function({ input: [z.object({ agent_id: z.string() }).strict()], output: agent_contract }).describe("Bind a City Agent. Session management retains the calling Agent's scope."),
+    get: z.function({ input: [z.object({ agent_id: z.string() }).strict()], output: agent_contract }).describe("Bind a City Agent. List, read metadata and archive its Sessions within the caller's Workspace access. Renaming remains limited to the calling Agent."),
   }),
   workspaces: z.object({
     list: z.function({ input: [empty], output: z.array(workspace) }).describe("List the current City's Workspaces."),
@@ -46,7 +46,6 @@ export function create_core_objects(assert_resource_access?: (agent_id: string, 
   const bind_session = (target: z.infer<typeof session_ref>, call: ApplicationCall) => {
     const require_target = () => {
       authorize(call);
-      if (target.agent_id !== call.context.agent.id) throw new Error("permission_denied: target Session is outside caller scope");
       const agent = call.context.city.agents.get(target.agent_id);
       if (!agent) throw new Error("host_unavailable: target Agent is unavailable");
       return agent.sessions;
@@ -54,19 +53,26 @@ export function create_core_objects(assert_resource_access?: (agent_id: string, 
     const read_target = async () => {
       const sessions = require_target();
       const metadata = await sessions.metadata({ session_id: target.session_id, type: target.type });
-      if (metadata.workspace_id) assert_resource_access?.(target.agent_id, metadata.workspace_id);
+      if (metadata.workspace_id) assert_resource_access?.(call.context.agent.id, metadata.workspace_id);
       call.signal.throwIfAborted();
       return { sessions, metadata };
     };
     return {
       get: async () => (await read_target()).metadata,
       rename: async ({ title }: z.infer<typeof title_input>) => {
+        authorize(call);
+        if (target.agent_id !== call.context.agent.id) throw new Error("permission_denied: renaming is limited to the calling Agent's Sessions");
         const { sessions } = await read_target();
         return await sessions.rename({ session_id: target.session_id, type: target.type, title });
       },
       archive: async (input: z.infer<typeof bound_archive_input>) => {
         const { sessions } = await read_target();
-        return await sessions.archive({ ...input, session_id: target.session_id, type: target.type });
+        // 使用调用者身份校验固定归档计划中的每个 Workspace，包含后代和恢复操作。
+        return await sessions.archive({ ...input, session_id: target.session_id, type: target.type }, workspace_id => {
+          authorize(call);
+          assert_resource_access?.(call.context.agent.id, workspace_id);
+          call.signal.throwIfAborted();
+        });
       },
     };
   };
@@ -75,12 +81,13 @@ export function create_core_objects(assert_resource_access?: (agent_id: string, 
   const bind_collection = (agent_id: string, call: ApplicationCall) => ({
     get: (target: { /** 会话永久 UUID。 */ session_id: string; /** 持久化分类。 */ type: string }) => bind_session({ ...target, agent_id }, call),
     list: async (input: z.input<typeof session_list_input>) => {
-      if (agent_id !== call.context.agent.id) throw new Error("permission_denied: target Session is outside caller scope");
+      authorize(call);
       const agent = call.context.city.agents.get(agent_id);
       if (!agent) throw new Error("host_unavailable: target Agent is unavailable");
-      if (input.workspace_id) assert_resource_access?.(agent_id, input.workspace_id);
+      if (input.workspace_id) assert_resource_access?.(call.context.agent.id, input.workspace_id);
       const page = await agent.sessions.list(input);
-      for (const item of page.items) if (item.workspace_id) assert_resource_access?.(agent_id, item.workspace_id);
+      for (const item of page.items) if (item.workspace_id) assert_resource_access?.(call.context.agent.id, item.workspace_id);
+      call.signal.throwIfAborted();
       return page;
     },
   });

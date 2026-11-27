@@ -122,8 +122,8 @@ export interface PowerSessionCollection {
   metadata(input: PowerSessionAddress): Promise<PowerSessionMetadata>;
   /** 重命名活动会话；归档会话拒绝写入。 */
   rename(input: PowerSessionAddress & { /** 新的用户可见标题。 */ readonly title: string }): Promise<{ /** 已持久化的标题。 */ title: string }>;
-  /** 归档空闲会话及其后代；运行、排队或当前执行中的节点由领域服务拒绝。 */
-  archive(input: PowerSessionArchiveInput): Promise<PowerSessionArchiveResult>;
+  /** 归档空闲会话及其后代；领域服务在提交前用宿主回调校验完整计划的 Workspace，运行或排队节点拒绝。 */
+  archive(input: PowerSessionArchiveInput, assert_workspace_access?: (workspace_id: string) => void): Promise<PowerSessionArchiveResult>;
   /** 创建属于当前 Agent 的 Session。 */
   create(input?: {
     /** 可选 Session 来源。 */

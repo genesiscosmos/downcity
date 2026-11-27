@@ -60,7 +60,7 @@ export async function exec_shell_command(
     ...(request.owner_context_id ? { owner_context_id: request.owner_context_id } : {}),
     ...(request.turn_id ? { turn_id: request.turn_id } : {}),
     ...(request.tool_call_id ? { tool_call_id: request.tool_call_id } : {}),
-  });
+  }, "exec");
   require_shell_snapshot(started);
 
   let current = started;

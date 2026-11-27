@@ -37,8 +37,10 @@ export interface SshRequestOptions {
     /** 用户已明确确认的原始主机提示；只匹配完全相同的提示。 */
     confirmed_prompt?: string;
 }
-/** SSH Shell 交互进程；仅保留有界输出。 */
+/** SSH Shell 进程；显式区分一次性命令和后台会话，仅保留有界输出。 */
 export interface SshProcessSession {
+    /** 由调用入口登记的执行方式；session 才作为活动后台会话展示。 */
+    execution_mode: "exec" | "session";
     /** 宿主内唯一的交互会话标识。 */
     id: string;
     /** 发起 Session 的作用域；没有 Session 的 SDK 执行不暴露给工具会话。 */

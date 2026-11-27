@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { Agent } from '@downcity/agent';
+import { MockModelClient } from '../../agent/scripts/ModelClientMock.mjs';
 import { Workspace } from '../bin/index.js';
 import { AgentRepository } from '../bin/local/repositories/AgentRepository.js';
 import { AgentResources } from '../bin/local/resources/AgentResources.js';
@@ -22,7 +23,14 @@ import { ApprovalInteraction } from '../../agent/bin/session/messages/ApprovalIn
 const root_path = await fs.mkdtemp(path.join(os.tmpdir(), 'downcity-public-objects-'));
 let runtime;
 const agents = new AgentRepository(root_path);
-const target = new Agent({ id: 'fixture_poet', name: 'Fixture Poet' });
+let model_entered;
+let model_gate;
+let release_model;
+const target = new Agent({ id: 'fixture_poet', name: 'Fixture Poet', model: new MockModelClient({ generate: async () => {
+  model_entered?.();
+  await model_gate;
+  return { text: 'isolated result' };
+} }) });
 const caller = new Agent({ id: 'fixture_caller', name: 'Fixture Caller' });
 const fixture_workspace = new Workspace({ id: 'fixture_workspace', path: root_path });
 const other_workspace = new Workspace({ id: 'other_workspace', path: root_path });
@@ -70,7 +78,13 @@ try {
     added_method: z.function({ input: [z.object({}).strict()], output: z.string() }).describe('A new method on a mounted public object.'),
     slow: z.function({ input: [z.object({}).strict()], output: z.string() }),
   }), authorize: call => guard(call), bind: () => ({ echo: input => input.value, added_method: () => 'automatically bound', slow: async () => { slow_started?.(); return await new Promise(resolve => { unblock_slow = resolve; }); } }) };
-  const objects = [...create_core_objects(), create_agent_profiles(() => resources, guard), fixture];
+  let denied_workspace;
+  const checked_workspaces = [];
+  const objects = [...create_core_objects((agent_id, workspace_id) => {
+    assert.equal(agent_id, caller.id, 'Workspace access must use the caller identity');
+    checked_workspaces.push(workspace_id);
+    if (workspace_id === denied_workspace) throw new Error('permission_denied: fixture Workspace unavailable');
+  }), create_agent_profiles(() => resources, guard), fixture];
   const application = new PublicApplication(objects);
   assert.match(application.declarations, /profile/);
   assert(application.help({ query: 'profile.update' }).symbols.length);
@@ -156,10 +170,50 @@ try {
   assert.equal(archived.status, 'archived');
   assert.equal((await caller.sessions.read_archived(managed_session.id)).archived, true);
   assert.equal((await caller.sessions.read(untouched_session.id)).archived, false);
+  const cross_root = await target.sessions.create({ workspace: fixture_workspace });
+  const cross_child = await target.sessions.create({ type: 'work', workspace: other_workspace,
+    parent: { agent_id: target.id, session_id: cross_root.id }, parent_session_type: cross_root.type });
+  const cross_ref = `const other = await downcity.city.agents.get({agent_id:'fixture_poet'}); const session = await other.sessions.get({session_id:'${cross_root.id}',type:'work'});`;
+  const cross_page = value(await run(`const other = await downcity.city.agents.get({agent_id:'fixture_poet'}); return await other.sessions.list({workspace_id:'fixture_workspace',limit:100});`));
+  assert.deepEqual(cross_page.items.map(item => item.id), [cross_root.id]);
+  assert.equal(value(await run(`${cross_ref} return await session.get({});`)).archived, false);
+  assert.equal((await run(`${cross_ref} return await session.rename({title:'must reject'});`)).success, false);
+  denied_workspace = other_workspace.id;
+  assert.equal((await run(`const other = await downcity.city.agents.get({agent_id:'fixture_poet'}); return await other.sessions.list({workspace_id:'other_workspace'});`)).success, false);
   assert.equal((await run(`const other = await downcity.city.agents.get({agent_id:'fixture_poet'}); return await other.sessions.list({});`)).success, false);
+  assert.equal((await run(`const other = await downcity.city.agents.get({agent_id:'fixture_poet'}); const child = await other.sessions.get({session_id:'${cross_child.id}',type:'work'}); return await child.get({});`)).success, false);
+  const denied_archive = value(await run(`${cross_ref} return await session.archive({});`));
+  assert.equal(denied_archive.status, 'incomplete');
+  assert.match(denied_archive.error, /permission_denied/);
+  assert.equal((await target.sessions.read(cross_root.id)).archived, false);
+  assert.equal((await target.sessions.read(cross_child.id)).archived, false);
+  assert(checked_workspaces.includes(other_workspace.id));
+  denied_workspace = undefined;
+
+  // 真实执行器阻塞子节点，并排入第二条输入；父归档不能绕过子节点忙碌保护。
+  model_gate = new Promise(resolve => { release_model = resolve; });
+  const entered = new Promise(resolve => { model_entered = resolve; });
+  const turn = await cross_child.prompt({ actor: { kind: 'user', user_id: 'fixture' }, query: 'running' });
+  await entered;
+  const queued = cross_child.prompt({ actor: { kind: 'user', user_id: 'fixture' }, query: 'queued' });
+  const recovery = JSON.stringify({ operation_id: denied_archive.operation_id, root_session_id: denied_archive.root_session_id });
+  const busy_archive = value(await run(`${cross_ref} return await session.archive(${recovery});`));
+  assert.equal(busy_archive.status, 'incomplete');
+  assert.match(busy_archive.error, /executing or queued/);
+  assert.equal(busy_archive.operation_id, denied_archive.operation_id);
+  assert.equal(busy_archive.plan_fingerprint, denied_archive.plan_fingerprint);
+  assert.equal((await target.sessions.read(cross_root.id)).archived, false);
+  assert.equal((await target.sessions.read(cross_child.id)).archived, false);
+  release_model();
+  await Promise.all([turn.finished, queued.then(handle => handle.finished)]);
+  await new Promise(resolve => setImmediate(resolve));
+  const cross_archive = value(await run(`${cross_ref} return await session.archive(${recovery});`));
+  assert.equal(cross_archive.status, 'archived');
+  assert.equal((await target.sessions.read_archived(cross_child.id)).archived, true);
+  assert.equal(value(await run(`${cross_ref} return await session.get({});`)).archived, true);
   const archived_metadata = value(await run(`const session = await downcity.agent.sessions.get({session_id:'${managed_session.id}',type:'work'}); return await session.get({});`));
   assert.equal(archived_metadata.archived, true);
-  console.log('PASS shared City/PowerContext identity, Workspace filtering, real Session archive/readback and cross-Agent management denial');
+  console.log('PASS cross-Agent Session list/metadata/archive, caller Workspace checks including descendants, rename denial, busy/queued subtree protection and fixed-plan recovery');
 
   const before = approvals;
   const updated = value(await run(`const poet = await downcity.agents.get({agent_id:'fixture_poet'});
@@ -239,6 +293,7 @@ return {result, profile:await poet.profile.get(), directory:await downcity.agent
   assert.equal(requested, 1);
   console.log('PASS explicit user interaction even in always-allow mode');
 } finally {
+  release_model?.();
   unblock_slow?.('fixture cleanup');
   await runtime?.dispose();
   if (runtime) await assert.rejects(runtime.help({}, context), /host_unavailable/);

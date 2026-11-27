@@ -53,7 +53,7 @@ export interface WorkspaceShellSandboxCommandResult {
   spawn: ShellProcessResult;
 }
 
-/** 只读活动进程摘要；不包含输出、环境变量或进程控制句柄。 */
+/** 只读活动后台会话摘要；不包含一次性命令、输出、环境变量或进程控制句柄。 */
 export interface WorkspaceActiveShell {
   /** Workspace 内稳定的 Shell 标识。 */
   shell_id: string;
@@ -103,7 +103,7 @@ export interface WorkspaceShell {
   /** 关闭全部 Shell Sessions，并删除、重建当前 Shell 的持久 Sandbox。 */
   reset_sandbox(): Promise<void>;
 
-  /** 返回当前内存中的活动进程；不恢复进程、不读取输出、不创建资源。 */
+  /** 返回当前内存中启动或运行的后台会话，排除一次性 exec；不恢复进程、不读取输出、不创建资源。 */
   get_active_sessions?(): WorkspaceActiveShell[];
 
   /** 只观察活跃/启动中的进程；不创建 Sandbox。宿主移除项目必须先检查。 */

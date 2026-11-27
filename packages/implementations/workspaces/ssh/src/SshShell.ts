@@ -24,7 +24,7 @@ export class SshShell implements WorkspaceShell {
             shell_exec: define_agent_tool({ description: "Execute on the SSH host as the connected user, without local Sandbox isolation. Local host execution is unavailable.", input_schema: command_schema, execute: async (input, context) => {
                     context.abort_signal?.throwIfAborted();
                     const parsed = command_schema.parse(input);
-                    const session = await this.start(parsed, context);
+                    const session = await this.start(parsed, "exec", context);
                     const stop = () => session.process.kill("SIGKILL");
                     if (context.abort_signal?.aborted) {
                         stop();
@@ -51,7 +51,7 @@ export class SshShell implements WorkspaceShell {
                     if (parsed.action === "list")
                         return { success: true, execution_backend: "ssh", sessions: [...this.sessions.values()].filter((item) => item.owner_context_id === this.owner_id(context)).map((item) => this.snapshot(item, 100, false)) };
                     if (parsed.action === "start") {
-                        const session = await this.start({ ...parsed, cmd: parsed.cmd || "", terminal: true }, context);
+                        const session = await this.start({ ...parsed, cmd: parsed.cmd || "", terminal: true }, "session", context);
                         if (context.abort_signal?.aborted) {
                             session.process.kill("SIGKILL");
                             throw new Error("SSH session cancelled after submission");
@@ -90,13 +90,13 @@ export class SshShell implements WorkspaceShell {
     describe_sandbox(): null { return null; }
     async reset_sandbox(): Promise<void> { throw new Error("SSH Workspace has no local Sandbox to reset"); }
     has_active_sessions(): boolean { return [...this.sessions.values()].some((session) => session.exit_code === null); }
-    /** 只投影当前进程，不读取输出或创建远程连接。 */
+    /** 只投影活动后台会话，不包含一次性命令，不读取输出或创建远程连接。 */
     get_active_sessions(): import("@downcity/type/shell").WorkspaceActiveShell[] {
-        return [...this.sessions.values()].filter(item => item.exit_code === null)
+        return [...this.sessions.values()].filter(item => item.execution_mode === "session" && item.exit_code === null)
             .map(item => ({ shell_id: item.id, cmd: item.cmd, status: "running", owner: item.owner, started_at: item.started_at }));
     }
     private owner_id(context: ToolCallContext): string { return `${context.agent_id}:${context.session_type}:${context.session_id}`; }
-    private async start(input: SshCommandOptions, context?: ToolCallContext): Promise<SshProcessSession> {
+    private async start(input: SshCommandOptions, execution_mode: SshProcessSession["execution_mode"], context?: ToolCallContext): Promise<SshProcessSession> {
         const serialized = JSON.stringify(input);
         if (serialized.includes("${secrets.") || (context?.interactions && JSON.stringify(context.interactions.redact_secret_values(input)) !== serialized)) throw new Error("Private values are only supported in SSH session stdin, not command source or connection parameters");
         const redactor = context?.interactions?.create_secret_stream_redactor();
@@ -117,7 +117,7 @@ export class SshShell implements WorkspaceShell {
         context?.abort_signal?.throwIfAborted();
         const payload = Buffer.from(JSON.stringify({ ...input, cwd, env: { ...this.env, ...input.env } })).toString("base64");
         const child = this.connection.start(ssh_runtime_command('exec python3 -c "$1" "$2"', remote_shell_program, payload));
-        const session: SshProcessSession = { cmd: input.cmd, started_at: Date.now(),
+        const session: SshProcessSession = { execution_mode, cmd: input.cmd, started_at: Date.now(),
             owner: context ? { agent_id: context.agent_id, type: context.session_type, session_id: context.session_id } : undefined, id: `ssh_${crypto.randomUUID()}`, process: child, owner_context_id: context ? this.owner_id(context) : undefined, output: "", truncated: false, exit_code: null, cleanup: () => { } };
         this.sessions.set(session.id, session);
         const stdout_decoder = new StringDecoder("utf8");
@@ -171,7 +171,7 @@ export class SshShell implements WorkspaceShell {
     }
     /** 适配既有 Shell SDK 入口；结果明确标记 ssh 后端，始终使用远程用户权限。 */
     async run_sandbox_command(input: WorkspaceShellSandboxCommandInput): Promise<WorkspaceShellSandboxCommandResult> {
-        const session = await this.start({ cmd: input.cmd, workdir: input.cwd, shell: input.shell_path, login: input.login, env: input.env, terminal: input.terminal, cols: input.cols, rows: input.rows });
+        const session = await this.start({ cmd: input.cmd, workdir: input.cwd, shell: input.shell_path, login: input.login, env: input.env, terminal: input.terminal, cols: input.cols, rows: input.rows }, "exec");
         const timer = setTimeout(() => session.process.kill("SIGKILL"), 60000);
         try {
             await new Promise<void>((resolve) => { if (session.exit_code !== null)

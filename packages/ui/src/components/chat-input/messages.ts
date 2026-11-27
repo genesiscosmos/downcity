@@ -1,5 +1,7 @@
 /** 输入组件默认文案；宿主可以按实例覆盖翻译。 */
 export const input_messages: Record<string, string> = {
+  "composer.text_only": "This input accepts text and Agent mentions only.",
+  "composer.drop_unavailable": "Drag and drop is unavailable for text input.",
   "composer.add_content": "Add content",
   "composer.attach_file": "Attach a file",
   "composer.attach_image": "Add an image",

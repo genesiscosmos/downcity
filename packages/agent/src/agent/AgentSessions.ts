@@ -337,6 +337,40 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     }, this.session_parent_keys(descriptor));
   }
 
+  /** 普通宿主 Work 的持久幂等创建；不附加父子关系或执行 profile。 */
+  async ensure_session(input: {
+    /** 宿主业务键，连同用途稳定保存；相同键不允许更换归属。 */
+    creation_key: string;
+    /** 显式执行资源；归属创建后不可改变。 */
+    workspace: WorkspaceRuntime;
+  }): Promise<AgentSession> {
+    const creation_key = input.creation_key;
+    if (!creation_key || creation_key !== creation_key.trim() || creation_key.length > 503) throw new Error("session_creation_key_invalid");
+    const descriptor = normalize_session_descriptor({ type: SESSION_TYPE_WORK, kind: SESSION_KIND_WORK });
+    const key = `ordinary_creation:${creation_key}`;
+    const pending = this.execution_creations.get(key);
+    if (pending) { await pending; return await this.ensure_session(input); }
+    const operation = this.lifecycle.access(async () => {
+      const context = this.resolve_session_context(descriptor);
+      // 用途命名空间隔离普通 Work 与 execution profile 创建，避免跨入口绑定竞争。
+      const storage = await context.store.ensure_creation(`ordinary:${creation_key}`, descriptor, input.workspace.id);
+      return await this.lifecycle.read(this.session_cache_key(storage.session_id, descriptor.type), async () => {
+        const metadata = await storage.read_metadata();
+        if (!isDeepStrictEqual(normalize_session_descriptor(metadata), descriptor)
+          || metadata.workspace_id !== input.workspace.id || metadata.execution_profile) throw new Error("session_creation_conflict");
+        const cached = this.sessions_by_id.has(this.session_cache_key(storage.session_id, descriptor.type));
+        const session = this.get_or_create_session({ session_id: storage.session_id, ...descriptor, storage,
+          workspace: input.workspace, workspace_id: input.workspace.id, inherit_workspace: false });
+        await session.initialize();
+        if (!cached) await this.notify_created(session);
+        return session;
+      });
+    }, [key]);
+    this.execution_creations.set(key, operation);
+    try { return await operation; }
+    finally { if (this.execution_creations.get(key) === operation) this.execution_creations.delete(key); }
+  }
+
   /** 注册宿主可信配置；撤销后缓存会话也不得继续执行。 */
   register_execution_profile(profile: SessionExecutionProfile): () => void {
     return this.execution_profiles.register(profile);
@@ -398,8 +432,9 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     request_id?: string;
   }) {
     const storage = await this.read_session_storage(session_id, type);
-    return await read_session_execution(storage, this.sessions_by_id.get(this.session_cache_key(session_id, type))?.has_live_execution() === true, input,
-      this.resolve_session_context().completions);
+    const session = this.sessions_by_id.get(this.session_cache_key(session_id, type));
+    const runtime = session ? await session.status() : { live_execution: false };
+    return await read_session_execution(storage, runtime, input, this.resolve_session_context().completions);
   }
 
   /** 读取宿主存储端口；先经过精确配置恢复，避免读取路径意外装配全权限会话。 */
@@ -644,12 +679,14 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
    */
   async archive(
     input: AgentArchiveSessionInput,
+    assert_workspace_access?: (workspace_id: string) => void,
   ): Promise<AgentArchiveSessionResult> {
     const removals: SessionRemovalEvent[] = [];
     try {
       return await this.lifecycle.archive(() => archive_session_subtree(input, {
         agent_id: this.agent_id,
         store: this.resolve_session_context().store,
+        assert_workspace_access,
         get_cached: (session_id, type) => this.sessions_by_id.get(this.session_cache_key(session_id, type)),
         remove_cached: (session_id, type) => this.delete_cached_session(this.session_cache_key(session_id, type)),
         reserve_sessions: (plan) => this.lifecycle.reserve_archive(plan.map((item) => this.session_cache_key(item.id, item.type!))),

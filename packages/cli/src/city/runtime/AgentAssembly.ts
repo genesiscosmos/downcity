@@ -65,6 +65,8 @@ export async function create_cli_agent(input: {
   root_path?: string;
   /** 当前 City 唯一 Town 目录；模型 ID 和 binding 均通过此入口解析。 */
   town: Town;
+  /** 同一持久宿主，构造 Agent 时注册 Case 固定完成回调。 */
+  city: City;
   /** 当前 root 共享扩展模型和行为目录。 */
   extensions?: ExtensionPlatform;
 }): Promise<Agent> {
@@ -77,6 +79,7 @@ export async function create_cli_agent(input: {
   return new Agent({
     ...behavior,
     acquire_execution: behavior.acquire_execution,
+    callbacks: input.city.cases?.callbacks(input.config.agent_id, behavior.callbacks) ?? behavior.callbacks,
     id: input.config.agent_id,
     name: input.config.name,
     role: input.config.role,

@@ -140,6 +140,8 @@ export class WorkspaceResources {
     return await this.dependencies.coordinator.mutate(async () => {
       const current = this.require_registered(workspace_id);
       assert_resource_revision(current, if_revision);
+      const cases = this.dependencies.workspaces!.case_references(workspace_id);
+      if (cases.length) throw new ResourceError("dependency_conflict", "Workspace is referenced by persistent Cases", 4, false, { cases });
       const agent_ids = this.dependencies.agents.list().map((agent) => agent.agent_id);
       for (const agent_id of agent_ids) {
         const unsettled = (await read_session_agent_references(this.dependencies.root_path, [agent_id], agent_id, this.dependencies.immutable)).filter((reference) => reference.kind === "unsettled_prompt" || reference.kind === "pending_execution");

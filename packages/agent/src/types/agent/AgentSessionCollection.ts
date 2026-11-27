@@ -29,6 +29,14 @@ export interface AgentSessionCollection {
   /** 在指定 Workspace 中创建一个属于当前 Agent 的 Session。 */
   create(options?: AgentCreateSessionOptions): Promise<AgentSession>;
 
+  /** 普通 Work 的可信宿主持久幂等创建，不附加 profile 或父子控制关系。 */
+  ensure_session(input: {
+    /** 包含业务用途的稳定宿主键；重复键必须保持相同 Workspace。 */
+    creation_key: string;
+    /** 显式固定的项目资源。 */
+    workspace: WorkspaceRuntime;
+  }): Promise<AgentSession>;
+
   /** 宿主注册专用执行配置；不暴露为模型或远程 Session action。 */
   register_execution_profile(profile: import("./SessionExecutionProfile.js").SessionExecutionProfile): () => void;
 
@@ -80,8 +88,8 @@ export interface AgentSessionCollection {
   /** 列出当前 Agent 的活动 Session。 */
   list(input?: AgentListSessionsInput): Promise<AgentSessionSummaryPage>;
 
-  /** 归档一个 Session。 */
-  archive(input: AgentArchiveSessionInput): Promise<AgentArchiveSessionResult>;
+  /** 归档 Session 子树；可由宿主在提交前校验固定计划中每个节点的 Workspace。 */
+  archive(input: AgentArchiveSessionInput, assert_workspace_access?: (workspace_id: string) => void): Promise<AgentArchiveSessionResult>;
 
   /** 列出已归档 Session。 */
   archived(input?: AgentArchiveSessionsInput): Promise<AgentArchiveSessionsResult>;

@@ -43,7 +43,9 @@ export type { SessionArchivedSnapshot } from "./types/store/SessionArchivedSnaps
 export { Agent } from "./agent/Agent.js";
 export { DeferredModelClient } from "./model/DeferredModelClient.js";
 export { SessionBusyError } from "./session/SessionBusyError.js";
+export { SessionPromptNotAcceptedError, is_session_prompt_not_accepted_error } from "./session/SessionExecutionLease.js";
 export type { SessionPromptActor } from "./types/sdk/SessionPromptActor.js";
+export type { SessionPromptOptions } from "./types/sdk/SessionPromptOptions.js";
 export {
   create_runtime_prompt_actor,
   create_session_prompt_actor,

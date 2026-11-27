@@ -14,6 +14,8 @@ export type SessionArchiveOptions = {
   agent_id: string;
   /** 当前 Agent 的唯一 Session 存储，负责活动和归档数据的查询与搬迁。 */
   store: SessionStore;
+  /** 宿主按调用者身份校验固定计划的所有 Workspace；任一拒绝时不提交节点。 */
+  assert_workspace_access?: (workspace_id: string) => void;
   /** 同步读取已有实例，不恢复实例，也不打开数据库。 */
   get_cached: (session_id: string, type: string) => AgentManagedSession | undefined;
   /** 成功搬迁后释放集合缓存及其观察订阅。 */

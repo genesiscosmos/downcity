@@ -46,6 +46,8 @@ export function build_denied_approval_response(params: {
    * shell session id。
    */
   shell_id: string;
+  /** 发起审批的执行入口，保证拒绝响应保留与启动路径一致的执行方式。 */
+  execution_mode: "exec" | "session";
   /**
    * 归属的宿主 session id。
    */
@@ -80,6 +82,7 @@ export function build_denied_approval_response(params: {
   return build_action_response({
     shell: {
       shell_id: params.shell_id,
+      execution_mode: params.execution_mode,
       ...(params.owner_context_id ? { owner_context_id: params.owner_context_id } : {}),
       cmd: params.cmd,
       cwd: params.cwd,

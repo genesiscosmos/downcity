@@ -144,6 +144,10 @@ export interface ChatInputProps {
   clear_on_submit?: boolean | "success";
   /** 是否提供聊天斜杠命令，默认开启；独立文本生成入口可关闭。 */
   slash_commands_enabled?: boolean;
+  /** 使用稳定 ID 的多主体提及，复用 members 候选；不选择唯一负责人。 */
+  stable_mentions?: boolean;
+  /** 文本专用场景拒绝附件、文件引用、外部富节点与拖放；保留原草稿。 */
+  text_only?: boolean;
   /** 轻量输入表面，隐藏聊天菜单与工具栏，保留共用 Tiptap 编辑能力。 */
   compact?: boolean;
   /** 任务列表原位样式：单行起始、向下候选、按内容显示提交操作。 */

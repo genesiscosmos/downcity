@@ -24,7 +24,7 @@ import {
   create_cli_power_loader,
   reload_cli_workspace_env,
 } from "@/city/runtime/AgentAssembly.js";
-import { AgentMainWorkspaces, get_agent_main_workspace_id, resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
+import { AgentMainWorkspaces, get_agent_main_workspace_id, LocalCaseStore, resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
 import { read_city_host_state } from "@downcity/city";
 import { create_cli_resources } from "../resources/CliResources.js";
 import { create_cli_local_data, type CliLocalData } from "@/city/runtime/LocalData.js";
@@ -92,6 +92,7 @@ export class CliCityRuntime {
     results.push(...await Promise.allSettled([this.management.close()]));
     results.push(...await Promise.allSettled([this.resources.dispose()]));
     results.push(...await Promise.allSettled([this.town_host.close_responses()]));
+    results.push(...await Promise.allSettled([this.city.cases?.close()]));
     results.push(...await Promise.allSettled([this.data.extensions.dispose()]));
     results.push(...await Promise.allSettled([this.city.close()]));
     results.push(...await Promise.allSettled([this.town_host.dispose()]));
@@ -141,6 +142,7 @@ export class CliCityRuntime {
     let agent_main_workspaces: AgentMainWorkspaces;
     const city = new City({
       city_id: resolve_local_city_id(root_path),
+      case_store: new LocalCaseStore(data.database),
       storage: new LocalStorageProvider(data.root_path),
       town: town_host.options,
       powers: power_registrations,
@@ -240,11 +242,13 @@ export class CliCityRuntime {
           root_path,
           extensions: data.extensions,
           town: city.town,
+          city,
         });
         agents.push(agent);
         city.agents.add(agent);
       }
       await Promise.all(agents.map(async (agent) => await agent.resume_work()));
+      await city.cases?.resume();
     } catch (error) {
       await Promise.allSettled(agents.map(async (agent) => await city.agents.remove(agent.id)));
       await resources.dispose().catch(() => undefined);

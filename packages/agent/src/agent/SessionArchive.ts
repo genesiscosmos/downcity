@@ -25,6 +25,8 @@ export async function archive_session_subtree(input: AgentArchiveSessionInput, o
   let plan: AgentArchivePlan | undefined;
   try {
     plan = await options.store.prepare_archive({ operation_id, session_id, type });
+    // 校验权威固定计划，覆盖跨 Workspace 后代和重试；全部通过后才关闭输入或提交。
+    for (const node of plan.nodes) if (node.workspace_id) options.assert_workspace_access?.(node.workspace_id);
     const pending = plan.nodes.filter(node => node.committed_at === null);
     options.reserve_sessions(pending.map(node => ({ id: node.session_id, type: node.type })));
     // 数据已提交但宿主缓存清理前中断时，重入也只清理匹配原UUID的句柄。
