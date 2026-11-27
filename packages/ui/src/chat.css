@@ -3,11 +3,12 @@
   .chat-composer { background: var(--control-surface); color: var(--foreground); }
   .chat-input-menu-surface { background: var(--background); }
 }
+/* 输入区两侧与纵向外边距共用同一尺寸，达到宽度上限后保持居中。 */
 .chat-composer {
-  width: calc(100% - 2 * var(--chat-gutter, 1rem));
+  width: calc(100% - 2 * var(--chat-composer-spacing, 0.5rem));
   max-width: var(--chat-content-width, 48rem);
-  margin: 0.5rem auto;
-  border-radius: var(--radius-shell);
+  margin: var(--chat-composer-spacing, 0.5rem) auto;
+  border-radius: var(--radius-surface);
   /* 状态由 desktop-editor-surface 负责；菜单需要超出输入外壳显示。 */
   overflow: visible;
 }

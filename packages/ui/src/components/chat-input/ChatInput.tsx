@@ -508,7 +508,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   }, []);
   const can_stop = Boolean(props.stop_session) && (busy || stopping) && !props.compact && !props.task_inline && !props.edit_mode;
   const show_stop = can_stop && input_empty;
-  const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="rounded-full" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare className="size-4 stroke-3" />}</Button> : null;
+  const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="rounded-item" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare />}</Button> : null;
   /**
    * 本次提交是否会落到待发送队列。
    *
@@ -687,7 +687,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       <div className="chat-composer-toolbar flex min-w-0 items-center gap-1">
         {props.attachments && !props.compact ? <>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon" className="rounded-full" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button size="icon" className="rounded-item" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem onClick={() => file_input_ref.current?.click()}><TbPaperclip className="size-4" /><span>{translate_chat("composer.attach_file")}</span></DropdownMenuItem>
             <DropdownMenuItem onClick={() => image_input_ref.current?.click()}><TbPhoto className="size-4" /><span>{translate_chat("composer.attach_image")}</span></DropdownMenuItem>
@@ -707,7 +707,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
-        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || recipient_missing || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-full" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp className="size-4 stroke-3" />}</Button>}
+        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || recipient_missing || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>
     </div>
   </div>);
