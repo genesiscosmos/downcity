@@ -2,6 +2,9 @@
   "name": "downcity",
   "version": "1.6.17",
   "type": "module",
+  "engines": {
+    "node": ">=24.22.3"
+  },
   "description": "Downcity CLI — local City container and Downtown Server management",
   "bin": {
     "city": "./bin/downcity.js",

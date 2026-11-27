@@ -1,11 +1,13 @@
 # downcity
 
-`downcity` 是 Downcity 的全局安装聚合包。
+`downcity` 是 Downcity 的全局安装聚合包。需要 Node.js 24.22.3+，推荐使用 LTS 版本。本地 Shell 默认使用 Native Provider：macOS 使用系统隔离，Linux 需要 bubblewrap；该 Provider 暂不支持 Windows。Desktop 的 Apple Silicon 下载限制不适用于 CLI。
 
 ```bash
 npm install -g downcity
 downcity -v
 ```
+
+先按[快速开始](https://downcity.ai/start/)连接模型并创建项目会话。运行 `city status` 检查宿主，仅在无 CLI 或 Desktop 宿主时运行 `city on`。模型、基础设施与付费服务可能分别产生费用；工具审批由操作和会话策略决定，并非所有写入都会暂停确认。
 
 安装后会得到 `city` / `downcity` 与 `downtown` / `town` 两组命令。`town` 与 `downtown` 共用入口，所有子命令和选项一致，`town deploy` 等价于 `downtown deploy`：
 
@@ -23,7 +25,7 @@ downtown
 
 `downtown create` 和 `downtown deploy` 的 `--path` 默认是 `.`；指定其他目录时使用 `--path <path>`，不接受位置路径参数，例如 `downtown deploy --path ./my-fed`。
 
-Fed 没有全局 active/default Downtown，也不保存 `active_server_url`。`stop`、`restart`、`clean`、`backup`、`restore`、`status`、`logs`、`query`、`web`、`server`、`manage` 与 `server manage` 使用互斥的 `--id <id>` 或 `--name <name>`，ID 和名称均精确匹配。省略选择参数时，TTY 显示列表，选择只用于本次操作；非交互环境缺少参数时报错。名称重名时，TTY 继续选择，非 TTY 报错。列表没有表示全局当前连接的星标。`downtown manage --id fed_x` 直接进入目标管理工作区，不接受 action 位置参数；`downtown server manage --id fed_x` 也支持同样的选择规则。
+Downtown 没有全局 active/default Downtown，也不保存 `active_server_url`。`stop`、`restart`、`clean`、`backup`、`restore`、`status`、`logs`、`query`、`web`、`server`、`manage` 与 `server manage` 使用互斥的 `--id <id>` 或 `--name <name>`，ID 和名称均精确匹配。省略选择参数时，TTY 显示列表，选择只用于本次操作；非交互环境缺少参数时报错。名称重名时，TTY 继续选择，非 TTY 报错。列表没有表示全局当前连接的星标。`downtown manage --id fed_x` 直接进入目标管理工作区，不接受 action 位置参数；`downtown server manage --id fed_x` 也支持同样的选择规则。
 
 ```bash
 downtown status --id fed_x

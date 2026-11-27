@@ -64,7 +64,7 @@ npm install -g downcity
 pnpm add -g downcity
 ```
 
-Install Node.js and npm (or pnpm) first. The package exposes `downcity` (alias `city`) and the Downtown server manager, `downtown` (alias `town`). `town` and `downtown` share the same entry point; `town deploy` is equivalent to `downtown deploy`:
+Install Node.js 24.22.3 or later and npm (or pnpm) first. Use an LTS release. The package exposes `downcity` (alias `city`) and the Downtown server manager, `downtown` (alias `town`). `town` and `downtown` share the same entry point; `town deploy` is equivalent to `downtown deploy`:
 
 ```bash
 downcity --version

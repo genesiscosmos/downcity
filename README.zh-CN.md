@@ -63,7 +63,7 @@ npm install -g downcity
 pnpm add -g downcity
 ```
 
-请先安装 Node.js 和 npm（或 pnpm）。安装包提供 `downcity`（别名 `city`）和 Downtown 服务端管理命令 `downtown`（别名 `town`）。`town` 与 `downtown` 共用入口，`town deploy` 等价于 `downtown deploy`：
+请先安装 Node.js 24.22.3+ 和 npm（或 pnpm），推荐使用 LTS 版本。安装包提供 `downcity`（别名 `city`）和 Downtown 服务端管理命令 `downtown`（别名 `town`）。`town` 与 `downtown` 共用入口，`town deploy` 等价于 `downtown deploy`：
 
 ```bash
 downcity --version
