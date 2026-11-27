@@ -65,10 +65,10 @@ export function registerAgentCommands(
       zh: "进入指定 Session",
       en: "use a specific Session",
     }))
-    .option("--new-session", "Create a new ordinary work Session")
+    .option("--new-session", "Create a new Session of the selected type")
     .option("--workspace <id>", "Registered Workspace ID")
     .option("--workspace-path <path>", "Registered Workspace path")
-    .option("--type <type>", "chat or work", "work")
+    .option("--type <type>", "chat or work (explicit target defaults to chat, Workspace selects work)")
     .option("--kind <kind>", "Session purpose")
     .option("--message-file <path-or-dash>", "Read message from a UTF-8 file or stdin")
     .option("--request-id <id>", "Stable input idempotency key")

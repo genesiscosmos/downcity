@@ -1,5 +1,5 @@
 /** CLI 宿主资源服务装配，复用当前 City/Repository；不拥有宿主启动或停止权限。 */
-import { ResourceService, ResourceCoordinator, ResourceError, GroupRepository } from "@downcity/city/local";
+import { ResourceService, ResourceCoordinator, ResourceError, GroupRepository, AgentMainWorkspaces, get_agent_main_workspace_id } from "@downcity/city/local";
 import type { CliTownHost } from "../runtime/CliTownHost.js";
 import { CLI_TOWN_CAPABILITIES } from "../runtime/CliTownHost.js";
 import { read_power_agent_references } from "@downcity/powers";
@@ -8,7 +8,7 @@ import type { CliLocalData } from "../runtime/LocalData.js";
 import { create_cli_agent, create_cli_agent_model, create_cli_workspace, resolve_cli_agent_model, reload_cli_workspace_env } from "../runtime/AgentAssembly.js";
 
 /** 将产品装配能力注入共用用例，门禁由宿主懒解析同时使用。 */
-export function create_cli_resources(data: CliLocalData, city: City, coordinator: ResourceCoordinator, town_host: CliTownHost): ResourceService {
+export function create_cli_resources(data: CliLocalData, city: City, coordinator: ResourceCoordinator, town_host: CliTownHost, agent_main_workspaces: AgentMainWorkspaces): ResourceService {
   return new ResourceService({ extensions: data.extensions, root_path: data.root_path, agents: data.agents,
     town: { capabilities: CLI_TOWN_CAPABILITIES, dispatch: (method, input) => town_host.dispatch(method, input) },
     workspaces: data.workspaces, coordinator, immutable: false,
@@ -29,11 +29,12 @@ export function create_cli_resources(data: CliLocalData, city: City, coordinator
         city.workspaces.add(workspace);
         return workspace;
       },
+      resolve_chat_workspace: (agent_id) => agent_main_workspaces.require(agent_id),
       assert_workspace_idle: async (workspace_id) => {
         const shell = city.workspaces.get(workspace_id)?.shell;
         if (shell && (!shell.has_active_sessions || shell.has_active_sessions())) throw new ResourceError("resource_busy", "Workspace has active Shell processes or does not expose process status", 4);
       },
-      release_agent: async () => {},
+      release_agent: async (agent_id) => { await city.workspaces.remove(get_agent_main_workspace_id(agent_id)); },
       refresh_env: async (workspace_id) => {
         for (const workspace of city.workspaces.list()) if (!workspace_id || workspace.id === workspace_id) workspace.set_env(reload_cli_workspace_env(workspace.path, data.root_path));
       },

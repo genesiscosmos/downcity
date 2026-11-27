@@ -1,7 +1,7 @@
 /**
  * `city agent` 交互式管理器。
  *
- * Agent 列表统一使用共享的 ManagedTuiRuntime；点击 Agent 后直接进入最近对话。
+ * Agent 列表统一使用共享的 ManagedTuiRuntime；点击 Agent 后显式选择模式、项目与会话。
  * Agent 只有配置和 Workspace 事实，不在界面中暴露独立启停状态。
  */
 
@@ -29,7 +29,7 @@ export interface interactive_agent_manager_options {
   run_city_action?: (action: agent_list_city_action) => Promise<void>;
 }
 
-/** 运行 Agent 列表；点击 Agent 后直接进入最近对话。 */
+/** 运行 Agent 列表；点击 Agent 后显式选择模式、项目与会话。 */
 export async function runInteractiveAgentManager(
   options: interactive_agent_manager_options = {},
 ): Promise<void> {
@@ -66,7 +66,7 @@ export async function runInteractiveAgentManager(
   }
 }
 
-/** 解析最近会话并直接进入 Chat；退出后回到 Agents 列表。 */
+/** 选择模式、项目与会话后进入对话；退出后回到 Agents 列表。 */
 async function run_agent_chat(agent_id: string): Promise<void> {
   try {
     const interactive = await resolveAgentChatEntry({
@@ -74,7 +74,7 @@ async function run_agent_chat(agent_id: string): Promise<void> {
       options: {},
     });
     if (!interactive.success) {
-      await show_message("error", interactive.error || `Agent chat failed: ${agent_id}`);
+      if (interactive.error) await show_message("error", interactive.error);
       return;
     }
 

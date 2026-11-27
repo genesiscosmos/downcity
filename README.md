@@ -106,10 +106,10 @@ Workspace registration records the project path. Agent creation stores an indepe
 ```bash
 downcity on
 downcity status
-downcity agent chat repo-helper --workspace-path . --message "Summarize the repository structure"
+downcity agent chat repo-helper --type work --new-session --workspace-path . --message "Summarize the repository structure"
 ```
 
-Omit `--message` for an interactive conversation. Chat and Session execution require a running CLI or Desktop City host. With no host running, configuration and history commands remain available.
+For interactive use, run `city` or `city agent`: select an Agent, choose Chat for everyday conversation or Work for a project, then select a Session or create one. Work first asks you to select a Workspace. Chat uses the Agent's private `agent-main` Workspace. To start Chat directly, use `downcity agent chat repo-helper --type chat --new-session`. Chat and Session execution require a running CLI or Desktop City host. With no host running, configuration and history commands remain available.
 
 Use `downcity on --foreground` to run in the current terminal, or `downcity off` to stop the CLI host.
 

@@ -18,6 +18,8 @@ export interface ResourceHost {
   resolve_model: (model: ModelReference | undefined, config?: LocalAgentConfig) => Promise<ModelClient | undefined>;
   /** 获取或懒装配已登记 Workspace；调用方先检查门禁。 */
   resolve_workspace: (config: LocalWorkspaceConfig) => Promise<import("@downcity/type").WorkspaceRuntime>;
+  /** 按 Agent 装配私有日常对话 Workspace，不登记到项目 Repository。 */
+  resolve_chat_workspace?: (agent_id: string) => Promise<import("@downcity/type").WorkspaceRuntime>;
   /** 保留宿主已有明确 Session 模型覆盖；只在在线执行准备时应用。 */
   prepare_session?: (agent_id: string, session: import("@downcity/agent").AgentSession) => Promise<void>;
   /** 活跃 Shell 等不在 Session actor 中的工作预检。 */

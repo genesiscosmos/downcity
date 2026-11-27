@@ -18,6 +18,7 @@ export { CityTokenRepository } from "./repositories/CityTokenRepository.js";
 export type { CityTokenScope, CityTokenSummary, CityTokenConfig, IssuedCityToken } from "./types/CityToken.js";
 
 export { LocalDatabase } from "./database/LocalDatabase.js";
+export { AgentMainWorkspaces, get_agent_main_workspace_id, get_agent_main_workspace_path } from "./runtime/AgentMainWorkspace.js";
 export { resolve_local_city_id } from "./runtime/LocalCityIdentity.js";
 export type {
   LocalDatabaseMutationResult,

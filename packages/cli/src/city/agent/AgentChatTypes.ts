@@ -18,7 +18,7 @@ export interface AgentChatCliOptions {
   workspace_path?: string;
   /** 完整会话来源分类。 */
   type?: string;
-  /** 创建用途或最近会话过滤；普通工作默认 work。 */
+  /** 创建用途或会话列表过滤；普通工作默认 work。 */
   kind?: string;
   /** 目标 agent id。 */
   to?: string;

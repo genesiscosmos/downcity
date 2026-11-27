@@ -13,6 +13,7 @@ export async function run_resource_chat(agent_id: string, options: Record<string
     await prepare_resource_input(input);
     if (input.message !== undefined) {
       const target = await resolve_chat_entry(client, { agent: agent_id, type: typeof input.type === "string" ? input.type : undefined, kind: typeof input.kind === "string" ? input.kind : undefined, session_id: typeof input.session_id === "string" ? input.session_id : undefined, new_session: input.new_session === true, workspace: typeof input.workspace === "string" ? input.workspace : undefined, workspace_path: typeof input.workspace_path === "string" ? input.workspace_path : undefined, interactive: !input.json && process.stdin.isTTY === true && process.stdout.isTTY === true });
+      if (!target) return;
       await execute_resource_command("session.send", { ...options, messageFile: undefined, no_wait: options.wait === false }, { ...input, agent: agent_id, type: target.type, session_id: target.session_id, no_wait: options.wait === false });
       return;
     }

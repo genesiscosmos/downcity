@@ -24,7 +24,7 @@ import {
   create_cli_power_loader,
   reload_cli_workspace_env,
 } from "@/city/runtime/AgentAssembly.js";
-import { resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
+import { AgentMainWorkspaces, get_agent_main_workspace_id, resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
 import { read_city_host_state } from "@downcity/city";
 import { create_cli_resources } from "../resources/CliResources.js";
 import { create_cli_local_data, type CliLocalData } from "@/city/runtime/LocalData.js";
@@ -138,6 +138,7 @@ export class CliCityRuntime {
     });
     const power_registrations = await power_loader.list_registrations();
     const town_host = new CliTownHost(data);
+    let agent_main_workspaces: AgentMainWorkspaces;
     const city = new City({
       city_id: resolve_local_city_id(root_path),
       storage: new LocalStorageProvider(data.root_path),
@@ -166,6 +167,7 @@ export class CliCityRuntime {
         },
         resolve_workspace: async (_agent, workspace_id) => {
         coordinator.assert_available(_agent.id, workspace_id);
+        if (workspace_id === get_agent_main_workspace_id(_agent.id)) return await agent_main_workspaces.require(_agent.id);
         const workspace_config = data.workspaces.get(workspace_id);
         if (!workspace_config) throw new Error(`Workspace not found: ${workspace_id}`);
         return await create_cli_workspace(workspace_config, data.root_path);
@@ -227,7 +229,8 @@ export class CliCityRuntime {
     });
     town_host.attach(city.town);
     data.extensions.attach(city, () => {});
-    resources = create_cli_resources(data, city, coordinator, town_host);
+    agent_main_workspaces = new AgentMainWorkspaces(city, data.root_path, (config) => create_cli_workspace(config, data.root_path));
+    resources = create_cli_resources(data, city, coordinator, town_host, agent_main_workspaces);
     const agents: Agent[] = [];
     try {
       await data.extensions.restore();

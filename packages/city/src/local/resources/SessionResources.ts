@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { AgentSessionBrowser, type AgentSession, type AgentSessionInfo } from "@downcity/agent";
 import type { SessionReadView } from "@downcity/agent";
 import type { ResourceDependencies } from "./types.js";
+import { get_agent_main_workspace_id } from "../runtime/AgentMainWorkspace.js";
 import { require_agent_id, require_resource_value, require_workspace_id, ResourceError } from "./ResourceError.js";
 
 /** 三个入口共享的 Session 浏览、执行、停止和归档实现。 */
@@ -22,16 +23,18 @@ export class SessionResources {
     if (errors.length) throw new AggregateError(errors, "Session browse disposal failed");
   }
 
-  /** 新普通工作会话；不伪造执行来源、不提交 prompt。 */
+  /** 创建明确类型的会话；Chat 使用 Agent 私有目录，Work 要求登记项目。 */
   async create(input: Record<string, unknown>) {
     const agent_id = this.agent_id(input);
     const host = this.require_host();
     return await this.dependencies.coordinator.mutate(async () => {
       const agent = host.city.agents.get(agent_id);
       if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
-      const config = await this.resolve_workspace(input);
-      this.dependencies.coordinator.assert_available(agent_id, config.workspace_id);
-      const workspace = await host.resolve_workspace(config);
+      const type = this.type(input);
+      require_resource_value(type !== "chat" || (input.workspace === undefined && input.workspace_path === undefined), "Chat uses the Agent private Workspace");
+      const workspace_id = type === "chat" ? get_agent_main_workspace_id(agent_id) : (await this.resolve_workspace(input)).workspace_id;
+      this.dependencies.coordinator.assert_available(agent_id, workspace_id);
+      const workspace = await this.execution_workspace(agent_id, type, workspace_id);
       const session = await agent.sessions.create({ workspace, inherit_workspace: false, ...(typeof input.type === "string" ? { type: input.type as "chat" | "work" } : {}), ...(typeof input.kind === "string" ? { kind: input.kind } : {}) });
       this.invalidate(agent_id);
       return { session: project_session(await session.get_info(), false, agent_id) };
@@ -77,13 +80,12 @@ export class SessionResources {
       const view = await this.browser(agent_id).get(session_id, type);
       if (view.archived) throw new ResourceError("dependency_conflict", "Archived Sessions cannot execute", 4);
       const workspace_id = view.metadata.workspace_id;
-      if (!workspace_id || !this.dependencies.workspaces?.get(workspace_id)) throw new ResourceError("workspace_missing", "Session Workspace must be registered before execution", 4);
+      if (!workspace_id) throw new ResourceError("workspace_missing", "Session has no Workspace", 4);
       await this.validate_workspace(input, workspace_id);
       this.dependencies.coordinator.assert_available(agent_id, workspace_id);
       const agent = host.city.agents.get(agent_id);
       if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
-      const workspace_config = this.dependencies.workspaces!.get(workspace_id)!;
-      const workspace = await host.resolve_workspace(workspace_config);
+      const workspace = await this.execution_workspace(agent_id, type, workspace_id);
       const session = await agent.sessions.get(session_id, type, { workspace });
       await host.prepare_session?.(agent_id, session);
       if (!session.get("model")) throw new ResourceError("validation_error", "Configure the Agent model before sending", 2);
@@ -216,6 +218,18 @@ export class SessionResources {
     else throw new ResourceError("usage_error", "An explicit Workspace is required", 2);
     if (!config) throw new ResourceError("workspace_missing", "Workspace is not registered", 4);
     return config;
+  }
+
+  /** 私有 Chat 目录只允许所属 Agent；项目目录仍由 Repository 校验。 */
+  private async execution_workspace(agent_id: string, type: string, workspace_id: string) {
+    const host = this.require_host();
+    if (type === "chat" && workspace_id === get_agent_main_workspace_id(agent_id)) {
+      if (!host.resolve_chat_workspace) throw new ResourceError("capability_missing", "Current host cannot assemble Chat Workspaces", 5);
+      return await host.resolve_chat_workspace(agent_id);
+    }
+    const config = this.dependencies.workspaces?.get(workspace_id);
+    if (!config) throw new ResourceError("workspace_missing", "Session Workspace must be registered before execution", 4);
+    return await host.resolve_workspace(config);
   }
 
   private async validate_workspace(input: Record<string, unknown>, workspace_id: string): Promise<void> {

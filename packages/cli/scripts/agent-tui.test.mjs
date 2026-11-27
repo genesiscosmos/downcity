@@ -1053,7 +1053,7 @@ test("Session Picker 在输入框下方保持搜索和选择能力", () => {
   let selected_session;
   slot.show(new SessionPickerComponent({
     sessions: [{
-      session_id: "session-2",
+      id: "session-2",
       title: "Second session",
       message_count: 2,
       executing: false,

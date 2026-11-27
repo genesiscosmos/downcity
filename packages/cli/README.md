@@ -142,9 +142,14 @@ city session history SESSION_ID --agent reviewer --include-internal --json
 city session send SESSION_ID --agent reviewer --message "Review" --request-id REQUEST_ID --no-wait --json
 city session stop SESSION_ID --agent reviewer --turn-id TURN_ID
 city session archive SESSION_ID --agent reviewer
-city agent chat reviewer --new-session --workspace WORKSPACE_ID
+city agent chat reviewer --type work --new-session --workspace WORKSPACE_ID
+city agent chat reviewer --type chat --new-session
 city token create --name local --agents reviewer --never-expires
 ```
+
+`city` 和 `city agent` 打开 Agent 列表。选择 Agent 后，选择 Chat 日常对话或 Work 项目工作；Work 先显式选择 Workspace，再进入 Session 列表选择或新建，Chat 直接进入其 Session 列表，使用 Agent 私有的 `agent-main` Workspace。
+
+`city agent chat <agent_id> --type chat|work` 沿用指定类型。TTY 未传 `--session-id` 或 `--new-session` 时展示对应 Session 列表；Work 未显式指定 Workspace 时展示选择器。非 TTY 必须传 `--session-id` 或 `--new-session`，Work 新建需显式 Workspace，Chat 新建无需 Workspace。`/new` 与 `/session` 限定当前类型和 Workspace。
 
 CLI 从本地产品配置装配的 Agent 默认启用 `ask_user` Tool。使用
 `city agent chat <agent_id>` 交互时，模型可以在缺少关键信息时显示文本、单选或多选问题；

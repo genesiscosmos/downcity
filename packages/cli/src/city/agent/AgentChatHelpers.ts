@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - 统一覆盖交互式持续对话与一次性消息模式，不再保留独立 `quest` 命令。
  * - 目标 Agent 始终按持久化 Agent 配置解析，不依赖当前工作目录。
- * - 无显式选择时跟随最近会话所属 Workspace；没有历史会话才在当前 Workspace 新建。
+ * - 无显式目标时选择 Chat/Work，Work 必须显式选择项目，然后选择 Session。
  * - 会话发现走 Agent 级只读读取器，读写仍必须进入确定的 Workspace。
  * - 远程访问统一走 `RemoteAgent({ url })`，连接与会话操作委托给 `AgentChatRemote.ts`。
  */
@@ -55,7 +55,7 @@ export function normalizeChatMessage(input: string): string {
  * 解析 `city agent chat` 的显式 session 选择语义。
  *
  * 关键点（中文）
- * - 无显式选择时返回空 session，由入口解析器跟随最近会话。
+ * - 无显式选择时返回空 session，由入口解析器展示会话列表。
  * - `--session-id` 与 `--new-session` 互斥，避免“复用”和“新建”语义冲突。
  */
 export function resolveAgentChatSessionOptions(
@@ -172,9 +172,9 @@ export function printAgentChatFailure(params: {
  *
  * 关键点（中文）
  * - 显式 `--session-id` 必须存在，并按该 Session 的 Workspace 进入。
- * - 无显式选择时跟随最近 chat Session 所属 Workspace。
- * - 只有在没有任何历史会话时，才在 `--workspace` 或当前目录 Workspace 中新建 Session。
- * - Session 所属 Workspace 已注销时回落到入口 Workspace 并新建会话。
+ * - 无显式选择时进入模式、项目和会话选择页。
+ * - Chat 使用 Agent 私有目录；Work 只进入明确选择的已登记项目。
+ * - 取消选择不创建会话，已注销 Workspace 的历史保留只读边界。
  */
 export async function resolveAgentChatEntry(params: {
   agent_id: string;
@@ -200,11 +200,8 @@ export async function resolveAgentChatEntry(params: {
   try {
     const client = new ResourceClient({ root: params.options.root });
     const target = await resolve_chat_entry(client, { agent: agent_id, type: params.options.type, kind: params.options.kind, session_id: selected.explicit_session_id || undefined, new_session: selected.create_new_session, workspace: params.options.workspace, workspace_path: params.options.workspace_path, interactive: process.stdin.isTTY === true && process.stdout.isTTY === true });
-    const remote_agent = await createRemoteAgent({ agent_id, workspace: target.workspace_id, root: params.options.root });
-    const original_get = remote_agent.sessions.get.bind(remote_agent.sessions);
-    const original_list = remote_agent.sessions.list.bind(remote_agent.sessions);
-    remote_agent.sessions.get = async (id, type) => await original_get(id, type ?? target.type);
-    remote_agent.sessions.list = async (input) => await original_list({ ...input, type: input?.type ?? target.type, kind: input?.kind ?? target.kind });
+    if (!target) return { success: false };
+    const remote_agent = await createRemoteAgent({ agent_id, workspace: target.workspace_id, type: target.type, kind: params.options.kind ?? (target.type === "work" ? "work" : undefined), root: params.options.root });
     return { success: true, target, remote_agent };
   } catch (error) {
     return {

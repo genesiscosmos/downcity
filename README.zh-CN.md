@@ -105,10 +105,10 @@ Workspace 登记保存项目路径。Agent 创建在用户级 Downcity 数据目
 ```bash
 downcity on
 downcity status
-downcity agent chat repo-helper --workspace-path . --message "总结一下当前仓库结构"
+downcity agent chat repo-helper --type work --new-session --workspace-path . --message "总结一下当前仓库结构"
 ```
 
-省略 `--message` 可进入交互式对话。聊天与 Session 执行需要正在运行的 CLI 或 Desktop City 宿主。无宿主时仍可使用配置与历史查看命令。
+交互使用 `city` 或 `city agent`：选择 Agent，再选择 Chat 日常对话或 Work 项目工作，随后选择 Session 或新建。Work 会先要求选择 Workspace；Chat 使用 Agent 私有的 `agent-main` Workspace。直接新建 Chat 使用 `downcity agent chat repo-helper --type chat --new-session`。聊天与 Session 执行需要正在运行的 CLI 或 Desktop City 宿主。无宿主时仍可使用配置与历史查看命令。
 
 使用 `downcity on --foreground` 可在当前终端前台运行，使用 `downcity off` 停止 CLI 宿主。
 

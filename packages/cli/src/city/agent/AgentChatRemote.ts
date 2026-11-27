@@ -79,6 +79,10 @@ export async function createRemoteAgent(params: {
   agent_id: string;
   /** 由共用用例解析的稳定 Workspace ID。 */
   workspace?: string;
+  /** 入口固定的 Session 类型。 */
+  type?: string;
+  /** 显式用途过滤及创建用途。 */
+  kind?: string;
   /** 显式数据根。 */
   root?: string;
   /** 可选 transport 提示。 */
@@ -89,7 +93,7 @@ export async function createRemoteAgent(params: {
     workspace_id: params.workspace,
   });
   const remote_agent = new RemoteAgent({ url: target.url });
-  return { sessions: resource_chat_sessions(new ResourceClient({ root: params.root }), params.agent_id, remote_agent.sessions, params.workspace), close: async () => await remote_agent.close() };
+  return { sessions: resource_chat_sessions(new ResourceClient({ root: params.root }), params.agent_id, remote_agent.sessions, params.workspace, params.type, params.kind), close: async () => await remote_agent.close() };
 }
 
 /**
