@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.1.5",
   "type": "module",
-  "packageManager": "pnpm@10.22.0",
+  "packageManager": "pnpm@10.34.9",
   "scripts": {
     "help": "node ./scripts/help.mjs",
     "build": "pnpm patch:build -- --no-bump --all",
@@ -48,5 +48,15 @@
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git"
   },
-  "homepage": "https://downcity.ai"
+  "homepage": "https://downcity.ai",
+  "pnpm": {
+    "overrides": {
+      "undici@>=7.0.0 <7.30.2": "7.30.2",
+      "undici@>=6.0.0 <6.29.1": "6.29.1",
+      "sharp@>=0.35.0 <0.35.5": "0.35.5",
+      "follow-redirects@>=1.16.0 <1.16.2": "1.16.2",
+      "body-parser@>=1.20.0 <1.20.9": "1.20.9",
+      "zod@>=4.0.0 <4.6.7": "4.6.7"
+    }
+  }
 }

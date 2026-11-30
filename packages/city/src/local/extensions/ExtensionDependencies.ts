@@ -11,7 +11,7 @@ import { ExtensionFailure } from "./ExtensionError.js";
 
 const require = createRequire(import.meta.url);
 const run_file = promisify(execFile);
-const TOOL_VERSIONS = { npm: "11.6.2", pnpm: "10.22.0" } as const;
+const TOOL_VERSIONS = { npm: "11.6.2", pnpm: "10.34.9" } as const;
 
 /** 准备受支持锁文件对应的精确依赖；返回实际使用的工具和版本。 */
 export async function prepare_extension_dependencies(directory: string, signal?: AbortSignal): Promise<string> {

@@ -1,6 +1,6 @@
 {
   "name": "@downcity/services",
-  "version": "1.6.9",
+  "version": "1.6.10",
   "description": "Downcity public services for accounts, organizations, credits, usage, and provider-based payments.",
   "type": "module",
   "main": "./bin/index.js",
@@ -60,7 +60,7 @@
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^25.9.1",
     "better-sqlite3": "^13.0.3",
-    "miniflare": "^4.20260526.0",
+    "miniflare": "^4.20260730.0",
     "typescript": "^6.0.3"
   },
   "dependencies": {

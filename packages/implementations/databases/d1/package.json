@@ -31,7 +31,7 @@
   "devDependencies": {
     "@downcity/downtown": "workspace:*",
     "@cloudflare/workers-types": "^4.20260530.1",
-    "miniflare": "^4.20260526.0",
+    "miniflare": "^4.20260730.0",
     "typescript": "^6.0.3"
   },
   "peerDependencies": {

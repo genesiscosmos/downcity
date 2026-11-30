@@ -15,12 +15,12 @@ import { assert_extension_sdk_contract } from "./ExtensionSdkContract.js";
 import { prepare_extension_dependencies } from "./ExtensionDependencies.js";
 import { ExtensionFailure } from "./ExtensionError.js";
 
-export const EXTENSION_COMPILER_VERSION = "esbuild-0.27.7-v2";
+export const EXTENSION_COMPILER_VERSION = "esbuild-0.28.1-v2";
 const ignored_directories = new Set([".git", "node_modules", ".downcity"]);
 
 /** 在同一文件系统内准备、编译并原子发布一份完整快照。 */
 export async function prepare_extension_snapshot(source: ExtensionSource, options: ExtensionPreparationOptions): Promise<ExtensionSnapshot> {
-  if (esbuild_version !== "0.27.7") throw new ExtensionFailure("compiler_incompatible", "Host extension compiler version is incompatible", "compile");
+  if (esbuild_version !== "0.28.1") throw new ExtensionFailure("compiler_incompatible", "Host extension compiler version is incompatible", "compile");
   const cache_path = path.join(options.root_path, "extensions", options.extension_id, "cache");
   const snapshot_id = randomUUID();
   const staging_path = path.join(cache_path, `.preparing-${snapshot_id}`);

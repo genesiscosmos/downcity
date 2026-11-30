@@ -1,13 +1,17 @@
 /** Waffo Provider webhook 投影测试。 */
 
 import assert from "node:assert/strict"
-import { createPublicKey, sign } from "node:crypto"
+import { createPublicKey, generateKeyPairSync, sign } from "node:crypto"
 import test from "node:test"
 import { waffoPaymentProvider } from "../../../../bin/index.js"
-import { fallbackWaffoPrivateKey } from "../../../../bin/payment/providers/waffo/client.js"
+
+/** 测试签名使用本次运行生成的密钥，不依赖生产源码中的固定凭据。 */
+function create_test_private_key() {
+  return generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey
+}
 
 test("Waffo provider maps paid webhook to a Payment order", async () => {
-  const private_key = fallbackWaffoPrivateKey()
+  const private_key = create_test_private_key()
   const webhook_public_key = createPublicKey(private_key).export({ type: "spki", format: "pem" }).toString()
   const provider = waffoPaymentProvider({ webhook_public_key })
   const event = await provider.parseWebhook(webhook_input({
@@ -30,7 +34,7 @@ test("Waffo provider maps paid webhook to a Payment order", async () => {
 test("Waffo provider rejects missing webhook configuration", async () => {
   const provider = waffoPaymentProvider({
     merchant_id: "MER_0000000000000000000000",
-    private_key: fallbackWaffoPrivateKey(),
+    private_key: create_test_private_key().export({ type: "pkcs8", format: "pem" }).toString(),
     product_id: "PROD_0000000000000000000000",
   })
   assert.equal(provider.method({ env: () => undefined }).enabled, false)
@@ -42,7 +46,7 @@ test("Waffo provider rejects missing webhook configuration", async () => {
 })
 
 test("Waffo provider rejects an invalid webhook signature", async () => {
-  const private_key = fallbackWaffoPrivateKey()
+  const private_key = create_test_private_key()
   const webhook_public_key = createPublicKey(private_key).export({ type: "spki", format: "pem" }).toString()
   const provider = waffoPaymentProvider({ webhook_public_key })
   await assert.rejects(provider.parseWebhook({

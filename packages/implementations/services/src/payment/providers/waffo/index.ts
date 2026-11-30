@@ -18,7 +18,6 @@ import type { PaymentProvider, WaffoPaymentProviderOptions } from "../../types.j
 import {
   createWaffoCheckoutSession,
   createWaffoClient,
-  fallbackWaffoPrivateKey,
   normalizeWaffoEnvironment,
   parseWaffoWebhookEvent,
   readMetadata,
@@ -65,7 +64,6 @@ export function waffoPaymentProvider(options: WaffoPaymentProviderOptions = {}):
       const client = createWaffoClient({
         merchant_id,
         private_key,
-        webhook_public_key: options.webhook_public_key ?? input.ctx.env("WAFFO_WEBHOOK_PUBLIC_KEY"),
         api_base_url: options.api_base_url ?? input.ctx.env("WAFFO_API_BASE_URL"),
       });
       const created = await createWaffoCheckoutSession(client, {
@@ -84,14 +82,8 @@ export function waffoPaymentProvider(options: WaffoPaymentProviderOptions = {}):
     async parseWebhook(input) {
       const webhook_public_key = options.webhook_public_key ?? input.ctx.env("WAFFO_WEBHOOK_PUBLIC_KEY");
       if (!webhook_public_key) throw new Error("Waffo webhook public key is not configured");
-      const client = createWaffoClient({
-        merchant_id: options.merchant_id ?? input.ctx.env("WAFFO_MERCHANT_ID") ?? "MER_0000000000000000000000",
-        private_key: options.private_key ?? input.ctx.env("WAFFO_PRIVATE_KEY") ?? fallbackWaffoPrivateKey(),
-        webhook_public_key,
-        api_base_url: options.api_base_url ?? input.ctx.env("WAFFO_API_BASE_URL"),
-      });
       const event = parseWaffoWebhookEvent({
-        client,
+        webhook_public_key,
         raw: input.raw,
         signature: input.request.headers.get("x-waffo-signature"),
         environment: normalizeWaffoEnvironment(input.ctx.env("WAFFO_ENVIRONMENT") || options.environment),

@@ -1,0 +1,13 @@
+# Local security audit for the public SDK and CLI submodule.
+projectName: downcity-public
+stack: node
+checks:
+  secrets:
+    enabled: true
+ignore:
+  - '**/node_modules/**'
+  - '**/.git/**'
+  - '**/dist/**'
+  - '**/build/**'
+  - '**/.cache/**'
+  - '**/bin/**'

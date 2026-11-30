@@ -235,7 +235,7 @@ downcity/
 
 ## 本地开发
 
-独立克隆本公开仓库时，使用 Node.js 和 `package.json` 声明的 pnpm `10.22.0`，在仓库根目录安装依赖：
+独立克隆本公开仓库时，使用 Node.js 和 `package.json` 声明的 pnpm `10.34.9`，在仓库根目录安装依赖：
 
 ```bash
 pnpm install

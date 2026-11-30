@@ -237,7 +237,7 @@ The `templates/*` projects are convenient developer starters and showcases. The 
 
 ## Local Development
 
-For a standalone clone of this public repository, use Node.js and pnpm `10.22.0` (declared in `package.json`). Install dependencies at the repository root:
+For a standalone clone of this public repository, use Node.js and pnpm `10.34.9` (declared in `package.json`). Install dependencies at the repository root:
 
 ```bash
 pnpm install
