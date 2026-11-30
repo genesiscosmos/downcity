@@ -76,6 +76,9 @@ export abstract class Power implements PowerDefinition {
   /** Power 用户可见标题。 */
   readonly title: string = "";
 
+  /** 按语言标签声明的展示标题；宿主按当前语言选取，未匹配时使用 title，不改变稳定 ID。 */
+  readonly title_locales?: Readonly<Record<string, string>>;
+
   /** Power 用途说明。 */
   readonly description: string = "";
 

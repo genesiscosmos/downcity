@@ -17,8 +17,10 @@ export interface ExtensionRendererArtifact {
 export interface ExtensionPowerView {
   /** 与后台实例及工具名相同的稳定身份。 */
   power_id: string;
-  /** 展示标题。 */
+  /** 默认展示标题。 */
   title: string;
+  /** Power 作者声明的按语言标签索引的展示标题，不匹配时使用 title。 */
+  title_locales?: Readonly<Record<string, string>>;
   /** 用途说明。 */
   description: string;
   /** 当前实际运行快照代次，旧页面调用必须携带原值。 */

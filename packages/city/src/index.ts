@@ -10,7 +10,7 @@ export { City } from "./city/runtime/City.js";
 export { CityWorkspace } from "./case/CityWorkspace.js";
 export { CaseSession } from "./case/CaseSession.js";
 export type { CaseStore, CaseTransaction } from "./case/types/CaseStore.js";
-export type { CaseActor, CaseGrant, CaseIdentity, CaseParticipant, CasePlace, CasePlaceVersion, CaseRecord, CaseReference, CaseReceipt, CaseSnapshot, CaseObservation } from "./case/types/Case.js";
+export type { CaseActor, CaseGrant, CaseIdentity, CaseSummary, CaseParticipant, CasePlace, CasePlaceVersion, CaseRecord, CaseReference, CaseReceipt, CaseSnapshot, CaseObservation } from "./case/types/Case.js";
 export type { CaseCallOptions, CasePublishInput } from "./case/types/CaseCall.js";
 export type { ParticipationPolicy } from "./case/types/ParticipationPolicy.js";
 export type { CaseDelivery } from "./case/types/CaseDelivery.js";

@@ -176,7 +176,7 @@ export class ExtensionHost implements ExtensionRuntime {
           run.renderers.set(power_id, artifact);
         }
         const artifact = run.renderers.get(power_id);
-        run.powers.set(power_id, { power_id, title: power.title || power.name, description: power.description, extension_id: record.extension_id, generation: run.generation, renderers, ...(selected_renderer && artifact ? { selected_renderer, entry: artifact.entry, styles: artifact.styles } : {}) });
+        run.powers.set(power_id, { power_id, title: power.title || power.name, ...(power.title_locales ? { title_locales: power.title_locales } : {}), description: power.description, extension_id: record.extension_id, generation: run.generation, renderers, ...(selected_renderer && artifact ? { selected_renderer, entry: artifact.entry, styles: artifact.styles } : {}) });
       }
       // ready 可能有数据库副作用，但此时所有资源已接管、执行门禁关闭且目录不可见。
       const town = get_town(this.options.city);

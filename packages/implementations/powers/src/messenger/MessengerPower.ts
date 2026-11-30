@@ -23,6 +23,8 @@ export class MessengerPower extends Power {
 
   /** Power 用户可见标题。 */
   readonly title = "Messengers";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "聊天频道", en: "Messenger" };
 
   /** Power 用户可见说明。 */
   readonly description = "Connects Bot Accounts and external conversations to Agent Sessions.";

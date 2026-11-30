@@ -3,7 +3,7 @@
  * resume 由宿主在 Agent callback 注册、恢复就绪后调用；close 先结算接收，再由 City 释放 Agent 和 DB。
  */
 import type { SessionCallbacks } from "@downcity/agent";
-import type { CaseActor, CaseIdentity } from "./types/Case.js";
+import type { CaseActor, CaseIdentity, CaseSummary } from "./types/Case.js";
 import type { CaseStore } from "./types/CaseStore.js";
 import type { CaseWorkAccess } from "./types/CaseWorkAccess.js";
 import type { ParticipationPolicy } from "./types/ParticipationPolicy.js";
@@ -49,12 +49,14 @@ export class CaseRuntime {
     return new CaseSession(this, workspace_id, session_id, structuredClone(actor));
   }
 
-  /** 宿主列出该 Workspace 内当前主体有权读取的 Case；不泄露其他空间。 */
-  list(workspace_id: string, actor: CaseActor): CaseIdentity[] {
+  /** 同事务列出当前主体有权读取的 Case 及参与 Agent，不读取共享历史或材料正文。 */
+  list(workspace_id: string, actor: CaseActor): CaseSummary[] {
     return this.core.store.transaction(tx => tx.all("SELECT data FROM case_sessions WHERE workspace_id = ? ORDER BY session_id", workspace_id)
       .map(row => decode<CaseIdentity>(row)!).filter(item => {
         try { authorize(tx, item.session_id, actor); return true; } catch { return false; }
-      }));
+      }).map(item => ({ ...item, agent_ids: participants(tx, item.session_id)
+        .filter(member => member.kind === "agent" && member.state !== "left")
+        .map(member => member.actor_id).sort() })));
   }
 
   /** 参与写入后的跨库绑定第二步；失败保留 pending 供同键恢复。 */

@@ -216,6 +216,8 @@ export class SkillPower extends Power {
 
   /** Power 用户可见标题。 */
   readonly title = "Skills";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "技能", en: "Skills" };
 
   /** Power 用途说明。 */
   readonly description =

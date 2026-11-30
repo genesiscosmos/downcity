@@ -118,6 +118,12 @@ export interface CaseIdentity {
   archived: boolean;
 }
 
+/** 目录使用的轻量 Case 摘要；不读取共享历史或材料正文。 */
+export interface CaseSummary extends CaseIdentity {
+  /** 当前尚未结束参与的 Agent ID，包含等待绑定者；不含 Human 和已退出成员。 */
+  agent_ids: string[];
+}
+
 /** 稳定共享材料位置。 */
 export interface CasePlace {
   /** 稳定位置标识。 */

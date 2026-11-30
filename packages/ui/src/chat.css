@@ -32,6 +32,12 @@
   outline: none;
 }
 
+/* Composer 由贴近外壳的编辑区统一滚动，正文自然撑高，避免内层滚动条随文字留白向内缩进。 */
+.chat-composer-editor .chat-input-editor {
+  max-height: none;
+  overflow: visible;
+}
+
 .chat-input-editor p {
   margin: 0;
 }

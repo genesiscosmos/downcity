@@ -71,6 +71,8 @@ export class MemoryPower extends Power {
 
   /** Power 用户可见标题。 */
   readonly title = "Memory";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "记忆", en: "Memory" };
 
   /** Power 用户可见说明。 */
   readonly description =

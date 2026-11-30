@@ -101,6 +101,8 @@ export class WebPower extends Power {
 
   /** 插件标题。 */
   readonly title = "Web";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "联网", en: "Web" };
 
   /** 插件说明。 */
   readonly description =

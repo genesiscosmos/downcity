@@ -181,6 +181,8 @@ export class EmailPower extends Power {
   readonly name = "email";
   /** 目录显示名称。 */
   readonly title = "Email";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "邮件", en: "Email" };
   /** 目录及模型用途说明。 */
   readonly description =
     "Read and search multiple IMAP mailboxes, inspect/download attachments, and send or reply through SMTP with approval.";

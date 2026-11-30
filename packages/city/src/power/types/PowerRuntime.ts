@@ -236,6 +236,8 @@ export interface PowerHttpDefinition {
 export interface PowerDefinition {
   /** 按完整宿主协议声明的静态前端集合，由宿主选择且不影响后端生命周期。 */
   readonly renderers?: import("./PowerRendererBinding.js").PowerRendererBindings;
+  /** 按语言标签声明的可选展示标题；无匹配语言时使用 title，身份仍由 name 决定。 */
+  readonly title_locales?: Readonly<Record<string, string>>;
   /** PowerDefinition 稳定 ID。 */ readonly name: string;
   /** PowerDefinition 用户可见标题。 */ readonly title: string;
   /** PowerDefinition 用途说明。 */ readonly description: string;

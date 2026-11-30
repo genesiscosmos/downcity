@@ -27,6 +27,8 @@ const update_snapshot_schema = z.object({ updates: z.array(update_reference_sche
 export class NotificationPower extends Power {
   readonly name = "notification";
   readonly title = "Inbox";
+  /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
+  readonly title_locales = { zh: "通知", en: "Notification" };
   readonly description = "User inbox for pending interactions and work updates.";
   private context?: PowerLifecycleContext;
   private store?: NotificationStore;
