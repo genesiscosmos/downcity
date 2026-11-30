@@ -7,6 +7,7 @@
  * - 不持有 Agent PowerContext，也不访问 Agent Session 或 Messenger Store。
  */
 
+import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import type {
   MessengerDispatchAction,
   MessengerDispatchChannel,
@@ -141,6 +142,9 @@ export abstract class BaseMessengerChannel {
     this.logger = params.context.logger;
   }
 
+  /** 创建或更新原问题消息；空按钮数组使旧操作失效。 */
+  abstract send_interaction(input: MessengerInteractionMessage): Promise<string>;
+
   protected abstract getMessengerKey(params: ChannelMessengerKeyParams): string;
 
   protected abstract sendTextToPlatform(
@@ -173,23 +177,46 @@ export abstract class BaseMessengerChannel {
    * 发送 Messenger Access 提示文本。
    *
    * 关键点（中文）
-   * - 一律按普通消息发送，不挂 reply，避免把“权限提示”误挂到某条消息下面。
+   * - 群聊调用方传入来源消息 ID，以回复关系指明被阻止的发送者；私聊沿用普通提示。
+   * - 限频只控制反馈，不缓存准入结果；每条消息仍由 Access 服务重新判定。
+   * - Account、会话和发送者共同组成限频键，群成员之间以及不同 Account 之间互不占用额度。
+   * - 发送前占用一分钟窗口，合并并发请求；发送失败仍保留窗口，避免平台故障时反复重试。
    */
   protected async sendAccessText(params: {
+    /** 平台原始会话 ID，用于发送及隔离会话限频。 */
     chatId: string;
+    /** 已根据 pending/denied 状态生成的准入提示。 */
     text: string;
+    /** 当前被阻止的发送者 ID，不代表整个群的授权状态。 */
+    user_id: string;
+    /** 平台会话类型，交给平台发送适配器决定消息行为。 */
     chatType?: string;
+    /** 群聊来源消息 ID；传入时以回复方式发送提示。 */
+    message_id?: string;
+    /** Telegram topic ID，确保反馈留在来源话题。 */
     messageThreadId?: number;
   }): Promise<void> {
-    const notice_key = `${params.chatId}:${params.text}`;
+    const notice_key = JSON.stringify([
+      this.connector_context.account_id,
+      params.chatId,
+      params.user_id,
+    ]);
     const current_time = Date.now();
-    const last_sent_at = this.access_notice_sent_at.get(notice_key) || 0;
-    if (current_time - last_sent_at < 60_000) return;
-    if (this.access_notice_sent_at.size >= 1_000) this.access_notice_sent_at.clear();
+    const last_sent_at = this.access_notice_sent_at.get(notice_key);
+    if (last_sent_at !== undefined && current_time - last_sent_at < 60_000) return;
+
+    // 只回收过期窗口，不清空仍有效的窗口，避免大量身份轮换重置已有用户的限频。
+    if (this.access_notice_sent_at.size >= 1_000) {
+      for (const [key, sent_at] of this.access_notice_sent_at) {
+        if (current_time - sent_at >= 60_000) this.access_notice_sent_at.delete(key);
+      }
+      if (this.access_notice_sent_at.size >= 1_000) return;
+    }
     this.access_notice_sent_at.set(notice_key, current_time);
     await this.sendTextToPlatform({
       chatId: params.chatId,
       text: params.text,
+      ...(params.message_id ? { message_id: params.message_id, reply_to_message: true } : {}),
       ...(typeof params.chatType === "string" ? { chatType: params.chatType } : {}),
       ...(typeof params.messageThreadId === "number"
         ? { messageThreadId: params.messageThreadId }
@@ -217,20 +244,20 @@ export abstract class BaseMessengerChannel {
     if (params.result.reason === "identity_missing") {
       return "当前平台身份无法识别，请联系管理员检查 Messenger 账号配置。";
     }
+    const access_target = params.result.scope === "group" ? "群聊" : "私聊";
+    const blocked_text = `当前发送者尚未获得 Agent "${displayed_agent_id}" 的${access_target}访问授权。`;
     if (params.result.reason === "grant_denied") {
-      return `当前账号未获准访问 Agent "${displayed_agent_id}"。`;
+      return [
+        blocked_text,
+        "访问已被拒绝，请联系管理员在 Desktop 的 Messengers > Access（Messenger Access）中调整授权。",
+      ].join("\n");
     }
     const request_id = String(params.result.request_id || "").trim();
-    if (!request_id) {
-      return `当前账号尚未获准访问 Agent "${displayed_agent_id}"。`;
-    }
-    const displayed_request_id = this.format_access_code(request_id);
     return [
-      `当前账号尚未获准访问 Agent "${displayed_agent_id}"。`,
-      "",
-      `访问请求：${displayed_request_id}`,
-      "",
-      "请管理员在 Desktop 的 Messengers > Access 中批准此请求。",
+      blocked_text,
+      ...(request_id ? [`访问请求：${this.format_access_code(request_id)}`] : []),
+      "访问请求待审核，请管理员在 Desktop 的 Messengers > Access（Messenger Access）中批准。",
+      "批准后请重新发送消息。",
     ].join("\n");
   }
 

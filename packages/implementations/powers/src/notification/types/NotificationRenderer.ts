@@ -116,6 +116,8 @@ export interface NotificationSourceAction {
 
 /** 宿主可选注入现有 Interaction 控件、Agent 头像及专用私密传输。 */
 export interface NotificationRendererOptions {
+  /** 注册离开通知工作区或切换事项前的检查；宿主须在导航提交前等待结果，返回注销函数。 */
+  register_leave_guard?: (guard: () => boolean | Promise<boolean>) => () => void;
   /** 身份行右侧的来源操作；宿主可复用状态面板按钮，未提供时使用标准图文按钮。 */
   render_source_action?: (action: NotificationSourceAction) => ReactNode;
   /** 用户明确查看时打开原Session；只传引用，不提供新执行权限。 */

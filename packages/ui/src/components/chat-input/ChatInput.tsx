@@ -56,6 +56,9 @@ const empty_chat_content = create_chat_composer();
 /** 用户停止输入后同步草稿到领域 store 的等待时间。 */
 const draft_sync_delay_ms = 300;
 
+/** 普通粘贴超过此字符数时，将完整原文作为文本附件加入草稿。 */
+const pasted_text_attachment_threshold = 1000;
+
 /** 支持结构化草稿、多媒体节点、Slash 命令和消息引用的输入表面。 */
 const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const host = use_chat_input_host();
@@ -260,6 +263,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     if (controller) async_target_controller_ref.current = new AbortController();
   }, []);
 
+  /** 本地选择、粘贴文件和长文本共用附件预算、草稿目标校验与插入流程。 */
   async function insert_files(files: ArrayLike<File>) {
     if (!props_ref.current.attachments) return;
     const target = capture_async_target();
@@ -433,8 +437,15 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           view.dispatch(view.state.tr.replaceSelectionWith(view.state.schema.nodes.chatReference.create(file_reference)).scrollIntoView().setMeta("paste", true));
           return true;
         }
+        const pasted_text = event.clipboardData?.getData("text/plain") ?? "";
+        // 结构化引用和代码保留原有语义；长文本按 Unicode 码点计数，原文完整进入附件。
+        if (props_ref.current.attachments && !has_reference_html && !in_inline_code && Array.from(pasted_text).length > pasted_text_attachment_threshold) {
+          event.preventDefault();
+          void insert_files([new File([pasted_text], `pasted-text-${Date.now()}.txt`, { type: "text/plain;charset=utf-8" })]);
+          return true;
+        }
         // 成对的围栏代码块整段恢复成 codeBlock；其余一律交回默认粘贴。
-        const fenced_nodes = parse_fenced_paste(event.clipboardData?.getData("text/plain") ?? "");
+        const fenced_nodes = parse_fenced_paste(pasted_text);
         if (!fenced_nodes) return false;
         event.preventDefault();
         editor_ref.current?.chain().focus().insertContent(fenced_nodes).run();

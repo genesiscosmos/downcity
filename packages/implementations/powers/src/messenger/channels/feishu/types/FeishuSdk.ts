@@ -7,6 +7,8 @@
  * - 这些 structural type 用于保证核心包在未安装 Feishu SDK 时仍可完成编译与导入。
  */
 
+import type { FeishuInteractionMessageResult, FeishuInteractionChatResult } from "./FeishuInteraction.js";
+
 /**
  * Feishu SDK client 构造配置。
  */
@@ -77,11 +79,18 @@ export interface FeishuSdkClient {
         /**
          * 回复消息。
          */
-        reply(input: unknown): Promise<unknown>;
+        reply(input: unknown): Promise<FeishuInteractionMessageResult>;
         /**
          * 创建消息。
          */
-        create(input: unknown): Promise<unknown>;
+        create(input: unknown): Promise<FeishuInteractionMessageResult>;
+        /** 完整替换交互卡片内容。 */
+        patch(input: unknown): Promise<FeishuInteractionMessageResult>;
+      };
+      /** 查询真实聊天模式，供回调重新判断 direct/group。 */
+      chat: {
+        /** 获取平台聊天详情。 */
+        get(input: unknown): Promise<FeishuInteractionChatResult>;
       };
       /**
        * 消息资源下载能力。
@@ -127,7 +136,7 @@ export interface FeishuSdkEventDispatcher {
   /**
    * 注册事件处理器。
    */
-  register(events: Record<string, (data: unknown) => Promise<void>>): unknown;
+  register(events: Record<string, (data: unknown) => Promise<unknown>>): FeishuSdkEventDispatcher;
 }
 
 /**

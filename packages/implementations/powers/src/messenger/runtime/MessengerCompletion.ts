@@ -16,7 +16,7 @@ export function commit_messenger_completion(
 ): void {
   const conversation = store.get_conversation_by_session(event.session_id);
   if (!conversation || conversation.agent_id !== agent_id || conversation.status !== "active") return;
-  const inbound_ids = resolve_inbound_ids(store, agent_id, event);
+  const inbound_ids = resolve_messenger_inbound_ids(store, agent_id, event);
   const inbound = inbound_ids.map((id) => {
     const record = store.get_inbound(id);
     if (!record || record.conversation_id !== conversation.conversation_id) {
@@ -43,10 +43,10 @@ export function commit_messenger_completion(
 }
 
 /** 收集本轮直接入站与运行时输入的因果来源；后台续轮通过来源 Turn 关联已提交路由。 */
-function resolve_inbound_ids(
+export function resolve_messenger_inbound_ids(
   store: MessengerStore,
   agent_id: string,
-  event: SessionTurnCommittedHookValue,
+  event: Pick<SessionTurnCommittedHookValue, "session_id" | "turn_id" | "messages">,
 ): string[] {
   const ids = new Set<string>();
   const caller_turn_ids = new Set<string>();

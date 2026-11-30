@@ -7,6 +7,10 @@
  * - `FeishuBot` 只调用这里暴露的平台能力，不再直接持有底层 Feishu 连接细节。
  */
 
+import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { FeishuCardActionEvent } from "./types/FeishuInteraction.js";
+import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import { FEISHU_CARD_CALLBACK_AVAILABLE, send_feishu_interaction, handle_feishu_card_action } from "./FeishuInteraction.js";
 import type { PowerLogger } from "@downcity/city/power";
 import { outbound_http_fetch } from "@downcity/city/http";
 import type {
@@ -56,6 +60,8 @@ export interface FeishuPlatformClientOptions {
    * 入站消息回调。
    */
   onMessage: (data: FeishuMessageEvent) => Promise<void>;
+  /** Runtime 接收真实平台交互事件的入口。 */
+  receive_interaction: MessengerConnectorContext["receive_interaction"];
 }
 
 /**
@@ -69,6 +75,11 @@ export class FeishuPlatformClient {
   private readonly appSecret: string;
   private readonly domain?: string;
   private readonly onMessage: (data: FeishuMessageEvent) => Promise<void>;
+
+  /** 回调处理器不解释业务，只调用所属 Connector。 */
+  private readonly receive_interaction: MessengerConnectorContext["receive_interaction"];
+  /** 来自真实入站消息的聊天类型缓存，不从按钮数据恢复。 */
+  private readonly interaction_chat_types = new Map<string, string>();
 
   private client: FeishuSdkClient | null = null;
   private wsClient: FeishuSdkWsClient | null = null;
@@ -90,6 +101,7 @@ export class FeishuPlatformClient {
     this.appSecret = options.config.appSecret;
     this.domain = options.config.domain;
     this.onMessage = options.onMessage;
+    this.receive_interaction = options.receive_interaction;
   }
 
   /**
@@ -122,6 +134,7 @@ export class FeishuPlatformClient {
       detail: {
         hasClient: Boolean(this.client),
         hasWsClient: Boolean(this.wsClient),
+        interaction_card_callbacks: FEISHU_CARD_CALLBACK_AVAILABLE,
         cachedMessengerTitleCount: this.chatTitleByMessengerId.size,
         cachedSenderNameCount: this.senderNameBySenderKey.size,
         lastStartupError: this.lastStartupError,
@@ -236,14 +249,31 @@ export class FeishuPlatformClient {
     };
     const feishu_sdk = loadFeishuSdk();
     this.client = new feishu_sdk.Client(baseConfig);
-    this.wsClient = new feishu_sdk.WSClient(baseConfig);
 
     const eventDispatcher = new feishu_sdk.EventDispatcher({}).register({
       "im.message.receive_v1": async (data: unknown) => {
-        await this.onMessage(data as FeishuMessageEvent);
+        const event = data as FeishuMessageEvent;
+        if (event.message?.chat_id && event.message.chat_type) {
+          this.interaction_chat_types.set(event.message.chat_id, event.message.chat_type);
+          if (this.interaction_chat_types.size > 1000) {
+            this.interaction_chat_types.delete(this.interaction_chat_types.keys().next().value!);
+          }
+        }
+        await this.onMessage(event);
+      },
+      "card.action.trigger": async (data: unknown) => {
+        const event = data as FeishuCardActionEvent;
+        const client = this.client;
+        if (!client) return { toast: { type: "error", content: "连接已关闭，请稍后重试" } };
+        return handle_feishu_card_action(
+          client, event, this.receive_interaction, this.logger,
+          this.interaction_chat_types.get(event.context?.open_chat_id || ""),
+        );
       },
     });
 
+    // 当前公开 SDK 长连接不支持卡片回调；Runtime 必须根据能力标志 gate 按钮交互。
+    this.wsClient = new feishu_sdk.WSClient(baseConfig);
     await this.wsClient.start({ eventDispatcher });
     if (!this.isRunning) {
       this.wsClient?.close({ force: true });
@@ -265,6 +295,7 @@ export class FeishuPlatformClient {
   async stop(): Promise<void> {
     this.isRunning = false;
     this.lastStartupError = null;
+    this.interaction_chat_types.clear();
     if (this.messageCleanupInterval) {
       clearInterval(this.messageCleanupInterval);
       this.messageCleanupInterval = null;
@@ -351,9 +382,13 @@ export class FeishuPlatformClient {
     return sendFeishuAttachment(this.getMessagingDeps(), chatId, chatType, message_id, attachment);
   }
 
-  /**
-   * 发送平台消息。
-   */
+  /** 创建或更新一条交互卡片，返回平台消息 ID。 */
+  async send_interaction(input: MessengerInteractionMessage): Promise<string> {
+    if (!this.client) throw new Error("Feishu client is not connected");
+    return send_feishu_interaction(this.client, input);
+  }
+
+  /** 发送普通平台消息。 */
   async sendPlatformMessage(
     chatId: string,
     chatType: string,

@@ -2,7 +2,7 @@
  * 单个 Inbox 工作区的临时 UI 状态。两个插槽共用事件驱动读取，在途失效合并重读。
  * 不保存交互答案，选择保留失效项让用户了解变化，不在刷新中自动跳往另一张表单。
  */
-import type { PowerActionGateway } from "@downcity/city/power/react";
+import type { PowerActionGateway, PowerRendererUi } from "@downcity/city/power/react";
 import type { InboxEntry, InboxState } from "../types/Inbox.js";
 import type { NotificationListResult, NotificationUpdateResult } from "../types/NotificationRenderer.js";
 import { inbox_entries } from "./InboxEntries.js";
@@ -15,6 +15,7 @@ export class InboxStore {
   private refresh_pending = false;
   private in_flight?: Promise<void>;
   private generation = 0;
+  private leave_confirmation?: Promise<boolean>;
 
   readonly get_snapshot = (): InboxState => this.state;
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -63,9 +64,23 @@ export class InboxStore {
     this.patch({ selected: entry, dirty_key: undefined });
   }
 
-  /** 关闭详情后保留列表位置，不自动选择下一项。 */
+  /** 路由取消选择时清空详情，不自动选择下一项。 */
   close(): void {
     this.patch({ selected: undefined, dirty_key: undefined });
+  }
+
+  /** 提交中禁止离开；草稿确认并发复用同一个对话框，不接收或保存答案。 */
+  can_leave(ui: Pick<PowerRendererUi, "confirm">): boolean | Promise<boolean> {
+    if (this.state.busy_key) return false;
+    if (!this.state.dirty_key) return true;
+    if (this.leave_confirmation) return this.leave_confirmation;
+    this.leave_confirmation = ui.confirm({ title: "放弃未提交的回答？", description: "离开后将清除当前填写的内容。", action: "放弃并离开" })
+      .then((confirmed) => {
+        if (!confirmed || this.state.busy_key) return false;
+        this.clear_dirty();
+        return true;
+      }).finally(() => { this.leave_confirmation = undefined; });
+    return this.leave_confirmation;
   }
 
   dirty(key: string): void { if (this.state.dirty_key !== key) this.patch({ dirty_key: key }); }

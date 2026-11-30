@@ -7,6 +7,8 @@
  * - 解析失败/执行失败通过渠道门面提供的发送函数回写错误消息。
  */
 
+import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import { extract_feishu_interaction_reply } from "./FeishuInbound.js";
 import type { PowerLogger } from "@downcity/city/power";
 import type {
   IncomingMessengerAccessParams,
@@ -39,6 +41,8 @@ import type {
  * Feishu message handler 依赖。
  */
 export interface FeishuMessageHandlerOptions {
+  /** 原问题回复直接回传 Session，不进入普通对话队列。 */
+  receive_interaction: MessengerConnectorContext["receive_interaction"];
   /**
    * 日志器。
    */
@@ -107,9 +111,16 @@ export interface FeishuMessageHandlerOptions {
    * 发送 Messenger Access 失败提示。
    */
   sendAccessText(params: {
+    /** 平台会话 ID。 */
     chatId: string;
+    /** 当前准入判定对应的提示文案。 */
     text: string;
+    /** 被阻止的发送者 ID，用于按成员限频。 */
+    user_id: string;
+    /** 飞书会话类型。 */
     chatType?: string;
+    /** 群聊来源消息 ID，用于回复当前发送者。 */
+    message_id?: string;
   }): Promise<void>;
   /**
    * 构建 Messenger Access 失败提示文案。
@@ -343,7 +354,6 @@ async function handleAuthorizedMessage(params: {
   } = params;
   let userMessage = params.userMessage;
 
-  options.logger.info(`Received Feishu message: ${userMessage || "[attachment]"}`);
   const actorName =
     (await options.resolveSenderName({
       ...senderIdentity,
@@ -360,15 +370,21 @@ async function handleAuthorizedMessage(params: {
     username: actorName,
   });
   if (!access_result.allowed) {
-    if (chatType === "p2p") {
-      await options.sendAccessText({
-        chatId,
-        chatType,
-        text: options.buildAccessBlockedText({ result: access_result }),
-      });
-    }
+    await options.sendAccessText({
+      chatId,
+      chatType,
+      user_id: actorId,
+      // 群聊沿用私聊 Access 提示流程，并回复来源消息以限定到当前发送者。
+      ...(isFeishuGroupChat(chatType) ? { message_id } : {}),
+      text: options.buildAccessBlockedText({ result: access_result }),
+    });
     return true;
   }
+
+  const interaction_reply = extract_feishu_interaction_reply(params.data);
+  if (interaction_reply && (await options.receive_interaction(interaction_reply)).handled) return true;
+
+  options.logger.info(`Received Feishu message: ${userMessage || "[attachment]"}`);
 
   options.rememberChat(threadId, {
     chatId,

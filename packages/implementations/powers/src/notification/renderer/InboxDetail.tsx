@@ -71,6 +71,8 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
     if (input.interaction_id !== item.interaction.reference.interaction_id) throw new Error("交互来源不匹配");
     if (submitting.current || store.get_snapshot().busy_key) throw new Error("正在提交，请稍候。");
     submitting.current = true;
+    // 审批按钮不触发输入事件；提交失败时也要保留未提交保护。
+    store.dirty(entry.key);
     store.busy(entry.key);
     try {
       if (private_question || has_private_questions(item)) {
@@ -153,7 +155,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
             <p>{current ? "已保留请求内容，请查看原会话了解执行状态。" : "它已在其他入口处理或随原执行取消。"}</p>
             {next ? <Button on_click={() => void choose(next)}>查看下一项</Button> : null}
           </div>
-        </div> : item ? <div className="inbox-form" onChange={() => store.dirty(entry.key)}>
+        </div> : item ? <div className="inbox-form" onChangeCapture={() => store.dirty(entry.key)} onInputCapture={() => store.dirty(entry.key)}>
           {options.render_interaction
             ? options.render_interaction(item, submit, { title_id, title: active.title })
             : <p className="inbox-detail-note">请在支持交互表单的宿主中回应此请求。</p>}

@@ -132,17 +132,26 @@ export interface TelegramUpdate {
   };
   callback_query?: {
     id: string;
-    data: string;
+    /** Runtime 不透明按钮值；其他类型回调可能没有此字段。 */
+    data?: string;
     from?: {
       id: number;
       username?: string;
       first_name?: string;
       last_name?: string;
     };
-    message: {
+    /** 按钮所属消息；inline 模式回调可能没有消息。 */
+    message?: {
+      /** 包含按钮的平台消息 ID。 */
+      message_id?: number;
+      /** 所在论坛话题 ID。 */
       message_thread_id?: number;
+      /** 平台认证的消息所在聊天。 */
       chat: {
+        /** 真实聊天 ID。 */
         id: number;
+        /** 真实聊天类型，供 Runtime 重新检查 Access。 */
+        type?: "private" | "group" | "supergroup" | "channel";
       };
     };
   };

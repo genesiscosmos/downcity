@@ -7,6 +7,8 @@
  * - `TelegramBot` 只保留入站授权、命令分发、消息入队等业务编排。
  */
 
+import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import { send_telegram_interaction } from "./TelegramInteraction.js";
 import type { PowerLogger } from "@downcity/city/power";
 import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
 import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
@@ -352,9 +354,19 @@ export class TelegramPlatformClient {
     await this.api.sendMessage(chatId, text, opts);
   }
 
-  /**
-   * 发送 inline keyboard 消息。
-   */
+  /** 创建或替换单条交互消息，并返回真实平台消息 ID。 */
+  async send_interaction(input: MessengerInteractionMessage): Promise<string> {
+    return send_telegram_interaction(this.api, input);
+  }
+
+  /** 回应按钮点击，结束 Telegram 客户端的等待状态。 */
+  async answer_callback_query(callback_query_id: string, text: string): Promise<void> {
+    await this.api.requestJson("answerCallbackQuery", {
+      callback_query_id, text: [...text].slice(0, 200).join(""),
+    });
+  }
+
+  /** 发送普通 inline keyboard 消息。 */
   async sendMessageWithInlineKeyboard(
     chatId: string,
     text: string,

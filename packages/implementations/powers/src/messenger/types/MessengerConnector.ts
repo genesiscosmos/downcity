@@ -1,5 +1,6 @@
 /** Messenger 平台 Connector 与 Messenger Runtime 之间的最小协议。 */
 
+import type { MessengerInteractionInput } from "./MessengerInteraction.js";
 import type { PowerJsonValue, PowerLogger } from "@downcity/city/power";
 import type {
   IncomingMessengerAccessParams,
@@ -30,6 +31,8 @@ export interface MessengerConnectorContext {
   evaluate_access(input: IncomingMessengerAccessParams): Promise<IncomingMessengerAccessResult>;
   /** 持久化并调度一条标准化入站消息。 */
   receive_message(input: IncomingMessengerMessage): Promise<{ chat_key: string; position: number }>;
+  /** 将真实平台回答交给原交互校验，不当作普通模型输入。 */
+  receive_interaction(input: MessengerInteractionInput): Promise<{ /** 是否属于本系统交互。 */ handled: boolean; /** 可显示的平台反馈。 */ text?: string }>;
   /** 记录一条只用于诊断、不触发 Agent 的入站事件。 */
   record_audit(input: {
     /** 平台会话 ID。 */

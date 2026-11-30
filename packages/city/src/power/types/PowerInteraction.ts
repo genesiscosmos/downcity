@@ -27,6 +27,13 @@ export interface PowerInteractionResponse {
 export interface PowerInteractionHost {
   /** 读取指定主体全部当前可处理请求，只读不启动模型。 */
   list_agent_interactions(input: { /** 原请求所属Agent。 */ agent_id: string }): Promise<JsonValue>;
-  /** 在原Session回应公开问题或审批，不能提交私密输入。 */
+  /** 订阅原主体已提交的交互变化；不补发历史，调用方负责撤销订阅。 */
+  subscribe_agent_interactions(input: {
+    /** 原请求所属主体。 */
+    agent_id: string;
+    /** 只读变化快照，不提供执行或审批权限。 */
+    listener: (change: JsonValue) => void;
+  }): () => void;
+  /** 在原Session回应公开问题或审批，不能提交私密输入；Messenger 仅允许公开问题。 */
   respond_agent_interaction(input: PowerInteractionResponse): Promise<JsonValue>;
 }

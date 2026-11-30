@@ -7,6 +7,7 @@
  * - chat_key / audit / mention 清理 / 附件保存已下沉到 `TelegramInbound`。
  */
 
+import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import { BaseMessengerChannel } from "@/messenger/channels/BaseMessengerChannel.js";
 import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
 import type {
@@ -69,6 +70,11 @@ export class TelegramBot extends BaseMessengerChannel {
         await this.drainPendingUpdatesToHistory({ reason: "webhook_conflict" });
       },
     });
+  }
+
+  /** 创建或更新 Runtime 的问题消息，终态更新可移除全部按钮。 */
+  async send_interaction(input: MessengerInteractionMessage): Promise<string> {
+    return this.platform.send_interaction(input);
   }
 
   protected getMessengerKey(params: ChannelMessengerKeyParams): string {
@@ -221,6 +227,7 @@ export class TelegramBot extends BaseMessengerChannel {
         logger: this.logger,
         inboundAckEmoji: TelegramBot.INBOUND_ACK_EMOJI,
         platform: this.platform,
+        receive_interaction: (input) => this.connector_context.receive_interaction(input),
         evaluateIncomingAccess: async (params) =>
           await this.evaluateIncomingAccess(params),
         sendAccessText: async (params) => {
@@ -296,16 +303,9 @@ export class TelegramBot extends BaseMessengerChannel {
     await handleTelegramCallbackQuery(
       {
         logger: this.logger,
-        sendMessage: (chatIdInput, text, opts) =>
-          this.sendMessage(chatIdInput, text, opts),
-        clearChat: async (chatIdInput, threadIdInput) => {
-          await this.clearMessengerByTarget({
-            chatId: chatIdInput,
-            ...(typeof threadIdInput === "number"
-              ? { messageThreadId: threadIdInput }
-              : {}),
-          });
-        },
+        receive_interaction: (input) => this.connector_context.receive_interaction(input),
+        answer_callback_query: (callback_query_id, text) =>
+          this.platform.answer_callback_query(callback_query_id, text),
       },
       callbackQuery,
     );

@@ -7,6 +7,7 @@
  * - 纯入站解析逻辑下沉到 `FeishuInbound`，保持渠道门面聚焦主流程。
  */
 
+import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import fs from "fs-extra";
 import path from "path";
 import { BaseMessengerChannel } from "@/messenger/channels/BaseMessengerChannel.js";
@@ -78,7 +79,13 @@ export class FeishuBot extends BaseMessengerChannel {
       onMessage: async (data) => {
         await this.handleMessage(data);
       },
+      receive_interaction: (input) => this.connector_context.receive_interaction(input),
     });
+  }
+
+  /** 创建或更新 Runtime 的问题卡片；终态可显式移除全部按钮。 */
+  async send_interaction(input: MessengerInteractionMessage): Promise<string> {
+    return this.platform.send_interaction(input);
   }
 
   protected getMessengerKey(params: ChannelMessengerKeyParams): string {
@@ -217,7 +224,8 @@ export class FeishuBot extends BaseMessengerChannel {
       rememberChat: (threadId, value) => {
         this.knownChats.set(threadId, value);
       },
-      evaluateIncomingAccess: async (params) =>
+      receive_interaction: (input) => this.connector_context.receive_interaction(input),
+        evaluateIncomingAccess: async (params) =>
         await this.evaluateIncomingAccess(params),
       sendAccessText: async (params) => {
         await this.sendAccessText(params);

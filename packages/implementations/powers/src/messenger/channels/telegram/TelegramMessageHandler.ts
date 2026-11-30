@@ -7,6 +7,8 @@
  * - `TelegramBot` 只保留平台生命周期与命令/callback 分发入口。
  */
 
+import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import { extract_telegram_interaction_reply } from "./TelegramInteraction.js";
 import type { PowerLogger } from "@downcity/city/power";
 import type { PowerJsonObject } from "@downcity/city/power";
 import type {
@@ -105,6 +107,8 @@ export type TelegramMessageCommandHandler = (params: {
  * Telegram message handler 依赖。
  */
 export interface TelegramMessageHandlerOptions {
+  /** 原问题回复直接回传 Session，不进入普通对话队列。 */
+  receive_interaction: MessengerConnectorContext["receive_interaction"];
   /**
    * 日志器。
    */
@@ -125,9 +129,17 @@ export interface TelegramMessageHandlerOptions {
    * 发送 Messenger Access 失败提示。
    */
   sendAccessText(params: {
+    /** 平台会话 ID。 */
     chatId: string;
+    /** 当前准入判定对应的提示文案。 */
     text: string;
+    /** 被阻止的发送者 ID，用于按成员限频。 */
+    user_id: string;
+    /** Telegram 会话类型。 */
     chatType?: string;
+    /** 群聊来源消息 ID，用于回复当前发送者。 */
+    message_id?: string;
+    /** 来源话题 ID，保持提示与入站消息处于同一话题。 */
     messageThreadId?: number;
   }): Promise<void>;
   /**
@@ -209,15 +221,21 @@ export async function handleTelegramMessage(
     username: actorName,
   });
   if (!access_result.allowed) {
-    if (!isGroup) {
-      await options.sendAccessText({
-        chatId,
-        chatType: message.chat.type,
-        messageThreadId,
-        text: options.buildAccessBlockedText({ result: access_result }),
-      });
-    }
+    await options.sendAccessText({
+      chatId,
+      chatType: message.chat.type,
+      messageThreadId,
+      user_id: actorId,
+      // 群聊通过来源消息的回复关系标识当前发送者，不将授权状态描述为整个群的状态。
+      ...(isGroup && message_id ? { message_id } : {}),
+      text: options.buildAccessBlockedText({ result: access_result }),
+    });
     return;
+  }
+
+  if (!fromIsBot) {
+    const reply = extract_telegram_interaction_reply(message, botId);
+    if (reply && (await options.receive_interaction(reply)).handled) return;
   }
 
   const enqueueGroupAudit = async (params: {

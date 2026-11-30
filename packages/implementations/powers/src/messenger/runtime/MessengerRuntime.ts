@@ -1,6 +1,7 @@
 /** Messenger Power 的 City 级 Bot Account、Inbox、Outbox 与 Agent Turn 运行时。 */
 
 import path from "node:path";
+import { MessengerInteractionBridge } from "./MessengerInteractionBridge.js";
 import { SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue } from "@downcity/type";
 import { commit_messenger_completion } from "./MessengerCompletion.js";
 import { MessengerTyping } from "./MessengerTyping.js";
@@ -82,6 +83,8 @@ export class MessengerRuntime {
   private outbox_running = false;
   /** Runtime 是否已经停止接收新工作。 */
   private disposed = false;
+  /** 原交互订阅、外部题目绑定与回答串行提交。 */
+  private readonly interactions: MessengerInteractionBridge;
 
   /** 创建 Runtime 并打开生命周期 Store。 */
   constructor(private readonly context: PowerLifecycleContext) {
@@ -100,6 +103,19 @@ export class MessengerRuntime {
       store: this.store,
       create_connector: (account) => this.create_connector(account),
       stop_typing: (account_id) => this.typing.stop_account(account_id),
+    });
+    const access = new MessengerAccessService({ data_path: context.storage.path });
+    this.interactions = new MessengerInteractionBridge({
+      context, store: this.store,
+      connector: (account_id) => this.get_account_state(account_id)?.state === "connected"
+        ? this.accounts.get(account_id)?.connector || undefined : undefined,
+      accounts: () => [...this.accounts.values()].map((runtime) => runtime.account),
+      evaluate_access: async (binding) => {
+        const account = this.accounts.get(binding.account_id)?.account;
+        if (!account?.enabled) throw new Error("Messenger account is unavailable");
+        return access.evaluate({ channel: account.provider, issuer: account.account_id,
+          subject_id: binding.user_id, chat_id: binding.chat_id, chat_type: binding.chat_type });
+      },
     });
   }
 
@@ -138,6 +154,7 @@ export class MessengerRuntime {
     this.context.abort_signal.throwIfAborted();
     if (this.disposed) return;
     this.account_lifecycle.initialize(configured_accounts);
+    await this.interactions.initialize();
     this.start_workers();
     this.context.logger.info("Messenger local runtime ready", { elapsed_ms: Math.round(performance.now() - started_at), account_count: configured_accounts.length });
   }
@@ -296,6 +313,7 @@ export class MessengerRuntime {
   private async run_dispose(): Promise<void> {
     this.disposed = true;
     this.typing.dispose();
+    await this.interactions.dispose();
     if (this.inbox_timer) clearInterval(this.inbox_timer);
     if (this.outbox_timer) clearInterval(this.outbox_timer);
     if (this.health_timer) clearInterval(this.health_timer);
@@ -373,6 +391,7 @@ export class MessengerRuntime {
         chat_title: String(input.chatTitle || "").trim() || undefined,
       }),
       receive_message: async (input) => await this.track_task(this.receive_message(account, input)),
+      receive_interaction: async (input) => await this.track_task(this.interactions.receive(account.account_id, input)),
       record_audit: async (input) => {
         if (this.disposed) return;
         this.store.append_activity({
@@ -638,6 +657,10 @@ export class MessengerRuntime {
         ],
       });
       this.active_turns.add(turn);
+      // prompt 返回前可能已产生交互；提交精确轮次来源后重新扫描，不取最新群消息。
+      const previous_sources = this.store.completion_routes.get(conversation.agent_id, conversation.session_id, turn.turn_id) || [];
+      this.store.completion_routes.save(conversation.agent_id, conversation.session_id, turn.turn_id, [...previous_sources, inbound.inbound_id]);
+      void this.interactions.refresh();
       if (this.disposed) {
         await turn.stop();
         await turn.finished.finally(() => { this.active_turns.delete(turn); });

@@ -4,7 +4,10 @@ import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "fs-extra";
 import { generate_id } from "@downcity/agent";
+import { MessengerInteractions } from "./MessengerInteractions.js";
 import { MessengerCompletionRoutes } from "./MessengerCompletionRoutes.js";
+import { ensure_messenger_schema } from "./MessengerSchema.js";
+import type { MessengerInboundInsertResult, SqlRow } from "@/messenger/types/MessengerStorage.js";
 import type {
   MessengerActivityRecord,
   MessengerActivityType,
@@ -13,10 +16,6 @@ import type {
   MessengerInboxRecord,
   MessengerOutboxRecord,
 } from "@/messenger/types/MessengerReliability.js";
-
-type SqlRow = Record<string, unknown>;
-
-const MESSENGER_STORE_SCHEMA_VERSION = "2";
 
 /** 返回 Messenger Power 生命周期数据库的绝对路径。 */
 export function get_messenger_store_path(storage_path: string): string {
@@ -27,6 +26,8 @@ export function get_messenger_store_path(storage_path: string): string {
 export class MessengerStore {
   /** Turn 输出到入站请求的持久化关联，与 Inbox/Outbox 共用事务。 */
   readonly completion_routes: MessengerCompletionRoutes;
+  /** 外部题目与原 Session 的持久化绑定。 */
+  readonly interactions: MessengerInteractions;
   /** 当前 Store 持有的唯一数据库连接。 */
   private readonly database: DatabaseSync;
 
@@ -35,8 +36,15 @@ export class MessengerStore {
     const database_path = get_messenger_store_path(storage_path);
     fs.ensureDirSync(path.dirname(database_path), { mode: 0o700 });
     this.database = new DatabaseSync(database_path);
-    ensure_schema(this.database);
-    this.completion_routes = new MessengerCompletionRoutes(this.database);
+    try {
+      ensure_messenger_schema(this.database);
+      this.completion_routes = new MessengerCompletionRoutes(this.database);
+      this.interactions = new MessengerInteractions(this.database);
+    } catch (error) {
+      // 升级失败仍保留原数据库；释放连接，避免重试时遗留锁和资源。
+      this.database.close();
+      throw error;
+    }
     try {
       fs.chmodSync(database_path, 0o600);
     } catch {
@@ -239,6 +247,7 @@ export class MessengerStore {
     const normalized_account_id = normalize_required(account_id, "account_id");
     this.transaction(() => {
       this.completion_routes.delete_account(normalized_account_id);
+      this.interactions.delete_account(normalized_account_id);
       this.database.prepare("DELETE FROM messenger_activity WHERE account_id = ?").run(normalized_account_id);
       this.database.prepare("DELETE FROM messenger_outbox WHERE account_id = ?").run(normalized_account_id);
       this.database.prepare("DELETE FROM messenger_inbox WHERE account_id = ?").run(normalized_account_id);
@@ -246,31 +255,32 @@ export class MessengerStore {
     });
   }
 
-  /** 幂等写入标准化入站消息。 */
-  insert_inbound(message: MessengerInboundMessage): { record: MessengerInboxRecord; inserted: boolean } {
+  /** 按账号、平台会话和平台消息身份原子去重，保留首次写入的 payload 与状态。 */
+  insert_inbound(message: MessengerInboundMessage): MessengerInboundInsertResult {
     const account_id = normalize_required(message.account_id, "account_id");
+    const external_chat_id = normalize_required(message.external_chat_id, "external_chat_id");
     const external_message_id = normalize_required(message.external_message_id, "external_message_id");
-    const existing = this.get_inbound_by_external_id(account_id, external_message_id);
-    if (existing) return { record: existing, inserted: false };
     const current_time = Date.now();
     const inbound_id = `inbound_${generate_id()}`;
-    this.database.prepare(`
+    const result = this.database.prepare(`
       INSERT INTO messenger_inbox (
-        inbound_id, account_id, external_message_id, payload_json, status,
+        inbound_id, account_id, external_chat_id, external_message_id, payload_json, status,
         attempt_count, available_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, 'received', 0, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, 'received', 0, ?, ?, ?)
+      ON CONFLICT (account_id, external_chat_id, external_message_id) DO NOTHING
     `).run(
       inbound_id,
       account_id,
+      external_chat_id,
       external_message_id,
-      JSON.stringify(message),
+      JSON.stringify({ ...message, account_id, external_chat_id, external_message_id }),
       current_time,
       current_time,
       current_time,
     );
-    const record = this.get_inbound(inbound_id);
+    const record = this.get_inbound_by_external_id(account_id, external_chat_id, external_message_id);
     if (!record) throw new Error("Failed to persist Messenger inbound message");
-    return { record, inserted: true };
+    return { record, inserted: Number(result.changes) > 0 };
   }
 
   /** 读取一条 Inbox 记录。 */
@@ -281,13 +291,18 @@ export class MessengerStore {
     return row ? to_inbox(row) : null;
   }
 
-  /** 按平台消息幂等键读取 Inbox。 */
-  get_inbound_by_external_id(account_id: string, external_message_id: string): MessengerInboxRecord | null {
+  /** 按账号、平台会话和平台消息组成的完整幂等键读取 Inbox。 */
+  get_inbound_by_external_id(
+    account_id: string,
+    external_chat_id: string,
+    external_message_id: string,
+  ): MessengerInboxRecord | null {
     const row = this.database.prepare(`
       SELECT * FROM messenger_inbox
-      WHERE account_id = ? AND external_message_id = ? LIMIT 1
+      WHERE account_id = ? AND external_chat_id = ? AND external_message_id = ? LIMIT 1
     `).get(
       normalize_required(account_id, "account_id"),
+      normalize_required(external_chat_id, "external_chat_id"),
       normalize_required(external_message_id, "external_message_id"),
     ) as SqlRow | undefined;
     return row ? to_inbox(row) : null;
@@ -591,125 +606,6 @@ export class MessengerStore {
       created_at: to_number(row.created_at),
     }));
   }
-}
-
-/** 初始化 Messenger Store Schema。 */
-function ensure_schema(database: DatabaseSync): void {
-  database.exec("PRAGMA journal_mode = WAL;");
-  database.exec("PRAGMA foreign_keys = ON;");
-  database.exec("PRAGMA busy_timeout = 5000;");
-  database.exec(`
-    CREATE TABLE IF NOT EXISTS messenger_meta (
-      key TEXT PRIMARY KEY NOT NULL,
-      value TEXT NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-
-    CREATE TABLE IF NOT EXISTS messenger_conversations (
-      conversation_id TEXT PRIMARY KEY NOT NULL,
-      account_id TEXT NOT NULL,
-      external_chat_id TEXT NOT NULL,
-      chat_type TEXT NOT NULL,
-      thread_key TEXT NOT NULL DEFAULT '',
-      title TEXT,
-      agent_id TEXT NOT NULL,
-      session_id TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('active', 'paused')),
-      last_message_at INTEGER,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      UNIQUE (account_id, external_chat_id, chat_type, thread_key)
-    );
-
-    CREATE INDEX IF NOT EXISTS messenger_conversations_account_idx
-    ON messenger_conversations(account_id, last_message_at DESC);
-
-    CREATE TABLE IF NOT EXISTS messenger_inbox (
-      inbound_id TEXT PRIMARY KEY NOT NULL,
-      account_id TEXT NOT NULL,
-      external_message_id TEXT NOT NULL,
-      conversation_id TEXT,
-      payload_json TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN (
-        'received', 'pending', 'processing',
-        'processed', 'retry_wait', 'failed'
-      )),
-      attempt_count INTEGER NOT NULL DEFAULT 0,
-      available_at INTEGER NOT NULL,
-      lease_expires_at INTEGER,
-      error TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      UNIQUE (account_id, external_message_id),
-      FOREIGN KEY (conversation_id)
-        REFERENCES messenger_conversations(conversation_id)
-        ON DELETE SET NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS messenger_inbox_ready_idx
-    ON messenger_inbox(status, available_at, created_at);
-
-    CREATE TABLE IF NOT EXISTS messenger_outbox (
-      delivery_id TEXT PRIMARY KEY NOT NULL,
-      account_id TEXT NOT NULL,
-      conversation_id TEXT NOT NULL,
-      operation TEXT NOT NULL CHECK (operation IN ('text', 'attachment', 'reaction')),
-      payload_json TEXT NOT NULL,
-      status TEXT NOT NULL CHECK (status IN (
-        'pending', 'sending', 'retry_wait', 'delivered', 'failed'
-      )),
-      attempt_count INTEGER NOT NULL DEFAULT 0,
-      available_at INTEGER NOT NULL,
-      lease_expires_at INTEGER,
-      external_message_id TEXT,
-      error TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL,
-      FOREIGN KEY (conversation_id)
-        REFERENCES messenger_conversations(conversation_id)
-        ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS messenger_outbox_ready_idx
-    ON messenger_outbox(status, available_at, created_at);
-
-    CREATE TABLE IF NOT EXISTS messenger_activity (
-      activity_id TEXT PRIMARY KEY NOT NULL,
-      account_id TEXT NOT NULL,
-      conversation_id TEXT,
-      type TEXT NOT NULL,
-      detail_json TEXT NOT NULL,
-      created_at INTEGER NOT NULL,
-      FOREIGN KEY (conversation_id)
-        REFERENCES messenger_conversations(conversation_id)
-        ON DELETE SET NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS messenger_activity_account_idx
-    ON messenger_activity(account_id, created_at DESC);
-  `);
-  // 关键点（中文）：一次性演进旧路由结构；不删除历史会话或可靠收发记录。
-  const columns = database.prepare("PRAGMA table_info(messenger_conversations)").all() as SqlRow[];
-  if (columns.some((column) => column.name === "workspace_id")) {
-    database.exec("BEGIN IMMEDIATE;");
-    try {
-      database.prepare(`
-        INSERT INTO messenger_meta (key, value, updated_at)
-        SELECT 'channel_session:' || conversation_id, session_id, ?
-        FROM messenger_conversations
-      `).run(Date.now());
-      database.exec("ALTER TABLE messenger_conversations DROP COLUMN workspace_id;");
-      database.exec("COMMIT;");
-    } catch (error) {
-      database.exec("ROLLBACK;");
-      throw error;
-    }
-  }
-  database.prepare(`
-    INSERT INTO messenger_meta (key, value, updated_at)
-    VALUES ('schema_version', ?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
-  `).run(MESSENGER_STORE_SCHEMA_VERSION, Date.now());
 }
 
 /** 把 SQL 行转换为 Conversation。 */

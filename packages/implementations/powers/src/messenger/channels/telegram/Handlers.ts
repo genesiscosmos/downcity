@@ -1,3 +1,5 @@
+import type { TelegramPlatformClient } from "./TelegramPlatformClient.js";
+import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
 import type { PowerLogger } from "@downcity/city/power";
 import type { TelegramUpdate, TelegramUser } from "./Shared.js";
 
@@ -77,15 +79,44 @@ Available commands:
 }
 
 /**
- * 处理 callback_query（按钮回调）。
- *
- * 当前策略（中文）
- * - 预留扩展点；默认不执行任何业务逻辑
+ * 将按钮回调交给 Runtime 校验，身份只取 Telegram 认证事件字段。
+ * 无效、过期或处理失败的回调也必须应答，避免客户端一直显示加载状态。
  */
 export async function handleTelegramCallbackQuery(
-  ctx: TelegramHandlerContext,
-  callbackQuery: TelegramUpdate["callback_query"],
+  ctx: Pick<TelegramHandlerContext, "logger"> & Pick<MessengerConnectorContext, "receive_interaction"> & Pick<TelegramPlatformClient, "answer_callback_query">,
+  callback_query: TelegramUpdate["callback_query"],
 ): Promise<void> {
-  void ctx;
-  void callbackQuery;
+  if (!callback_query?.id) return;
+  let text = "此操作无效或已过期";
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const message = callback_query.message;
+    if (message?.message_id && message.chat?.id && message.chat.type && callback_query.from?.id && callback_query.data) {
+      const operation = ctx.receive_interaction({
+        chat_id: String(message.chat.id),
+        message_id: String(message.message_id),
+        user_id: String(callback_query.from.id),
+        chat_type: message.chat.type,
+        value: callback_query.data,
+        event_id: `callback:${callback_query.id}`,
+      }).catch((error) => {
+        ctx.logger.warn("Telegram 交互回调失败", { error: String(error) });
+        return { handled: false, text: "处理失败，请稍后重试" };
+      });
+      // Runtime 可能需要更新平台消息；及时结束点击等待，耗时操作继续由 Runtime 持有。
+      const result = await Promise.race([
+        operation,
+        new Promise<Awaited<ReturnType<MessengerConnectorContext["receive_interaction"]>>>((resolve) => {
+          timeout = setTimeout(() => resolve({ handled: false, text: "处理中，请查看消息更新" }), 2500);
+        }),
+      ]);
+      text = result.text || (result.handled ? "已收到" : text);
+    }
+  } catch (error) {
+    text = "处理失败，请稍后重试";
+    ctx.logger.warn("Telegram 交互回调失败", { error: String(error) });
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    await ctx.answer_callback_query(callback_query.id, text);
+  }
 }

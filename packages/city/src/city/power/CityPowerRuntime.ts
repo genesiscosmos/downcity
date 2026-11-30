@@ -474,6 +474,11 @@ export class CityPowerRuntime implements PowerRuntimeHost {
         ...create_power_session_host(power_id, this.options.runtime_access, this.execution_profiles),
         register_notification_receiver: (receiver) => this.notifications.register(receiver, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups()),
         resolve_notification_targets: async (targets) => await resolve_notification_targets(targets, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups(), this.options.runtime_access.list_notification_workspace_ids()),
+        subscribe_agent_interactions: ({ agent_id, listener }) => {
+          const agent = this.options.runtime_access.get_agent(agent_id);
+          if (!agent) throw new Error(`Agent not found in City: ${agent_id}`);
+          return agent.interactions.subscribe(change => listener(JSON.parse(JSON.stringify(change))));
+        },
         list_agent_interactions: async ({ agent_id }) => {
           const agent = this.options.runtime_access.get_agent(agent_id);
           if (!agent) throw new Error(`Agent not found: ${agent_id}`);
@@ -482,6 +487,17 @@ export class CityPowerRuntime implements PowerRuntimeHost {
         respond_agent_interaction: async ({ agent_id, reference, response }) => {
           const agent = this.options.runtime_access.get_agent(agent_id);
           if (!agent) throw new Error(`Agent not found: ${agent_id}`);
+          // 外部聊天准入不赋予宿主审批身份，Messenger 仅回传公开问题。
+          if (power_id === "messenger") {
+            const pending = (await agent.interactions.list()).find((item) =>
+              item.reference.session_type === reference.session_type && item.reference.session_id === reference.session_id
+              && item.reference.turn_id === reference.turn_id && item.reference.interaction_id === reference.interaction_id);
+            const payload = pending?.interaction.request.payload as { /** 原问题列表。 */ questions?: { /** 问题形式。 */ type?: string }[] } | undefined;
+            if (!pending?.can_respond || pending.interaction.request.type !== "question" || response.type !== "question"
+              || !Array.isArray(payload?.questions) || payload.questions.some((question) => question.type === "secret")) {
+              throw new Error("Messenger can only answer public questions; use the original trusted host interface");
+            }
+          }
           return await agent.interactions.respond({ reference, response }) as unknown as PowerJsonValue;
         },
         list_agents: async () => this.options.runtime_access.list_agents().map((agent) => ({
