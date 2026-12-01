@@ -96,6 +96,17 @@ export class MessengerAccessService {
     }));
   }
 
+  /** 交互投递和列表的只读复核；周期扫描不创建申请或重复记录入站审计。 */
+  check(input: MessengerAccessIdentityInput): MessengerAccessDecision {
+    const scope = resolve_messenger_access_scope(input.channel, input.chat_type);
+    return this.with_store((store) => {
+      const principal = store.get_principal_by_identity({ channel: input.channel, issuer: input.issuer, subject_id: input.subject_id });
+      const grant = principal ? store.get_grant(principal.principal_id, scope) : null;
+      return { allowed: grant?.effect === "allow", principal_id: principal?.principal_id ?? "", scope,
+        reason: grant?.effect === "allow" ? "grant_allowed" : grant?.effect === "deny" ? "grant_denied" : "request_pending" };
+    });
+  }
+
   /** 判定当前消息是否允许进入 Agent。 */
   evaluate(input: MessengerAccessIdentityInput): MessengerAccessDecision {
     const scope = resolve_messenger_access_scope(input.channel, input.chat_type);

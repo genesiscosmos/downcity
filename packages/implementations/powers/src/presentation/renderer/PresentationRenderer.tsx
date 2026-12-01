@@ -4,9 +4,11 @@ import { Renderer, type ActionEvent } from "@openuidev/react-lang";
 import type { OpenUIError } from "@openuidev/lang-core";
 import type { PowerViewMessageComponentProps, PowerRendererDefinition } from "@downcity/city/power/react";
 import type { JsonObject } from "@downcity/type";
+import { PresentationResourceObserver } from "./PresentationResourceObserver.js";
 import { PresentationResourceContext } from "./PresentationMedia.js";
 import { PresentationMarkdownContext } from "./PresentationMarkdown.js";
 import { PRESENTATION_LIBRARY } from "./PresentationLibrary.js";
+import { PresentationInteractionContext } from "./PresentationInteraction.js";
 import { parse_presentation_content } from "../OpenUICatalog.js";
 import { preview_presentation_tool } from "./PresentationPreview.js";
 import { PRESENTATION_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
@@ -28,9 +30,11 @@ function PresentationView(props: PresentationViewProps) {
   });
   const [error, set_error] = useState("");
   const [pending, set_pending] = useState(false);
+  const pending_ref = useRef(false);
   const latest = useRef(props);
   latest.current = props;
   const values = useRef<JsonObject>(initial_state);
+  const [resource_values, set_resource_values] = useState<JsonObject>(initial_state);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const save = useCallback(() => {
     const current = latest.current;
@@ -41,19 +45,21 @@ function PresentationView(props: PresentationViewProps) {
   useEffect(() => () => { clearTimeout(timer.current); save(); }, [save]);
   const on_state_update = useCallback((state: Record<string, unknown>) => {
     values.current = JSON.parse(JSON.stringify(state)) as JsonObject;
+    set_resource_values(values.current);
     clearTimeout(timer.current);
     timer.current = setTimeout(save, 250);
   }, [save]);
   const on_action = useCallback((event: ActionEvent) => {
-    if (latest.current.streaming || pending) return;
+    if (latest.current.streaming || pending_ref.current) return;
     if (event.type !== "continue_conversation") { set_error("This action is not available in Presentation"); return; }
     const parameters = { ...values.current, ...(event.formState ?? {}), ...(event.params?.context === undefined ? {} : { context: event.params.context }) } as JsonObject;
     if (new TextEncoder().encode(JSON.stringify(parameters)).byteLength > 16 * 1024) { set_error("Parameters exceed 16 KiB"); return; }
+    pending_ref.current = true;
     set_pending(true); set_error("");
     void latest.current.submit({ question: event.humanFriendlyMessage || "解释当前结果", parameters })
       .catch((reason) => set_error(reason instanceof Error ? reason.message : String(reason)))
-      .finally(() => set_pending(false));
-  }, [pending]);
+      .finally(() => { pending_ref.current = false; set_pending(false); });
+  }, []);
   const on_error = useCallback((errors: OpenUIError[]) => {
     const failure = errors.filter((item) => item.severity !== "warning");
     if (failure.length) set_error(failure.slice(0, 3).map((item) => item.message).join("; "));
@@ -63,9 +69,16 @@ function PresentationView(props: PresentationViewProps) {
   return <section className="downcity-openui" aria-busy={streaming || pending}>
     {streaming && <p className="text-xs text-muted-foreground" role="status">正在生成可视化…</p>}
     {/* disabled 只冻结表单操作；inert 会连正文选择与辅助技术访问一起禁用。 */}
+    <PresentationResourceObserver content={content} values={resource_values} host={props}>
     <fieldset disabled={streaming || pending} className="downcity-presentation-controls">
-      <PresentationResourceContext.Provider value={props.resolve_resource}><PresentationMarkdownContext.Provider value={props.render_markdown}><Renderer library={PRESENTATION_LIBRARY} response={content} isStreaming={streaming} initialState={initial_state} onStateUpdate={on_state_update} onAction={on_action} onError={on_error} /></PresentationMarkdownContext.Provider></PresentationResourceContext.Provider>
+      <PresentationInteractionContext.Provider value={streaming || pending}>
+        <PresentationResourceContext.Provider value={props.resolve_resource}><PresentationMarkdownContext.Provider value={props.render_markdown}>
+          {/* 上游交互控件同样消费 isStreaming；提交等待期间也统一冻结本地动作。 */}
+          <Renderer library={PRESENTATION_LIBRARY} response={content} isStreaming={streaming || pending} initialState={initial_state} onStateUpdate={on_state_update} onAction={on_action} onError={on_error} />
+        </PresentationMarkdownContext.Provider></PresentationResourceContext.Provider>
+      </PresentationInteractionContext.Provider>
     </fieldset>
+    </PresentationResourceObserver>
     {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
   </section>;
 }

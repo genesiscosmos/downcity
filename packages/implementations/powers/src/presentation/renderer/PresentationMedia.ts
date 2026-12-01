@@ -1,5 +1,5 @@
 /** Presentation 图片适配：允许的资源协议、宿主路径解析及图片失败回退。 */
-import { createContext, createElement, useContext, useState, type ComponentType } from "react";
+import { createContext, createElement, useContext, type ComponentType } from "react";
 import type { DefinedComponent } from "@openuidev/lang-core";
 import type { PresentationMediaProps } from "../types/Media.js";
 
@@ -35,10 +35,8 @@ export function adapt_presentation_media<T extends DefinedComponent>(definition:
   const Original = definition.component as ComponentType<PresentationMediaProps>;
   function PresentationMedia(props: PresentationMediaProps) {
     const resolver = useContext(PresentationResourceContext);
-    const [failed, set_failed] = useState(false);
-    return createElement("div", { className: "downcity-presentation-media", onErrorCapture: () => set_failed(true) },
+    return createElement("div", { className: "downcity-presentation-media" },
       createElement(Original, { ...props, props: map_sources(props.props, resolver) as Record<string, unknown> }),
-      failed ? createElement("p", { role: "status", className: "downcity-presentation-media-error" }, "部分图片无法加载，文字内容仍可查看。") : null,
     );
   }
   return { ...definition, component: PresentationMedia };

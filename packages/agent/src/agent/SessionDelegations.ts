@@ -14,6 +14,7 @@ import { create_session_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
 import { SESSION_TYPE_WORK, read_session_delegation_depth } from "@downcity/type";
 import { create_work_descriptor, require_direct_work_child, require_work_creator } from "./SessionWorkPolicy.js";
 import type { SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationOptions, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
+import type { SessionWorkCaller, SessionWorkTarget } from "@/types/agent/SessionWork.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { SessionChildWorkInput, SessionChildWorkTarget } from "@/types/session/SessionChildWork.js";
 
@@ -41,12 +42,35 @@ export class SessionDelegations implements SessionDelegationPort {
 
   /** 继续同一工作上下文；每次输入独立记账，同一结果轮次共用回传身份。 */
   async input(input: SessionDelegationMessage, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt> {
-    const session = await this.options.get_work_session(input.session_id);
+    const session = await this.options.read_work_target(input.session_id);
     if (session.type !== SESSION_TYPE_WORK || !session.workspace_id) {
       throw new Error("session.input requires a project Work Session");
     }
-    require_direct_work_child(this.options.agent_id, caller, session);
+    await this.require_child(session, caller);
     return await this.accept_input({ query: input.query, workspace_id: session.workspace_id }, caller, session.id, true);
+  }
+
+  /** 关系与创建快照必须同时匹配；准确 UUID 本身不授予跨 Agent 权限。 */
+  async require_child(target: SessionWorkTarget, caller: SessionWorkCaller): Promise<void> {
+    require_direct_work_child(this.options.agent_id, caller, target);
+    const records = await this.options.store.children(caller.agent_id, caller.type, caller.session_id);
+    const creation = records.find(record => !record.followup && record.work_session_id === target.id);
+    if (!creation || target.kind !== "work" || !target.workspace_id || creation.workspace_id !== target.workspace_id
+      || creation.caller.workspace_id !== caller.workspace_id
+      || creation.caller.kind !== caller.kind
+      || read_session_delegation_depth(creation.caller) !== read_session_delegation_depth(caller)
+      || creation.caller.turn_id !== target.parent?.turn_id
+      || creation.caller.tool_call_id !== target.parent?.call_id
+      || creation.caller.parent?.agent_id !== caller.parent?.agent_id
+      || creation.caller.parent?.session_id !== caller.parent?.session_id
+      || creation.caller.parent?.turn_id !== caller.parent?.turn_id
+      || creation.caller.parent?.call_id !== caller.parent?.call_id
+      || creation.caller.root_chat_session_id !== caller.root_chat_session_id
+      || create_work_descriptor(creation.caller).root_chat_session_id !== target.root_chat_session_id
+      || creation.caller.parent_session_type !== caller.parent_session_type) {
+      throw new Error("session_target_forbidden: original Work creation record does not match target");
+    }
+    require_work_creator(creation.caller);
   }
 
   /** 新建与继续工作共用一份持久化提交和恢复协议。 */
@@ -92,7 +116,7 @@ export class SessionDelegations implements SessionDelegationPort {
       }
       this.launch(record.delegation_id, session);
     }
-    return { delegation_id, session_id: record.work_session_id };
+    return { agent_id: this.options.agent_id, delegation_id, session_id: record.work_session_id };
   }
 
   /** 宿主完成 Power、Workspace 与订阅装配后显式调用；不等待工作执行结束。 */
@@ -229,6 +253,8 @@ export class SessionDelegations implements SessionDelegationPort {
     const child_depth = read_session_delegation_depth(record.caller) + 1;
     const operation = (async () => {
       const workspace = await this.options.resolve_workspace(record.workspace_id);
+      // 恢复中的 followup 也先静态授权，不能先恢复目标执行器。
+      if (record.followup) await this.require_child(await this.options.read_work_target(record.work_session_id), record.caller);
       // input 只恢复已有目标，不能用当前调用快照重写来源、深度或父子关系。
       const session = record.followup
         ? await this.options.get_work_session(record.work_session_id)

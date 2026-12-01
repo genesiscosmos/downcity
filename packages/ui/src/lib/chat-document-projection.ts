@@ -115,6 +115,14 @@ function write_inline_nodes(nodes: JSONContent[], writer: ChatComposerProjection
       writer.append_content(serialize_marked_text(node));
       return;
     }
+    if (node.type === "agentMention") {
+      const agent_id = String(node.attrs?.agent_id || "").trim();
+      if (!agent_id) throw new Error("Agent mention requires a stable identity");
+      const name = String(node.attrs?.name || agent_id);
+      writer.append_content(`@${escape_markdown_text(name)}`);
+      writer.append_atom({ type: "context", tag: "agent_mention", context: JSON.stringify({ agent_id, name }) });
+      return;
+    }
     if (node.type === "hardBreak") {
       writer.append_structure(`  \n${line_prefix}`);
       return;

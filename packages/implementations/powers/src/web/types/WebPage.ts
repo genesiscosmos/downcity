@@ -10,15 +10,10 @@
 
 import type { WebConfigView } from "@/web/types/WebPowerConfig.js";
 
-/**
- * 工作区的一个视图。
- *
- * 前三项是真实能力，各自有 Provider 子项与开关；`general` 是跨能力配置与配置文件的归属，
- * 没有 Provider。
- */
+/** 设置分类，三项真实能力与独立的通用参数页面。 */
 export type WebCapability = "search" | "document" | "browser" | "general";
 
-/** 有 Provider 子项的真实能力；`general` 不在其中。 */
+/** 配置服务商或浏览器连接方式的真实能力。 */
 export type WebProviderCapability = Exclude<WebCapability, "general">;
 
 /** 一个能力区的状态。 */

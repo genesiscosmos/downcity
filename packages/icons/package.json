@@ -1,0 +1,33 @@
+{
+  "name": "@downcity/icons",
+  "version": "0.1.0",
+  "description": "Downcity 原创参数化 SVG 图标。",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "files": ["dist", "README.md", "LICENSE"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./react": { "types": "./dist/react/index.d.ts", "import": "./dist/react/index.js" },
+    "./react/*": { "types": "./dist/react/icons/*.d.ts", "import": "./dist/react/icons/*.js" },
+    "./definitions/*": { "types": "./dist/definitions/*.d.ts", "import": "./dist/definitions/*.js" },
+    "./registry": { "types": "./dist/registry.d.ts", "import": "./dist/registry.js" },
+    "./static/*.svg": "./dist/static/*.svg"
+  },
+  "scripts": {
+    "build": "tsup && node scripts/build_static.mjs",
+    "typecheck": "tsc --noEmit && tsc -p preview/tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "preview:build": "node scripts/build_preview.mjs"
+  },
+  "peerDependencies": { "react": "^18.2.0 || ^19.0.0" },
+  "devDependencies": {
+    "@types/react": "^19.2.15",
+    "@types/react-dom": "^19.2.3",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "typescript": "^6.0.3",
+    "tsup": "^8.5.1",
+    "esbuild": "^0.27.0"
+  }
+}

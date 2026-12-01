@@ -179,6 +179,8 @@ export interface PowerWorkspaceHandle {
   readonly name: string;
   /** Workspace 绝对根目录。 */
   readonly path: string;
+  /** 仅当前调用绑定的 Workspace 可读取受控普通文件；有界、可取消，目录中的其他项目拒绝读取。 */
+  read_file(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Uint8Array>;
   /** Workspace 可选 Shell 端口。 */
   readonly shell?: WorkspaceShell;
   /** 当前 Workspace 环境变量；读当前值，与快照不同。 */

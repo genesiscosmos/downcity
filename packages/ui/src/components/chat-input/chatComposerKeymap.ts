@@ -1,4 +1,4 @@
-/** Chat Composer 的键盘提交策略，区分正文结构、负责人元信息与输入法确认。 */
+/** Chat Composer 的键盘提交策略，区分正文结构、结构化节点与输入法确认。 */
 import type { JSONContent } from "@tiptap/core";
 import { read_chat_composer_code_fence } from "../../lib/chat-document-code-fence";
 
@@ -35,7 +35,7 @@ export interface ChatComposerEnterContext {
 
 /**
  * 只有“文档中恰好一个段落，且段落只包含普通文本”时，裸 Enter 才发送。
- * 草稿负责人仅为元信息；hardBreak、附件和引用会使裸 Enter 回到原生换行。
+ * hardBreak、提及、附件和引用会使裸 Enter 回到原生换行。
  */
 export function is_single_plain_text_paragraph(document: JSONContent | undefined): boolean {
   if (document?.type !== "doc" || document.content?.length !== 1) return false;
@@ -43,7 +43,7 @@ export function is_single_plain_text_paragraph(document: JSONContent | undefined
   const content = paragraph?.content ?? [];
   return paragraph?.type === "paragraph"
     && content.length > 0
-    && content.every((node) => node.type === "text" || node.type === "draftAgentRecipient")
+    && content.every((node) => node.type === "text")
     && content.some((node) => node.text?.trim());
 }
 

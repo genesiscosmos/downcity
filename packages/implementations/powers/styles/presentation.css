@@ -1,6 +1,7 @@
 /* Presentation 的 OpenUI 主题桥接；宿主在 Tailwind base 与 utilities 之间加载。 */
 @import "@openuidev/react-ui/layered/styles/index.css";
 @import "./presentation-components.css";
+@import "./presentation-drawing.css";
 
 :root {
   --openui-background: var(--background);

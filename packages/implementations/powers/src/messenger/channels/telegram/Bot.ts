@@ -247,6 +247,7 @@ export class TelegramBot extends BaseMessengerChannel {
             params.command,
             params.from,
             params.messageThreadId,
+            message?.chat.type,
           );
         },
         executeAndReply: async (params) => {
@@ -275,12 +276,14 @@ export class TelegramBot extends BaseMessengerChannel {
     command: string,
     from?: TelegramUser,
     messageThreadId?: number,
+    chat_type?: string,
   ): Promise<void> {
     await handleTelegramCommand(
       {
         logger: this.logger,
         sendMessage: (chatIdInput, text, opts) =>
           this.sendMessage(chatIdInput, text, opts),
+        interaction_inbox: (input, page) => this.connector_context.interaction_inbox(input, page),
         clearChat: async (chatIdInput, threadIdInput) => {
           await this.clearMessengerByTarget({
             chatId: chatIdInput,
@@ -290,7 +293,7 @@ export class TelegramBot extends BaseMessengerChannel {
           });
         },
       },
-      { chatId, command, from, messageThreadId },
+      { chatId, command, from, messageThreadId, chat_type },
     );
   }
 

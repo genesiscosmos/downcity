@@ -46,7 +46,7 @@ A successful write returns status=committed or unchanged, operation, request_id,
 
 Use read to obtain the full record and version. update requires memory_id, expected_version and complete replacement content; Knowledge also requires the complete title. Scope and kind cannot change through update. forget requires memory_id and expected_version; state may be invalidated or deleted, defaulting to deleted. Neither state remains in ordinary read/list/search or the Agreement projection.
 
-list and search accept optional scope and kind. Search indexes Knowledge title and body separately; body citations preserve their original lines and record version. Agreement labels are deterministic summaries of content. Knowledge labels always use title.
+list and search accept optional scope and kind. list also accepts `sort: "updated_at" | "created_at"`, defaulting to `updated_at`: it orders the complete filtered collection newest first, breaks timestamp ties by memory_id, then applies offset and limit. Search indexes Knowledge title and body separately; body citations preserve their original lines and record version. Desktop Agreement collections preview up to two lines of content directly, without adding or persisting a title. Knowledge labels always use title.
 
 digest requires session_id, type (chat/work), scope and kind, with an optional bounded max_messages. revise requires memory_id, expected_version and instruction, with optional evidence/source_refs. optimize explicitly consolidates one scope and kind. These actions return asynchronous Jobs. Only succeeded with a durable receipt confirms committed changes; skipped means no changes. Pending or failed changes are not saved records.
 
@@ -55,6 +55,18 @@ The dedicated Session has one memory_stage tool for both kinds. It reads sources
 jobs and job_status omit source text. job_detail shows captured before/after, labels, actual read versions and source excerpts, rather than reconstructing history from current data. retry keeps the original sources, scope and kind, then resolves the current model configuration for its new attempt. Automatic batches are retried through their scope management.
 
 The original calling Session/Turn receives a completion summary only while it can accept one. Otherwise the result remains in processing records, without starting another turn. delivery_status describes result delivery, not memory commit status. Delivery retries never repeat the memory commit.
+
+## Desktop management
+
+The Memory Sidebar contains only User agreements, User knowledge and Project knowledge, followed by a divider, Processing records and Settings. Mainview shows the selected category's collection. Its heading and count are on the left; the authorized Workspace selector for Project knowledge, Recently updated / Recently created sorting, New and More → Refresh are on the right. Filter the full authorized collection by category and project, sort newest first, then paginate with 30 records per page. Token counts are hidden by default.
+
+Collections reuse the grouped-row style of Settings and Agent Info → Skills: one subtly shaded surface, shared rounded corners and light dividers. Knowledge shows a title and body summary; Agreements preview up to two lines of content directly. Each row has a short update time on the right with the full timestamp on hover.
+
+Record details, creation and editing open in BayBar tabs. Reopening the same scope, Agent, project and memory ID reuses one tab. Changing category, sorting, project or the main page retains open-tab drafts. Opening or closing a record tab preserves the collection's category, sort order, page and scroll position. Closing an unsaved tab asks for confirmation; submission blocks closing that tab. Updates and deletion use the read version. Failed saves and conflicts retain the draft, and conflicts require reviewing the current content.
+
+Details use one action bar with Edit and More on the right. Knowledge shows its real title; Agreements display their full Markdown body directly. Scope and update time appear once in one line. Sources and version history open from More and temporarily replace the body; Back to content restores reading. History loads on demand, with each version initially collapsed. Editing shows only required fields and Save/Cancel: title and body for Knowledge, body only for Agreements. Source and history presentation establishes traceability, not verification.
+
+The main page manages User Agreements, User Knowledge and authorized Workspace Knowledge. Agent Profile's Memory entry provides Agreements, Knowledge and Processing records within that Agent's private scope and reuses the shared record interface. Independently opened resource views also reuse that interface within their trusted context. Processing records retain fixed evidence, before/after changes, status and failed-job retries. Settings shows provider status, execution Agent and model configuration.
 
 ## Background consolidation
 

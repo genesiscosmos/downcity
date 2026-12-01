@@ -14,7 +14,7 @@ function background_input(session_id, turn_id = "latest-turn", sequence = 1) {
 /** 用可注入失败的只读端口测试恢复算法，不依赖执行器内部状态。 */
 function scan_store(ids, read_messages = async id => ({ items: [background_input(id)], has_more: false })) {
   return {
-    list_sessions: async ({ category }) => ({ items: category === "work" ? ids.map(session_id => ({ session_id })) : [], has_more: false }),
+    list_sessions: async ({ type }) => ({ items: type === "work" ? ids.map(id => ({ id })) : [], has_more: false }),
     read_session: async session_id => ({ messages: input => read_messages(session_id, input) }),
   };
 }
@@ -70,7 +70,7 @@ for (const phase of ["read_session", "read_messages", "read_completion", "read_r
       report_error: (error, context) => errors.push({ error, context }),
     });
     assert.equal(errors.length, 1); assert.equal(errors[0].error, failure);
-    assert.deepEqual(errors[0].context, { session_id: "bad", category: "work", phase,
+    assert.deepEqual(errors[0].context, { session_id: "bad", type: "work", phase,
       ...(["read_completion", "read_recoverable_messages", "restore_session", "restore_status"].includes(phase) ? { turn_id: "latest-turn" } : {}) });
     assert.deepEqual(restored, ["good"]);
   });
@@ -81,7 +81,7 @@ test("目录读取失败保留分类定位并继续向宿主抛出，不能报�
   await assert.rejects(recover_background_sessions({ list_sessions: async () => { throw failure; } }, {
     report_error: (error, context) => errors.push({ error, context }),
   }), error => error === failure);
-  assert.deepEqual(errors, [{ error: failure, context: { category: "chat", phase: "list_sessions" } }]);
+  assert.deepEqual(errors, [{ error: failure, context: { type: "chat", phase: "list_sessions" } }]);
 });
 
 test("导入历史与真人输入不进入后台恢复，也不读取完成日志", async () => {
@@ -106,7 +106,7 @@ test("真实 Agent 重启扫描已完成后台轮次不再装配执行器", asyn
     const completions = agent.resolve_completions();
     await completions.prepare({ completion_id: `completion:${session.id}:${turn_id}`, agent_id: agent.id,
       session_id: session.id, turn_id, status: "completed", messages: [], result: { success: true, text: "done" } },
-      { session_origin: session.origin }, false);
+      { session_type: session.type, session_kind: session.kind }, false);
     assert.equal(agent.sessions.release(session.id, "chat"), true);
     await agent.resume_work();
     assert.equal(preparations, 0);
@@ -128,7 +128,7 @@ test("后台完成日志先落盘而 canonical Message 尚未关闭时仍恢复�
     const completions = agent.resolve_completions();
     await completions.prepare({ completion_id: `completion:${session.id}:${turn_id}`, agent_id: agent.id,
       session_id: session.id, turn_id, status: "completed", messages: [], result: { success: true, text: "saved answer" } },
-      { session_origin: session.origin }, false);
+      { session_type: session.type, session_kind: session.kind }, false);
     assert.equal(agent.sessions.release(session.id, "chat"), true);
     await agent.resume_work();
     assert.equal(preparations, 1);

@@ -602,6 +602,11 @@ export class Agent {
       ensure_work_session: async (session_id, workspace, delegation_depth, child_descriptor) =>
         await this.session_manager.ensure_work_session(session_id, workspace, delegation_depth, child_descriptor),
       prepare_session,
+      read_work_target: async (session_id) => {
+        const view = await storage.sessions.read_session(session_id, SESSION_TYPE_WORK);
+        if (view.archived || view.metadata.session_id !== session_id) throw new Error("session_address_conflict");
+        return { ...view.metadata, id: session_id };
+      },
       get_work_session: async (session_id) => await this.restore_work_session(session_id, SESSION_TYPE_WORK),
       get_parent_session: async (caller) => {
         const parent_agent = this.resolve_work_agent(caller.agent_id);

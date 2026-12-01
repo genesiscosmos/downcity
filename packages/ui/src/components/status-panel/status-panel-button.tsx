@@ -9,12 +9,12 @@ import type { StatusPanelButtonProps } from "../../types/status-panel-button";
 import { Button } from "../button";
 
 const status_panel_button_variants = cva(
-  "rounded-control border-none bg-transparent text-muted-foreground hover:bg-interaction-hover hover:text-foreground data-[popup-open]:bg-interaction-selected data-[popup-open]:text-foreground data-[popup-open]:hover:bg-interaction-active data-[state=open]:bg-interaction-selected data-[state=open]:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30",
+  "rounded-control border-none bg-transparent text-muted-foreground hover:bg-interaction-hover hover:text-foreground active:bg-interaction-active active:text-foreground data-[popup-open]:bg-interaction-selected data-[popup-open]:text-foreground data-[popup-open]:hover:bg-interaction-selected data-[popup-open]:active:bg-interaction-active data-[state=open]:bg-interaction-selected data-[state=open]:text-foreground focus-visible:ring-2 focus-visible:ring-ring-focus",
   {
     variants: {
       variant: {
         default: "",
-        primary: "bg-primary/90 text-primary-foreground/80 hover:bg-primary hover:text-primary-foreground data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground data-[popup-open]:hover:bg-primary data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&_svg]:text-primary-foreground",
+        primary: "bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-hover-foreground active:bg-primary-active active:text-primary-active-foreground data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground data-[popup-open]:hover:bg-primary-hover data-[popup-open]:active:bg-primary-active data-[state=open]:bg-primary data-[state=open]:text-primary-foreground [&_svg]:text-current",
       },
       size: {
         compact: "h-6 w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-3.5",

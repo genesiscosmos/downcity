@@ -4,7 +4,6 @@
  * Schema 属于本地产品数据模型，不属于数据库 Adapter。这里仅按当前版本建表，
  * 不识别或迁移历史结构。
  */
-import { ensure_case_schema } from "./CaseSchema.js";
 import type { LocalDatabase } from "@/local/database/LocalDatabase.js";
 
 /** 初始化当前版本的本地产品表。 */
@@ -48,5 +47,4 @@ export function ensure_local_schema(database: LocalDatabase): void {
       updated_at TEXT NOT NULL
     );
   `);
-  ensure_case_schema(database);
 }

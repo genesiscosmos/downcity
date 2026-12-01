@@ -38,6 +38,7 @@ export function is_chat_composer_node_empty(document: ProseMirrorNode): boolean 
 function has_chat_composer_content(node_type: string | undefined, text: string | undefined, attrs: JSONContent["attrs"]): boolean {
   switch (node_type) {
     case "text": return Boolean(text?.trim());
+    case "agentMention": return Boolean(String(attrs?.agent_id || "").trim());
     case "chatAttachment": return Boolean(String(attrs?.data_url || "").trim());
     case "chatReference": return Boolean(String(attrs?.text || "").trim());
     case "chatData": return Boolean(String(attrs?.data_type || "").trim());
@@ -64,6 +65,7 @@ export function read_chat_composer_visible_text(document: JSONContent): string {
       text += String(node.text || "");
       return;
     }
+    if (node.type === "agentMention") { text += `@${node.attrs?.name || node.attrs?.agent_id || ""}`; return; }
     if (node.type === "hardBreak") {
       text += "\n";
       return;
@@ -80,7 +82,7 @@ export function read_chat_composer_visible_text(document: JSONContent): string {
 export function has_chat_composer_atoms(document: JSONContent): boolean {
   let has_atoms = false;
   walk_chat_composer(document, (node) => {
-    if (node.type === "chatAttachment" || node.type === "chatReference" || node.type === "chatData") has_atoms = true;
+    if (node.type === "chatAttachment" || node.type === "chatReference" || node.type === "chatData" || node.type === "agentMention") has_atoms = true;
   });
   return has_atoms;
 }

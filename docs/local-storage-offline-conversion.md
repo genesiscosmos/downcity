@@ -23,25 +23,16 @@ node scripts/convert-local-storage.mjs --root "$HOME/.downcity" --apply
 
 完整性、全部表定义及逐表内容摘要核对通过后，脚本在副本上转换并复核。最后只在原库同一事务中更新 `application_id` 和 `user_version`，不替换数据库文件，也不改写业务记录。成功返回 `converted`；重复执行返回 `already_current`，不重复备份。
 
-Workspace、Group、设置、访问授权、扩展登记和所有旧表原样保留。Agent 文件、附件和独立数据库不在本次转换中改动。**旧 Agent / Case 历史不会自动成为新 Workspace Work，也不保证在新 Work 页面显示。** 历史到 Work 的映射需要独立转换方案。
+Workspace、Group、设置、访问授权、扩展登记和所有旧表原样保留。Agent 文件、附件和独立数据库不在本次转换中改动。配置格式转换不改变会话的类型、归属或内容。
 
 成功后重新打开 Desktop。如果需要恢复，先退出所有使用该根目录的宿主，并完整保留当前数据库和对应 WAL 等文件，再用备份恢复；不要在应用仍运行时覆盖数据库，也不要将旧 WAL 留给恢复的备份库。备份恢复的是旧格式，需要旧版程序或后续显式转换才能使用。
 
 
-## Work 历史转换
+## 会话数据范围
 
-配置库标记转换与正文历史转换是两个独立步骤。Work 历史使用：
+当前 Work 使用 Agent 的 Main / Child 会话。会话正文与工具记录保存在对应 Agent 的 Session 存储中。本文的配置库转换不搬迁正文，不创建共享 Work 数据库，也不执行独立历史导入脚本。
 
-```sh
-node scripts/convert-work-history.mjs --root /absolute/data/root
-node scripts/convert-work-history.mjs --root /absolute/data/root --apply
-```
-
-首条命令生成完整备份、暂存库与 `receipt.json`，并通过真实 Work 读入口对账，不发布。第二条命令在数据根独占租约内重新快照、核对并发布。统一路径为 `works/sessions.db`，附件为 `works/<work_id>/attachments/`。原 Agent/Case/Workspace v1 数据库不删除；阅读不启动模型，明确发送新消息时继续原分支。Chat 不导入 Work，保留原生类型、主指针和 Agent 存储；Agent 主入口通过 Chat 页面读取与发送。
-
-已有 v5/v6/v7 分区必须由已完成 v8/v9 迁移清单和原始指纹证明已承接，否则阻止发布。未知格式、主指针缺失、Case 关联冲突和内容损坏均不能静默跳过。缺失附件记录于批次回执，并保留原引用。
-
-发布中断会留下 `works-conversion.pending`，正常启动拒绝打开半成品。确认该标记指向的批次后，显式执行 `--resume /absolute/batch/path` 完成发布；不要删除标记来绕过检查。批次内有数据库备份、文件摘要、来源映射和对账结果。
+需要处理另一个数据格式时，先在隔离副本核对具体来源与当前读取能力，再制定单独的数据方案，不以配置标记转换代替会话迁移。
 
 
 ## 修正误导入 Work 的 Chat

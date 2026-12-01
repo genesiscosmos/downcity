@@ -56,12 +56,12 @@ export const WORKBOARD_ZONE_DEFINITIONS: DowncityWorkboardZoneDefinition[] = [
     badge: "Live",
     areaClassName:
       "bg-[linear-gradient(145deg,rgba(238,248,244,0.92),rgba(248,251,249,0.78))]",
-    borderClassName: "border-emerald-300/65",
+    borderClassName: "border-success",
     glowClassName:
       "bg-[radial-gradient(circle,rgba(52,144,111,0.18),transparent_70%)]",
     nodeClassName:
-      "border-emerald-300/70 bg-[linear-gradient(145deg,rgba(248,252,250,0.98),rgba(235,247,242,0.94))]",
-    lineClassName: "stroke-emerald-400/55",
+      "border-success bg-[linear-gradient(145deg,rgba(248,252,250,0.98),rgba(235,247,242,0.94))]",
+    lineClassName: "stroke-success",
   },
   {
     id: "steady",
@@ -71,12 +71,12 @@ export const WORKBOARD_ZONE_DEFINITIONS: DowncityWorkboardZoneDefinition[] = [
     badge: "Steady",
     areaClassName:
       "bg-[linear-gradient(145deg,rgba(244,246,236,0.9),rgba(252,250,244,0.75))]",
-    borderClassName: "border-lime-300/60",
+    borderClassName: "border-success",
     glowClassName:
       "bg-[radial-gradient(circle,rgba(151,169,72,0.16),transparent_72%)]",
     nodeClassName:
-      "border-lime-300/65 bg-[linear-gradient(145deg,rgba(252,252,247,0.98),rgba(243,246,233,0.95))]",
-    lineClassName: "stroke-lime-400/50",
+      "border-success bg-[linear-gradient(145deg,rgba(252,252,247,0.98),rgba(243,246,233,0.95))]",
+    lineClassName: "stroke-success",
   },
   {
     id: "quiet",
@@ -86,12 +86,12 @@ export const WORKBOARD_ZONE_DEFINITIONS: DowncityWorkboardZoneDefinition[] = [
     badge: "Quiet",
     areaClassName:
       "bg-[linear-gradient(145deg,rgba(244,243,239,0.92),rgba(251,250,248,0.76))]",
-    borderClassName: "border-stone-300/65",
+    borderClassName: "border-border-subtle",
     glowClassName:
       "bg-[radial-gradient(circle,rgba(130,124,112,0.14),transparent_72%)]",
     nodeClassName:
-      "border-stone-300/65 bg-[linear-gradient(145deg,rgba(252,251,249,0.98),rgba(241,239,234,0.96))]",
-    lineClassName: "stroke-stone-400/50",
+      "border-border-subtle bg-[linear-gradient(145deg,rgba(252,251,249,0.98),rgba(241,239,234,0.96))]",
+    lineClassName: "stroke-border-subtle",
   },
   {
     id: "drift",
@@ -101,12 +101,12 @@ export const WORKBOARD_ZONE_DEFINITIONS: DowncityWorkboardZoneDefinition[] = [
     badge: "Watch",
     areaClassName:
       "bg-[linear-gradient(145deg,rgba(251,241,235,0.92),rgba(252,248,244,0.76))]",
-    borderClassName: "border-amber-300/70",
+    borderClassName: "border-warning",
     glowClassName:
       "bg-[radial-gradient(circle,rgba(194,121,55,0.18),transparent_72%)]",
     nodeClassName:
-      "border-amber-300/70 bg-[linear-gradient(145deg,rgba(253,250,245,0.98),rgba(249,239,229,0.95))]",
-    lineClassName: "stroke-amber-400/55",
+      "border-warning bg-[linear-gradient(145deg,rgba(253,250,245,0.98),rgba(249,239,229,0.95))]",
+    lineClassName: "stroke-warning",
   },
 ];
 
@@ -124,7 +124,8 @@ function createHoverTag(params: {
 }
 
 /**
- * 将公开 agent 状态压缩成像素游戏中的小状态符号。
+ * 将公开 agent 状态压缩成小状态符号；问题使用 warning，运行使用 info，空闲保持中性。
+ * 状态底色和前景成对读取主题，不借用像素地图或第三方图标的装饰配色。
  */
 function resolveAgentGlyph(item: DowncityWorkboardAgentItem): {
   label: string;
@@ -138,27 +139,27 @@ function resolveAgentGlyph(item: DowncityWorkboardAgentItem): {
   if (hasIssue) {
     return {
       label: "!",
-      className: "border-amber-700/50 bg-amber-400 text-amber-950",
+      className: "border-warning bg-warning-surface text-warning-foreground",
     };
   }
 
   if (item.snapshot.current.some((entry) => entry.status === "active")) {
     return {
       label: ">",
-      className: "border-emerald-700/45 bg-emerald-400 text-emerald-950",
+      className: "border-info bg-info-surface text-info-foreground",
     };
   }
 
   if (item.running) {
     return {
       label: "~",
-      className: "border-lime-700/45 bg-lime-300 text-lime-950",
+      className: "border-info bg-info-surface text-info-foreground",
     };
   }
 
   return {
     label: ".",
-    className: "border-stone-500/45 bg-stone-300 text-stone-800",
+    className: "border-border-subtle bg-surface-subtle text-muted-foreground",
   };
 }
 
@@ -426,15 +427,15 @@ export function WorkboardStageAgentNode(props: {
         {props.active ? (
           <>
             <span
-              className="pointer-events-none absolute -inset-2 border border-foreground/45"
+              className="pointer-events-none absolute -inset-2 border border-border-subtle"
               style={{ animation: "workboard-pulse 1.6s steps(2, end) infinite" }}
             />
-            <span className="pointer-events-none absolute -left-1 -top-1 h-1.5 w-1.5 bg-foreground/70" />
-            <span className="pointer-events-none absolute -right-1 -bottom-1 h-1.5 w-1.5 bg-foreground/60" />
+            <span className="pointer-events-none absolute -left-1 -top-1 h-1.5 w-1.5 bg-control-primary" />
+            <span className="pointer-events-none absolute -right-1 -bottom-1 h-1.5 w-1.5 bg-control-primary" />
           </>
         ) : null}
         {!props.active && !props.faded ? (
-          <span className="pointer-events-none absolute -inset-1 border border-foreground/22 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
+          <span className="pointer-events-none absolute -inset-1 border border-border-subtle opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" />
         ) : null}
         <WorkboardPixelAgent
           agentId={props.item.id}

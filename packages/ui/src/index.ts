@@ -380,7 +380,6 @@ export { AgentChatMessage, AgentWorkMessage, UserMessage, UserMessageBody } from
 export { ChatInput } from "./components/chat-input/ChatInput";
 export { create_chat_composer_extensions } from "./components/chat-input/chatComposerExtensions";
 export { read_agent_mention_ids, assert_text_composer } from "./components/chat-input/agentMentions";
-export { read_draft_agent_id, select_draft_agent } from "./components/chat-input/draftAgentRecipient";
 export * from "./composer";
 export type { AgentMessageProps, UserMessageProps, MessageIdentity } from "./types/chat-message";
 

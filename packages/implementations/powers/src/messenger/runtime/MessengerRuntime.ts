@@ -113,7 +113,7 @@ export class MessengerRuntime {
       evaluate_access: async (binding) => {
         const account = this.accounts.get(binding.account_id)?.account;
         if (!account?.enabled) throw new Error("Messenger account is unavailable");
-        return access.evaluate({ channel: account.provider, issuer: account.account_id,
+        return access.check({ channel: account.provider, issuer: account.account_id,
           subject_id: binding.user_id, chat_id: binding.chat_id, chat_type: binding.chat_type });
       },
     });
@@ -381,17 +381,22 @@ export class MessengerRuntime {
       workspace_path,
       storage_path,
       logger: this.context.logger,
-      evaluate_access: async (input) => access.evaluate({
-        channel: account.provider,
-        issuer: account.account_id,
-        subject_id: String(input.user_id || "").trim(),
-        display_name: String(input.username || "").trim() || undefined,
-        chat_id: String(input.chatId || "").trim(),
-        chat_type: String(input.chatType || "").trim() || undefined,
-        chat_title: String(input.chatTitle || "").trim() || undefined,
-      }),
+      evaluate_access: async (input) => {
+        const decision = access.evaluate({ channel: account.provider, issuer: account.account_id,
+          subject_id: String(input.user_id || "").trim(), display_name: String(input.username || "").trim() || undefined,
+          chat_id: String(input.chatId || "").trim(), chat_type: String(input.chatType || "").trim() || undefined,
+          chat_title: String(input.chatTitle || "").trim() || undefined });
+        // 认证私聊可作为宿主设置的候选接收位置；观测不授予管理权限。
+        if (decision.principal_id && account.provider === "telegram" && input.chatType === "private") {
+          await this.context.system.create_interaction_actor({ principal_id: decision.principal_id,
+            identity: { channel: account.provider, issuer: account.account_id, subject_id: String(input.user_id),
+              chat_id: String(input.chatId), chat_type: input.chatType } });
+        }
+        return decision;
+      },
       receive_message: async (input) => await this.track_task(this.receive_message(account, input)),
       receive_interaction: async (input) => await this.track_task(this.interactions.receive(account.account_id, input)),
+      interaction_inbox: async (input, page) => await this.track_task(this.interactions.inbox(account.account_id, input, page)),
       record_audit: async (input) => {
         if (this.disposed) return;
         this.store.append_activity({

@@ -1,6 +1,7 @@
 /** Messenger 完整账号资源列表与独立管理视图。 */
 
 import { useEffect, useRef, useState } from "react";
+import { Messenger_interaction_management } from "./MessengerInteractionManagement.js";
 import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
 import type { PowerJsonValue } from "@downcity/city/power";
 import { define_power_renderer } from "@downcity/city/power/react";
@@ -331,6 +332,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
         <Row label="Apply" trailing={<Button variant="primary" disabled={busy || !edit_draft} on_click={() => edit_draft && void mutate("accounts.update", edit_draft, "默认路由已更新")}>保存默认路由</Button>} />
       </Group></Section> : null}
       {view === "access" ? <Stack>
+        <Messenger_interaction_management power={power} ui={ui} detail={detail} agents={snapshot.agents} />
         <Section title="Pending requests" description="未批准的外部身份不会进入 Agent。">
           {detail.access.requests.filter((request) => request.status === "pending").length
             ? <Group>{detail.access.requests.filter((request) => request.status === "pending").map((request) => <Row

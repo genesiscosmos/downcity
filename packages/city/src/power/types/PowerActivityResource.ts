@@ -22,8 +22,10 @@ export type PowerActivityResource =
     readonly label: string;
   }
   | {
-    /** 当前 Agent 可读取的会话；不是 Shell PTY 或外部聊天。 */
+    /** 本次动作可读取的准确会话；不是 Shell PTY 或外部聊天。 */
     readonly type: "session";
+    /** 目标拥有者；旧记录省略时仅定位来源 Agent。 */
+    readonly agent_id?: string;
     /** 本次返回或请求明确指定的会话 ID，宿主仍需核验完整身份。 */
     readonly session_id: string;
     /** 会话的来源类型，例如 work 或 chat。 */

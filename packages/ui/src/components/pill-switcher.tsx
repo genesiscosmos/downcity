@@ -1,8 +1,11 @@
 "use client";
-/** 宿主界面共用的胶囊分段选择控件，支持方向键导航、焦点管理和滑动选中态。 */
+/**
+ * 宿主胶囊分段选择控件，支持方向键导航、焦点管理和滑动选中态。
+ * 共享样式将 hover、选中胶囊与标签分层绘制，保持点击提交前后的背景连续性。
+ */
 
 import type { KeyboardEvent } from "react";
-import { selection_indicator_class_name, use_selection_indicator } from "../lib/use-selection-indicator";
+import { use_selection_indicator } from "../lib/use-selection-indicator";
 import { cn } from "../lib/utils";
 
 /** 按内容收缩的紧凑分段控件；首次显示直接定位，仅选项切换播放滑动动画。 */
@@ -32,7 +35,7 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
   const focus_value = props.options.find((option) => option.value === props.value && !option.disabled)?.value
     ?? props.options.find((option) => !option.disabled)?.value;
   return <div ref={group_ref} role="radiogroup" aria-label={props.aria_label} className={cn("relative isolate inline-flex h-8 w-fit max-w-full flex-none items-center pill-switcher rounded-full p-1", props.class_name)}>
-    <span ref={indicator_ref} data-pill-indicator aria-hidden="true" className={cn(selection_indicator_class_name, "bg-surface-emphasis")} />
+    <span ref={indicator_ref} data-pill-indicator aria-hidden="true" />
     {props.options.map((option) => <button
       key={option.value}
       type="button"
@@ -43,10 +46,10 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
       aria-controls={props.controlled_panel_id}
       aria-expanded={props.controlled_panel_id ? props.value === option.value : undefined}
       data-pill-option={option.value}
-      className="relative z-10 inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none transition-colors hover:text-foreground focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring/30 aria-checked:text-foreground disabled:pointer-events-none disabled:opacity-50"
+      className="relative inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring-focus disabled:pointer-events-none"
       onClick={() => props.on_value_change(option.value)}
       onKeyDown={(event) => handle_key_down(event, option.value)}
-    >{option.label}</button>)}
+    ><span data-pill-label>{option.label}</span></button>)}
   </div>;
 }
 

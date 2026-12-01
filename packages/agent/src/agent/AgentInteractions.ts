@@ -59,6 +59,7 @@ export class AgentInteractions implements AgentInteractionCollection {
     return await session.respond({
       interaction_id: input.reference.interaction_id,
       expected_turn_id: input.reference.turn_id,
+      expected_request: input.expected_request,
       response: input.response,
     });
   }

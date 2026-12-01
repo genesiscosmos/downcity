@@ -44,6 +44,8 @@ export interface AgentRespondInteractionInput {
   reference: AgentInteractionReference;
   /** 复用 Session 的响应信封及校验规则。 */
   response: SessionInteractionResponse;
+  /** 受信界面展示的精确原请求 JSON；由原 Session 串行校验，防止展示与提交错位。 */
+  expected_request?: string;
 }
 
 /** 从原 Session mutation 投影的实时变化；订阅不补发历史快照。 */

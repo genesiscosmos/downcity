@@ -33,6 +33,8 @@ export interface MessengerConnectorContext {
   receive_message(input: IncomingMessengerMessage): Promise<{ chat_key: string; position: number }>;
   /** 将真实平台回答交给原交互校验，不当作普通模型输入。 */
   receive_interaction(input: MessengerInteractionInput): Promise<{ /** 是否属于本系统交互。 */ handled: boolean; /** 可显示的平台反馈。 */ text?: string }>;
+  /** 直接列出当前用户可处理的原交互，不创建模型 Turn。 */
+  interaction_inbox(input: MessengerInteractionInput, page?: number): Promise<{ /** 指令已由 Runtime 处理。 */ handled: boolean; /** 可显示反馈。 */ text?: string }>;
   /** 记录一条只用于诊断、不触发 Agent 的入站事件。 */
   record_audit(input: {
     /** 平台会话 ID。 */

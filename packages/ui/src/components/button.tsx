@@ -17,13 +17,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-control-primary text-control-primary-foreground hover:bg-control-primary-hover data-[popup-open]:bg-control-primary-hover data-[state=open]:bg-control-primary-hover [&_svg]:text-current",
+        primary: "bg-control-primary text-control-primary-foreground hover:bg-control-primary-hover active:bg-control-primary-hover active:text-control-primary-foreground data-[popup-open]:bg-control-primary-hover data-[state=open]:bg-control-primary-hover [&_svg]:text-current",
         default: "bg-control-surface text-foreground hover:bg-control-hover data-[popup-open]:bg-control-hover data-[state=open]:bg-control-hover",
         outline: "border-divider bg-transparent text-foreground hover:bg-interaction-hover",
         secondary: "bg-control-surface text-foreground hover:bg-control-hover",
-        ghost: "bg-transparent text-muted-foreground hover:bg-interaction-hover hover:text-foreground",
+        ghost: "bg-transparent text-muted-foreground hover:bg-interaction-hover hover:text-foreground active:bg-interaction-active active:text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive",
+          "bg-destructive-surface text-destructive-surface-foreground hover:bg-destructive-surface-hover hover:text-destructive-surface-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -356,6 +356,15 @@ def dispatch():
             return base64.b64encode(content).decode('ascii')
     if operation == 'stat': return metadata(value)
     if operation == 'read': return base64.b64encode(read_bytes(value)).decode('ascii')
+    if operation == 'read_bounded':
+        maximum = arguments.get('max_bytes')
+        if not isinstance(maximum, int) or maximum < 1 or maximum > 8 * 1024 * 1024: fail('invalid_path', 'Invalid resource budget')
+        with open_file(value) as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size > maximum: fail('file_too_large', 'Resource is not a bounded regular file')
+            content = stream.read(maximum + 1)
+            if len(content) != info.st_size or len(content) > maximum: fail('file_changed', 'Resource changed during reading')
+            return base64.b64encode(content).decode('ascii')
     if operation == 'list':
         descriptor, name = parent(value)
         try:

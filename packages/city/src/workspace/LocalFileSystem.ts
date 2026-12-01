@@ -20,6 +20,8 @@ import type {
   SearchToolActionResult,
 } from "@downcity/type/workspace";
 import { run_file_action } from "@/workspace/file/FileActionRuntime.js";
+import { resolve_file_tool_path } from "@/workspace/file/FilePathPolicy.js";
+import { constants } from "node:fs";
 import { run_search_action } from "@/workspace/search/SearchActionRuntime.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -97,6 +99,29 @@ export class LocalFileSystem implements FileSystem {
   /** 读取 Workspace 文件的完整字节内容。 */
   async read_file(file_path: string): Promise<Buffer> {
     return await readFile(this.resolve_path(file_path));
+  }
+
+  /** 资源校验复用文件工具真实路径策略；从同一描述符有界读取，禁止符号链接与非普通文件。 */
+  async read_file_bounded(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Buffer> {
+    if (!Number.isSafeInteger(max_bytes) || max_bytes < 1 || max_bytes > 8 * 1024 * 1024) throw new Error("Invalid resource byte budget");
+    abort_signal?.throwIfAborted();
+    const resolved = await resolve_file_tool_path({ root_path: this.root_path, file_path, allow_missing: false, mounts: [...(this.read_sandbox_mounts?.() ?? [])] });
+    const file = await open(resolved.file_path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const metadata = await file.stat();
+      if (!metadata.isFile() || metadata.size > max_bytes) throw new Error("Resource must be a regular file within byte budget");
+      const bytes = Buffer.alloc(Math.min(metadata.size + 1, max_bytes + 1));
+      let offset = 0;
+      while (offset < bytes.length) {
+        abort_signal?.throwIfAborted();
+        const { bytesRead: bytes_read } = await file.read(bytes, offset, Math.min(64 * 1024, bytes.length - offset), offset);
+        if (!bytes_read) break;
+        offset += bytes_read;
+      }
+      if (offset > max_bytes || offset !== metadata.size || (await file.stat()).size !== metadata.size) throw new Error("Resource changed or exceeded byte budget while reading");
+      abort_signal?.throwIfAborted();
+      return bytes.subarray(0, offset);
+    } finally { await file.close(); }
   }
 
   /** 读取普通文件的字节大小。 */

@@ -48,6 +48,8 @@ export interface MessengerInteractionInput {
   message_id: string;
   /** 平台认证事件内的真实发送者标识。 */
   user_id: string;
+  /** 认证事件的话题；必须与持久投递位置一致。 */
+  thread_id?: string;
   /** 当前聊天类型，供 Access 按 direct/group 重新检查。 */
   chat_type?: string;
   /** 真实平台回调或入站消息的唯一事件 ID，用于防止重投导致多选反向切换。 */

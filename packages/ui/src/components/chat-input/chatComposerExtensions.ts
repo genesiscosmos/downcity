@@ -5,7 +5,6 @@ import Placeholder from "@tiptap/extension-placeholder";
 import StarterKit from "@tiptap/starter-kit";
 import { ChatAttachmentNode, ChatDataNode, ChatReferenceNode } from "./ChatComposerNodes";
 import { ChatComposerNewline } from "./chatComposerNewline";
-import { DraftAgentRecipient } from "./draftAgentRecipient";
 import { ChatComposerCodeLanguage } from "./chatComposerCodeFence";
 
 /**
@@ -48,7 +47,6 @@ export function create_chat_composer_extensions(placeholder?: string) {
     ChatAttachmentNode,
     ChatReferenceNode,
     ChatDataNode,
-    DraftAgentRecipient,
     AgentMention,
   ];
 }

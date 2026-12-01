@@ -22,9 +22,6 @@ export interface CityOptions {
   /** City 为 Agent 提供的底层存储；省略时使用进程内存储。 */
   storage?: StorageProvider;
 
-  /** 显式持久 Case 事务端口；省略时不提供可靠 Case SDK/Power，不使用内存伪装。 */
-  case_store?: import("../../case/types/CaseStore.js").CaseStore;
-
   /** Town 的多 Downtown 连接、模型/Service 聚合与宿主登录适配器。 */
   town?: TownOptions;
 

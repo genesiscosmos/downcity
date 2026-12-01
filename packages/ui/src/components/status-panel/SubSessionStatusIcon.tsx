@@ -1,4 +1,4 @@
-/** 子会话状态图标；只表达运行状态，不依赖宿主侧栏或通知 store。 */
+/** 子会话状态图标；与宿主通知共用 warning/destructive/info 语义色，运行与空闲保持中性。 */
 import { TbAlertTriangle, TbHierarchy2, TbLoader2, TbMessageQuestion } from "react-icons/tb";
 import type { SubSessionStatusIconProps } from "../../types/status-panel";
 import { use_control_translation } from "../../lib/control-messages";
@@ -8,7 +8,7 @@ export function SubSessionStatusIcon({ status, translate: translate_override }: 
   const translate = (key: string) => translate_override?.(`chat:${key}`) ?? inherited(key);
   const label = translate(status === "working" ? "conversation.responding" : status === "action_required" ? "attention.needs_input" : status === "failed" ? "attention.failed" : "attention.completed");
   if (status === "idle") return <TbHierarchy2 aria-hidden="true" className="size-3.5 text-muted-foreground" />;
-  if (status === "completed") return <span role="img" aria-label={label} title={label} className="size-1.5 rounded-full bg-blue-500" />;
+  if (status === "completed") return <span role="img" aria-label={label} title={label} className="size-1.5 rounded-full bg-info" />;
   const Icon = status === "working" ? TbLoader2 : status === "action_required" ? TbMessageQuestion : TbAlertTriangle;
-  return <Icon aria-label={label} title={label} role="img" className={`size-3.5 ${status === "working" ? "animate-spin text-primary motion-reduce:animate-none" : status === "failed" ? "text-red-500 dark:text-red-400" : "text-amber-600 dark:text-amber-400"}`} />;
+  return <Icon aria-label={label} title={label} role="img" className={`size-3.5 ${status === "working" ? "animate-spin text-primary motion-reduce:animate-none" : status === "failed" ? "text-destructive" : "text-warning"}`} />;
 }

@@ -53,7 +53,7 @@ function SettingSection({
               <h2 className="text-xs font-medium text-muted-foreground">{title}</h2>
             ) : null}
             {description ? (
-              <p className="text-[11px] leading-5 text-muted-foreground/75">
+              <p className="text-[11px] leading-5 text-muted-foreground">
                 {description}
               </p>
             ) : null}
@@ -127,7 +127,7 @@ function InfoRow({ label, children, className }: DowncityInfoRowProps) {
 /** 可折叠设置分组，适合低频或进阶配置。 */
 function CollapsibleSettingGroup({ title, leading, count, children, defaultOpen = true, className }: DowncityCollapsibleSettingGroupProps) {
   const [is_open, set_is_open] = useState(defaultOpen);
-  return <SettingGroup className={className}><button type="button" aria-expanded={is_open} className="flex min-h-10 w-full items-center gap-2 px-3.5 text-left text-xs text-muted-foreground transition-colors hover:bg-interaction-hover hover:text-foreground" onClick={() => set_is_open((current_value) => !current_value)}>{leading ? <span className="shrink-0">{leading}</span> : null}<span className="min-w-0 flex-1 truncate">{title}</span>{typeof count === "number" ? <span className="shrink-0 tabular-nums text-muted-foreground/65">{count}</span> : null}<ChevronDownIcon className={cn("size-3.5 shrink-0 transition-transform", !is_open && "-rotate-90")} /></button>{is_open ? <div className="p-2">{children}</div> : null}</SettingGroup>;
+  return <SettingGroup className={className}><button type="button" aria-expanded={is_open} className="flex min-h-10 w-full items-center gap-2 px-3.5 text-left text-xs text-muted-foreground transition-colors hover:bg-interaction-hover hover:text-foreground" onClick={() => set_is_open((current_value) => !current_value)}>{leading ? <span className="shrink-0">{leading}</span> : null}<span className="min-w-0 flex-1 truncate">{title}</span>{typeof count === "number" ? <span className="shrink-0 tabular-nums text-subtle-foreground">{count}</span> : null}<ChevronDownIcon className={cn("size-3.5 shrink-0 transition-transform", !is_open && "-rotate-90")} /></button>{is_open ? <div className="p-2">{children}</div> : null}</SettingGroup>;
 }
 
 /** 设置列表的加载与空状态容器。 */

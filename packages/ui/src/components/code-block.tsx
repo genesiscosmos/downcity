@@ -56,7 +56,7 @@ function CodeBlock({
             onClick={() => void copy_code()}
             aria-label={is_copied ? "Copied" : "Copy code"}
             title={is_copied ? "Copied" : "Copy code"}
-            className="absolute inset-y-1 right-1 inline-flex size-7 items-center justify-center rounded-md text-code-foreground/60 opacity-0 outline-none transition-[color,background-color,opacity] group-hover/code-block:opacity-100 focus-visible:opacity-100 hover:bg-code-foreground/8 hover:text-code-foreground"
+            className="absolute inset-y-1 right-1 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-[color,background-color,opacity] group-hover/code-block:opacity-100 focus-visible:opacity-100 hover:bg-surface-emphasis hover:text-code-foreground"
           >
             {is_copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
           </button>

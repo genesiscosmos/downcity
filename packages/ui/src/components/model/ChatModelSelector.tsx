@@ -147,7 +147,7 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
         const active = same_model(model.model, selected_model);
         return <div key={JSON.stringify(model.model)}>
           <PreviewCard.Root>
-          <PreviewCard.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active ? variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name : model_menu_interaction_class_name, variant === "field" && "focus-visible:ring-2 focus-visible:ring-ring/30")} onClick={() => void on_select(model.model)} />}>
+          <PreviewCard.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active ? variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name : model_menu_interaction_class_name, variant === "field" && "focus-visible:ring-2 focus-visible:ring-ring-focus")} onClick={() => void on_select(model.model)} />}>
             <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class={variant === "field" ? "size-4" : "size-3.5"} />
             <span className="min-w-0 flex-1 truncate">{model.name}</span>
             {active ? <TbCheck className="ml-auto text-primary" /> : null}

@@ -8,7 +8,7 @@ import { useCallback, useLayoutEffect, useRef } from "react";
 import type { SelectionIndicatorLayout } from "../types/selection-indicator";
 
 /** 共享选中背景样式；系统要求减少动态效果时直接切换。 */
-export const selection_indicator_class_name = "pointer-events-none absolute left-0 top-0 z-0 rounded-full bg-control-hover opacity-0 transition-[width,height,transform,opacity] duration-200 ease-out motion-reduce:transition-none";
+export const selection_indicator_class_name = "pointer-events-none absolute left-0 top-0 z-0 rounded-full bg-[var(--pill-selected,var(--surface-emphasis))] opacity-0 transition-[width,height,transform,opacity] duration-200 ease-out motion-reduce:transition-none";
 
 /** 测量当前选项；选项列表变化时重新观察尺寸，不干预调用方的导航或键盘语义。 */
 export function use_selection_indicator<Element extends HTMLElement>(

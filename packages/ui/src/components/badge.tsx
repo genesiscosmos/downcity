@@ -16,14 +16,14 @@ import type { BadgeProps } from "../types/badge";
 import { cn } from "../lib/utils";
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:text-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
+  "group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring-focus aria-invalid:text-destructive aria-invalid:ring-destructive [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/85",
-        secondary: "bg-surface-emphasis text-foreground/80 [a]:hover:bg-interaction-selected",
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
+        secondary: "bg-surface-emphasis text-foreground [a]:hover:bg-interaction-selected",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 [a]:hover:bg-destructive/20",
+          "bg-destructive-surface text-destructive focus-visible:ring-destructive [a]:hover:bg-destructive-surface-hover",
         outline:
           "bg-transparent text-foreground inset-ring inset-ring-border-subtle [a]:hover:bg-surface-subtle",
         ghost: "hover:bg-interaction-hover hover:text-foreground",

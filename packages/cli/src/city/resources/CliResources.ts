@@ -1,5 +1,5 @@
 /** CLI 宿主资源服务装配，复用当前 City/Repository；不拥有宿主启动或停止权限。 */
-import { ResourceService, ResourceCoordinator, ResourceError, GroupRepository, LocalCaseStore, AgentMainWorkspaces, get_agent_main_workspace_id } from "@downcity/city/local";
+import { ResourceService, ResourceCoordinator, ResourceError, GroupRepository, AgentMainWorkspaces, get_agent_main_workspace_id } from "@downcity/city/local";
 import type { CliTownHost } from "../runtime/CliTownHost.js";
 import { CLI_TOWN_CAPABILITIES } from "../runtime/CliTownHost.js";
 import { read_power_agent_references } from "@downcity/powers";
@@ -13,7 +13,6 @@ export function create_cli_resources(data: CliLocalData, city: City, coordinator
     town: { capabilities: CLI_TOWN_CAPABILITIES, dispatch: (method, input) => town_host.dispatch(method, input) },
     workspaces: data.workspaces, coordinator, immutable: false,
     agent_references: async (agent_id) => [
-      ...new LocalCaseStore(data.database).agent_references(agent_id),
       ...new GroupRepository(data.database).list().filter((group) => group.member_agent_ids.includes(agent_id)).map((group) => ({ kind: "group", group_id: group.group_id })),
       ...data.city_tokens.list().filter((token) => token.agent_ids.includes(agent_id)).map((token) => ({ kind: "city_token", token_id: token.token_id })),
       ...await read_power_agent_references(data.root_path, agent_id),

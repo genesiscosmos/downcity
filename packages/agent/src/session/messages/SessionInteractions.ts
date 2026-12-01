@@ -146,6 +146,10 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
       if (interaction_questions(pending.request).some((question) => question.type === "secret")) {
         throw new Error("Private questions require the private submission endpoint");
       }
+      // 展示快照在原 Session 的唯一串行提交点比较，跨入口竞争不能批准变化后的操作。
+      if (input.expected_request !== undefined && input.expected_request !== JSON.stringify(pending.request)) {
+        throw new Error("Session Interaction request changed after presentation");
+      }
       return this.commit_response(input.interaction_id, this.secrets.redact(input.response) as SessionInteractionResponse);
     });
   }

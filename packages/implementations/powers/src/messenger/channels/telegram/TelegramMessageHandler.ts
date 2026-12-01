@@ -233,7 +233,9 @@ export async function handleTelegramMessage(
     return;
   }
 
-  if (!fromIsBot) {
+  // /inbox 即使作为问题消息的回复发送，也必须进入确定性管理入口，不能被收集成答案。
+  const interaction_command = /^\/inbox(?:@[a-z0-9_]+)?(?:\s|$)/i.test(rawText);
+  if (!fromIsBot && !interaction_command) {
     const reply = extract_telegram_interaction_reply(message, botId);
     if (reply && (await options.receive_interaction(reply)).handled) return;
   }

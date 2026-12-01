@@ -19,7 +19,7 @@ import type {
 import { cn } from "../lib/utils";
 
 const item_variants = cva(
-  "group/item flex min-w-0 items-center gap-3 rounded-xl text-left outline-none transition-colors data-disabled:pointer-events-none data-disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring/30",
+  "group/item flex min-w-0 items-center gap-3 rounded-xl text-left outline-none transition-colors data-disabled:pointer-events-none data-disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring-focus",
   {
     variants: {
       variant: {

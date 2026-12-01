@@ -160,8 +160,6 @@ export interface ChatInputProps {
   can_confirm_empty?: boolean;
   /** 输入所属的稳定标识，切换时保存原输入并恢复目标草稿。 */
   editor_key: string;
-  /** 草稿必须明确选择唯一负责人；没有有效标签时自动展示这些候选并阻止发送，与群聊提及互斥。 */
-  agent_recipients?: ChatInputMember[];
   /** 当前结构化草稿，外部变更会同步到编辑器。 */
   draft_content: JSONContent;
   /** 普通草稿与编辑事务的实例隔离键，切换时先保存旧实例未同步的内容。 */
@@ -194,14 +192,6 @@ export interface ChatInputProps {
   members?: ChatInputMember[];
   /** 用户从 @ 候选中明确选择成员后通知所属场景。 */
   on_select_member?(member: ChatInputMember): void;
-  /**
-   * 草稿中 @ 负责人发生变化（选择、替换或删除）时立即通知。
-   *
-   * 参数是当前文档中的负责人；没有标记时为空，表示等待用户重新选择。
-   * 草案的负责人就是这段输入的接收方，因此变化必须同步上报，
-   * 不能等草稿防抖写回后才被发现——那会留下「已删除标记但仍用旧负责人」的窗口。
-   */
-  on_recipient_change?(agent_id: string | undefined): void;
   /** 所属聊天场景提供的额外斜杠命令。 */
   commands?: ChatSlashCommand[];
   /** 输入工具栏，由场景组合模型、审批等控制项。 */

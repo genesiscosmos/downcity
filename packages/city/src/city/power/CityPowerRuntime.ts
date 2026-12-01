@@ -47,6 +47,7 @@ import { register_power_http_routes } from "@/power/core/PowerHttpRoutes.js";
 import { CityExecutionProfiles } from "./CityExecutionProfiles.js";
 import { assert_power_session_owner, create_power_session_host } from "./CityPowerSessionHost.js";
 import { CityNotifications } from "./CityNotifications.js";
+import { CityInteractionManagement } from "./CityInteractionManagement.js";
 import { resolve_notification_targets } from "./CityNotificationSources.js";
 
 /** City 唯一的 Power Runtime。 */
@@ -84,7 +85,11 @@ export class CityPowerRuntime implements PowerRuntimeHost {
   /** 当前生效的能力产物；Power 集合变化时原子替换。 */
   private surface: PowerSurface = Object.freeze({ tools: {}, hooks: EMPTY_TOOL_HOOK_SET });
 
+  /** 管理授权归 City 所有，Power 生命周期与模型参数都不能写入。 */
+  private readonly interaction_management: CityInteractionManagement;
+
   constructor(private readonly options: CityPowerRuntimeOptions) {
+    this.interaction_management = new CityInteractionManagement(options.storage, (agent_id) => options.runtime_access.get_agent(agent_id));
     this.lifecycle = new CityPowerLifecycle({
       runtime: options,
       registry: this.registry,
@@ -380,6 +385,9 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     const power_id = normalize_id(power_id_input, "power_id");
     const action_id = normalize_id(action_id_input, "action_id");
     return await this.with_record_execution(power_id, async (record) => {
+      if (power_id === "messenger" && ["interactions.grant", "interactions.revoke"].includes(action_id)) {
+        return normalize_json_value(await this.interaction_management.invoke(action_id, input) as PowerJsonValue, `${power_id}/${action_id} result`);
+      }
       const action = record.host_actions.get(action_id);
       if (!action) throw new Error(`Power host action not found: ${power_id}/${action_id}`);
       return normalize_json_value(await action.run(input), `${power_id}/${action_id} result`);
@@ -472,6 +480,18 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       notifications,
       system: Object.freeze({
         ...create_power_session_host(power_id, this.options.runtime_access, this.execution_profiles),
+        create_interaction_actor: async (input) => {
+          if (power_id !== "messenger") throw new Error("Connector actor capability is Messenger-only");
+          return await this.interaction_management.host().create_interaction_actor(input);
+        },
+        interaction_management_snapshot: async () => {
+          if (power_id !== "messenger") throw new Error("Interaction management is Messenger-only");
+          return await this.interaction_management.snapshot();
+        },
+        present_agent_interaction: async (input) => {
+          if (power_id !== "messenger") throw new Error("Interaction presentation is Messenger-only");
+          return await this.interaction_management.host().present_agent_interaction(input);
+        },
         register_notification_receiver: (receiver) => this.notifications.register(receiver, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups()),
         resolve_notification_targets: async (targets) => await resolve_notification_targets(targets, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups(), this.options.runtime_access.list_notification_workspace_ids()),
         subscribe_agent_interactions: ({ agent_id, listener }) => {
@@ -484,21 +504,11 @@ export class CityPowerRuntime implements PowerRuntimeHost {
           if (!agent) throw new Error(`Agent not found: ${agent_id}`);
           return await agent.interactions.list() as unknown as PowerJsonValue;
         },
-        respond_agent_interaction: async ({ agent_id, reference, response }) => {
-          const agent = this.options.runtime_access.get_agent(agent_id);
-          if (!agent) throw new Error(`Agent not found: ${agent_id}`);
-          // 外部聊天准入不赋予宿主审批身份，Messenger 仅回传公开问题。
-          if (power_id === "messenger") {
-            const pending = (await agent.interactions.list()).find((item) =>
-              item.reference.session_type === reference.session_type && item.reference.session_id === reference.session_id
-              && item.reference.turn_id === reference.turn_id && item.reference.interaction_id === reference.interaction_id);
-            const payload = pending?.interaction.request.payload as { /** 原问题列表。 */ questions?: { /** 问题形式。 */ type?: string }[] } | undefined;
-            if (!pending?.can_respond || pending.interaction.request.type !== "question" || response.type !== "question"
-              || !Array.isArray(payload?.questions) || payload.questions.some((question) => question.type === "secret")) {
-              throw new Error("Messenger can only answer public questions; use the original trusted host interface");
-            }
-          }
-          return await agent.interactions.respond({ reference, response }) as unknown as PowerJsonValue;
+        respond_agent_interaction: async (input) => {
+          if (power_id === "messenger") return await this.interaction_management.respond(input) as PowerJsonValue;
+          const agent = this.options.runtime_access.get_agent(input.agent_id);
+          if (!agent) throw new Error(`Agent not found: ${input.agent_id}`);
+          return await agent.interactions.respond({ reference: input.reference, response: input.response }) as unknown as PowerJsonValue;
         },
         list_agents: async () => this.options.runtime_access.list_agents().map((agent) => ({
           agent_id: agent.id,

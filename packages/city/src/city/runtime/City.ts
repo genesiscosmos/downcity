@@ -9,9 +9,6 @@
 import { Agent, Group } from "@downcity/agent";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { CaseRuntime } from "../../case/CaseRuntime.js";
-import { CityWorkspace } from "../../case/CityWorkspace.js";
-import { CasePower } from "../power/builtin/case/CasePower.js";
 import { Town } from "@/town/Town.js";
 import { create_shell_completion_handler } from "./ShellCompletionBridge.js";
 import { CityPowerRuntime } from "@/city/power/CityPowerRuntime.js";
@@ -47,9 +44,6 @@ export class City implements CityRuntime {
   readonly city_id: string;
   /** City 持有的底层 Storage；默认是进程内存储。 */
   readonly storage: StorageProvider;
-
-  /** 本地宿主 Case 生命周期；只有明确注入持久 Store 才存在。 */
-  readonly cases?: CaseRuntime;
 
   /** City 持有的 Power 查询入口。 */
   readonly powers: CityPowers;
@@ -159,7 +153,6 @@ export class City implements CityRuntime {
       if (context.workspace) options.runtime?.assert_resource_access?.(context.agent.id, context.workspace.id);
       await options.runtime?.application_policy?.authorize(path, input, call);
     } });
-    if (options.case_store) this.cases = new CaseRuntime(options.case_store, this.runtime_access);
     // City 内置 Power 与 Shell 走同一条注册路径，统一从调用上下文读取领域服务。
     for (const power of this.create_city_powers(options.runtime?.create_agent)) {
       void this.powers.add(power).catch(() => undefined);
@@ -235,13 +228,7 @@ export class City implements CityRuntime {
    * 文件资源统一使用当前 Agent/Power 的 storage.files。
    */
   private create_city_powers(create_agent?: CityRuntimeOptions["create_agent"]): Power[] {
-    return [new ContextPower(this.context_runtime), new AiPower(), new AgentPower(create_agent), new SessionPower(),
-      new CasePower(() => this.cases, context => {
-        const session = context.session;
-        if (!session || !this.get_agent(context.agent.id)?.sessions.peek(session.id, session.type)) throw new Error("case_live_work_required");
-        if (!context.workspace) throw new Error("case_workspace_required");
-        this.require_workspace(context.agent.id, context.workspace.id);
-      })];
+    return [new ContextPower(this.context_runtime), new AiPower(), new AgentPower(create_agent), new SessionPower()];
   }
 
   /**
@@ -252,15 +239,6 @@ export class City implements CityRuntime {
    */
   private has_city_action(action_id: string): boolean {
     return city_action_exists(action_id);
-  }
-
-  /** Workspace 应用访问与内部资源集合分开；SSH/文件工具仍使用 workspaces 资源协议。 */
-  workspace(workspace_id: string): CityWorkspace {
-    this.assert_active();
-    if (!this.cases) throw new Error("case_durable_store_required");
-    const resources = this.get_workspace(workspace_id);
-    if (!resources) throw new Error("Workspace not found");
-    return new CityWorkspace(resources, this.cases);
   }
 
   /** 按稳定 ID 获取 City 管理的 Group。 */
@@ -505,7 +483,6 @@ export class City implements CityRuntime {
           }
         };
         assert_settled();
-        await this.cases?.close();
         // 关闭期间保留失败主体，只在实际释放成功后移除，重试不会重复处理成功项。
         results.push(...await Promise.allSettled([...this.groups_by_id.values()].map(async (group) => {
           await group.unbind();

@@ -135,17 +135,9 @@ export class WorkspaceRepository {
     return row ? this.decode(row) : null;
   }
 
-  /** Case 是持久强引用；包括已归档空间，首次不提供级联删除。 */
-  case_references(workspace_id: string): Record<string, unknown>[] {
-    if (!this.database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'case_sessions'").get()) return [];
-    return this.database.prepare("SELECT session_id, workspace_id FROM case_sessions WHERE workspace_id = ?").all(workspace_id);
-  }
-
-  /** 从 Registry 移除 Workspace；不会删除磁盘目录，有 Case 时明确拒绝。 */
+  /** 从 Registry 移除 Workspace，不删除项目目录或会话数据。 */
   remove(workspace_id_input: string): boolean {
     const workspace_id = normalize_workspace_id(workspace_id_input);
-    const references = this.case_references(workspace_id);
-    if (references.length) throw new ResourceError("dependency_conflict", "Workspace is referenced by persistent Cases", 4, false, { cases: references });
     return this.database.prepare("DELETE FROM workspaces WHERE workspace_id = ?;").run(workspace_id).changes > 0;
   }
 

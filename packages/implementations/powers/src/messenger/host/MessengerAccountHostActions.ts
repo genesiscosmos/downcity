@@ -88,7 +88,7 @@ export function register_messenger_account_host_actions(
   });
   context.power.action({
     id: "accounts.detail",
-    run: async (input) => as_json(create_detail(
+    run: async (input) => as_json(await create_detail(
       context,
       resolve_runtime(),
       read_required_id(input, "account_id"),
@@ -282,15 +282,20 @@ async function create_snapshot(
 }
 
 /** 创建一个 Account 的详情快照。 */
-function create_detail(
+async function create_detail(
   context: PowerLifecycleContext,
   runtime: MessengerRuntime,
   account_id: string,
-): MessengerAccountDetailSnapshot {
+): Promise<MessengerAccountDetailSnapshot> {
   const config = read_messenger_accounts_config(context.config.get());
   const account = config.accounts.find((item) => item.account_id === account_id);
   if (!account) throw new Error(`Messenger Account not found: ${account_id}`);
+  const management = await context.system.interaction_management_snapshot();
   return {
+    interaction_management: {
+      recipients: management.recipients.filter((entry) => entry.issuer === account_id),
+      grants: management.grants.filter((entry) => entry.issuer === account_id),
+    },
     account: to_messenger_account_view(account, runtime.get_account_state(account_id)),
     conversations: runtime.store.list_conversations(account_id),
     activity: runtime.store.list_activity(account_id),

@@ -52,14 +52,14 @@
 }
 
 .activity-tool-summary:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  outline: 2px solid var(--ring-focus);
   outline-offset: 2px;
 }
 
 .activity-tool-summary:hover .activity-tool-state,
 .activity-tool-summary:hover .activity-tool-icon,
 .activity-tool-summary:hover .activity-tool-chevron {
-  color: color-mix(in srgb, var(--foreground) 76%, transparent);
+  color: var(--foreground);
 }
 
 .activity-tool-main {
@@ -92,13 +92,13 @@
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
-  color: color-mix(in srgb, var(--foreground) 52%, transparent);
+  color: var(--muted-foreground);
 }
 
 .activity-tool-state {
   flex: 0 0 auto;
   min-width: 0;
-  color: color-mix(in srgb, var(--foreground) 58%, transparent);
+  color: var(--muted-foreground);
   font-size: var(--text-base);
   font-weight: 400;
   line-height: 1.3;
@@ -114,7 +114,7 @@
 .activity-tool-identity {
   flex: 0 0 auto;
   min-width: 0;
-  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+  color: var(--foreground);
   font-size: var(--text-base);
   font-weight: 400;
   line-height: 1.3;
@@ -130,7 +130,7 @@
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  color: color-mix(in srgb, var(--muted-foreground) 82%, transparent);
+  color: var(--muted-foreground);
   font-size: var(--text-base);
   font-weight: 400;
   line-height: 1.3;
@@ -171,7 +171,7 @@
   align-items: center;
   padding: 0.06rem 0.28rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 52%, transparent);
+  background: var(--surface-emphasis);
   font-size: var(--text-3xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -179,7 +179,7 @@
 
 /* 分组计数：中性色，跟在分组摘要后面。 */
 .activity-tool-count {
-  color: color-mix(in srgb, var(--foreground) 46%, transparent);
+  color: var(--muted-foreground);
 }
 
 /* 改动行数紧跟文件路径，间距沿用活动行的 gap；配色与文件差异视图共用。 */
@@ -205,7 +205,7 @@
 }
 
 .activity-tool-group-summary .activity-tool-state {
-  color: color-mix(in srgb, var(--foreground) 66%, transparent);
+  color: var(--muted-foreground);
 }
 
 .activity-tool-group-body {
@@ -214,7 +214,7 @@
   flex-direction: column;
   margin: 0.1rem 0 0 0.47rem;
   padding: 0.08rem 0 0.1rem 0.92rem;
-  border-left: 1px solid color-mix(in srgb, var(--border) 52%, transparent);
+  border-left: 1px solid var(--border-subtle);
 }
 
 .activity-tool-diff-line {
@@ -273,7 +273,7 @@
 }
 
 .activity-tool-console {
-  color: color-mix(in srgb, var(--foreground) 78%, transparent);
+  color: var(--foreground);
   background: transparent;
 }
 
@@ -294,24 +294,17 @@
 }
 
 .activity-tool-edit-diff .activity-tool-diff-line.is-removal {
-  border-left-color: rgb(220 38 38);
-  color: rgb(153 27 27);
-  background: rgb(239 68 68 / 0.14);
+  border-left-color: var(--destructive);
+  color: var(--destructive-surface-foreground);
+  background: var(--destructive-surface);
 }
 
 .activity-tool-edit-diff .activity-tool-diff-line.is-addition {
-  border-left-color: rgb(22 163 74);
-  color: rgb(3 105 67);
-  background: rgb(34 197 94 / 0.14);
+  border-left-color: var(--success);
+  color: var(--success-foreground);
+  background: var(--success-surface);
 }
 
-.dark .activity-tool-edit-diff .activity-tool-diff-line.is-removal {
-  color: rgb(252 165 165);
-}
-
-.dark .activity-tool-edit-diff .activity-tool-diff-line.is-addition {
-  color: rgb(110 231 183);
-}
 
 
 @media (prefers-reduced-motion: reduce) { .activity-tool-row.is-running > .activity-tool-summary :is(.activity-tool-icon,.activity-tool-state,.activity-tool-identity), .activity-tool-input-caret { animation: none; } }

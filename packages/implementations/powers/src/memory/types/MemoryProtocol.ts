@@ -104,6 +104,8 @@ export interface MemoryReadResult {
 export interface MemoryListInput extends MemoryFilter {
   /** 宿主权限。 */
   access: MemoryKnowledgeAccess;
+  /** 完整过滤集合按所选 ISO 时间倒序、同时间按 memory_id 升序后分页；省略时使用 updated_at。 */
+  sort?: "updated_at" | "created_at";
   /** 最大返回条数。 */
   limit?: number;
   /** 分页偏移。 */

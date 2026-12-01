@@ -145,19 +145,19 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
     <>
       <div className="absolute inset-x-2 top-2 z-40 flex flex-wrap items-start justify-between gap-2">
         <div
-          className="border-2 border-border/70 bg-[rgba(255,252,247,0.92)] px-3 py-2 shadow-[0_3px_0_rgba(17,17,19,0.12)]"
+          className="border-2 border-border-subtle bg-[rgba(255,252,247,0.92)] px-3 py-2 shadow-[0_3px_0_rgba(17,17,19,0.12)]"
           style={{ clipPath: PIXEL_PANEL_CLIP }}
         >
-          <div className="text-[10px] uppercase tracking-[0.2em] text-foreground/42">
+          <div className="text-[10px] uppercase tracking-[0.2em] text-subtle-foreground">
             {props.stageLevel === "clusters" ? "world map" : `${props.activeZone.title} room`}
           </div>
           <div className="mt-1 text-lg font-semibold leading-none tracking-[-0.06em] text-foreground">
             Workboard Game World
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] uppercase tracking-[0.16em] text-foreground/42">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] uppercase tracking-[0.16em] text-subtle-foreground">
             {worldLine.map((item, index) => (
               <React.Fragment key={item}>
-                {index > 0 ? <span className="text-foreground/20">/</span> : null}
+                {index > 0 ? <span className="text-subtle-foreground">/</span> : null}
                 <span>{item}</span>
               </React.Fragment>
             ))}
@@ -169,7 +169,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
             <button
               type="button"
               onClick={props.onBackToAtlas}
-              className="border-2 border-border/70 bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
+              className="border-2 border-border-subtle bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
               style={{ clipPath: PIXEL_PANEL_CLIP }}
             >
               world
@@ -179,7 +179,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
           <button
             type="button"
             onClick={props.onToggleFlowMode}
-            className="border-2 border-border/70 bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
+            className="border-2 border-border-subtle bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
             style={{ clipPath: PIXEL_PANEL_CLIP }}
             aria-pressed={props.flowMode === "turbo"}
           >
@@ -189,7 +189,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
           <button
             type="button"
             onClick={() => props.onRefresh?.()}
-            className="inline-flex items-center gap-1.5 border-2 border-border/70 bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105 disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 border-2 border-border-subtle bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105 disabled:opacity-45"
             style={{ clipPath: PIXEL_PANEL_CLIP }}
             disabled={!props.onRefresh}
           >
@@ -200,7 +200,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
           <button
             type="button"
             onClick={props.onToggleFullscreen}
-            className="inline-flex items-center gap-1.5 border-2 border-border/70 bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
+            className="inline-flex items-center gap-1.5 border-2 border-border-subtle bg-[rgba(255,252,247,0.9)] px-2 py-1 text-[11px] uppercase tracking-[0.14em] shadow-[0_2px_0_rgba(17,17,19,0.12)] transition-[filter] hover:brightness-105"
             style={{ clipPath: PIXEL_PANEL_CLIP }}
             aria-pressed={props.isFullscreen}
           >
@@ -212,7 +212,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
 
       <div className="absolute inset-x-2 bottom-2 z-40 flex justify-center">
         <div
-          className="flex max-w-full gap-1 overflow-x-auto border-2 border-border/70 bg-[rgba(255,252,247,0.9)] px-2 py-1.5 shadow-[0_3px_0_rgba(17,17,19,0.12)]"
+          className="flex max-w-full gap-1 overflow-x-auto border-2 border-border-subtle bg-[rgba(255,252,247,0.9)] px-2 py-1.5 shadow-[0_3px_0_rgba(17,17,19,0.12)]"
           style={{ clipPath: PIXEL_PANEL_CLIP }}
           aria-label="Workboard zone portals"
         >
@@ -227,7 +227,7 @@ function WorkboardGameHud(props: DowncityWorkboardGameHudProps) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute bottom-[4.7rem] left-2 z-40 hidden border-2 border-border/60 bg-[rgba(255,252,247,0.82)] px-2 py-1 text-[9px] uppercase tracking-[0.13em] text-foreground/44 shadow-[0_2px_0_rgba(17,17,19,0.1)] md:block" style={{ clipPath: PIXEL_PANEL_CLIP }}>
+      <div className="pointer-events-none absolute bottom-[4.7rem] left-2 z-40 hidden border-2 border-border-subtle bg-[rgba(255,252,247,0.82)] px-2 py-1 text-[9px] uppercase tracking-[0.13em] text-subtle-foreground shadow-[0_2px_0_rgba(17,17,19,0.1)] md:block" style={{ clipPath: PIXEL_PANEL_CLIP }}>
         left/right switch zone / enter open / esc world
       </div>
     </>
@@ -244,7 +244,7 @@ function WorkboardZonePortalButton(props: {
       type="button"
       onClick={() => props.onSelect?.(props.zone.id)}
       className={cn(
-        "group inline-flex min-w-24 items-center gap-2 border border-border/50 px-2 py-1 text-left transition-[filter,transform] duration-200 hover:-translate-y-0.5 hover:brightness-105 focus:outline-none focus-visible:-translate-y-0.5",
+        "group inline-flex min-w-24 items-center gap-2 border border-border-subtle px-2 py-1 text-left transition-[filter,transform] duration-200 hover:-translate-y-0.5 hover:brightness-105 focus:outline-none focus-visible:-translate-y-0.5",
         props.current ? "bg-foreground text-background" : "bg-[rgba(255,252,247,0.76)] text-foreground",
       )}
       style={{ clipPath: PIXEL_PANEL_CLIP }}
@@ -253,7 +253,7 @@ function WorkboardZonePortalButton(props: {
       <span
         className={cn(
           "grid size-5 place-items-center border text-[10px] font-semibold leading-none",
-          props.current ? "border-background/70" : "border-foreground/35",
+          props.current ? "border-border-subtle" : "border-border-subtle",
         )}
         aria-hidden="true"
       >
@@ -263,7 +263,7 @@ function WorkboardZonePortalButton(props: {
         <span className="block truncate text-[10px] font-semibold uppercase tracking-[0.13em]">
           {props.zone.badge}
         </span>
-        <span className={cn("block truncate text-[9px]", props.current ? "text-background/70" : "text-foreground/46")}>
+        <span className={cn("block truncate text-[9px]", props.current ? "text-inverse-muted-foreground" : "text-subtle-foreground")}>
           portal
         </span>
       </span>
@@ -285,10 +285,10 @@ function WorkboardWorldPortalOverlay(props: {
       <div className="absolute inset-y-0 left-0 w-1/2 origin-left bg-[rgba(17,17,19,0.82)] workboard-portal-left" />
       <div className="absolute inset-y-0 right-0 w-1/2 origin-right bg-[rgba(17,17,19,0.82)] workboard-portal-right" />
       <div
-        className="relative z-10 border-2 border-background/80 bg-[rgba(17,17,19,0.88)] px-4 py-3 text-center text-background shadow-[0_4px_0_rgba(17,17,19,0.2)] workboard-portal-label"
+        className="relative z-10 border-2 border-border-subtle bg-[rgba(17,17,19,0.88)] px-4 py-3 text-center text-background shadow-[0_4px_0_rgba(17,17,19,0.2)] workboard-portal-label"
         style={{ clipPath: PIXEL_PANEL_CLIP }}
       >
-        <div className="text-[10px] uppercase tracking-[0.22em] text-background/58">
+        <div className="text-[10px] uppercase tracking-[0.22em] text-inverse-muted-foreground">
           {props.portal.mode === "enter" ? "enter room" : "return atlas"}
         </div>
         <div className="mt-1 text-base font-semibold tracking-[-0.05em]">{props.portal.label}</div>
@@ -572,7 +572,7 @@ export function Workboard(props: DowncityWorkboardProps) {
     return (
       <div
         className={cn(
-          "grid min-h-72 place-items-center border-2 border-dashed border-border/70 bg-[linear-gradient(145deg,rgba(247,244,236,0.84),rgba(255,255,255,0.95))] text-sm text-muted-foreground",
+          "grid min-h-72 place-items-center border-2 border-dashed border-border-subtle bg-[linear-gradient(145deg,rgba(247,244,236,0.84),rgba(255,255,255,0.95))] text-sm text-muted-foreground",
           className,
         )}
         style={{ clipPath: PIXEL_PANEL_CLIP }}
@@ -590,10 +590,10 @@ export function Workboard(props: DowncityWorkboardProps) {
         tabIndex={0}
         onKeyDown={handleWorldKeyDown}
         className={cn(
-          "relative overflow-hidden bg-[linear-gradient(145deg,rgba(236,232,218,0.96),rgba(255,252,247,0.98)_42%,rgba(217,231,224,0.76))] outline-none focus-visible:ring-2 focus-visible:ring-foreground/30",
+          "relative overflow-hidden bg-[linear-gradient(145deg,rgba(236,232,218,0.96),rgba(255,252,247,0.98)_42%,rgba(217,231,224,0.76))] outline-none focus-visible:ring-2 focus-visible:ring-ring-focus",
           isFullscreen
             ? "h-[100dvh] rounded-none"
-            : "border-2 border-border/70 p-2 shadow-[0_8px_0_rgba(17,17,19,0.12)]",
+            : "border-2 border-border-subtle p-2 shadow-[0_8px_0_rgba(17,17,19,0.12)]",
         )}
         style={isFullscreen ? undefined : { clipPath: PIXEL_PANEL_CLIP }}
       >
@@ -625,7 +625,7 @@ export function Workboard(props: DowncityWorkboardProps) {
             "z-20 grid w-full place-items-center",
             isFullscreen
               ? "absolute inset-0 overflow-hidden"
-              : "relative overflow-auto border-2 border-border/70 bg-[linear-gradient(145deg,rgba(251,250,247,0.96),rgba(245,248,245,0.88))]",
+              : "relative overflow-auto border-2 border-border-subtle bg-[linear-gradient(145deg,rgba(251,250,247,0.96),rgba(245,248,245,0.88))]",
           )}
           style={isFullscreen ? undefined : { minHeight: 720, clipPath: PIXEL_PANEL_CLIP }}
         >

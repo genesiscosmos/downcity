@@ -1,9 +1,9 @@
-/** 多主体提及保留稳定 Agent ID；节点增删只改变收件集合，不改变草稿身份。 */
+/** 正文提及保留稳定 Agent ID；只描述需求中的主体，不参与负责人选择或 Session 路由。 */
 import type { JSONContent } from "@tiptap/core";
-import { DraftAgentRecipient } from "./draftAgentRecipient";
+import { AgentMentionNode } from "./AgentMentionNode";
 
 /** 复用现有头像、胶囊和移除交互；不从外部 HTML 接受路由身份。 */
-export const AgentMention = DraftAgentRecipient.extend({ name: "agentMention" });
+export const AgentMention = AgentMentionNode;
 
 /** 只从真实结构化节点读取并去重；字面量 @名称没有收件语义。 */
 export function read_agent_mention_ids(document: JSONContent): string[] {

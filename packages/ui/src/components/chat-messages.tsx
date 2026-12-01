@@ -41,7 +41,7 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
   };
   const identity_avatar = avatar ?? (agent.avatar_url ? <img src={agent.avatar_url} alt="" className={cn(layout.agent_identity_avatar_class_name, "rounded-full object-cover")} /> : <span aria-hidden className={cn(layout.agent_identity_avatar_class_name, "inline-flex items-center justify-center rounded-full bg-surface-emphasis text-xs")}>{name.slice(0, 1)}</span>);
   const identity = <span className={layout.agent_identity_name_class_name}>{name}</span>;
-  const identity_button_class_name = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring/30 max-w-full transition-opacity hover:opacity-75";
+  const identity_button_class_name = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring-focus max-w-full transition-opacity hover:opacity-75";
   const avatar_column = compact ? null : <div className={layout.agent_message_avatar_column_class_name}>
     {show_identity ? identity_action ? <button type="button" onClick={identity_action} title={identity_title} aria-label={identity_label ?? identity_title ?? name} className={identity_button_class_name}>{identity_avatar}</button> : identity_avatar : null}
   </div>;

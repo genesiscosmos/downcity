@@ -19,9 +19,9 @@ summary.activity-header { cursor: pointer; user-select: none; }
   min-height: 0;
   max-height: min(24rem, 60dvh);
   overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--border) 28%, transparent);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-chip);
-  background: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+  background: var(--surface-subtle);
 }
 
 /* 字体、行高与颜色复用 downcity-writing-text；字号和 Markdown 使用相同受控档位。 */

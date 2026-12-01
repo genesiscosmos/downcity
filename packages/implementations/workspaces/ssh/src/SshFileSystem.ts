@@ -62,6 +62,11 @@ export class SshFileSystem implements FileSystem {
         }
     }
     async read_file(file_path: string): Promise<Buffer> { return Buffer.from(await this.rpc<string>("read", { path: this.resolve_path(file_path) }), "base64"); }
+    /** 远端根约束、有界普通文件读取；取消传播到实际 SSH 请求，不回退宿主文件。 */
+    async read_file_bounded(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Buffer> {
+        if (!Number.isSafeInteger(max_bytes) || max_bytes < 1 || max_bytes > 8 * 1024 * 1024) throw new Error("Invalid resource byte budget");
+        return Buffer.from(await this.rpc<string>("read_bounded", { path: this.resolve_path(file_path), max_bytes }, { signal: abort_signal }), "base64");
+    }
     async file_size(file_path: string): Promise<number> { return (await this.stat(file_path)).size; }
     async ensure_directory(directory_path: string): Promise<void> { await this.rpc("mkdir", { path: this.resolve_path(directory_path) }, { mutation: true }); }
     async remove_path(target_path: string): Promise<void> { await this.rpc("remove", { path: this.resolve_path(target_path) }, { mutation: true }); }

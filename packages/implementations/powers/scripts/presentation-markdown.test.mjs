@@ -81,5 +81,5 @@ test("目录仍注册 Steps 与 StepsItem 配套组件，且 Markdown 相关组�
   for (const name of ["MarkDownRenderer", "TextContent", "Callout", "Steps", "StepsItem", "CodeBlock"]) {
     assert.ok(PRESENTATION_LIBRARY.components[name], `目录缺少 ${name}`);
   }
-  assert.equal(Object.keys(PRESENTATION_LIBRARY.components).length, 74);
+  assert.equal(Object.keys(PRESENTATION_LIBRARY.components).length, 84);
 });

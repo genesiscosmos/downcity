@@ -21,8 +21,8 @@ for (const [name, content] of Object.entries(examples)) {
   });
 }
 
-test("74 个注册组件包含配套 Item，不意外开放编辑表格或 Modal", () => {
-  assert.equal(Object.keys(PRESENTATION_LIBRARY.components).length, 74);
+test("84 个注册组件包含配套 Item 与 SVG，不意外开放编辑表格或 Modal", () => {
+  assert.equal(Object.keys(PRESENTATION_LIBRARY.components).length, 84);
   for (const name of ["SwitchGroup", "SwitchItem", "ImageGallery", "ImageText", "VisualCardBlock", "Carousel", "IconButton", "StepsItem"]) assert.ok(PRESENTATION_LIBRARY.components[name]);
   assert.equal(PRESENTATION_LIBRARY.components.EditableTable, undefined);
   assert.equal(PRESENTATION_LIBRARY.components.Modal, undefined);

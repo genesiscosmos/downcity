@@ -15,12 +15,6 @@ export const action_sentences: Readonly<Record<string, Record<PowerActivityDescr
     failed: ["未能创建 Agent", "Could not create agent"],
     waiting: ["等待你允许创建 Agent", "Waiting for permission to create the agent"],
   },
-  "agent.delegate": {
-    running: ["正在创建工作会话", "Creating work session"],
-    complete: ["已创建工作会话", "Created work session"],
-    failed: ["未能创建工作会话", "Could not create work session"],
-    waiting: ["等待你允许创建工作会话", "Waiting for permission to create the work session"],
-  },
   "": {
     running: ["正在查看可用功能", "Checking available actions"],
     complete: ["已查看可用功能", "Checked available actions"],

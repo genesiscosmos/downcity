@@ -1,4 +1,4 @@
-/** 工具活动的领域组合：将摘要投影组合为 ActivityItem + Header，不再持有独立折叠或详情结构。 */
+/** 工具活动组合为 ActivityItem + Header；差异计数消费主题 diff-* 前景，与完整差异视图共用语义。 */
 import { useId } from "react";
 import { ActivityItem } from "./activity-item";
 import { ActivityHeader } from "./activity-header";
@@ -21,8 +21,8 @@ export function ActivityRow({ item_id, open, on_open_change, icon, tone, diff_st
     {state ? <span className="activity-tool-state">{state}</span> : null}
     {identity ? <span className="activity-tool-identity">{identity}</span> : null}
     {diff_stat ? <span className="activity-tool-pill activity-tool-diff-stat">
-      {diff_stat.additions > 0 ? <span className="text-emerald-600 dark:text-emerald-400">+{diff_stat.additions}</span> : null}
-      {diff_stat.deletions > 0 ? <span className="ml-1 text-red-500 dark:text-red-400">-{diff_stat.deletions}</span> : null}
+      {diff_stat.additions > 0 ? <span className="text-diff-added-foreground">+{diff_stat.additions}</span> : null}
+      {diff_stat.deletions > 0 ? <span className="ml-1 text-diff-removed-foreground">-{diff_stat.deletions}</span> : null}
     </span> : null}
     {summary ? <span className="activity-tool-target" title={summary_text ?? (typeof summary === "string" ? summary : undefined)}>{summary}</span> : null}
     {badge ? <span className="activity-tool-pill activity-tool-count">{badge}</span> : null}

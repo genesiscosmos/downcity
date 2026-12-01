@@ -5,6 +5,9 @@ import { normalize_markdown_text_size, type MarkdownViewTextSize } from "./markd
 
 /** 默认辅助文案；宿主只替换文本，不改变图表行为和样式。 */
 const default_labels: Readonly<Record<string, string>> = {
+  "code.copy": "Copy code",
+  "code.copied": "Copied",
+  "code.copy_failed": "Unable to copy code",
   "mermaid.diagram": "Mermaid diagram",
   "mermaid.rendering": "Rendering diagram…",
   "mermaid.render_failed": "Unable to render this diagram",

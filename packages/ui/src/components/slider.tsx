@@ -35,8 +35,8 @@ function Slider({
       {...props}
     >
       <SliderPrimitive.Control className="flex h-5 w-full items-center">
-        <SliderPrimitive.Track className="relative h-2.5 w-full overflow-hidden rounded-full bg-muted-foreground/15">
-          <SliderPrimitive.Indicator className="rounded-full bg-foreground/85" />
+        <SliderPrimitive.Track className="relative h-2.5 w-full overflow-hidden rounded-full bg-control-track">
+          <SliderPrimitive.Indicator className="rounded-full bg-control-primary" />
         </SliderPrimitive.Track>
         {values.map((_, index) => (
           <SliderPrimitive.Thumb

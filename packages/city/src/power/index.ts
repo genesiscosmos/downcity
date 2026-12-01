@@ -117,6 +117,7 @@ export type {
   PowerHostSessionMessagePage,
 } from "./types/PowerExecutionProfile.js";
 export type { PowerTown } from "./types/PowerTown.js";
+export type { PowerInteractionActor, PowerInteractionIdentity, PowerInteractionRecipient, PowerInteractionManagementGrant, PowerInteractionManagementSnapshot, PowerInteractionPresentation, PowerInteractionManagementHost } from "./types/PowerInteractionManagement.js";
 
 
 export type {

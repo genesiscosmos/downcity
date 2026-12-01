@@ -1,0 +1,7 @@
+/**
+ * SDK 与 Desktop 共用的 CSS 层顺序。
+ * 每个声明层内规则的独立样式入口先导入本文件，避免组件依赖先于宿主入口加载时，
+ * 浏览器将 components 注册到 base 前面，令基础透明背景覆盖组件表面。
+ * openui 沿用 Desktop 现有层位置，utilities 始终保留最终的显式覆盖能力。
+ */
+@layer theme, base, openui, components, utilities;

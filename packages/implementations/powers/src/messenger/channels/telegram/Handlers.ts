@@ -25,6 +25,8 @@ export type TelegramHandlerContext = {
     opts?: { messageThreadId?: number },
   ) => Promise<void>;
   clearChat: (chatId: string, messageThreadId?: number) => Promise<void>;
+  /** Connector 验证事件后直接交给 Runtime 的待处理入口。 */
+  interaction_inbox: MessengerConnectorContext["interaction_inbox"];
 };
 
 /**
@@ -38,6 +40,8 @@ export async function handleTelegramCommand(
   params: {
     chatId: string;
     command: string;
+    /** 认证事件的原聊天类型。 */
+    chat_type?: string;
     from?: TelegramUser;
     messageThreadId?: number;
   },
@@ -56,11 +60,25 @@ export async function handleTelegramCommand(
         `🤖 Downcity Bot
 
 Available commands:
+- /inbox - View pending interactions in an authorized private chat
 - /status - View agent status
 - /clear - Delete conversation completely
 - <any message> - Execute instruction`,
       );
       break;
+
+    case "/inbox": {
+      const page_text = params.command.trim().split(/\s+/)[1] ?? "1";
+      const page = Number(page_text);
+      if (!/^\d+$/.test(page_text) || !Number.isSafeInteger(page) || page < 1) {
+        await ctx.sendMessage(params.chatId, "用法：/inbox 或 /inbox 2");
+        break;
+      }
+      const result = await ctx.interaction_inbox({ chat_id: params.chatId, message_id: "", user_id: String(params.from?.id ?? ""),
+        chat_type: params.chat_type, thread_id: params.messageThreadId ? String(params.messageThreadId) : undefined }, page);
+      if (result.text) await ctx.sendMessage(params.chatId, result.text, { messageThreadId: params.messageThreadId });
+      break;
+    }
 
     case "/status":
       await ctx.sendMessage(params.chatId, "📊 Agent status: Running");
@@ -97,6 +115,7 @@ export async function handleTelegramCallbackQuery(
         message_id: String(message.message_id),
         user_id: String(callback_query.from.id),
         chat_type: message.chat.type,
+        thread_id: message.message_thread_id ? String(message.message_thread_id) : undefined,
         value: callback_query.data,
         event_id: `callback:${callback_query.id}`,
       }).catch((error) => {

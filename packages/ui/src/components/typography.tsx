@@ -51,7 +51,7 @@ const H5 = create_heading("h5", "text-base font-medium leading-snug text-foregro
 const H6 = create_heading("h6", "text-sm font-medium leading-snug text-foreground");
 
 const Paragraph = React.forwardRef<HTMLParagraphElement, DowncityTypographyParagraphProps>(
-  ({ className, ...props }, ref) => <p ref={ref} className={cn("text-sm leading-6 text-foreground/90", className)} {...props} />,
+  ({ className, ...props }, ref) => <p ref={ref} className={cn("text-sm leading-6 text-foreground", className)} {...props} />,
 );
 
 const Lead = React.forwardRef<HTMLParagraphElement, DowncityTypographyParagraphProps>(
@@ -83,11 +83,11 @@ const Blockquote = React.forwardRef<HTMLQuoteElement, DowncityTypographyBlockquo
 );
 
 const UnorderedList = React.forwardRef<HTMLUListElement, DowncityTypographyUnorderedListProps>(
-  ({ className, ...props }, ref) => <ul ref={ref} className={cn("list-disc pl-5 text-sm leading-6 text-foreground/90 marker:text-muted-foreground", className)} {...props} />,
+  ({ className, ...props }, ref) => <ul ref={ref} className={cn("list-disc pl-5 text-sm leading-6 text-foreground marker:text-muted-foreground", className)} {...props} />,
 );
 
 const OrderedList = React.forwardRef<HTMLOListElement, DowncityTypographyOrderedListProps>(
-  ({ className, ...props }, ref) => <ol ref={ref} className={cn("list-decimal pl-5 text-sm leading-6 text-foreground/90 marker:text-muted-foreground", className)} {...props} />,
+  ({ className, ...props }, ref) => <ol ref={ref} className={cn("list-decimal pl-5 text-sm leading-6 text-foreground marker:text-muted-foreground", className)} {...props} />,
 );
 
 const ListItem = React.forwardRef<HTMLLIElement, DowncityTypographyListItemProps>(
@@ -117,9 +117,9 @@ function Annotation({
       className={cn(
         "rounded-xl border px-4 py-3 text-sm leading-6",
         tone === "note" && "border-divider bg-surface-subtle text-foreground",
-        tone === "info" && "border-primary/20 bg-primary/5 text-foreground",
-        tone === "warning" && "border-warning/25 bg-warning/5 text-foreground",
-        tone === "danger" && "border-destructive/25 bg-destructive/8 text-foreground",
+        tone === "info" && "border-border-subtle bg-surface-brand text-foreground",
+        tone === "warning" && "border-warning bg-warning-surface text-foreground",
+        tone === "danger" && "border-destructive bg-destructive-surface text-foreground",
         className,
       )}
       {...props}
@@ -147,7 +147,7 @@ function FootnoteItem({ back_href, back_label = "Back to reference", children, c
 
 /** 渲染带只读完成状态的任务列表项。 */
 function TaskListItem({ checked = false, children, className, ...props }: DowncityTaskListItemProps) {
-  return <li data-slot="task-list-item" data-checked={checked ? "true" : "false"} className={cn("flex list-none items-start gap-2 pl-0 text-sm leading-6 text-foreground/90", checked && "text-muted-foreground line-through", className)} {...props}><span aria-hidden="true" className={cn("mt-1.5 flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border border-divider bg-control-surface text-[9px] leading-none", checked && "border-selection-surface bg-selection-surface text-selection-foreground")}>{checked ? "✓" : null}</span><span>{children}</span></li>;
+  return <li data-slot="task-list-item" data-checked={checked ? "true" : "false"} className={cn("flex list-none items-start gap-2 pl-0 text-sm leading-6 text-foreground", checked && "text-muted-foreground line-through", className)} {...props}><span aria-hidden="true" className={cn("mt-1.5 flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border border-divider bg-control-surface text-[9px] leading-none", checked && "border-selection-surface bg-selection-surface text-selection-foreground")}>{checked ? "✓" : null}</span><span>{children}</span></li>;
 }
 
 const DefinitionList = React.forwardRef<HTMLDListElement, DowncityDefinitionListProps>(

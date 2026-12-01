@@ -40,6 +40,9 @@ export interface FileSystem {
   /** 读取 Workspace 内文件的完整字节内容。 */
   read_file(file_path: string): Promise<Buffer>;
 
+  /** 在同一受控文件边界内读取普通文件；超出预算、取消或越界必须拒绝，不返回截断内容。 */
+  read_file_bounded?(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Buffer>;
+
   /** 读取 Workspace 内普通文件的字节大小。 */
   file_size(file_path: string): Promise<number>;
 

@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../../../../private/apps/desktop/src/renderer/*"]
+    }
+  },
+  "include": ["./**/*.ts", "./**/*.tsx"]
+}

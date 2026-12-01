@@ -1,7 +1,7 @@
 /**
  * Skill Power 资源浏览界面。
  * 完整资源列表按 Skills / MCP 分类展示。
- * 独立详情视图展示正文、来源和使用信息。
+ * Mainview 直接展示正文、来源和使用信息；宿主资源视图复用相同内容。
  */
 import { useEffect, useState } from "react";
 import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
@@ -39,7 +39,7 @@ export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewC
     navigate({ ...route, resource_kind: next_kind, resource_id: "", title: "" });
   };
   return <Sidebar
-    filters={<Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />}
+    actions={<Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />}
   >
     <ListSection spacing="comfortable">
       {resource_kind === "skill" ? <>
@@ -57,14 +57,13 @@ export function skill_resource_sidebar({ power, navigation, ui }: PowerMainviewC
   </Sidebar>;
 }
 
-/** 资源正文使用与 BayBar 标签相同的业务组件，路由只保存资源身份。 */
+/** 选中资源直接阅读完整内容，路由只保存资源身份。 */
 export function skill_resource_mainview({ power, navigation, ui }: PowerMainviewComponentProps) {
-  const { Page, EmptyState, Button } = ui.components;
+  const { Page, EmptyState } = ui.components;
   const resource_id = typeof navigation.route.resource_id === "string" ? navigation.route.resource_id : "";
   const resource_kind = navigation.route.resource_kind === "mcp" ? "mcp" : "skill";
-  const title = typeof navigation.route.title === "string" ? navigation.route.title : resource_id;
   if (!resource_id) return <Page><EmptyState title="选择一个资源" /></Page>;
-  return <><Button on_click={() => ui.open_view({ view_id: "skill_resource", resource_key: `${resource_kind}:${resource_id}`, title, input: { resource_kind, resource_id } })}>在详情栏打开</Button><SkillResourceContent power={power} ui={ui} input={{ resource_kind, resource_id }} /></>;
+  return <SkillResourceContent power={power} ui={ui} input={{ resource_kind, resource_id }} />;
 }
 
 /** 用稳定组件身份复用业务详情。 */
@@ -73,8 +72,8 @@ const SkillResourceContent = skill_resource_view;
 /** Dispatch detail rendering by resource kind; each detail owns its own asynchronous reads. */
 export function skill_resource_view(props: PowerViewComponentProps) {
   const resource_id = typeof props.input.resource_id === "string" ? props.input.resource_id : "";
-  if (props.input.resource_kind === "mcp") return <Mcp_resource_detail {...props} server_id={resource_id} />;
-  return <Skill_resource_detail {...props} route_id={resource_id} />;
+  if (props.input.resource_kind === "mcp") return <Mcp_resource_detail key={resource_id} {...props} server_id={resource_id} />;
+  return <Skill_resource_detail key={resource_id} {...props} route_id={resource_id} />;
 }
 
 /** Individual Skill detail inputs. */
@@ -85,7 +84,7 @@ interface SkillResourceDetailProps extends Pick<PowerViewComponentProps, "power"
 
 /** Show installed Skill content together with its source and current Agent usage. */
 function Skill_resource_detail({ power, ui, route_id }: SkillResourceDetailProps) {
-  const { Page, Toolbar, Group, Row, LoadingState, Callout, EmptyState } = ui.components;
+  const { Page, Toolbar, LoadingState, Callout, EmptyState } = ui.components;
   const [snapshot, set_snapshot] = useState<SkillPageSnapshot>();
   const [content, set_content] = useState("");
   const [error, set_error] = useState("");
@@ -114,11 +113,12 @@ function Skill_resource_detail({ power, ui, route_id }: SkillResourceDetailProps
   return <Page>
     {loading || !item || error ? <Toolbar title={item?.name ?? "Skill"} /> : null}
     {error ? <Callout tone="danger">{error}</Callout> : null}
-    {loading ? <LoadingState label="正在读取 Skill…" /> : !item ? <EmptyState title="Skill 已不存在" /> : !error ? <Skill_document ui={ui} content={content} fallback_name={item.name} fallback_description={item.description} /> : null}
-    {item ? <Group label="详细信息" collapsible default_expanded={false}>
-      <Row label="来源" description={`${item.source_label} · ${item.source_path}`} />
-      <Row label="使用此 Skill 的 Agent" description={users.map((agent) => agent.name).join("、") || "尚未分配"} />
-    </Group> : null}
+    {loading ? <LoadingState label="正在读取 Skill…" /> : !item ? <EmptyState title="Skill 已不存在" /> : !error ? <Skill_document ui={ui} content={content} fallback_name={item.name} fallback_description={item.description}
+      details={[
+        { label: "来源", value: item.source_label },
+        { label: "路径", value: item.source_path },
+        { label: "使用此 Skill 的 Agent", value: users.map((agent) => agent.name).join("、") || "尚未分配" },
+      ]} /> : null}
   </Page>;
 }
 

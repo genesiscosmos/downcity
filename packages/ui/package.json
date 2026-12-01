@@ -18,6 +18,8 @@
   },
   "sideEffects": [
     "./src/styles.css",
+    "./src/layers.css",
+    "./src/themes/*.css",
     "./src/markdown.css",
     "./src/components/markdown/**/*.css",
     "./src/chat.css",
@@ -37,6 +39,7 @@
     },
     "./source.css": "./src/source.css",
     "./styles.css": "./src/styles.css",
+    "./layers.css": "./src/layers.css",
     "./markdown.css": "./src/markdown.css",
     "./activity-detail-panel.css": "./src/activity-detail-panel.css",
     "./composer": {
@@ -53,6 +56,8 @@
     "dist",
     "src/source.css",
     "src/styles.css",
+    "src/layers.css",
+    "src/themes/*.css",
     "src/markdown.css",
     "src/components/markdown/**/*.css",
     "src/chat.css",
@@ -100,6 +105,7 @@
     "react-zoom-pan-pinch": "^4.2.0",
     "rehype-sanitize": "^6.0.0",
     "streamdown": "^1.6.11",
+    "shiki": "^3.23.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

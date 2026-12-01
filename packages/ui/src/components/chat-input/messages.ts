@@ -13,7 +13,7 @@ export const input_messages: Record<string, string> = {
   "composer.no_mention_match": "No matching Agents or files",
   "composer.queue_message": "Add to queue",
   "composer.queue_message_hint": "Add to queue; Option/Alt + Command/Ctrl + Enter adds to the queue and pauses the entire queue, Command/Ctrl + Shift + Enter steers immediately",
-  "composer.remove_agent_recipient": "Remove Agent and choose again",
+  "composer.remove_agent_mention": "Remove Agent mention",
   "composer.remove_attachment": "Remove attachment",
   "composer.remove_reference": "Remove reference",
   "composer.send_message": "Send message",

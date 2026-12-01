@@ -1,6 +1,6 @@
 /** Messenger Power Desktop 资源页面与详情 使用的序列化 View 类型。 */
 
-import type { PowerHostAgent } from "@downcity/city/power";
+import type { PowerHostAgent, PowerInteractionManagementSnapshot } from "@downcity/city/power";
 import type { MessengerAccountView } from "./MessengerAccount.js";
 import type { MessengerActivityRecord, MessengerConversationRecord } from "./MessengerReliability.js";
 import type { MessengerAccessSnapshot } from "./MessengerAccess.js";
@@ -23,6 +23,8 @@ export interface MessengerAccountDetailSnapshot {
   activity: MessengerActivityRecord[];
   /** 当前 Account 边界内的准入主体与申请。 */
   access: MessengerAccessSnapshot;
+  /** City 持有的当前 Account 管理授权与认证私聊候选位置。 */
+  interaction_management: PowerInteractionManagementSnapshot;
   /** 当前需要人工重试的可靠消息失败项，不包含消息正文。 */
   reliability_failures: MessengerReliabilityFailure[];
 }

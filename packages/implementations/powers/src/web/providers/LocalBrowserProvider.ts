@@ -75,9 +75,11 @@ export class LocalBrowserProvider implements BrowserProvider {
     await this.run_operation(signal, (delegate, operation_signal) => delegate.close_session(input, operation_signal));
   }
 
-  /** 委托 CDP Provider 列出 session，不复制 session 状态。 */
+  /** 只读取已经持有的会话；状态页和会话列表不得通过初始化启动 Chrome。 */
   async list_sessions(signal?: AbortSignal): Promise<BrowserListSessionsResult> {
-    return await this.run_operation(signal, (delegate, operation_signal) => delegate.list_sessions(operation_signal));
+    signal?.throwIfAborted();
+    if (this.disposed) throw new Error("LocalBrowserProvider is disposed");
+    return this.delegate ? await this.delegate.list_sessions(signal) : { provider: this.name, sessions: [] };
   }
 
   /** 初始化可以被多个调用共享；单个调用取消后不得继续创建页面或操作页面。 */

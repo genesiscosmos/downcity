@@ -74,19 +74,19 @@ export function WorkboardGameAtlas(props: DowncityWorkboardGameAtlasProps) {
 
   return (
     <div
-      className="relative overflow-hidden border-2 border-border/70 bg-[linear-gradient(145deg,rgba(251,250,247,0.96),rgba(245,248,245,0.88))]"
+      className="relative overflow-hidden border-2 border-border-subtle bg-[linear-gradient(145deg,rgba(251,250,247,0.96),rgba(245,248,245,0.88))]"
       style={{ width: WORKBOARD_STAGE_WIDTH, height: WORKBOARD_STAGE_HEIGHT, clipPath: PIXEL_PANEL_CLIP, imageRendering: "pixelated" }}
     >
       <div className="absolute left-3 top-3 z-20 px-1">
-        <div className="text-[10px] uppercase tracking-[0.2em] text-foreground/42">world atlas</div>
-        <div className="mt-1 text-[11px] text-foreground/66">enter a zone</div>
+        <div className="text-[10px] uppercase tracking-[0.2em] text-subtle-foreground">world atlas</div>
+        <div className="mt-1 text-[11px] text-muted-foreground">enter a zone</div>
       </div>
 
       <div
-        className="absolute right-3 top-3 z-20 border border-border/50 bg-background/72 px-2 py-1 text-right"
+        className="absolute right-3 top-3 z-20 border border-border-subtle bg-background px-2 py-1 text-right"
         style={{ clipPath: PIXEL_PANEL_CLIP }}
       >
-        <div className="text-[10px] uppercase tracking-[0.16em] text-foreground/42">{props.flowMode}</div>
+        <div className="text-[10px] uppercase tracking-[0.16em] text-subtle-foreground">{props.flowMode}</div>
       </div>
 
       <PixelAtlasMap zones={zones} stageWidth={WORKBOARD_STAGE_WIDTH} stageHeight={WORKBOARD_STAGE_HEIGHT} />
@@ -117,7 +117,7 @@ export function WorkboardGameAtlas(props: DowncityWorkboardGameAtlasProps) {
           <PixelRoute
             key={route.id}
             points={route.points}
-            className={cn("stroke-foreground/8", route.active ? "opacity-100" : "opacity-60")}
+            className={cn("stroke-divider", route.active ? "opacity-100" : "opacity-60")}
             dashed
           />
         ))}

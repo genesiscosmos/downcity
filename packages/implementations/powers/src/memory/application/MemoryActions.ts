@@ -51,7 +51,7 @@ export function create_memory_actions(get_provider: () => MemoryProvider, get_se
       new MemoryRecords(get_provider(), get_host()).forget(context, resolve_memory_access(context), memory_forget_schema.parse(raw))),
     read: define(memory_read_schema, "Read an exact active record, version and host-bound sources. Body ranges do not include the separate Knowledge title.", "read", ["memory_id", "from_line", "line_count"], async (context, raw) =>
       get_provider().read({ ...memory_read_schema.parse(raw), access: resolve_memory_access(context) })),
-    list: define(memory_list_schema, "List active authorized records by scope and kind.", "read", ["scope", "kind", "limit", "offset"], async (context, raw) =>
+    list: define(memory_list_schema, "List active authorized records by scope and kind.", "read", ["scope", "kind", "sort", "limit", "offset"], async (context, raw) =>
       get_provider().list({ ...memory_list_schema.parse(raw), access: resolve_memory_access(context) })),
     search: define(memory_search_schema, "Search record title and body within authorized scopes. Citations bind body lines and version.", "read", ["query", "scope", "kind", "max_results", "min_score"], async (context, raw) =>
       get_provider().recall({ ...memory_search_schema.parse(raw), access: resolve_memory_access(context) })),

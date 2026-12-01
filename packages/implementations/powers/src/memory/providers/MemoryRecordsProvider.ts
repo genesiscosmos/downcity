@@ -106,8 +106,9 @@ export class BuiltinMemoryProvider implements MemoryProvider, MemoryCommitProvid
     const records = (await Promise.all(addresses.map(async (address) => await active_memory_records(this.active_storage, await this.prepare_scope(address))))).flat();
     const scope_counts = { user: 0, agent: 0, workspace: 0 };
     for (const record of records) scope_counts[record.scope.type]++;
+    const sort = input.sort ?? "updated_at";
     const filtered = records.filter((record) => !input.kind || record.kind === input.kind)
-      .sort((left, right) => right.updated_at.localeCompare(left.updated_at) || left.memory_id.localeCompare(right.memory_id));
+      .sort((left, right) => right[sort].localeCompare(left[sort]) || left.memory_id.localeCompare(right.memory_id));
     const offset = input.offset ?? 0;
     return { provider: this.name, items: filtered.slice(offset, offset + (input.limit ?? 100)).map((record) => ({ ...record, label: memory_display_label(record) })), total: filtered.length, scope_counts };
   }

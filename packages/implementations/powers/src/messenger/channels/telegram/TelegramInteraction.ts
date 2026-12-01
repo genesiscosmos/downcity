@@ -61,6 +61,7 @@ export function extract_telegram_interaction_reply(
     message_id: String(message.reply_to_message.message_id),
     user_id: String(message.from.id),
     chat_type: message.chat.type,
+    thread_id: message.message_thread_id ? String(message.message_thread_id) : undefined,
     text: message.text,
     event_id: `message:${message.message_id}`,
   };

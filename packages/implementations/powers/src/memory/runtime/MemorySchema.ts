@@ -49,9 +49,10 @@ export const memory_read_schema = z.object({
 }).strict();
 export const memory_list_schema = z.object({
   scope: memory_scope_schema.optional(), kind: memory_kind_schema.optional(),
+  sort: z.enum(["updated_at", "created_at"]).optional().describe("Sort all filtered records by this timestamp descending before pagination; defaults to updated_at. Ties use memory_id ascending."),
   limit: z.number().int().min(1).max(500).optional(), offset: z.number().int().nonnegative().optional(),
 }).strict();
-export const memory_search_schema = memory_list_schema.omit({ limit: true, offset: true }).extend({
+export const memory_search_schema = memory_list_schema.omit({ sort: true, limit: true, offset: true }).extend({
   query: z.string().trim().min(1), max_results: z.number().int().min(1).max(50).optional(),
   min_score: z.number().min(0).max(1).optional(),
 }).strict();

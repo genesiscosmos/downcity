@@ -46,7 +46,7 @@ Task represents a piece of work. Inbox, Todo and Calendar are different entry po
 
 - `run` returns `accepted`, `message` and `executionId` immediately. When accepted, continue the current conversation without polling the run directory or forwarding the result again.
 - Each run stores its input snapshot, output, result, error and execution metadata. Read history through the task API when the user asks.
-- Agent runs use independent Task Sessions. Executor and user_simulator Sessions cannot use Task Power or delegate through session.start or agent.delegate; they complete the current run directly. `review=true` enables simulated multi-round review; it is not human acceptance.
+- Agent runs use independent Task Sessions. Executor and user_simulator Sessions cannot use Task Power or delegate through session.start; they complete the current run directly. `review=true` enables simulated multi-round review; it is not human acceptance.
 - Creating from a Session captures its Agent, Workspace, session ID and origin as a fixed delivery target. Never ask the model or user to supply Session routing fields.
 - Changing execution targets does not move delivery. Without a calling Session, results remain in Task history.
 - The final assistant message is the deliverable body itself, written to `output.md` and optionally appended to the captured Session. Exclude task-management commentary and long logs.

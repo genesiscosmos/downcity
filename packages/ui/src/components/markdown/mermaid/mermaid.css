@@ -10,7 +10,8 @@
   max-width: 100%;
   margin: var(--markdown-block-gap) 0;
   border: 1px solid var(--markdown-mermaid-subtle-border);
-  border-radius: 0.625em;
+  border-radius: 8px;
+  background: var(--markdown-mermaid-background);
   overflow: hidden;
 }
 
@@ -36,11 +37,13 @@
 
 /* 两种根共享映射；每个令牌都有独立回退，嵌入宿主无需提供 desktop globals。 */
 :is(.markdown-view, .markdown-mermaid-overlay) {
-  --markdown-mermaid-background: var(--background, #fff);
-  --markdown-mermaid-foreground: var(--foreground, #171717);
-  --markdown-mermaid-muted: var(--muted-foreground, #737373);
-  --markdown-mermaid-border: var(--border, #e5e5e5);
-  --markdown-mermaid-subtle-border: var(--border-subtle, var(--markdown-mermaid-border));
+  --markdown-mermaid-background: var(--diagram-background, var(--markdown-content-background));
+  --markdown-mermaid-foreground: var(--markdown-content-foreground);
+  --markdown-mermaid-muted: var(--markdown-content-muted);
+  --markdown-mermaid-border: var(--diagram-node-border, var(--markdown-content-border));
+  --markdown-mermaid-subtle-border: var(--diagram-border, var(--markdown-content-border));
+  --markdown-mermaid-node: var(--diagram-node, var(--markdown-content-node));
+  --markdown-mermaid-line: var(--diagram-line, var(--markdown-mermaid-muted));
   --markdown-mermaid-primary: var(--primary, #171717);
   --markdown-mermaid-error: var(--destructive, #dc2626);
   --markdown-mermaid-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
@@ -50,23 +53,23 @@
   --pele-bg: var(--markdown-mermaid-background);
   --pele-fg: var(--markdown-mermaid-foreground);
   --pele-muted: var(--markdown-mermaid-muted);
-  --pele-line: var(--markdown-mermaid-muted);
-  --pele-surface: var(--card, var(--markdown-mermaid-background));
-  --pele-surface-alt: var(--muted, #f5f5f5);
+  --pele-line: var(--markdown-mermaid-line);
+  --pele-surface: var(--markdown-mermaid-node);
+  --pele-surface-alt: var(--surface-brand, var(--markdown-content-node));
   --pele-border: var(--markdown-mermaid-border);
   --pele-accent: var(--markdown-mermaid-primary);
   --pele-error: var(--markdown-mermaid-error);
   --pele-font: var(--markdown-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
   --pele-font-mono: var(--markdown-mermaid-mono);
   --pele-radius: 4px;
-  --pele-series-1: var(--markdown-mermaid-primary);
-  --pele-series-2: color-mix(in srgb, var(--markdown-mermaid-primary) 70%, var(--markdown-mermaid-foreground));
-  --pele-series-3: color-mix(in srgb, var(--markdown-mermaid-primary) 70%, var(--markdown-mermaid-background));
-  --pele-series-4: color-mix(in srgb, var(--markdown-mermaid-primary) 45%, var(--markdown-mermaid-foreground));
-  --pele-series-5: color-mix(in srgb, var(--markdown-mermaid-primary) 45%, var(--markdown-mermaid-background));
-  --pele-series-6: color-mix(in srgb, var(--markdown-mermaid-primary) 85%, var(--markdown-mermaid-foreground));
-  --pele-series-7: color-mix(in srgb, var(--markdown-mermaid-primary) 85%, var(--markdown-mermaid-background));
-  --pele-series-8: color-mix(in srgb, var(--markdown-mermaid-primary) 25%, var(--markdown-mermaid-foreground));
+  --pele-series-1: var(--chart-1);
+  --pele-series-2: var(--chart-2);
+  --pele-series-3: var(--chart-3);
+  --pele-series-4: var(--chart-4);
+  --pele-series-5: var(--chart-5);
+  --pele-series-6: var(--chart-6);
+  --pele-series-7: var(--chart-7);
+  --pele-series-8: var(--chart-8);
   background: var(--markdown-mermaid-background);
   color: var(--markdown-mermaid-foreground);
   font-family: inherit;
@@ -167,7 +170,7 @@
   padding: 0.7em 0.8em;
   border: 1px solid var(--markdown-mermaid-subtle-border);
   border-radius: 0.5em;
-  background: color-mix(in srgb, var(--muted, #f5f5f5) 42%, var(--markdown-mermaid-background));
+  background: var(--markdown-content-background);
   color: var(--markdown-mermaid-foreground);
   font-family: var(--markdown-mermaid-mono);
   font-size: 0.9em;
@@ -212,8 +215,12 @@
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:hover {
-  background: var(--interaction-hover, color-mix(in srgb, var(--markdown-mermaid-foreground) 8%, transparent));
+  background: var(--markdown-content-hover);
   color: var(--markdown-mermaid-foreground);
+}
+
+:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:active {
+  background: var(--markdown-content-active);
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:focus-visible {
@@ -230,7 +237,7 @@
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--markdown-mermaid-border);
-  background: var(--popover, var(--markdown-mermaid-background));
+  background: var(--markdown-content-node);
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
@@ -273,7 +280,7 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: color-mix(in srgb, var(--markdown-mermaid-background) 95%, transparent);
+  background: var(--markdown-mermaid-background);
   color: var(--markdown-mermaid-foreground);
   font-family: var(--markdown-font-family, -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif, "Apple Color Emoji", "Segoe UI Emoji");
   font-size: 0.875rem;

@@ -15,6 +15,14 @@ import { NOTIFICATION_POWER_RENDERER } from "@/notification/renderer/Notificatio
 export { NOTIFICATION_POWER_RENDERER, create_notification_power_renderer } from "@/notification/renderer/NotificationPowerRenderer.js";
 export type { NotificationInteractionItem, NotificationListResult, NotificationRendererOptions } from "@/notification/types/NotificationRenderer.js";
 
+/** Memory 集合与独立详情适配；宿主将输入检查绑定到当前资源 tab。 */
+export { create_memory_power_renderer } from "@/memory/renderer/MemoryPowerRenderer.js";
+export { memory_detail_view, type MemoryDetailViewProps } from "@/memory/renderer/MemoryDetailView.js";
+export { MemoryLeaveGuard } from "@/memory/renderer/MemoryLeaveGuard.js";
+
+/** Web 分类设置由宿主注入导航保护，不将凭据暴露给导航状态。 */
+export { create_web_power_renderer, type WebRendererOptions } from "@/web/renderer/WebPowerRenderer.js";
+
 /** Desktop 注入普通 Chat 导航，邮件外发仍由真实会话完成审批。 */
 export { create_email_power_renderer } from "@/email/renderer/EmailPowerRenderer.js";
 export type { EmailComposeSession, EmailRendererOptions } from "@/email/types/EmailDesktop.js";

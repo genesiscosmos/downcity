@@ -200,3 +200,9 @@ npm run build
   - 是否应该从 `src/index.ts` 导出
   - 是否需要在 `src/types/` 中补类型
   - 是否需要宿主额外引入样式
+
+## ChatInput 的负责人和正文提及
+
+宿主通过 `toolbar` 管理唯一负责人，使用独立状态保存选择。`members` 与 `stable_mentions` 为正文插入带稳定 `agent_id` 的 `agentMention`；`read_agent_mention_ids(document)` 读取这些身份，canonical 投影保留可见名称和 `agent_mention` 身份上下文。提及只表达正文含义，不触发负责人切换或 Session 创建。切换负责人或 Workspace 时，保持 `editor_key` 稳定以保留正文、附件、引用和编辑位置。
+
+首次发送需要选负责人时，使用 `clear_on_submit="success"`，在宿主 `send_message` 回调中等待选择弹窗。确认后继续当前提交；取消或校验失败时 reject，编辑器保留输入和光标。无可用 Agent 时由宿主提供准确空态。

@@ -52,6 +52,12 @@ export function create_power_city_directory(input: {
         id: workspace_id,
         get name() { return require_workspace(workspace_id).name || workspace_id; },
         get path() { return require_workspace(workspace_id).path; },
+        read_file: async (file_path: string, max_bytes: number, abort_signal?: AbortSignal) => {
+          if (input.workspace?.id !== workspace_id) throw new Error("Workspace file access requires the current call binding");
+          const files = require_workspace(workspace_id).files;
+          if (!files.read_file_bounded) throw new Error("Workspace does not support bounded resource reads");
+          return await files.read_file_bounded(file_path, max_bytes, abort_signal);
+        },
         get shell() { return require_workspace(workspace_id).shell; },
         get env() { return require_workspace(workspace_id).get_env(); },
       });

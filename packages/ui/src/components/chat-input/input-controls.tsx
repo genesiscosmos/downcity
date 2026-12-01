@@ -12,9 +12,9 @@ export const input_menu_item_selected_class_name = "bg-interaction-selected text
 /** 输入栏按钮固定为 24px；主操作颜色来自宿主语义令牌，保留原生按钮的焦点与禁用行为。 */
 export const InputButton = forwardRef<HTMLButtonElement, ChatInputButtonProps>(function InputButton({ className, variant = "default", size = "default", type = "button", ...props }, ref) {
   return <button ref={ref} type={type} className={cn(
-    "inline-flex flex-none items-center justify-center whitespace-nowrap rounded-control border-none bg-transparent text-muted-foreground outline-none transition-colors hover:bg-interaction-hover hover:text-foreground data-[popup-open]:bg-interaction-selected data-[popup-open]:text-foreground data-[popup-open]:hover:bg-interaction-active focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+    "inline-flex flex-none items-center justify-center whitespace-nowrap rounded-control border-none bg-transparent text-muted-foreground outline-none transition-colors hover:bg-interaction-hover hover:text-foreground active:bg-interaction-active active:text-foreground data-[popup-open]:bg-interaction-selected data-[popup-open]:text-foreground data-[popup-open]:hover:bg-interaction-selected data-[popup-open]:active:bg-interaction-active focus-visible:ring-2 focus-visible:ring-ring-focus disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
     size === "icon" ? "size-6 shrink-0 p-0 [&_svg]:size-3.5" : "h-6 w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-3.5",
-    variant === "primary" && "bg-primary/90 text-primary-foreground/80 hover:bg-primary hover:text-primary-foreground data-[popup-open]:bg-primary data-[popup-open]:text-primary-foreground [&_svg]:text-primary-foreground",
+    variant === "primary" && "bg-primary text-primary-foreground hover:bg-primary-hover hover:text-primary-hover-foreground active:bg-primary-active active:text-primary-active-foreground data-[popup-open]:bg-primary-active data-[popup-open]:text-primary-active-foreground [&_svg]:text-current",
     className,
   )} {...props} />;
 });

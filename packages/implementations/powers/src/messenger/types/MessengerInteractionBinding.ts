@@ -11,18 +11,32 @@ export interface MessengerInteractionBinding {
   binding_id: string;
   /** 原请求所属 Agent。 */
   agent_id: string;
+  /** 展示入口；未设置的已有来源绑定按 source 处理。 */
+  mode?: "source" | "management";
+  /** 管理接收人的 Access Principal；来源问答不使用。 */
+  principal_id?: string;
+  /** 创建展示时的宿主授权版本，撤权后重新授权不会激活旧按钮。 */
+  grant_id?: string;
+  /** City 生成的完整原请求快照；用于展示与原 Session 提交校验。 */
+  request_snapshot?: string;
+  /** City 确认可完整展示的审批正文或专用入口提示。 */
+  approval_text?: string;
+  /** 仅在宿主核验完整操作并授予管理范围时可用。 */
+  can_approve?: boolean;
+  /** 提交不确定窗口；崩溃后不重新提交批准或答案。 */
+  submission_state?: "submitting" | "unconfirmed";
   /** 原 Session、Turn 与 Interaction 的完整引用。 */
   reference: PowerInteractionReference;
   /** 产生外部请求的原始 Agent。 */
-  source_agent_id: string;
+  source_agent_id?: string;
   /** 原始外部请求的 Session，不随子会话或 Conversation reset 漂移。 */
-  source_session_id: string;
+  source_session_id?: string;
   /** 原始外部请求的精确 Turn。 */
-  source_turn_id: string;
+  source_turn_id?: string;
   /** 外部路由所属账号。 */
   account_id: string;
   /** 固定路由所属 Conversation。 */
-  conversation_id: string;
+  conversation_id?: string;
   /** 关联的全部原始 Inbox 请求。 */
   inbound_ids: string[];
   /** 唯一允许回答的原始发送者身份。 */
@@ -34,9 +48,11 @@ export interface MessengerInteractionBinding {
   /** 可选平台话题。 */
   thread_id?: string;
   /** 原始来源消息，供题目挂回复。 */
-  reply_to_message_id: string;
+  reply_to_message_id?: string;
   /** 已确认发送的全部题目消息，含前序问题。 */
   message_ids: string[];
+  /** 展示过此请求的 /inbox 列表消息，终态或撤权后尽力移除其按钮。 */
+  inbox_message_ids?: string[];
   /** 当前题号；一次只展示一题。 */
   question_index: number;
   /** 尚未提交到原 Session 的完整回答草稿。 */

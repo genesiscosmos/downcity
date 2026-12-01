@@ -21,7 +21,6 @@ import { local_file_reference_node } from "./local_file_reference";
 
 import { should_restore_editor_draft } from "./draftSync";
 import { is_current_editor_async_target, type EditorAsyncTarget } from "./editor_async_target";
-import { read_draft_agent_id, select_draft_agent } from "./draftAgentRecipient";
 import { is_plain_enter, resolve_chat_composer_enter_action } from "./chatComposerKeymap";
 import { assert_text_composer } from "./agentMentions";
 import { ChatInputHostProvider, use_chat_input_host } from "./host";
@@ -34,13 +33,11 @@ interface ComposerQuery {
   from: number;
   /** 查询文本末端在文档中的位置。 */
   to: number;
-  /** 缺少草稿负责人时自动展开；没有实际 @ 文本，只在光标处插入选中项。 */
-  automatic?: boolean;
 }
 
 /** 查询文本与范围均未变化时，保留已有状态引用。 */
 function retain_composer_query(current: ComposerQuery | undefined, next: ComposerQuery | undefined): ComposerQuery | undefined {
-  return current?.query === next?.query && current?.from === next?.from && current?.to === next?.to && current?.automatic === next?.automatic ? current : next;
+  return current?.query === next?.query && current?.from === next?.from && current?.to === next?.to ? current : next;
 }
 
 /** 一次等待写入 composer store 的本地草稿。 */
@@ -84,13 +81,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const pending_draft_sync_ref = useRef<PendingDraftSync | undefined>(undefined);
   const locally_published_draft_ref = useRef<JSONContent | undefined>(undefined);
   const loaded_editor_key_ref = useRef(props.editor_key);
-  /**
-   * 上一次上报过的草稿负责人；只在 @ 标记真的变化时才通知场景。
-   *
-   * 初值不做全文扫描：没有标记时任何上报都等于「仍是无」，有标记而地址不一致的情形
-   * 由恢复后的首次事务或场景侧的校对处理。
-   */
-  const reported_recipient_ref = useRef<string | undefined>(undefined);
   /** 当前草稿的异步写入权限；layout cleanup 先撤销权限，再发布待保存草稿。 */
   const async_target_controller_ref = useRef<AbortController | undefined>(undefined);
   const applied_focus_request_ref = useRef(0);
@@ -102,7 +92,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const [slash_query, set_slash_query] = useState<ComposerQuery>();
   const [file_query, set_file_query] = useState<ComposerQuery>();
   const [member_query, set_member_query] = useState<ComposerQuery>();
-  const [recipient_missing, set_recipient_missing] = useState(() => Boolean(props.agent_recipients) && !read_draft_agent_id(props.draft_content));
   const [workspace_files, set_workspace_files] = useState<import("../../types/chat-input").ChatInputWorkspaceFile[]>([]);
   slash_query_ref.current = slash_query;
   file_query_ref.current = file_query;
@@ -147,23 +136,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     pending_draft_sync_ref.current = undefined;
   }, []);
 
-  /**
-   * 上报草稿负责人的变化。
-   *
-   * @ 标记就是这段输入的接收方，它的变化必须立刻让场景切换地址与模型；
-   * 只依赖 300ms 草稿防抖会出现「标记已删除，发送仍带着旧负责人」的窗口。
-   * 上报前先把文档写回当前地址，场景迁移拿到的就是这份完整内容。
-   */
-  const report_recipient_change = useCallback((current_editor: Editor) => {
-    const report = props_ref.current.on_recipient_change;
-    if (!report) return;
-    const agent_id = read_draft_agent_id(current_editor.state.doc.toJSON());
-    if (agent_id === reported_recipient_ref.current) return;
-    reported_recipient_ref.current = agent_id;
-    flush_pending_draft();
-    report(agent_id);
-  }, [flush_pending_draft]);
-
   /** 在输入空闲后把 Tiptap 文档同步到 composer store。 */
   const schedule_draft_sync = useCallback((current_editor: Editor) => {
     if (syncing_ref.current) return;
@@ -179,7 +151,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   /** 每次编辑事务共用一份光标上下文，相同查询不重复触发渲染。 */
   const update_queries = useCallback((current_editor: Editor) => {
     const { compact, attachments } = props_ref.current;
-    const members = props_ref.current.agent_recipients ?? props_ref.current.members;
+    const members = props_ref.current.members;
     const { $from } = current_editor.state.selection;
     let next_slash_query: ComposerQuery | undefined;
     let next_mention_query: ComposerQuery | undefined;
@@ -199,13 +171,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         if (attachments) next_slash_query = undefined;
       }
     }
-    const recipient_id = props_ref.current.agent_recipients ? read_draft_agent_id(current_editor.getJSON()) : undefined;
-    const missing = Boolean(props_ref.current.agent_recipients) && !props_ref.current.agent_recipients?.some(agent => agent.agent_id === recipient_id);
-    set_recipient_missing(missing);
-    const automatic_query: ComposerQuery | undefined = missing && !props_ref.current.read_only && !submitting_ref.current
-      ? { query: "", from: $from.pos, to: $from.pos, automatic: true }
-      : undefined;
-    const next_member_query = members ? next_mention_query ?? automatic_query : undefined;
+    const next_member_query = members ? next_mention_query : undefined;
     const next_file_query = attachments ? next_mention_query : undefined;
     member_query_ref.current = next_member_query;
     file_query_ref.current = next_file_query;
@@ -218,10 +184,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     const current_editor = editor_ref.current;
     const query = member_query_ref.current;
     if (!current_editor || !query) return;
-    if (props_ref.current.agent_recipients) {
-      select_draft_agent(current_editor, member, query.from, query.to);
-      flush_pending_draft();
-    } else if (props_ref.current.stable_mentions) {
+    if (props_ref.current.stable_mentions) {
       current_editor.chain().focus().deleteRange({ from: query.from, to: query.to }).insertContent([{ type: "agentMention", attrs: { agent_id: member.agent_id, name: member.name, avatar_url: member.avatar_url || "" } }, { type: "text", text: " " }]).run();
       flush_pending_draft();
     } else current_editor.chain().focus().deleteRange({ from: query.from, to: query.to }).insertContent(`@${member.name} `).run();
@@ -309,11 +272,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     if (submitted_props.text_only) {
       try { assert_text_composer(input); }
       catch (error) { set_attachment_error(String(error)); return; }
-    }
-    // 鼠标、键盘都在清空前检查负责人；内部默认草稿地址不能替代显式选择。
-    if (submitted_props.agent_recipients && !submitted_props.agent_recipients.some(agent => agent.agent_id === read_draft_agent_id(input))) {
-      update_queries(initial_target.editor);
-      return;
     }
     if (is_chat_composer_empty(input)) {
       if (submitted_props.compact && submitted_props.can_confirm_empty) await submitted_props.confirm_empty?.();
@@ -468,7 +426,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         if (event.isComposing || view.composing || event.keyCode === 229) return false;
         if (member_query_ref.current && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const candidates = member_candidates_ref.current;
-          const files = props_ref.current.agent_recipients && !member_query_ref.current.automatic ? file_candidates_ref.current : [];
+          const files = props_ref.current.members && props_ref.current.stable_mentions ? file_candidates_ref.current : [];
           const candidate_count = candidates.length + files.length;
           if (event.key === "Escape") {
             event.preventDefault();
@@ -528,7 +486,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     onCreate: ({ editor: current_editor }) => { editor_ref.current = current_editor; },
     onUpdate: ({ editor: current_editor }) => {
       schedule_draft_sync(current_editor);
-      if (!syncing_ref.current) report_recipient_change(current_editor);
     },
     onTransaction: ({ editor: current_editor, transaction, appendedTransactions: appended_transactions }) => {
       // 输入规则等插件可能追加文档或选区变更，仍只按事务最终状态更新一次查询。
@@ -559,7 +516,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       editor.commands.setContent(props.draft_content);
     } finally { syncing_ref.current = false; }
     loaded_editor_key_ref.current = props.editor_key;
-    reported_recipient_ref.current = read_draft_agent_id(props.draft_content);
     locally_published_draft_ref.current = undefined;
     set_input_empty(is_chat_composer_empty(props.draft_content));
     set_slash_query(undefined);
@@ -572,7 +528,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   /** 新建页、目录加载及展开面板交接后，缺少负责人时立即提供 Agent 候选。 */
   useEffect(() => {
     if (editor) update_queries(editor);
-  }, [editor, props.editor_key, props.agent_recipients, props.read_only, update_queries]);
+  }, [editor, props.editor_key, props.members, props.read_only, update_queries]);
 
   /** 宿主交接先撤销迟到写入，再发布待保存草稿；新会话创建独立的权限。 */
   useLayoutEffect(() => {
@@ -669,13 +625,13 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   file_candidates_ref.current = file_candidates;
   const member_candidates = useMemo(() => {
     const query = member_query?.query.toLowerCase() ?? "";
-    return (props.agent_recipients ?? props.members ?? []).filter((member) => !query || member.agent_id.toLowerCase().includes(query) || member.name.toLowerCase().includes(query)).slice(0, 8);
-  }, [member_query?.query, props.members, props.agent_recipients]);
+    return (props.members ?? []).filter((member) => !query || member.agent_id.toLowerCase().includes(query) || member.name.toLowerCase().includes(query)).slice(0, 8);
+  }, [member_query?.query, props.members]);
   member_candidates_ref.current = member_candidates;
   useEffect(() => {
     member_index_ref.current = 0;
     set_member_index(0);
-  }, [member_query?.query, member_query?.from, props.members, props.agent_recipients]);
+  }, [member_query?.query, member_query?.from, props.members]);
   useEffect(() => {
     member_menu_ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
   }, [member_index, member_query?.query]);
@@ -716,7 +672,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     {attachment_error ? <div className="px-3 text-2xs text-destructive">{attachment_error}</div> : null}
-    {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} agent_only={member_query.automatic} menu_ref={member_menu_ref} agents={member_candidates} files={props.agent_recipients && !member_query.automatic ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : file_query && file_candidates.length > 0 ? <div className="chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 overflow-hidden rounded-surface border border-border bg-background p-1 text-popover-foreground outline-none">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="flex w-full items-center gap-2 rounded-chip px-2 py-1.5 text-left text-xs outline-none hover:bg-interaction-hover focus-visible:bg-interaction-hover" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div> : null}
+    {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : file_query && file_candidates.length > 0 ? <div className="chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 overflow-hidden rounded-surface border border-border bg-background p-1 text-popover-foreground outline-none">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="flex w-full items-center gap-2 rounded-chip px-2 py-1.5 text-left text-xs outline-none hover:bg-interaction-hover focus-visible:bg-interaction-hover" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div> : null}
     {/* 横向留白放在滚动区内部，滚动条贴齐外壳；正文和工具栏保留相同的左侧对齐。 */}
     <div className="chat-composer-editor min-h-20 max-h-60 w-full overflow-y-auto px-2 py-1">
       <EditorContent editor={editor} className="chat-composer-content" />
@@ -745,7 +701,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
-        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || recipient_missing || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
+        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>
     </div>
   </div>);

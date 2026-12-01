@@ -6,10 +6,12 @@ import { PresentationPower } from "../bin/presentation/Power.js";
 import { preview_presentation_tool } from "../bin/presentation/renderer/PresentationPreview.js";
 import { COMPOUND_VALUES } from "../bin/presentation/Functions.js";
 
+/** 直接调用 Action 的离线测试也提供调用取消信号；没有 Session 时不登记发布身份。 */
+const context = { call: { abort_signal: new AbortController().signal } };
 const content = 'root = Stack([header, chart, ask])\nheader = CardHeader("Growth")\nchart = LineChart(["2024", "2025"], [Series("Revenue", [10, 20])])\nask = Button("Explain", @ToAssistant("Explain current results"))\n';
 
 test("OpenUI 描述按真实目录校验，发布 v2 且回执不重复包含全文", async () => {
-  const result = await new PresentationPower().actions.show.execute({ input: { content, fallback_text: "Revenue 10 to 20" } });
+  const result = await new PresentationPower().actions.show.execute({ context, input: { content, fallback_text: "Revenue 10 to 20" } });
   assert.equal(result.success, true);
   assert.equal(result.data.published, true);
   assert.equal(result.data.summary, "Revenue 10 to 20");
@@ -43,9 +45,9 @@ test("真实 JSON 工具参数的截断前缀产生只读预览，错误或非�
 
 test("发布回执不强制终止：不同模块可以依次发布，失败后可修正", async () => {
   const action = new PresentationPower().actions.show;
-  await assert.rejects(async () => action.execute({ input: { content: 'root = Stack([missing])', fallback_text: '未完成' } }));
+  await assert.rejects(async () => action.execute({ context, input: { content: 'root = Stack([missing])', fallback_text: '未完成' } }));
   for (const title of ['产品', '对比', '概念']) {
-    const result = await action.execute({ input: { content: `root = Stack([heading])\nheading = CardHeader("${title}")`, fallback_text: title } });
+    const result = await action.execute({ context, input: { content: `root = Stack([heading])\nheading = CardHeader("${title}")`, fallback_text: title } });
     assert.equal(result.success, true);
     assert.equal(result.data.summary, title);
     assert.equal(result.messages.length, 1);

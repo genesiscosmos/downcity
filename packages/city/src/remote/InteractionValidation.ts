@@ -26,8 +26,11 @@ export function validate_interaction_list_input(input: unknown): AgentListIntera
 
 /** 返回不含额外主体字段的响应信封；不改变引用值，避免把错误引用映射到另一交互。 */
 export function validate_interaction_response_input(input: unknown): AgentRespondInteractionInput {
-  if (!is_record(input) || Object.keys(input).some((key) => key !== "reference" && key !== "response")) {
+  if (!is_record(input) || Object.keys(input).some((key) => !["reference", "response", "expected_request"].includes(key))) {
     throw new Error("Invalid Agent interaction response input");
+  }
+  if (input.expected_request !== undefined && typeof input.expected_request !== "string") {
+    throw new Error("Invalid presented Interaction request snapshot");
   }
   const reference = input.reference;
   const reference_keys = ["session_type", "session_id", "turn_id", "interaction_id"];

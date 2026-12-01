@@ -2,13 +2,19 @@
  * Session Power 的动作输入 Schema；由 City 统一注册和校验。
  *
  * 职责说明（中文）
- * - 单一 session 工具通过 action 选择开始、继续、查看、代答或停止当前 Agent 自己的工作会话。
+ * - 单一 session 工具通过 action 选择开始、继续、查看、代答或停止准确定位且有权访问的工作会话。
  * - Schema 在模型输入边界完成校验，非法输入不会变成待处理状态。
  */
 import { z } from "zod";
 
+/** 只定位执行 Agent；省略为当前 Agent，准确 ID 不授予额外权限。 */
+const target_agent = z.string().trim().min(1).optional().describe(
+  "Target Agent ID from agent.list; omit for the current Agent. Cross-agent access requires an exact directly created Work Session; no foreign session lists.",
+);
+
 /** `session.messages` 读取有界 canonical 历史预览；原文由 Part 动作分段读取。 */
 export const session_messages_input = z.strictObject({
+  agent_id: target_agent,
   session_id: z.string().trim().min(1).describe("Session ID whose original messages should be read, including archived history."),
   session_type: z.enum(["chat", "work"]).describe("Category returned by check; together with session_id identifies the target."),
   archived: z.boolean().optional().describe("Expected archive state; omit or false for active history. The same permanent Session UUID is required."),
@@ -18,6 +24,7 @@ export const session_messages_input = z.strictObject({
 
 /** 单条消息内的 Part 列表及选定字段的原文片段，复用 canonical 消息定位。 */
 export const session_part_input = z.strictObject({
+  agent_id: target_agent,
   session_id: z.string().trim().min(1).describe("Target Session; use check to obtain its type."),
   session_type: z.enum(["chat", "work"]),
   archived: z.boolean().optional().describe("Expected archive state; omit or false for active history. The same permanent Session UUID is required."),
@@ -37,11 +44,13 @@ export const session_part_input = z.strictObject({
 export const session_archive_input = z.strictObject({
   operation_id: z.string().uuid().optional().describe("Original archive operation UUID for resuming its fixed persisted subtree plan after a partial failure."),
   root_session_id: z.string().uuid().optional().describe("Expected original root record UUID; does not grant control permission."),
+  agent_id: target_agent,
   session_id: z.string().trim().min(1).describe("Idle Work Session to archive. Running or queued Sessions must finish or stop first."),
 });
 
 /** `session.input` 输入：仅补充已有会话原任务范围内的工作，执行结果自动回传。 */
 export const session_input_schema = z.strictObject({
+  agent_id: target_agent,
   session_id: z.string().trim().min(1).describe("Directly created Work Session whose assigned job this input directly continues. A different objective requires a new session."),
   query: z.string().trim().min(1).describe("Clarifications, corrections, additional material, or retries within the existing session's assigned job. Compare the objective and expected output with the original scope before sending; a shared project or overlapping files is not sufficient. Results return automatically; do not poll."),
 });
@@ -49,6 +58,7 @@ export const session_input_schema = z.strictObject({
 /** `session.start` 输入：开一条会话并交给它任务。 */
 export const session_start_input = z
   .object({
+    agent_id: target_agent,
     workspace_id: z.string().trim().min(1).describe(
       "Target project Workspace ID. Obtain it from context.workspaces.list; do not use the main session's private Workspace.",
     ),
@@ -64,6 +74,7 @@ export const session_start_input = z
 /** `session.check` 输入：列出全部会话，或读取其中一条。 */
 export const session_check_input = z
   .object({
+    agent_id: target_agent,
     session_id: z.string().trim().min(1).optional().describe(
       "Read one session in detail. Omit to list every session of this agent and their current state.",
     ),
@@ -83,6 +94,7 @@ export const session_check_input = z
 /** `session.reply` 输入：代答某条会话正在等待的用户响应。 */
 export const session_reply_input = z
   .object({
+    agent_id: target_agent,
     session_id: z.string().trim().min(1).describe(
       "The session that raised the pending interaction.",
     ),
@@ -104,6 +116,7 @@ export const session_reply_input = z
 /** `session.stop` 输入：收回某条会话。 */
 export const session_stop_input = z
   .object({
+    agent_id: target_agent,
     session_id: z.string().trim().min(1).describe("The session to stop."),
   })
   .strict();

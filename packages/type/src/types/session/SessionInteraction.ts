@@ -187,6 +187,8 @@ export interface RespondSessionInteractionInput {
   response: SessionInteractionResponse;
   /** 集合响应携带的原 Turn 身份；在 Session 串行提交链内与 pending 请求校验。 */
   expected_turn_id?: string;
+  /** 用户实际看到的原请求 JSON 快照；在 Session 串行提交内精确比较，避免展示后操作变化。 */
+  expected_request?: string;
 }
 
 /** Interaction 已成功收到用户响应。 */

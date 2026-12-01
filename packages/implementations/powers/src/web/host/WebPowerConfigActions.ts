@@ -5,7 +5,7 @@
  * - 配置属于工作区：这些 action 与状态 action 共用同一个 host action 通道。
  * - API Key 只允许写入持久配置；读取与测试结果均不返回明文。
  * - `web.config.save` 接受字段级增量：只应用输入里出现的字段，未出现的保持原值，
- *   因此界面可以按能力分别保存，互不覆盖。
+ *   分类表单只提交本页相对编辑基线变化的字段，保留其他分类和字段的并行更新。
  * - 保存成功后释放按旧配置创建的浏览器 Provider，下一次调用再按新配置惰性重建。
  */
 
@@ -131,8 +131,8 @@ export function public_config(source: PowerJsonObject): WebConfigView {
 /**
  * 在现有配置上应用一次字段级增量。
  *
- * 只处理输入里实际出现的字段：未出现的字段保留原值。这让界面可以一次只提交一个能力
- * 的改动，而不必先读回完整配置再整体覆盖。
+ * 只处理输入里实际出现的字段：分类页集中提交该类所有 Provider 的待保存修改，
+ * 未修改的字段仍保留宿主当前值，避免旧基线覆盖其他界面的更新。
  */
 export function apply_config_patch(
   input: PowerJsonValue | undefined,

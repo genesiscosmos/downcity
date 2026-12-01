@@ -5,9 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { LocalDatabase } from "../database/LocalDatabase.js";
-import { assert_case_schema } from "../database/CaseSchema.js";
 import { ensure_local_schema } from "../database/LocalSchema.js";
-import { LocalCaseStore } from "../repositories/LocalCaseStore.js";
 import { AgentRepository } from "../repositories/AgentRepository.js";
 import { WorkspaceRepository } from "../repositories/WorkspaceRepository.js";
 import { GroupRepository } from "../repositories/GroupRepository.js";
@@ -26,8 +24,6 @@ export class ResourceStore {
   readonly groups: GroupRepository | null;
   /** 只读取公开授权摘要。 */
   readonly tokens: CityTokenRepository | null;
-  /** 只有明确可写且已初始化 schema 的宿主才有 Case 持久写端口。 */
-  readonly cases: LocalCaseStore | null;
 
   constructor(root_path: string, writable: boolean, immutable: boolean) {
     const filename = path.join(root_path, "downcity.db");
@@ -38,7 +34,6 @@ export class ResourceStore {
         ensure_local_schema(this.database!);
         this.agents.recover_pending_commits();
       } else if (this.database) {
-        assert_case_schema(this.database);
         for (const table of ["workspaces", "groups", "city_tokens"]) {
           if (!this.database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) throw new ResourceError("migration_required", "Start a supported City host explicitly to initialize the current schema", 5);
         }
@@ -46,14 +41,12 @@ export class ResourceStore {
       this.workspaces = this.database ? new WorkspaceRepository(this.database) : null;
       this.groups = this.database ? new GroupRepository(this.database) : null;
       this.tokens = this.database ? new CityTokenRepository(this.database) : null;
-      this.cases = writable && this.database ? new LocalCaseStore(this.database) : null;
     } catch (error) { this.database?.close(); throw error; }
   }
 
   /** Registry 强引用，不泄漏 token 哈希、配置或凭据。 */
   agent_references(agent_id: string): Record<string, unknown>[] {
     return [
-      ...(this.database?.prepare("SELECT DISTINCT session_id, participant_id FROM case_participants WHERE json_extract(data, '$.kind') = 'agent' AND json_extract(data, '$.actor_id') = ?").all(agent_id).map(row => ({ kind: "case", ...row })) ?? []),
       ...(this.groups?.list().filter((group) => group.member_agent_ids.includes(agent_id)).map((group) => ({ kind: "group", group_id: group.group_id })) ?? []),
       ...(this.tokens?.list().filter((token) => token.agent_ids.includes(agent_id)).map((token) => ({ kind: "city_token", token_id: token.token_id })) ?? []),
     ];

@@ -3,7 +3,7 @@
  *
  * 职责说明（中文）
  * - 把 AgentSessions 的能力投影成「一件活」的完整动作：开、看、答、停。
- * - 只读取公开的摘要与消息投影，不缓存会话，也不持有存储。
+ * - 按可信 caller 核验访问范围，不缓存会话，也不持有存储。
  *
  * 关键点（中文）
  * - 清单包含当前 Agent 的全部分类；详情和历史直接读取存储，不恢复执行器。
@@ -16,9 +16,8 @@ import type { AgentArchiveSessionResult } from "@/types/agent/SessionTypes.js";
 import type { SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationPort, SessionDelegationReceipt } from "@/types/agent/SessionDelegation.js";
 import { SESSION_TYPE_WORK, normalize_session_descriptor } from "@downcity/type";
 import type { SessionStore } from "@/types/store/SessionStore.js";
-import { require_direct_work_child } from "./SessionWorkPolicy.js";
 import { project_session_interaction } from "@/session/messages/SessionInteractionProjection.js";
-import type { SessionWorkContract } from "@/types/agent/SessionWork.js";
+import type { SessionWorkCaller, SessionWorkContract } from "@/types/agent/SessionWork.js";
 import type { SessionCheckDetailToolOutput, SessionToolState, SessionToolSummary } from "@/types/tools/session/SessionTools.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 
@@ -86,12 +85,15 @@ export class SessionWork implements SessionWorkContract {
 
   /** 继续已有的工作会话，复用持久化派发与结果回传。 */
   async input(input: SessionDelegationMessage, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt> {
-    await this.require_control_target(input.session_id, caller);
+    // 委派服务在恢复目标前校验静态身份与原创建记录，直接 SDK 调用也经过同一门禁。
     return await this.options.delegations.input(input, caller);
   }
 
   /** 列出当前 Agent 的全部活动会话，不按委派角色过滤。 */
-  async list(input?: { limit?: number }): Promise<SessionToolSummary[]> {
+  async list(input: { /** 最大摘要数量。 */ limit?: number }, caller: SessionWorkCaller): Promise<SessionToolSummary[]> {
+    if (!caller?.session_id || caller.agent_id !== this.options.agent_id) {
+      throw new Error("session_target_forbidden: cannot list another Agent's sessions");
+    }
     const page = await this.options.list_sessions({
       limit: normalize_limit(input?.limit, DEFAULT_SESSION_LIMIT),
     });
@@ -121,8 +123,8 @@ export class SessionWork implements SessionWorkContract {
   }
 
   /** 读取单条会话的摘要、最近消息与待响应 Interaction。 */
-  async read(input: Parameters<SessionWorkContract["read"]>[0]): Promise<SessionCheckDetailToolOutput> {
-    const snapshot = await this.read_target(input);
+  async read(input: Parameters<SessionWorkContract["read"]>[0], caller: SessionWorkCaller): Promise<SessionCheckDetailToolOutput> {
+    const snapshot = await this.read_target(input, caller);
     const item = snapshot.metadata;
     const [messages, pending] = await Promise.all([
       snapshot.messages({ limit: normalize_limit(input.limit, DEFAULT_MESSAGE_LIMIT) }),
@@ -157,8 +159,8 @@ export class SessionWork implements SessionWorkContract {
   }
 
   /** 直接读取持久化历史分页，compact 只改变模型副本，不改变此原文。 */
-  async messages(input: Parameters<SessionWorkContract["messages"]>[0]): Promise<SessionMessagePage> {
-    const snapshot = await this.read_target(input);
+  async messages(input: Parameters<SessionWorkContract["messages"]>[0], caller: SessionWorkCaller): Promise<SessionMessagePage> {
+    const snapshot = await this.read_target(input, caller);
     return await snapshot.messages({ limit: normalize_limit(input.limit, DEFAULT_MESSAGE_LIMIT), before_sequence: input.before_sequence });
   }
 
@@ -170,8 +172,8 @@ export class SessionWork implements SessionWorkContract {
       const root = plan.nodes.at(-1)!;
       const view = root.committed_at !== null ? await this.options.read_archived_session(root.session_id)
         : await this.options.read_session(root.session_id, root.type);
-      if (view.session_id !== root.session_id) throw new Error("session_archive_record_changed");
-      require_direct_work_child(this.options.agent_id, caller, { id: input.session_id, agent_id: view.metadata.agent_id, ...normalize_session_descriptor(view.metadata) });
+      if (view.session_id !== root.session_id || view.metadata.session_id !== root.session_id) throw new Error("session_archive_record_changed");
+      await this.options.delegations.require_child({ ...view.metadata, id: input.session_id, ...normalize_session_descriptor(view.metadata) }, caller);
     } else {
       await this.require_control_target(input.session_id, caller);
       await this.require_idle_subtree(input.session_id);
@@ -193,8 +195,9 @@ export class SessionWork implements SessionWorkContract {
         `Interaction is not pending on session "${input.session_id}": ${input.interaction_id}`,
       );
     }
-    if (pending.find((entry) => entry.interaction_id === input.interaction_id)?.type !== "question") {
-      throw new Error("session.reply cannot approve operations; use the user's approval interface");
+    const question = pending.find((entry) => entry.interaction_id === input.interaction_id)!;
+    if (project_session_interaction(question).requires_direct_response || input.response.type !== "question") {
+      throw new Error("session.reply requires a public question; approvals and private input use the original trusted interface");
     }
     await session.respond({
       interaction_id: input.interaction_id,
@@ -212,9 +215,10 @@ export class SessionWork implements SessionWorkContract {
   private async require_control_target(session_id: string, caller: SessionDelegationCaller): Promise<SessionWorkListEntry> {
     const snapshot = await this.options.read_session(session_id, "work");
     if (snapshot.archived) throw new Error("session_archived: cannot control an archived Session");
-    require_direct_work_child(this.options.agent_id, caller, {
-      id: session_id, agent_id: snapshot.metadata.agent_id, ...normalize_session_descriptor(snapshot.metadata),
-    });
+    if (snapshot.metadata.session_id !== session_id) throw new Error("session_address_conflict");
+    await this.options.delegations.require_child({
+      ...snapshot.metadata, id: session_id, ...normalize_session_descriptor(snapshot.metadata),
+    }, caller);
     return { ...snapshot.metadata, id: session_id, ...normalize_session_descriptor(snapshot.metadata) };
   }
 
@@ -246,13 +250,18 @@ export class SessionWork implements SessionWorkContract {
     }
   }
 
-  /** UUID只定位当前Agent拥有的归档；逻辑ID/分类必须与记录匹配。 */
-  private async read_target(input: Parameters<SessionWorkContract["read"]>[0]) {
+  /** 准确 UUID 只定位记录；跨 Agent 读取逐次校验直接父子关系及原创建快照。 */
+  private async read_target(input: Parameters<SessionWorkContract["read"]>[0], caller: SessionWorkCaller) {
+    if (!caller?.agent_id || !caller.session_id) throw new Error("session_context_required");
     const view = input.archived
       ? await this.options.read_archived_session(input.session_id)
       : await this.options.read_session(input.session_id, input.session_type);
     if (view.metadata.agent_id !== this.options.agent_id || view.metadata.session_id !== input.session_id
       || view.metadata.type !== input.session_type) throw new Error("session_address_conflict");
+    if (caller.agent_id !== this.options.agent_id) {
+      await this.options.delegations.require_child({ ...view.metadata, id: input.session_id,
+        ...normalize_session_descriptor(view.metadata) }, caller);
+    }
     return view;
   }
 

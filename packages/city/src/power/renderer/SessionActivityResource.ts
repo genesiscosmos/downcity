@@ -1,4 +1,4 @@
-/** Session activity 只引用本次已确认可读的会话；完整地址在宿主点击时从当前 Agent 目录解析。 */
+/** Session activity 只引用本次已确认可读的会话；完整地址在宿主点击时按目标 Agent 精确解析。 */
 import type { PowerActivityProps } from "../types/PowerActivityRenderer.js";
 import type { PowerActivityResource } from "../types/PowerActivityResource.js";
 import { action_id, activity_tone, input_args, is_chinese, output_data, record_value, short_text, text_value } from "./Activity.js";
@@ -20,5 +20,6 @@ export function session_activity_resource(props: PowerActivityProps): PowerActiv
   const archived = action === "archive" || session.archived === true || data.archived === true || args.archived === true;
   const label = short_text(session.title) || short_text(args.title) || (session_type === "work"
     ? is_chinese(props.locale) ? "工作会话" : "Work session" : is_chinese(props.locale) ? "聊天会话" : "Chat session");
-  return { type: "session", session_id, session_type, archived, label, ...(workspace_id ? { workspace_id } : {}) };
+  const agent_id = text_value(session.agent_id) || text_value(data.agent_id);
+  return { type: "session", ...(agent_id ? { agent_id } : {}), session_id, session_type, archived, label, ...(workspace_id ? { workspace_id } : {}) };
 }

@@ -15,7 +15,7 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 
 const toggleVariants = cva(
-  "group/toggle relative inline-flex items-center justify-center rounded-full bg-control-surface p-1 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 aria-pressed:text-foreground data-[state=on]:text-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+  "group/toggle relative inline-flex items-center justify-center rounded-full bg-control-surface p-1 text-xs whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring-focus aria-pressed:text-foreground data-[state=on]:text-foreground disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {

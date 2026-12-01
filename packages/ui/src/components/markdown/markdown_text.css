@@ -7,7 +7,7 @@
 .downcity-writing-text {
   --downcity-writing-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --downcity-writing-line-height: 1.65;
-  color: color-mix(in srgb, var(--foreground) 90%, var(--background) 10%);
+  color: var(--foreground);
   font-family: var(--downcity-writing-font-family);
   font-weight: 400;
   font-style: normal;

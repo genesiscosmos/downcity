@@ -1,9 +1,140 @@
-/** Shared PillSwitcher palette: matching subtle track and emphasis selection, with existing motion geometry. */
+/**
+ * Desktop 与 SDK 胶囊分段器共用的连续反馈。
+ * hover 背景、滑动胶囊与标签分层绘制，选择提交后保留 hover，由移动胶囊自然覆盖。
+ * 各反馈读取独立的最终状态色；opacity 仅负责进入退出，稳定 hover/active 均完整显现。
+ * 保留既有背景缩放与滑动，hover、selected、active 缺省时复用同组表面色。
+ * 测量、首次定位、尺寸同步与键盘导航仍由组件和既有 Hook 管理。
+ */
+@import "./layers.css";
+
 @layer components {
-  .pill-switcher { background-color: var(--surface-subtle); color: var(--muted-foreground); }
-  .pill-switcher > [data-pill-indicator] { background-color: var(--surface-emphasis); }
-  .pill-switcher [data-pill-option] { background-color: transparent; color: var(--muted-foreground); }
-  .pill-switcher [data-pill-option]:where([aria-checked="true"]) { color: var(--foreground); }
-  .pill-switcher [data-pill-option]:where(:not([aria-checked="true"]):not(:disabled):hover) { background-color: var(--surface-emphasis); color: var(--foreground); }
-  .pill-switcher [data-pill-option]:where(:not(:disabled):active) { background-color: var(--interaction-selected); color: var(--foreground); }
+  .pill-switcher {
+    background-color: var(--surface-subtle);
+    color: var(--muted-foreground);
+  }
+
+  /* 指示器定位与填充分离，按压缩放不会干扰 Hook 写入的位移坐标。 */
+  .pill-switcher > [data-pill-indicator] {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
+  }
+
+  .pill-switcher > [data-pill-indicator]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: var(--pill-selected, var(--surface-emphasis));
+    transform: scale(1);
+    transition: transform 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  /* 按钮不创建层叠上下文，让本地 hover 位于胶囊下、标签位于胶囊上。 */
+  .pill-switcher [data-pill-option] {
+    background-color: transparent;
+    color: var(--muted-foreground);
+    transition: color 150ms ease-out;
+  }
+
+  .pill-switcher [data-pill-option]::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-color: var(--pill-hover, var(--pill-selected, var(--surface-emphasis)));
+    opacity: 0;
+    transform: scale(1);
+    transition: opacity 160ms ease-out, transform 140ms ease-out, background-color 140ms ease-out;
+  }
+
+  .pill-switcher [data-pill-label] {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: inherit;
+    pointer-events: none;
+  }
+
+  .pill-switcher [data-pill-option]:where(:disabled) > [data-pill-label] {
+    opacity: 0.5;
+  }
+
+  .pill-switcher [data-pill-option]:where([aria-checked="true"]) {
+    color: var(--foreground);
+  }
+
+  /* hover 不依赖选中状态，点击提交时目标背景持续保留；触控不留下粘滞 hover。 */
+  @media (hover: hover) {
+    .pill-switcher [data-pill-option]:where(:not(:disabled):hover)::before {
+      opacity: 1;
+      transition-duration: 120ms, 140ms, 140ms;
+    }
+
+    .pill-switcher [data-pill-option]:where(:not(:disabled):hover) {
+      color: var(--foreground);
+    }
+  }
+
+  .pill-switcher [data-pill-option]:where(:not(:disabled):active)::before {
+    background-color: var(--pill-active, var(--pill-selected, var(--surface-emphasis)));
+    opacity: 1;
+    transform: scale(0.97);
+    transition-duration: 70ms;
+  }
+
+  .pill-switcher [data-pill-option]:where(:not(:disabled):active) {
+    color: var(--foreground);
+  }
+
+  /* 原生按压状态同时驱动当前胶囊的填充反馈，不延迟业务选择。 */
+  .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:not(:disabled):active)) > [data-pill-indicator]::before {
+    background-color: var(--pill-active, var(--pill-selected, var(--surface-emphasis)));
+    transform: scale(0.97);
+    transition-duration: 70ms;
+  }
+
+  /* 鼠标按住后移出即恢复；键盘按压保留反馈，触控由原生取消和释放处理。 */
+  @media (hover: hover) {
+    .pill-switcher [data-pill-option]:where(:active:not(:hover):not(:focus-visible))::before {
+      opacity: 0;
+      transform: scale(1);
+    }
+
+    .pill-switcher [data-pill-option]:where(:active:not(:hover):not(:focus-visible):not([aria-checked="true"])) {
+      color: var(--muted-foreground);
+    }
+
+    .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:active:not(:hover):not(:focus-visible))) > [data-pill-indicator]::before {
+      background-color: var(--pill-selected, var(--surface-emphasis));
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pill-switcher > [data-pill-indicator],
+    .pill-switcher > [data-pill-indicator]::before,
+    .pill-switcher [data-pill-option],
+    .pill-switcher [data-pill-option]::before {
+      transition: none;
+    }
+
+    .pill-switcher > [data-pill-indicator]::before,
+    .pill-switcher [data-pill-option]::before {
+      transform: none;
+    }
+  }
 }

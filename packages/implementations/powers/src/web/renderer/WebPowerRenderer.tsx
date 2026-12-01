@@ -1,23 +1,26 @@
-/** Web 完整配置页：能力分类、Provider 与参数由同一工作页面管理。 */
+/** Web 分类设置入口：每类一个页面，同类所有 Provider 集中配置，工作区共享内存草稿。 */
 import { define_power_renderer } from "@downcity/city/power/react";
 import { WEB_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
-import { CONFIGURED_CAPABILITIES, read_capability, web_route } from "./WebPowerShared.js";
-import { WebCapabilityView } from "./WebCapabilityView.js";
-import { WebGeneralView } from "./WebGeneralView.js";
+import { WebSettingsPage } from "./WebSettingsPage.js";
+import type { WebRendererOptions } from "./use_web_settings.js";
+import { read_web_category, web_categories } from "./WebSettingsOptions.js";
 
-/** 配置页保留当前能力路由，业务参数由各能力组件管理。 */
-export const WEB_POWER_RENDERER = define_power_renderer({
-  activity: WEB_ACTIVITY_RENDERER,
-  sidebar: function web_sidebar({ navigation, ui }) {
-    const { Sidebar, ListItem } = ui.components;
-    const capability = read_capability(navigation.route.capability);
-    return <Sidebar>{[...CONFIGURED_CAPABILITIES.map(({ key, label }) => ({ value: key, label })), { value: "general", label: "通用" }].map((item) => <ListItem key={item.value} label={item.label} active={capability === item.value} on_select={() => navigation.navigate(web_route(read_capability(item.value)))} />)}</Sidebar>;
-  },
-  mainview: function web_mainview({ power, navigation, ui }) {
-    const { Page, Tabs } = ui.components;
-    const capability = read_capability(navigation.route.capability);
-    return <Page>
-      {capability === "general" ? <WebGeneralView power={power} ui={ui} /> : <WebCapabilityView key={capability} power={power} ui={ui} capability={capability} />}
-    </Page>;
-  },
-});
+/** 通用宿主使用分类设置，Desktop 注入离页与提交期间的分类切换检查。 */
+export const WEB_POWER_RENDERER = create_web_power_renderer();
+
+/** 固定 Renderer 身份避免刷新与导航重新挂载含凭据的草稿。 */
+export function create_web_power_renderer(options: WebRendererOptions = {}) {
+  return define_power_renderer({
+    activity: WEB_ACTIVITY_RENDERER,
+    sidebar: function web_sidebar({ navigation, ui }) {
+      const { Sidebar, ListItem } = ui.components;
+      const selected = read_web_category(navigation.route.capability);
+      return <Sidebar>{web_categories.map(({ key, label }) => <ListItem key={key} label={label} active={key === selected} on_select={() => navigation.navigate({ capability: key })} />)}</Sidebar>;
+    },
+    mainview: function web_mainview(props) {
+      return <WebSettingsPage {...props} options={options} />;
+    },
+  });
+}
+
+export type { WebRendererOptions } from "./use_web_settings.js";
