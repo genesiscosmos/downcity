@@ -1,0 +1,9 @@
+/** Shared PillSwitcher palette: matching subtle track and emphasis selection, with existing motion geometry. */
+@layer components {
+  .pill-switcher { background-color: var(--surface-subtle); color: var(--muted-foreground); }
+  .pill-switcher > [data-pill-indicator] { background-color: var(--surface-emphasis); }
+  .pill-switcher [data-pill-option] { background-color: transparent; color: var(--muted-foreground); }
+  .pill-switcher [data-pill-option]:where([aria-checked="true"]) { color: var(--foreground); }
+  .pill-switcher [data-pill-option]:where(:not([aria-checked="true"]):not(:disabled):hover) { background-color: var(--surface-emphasis); color: var(--foreground); }
+  .pill-switcher [data-pill-option]:where(:not(:disabled):active) { background-color: var(--interaction-selected); color: var(--foreground); }
+}

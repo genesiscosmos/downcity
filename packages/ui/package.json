@@ -23,6 +23,7 @@
     "./src/chat.css",
     "./src/activity-detail-panel.css",
     "./src/status-panel.css",
+    "./src/pill-switcher.css",
     "./src/activity.css"
   ],
   "main": "./dist/index.cjs",
@@ -45,6 +46,7 @@
     },
     "./chat.css": "./src/chat.css",
     "./status-panel.css": "./src/status-panel.css",
+    "./pill-switcher.css": "./src/pill-switcher.css",
     "./activity.css": "./src/activity.css"
   },
   "files": [
@@ -56,6 +58,7 @@
     "src/chat.css",
     "src/activity-detail-panel.css",
     "src/status-panel.css",
+    "src/pill-switcher.css",
     "src/activity.css"
   ],
   "scripts": {

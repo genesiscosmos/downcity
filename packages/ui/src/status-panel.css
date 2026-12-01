@@ -1,18 +1,11 @@
-/** 状态面板列表、交互表单与待处理区布局；由宿主加载一次。 */
+/** 状态面板列表、交互表单与待处理区布局；分类控件复用同一份分段器配色。 */
+@import "./pill-switcher.css";
 /**
  * StatusPanel 内容条目的共享几何与反馈。
  * 外壳负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
  * Queue 与子会话共用行规则；交互表单仅对选项应用同一规则，不增加卡片外框。
  */
-/* 分类胶囊的 hover 独立于滑动选中背景，收起时也有明确反馈。 */
-.chat-status-panel [data-pill-option]:not(:disabled):hover {
-  background-color: var(--control-hover);
-}
-
-.chat-status-panel [data-pill-option][aria-checked="true"]:not(:disabled):hover {
-  background-color: var(--interaction-active);
-}
-
+/* 分类胶囊直接使用共享 PillSwitcher 颜色契约，不在状态面板内另设覆盖。 */
 .status-panel-list-area {
   min-width: 0;
   padding: 6px;

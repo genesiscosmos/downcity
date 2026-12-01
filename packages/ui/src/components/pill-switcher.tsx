@@ -31,8 +31,8 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
   };
   const focus_value = props.options.find((option) => option.value === props.value && !option.disabled)?.value
     ?? props.options.find((option) => !option.disabled)?.value;
-  return <div ref={group_ref} role="radiogroup" aria-label={props.aria_label} className={cn("relative isolate inline-flex h-8 w-fit max-w-full flex-none items-center rounded-full bg-control-track p-1", props.class_name)}>
-    <span ref={indicator_ref} aria-hidden="true" className={selection_indicator_class_name} />
+  return <div ref={group_ref} role="radiogroup" aria-label={props.aria_label} className={cn("relative isolate inline-flex h-8 w-fit max-w-full flex-none items-center pill-switcher rounded-full p-1", props.class_name)}>
+    <span ref={indicator_ref} data-pill-indicator aria-hidden="true" className={cn(selection_indicator_class_name, "bg-surface-emphasis")} />
     {props.options.map((option) => <button
       key={option.value}
       type="button"
@@ -43,7 +43,7 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
       aria-controls={props.controlled_panel_id}
       aria-expanded={props.controlled_panel_id ? props.value === option.value : undefined}
       data-pill-option={option.value}
-      className="relative z-10 inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full bg-transparent px-2.5 text-2xs leading-none text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring/30 aria-checked:text-foreground disabled:pointer-events-none disabled:opacity-50"
+      className="relative z-10 inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none transition-colors hover:text-foreground focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring/30 aria-checked:text-foreground disabled:pointer-events-none disabled:opacity-50"
       onClick={() => props.on_value_change(option.value)}
       onKeyDown={(event) => handle_key_down(event, option.value)}
     >{option.label}</button>)}
