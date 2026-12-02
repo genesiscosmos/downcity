@@ -1,9 +1,30 @@
+/**
+ * Resizable panels preserve library layout constraints, pointer/keyboard resizing and refs.
+ * SDK skins follow aria-orientation and data-separator hover/active/disabled states.
+ */
 "use client";
-/** Vibecape 风格可调节面板组件组。 */
+
 import { GripVerticalIcon } from "lucide-react";
 import * as Primitive from "react-resizable-panels";
 import { cn } from "../lib/utils";
-const ResizablePanelGroup = ({ className, ...props }: Primitive.GroupProps) => <Primitive.Group className={cn("flex h-full w-full data-[orientation=vertical]:flex-col", className)} {...props} />;
-const ResizablePanel = (props: Primitive.PanelProps) => <Primitive.Panel {...props} />;
-const ResizableHandle = ({ className, withHandle = false, ...props }: Primitive.SeparatorProps & { withHandle?: boolean }) => <Primitive.Separator className={cn("relative flex w-px items-center justify-center bg-divider outline-none after:absolute after:inset-y-0 after:left-1/2 after:w-2 after:-translate-x-1/2 focus-visible:bg-ring data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=horizontal]:after:inset-x-0 data-[orientation=horizontal]:after:h-2 data-[orientation=horizontal]:after:w-auto data-[orientation=horizontal]:after:translate-x-0", className)} {...props}>{withHandle ? <span className="relative z-10 flex size-5 items-center justify-center rounded bg-surface-emphasis text-muted-foreground"><GripVerticalIcon className="size-3" /></span> : null}</Primitive.Separator>;
-export { ResizableHandle, ResizablePanel, ResizablePanelGroup };
+
+function resizable_panel_group({ className: class_name, ...props }: Primitive.GroupProps) {
+  return <Primitive.Group data-slot="resizable-panel-group" className={cn("dc-resizable-group", class_name)} {...props} />;
+}
+
+function resizable_panel(props: Primitive.PanelProps) {
+  return <Primitive.Panel {...props} />;
+}
+
+function resizable_handle({ className: class_name, withHandle: with_handle = false, ...props }: Primitive.SeparatorProps & {
+  /** Displays a decorative grip without changing the separator hit target or keyboard behavior. */
+  withHandle?: boolean;
+}) {
+  return (
+    <Primitive.Separator data-slot="resizable-handle" className={cn("dc-resizable-handle", class_name)} {...props}>
+      {with_handle ? <span aria-hidden="true" className="dc-resizable-grip"><GripVerticalIcon className="dc-resizable-grip-icon" /></span> : null}
+    </Primitive.Separator>
+  );
+}
+
+export { resizable_handle as ResizableHandle, resizable_panel as ResizablePanel, resizable_panel_group as ResizablePanelGroup };

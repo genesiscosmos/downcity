@@ -19,13 +19,7 @@ function ButtonGroup({
       role="group"
       data-slot="button-group"
       data-orientation={orientation}
-      className={cn(
-        "group/button-group flex w-fit items-stretch [&>[data-slot=button]]:relative [&>[data-slot=button]]:rounded-none [&>[data-slot=button]]:focus-visible:z-10",
-        orientation === "horizontal"
-          ? "flex-row [&>[data-slot=button]+[data-slot=button]]:-ml-px [&>[data-slot=button]:first-child]:rounded-l-md [&>[data-slot=button]:last-child]:rounded-r-md"
-          : "flex-col [&>[data-slot=button]+[data-slot=button]]:-mt-px [&>[data-slot=button]:first-child]:rounded-t-md [&>[data-slot=button]:last-child]:rounded-b-md",
-        className,
-      )}
+      className={cn("group/button-group dc-button-group", className)}
       {...props}
     />
   );

@@ -36,7 +36,7 @@ function render_part(part: DowncityChatMessagePart, on_respond_interaction?: Dow
 /** 交互只显示历史状态；唯一可操作表单位于输入框上方的 StatusPanel。 */
 function InteractionHistory({ part }: { /** 只读的交互状态投影。 */ part: DowncityChatContentPart }) {
   const translate = use_control_translation("chat");
-  return <p className="text-xs text-muted-foreground">{part.title} · {translate(`interaction.${part.interaction_status ?? "pending"}`)}</p>;
+  return <p className="text-xs dc-chat-muted-text">{part.title} · {translate(`interaction.${part.interaction_status ?? "pending"}`)}</p>;
 }
 
 /** 连续活动交给完整 Activity；交互附属记录不打断工具分组，也不复制操作表单。 */

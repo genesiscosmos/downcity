@@ -21,8 +21,8 @@ import { use_theme_portal_container } from "./theme-container";
 
 const Select = SelectPrimitive.Root;
 
-function SelectValue(props: SelectPrimitive.Value.Props) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />;
+function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
+  return <SelectPrimitive.Value data-slot="select-value" className={(control_state) => cn("dc-select-value", typeof className === "function" ? className(control_state) : className)} {...props} />;
 }
 
 function SelectTrigger({
@@ -35,14 +35,12 @@ function SelectTrigger({
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
       data-size={size}
-      className={cn(
-        "inline-flex min-w-36 items-center justify-between gap-1.5 rounded-lg border border-transparent bg-control-surface px-2 text-xs text-muted-foreground outline-none transition-colors hover:bg-control-hover hover:text-foreground focus:bg-control-hover focus:text-foreground disabled:cursor-not-allowed disabled:opacity-50 data-[size=default]:h-8 data-[size=sm]:h-6 data-[size=sm]:px-2 data-[size=sm]:text-xs [&_svg]:size-5",
-        className,
-      )}
+      data-control-size={size === "sm" ? "compact" : size}
+      className={(control_state) => cn("dc-field dc-field-trigger dc-select-trigger", typeof className === "function" ? className(control_state) : className)}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon className="shrink-0 text-current opacity-60">
+      <SelectPrimitive.Icon className="dc-select-icon">
         <ChevronDownIcon />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
@@ -56,6 +54,7 @@ function SelectContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
+  positioner_class_name,
   ...props
 }: DowncitySelectContentProps) {
   const theme_container = use_theme_portal_container();
@@ -67,23 +66,23 @@ function SelectContent({
         side={side}
         sideOffset={sideOffset}
         alignItemWithTrigger={false}
-        className="z-50 outline-none"
+        className={cn("dc-select-positioner", positioner_class_name)}
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
-          className={cn(
-            "min-w-[var(--anchor-width)] overflow-hidden rounded-xl border border-divider bg-popover text-popover-foreground outline-none data-open:animate-in data-open:fade-in data-open:slide-in-from-top-1 data-closed:animate-out data-closed:fade-out-0 duration-150",
-            className,
+          className={(control_state) => cn(
+            "dc-select-popup",
+            typeof className === "function" ? className(control_state) : className,
           )}
           {...props}
         >
-          <SelectPrimitive.ScrollUpArrow className="flex h-7 cursor-default items-center justify-center bg-popover text-muted-foreground [&_svg]:size-4">
+          <SelectPrimitive.ScrollUpArrow className="dc-select-scroll">
             <ChevronUpIcon />
           </SelectPrimitive.ScrollUpArrow>
-          <SelectPrimitive.List className="max-h-80 overflow-y-auto p-1">
+          <SelectPrimitive.List className="dc-select-list">
             {children}
           </SelectPrimitive.List>
-          <SelectPrimitive.ScrollDownArrow className="flex h-7 cursor-default items-center justify-center bg-popover text-muted-foreground [&_svg]:size-4">
+          <SelectPrimitive.ScrollDownArrow className="dc-select-scroll">
             <ChevronDownIcon />
           </SelectPrimitive.ScrollDownArrow>
         </SelectPrimitive.Popup>
@@ -96,7 +95,7 @@ function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
     <SelectPrimitive.Group
       data-slot="select-group"
-      className={cn("flex flex-col", className)}
+      className={(control_state) => cn("dc-select-group", typeof className === "function" ? className(control_state) : className)}
       {...props}
     />
   );
@@ -106,7 +105,7 @@ function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) 
   return (
     <SelectPrimitive.GroupLabel
       data-slot="select-label"
-      className={cn("px-2 py-1.5 text-xs font-medium text-muted-foreground", className)}
+      className={(control_state) => cn("dc-select-label", typeof className === "function" ? className(control_state) : className)}
       {...props}
     />
   );
@@ -121,22 +120,19 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn(
-        "group/select-item relative flex w-full cursor-default select-none items-center gap-2.5 rounded-floating-item py-1.5 pr-2 pl-7 text-xs text-foreground outline-none transition-colors duration-100 data-highlighted:bg-interaction-hover data-highlighted:text-foreground data-selected:bg-interaction-selected data-selected:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
-        description && "items-start",
-        className,
-      )}
+      data-description={description ? "" : undefined}
+      className={(control_state) => cn("dc-select-item", typeof className === "function" ? className(control_state) : className)}
       {...props}
     >
-      <SelectPrimitive.ItemIndicator className="absolute left-1.5 flex size-4 items-center justify-center [&_svg]:size-3.5">
+      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator">
         <CheckIcon />
       </SelectPrimitive.ItemIndicator>
-      <div className="min-w-0 flex-1">
-        <SelectPrimitive.ItemText className="block truncate leading-tight">
+      <div className="dc-select-item-body">
+        <SelectPrimitive.ItemText className="dc-select-item-text">
           {children}
         </SelectPrimitive.ItemText>
         {description ? (
-          <span className="mt-0.5 block truncate text-[10px] text-muted-foreground">
+          <span className="dc-select-description">
             {description}
           </span>
         ) : null}
@@ -149,7 +145,7 @@ function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Prop
   return (
     <SelectPrimitive.Separator
       data-slot="select-separator"
-      className={cn("-mx-1 my-1 h-px bg-divider", className)}
+      className={(control_state) => cn("dc-select-separator", typeof className === "function" ? className(control_state) : className)}
       {...props}
     />
   );

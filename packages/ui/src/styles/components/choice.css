@@ -1,0 +1,160 @@
+/**
+ * Shared Base UI and native choice painting. Native inputs retain browser form/reset events.
+ * State precedence: rest, selected, hover, press, invalid, disabled; focus is independent.
+ * Disabled colors replace opacity, so a disabled option container never dims a control twice.
+ */
+@layer components {
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])) {
+  --choice-size: var(--ui-choice-size);
+  --choice-current-background: var(--choice-background);
+  --choice-current-border: var(--choice-border);
+  --choice-current-foreground: var(--choice-checked-foreground);
+  appearance: none;
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--choice-size);
+  height: var(--choice-size);
+  margin: 0;
+  padding: 0;
+  vertical-align: middle;
+  border: 1px solid var(--choice-current-border);
+  border-radius: var(--ui-radius-chip);
+  background: var(--choice-current-background);
+  color: var(--choice-current-foreground);
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard);
+}
+.dc-choice:where([data-control-size="compact"]), [data-input-choices] input[type="checkbox"] { --choice-size: 0.9375rem; }
+.dc-radio { border-radius: 50%; }
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:checked, :indeterminate, [data-checked], [data-indeterminate]) {
+  --choice-current-background: var(--choice-checked-background);
+  --choice-current-border: var(--choice-checked-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
+  --choice-current-background: var(--choice-hover-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
+  --choice-current-background: var(--choice-checked-hover-background);
+  --choice-current-border: var(--choice-checked-hover-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
+  --choice-current-background: var(--choice-pressed-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
+  --choice-current-background: var(--choice-checked-pressed-background);
+  --choice-current-border: var(--choice-checked-pressed-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where([aria-invalid="true"], [data-invalid]) {
+  --choice-current-border: var(--choice-invalid-border);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is([aria-invalid="true"], [data-invalid]):not(:checked, :indeterminate, [data-checked], [data-indeterminate])) {
+  --choice-current-background: var(--choice-invalid-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:disabled, [data-disabled], [aria-disabled="true"]) {
+  --choice-current-background: var(--choice-disabled-background);
+  --choice-current-border: var(--choice-disabled-border);
+  --choice-current-foreground: var(--choice-disabled-foreground);
+  cursor: not-allowed;
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):is(:disabled, [data-disabled], [aria-disabled="true"])) {
+  --choice-current-background: var(--choice-disabled-checked-background);
+  --choice-current-border: var(--choice-disabled-checked-background);
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:focus-visible), .dc-slider-thumb:has(> input:focus-visible), .dc-slider-native:has(> input:focus-visible) {
+  outline: 2px solid var(--choice-focus-ring);
+  outline-offset: 2px;
+}
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is([aria-invalid="true"], [data-invalid]):focus-visible),
+.dc-slider:where([aria-invalid="true"], [data-invalid]) .dc-slider-thumb:has(> input:focus-visible),
+.dc-slider-native:where([aria-invalid="true"]):has(> input:focus-visible) {
+  outline-color: var(--choice-invalid-focus-ring);
+}
+.dc-choice-indicator { display: grid; place-content: center; color: currentColor; }
+.dc-choice-indicator > svg { width: 0.875rem; height: 0.875rem; }
+.dc-checkbox [data-slot="checkbox-mixed"] { display: none; }
+.dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-check"] { display: none; }
+.dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-mixed"] { display: block; }
+.dc-radio-indicator { width: var(--ui-choice-indicator-size); height: var(--ui-choice-indicator-size); border-radius: 50%; background: currentColor; }
+/* Native indicators also serve editor task nodes that use the shared choice skin. */
+:is(input.dc-checkbox, :where([data-input-choices] input[type="checkbox"])):where(:checked)::before {
+  content: "";
+  width: 0.4375rem;
+  height: 0.25rem;
+  margin-top: -0.125rem;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+:is(input.dc-checkbox, :where([data-input-choices] input[type="checkbox"])):where(:indeterminate)::before {
+  content: "";
+  width: 0.5rem;
+  height: 2px;
+  margin: 0;
+  border: 0;
+  background: currentColor;
+  transform: none;
+}
+input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-indicator-size); height: var(--ui-choice-indicator-size); border-radius: 50%; background: currentColor; }
+.dc-switch {
+  width: var(--ui-switch-width);
+  height: var(--ui-switch-height);
+  justify-content: flex-start;
+  padding: calc((var(--ui-switch-height) - var(--ui-switch-thumb-size)) / 2);
+  border: 0;
+  border-radius: 999px;
+}
+.dc-switch:where(:not([data-checked], [data-disabled], :disabled)) { --choice-current-background: var(--switch-track-background); }
+.dc-switch:where(:not([data-checked], [data-disabled], :disabled):hover) { --choice-current-background: var(--switch-track-hover-background); }
+.dc-switch:where(:not([data-checked], [data-disabled], :disabled):active) { --choice-current-background: var(--switch-track-pressed-background); }
+.dc-switch:where(:is([aria-invalid="true"], [data-invalid]):not([data-checked], [data-disabled], :disabled)) { --choice-current-background: var(--choice-invalid-background); }
+.dc-switch:where(:is([aria-invalid="true"], [data-invalid]):not([data-disabled], :disabled)) { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
+.dc-switch-thumb {
+  display: block;
+  pointer-events: none;
+  flex-shrink: 0;
+  width: var(--ui-switch-thumb-size);
+  height: var(--ui-switch-thumb-size);
+  border-radius: 50%;
+  background: var(--switch-thumb-background);
+  transition: transform var(--ui-duration-normal) var(--ui-ease-standard), background-color var(--ui-duration-fast) var(--ui-ease-standard);
+}
+.dc-switch-thumb:where([data-checked]) { transform: translateX(calc(var(--ui-switch-width) - var(--ui-switch-height))); background: var(--switch-checked-thumb-background); }
+.dc-switch:where([dir="rtl"]) .dc-switch-thumb:where([data-checked]), [dir="rtl"] .dc-switch-thumb:where([data-checked]) { transform: translateX(calc(var(--ui-switch-height) - var(--ui-switch-width))); }
+.dc-switch:where([data-disabled], :disabled) .dc-switch-thumb { background: var(--choice-disabled-foreground); }
+/** Slider keeps its bar silhouette; the active or keyboard-focused thumb becomes visible. */
+.dc-slider, .dc-slider-native { position: relative; display: flex; align-items: center; width: 12rem; height: var(--ui-switch-height); touch-action: none; user-select: none; border-radius: 999px; }
+.dc-slider-control { display: flex; align-items: center; width: 100%; height: 100%; }
+.dc-slider-track { position: relative; width: 100%; height: var(--ui-slider-track-height); overflow: hidden; border-radius: 999px; background: var(--slider-track-background); }
+.dc-slider-fill { border-radius: inherit; background: var(--slider-fill-background); }
+.dc-slider-thumb { width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); border-radius: 50%; background: transparent; outline: none; }
+.dc-slider:where(:not([data-disabled])) .dc-slider-control:where(:hover) .dc-slider-track,
+.dc-slider-native:where(:not(:has(> input:disabled))):hover .dc-slider-track { background: var(--slider-track-hover-background); }
+.dc-slider:where(:not([data-disabled])):has(.dc-slider-thumb > input:focus-visible, .dc-slider-thumb-active) .dc-slider-fill,
+.dc-slider-native:where(:not(:has(> input:disabled))):has(> input:focus-visible, > input:active) .dc-slider-fill { background: var(--slider-active-fill-background); }
+.dc-slider-thumb:where(:has(> input:focus-visible), .dc-slider-thumb-active) { background: var(--slider-thumb-background); box-shadow: inset 0 0 0 1px var(--slider-thumb-foreground); }
+.dc-slider:where([data-invalid], [aria-invalid="true"]) .dc-slider-track,
+.dc-slider-native:where([aria-invalid="true"]) .dc-slider-track { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
+.dc-slider:where([data-disabled]) .dc-slider-track,
+.dc-slider-native:has(> input:disabled) .dc-slider-track { background: var(--choice-disabled-background); }
+.dc-slider:where([data-disabled]) .dc-slider-fill,
+.dc-slider-native:has(> input:disabled) .dc-slider-fill { background: var(--choice-disabled-checked-background); }
+.dc-slider:where([data-disabled]) { cursor: not-allowed; }
+.dc-slider-native .dc-slider-track { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.dc-slider-native .dc-slider-fill { position: absolute; inset-block: 0; inset-inline-start: 0; }
+.dc-slider-native > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.dc-slider-native > input:disabled { cursor: not-allowed; }
+.dc-slider-native-thumb { position: absolute; top: 50%; width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%; background: transparent; }
+.dc-slider-native:has(> input:focus-visible, > input:not(:disabled):active) .dc-slider-native-thumb { background: var(--slider-thumb-background); box-shadow: inset 0 0 0 1px var(--slider-thumb-foreground); }
+[dir="rtl"] .dc-slider-native-thumb { transform: translate(50%, -50%); }
+.dc-slider:where([data-orientation="vertical"]) { width: var(--ui-switch-height); height: 12rem; }
+.dc-slider:where([data-orientation="vertical"]) .dc-slider-control { justify-content: center; }
+.dc-slider:where([data-orientation="vertical"]) .dc-slider-track { width: var(--ui-slider-track-height); height: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  .dc-choice, [data-input-choices] input[type="checkbox"], .dc-switch-thumb { transition: none; }
+}
+}

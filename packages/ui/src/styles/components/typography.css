@@ -1,0 +1,21 @@
+/** Typography painting without global selectors; annotations pair foreground and fill. */
+@layer components {
+  .dc-type-text { color: var(--typography-foreground); }
+  .dc-type-muted { color: var(--typography-muted-foreground); }
+  .dc-type-border { border-color: var(--typography-border); }
+  .dc-type-list::marker, .dc-type-list > li::marker { color: var(--typography-muted-foreground); }
+  .dc-type-code { background: var(--typography-code-background); color: var(--typography-code-foreground); }
+  .dc-type-link { color: var(--typography-link-foreground); text-decoration-color: var(--typography-border); }
+  .dc-type-link:where(:hover, :active) { color: var(--typography-link-hover-foreground); text-decoration-color: currentColor; }
+  .dc-type-link:focus-visible { outline: 2px solid var(--typography-focus-ring); outline-offset: 2px; }
+  .dc-annotation { background: var(--annotation-background); border-color: var(--annotation-border); color: var(--annotation-foreground); }
+  .dc-annotation[data-tone="note"] { --annotation-background: var(--alert-neutral-background); --annotation-foreground: var(--alert-neutral-foreground); --annotation-border: var(--alert-neutral-border); }
+  .dc-annotation[data-tone="info"] { --annotation-background: var(--alert-info-background); --annotation-foreground: var(--alert-info-foreground); --annotation-border: var(--alert-info-border); }
+  .dc-annotation[data-tone="warning"] { --annotation-background: var(--alert-warning-background); --annotation-foreground: var(--alert-warning-foreground); --annotation-border: var(--alert-warning-border); }
+  .dc-annotation[data-tone="danger"] { --annotation-background: var(--alert-danger-background); --annotation-foreground: var(--alert-danger-foreground); --annotation-border: var(--alert-danger-border); }
+  .dc-annotation .dc-type-text, .dc-annotation .dc-type-muted { color: inherit; }
+  .dc-task-text[data-checked="true"] { color: var(--typography-muted-foreground); text-decoration: line-through; }
+  .dc-task-marker { border-color: var(--choice-border); background: var(--choice-background); color: var(--choice-checked-foreground); }
+  .dc-task-text[data-checked="true"] .dc-task-marker { border-color: var(--choice-checked-background); background: var(--choice-checked-background); }
+  @media (prefers-reduced-motion: reduce) { .dc-type-link { transition: none; } }
+}

@@ -1,5 +1,6 @@
 /** Shared tag color contract, rebound on every theme boundary. Geometry remains in existing components. */
 :where(:root), [data-theme] {
+  --tag-focus-ring: var(--tone-neutral-solid);
   --tag-neutral-background: var(--tone-neutral-fill);
   --tag-neutral-foreground: var(--tone-neutral-text);
   --tag-neutral-border: var(--tone-neutral-border);

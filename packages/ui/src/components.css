@@ -1,5 +1,6 @@
 /** Shared component rendering entry; includes its theme vocabulary and stable cascade order. */
 @import "./layers.css";
+@import "./foundations/index.css";
 @import "./themes/index.css";
 @import "./styles/theme-container.css";
 @import "./styles/components/tag.css";
@@ -7,3 +8,29 @@
 @import "./styles/components/chip.css";
 @import "./styles/components/status.css";
 @import "./styles/components/button.css";
+
+@import "./styles/components/field.css";
+
+@import "./styles/components/choice.css";
+
+@import "./styles/components/select.css";
+
+@import "./styles/components/menu.css";
+@import "./styles/components/floating.css";
+@import "./styles/components/navigation.css";
+@import "./styles/components/surface.css";
+@import "./styles/components/modal.css";
+@import "./styles/components/toast.css";
+@import "./styles/components/data-display.css";
+@import "./styles/components/feedback-ui.css";
+@import "./styles/components/form-layout.css";
+@import "./styles/components/command.css";
+@import "./styles/components/typography.css";
+
+@import "./styles/components/preview.css";
+
+@import "./styles/components/chat-composite.css";
+
+@import "./styles/components/activity-composite.css";
+
+@import "./styles/components/desktop-adapters.css";

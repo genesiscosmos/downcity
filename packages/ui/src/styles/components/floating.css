@@ -1,0 +1,71 @@
+/** Nonmodal Popup skins and Base UI transition states. Desktop retains its own opening motion classes. */
+@layer components {
+  .dc-popover, .dc-hover-card {
+    z-index: 50;
+    width: 18rem;
+    overflow: hidden;
+    border: 1px solid var(--popover-border);
+    border-radius: var(--ui-radius-surface);
+    background: var(--popover-background);
+    color: var(--popover-text);
+    outline: none;
+  }
+  .dc-popover { padding: var(--ui-spacing); }
+  .dc-hover-card {
+    padding: calc(var(--ui-spacing) * 3);
+    border-color: var(--hover-card-border);
+    background: var(--hover-card-background);
+    color: var(--hover-card-foreground);
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-line-height-sm);
+  }
+  /* Desktop already pads its content children; keep this geometry contract intact. */
+  .dc-popover-desktop { padding: 0; }
+  .dc-popover-desktop > div { padding: var(--ui-spacing); }
+  .dc-tooltip {
+    z-index: 50;
+    position: relative;
+    display: inline-flex;
+    width: fit-content;
+    max-width: 20rem;
+    align-items: center;
+    gap: calc(var(--ui-spacing) * 1.5);
+    border-radius: var(--ui-radius-control);
+    padding: calc(var(--ui-spacing) * 1.5) calc(var(--ui-spacing) * 3);
+    background: var(--tooltip-background);
+    color: var(--tooltip-foreground);
+    font-size: var(--ui-font-size-xs);
+    line-height: var(--ui-line-height-xs);
+    transform-origin: var(--transform-origin);
+  }
+  .dc-tooltip:has([data-slot="kbd"]) { padding-right: calc(var(--ui-spacing) * 1.5); }
+  .dc-tooltip [data-slot="kbd"] { position: relative; isolation: isolate; z-index: 50; border-radius: var(--ui-radius-chip); }
+  .dc-tooltip-arrow {
+    z-index: 50;
+    width: calc(var(--ui-spacing) * 2.5);
+    height: calc(var(--ui-spacing) * 2.5);
+    transform: translateY(calc(-50% - 2px)) rotate(45deg);
+    border-radius: 2px;
+    background: var(--tooltip-background);
+    fill: var(--tooltip-background);
+  }
+  .dc-tooltip-arrow:where([data-side="bottom"]) { top: var(--ui-spacing); }
+  .dc-tooltip-arrow:where([data-side="top"]) { bottom: calc(var(--ui-spacing) * -2.5); }
+  .dc-tooltip-arrow:where([data-side="right"], [data-side="inline-end"]) { top: 50% !important; left: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
+  .dc-tooltip-arrow:where([data-side="left"], [data-side="inline-start"]) { top: 50% !important; right: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
+  .dc-floating-motion {
+    --floating-offset-x: 0px;
+    --floating-offset-y: 0px;
+    transform-origin: var(--transform-origin);
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-out), transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .dc-floating-motion:where([data-side="bottom"]) { --floating-offset-y: calc(var(--ui-spacing) * -1); }
+  .dc-floating-motion:where([data-side="top"]) { --floating-offset-y: var(--ui-spacing); }
+  .dc-floating-motion:where([data-side="left"], [data-side="inline-start"]) { --floating-offset-x: var(--ui-spacing); }
+  .dc-floating-motion:where([data-side="right"], [data-side="inline-end"]) { --floating-offset-x: calc(var(--ui-spacing) * -1); }
+  .dc-floating-motion:where([data-starting-style], [data-ending-style]) { opacity: 0; transform: translate(var(--floating-offset-x), var(--floating-offset-y)); }
+  .dc-tooltip.dc-floating-motion:where([data-starting-style], [data-ending-style]) { transform: translate(var(--floating-offset-x), var(--floating-offset-y)) scale(.95); }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-popover, .dc-hover-card, .dc-tooltip, .dc-floating-motion { animation: none !important; transition: none !important; }
+  }
+}

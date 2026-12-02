@@ -34,10 +34,10 @@ function MessageQueueContent(props: MessageQueueProps) {
       const is_editing = message.message_id === props.editing_message_id;
       const text = read_chat_composer_visible_text(message.input);
       const atom_count = count_chat_composer_atoms(message.input);
-      return <div key={message.message_id} aria-current={is_editing ? "true" : undefined} className="status-panel-item text-muted-foreground">
+      return <div key={message.message_id} aria-current={is_editing ? "true" : undefined} className="status-panel-item status-panel-queue-item">
         {/* 状态图标共用固定占位，进入编辑或发送状态时正文保持对齐。 */}
         <span role={is_editing ? "img" : undefined} aria-label={is_editing ? translate("queue.editing") : undefined} title={is_editing ? translate("queue.editing") : undefined} className="flex size-4 shrink-0 items-center justify-center">
-          {is_editing ? <TbPencil className="size-3" aria-hidden="true" /> : message.sending ? <TbLoader2 className="size-3 animate-spin text-muted-foreground" /> : <TbCornerDownRight className="size-3 text-subtle-foreground" />}
+          {is_editing ? <TbPencil className="size-3" aria-hidden="true" /> : message.sending ? <TbLoader2 className="status-panel-queue-icon size-3 animate-spin" /> : <TbCornerDownRight className="status-panel-queue-placeholder size-3" />}
         </span>
           <div className="downcity-writing-text chat-text-size-content min-w-0 flex-1"><span className="chat-queued-message-text block whitespace-pre-wrap break-words">{text || translate("queue.contents", { count: atom_count })}</span>{atom_count ? (props.render_resources?.(message.input) ?? <QueuedMessageResources input={message.input} />) : null}</div>
           <StatusPanelButton size="inline-icon" aria-label={translate("queue.send_now")} title={translate("queue.send_now")} disabled={message.sending || editing} onClick={() => void props.send_queued_message(message.message_id)}><TbCornerDownRight /></StatusPanelButton>

@@ -96,7 +96,7 @@ function ApprovalCard({ part, respond, presentation, external_heading }: AgentIn
         <StatusPanelButton variant="primary" size="chat-action" disabled={Boolean(submitting)} onClick={() => void submit("approved")}>{submitting === "approve" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbCheck aria-hidden="true" />}{translate("chat:activity.allow")}</StatusPanelButton>
         <StatusPanelButton size="chat-action" disabled={Boolean(submitting)} onClick={() => void submit("denied")}>{submitting === "deny" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbX aria-hidden="true" />}{translate("chat:activity.deny")}</StatusPanelButton>
       </footer>
-      {submit_error ? <p role="alert" className="text-2xs text-destructive">{submit_error}</p> : null}
+      {submit_error ? <p role="alert" className="interaction-error">{submit_error}</p> : null}
     </>}
   </section>;
 }
@@ -154,7 +154,7 @@ function QuestionCard({ part, respond, answer_placeholder, presentation, externa
     </header> : null}
     <QuestionField question={question} placeholder={answer_placeholder} value={answers[question.question_id]} disabled={submitting} labelled_by={prompt_id} set_value={(value) => set_answers((current) => ({ ...current, [question.question_id]: value }))} />
     {presentation === "input" && !private_question ? <InteractionNote value={note} disabled={submitting} set_value={set_note} /> : null}
-    {submit_error ? <p role="alert" className={presentation === "input" ? "interaction-error" : "text-2xs text-destructive"}>{submit_error}</p> : null}
+    {submit_error ? <p role="alert" className="interaction-error">{submit_error}</p> : null}
     <footer className="interaction-card-actions">
       {presentation !== "input" && !private_question ? <InteractionNote value={note} disabled={submitting} set_value={set_note} /> : null}
       {presentation === "input"
@@ -194,7 +194,7 @@ function InteractionResult({ part }: Pick<AgentInteractionProps, "part">) {
   const questions = interaction_questions(part.request);
   const note = read_interaction_note(part);
   const status = part.request.type === "approval" ? approval_result_label(part, translate) : interaction_status_label(part, translate);
-  return <section className="interaction-card">
+  return <section className="interaction-card" data-interaction-status={part.status}>
     <header className="interaction-card-header"><span className="interaction-card-title">{resolve_agent_interaction_title(part, translate)}</span><span className="interaction-card-meta">{status}</span></header>
     {questions.some((question) => is_answer_complete(answers[question.question_id])) ? <dl className="interaction-answer-list">{questions.map((question) => {
       const value = answers[question.question_id];
@@ -212,7 +212,7 @@ function InteractionResult({ part }: Pick<AgentInteractionProps, "part">) {
 /** 未注册业务类型的只读终态或占位卡片。 */
 function GenericInteractionCard({ part }: Pick<AgentInteractionProps, "part">) {
   const translate = use_control_translation();
-  return <section className="interaction-card" aria-labelledby={`${part.interaction_id}-title`}><header className="interaction-card-header"><span id={`${part.interaction_id}-title`} className="interaction-card-title">{resolve_agent_interaction_title(part, translate)}</span><span className="interaction-card-meta">{interaction_status_label(part, translate)}</span></header><div className="interaction-card-body">{translate("chat:activity.custom_required", { type: part.request.type })}</div></section>;
+  return <section className="interaction-card" data-interaction-status={part.status} aria-labelledby={`${part.interaction_id}-title`}><header className="interaction-card-header"><span id={`${part.interaction_id}-title`} className="interaction-card-title">{resolve_agent_interaction_title(part, translate)}</span><span className="interaction-card-meta">{interaction_status_label(part, translate)}</span></header><div className="interaction-card-body">{translate("chat:activity.custom_required", { type: part.request.type })}</div></section>;
 }
 
 /** 从已持久化响应中恢复问题答案。 */

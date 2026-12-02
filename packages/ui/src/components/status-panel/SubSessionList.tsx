@@ -16,7 +16,7 @@ function SubSessionListContent<Address>({ items, on_select }: SubSessionListProp
       {items.map((item) => {
         const title = item.title || translate("conversation.new");
         return <button key={item.key} type="button" title={title}
-          className="status-panel-item text-foreground"
+          className="status-panel-item"
           onClick={() => {
             set_error("");
             void on_select(item.address).catch((reason) => set_error(reason instanceof Error ? reason.message : String(reason)));
@@ -30,7 +30,7 @@ function SubSessionListContent<Address>({ items, on_select }: SubSessionListProp
         </button>;
       })}
     </div>
-    {error ? <p role="alert" className="px-2 py-1 text-2xs text-destructive">{error}</p> : null}
+    {error ? <p role="alert" className="status-panel-error px-2 py-1 text-2xs">{error}</p> : null}
   </div>;
 }
 

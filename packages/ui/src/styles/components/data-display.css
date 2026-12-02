@@ -1,0 +1,72 @@
+/**
+ * SDK data-display skins. Native table/anchor semantics and primitive pointer/keyboard
+ * handlers stay in React. Utility classes can still override geometry in the utilities layer.
+ * Resize orientation follows the separator's real aria-orientation, not an invented data attribute.
+ */
+@layer components {
+  .dc-table-container { width: 100%; overflow: hidden; border-radius: var(--ui-radius-surface); background-color: var(--table-background); color: var(--table-foreground); }
+  .dc-table-scroll { overflow-x: auto; }
+  .dc-table { width: 100%; caption-side: bottom; font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); color: var(--table-foreground); }
+  .dc-table-header { border-bottom: 1px solid var(--table-border); background-color: var(--table-header-background); color: var(--table-header-foreground); }
+  .dc-table-body > tr:last-child { border-bottom: 0; }
+  .dc-table-footer { border-top: 1px solid var(--table-border); background-color: var(--table-header-background); color: var(--table-foreground); font-weight: 500; }
+  .dc-table-row { border-bottom: 1px solid var(--table-border); background-color: var(--table-row-background); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-table-row:where(:hover) { background-color: var(--table-row-hover-background); color: var(--table-row-hover-foreground); }
+  .dc-table-row:where([data-state="selected"], [aria-selected="true"]) { background-color: var(--table-row-selected-background); color: var(--table-row-selected-foreground); }
+  .dc-table-row:where(:is([data-state="selected"], [aria-selected="true"]):hover) { background-color: var(--table-row-selected-hover-background); }
+  .dc-table-head { height: 2.25rem; padding-inline: 0.5rem; text-align: left; vertical-align: middle; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); font-weight: 500; }
+  .dc-table-cell { padding: 0.5rem; vertical-align: middle; font-size: inherit; line-height: inherit; }
+  .dc-table-caption { margin-top: 0.75rem; color: var(--table-muted-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
+  .dc-data-table-head { padding-inline: 0.75rem; }
+  .dc-data-table-cell { padding: 0.625rem 0.75rem; }
+  .dc-data-table-row:where([data-interactive="true"]) { cursor: pointer; }
+  .dc-data-table-row:where([data-interactive="true"]:focus-visible) { outline: 2px solid var(--table-row-focus-ring); outline-offset: -2px; }
+  .dc-data-table-row:where(:not([data-interactive="true"]):not([data-state="selected"], [aria-selected="true"]):hover) { background-color: var(--table-row-background); color: inherit; }
+  .dc-data-table-empty { padding: 2rem 0.75rem; text-align: center; font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); color: var(--table-muted-foreground); }
+
+  .dc-pagination { display: flex; justify-content: center; }
+  .dc-pagination-content { display: flex; list-style: none; align-items: center; gap: 0.25rem; padding: 0; }
+  .dc-pagination-item { list-style: none; }
+  .dc-pagination-link, .dc-pagination-ellipsis { display: inline-flex; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); color: var(--pagination-foreground); }
+  .dc-pagination-link { border-radius: var(--ui-radius-control); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-pagination-link:where(:not([aria-disabled="true"]):hover) { background-color: var(--pagination-hover-background); color: var(--pagination-hover-foreground); }
+  .dc-pagination-link:where([aria-current="page"]) { background-color: var(--pagination-current-background); color: var(--pagination-current-foreground); }
+  .dc-pagination-link:where([aria-current="page"]:not([aria-disabled="true"]):hover) { background-color: var(--pagination-current-hover-background); }
+  .dc-pagination-link:where(:focus-visible) { outline: 2px solid var(--pagination-focus-ring); outline-offset: 2px; }
+  .dc-pagination-link:where([aria-disabled="true"]) { background-color: transparent; color: var(--pagination-disabled-foreground); cursor: not-allowed; }
+  .dc-pagination-icon { width: 0.875rem; height: 0.875rem; }
+
+  .dc-avatar { position: relative; display: flex; width: 2rem; height: 2rem; flex-shrink: 0; overflow: hidden; border-radius: var(--ui-radius-avatar); background-color: var(--avatar-fallback-background); color: var(--avatar-fallback-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
+  .dc-avatar-image { width: 100%; height: 100%; object-fit: cover; }
+  .dc-avatar-fallback { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; background-color: var(--avatar-fallback-background); color: var(--avatar-fallback-foreground); }
+  .dc-kbd { pointer-events: none; display: inline-flex; min-height: 1.25rem; min-width: 1.25rem; align-items: center; justify-content: center; border: 1px solid var(--kbd-border); border-radius: var(--ui-radius-control); background-color: var(--kbd-background); padding-inline: 0.375rem; font-family: var(--ui-font-sans); font-size: var(--ui-font-size-3xs); font-weight: 500; line-height: var(--ui-line-height-3xs); color: var(--kbd-foreground); user-select: none; }
+  .dc-kbd-group { display: inline-flex; align-items: center; gap: 0.25rem; }
+
+  .dc-scroll-viewport { width: 100%; height: 100%; }
+  .dc-scroll-viewport:where(:focus-visible) { outline: 2px solid var(--scroll-focus-ring); outline-offset: -2px; }
+  .dc-scroll-content { min-width: 100%; }
+  .dc-scrollbar { display: flex; touch-action: none; user-select: none; padding: 1px; }
+  .dc-scrollbar:where([data-orientation="vertical"]) { width: 0.375rem; }
+  .dc-scrollbar:where([data-orientation="horizontal"]) { height: 0.375rem; }
+  .dc-scroll-thumb { flex: 1; border-radius: 999px; background-color: var(--scroll-thumb-background); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-scrollbar:where(:hover) .dc-scroll-thumb { background-color: var(--scroll-thumb-hover-background); }
+  .dc-scroll-thumb:where(:hover) { background-color: var(--scroll-thumb-hover-background); }
+  .dc-scrollbar:where(:active) .dc-scroll-thumb, .dc-scroll-thumb:where(:active, [data-scrolling]) { background-color: var(--scroll-thumb-active-background); }
+
+  .dc-resizable-group { display: flex; width: 100%; height: 100%; }
+  .dc-resizable-handle { position: relative; display: flex; width: 1px; align-items: center; justify-content: center; background-color: var(--resize-separator-background); outline: none; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-resizable-handle::after { content: ""; position: absolute; inset-block: 0; left: 50%; width: 0.5rem; transform: translateX(-50%); }
+  .dc-resizable-handle:where([aria-orientation="horizontal"]) { width: 100%; height: 1px; }
+  .dc-resizable-handle:where([aria-orientation="horizontal"])::after { inset-inline: 0; top: 50%; bottom: auto; width: auto; height: 0.5rem; transform: translateY(-50%); }
+  .dc-resizable-handle:where(:not([aria-disabled="true"]):hover, [data-separator="hover"]) { background-color: var(--resize-separator-hover-background); }
+  .dc-resizable-handle:where([data-separator="active"]) { background-color: var(--resize-separator-active-background); }
+  .dc-resizable-handle:where(:focus-visible) { background-color: var(--resize-separator-focus-background); outline: 2px solid var(--resize-separator-focus-ring); outline-offset: -1px; }
+  .dc-resizable-handle:where([aria-disabled="true"], [data-separator="disabled"]) { background-color: var(--resize-separator-disabled-background); }
+  .dc-resizable-grip { position: relative; z-index: 1; display: flex; width: 1.25rem; height: 1.25rem; align-items: center; justify-content: center; border-radius: var(--ui-radius-chip); background-color: var(--resize-handle-background); color: var(--resize-handle-foreground); }
+  .dc-resizable-grip-icon { width: 0.75rem; height: 0.75rem; }
+  .dc-resizable-handle:where([aria-orientation="horizontal"]) .dc-resizable-grip-icon { transform: rotate(90deg); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dc-table-row, .dc-pagination-link, .dc-scroll-thumb, .dc-resizable-handle { transition: none; }
+  }
+}

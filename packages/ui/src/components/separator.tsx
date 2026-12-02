@@ -19,10 +19,7 @@ function Separator({
     <SeparatorPrimitive
       data-slot="separator"
       orientation={orientation}
-      className={cn(
-        "shrink-0 bg-divider data-horizontal:h-px data-horizontal:w-full data-vertical:w-px data-vertical:self-stretch",
-        className,
-      )}
+      className={(control_state) => cn("dc-separator", typeof className === "function" ? className(control_state) : className)}
       {...props}
     />
   );

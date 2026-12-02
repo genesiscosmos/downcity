@@ -1,0 +1,24 @@
+/** Form layout, upload and empty-state roles; products supply content and lifecycle. */
+:where(:root), [data-theme] {
+  --form-label-foreground: var(--foreground);
+  --form-description-foreground: var(--muted-foreground);
+  --form-error-foreground: var(--tone-danger-text);
+  --form-row-hover-background: var(--tone-neutral-fill-subtle);
+  --upload-background: var(--background);
+  --upload-hover-background: var(--tone-neutral-fill-subtle);
+  --upload-drag-background: var(--tone-info-fill);
+  --upload-border: var(--tone-neutral-border);
+  --upload-drag-border: var(--tone-info-border-strong);
+  --upload-foreground: var(--foreground);
+  --upload-muted-foreground: var(--muted-foreground);
+  --upload-disabled-background: var(--tone-neutral-background);
+  --upload-disabled-foreground: var(--disabled-foreground);
+  --upload-focus-ring: var(--ring-focus);
+  --upload-list-background: var(--tone-neutral-fill-subtle);
+  --upload-separator: var(--divider);
+  --empty-background: var(--surface-subtle);
+  --empty-border: var(--border-subtle);
+  --empty-media-background: var(--surface-emphasis);
+  --empty-foreground: var(--foreground);
+  --empty-description-foreground: var(--muted-foreground);
+}

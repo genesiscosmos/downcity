@@ -1,12 +1,65 @@
-/** Vibecape 风格 Pagination 组件组。 */
-import type * as React from "react";
+/**
+ * Native pagination links consume SDK current, hover, disabled and focus roles.
+ * aria-disabled links cannot navigate or invoke click callbacks; enabled links retain native behavior.
+ */
+import { createElement as create_element, type ComponentProps } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "../lib/utils";
-const Pagination = ({ className, ...props }: React.ComponentProps<"nav">) => <nav aria-label="pagination" className={cn("flex justify-center", className)} {...props} />;
-const PaginationContent = ({ className, ...props }: React.ComponentProps<"ul">) => <ul className={cn("flex list-none items-center gap-1 p-0", className)} {...props} />;
-const PaginationItem = ({ className, ...props }: React.ComponentProps<"li">) => <li className={cn("list-none", className)} {...props} />;
-const PaginationLink = ({ className, isActive = false, ...props }: React.ComponentProps<"a"> & { isActive?: boolean }) => <a data-slot="pagination-link" aria-current={isActive ? "page" : undefined} className={cn("inline-flex size-6 items-center justify-center rounded-md text-xs text-muted-foreground hover:bg-interaction-hover hover:text-foreground aria-[current=page]:bg-interaction-selected aria-[current=page]:text-foreground", className)} {...props} />;
-const PaginationPrevious = (props: React.ComponentProps<typeof PaginationLink>) => <PaginationLink aria-label="Previous page" {...props}><ChevronLeftIcon className="size-3.5" /></PaginationLink>;
-const PaginationNext = (props: React.ComponentProps<typeof PaginationLink>) => <PaginationLink aria-label="Next page" {...props}><ChevronRightIcon className="size-3.5" /></PaginationLink>;
-const PaginationEllipsis = ({ className, ...props }: React.ComponentProps<"span">) => <span data-slot="pagination-ellipsis" aria-hidden="true" className={cn("inline-flex size-6 items-center justify-center text-xs text-muted-foreground", className)} {...props}>…</span>;
-export { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious };
+
+function pagination({ className: class_name, ...props }: ComponentProps<"nav">) {
+  return <nav aria-label="pagination" className={cn("dc-pagination", class_name)} {...props} />;
+}
+
+function pagination_content({ className: class_name, ...props }: ComponentProps<"ul">) {
+  return <ul className={cn("dc-pagination-content", class_name)} {...props} />;
+}
+
+function pagination_item({ className: class_name, ...props }: ComponentProps<"li">) {
+  return <li className={cn("dc-pagination-item", class_name)} {...props} />;
+}
+
+function pagination_link({
+  className: class_name,
+  isActive: is_active = false,
+  href,
+  tabIndex: tab_index,
+  onClick: on_click,
+  ...props
+}: ComponentProps<"a"> & {
+  /** Marks this link as the current page and supplies aria-current="page". */
+  isActive?: boolean;
+}) {
+  const is_disabled = props["aria-disabled"] === true || props["aria-disabled"] === "true";
+  return (
+    <a
+      data-slot="pagination-link"
+      aria-current={is_active ? "page" : undefined}
+      className={cn("dc-pagination-link", class_name)}
+      {...props}
+      href={is_disabled ? undefined : href}
+      role={is_disabled ? (props.role ?? "link") : props.role}
+      tabIndex={is_disabled ? -1 : tab_index}
+      onClick={(event) => {
+        if (is_disabled) {
+          event.preventDefault();
+          return;
+        }
+        on_click?.(event);
+      }}
+    />
+  );
+}
+
+function pagination_previous(props: ComponentProps<typeof pagination_link>) {
+  return create_element(pagination_link, { "aria-label": "Previous page", ...props }, <ChevronLeftIcon className="dc-pagination-icon" />);
+}
+
+function pagination_next(props: ComponentProps<typeof pagination_link>) {
+  return create_element(pagination_link, { "aria-label": "Next page", ...props }, <ChevronRightIcon className="dc-pagination-icon" />);
+}
+
+function pagination_ellipsis({ className: class_name, ...props }: ComponentProps<"span">) {
+  return <span data-slot="pagination-ellipsis" aria-hidden="true" className={cn("dc-pagination-ellipsis", class_name)} {...props}>…</span>;
+}
+
+export { pagination as Pagination, pagination_content as PaginationContent, pagination_ellipsis as PaginationEllipsis, pagination_item as PaginationItem, pagination_link as PaginationLink, pagination_next as PaginationNext, pagination_previous as PaginationPrevious };

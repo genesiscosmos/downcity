@@ -1,0 +1,9 @@
+/** Progress and loading colors share existing tone roles without derived alpha colors. */
+:where(:root), [data-theme] {
+  --progress-track-background: var(--tone-neutral-fill-pressed);
+  --progress-fill-background: var(--tone-neutral-action);
+  --progress-highlight-background: var(--tone-neutral-border-strong);
+  --progress-label-foreground: var(--muted-foreground);
+  --skeleton-base-background: var(--tone-neutral-fill);
+  --skeleton-highlight-background: var(--tone-neutral-fill-strong);
+}

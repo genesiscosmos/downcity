@@ -36,11 +36,11 @@ export function ChatSlashMenu({ commands, select_command }: ChatSlashMenuProps) 
     return () => window.removeEventListener("keydown", handle_key_down, true);
   }, [active_index, commands, select_command]);
   if (commands.length === 0) return null;
-  return <div className="absolute bottom-full left-1 z-30 mb-2 w-56 overflow-hidden rounded-surface border border-border bg-background p-1 text-popover-foreground outline-none">
+  return <div className="dc-menu-surface absolute bottom-full left-1 z-30 mb-2 w-56 p-1">
     {commands.map((command, index) => {
       const Icon = command.command_id === "attach" ? TbFile : command.command_id === "image" ? TbPhoto : command.command_id === "code" ? TbCode : command.command_id === "clear" ? TbTrash : TbAdjustments;
       return <MenuItemShell key={command.command_id} is_selected={index === active_index} role="button" onMouseDown={(event) => event.preventDefault()} onClick={() => select_command(command)}>
-        <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+        <Icon className="size-3.5 shrink-0 text-current" />
         <span className="min-w-0 flex-1 truncate">{command.title}</span>
       </MenuItemShell>;
     })}

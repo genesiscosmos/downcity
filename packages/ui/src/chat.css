@@ -2,15 +2,7 @@
 @import "./layers.css";
 @import "./components.css";
 
-@layer components {
-  .chat-composer { background: var(--composer-background); color: var(--composer-foreground); }
-  .chat-composer:where(:hover) { background: var(--composer-hover); }
-  .chat-composer:where(:focus-within) { background: var(--composer-focus); }
-  .chat-composer:where([data-composer-mode="edit"]) { background: var(--composer-edit-background); }
-  .chat-composer:where([data-composer-mode="edit"]:hover) { background: var(--composer-edit-hover); }
-  .chat-composer:where([data-composer-mode="edit"]:focus-within) { background: var(--composer-edit-focus); }
-  .chat-input-menu-surface { background: var(--background); }
-}
+
 /* 输入区两侧与纵向外边距共用同一尺寸，达到宽度上限后保持居中。 */
 .chat-composer {
   width: calc(100% - 2 * var(--chat-composer-spacing, 0.5rem));
@@ -71,7 +63,7 @@
 
 .chat-input-editor li { display: list-item; padding-left: 0.1rem; }
 
-.chat-input-editor li::marker { color: var(--subtle-foreground); }
+.chat-input-editor li::marker { color: var(--chat-subtle-foreground); }
 
 .chat-input-editor li > p { margin: 0; }
 
@@ -81,7 +73,7 @@
 .chat-input-editor a:visited,
 .chat-input-editor a:hover,
 .chat-input-editor a:active {
-  color: var(--primary);
+  color: var(--chat-link-foreground);
   font-weight: 500;
   text-decoration: underline;
   pointer-events: none;
@@ -91,8 +83,8 @@
 .chat-input-editor code {
   padding: 0.125rem 0.25rem;
   border-radius: var(--radius-chip);
-  color: var(--foreground);
-  background: var(--surface-emphasis);
+  color: var(--chat-foreground);
+  background: var(--chat-inline-code-background);
   font-size: 0.92em;
   overflow-wrap: anywhere;
   white-space: break-spaces;
@@ -104,7 +96,7 @@
   padding: 0.375rem 0.5rem;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface-subtle);
+  background: var(--chat-detail-background);
   font-family: var(--font-mono);
   font-size: 0.92em;
   line-height: var(--leading-chat, 1.65);
@@ -127,7 +119,7 @@
   display: block;
   content: attr(data-code-language);
   margin-bottom: 0.125rem;
-  color: var(--muted-foreground);
+  color: var(--chat-muted-foreground);
   font-size: var(--text-2xs);
   line-height: 1;
   text-transform: lowercase;
@@ -138,7 +130,7 @@
   content: attr(data-placeholder);
   /* 占位符曾经同时写了 50% 透明度色值与 opacity: .5，双重减淡后在浅色主题只有 1.4:1，
      整个空会话引导几乎看不见。占位符是文本，不再用透明度表达层级。 */
-  color: var(--text-placeholder, var(--muted-foreground));
+  color: var(--field-placeholder);
   float: left;
   height: 0;
   pointer-events: none;
@@ -157,8 +149,8 @@
   height: 1lh;
   margin: 0 0.125rem;
   border-radius: 999px;
-  background: var(--surface-emphasis);
-  color: var(--foreground);
+  background: var(--chat-reference-background);
+  color: var(--chat-reference-foreground);
   vertical-align: baseline;
   font: inherit;
   font-size: 0.875em;
@@ -184,7 +176,7 @@
   flex: none;
   width: 1em;
   height: 1em;
-  color: var(--muted-foreground);
+  color: var(--chat-reference-muted-foreground);
 }
 
 .chat-reference-title {
@@ -204,7 +196,7 @@
   height: 100%;
   flex: none;
   border-radius: inherit;
-  color: var(--muted-foreground);
+  color: var(--chat-reference-muted-foreground);
   font: inherit;
 }
 
@@ -215,12 +207,19 @@
 
 .chat-reference-label:hover,
 .chat-reference-action:hover {
-  background: var(--interaction-hover);
+  background: var(--chat-reference-hover-background);
+  color: var(--chat-reference-hover-foreground);
+}
+
+.chat-reference-label:active,
+.chat-reference-action:active {
+  background: var(--chat-reference-pressed-background);
+  color: var(--chat-reference-pressed-foreground);
 }
 
 .chat-reference-label:focus-visible,
 .chat-reference-action:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--chat-focus-ring);
   outline-offset: 2px;
 }
 
@@ -232,7 +231,7 @@
   max-width: 100%;
   padding: .16rem .5rem;
   border-radius: 999px;
-  background: var(--surface-subtle);
+  background: var(--chat-detail-background);
 }
 .dc-chat-input-icon {
   display: inline-flex;
@@ -241,8 +240,8 @@
   justify-content: center;
   width: 1rem;
   height: 1rem;
-  color: var(--muted-foreground);
+  color: var(--chat-muted-foreground);
 }
 .dc-chat-input-icon > svg { width: .875rem; height: .875rem; }
 .dc-chat-activity-row.is-incoming > .dc-chat-activity-summary .dc-chat-activity-main > * { animation: none; }
-.dc-chat-activity-row.is-incoming.is-failed > .dc-chat-activity-summary .dc-chat-input-icon { color: var(--destructive); }
+.dc-chat-activity-row.is-incoming.is-failed > .dc-chat-activity-summary .dc-chat-input-icon { color: var(--chat-error-foreground); }

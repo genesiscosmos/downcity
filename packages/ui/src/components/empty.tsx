@@ -15,7 +15,7 @@ function Empty({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty"
       className={cn(
-        "flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border-subtle bg-surface-subtle px-4 py-8 text-center",
+        "flex min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border border-dashed dc-empty px-4 py-8 text-center",
         className,
       )}
       {...props}
@@ -38,7 +38,7 @@ function EmptyMedia({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty-media"
       className={cn(
-        "flex size-10 items-center justify-center rounded-xl border border-border-subtle bg-control-surface text-muted-foreground [&_svg]:size-5",
+        "flex size-10 items-center justify-center rounded-xl border dc-empty-media [&_svg]:size-5",
         className,
       )}
       {...props}
@@ -50,7 +50,7 @@ function EmptyTitle({ className, ...props }: React.ComponentProps<"h3">) {
   return (
     <h3
       data-slot="empty-title"
-      className={cn("text-sm font-medium text-foreground", className)}
+      className={cn("dc-empty-title text-sm font-medium", className)}
       {...props}
     />
   );
@@ -60,7 +60,7 @@ function EmptyDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="empty-description"
-      className={cn("text-sm leading-6 text-muted-foreground", className)}
+      className={cn("dc-empty-description text-sm leading-6", className)}
       {...props}
     />
   );

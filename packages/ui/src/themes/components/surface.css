@@ -1,0 +1,19 @@
+/** Content containers and rows share roles without adding decorative boundaries. */
+:where(:root), [data-theme] {
+  --surface-container-background: var(--surface-subtle);
+  --surface-container-foreground: var(--foreground);
+  --surface-row-foreground: var(--foreground);
+  --surface-muted-foreground: var(--muted-foreground);
+  --surface-subtle-foreground: var(--tone-neutral-solid);
+  --surface-row-hover-background: var(--tone-neutral-fill-subtle);
+  --surface-row-pressed-background: var(--tone-neutral-fill-pressed);
+  --surface-row-selected-background: var(--selection-background);
+  --surface-row-selected-hover-background: var(--selection-hover-background);
+  --surface-row-selected-pressed-background: var(--selection-pressed-background);
+  --surface-row-selected-foreground: var(--selection-foreground);
+  --surface-divider: var(--divider);
+  --surface-media-background: var(--tone-neutral-fill-subtle);
+  --surface-media-border: var(--tone-neutral-border);
+  --surface-focus-ring: var(--tone-neutral-solid);
+  --surface-disabled-foreground: var(--tone-neutral-solid);
+}

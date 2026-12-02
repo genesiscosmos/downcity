@@ -10,11 +10,11 @@
 
 @layer components {
   .pill-switcher {
-    --pill-hover: var(--selection-hover-background);
-    --pill-selected: var(--selection-background);
-    --pill-active: var(--selection-pressed-background);
-    background-color: var(--surface-subtle);
-    color: var(--muted-foreground);
+    --pill-hover: var(--navigation-selected-hover-background);
+    --pill-selected: var(--navigation-selected-background);
+    --pill-active: var(--navigation-selected-pressed-background);
+    background-color: var(--navigation-background);
+    color: var(--navigation-foreground);
   }
 
   /* 指示器定位与填充分离，按压缩放不会干扰 Hook 写入的位移坐标。 */
@@ -36,7 +36,7 @@
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background-color: var(--pill-selected, var(--surface-emphasis));
+    background-color: var(--pill-selected);
     transform: scale(1);
     transition: transform 140ms ease-out, background-color 140ms ease-out;
   }
@@ -44,8 +44,12 @@
   /* 按钮不创建层叠上下文，让本地 hover 位于胶囊下、标签位于胶囊上。 */
   .pill-switcher [data-pill-option] {
     background-color: transparent;
-    color: var(--muted-foreground);
+    color: var(--navigation-foreground);
     transition: color 150ms ease-out;
+  }
+
+  .pill-switcher [data-pill-option]:where(:focus-visible) {
+    box-shadow: 0 0 0 2px var(--navigation-focus-ring);
   }
 
   .pill-switcher [data-pill-option]::before {
@@ -55,7 +59,7 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background-color: var(--pill-hover, var(--pill-selected, var(--surface-emphasis)));
+    background-color: var(--pill-hover);
     opacity: 0;
     transform: scale(1);
     transition: opacity 160ms ease-out, transform 140ms ease-out, background-color 140ms ease-out;
@@ -78,7 +82,7 @@
   }
 
   .pill-switcher [data-pill-option]:where([aria-checked="true"]) {
-    color: var(--foreground);
+    color: var(--navigation-selected-foreground);
   }
 
   /* hover 不依赖选中状态，点击提交时目标背景持续保留；触控不留下粘滞 hover。 */
@@ -89,24 +93,24 @@
     }
 
     .pill-switcher [data-pill-option]:where(:not(:disabled):hover) {
-      color: var(--foreground);
+      color: var(--navigation-hover-foreground);
     }
   }
 
   .pill-switcher [data-pill-option]:where(:not(:disabled):active)::before {
-    background-color: var(--pill-active, var(--pill-selected, var(--surface-emphasis)));
+    background-color: var(--pill-active);
     opacity: 1;
     transform: scale(0.97);
     transition-duration: 70ms;
   }
 
   .pill-switcher [data-pill-option]:where(:not(:disabled):active) {
-    color: var(--foreground);
+    color: var(--navigation-selected-foreground);
   }
 
   /* 原生按压状态同时驱动当前胶囊的填充反馈，不延迟业务选择。 */
   .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:not(:disabled):active)) > [data-pill-indicator]::before {
-    background-color: var(--pill-active, var(--pill-selected, var(--surface-emphasis)));
+    background-color: var(--pill-active);
     transform: scale(0.97);
     transition-duration: 70ms;
   }
@@ -119,11 +123,11 @@
     }
 
     .pill-switcher [data-pill-option]:where(:active:not(:hover):not(:focus-visible):not([aria-checked="true"])) {
-      color: var(--muted-foreground);
+      color: var(--navigation-foreground);
     }
 
     .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:active:not(:hover):not(:focus-visible))) > [data-pill-indicator]::before {
-      background-color: var(--pill-selected, var(--surface-emphasis));
+      background-color: var(--pill-selected);
       transform: scale(1);
     }
   }

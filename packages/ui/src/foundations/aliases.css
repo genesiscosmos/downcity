@@ -1,0 +1,44 @@
+/** Public legacy role names bound at the actual visual boundary, never self-referential. */
+:where(:root, .dc-theme-container, [data-ui-foundation]) {
+  --font-sans: var(--ui-font-sans);
+  --font-serif: var(--ui-font-serif);
+  --font-mono: var(--ui-font-mono);
+  --text-3xs: var(--ui-font-size-3xs);
+  --text-3xs--line-height: var(--ui-line-height-3xs);
+  --text-2xs: var(--ui-font-size-2xs);
+  --text-2xs--line-height: var(--ui-line-height-2xs);
+  --text-xs: var(--ui-font-size-xs);
+  --text-xs--line-height: var(--ui-line-height-xs);
+  --text-sm: var(--ui-font-size-sm);
+  --text-sm--line-height: var(--ui-line-height-sm);
+  --text-base: var(--ui-font-size-base);
+  --text-base--line-height: var(--ui-line-height-base);
+  --text-lg: var(--ui-font-size-lg);
+  --text-lg--line-height: var(--ui-line-height-lg);
+  --text-xl: var(--ui-font-size-xl);
+  --text-xl--line-height: var(--ui-line-height-xl);
+  --text-2xl: var(--ui-font-size-2xl);
+  --text-2xl--line-height: var(--ui-line-height-2xl);
+  --text-3xl: var(--ui-font-size-3xl);
+  --text-3xl--line-height: var(--ui-line-height-3xl);
+  --radius-chip: var(--ui-radius-chip);
+  --radius-control: var(--ui-radius-control);
+  --radius-item: var(--ui-radius-item);
+  --radius-surface: var(--ui-radius-surface);
+  --radius-shell: var(--ui-radius-shell);
+  --radius-message: var(--ui-radius-message);
+  --radius-avatar: var(--ui-radius-avatar);
+  --radius-tile: var(--ui-radius-tile);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --radius-xl: var(--ui-radius-xl);
+  --radius-2xl: var(--ui-radius-2xl);
+  --radius-3xl: var(--ui-radius-3xl);
+  --radius-4xl: var(--ui-radius-4xl);
+  --radius-floating-surface: var(--ui-radius-floating-surface);
+  --radius-floating-item: var(--ui-radius-floating-item);
+  --leading-reading: var(--ui-leading-reading);
+  --leading-chat: var(--ui-leading-chat);
+  --spacing: var(--ui-spacing);
+}

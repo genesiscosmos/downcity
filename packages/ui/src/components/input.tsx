@@ -1,28 +1,23 @@
 /**
- * Downcity Input 基础组件。
- *
- * 关键说明（中文）
- * - 用于单行文本、搜索、参数等输入场景。
- * - 保持与 Console 一致的轻量背景、聚焦态与错误态反馈。
+ * SDK single-line field. Base UI retains native form/ref/composition behavior;
+ * the shared dc-field skin owns geometry, themes and every interaction state.
  */
 
-import * as React from "react";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 
 import { cn } from "../lib/utils";
+import type { FieldInputProps } from "../types/field";
 
-function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+function input_control({ className: class_name, control_size = "default", type, ...props }: FieldInputProps) {
   return (
     <InputPrimitive
       type={type}
       data-slot="input"
-      className={cn(
-        "flex h-9 w-full min-w-0 rounded-lg border border-transparent bg-control-surface p-2 text-sm text-foreground outline-none transition-colors placeholder:text-subtle-foreground hover:bg-control-hover focus:bg-control-hover disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
       {...props}
+      data-control-size={control_size}
+      className={cn("dc-field dc-field-input", class_name)}
     />
   );
 }
 
-export { Input };
+export { input_control as Input };

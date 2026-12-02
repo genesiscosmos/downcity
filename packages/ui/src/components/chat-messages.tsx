@@ -39,9 +39,9 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
     try { await retry_message(message.id); } catch (reason) { set_error(String(reason)); }
     finally { pending_ref.current = false; set_pending(false); }
   };
-  const identity_avatar = avatar ?? (agent.avatar_url ? <img src={agent.avatar_url} alt="" className={cn(layout.agent_identity_avatar_class_name, "rounded-full object-cover")} /> : <span aria-hidden className={cn(layout.agent_identity_avatar_class_name, "inline-flex items-center justify-center rounded-full bg-surface-emphasis text-xs")}>{name.slice(0, 1)}</span>);
+  const identity_avatar = avatar ?? (agent.avatar_url ? <img src={agent.avatar_url} alt="" className={cn(layout.agent_identity_avatar_class_name, "rounded-full object-cover")} /> : <span aria-hidden className={cn(layout.agent_identity_avatar_class_name, "dc-chat-avatar inline-flex items-center justify-center rounded-full text-xs")}>{name.slice(0, 1)}</span>);
   const identity = <span className={layout.agent_identity_name_class_name}>{name}</span>;
-  const identity_button_class_name = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-ring-focus max-w-full transition-opacity hover:opacity-75";
+  const identity_button_class_name = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-[var(--chat-focus-ring)] max-w-full transition-opacity hover:opacity-75";
   const avatar_column = compact ? null : <div className={layout.agent_message_avatar_column_class_name}>
     {show_identity ? identity_action ? <button type="button" onClick={identity_action} title={identity_title} aria-label={identity_label ?? identity_title ?? name} className={identity_button_class_name}>{identity_avatar}</button> : identity_avatar : null}
   </div>;
@@ -57,7 +57,7 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
         {has_content ? children ?? <div className={layout.agent_message_content_class_name}>{message?.parts?.length ? render_message_parts(message.parts, on_respond_interaction, render_interaction, busy) : <MarkdownView text={text} mode={busy ? "streaming" : "static"} layout="embedded" />}</div> : null}
       </div> : null}
       {actions !== undefined ? actions : !busy && text ? <div className={layout.agent_message_actions_class_name}><button type="button" title="Copy" aria-label="Copy" onClick={() => void copy_message()}>{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}</button>{retry_message ? <button type="button" disabled={!can_retry || pending} onClick={() => void retry()}><RefreshCw className="size-3.5" />Retry</button> : null}</div> : null}
-      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+      {error ? <p role="alert" className="dc-chat-error-text text-xs">{error}</p> : null}
     </div> : null}
     {footer || (compact && status) ? <div className={layout.agent_message_footer_class_name}>{compact ? status : null}{footer}</div> : null}
   </div>;

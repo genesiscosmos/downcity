@@ -5,7 +5,9 @@
  *
  * 关键说明（中文）
  * - 用于侧边配置面板、移动端抽屉和上下文工具层。
- * - 基于 Dialog 实现，但提供 `side` 语义和抽屉式入场动画。
+ * - 基于 Dialog 实现，提供四向 `side` 语义和抽屉式入场动画。
+ * - 与其他弹层共用 modal 颜色契约；正文可使用 dc-modal-scroll 独立滚动。
+ * - Portal、状态 className、ref、焦点和关闭事件均保留 Base UI 语义。
  */
 
 import type * as React from "react";
@@ -13,7 +15,6 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import { Button } from "./button";
 import { use_theme_portal_container } from "./theme-container";
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -37,10 +38,7 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
   return (
     <SheetPrimitive.Backdrop
       data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0",
-        className,
-      )}
+      className={(modal_state) => cn("dc-modal-backdrop", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -53,7 +51,9 @@ function SheetContent({
   showCloseButton = true,
   ...props
 }: SheetPrimitive.Popup.Props & {
+  /** 面板固定于视口的方向，同时决定边界和进入、退出动效。 */
   side?: "top" | "right" | "bottom" | "left";
+  /** 是否显示右上角关闭按钮。 */
   showCloseButton?: boolean;
 }) {
   return (
@@ -62,17 +62,14 @@ function SheetContent({
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         data-side={side}
-        className={cn(
-          "fixed z-50 flex flex-col gap-4 border-divider bg-floating-surface bg-clip-padding text-sm text-floating-foreground transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-[2.5rem] data-[side=bottom]:data-starting-style:translate-y-[2.5rem] data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem] data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem] data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:translate-y-[-2.5rem] data-[side=top]:data-starting-style:translate-y-[-2.5rem] data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
-          className,
-        )}
+        className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-sheet", typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >
         {children}
         {showCloseButton ? (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
+            className="dc-modal-close dc-modal-close-position"
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -87,7 +84,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-0.5 p-4", className)}
+      className={cn("dc-modal-header", className)}
       {...props}
     />
   );
@@ -97,7 +94,7 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
-      className={cn("mt-auto flex flex-col gap-2 p-4", className)}
+      className={cn("dc-modal-footer dc-sheet-footer", className)}
       {...props}
     />
   );
@@ -107,7 +104,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
   return (
     <SheetPrimitive.Title
       data-slot="sheet-title"
-      className={cn("text-base font-medium text-foreground", className)}
+      className={(modal_state) => cn("dc-modal-title dc-modal-heading", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -117,7 +114,7 @@ function SheetDescription({ className, ...props }: SheetPrimitive.Description.Pr
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={(modal_state) => cn("dc-modal-description dc-modal-copy", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );

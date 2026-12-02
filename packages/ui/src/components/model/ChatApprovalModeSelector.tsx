@@ -26,16 +26,16 @@ function ChatApprovalModeSelectorContent({ configuration, set_approval_mode }: C
         <CurrentIcon className="size-4" />
         <span className="min-w-0 truncate">{current_option.label}</span>
       </Button>} />
-    <DropdownMenuContent align="start" side="top" sideOffset={4} className="max-h-none overflow-hidden p-0"><div role="presentation" className="max-h-[min(20rem,var(--available-height,100vh))] overflow-y-auto overscroll-contain p-1">
+    <DropdownMenuContent align="start" side="top" sideOffset={4} scroll_class_name="max-h-[min(20rem,var(--available-height,100vh))]">
       {approval_modes.map((option) => {
         const Icon = option.icon;
         return <DropdownMenuItem key={option.mode} onClick={() => select_mode(option.mode)}>
           <Icon className="size-4" />
           <span className="min-w-0 flex-1">{option.label}</span>
-          {option.mode === mode ? <TbCheck className="size-3.5 text-primary" /> : null}
+          {option.mode === mode ? <TbCheck className="size-3.5 text-current" /> : null}
         </DropdownMenuItem>;
       })}
-    </div></DropdownMenuContent>
+    </DropdownMenuContent>
   </DropdownMenu>;
 }
 

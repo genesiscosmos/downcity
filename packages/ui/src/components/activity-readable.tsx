@@ -16,7 +16,7 @@ export function ActivityReadableDetailView({ detail, streaming }: {
   const translate = use_translation("chat");
   const text_of = (value: ActivityText) => value.key ? translate(value.key, value.values) : value.text ?? "";
   return <div className="min-w-0 space-y-2">
-    {detail.facts.map((fact, index) => <p key={index} className="mb-1 whitespace-pre-wrap break-words text-muted-foreground">{text_of(fact)}</p>)}
+    {detail.facts.map((fact, index) => <p key={index} className="activity-readable-fact mb-1 whitespace-pre-wrap break-words">{text_of(fact)}</p>)}
     {detail.body ? <ReadableBody body={detail.body} target={detail.target} text_of={text_of} /> : null}
     {streaming ? <span className="activity-tool-input-caret" aria-hidden /> : null}
   </div>;
@@ -31,7 +31,7 @@ function ReadableBody({ body, target, text_of }: {
   if (body.type === "text") return <FileText text={bounded_text(body.text)} target={target} />;
   if (body.type === "questions") return <dl>{body.questions.slice(0, activity_item_limit).map((item, index) => <div key={index} className="mb-2 last:mb-0">
     <dt className="whitespace-pre-wrap break-words font-medium">{item.question}</dt>
-    <dd className="whitespace-pre-wrap break-words text-muted-foreground">{text_of(item.answer)}</dd>
+    <dd className="activity-readable-answer whitespace-pre-wrap break-words">{text_of(item.answer)}</dd>
   </div>)}</dl>;
 
 }

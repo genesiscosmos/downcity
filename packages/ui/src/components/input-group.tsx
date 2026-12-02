@@ -1,8 +1,53 @@
-/** Vibecape 风格 InputGroup 输入组合组件组。 */
-import type * as React from "react";
+/**
+ * A single painted field containing direct native/SDK text members and accessories.
+ * Only known direct text members receive sizing, disabled, readonly and invalid props;
+ * native form, ref, value and IME events are never replaced or intercepted.
+ */
+import { Children, cloneElement, isValidElement } from "react";
 import { cn } from "../lib/utils";
-const InputGroup = ({ className, ...props }: React.ComponentProps<"div">) => <div data-slot="input-group" className={cn("flex min-h-9 items-center rounded-lg border border-transparent bg-control-surface text-foreground transition-colors hover:bg-control-hover focus-within:bg-control-hover", className)} {...props} />;
-const InputGroupAddon = ({ className, align = "inline-start", ...props }: React.ComponentProps<"div"> & { align?: "inline-start" | "inline-end" }) => <div data-slot="input-group-addon" data-align={align} className={cn("flex shrink-0 items-center gap-1 px-2 text-muted-foreground data-[align=inline-end]:order-last", className)} {...props} />;
-const InputGroupInput = ({ className, ...props }: React.ComponentProps<"input">) => <input data-slot="input-group-input" className={cn("h-9 min-w-0 flex-1 bg-transparent px-2 text-sm outline-none placeholder:text-subtle-foreground", className)} {...props} />;
-const InputGroupTextarea = ({ className, ...props }: React.ComponentProps<"textarea">) => <textarea data-slot="input-group-textarea" className={cn("min-h-20 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none placeholder:text-subtle-foreground", className)} {...props} />;
-export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea };
+import type { FieldAddonProps, FieldGroupProps, FieldInputProps, FieldTextareaProps } from "../types/field";
+import { Input } from "./input";
+import { Textarea } from "./textarea";
+
+function input_group({ className: class_name, control_size = "default", disabled = false, readOnly: read_only = false, children, ...props }: FieldGroupProps) {
+  let member_count = 0;
+  let disabled_count = 0;
+  let readonly_count = 0;
+  let multiline = false;
+  const content = Children.map(children, (child) => {
+    if (!isValidElement<FieldInputProps | FieldTextareaProps>(child) || (child.type !== Input && child.type !== Textarea && child.type !== input_group_input && child.type !== input_group_textarea)) return child;
+    multiline ||= child.type === Textarea || child.type === input_group_textarea;
+    const member_disabled = disabled || Boolean(child.props.disabled);
+    const member_readonly = read_only || Boolean(child.props.readOnly);
+    member_count += 1;
+    if (member_disabled) disabled_count += 1;
+    if (member_readonly || member_disabled) readonly_count += 1;
+    return cloneElement(child, {
+      control_size,
+      disabled: member_disabled,
+      readOnly: member_readonly,
+      "aria-invalid": props["aria-invalid"] ?? child.props["aria-invalid"],
+      className: cn(child.props.className, "dc-field-member"),
+    });
+  });
+  return (
+    <div {...props} data-slot="input-group" data-control-size={control_size} data-multiline={multiline || undefined}
+      aria-disabled={disabled || (member_count > 0 && disabled_count === member_count) || props["aria-disabled"]}
+      aria-readonly={read_only || (member_count > 0 && readonly_count === member_count) || props["aria-readonly"]}
+      className={cn("dc-field-group", class_name)}>{content}</div>
+  );
+}
+
+function input_group_addon({ className: class_name, align = "inline-start", ...props }: FieldAddonProps) {
+  return <div {...props} data-slot="input-group-addon" data-align={align} className={cn("dc-field-addon", class_name)} />;
+}
+
+function input_group_input({ className: class_name, control_size = "default", ...props }: FieldInputProps) {
+  return <input {...props} data-slot="input-group-input" data-control-size={control_size} className={cn("dc-field dc-field-input dc-field-member", class_name)} />;
+}
+
+function input_group_textarea({ className: class_name, control_size = "default", ...props }: FieldTextareaProps) {
+  return <textarea {...props} data-slot="input-group-textarea" data-control-size={control_size} className={cn("dc-field dc-field-textarea dc-field-member", class_name)} />;
+}
+
+export { input_group as InputGroup, input_group_addon as InputGroupAddon, input_group_input as InputGroupInput, input_group_textarea as InputGroupTextarea };

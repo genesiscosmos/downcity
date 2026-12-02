@@ -1,10 +1,28 @@
+/**
+ * Progress skins preserve Base UI value calculation, indicator width and ARIA labeling.
+ * Caller render/refs/events and state-based className functions pass through unchanged.
+ */
 "use client";
-/** Vibecape 风格 Progress 组件组。 */
+
 import { Progress as Primitive } from "@base-ui/react/progress";
 import { cn } from "../lib/utils";
-const Progress = Primitive.Root;
-const ProgressTrack = ({ className, ...props }: Primitive.Track.Props) => <Primitive.Track className={cn("h-2.5 w-full overflow-hidden rounded-full bg-control-track", className)} {...props} />;
-const ProgressIndicator = ({ className, ...props }: Primitive.Indicator.Props) => <Primitive.Indicator className={cn("relative h-full overflow-hidden rounded-full bg-control-primary transition-[width] after:absolute after:inset-y-0 after:w-1/2 after:bg-linear-to-r after:from-transparent after:via-background/35 after:to-transparent after:animate-[downcity-progress-shimmer_1.6s_ease-in-out_infinite]", className)} {...props} />;
-const ProgressLabel = ({ className, ...props }: Primitive.Label.Props) => <Primitive.Label className={cn("text-xs text-muted-foreground", className)} {...props} />;
-const ProgressValue = ({ className, ...props }: Primitive.Value.Props) => <Primitive.Value className={cn("text-xs tabular-nums text-muted-foreground", className)} {...props} />;
-export { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue };
+
+const progress = Primitive.Root;
+
+function progress_track({ className: class_name, ...props }: Primitive.Track.Props) {
+  return <Primitive.Track data-slot="progress-track" className={(control_state) => cn("dc-progress-track", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function progress_indicator({ className: class_name, ...props }: Primitive.Indicator.Props) {
+  return <Primitive.Indicator data-slot="progress-indicator" className={(control_state) => cn("dc-progress-indicator", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function progress_label({ className: class_name, ...props }: Primitive.Label.Props) {
+  return <Primitive.Label data-slot="progress-label" className={(control_state) => cn("dc-progress-label", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function progress_value({ className: class_name, ...props }: Primitive.Value.Props) {
+  return <Primitive.Value data-slot="progress-value" className={(control_state) => cn("dc-progress-value", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+export { progress as Progress, progress_indicator as ProgressIndicator, progress_label as ProgressLabel, progress_track as ProgressTrack, progress_value as ProgressValue };

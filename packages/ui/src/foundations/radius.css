@@ -1,0 +1,20 @@
+/** Role and shape radius defaults. Explicit roles replace multiplier-based radius derivation. */
+:where(:root) {
+  --ui-radius-chip: .25rem;
+  --ui-radius-control: .375rem;
+  --ui-radius-item: .5rem;
+  --ui-radius-surface: .75rem;
+  --ui-radius-shell: 1rem;
+  --ui-radius-message: 1.25rem;
+  --ui-radius-avatar: 50%;
+  --ui-radius-tile: 20%;
+  --ui-radius-sm: .25rem;
+  --ui-radius-md: .375rem;
+  --ui-radius-lg: .5rem;
+  --ui-radius-xl: .75rem;
+  --ui-radius-2xl: 1rem;
+  --ui-radius-3xl: 1.25rem;
+  --ui-radius-4xl: 1.5rem;
+  --ui-radius-floating-surface: .75rem;
+  --ui-radius-floating-item: .5rem;
+}

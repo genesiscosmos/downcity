@@ -1,0 +1,88 @@
+/**
+ * Menu rendering contract. The Popup clips rounded corners; its presentation child scrolls.
+ * Utilities may override geometry. State priority is rest < selected/open < highlight < disabled.
+ * Checked checkbox/radio items use their indicator, independently of navigation selection.
+ */
+@layer components {
+  .dc-menu-surface {
+    z-index: 50;
+    min-width: 12rem;
+    overflow: hidden;
+    border: 1px solid var(--menu-border);
+    border-radius: var(--ui-radius-surface);
+    background: var(--menu-background);
+    color: var(--menu-foreground);
+    outline: none;
+  }
+  .dc-menu-scroll {
+    max-height: min(20rem, var(--available-height, 20rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--ui-spacing);
+  }
+  .dc-menu-group { display: flex; flex-direction: column; }
+  .dc-menu-item {
+    position: relative;
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: calc(var(--ui-spacing) * 2.5);
+    border-radius: var(--ui-radius-item);
+    padding: calc(var(--ui-spacing) * 1.5) calc(var(--ui-spacing) * 2);
+    background: transparent;
+    color: var(--menu-item-foreground);
+    font-size: var(--ui-font-size-xs);
+    line-height: var(--ui-line-height-xs);
+    text-align: left;
+    outline: none;
+    cursor: default;
+    user-select: none;
+    transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-menu-item > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); flex-shrink: 0; pointer-events: none; }
+  .dc-menu-item:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
+  .dc-menu-item-comfortable {
+    min-height: var(--ui-control-height-large);
+    gap: calc(var(--ui-spacing) * 1.5);
+    padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3);
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-line-height-sm);
+  }
+  .dc-menu-item-comfortable:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 7); }
+  .dc-menu-item-comfortable > svg { width: 1rem; height: 1rem; }
+  .dc-menu-item-trailing-indicator { padding-right: calc(var(--ui-spacing) * 8); }
+  .dc-menu-item-indicator { position: absolute; right: calc(var(--ui-spacing) * 2); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .dc-menu-item-indicator svg { width: 1rem; height: 1rem; }
+  .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"], [data-popup-open], [data-open]) {
+    background: var(--menu-item-selected-background);
+    color: var(--menu-item-selected-foreground);
+  }
+  .dc-menu-item:where(:hover, :focus-visible, [data-highlighted]) {
+    background: var(--menu-item-hover-background);
+    color: var(--menu-item-hover-foreground);
+  }
+  .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"], [data-popup-open], [data-open]):where(:hover, :focus-visible, [data-highlighted]),
+  .dc-menu-item:where(:active) {
+    background: var(--menu-item-active-background);
+    color: var(--menu-item-active-foreground);
+  }
+  .dc-menu-item:where(:focus-visible) { outline: 1px solid var(--menu-item-focus-ring); outline-offset: -1px; }
+  .dc-menu-label { padding: calc(var(--ui-spacing) * 2); color: var(--menu-label-foreground); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
+  .dc-menu-label:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
+  .dc-menu-separator { height: 1px; margin: var(--ui-spacing) calc(var(--ui-spacing) * -1); background: var(--menu-separator-background); }
+  .dc-menu-sub-arrow { color: inherit; }
+  .dc-menu-shortcut { margin-left: auto; flex-shrink: 0; color: var(--menu-shortcut-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); letter-spacing: .1em; }
+  .dc-menu-item:where(:hover, :focus-visible, [data-highlighted], [data-selected="true"], .dc-menu-item-selected, [data-popup-open], [data-open]) .dc-menu-shortcut { color: inherit; }
+  .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) {
+    background: transparent;
+    color: var(--menu-item-disabled-foreground);
+    outline: none;
+    opacity: 1;
+    pointer-events: none;
+  }
+  .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) .dc-menu-shortcut { color: inherit; }
+  .dc-menu-empty { padding: calc(var(--ui-spacing) * 6) calc(var(--ui-spacing) * 3); color: var(--menu-label-foreground); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); text-align: center; }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-menu-surface, .dc-menu-item { animation: none !important; transition: none !important; }
+  }
+}

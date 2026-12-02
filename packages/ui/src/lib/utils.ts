@@ -9,12 +9,15 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
+/** SDK 九级字号名称；与 foundations/typography.css 同源职责，供宿主复用合并规则。 */
+export const font_size_scale = ["3xs", "2xs", "xs", "sm", "base", "lg", "xl", "2xl", "3xl"] as const;
+
 // 注册 SDK 自定义字号和语义圆角，确保覆盖默认原语类时按同类规则合并。
 const tw_merge = extendTailwindMerge({
   extend: {
-    theme: { radius: ["control", "chip", "item", "surface"] },
+    theme: { radius: ["control", "chip", "item", "surface", "shell", "message", "avatar", "tile", "floating-surface", "floating-item"] },
     classGroups: {
-      "font-size": [{ text: ["3xs", "2xs"] }],
+      "font-size": [{ text: [...font_size_scale] }],
     },
   },
 });

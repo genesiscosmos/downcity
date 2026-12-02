@@ -1,0 +1,24 @@
+/**
+ * 弹层颜色契约：Dialog、AlertDialog、Sheet、Drawer 与 Desktop 共用。
+ * 主题只声明角色变量；布局、绘制和交互状态由 styles/components/modal.css 拥有。
+ */
+:where(:root), [data-theme] {
+  --modal-background: var(--popover);
+  --modal-foreground: var(--foreground);
+  --modal-border: var(--tone-neutral-border);
+  --modal-scrim: var(--scrim-strong);
+  --modal-title-foreground: var(--foreground);
+  --modal-description-foreground: var(--tone-neutral-text);
+  --modal-icon-background: var(--tone-neutral-fill-subtle);
+  --modal-icon-foreground: var(--tone-neutral-icon);
+  --modal-danger-icon-background: var(--tone-danger-fill-subtle);
+  --modal-danger-icon-foreground: var(--tone-danger-icon);
+  --modal-close-background: transparent;
+  --modal-close-foreground: var(--tone-neutral-text);
+  --modal-close-hover-background: var(--tone-neutral-fill-subtle);
+  --modal-close-hover-foreground: var(--tone-neutral-text-strong);
+  --modal-close-pressed-background: var(--tone-neutral-fill-strong);
+  --modal-close-pressed-foreground: var(--tone-neutral-text-strong);
+  --modal-close-disabled-foreground: var(--tone-neutral-solid);
+  --modal-focus-ring: var(--ring);
+}

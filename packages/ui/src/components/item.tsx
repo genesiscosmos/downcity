@@ -19,17 +19,17 @@ import type {
 import { cn } from "../lib/utils";
 
 const item_variants = cva(
-  "group/item flex min-w-0 items-center gap-3 rounded-xl text-left outline-none transition-colors data-disabled:pointer-events-none data-disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-ring-focus",
+  "group/item dc-item",
   {
     variants: {
       variant: {
-        default: "hover:bg-interaction-hover",
-        outline: "bg-surface-subtle hover:bg-interaction-hover",
-        muted: "bg-surface-subtle hover:bg-interaction-hover",
+        default: "dc-item-default",
+        outline: "dc-item-outline",
+        muted: "dc-item-muted",
       } satisfies Record<DowncityItemVariant, string>,
       size: {
-        default: "min-h-14 px-3.5 py-3",
-        sm: "min-h-10 px-3 py-2",
+        default: "dc-item-size-default",
+        sm: "dc-item-size-sm",
       } satisfies Record<DowncityItemSize, string>,
     },
     defaultVariants: {
@@ -64,9 +64,9 @@ function Item({
 }
 
 const item_media_variant_class_names: Record<DowncityItemMediaVariant, string> = {
-  default: "text-muted-foreground [&_svg]:size-4",
-  icon: "size-9 rounded-lg border border-border-subtle bg-control-surface text-muted-foreground [&_svg]:size-4",
-  image: "size-10 overflow-hidden rounded-lg [&_img]:size-full [&_img]:object-cover",
+  default: "dc-item-media-default",
+  icon: "dc-item-media-icon",
+  image: "dc-item-media-image",
 };
 
 function ItemMedia({
@@ -74,6 +74,7 @@ function ItemMedia({
   variant = "default",
   ...props
 }: React.ComponentProps<"div"> & {
+  /** 媒体槽的尺寸、裁剪与图标承载方式。 */
   variant?: DowncityItemMediaVariant;
 }) {
   return (
@@ -81,7 +82,7 @@ function ItemMedia({
       data-slot="item-media"
       data-variant={variant}
       className={cn(
-        "flex shrink-0 items-center justify-center",
+        "dc-item-media",
         item_media_variant_class_names[variant],
         className,
       )}
@@ -94,7 +95,7 @@ function ItemContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="item-content"
-      className={cn("flex min-w-0 flex-1 flex-col gap-0.5", className)}
+      className={cn("dc-item-content", className)}
       {...props}
     />
   );
@@ -104,7 +105,7 @@ function ItemTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="item-title"
-      className={cn("truncate text-sm font-medium text-foreground", className)}
+      className={cn("dc-item-title", className)}
       {...props}
     />
   );
@@ -114,7 +115,7 @@ function ItemDescription({ className, ...props }: React.ComponentProps<"p">) {
   return (
     <p
       data-slot="item-description"
-      className={cn("line-clamp-2 text-xs leading-5 text-muted-foreground", className)}
+      className={cn("dc-item-description", className)}
       {...props}
     />
   );
@@ -124,7 +125,7 @@ function ItemActions({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="item-actions"
-      className={cn("flex shrink-0 items-center gap-1.5", className)}
+      className={cn("dc-item-actions", className)}
       {...props}
     />
   );
@@ -134,7 +135,7 @@ function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="item-group"
-      className={cn("flex min-w-0 flex-col gap-1", className)}
+      className={cn("dc-item-group", className)}
       {...props}
     />
   );

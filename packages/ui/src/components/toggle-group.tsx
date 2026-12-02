@@ -20,7 +20,9 @@ import { toggleVariants } from "./toggle";
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
+    /** 项目之间的像素间距，供子项读取组布局。 */
     spacing?: number;
+    /** 组内的键盘导航与排列方向。 */
     orientation?: "horizontal" | "vertical";
   }
 >({
@@ -97,12 +99,10 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, Omit<DowncityToggleGroupPro
       data-variant={variant}
       data-size={size}
       data-spacing={spacing}
+      orientation={orientation}
       data-orientation={orientation}
       style={spacing > 0 ? { gap: `${spacing}px` } : undefined}
-      className={cn(
-        "group/toggle-group relative isolate flex w-fit flex-row items-center rounded-full bg-control-surface p-1 data-vertical:flex-col data-vertical:items-stretch",
-        className,
-      )}
+      className={(control_state) => cn("group/toggle-group dc-toggle-group", typeof className === "function" ? className(control_state) : className)}
       {...props}
       multiple={false}
     >
@@ -110,7 +110,7 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, Omit<DowncityToggleGroupPro
         ref={indicator_ref}
         data-slot="toggle-group-indicator"
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-0 rounded-full bg-control-hover opacity-0 transition-[width,height,transform,opacity] duration-200 ease-out motion-reduce:transition-none"
+        className="dc-toggle-group-indicator"
       />
       <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
         {children}
@@ -130,9 +130,6 @@ function ToggleGroupItem({
   const visible_children = React.Children.toArray(children).filter(Boolean);
   const is_icon_only = visible_children.length === 1 && React.isValidElement(visible_children[0]) && typeof visible_children[0].type !== "string";
   const resolved_size = context.size || size;
-  const item_size_class = resolved_size === "sm" ? "h-6" : resolved_size === "lg" ? "h-8" : "h-7";
-  const icon_size_class = resolved_size === "sm" ? "size-6 p-0" : resolved_size === "lg" ? "size-8 p-0" : "size-7 p-0";
-  const item_padding_class = is_icon_only ? undefined : resolved_size === "sm" ? "px-1.5" : resolved_size === "lg" ? "px-2.5" : "px-2";
 
   return (
     <TogglePrimitive
@@ -141,16 +138,10 @@ function ToggleGroupItem({
       data-variant={context.variant || variant}
       data-size={context.size || size}
       data-spacing={context.spacing}
-      className={cn(
-        toggleVariants({
-          variant: context.variant || variant,
-          size: resolved_size,
-        }),
-        "relative z-10 shrink-0 rounded-full bg-transparent p-0 hover:bg-interaction-hover focus-visible:z-20 aria-pressed:bg-transparent data-[state=on]:bg-transparent",
-        item_size_class,
-        is_icon_only && icon_size_class,
-        item_padding_class,
-        className,
+      className={(control_state) => cn(
+        toggleVariants({ variant: context.variant || variant, size: resolved_size }),
+        "dc-toggle-group-item",
+        typeof className === "function" ? className(control_state) : className,
       )}
       {...props}
     >

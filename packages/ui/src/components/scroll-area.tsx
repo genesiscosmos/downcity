@@ -1,9 +1,28 @@
+/**
+ * ScrollArea retains Base UI viewport focus, scrolling and thumb drag behavior.
+ * SDK styles own orientation geometry and thumb states; refs/events/render remain forwarded.
+ */
 "use client";
-/** Vibecape 风格 ScrollArea 组件组。 */
+
 import { ScrollArea as Primitive } from "@base-ui/react/scroll-area";
 import { cn } from "../lib/utils";
-const ScrollArea = Primitive.Root;
-const ScrollAreaViewport = ({ className, ...props }: Primitive.Viewport.Props) => <Primitive.Viewport className={cn("size-full", className)} {...props} />;
-const ScrollAreaContent = ({ className, ...props }: Primitive.Content.Props) => <Primitive.Content className={cn("min-w-full", className)} {...props} />;
-const ScrollAreaScrollbar = ({ className, ...props }: Primitive.Scrollbar.Props) => <Primitive.Scrollbar className={cn("flex touch-none select-none bg-transparent p-px data-[orientation=vertical]:w-1.5 data-[orientation=horizontal]:h-1.5", className)} {...props}><Primitive.Thumb className="flex-1 rounded-full bg-control-track hover:bg-control-hover" /></Primitive.Scrollbar>;
-export { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaViewport };
+
+const scroll_area = Primitive.Root;
+
+function scroll_area_viewport({ className: class_name, ...props }: Primitive.Viewport.Props) {
+  return <Primitive.Viewport data-slot="scroll-area-viewport" className={(control_state) => cn("dc-scroll-viewport", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function scroll_area_content({ className: class_name, ...props }: Primitive.Content.Props) {
+  return <Primitive.Content data-slot="scroll-area-content" className={(control_state) => cn("dc-scroll-content", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function scroll_area_scrollbar({ className: class_name, ...props }: Primitive.Scrollbar.Props) {
+  return (
+    <Primitive.Scrollbar data-slot="scroll-area-scrollbar" className={(control_state) => cn("dc-scrollbar", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props}>
+      <Primitive.Thumb data-slot="scroll-area-thumb" className="dc-scroll-thumb" />
+    </Primitive.Scrollbar>
+  );
+}
+
+export { scroll_area as ScrollArea, scroll_area_content as ScrollAreaContent, scroll_area_scrollbar as ScrollAreaScrollbar, scroll_area_viewport as ScrollAreaViewport };

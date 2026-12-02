@@ -27,22 +27,25 @@ function Slider({
   return (
     <SliderPrimitive.Root
       data-slot="slider"
-      className={cn("relative flex h-5 w-48 touch-none select-none items-center", className)}
+      className={(control_state) => cn("dc-slider", typeof className === "function" ? className(control_state) : className)}
       defaultValue={defaultValue}
       value={value}
       min={min}
       max={max}
       {...props}
     >
-      <SliderPrimitive.Control className="flex h-5 w-full items-center">
-        <SliderPrimitive.Track className="relative h-2.5 w-full overflow-hidden rounded-full bg-control-track">
-          <SliderPrimitive.Indicator className="rounded-full bg-control-primary" />
+      <SliderPrimitive.Control className="dc-slider-control">
+        <SliderPrimitive.Track className="dc-slider-track">
+          <SliderPrimitive.Indicator className="dc-slider-fill" />
         </SliderPrimitive.Track>
         {values.map((_, index) => (
           <SliderPrimitive.Thumb
             key={index}
             index={index}
-            className="size-px opacity-0 disabled:pointer-events-none disabled:opacity-50"
+            className={(slider_state) => cn(
+              "dc-slider-thumb",
+              slider_state.dragging && slider_state.activeThumbIndex === index && "dc-slider-thumb-active",
+            )}
           />
         ))}
       </SliderPrimitive.Control>

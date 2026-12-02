@@ -1,0 +1,127 @@
+/**
+ * Tabs and toggle painting. Base UI owns selection, focus and activation timing.
+ * Tabs line has one pseudo-element indicator; ToggleGroup keeps its measured moving layer.
+ */
+@layer components {
+  .dc-tabs { display: flex; gap: calc(var(--ui-spacing) * 2); }
+  .dc-tabs:where([data-orientation="horizontal"]) { flex-direction: column; }
+  .dc-tabs-list {
+    display: inline-flex;
+    width: fit-content;
+    height: 2rem;
+    align-items: center;
+    gap: var(--ui-spacing);
+    color: var(--navigation-foreground);
+  }
+  .dc-tabs-list-default { padding: var(--ui-spacing); border-radius: var(--ui-radius-item); background: var(--navigation-background); }
+  .dc-tabs-list-line { border-bottom: 1px solid var(--navigation-divider); }
+  .dc-tabs-list:where([data-orientation="vertical"]) { height: fit-content; flex-direction: column; }
+  .dc-tabs-list-line:where([data-orientation="vertical"]) { border-bottom: 0; border-inline-end: 1px solid var(--navigation-divider); }
+  .dc-tabs-trigger {
+    position: relative;
+    display: inline-flex;
+    height: 1.5rem;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-spacing);
+    padding-inline: calc(var(--ui-spacing) * 1.5);
+    border: 0;
+    border-radius: var(--ui-radius-control);
+    background: transparent;
+    color: var(--navigation-foreground);
+    font-size: var(--ui-font-size-xs);
+    line-height: var(--ui-line-height-xs);
+    white-space: nowrap;
+    outline: none;
+    transition: color var(--ui-duration-fast) var(--ui-ease-standard), background-color var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-tabs-trigger:where([data-orientation="vertical"]) { width: 100%; justify-content: flex-start; }
+  .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { color: var(--navigation-selected-foreground); }
+  .dc-tabs-list-default .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { background: var(--navigation-tab-background); }
+  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background); color: var(--navigation-hover-foreground); }
+  .dc-tabs-list-default .dc-tabs-trigger:where(:is([data-active], [aria-selected="true"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-tab-background); }
+  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active),
+  .dc-tabs-list-default .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background); }
+  .dc-tabs-list-line .dc-tabs-trigger { border-radius: 0; }
+  .dc-tabs-list-line .dc-tabs-trigger::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--navigation-indicator);
+    opacity: 0;
+    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-tabs-list-line .dc-tabs-trigger:where([data-active], [aria-selected="true"])::after { opacity: 1; }
+  .dc-tabs-list-line .dc-tabs-trigger:where([data-orientation="vertical"])::after { inset-inline: auto -1px; inset-block: 0; width: 2px; height: auto; }
+  .dc-tabs-content { flex: 1; font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); outline: none; }
+  .dc-toggle {
+    --toggle-height: 2.25rem;
+    --toggle-padding: calc(var(--ui-spacing) * 2.5);
+    position: relative;
+    display: inline-flex;
+    height: var(--toggle-height);
+    min-width: var(--toggle-height);
+    align-items: center;
+    justify-content: center;
+    padding: var(--ui-spacing);
+    border: 0;
+    border-radius: 999px;
+    background: var(--navigation-background);
+    color: var(--navigation-foreground);
+    font-size: var(--ui-font-size-xs);
+    line-height: var(--ui-line-height-xs);
+    white-space: nowrap;
+    outline: none;
+    transition: color var(--ui-duration-fast) var(--ui-ease-standard), background-color var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-toggle-size-sm { --toggle-height: 2rem; --toggle-padding: calc(var(--ui-spacing) * 2); }
+  .dc-toggle-size-lg { --toggle-height: 2.5rem; --toggle-padding: calc(var(--ui-spacing) * 3); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
+  .dc-toggle:where([data-icon-only="true"]) { width: var(--toggle-height); }
+  .dc-toggle-active-layer { display: flex; height: 100%; align-items: center; justify-content: center; gap: calc(var(--ui-spacing) * 1.5); padding-inline: var(--toggle-padding); border-radius: inherit; background: transparent; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-toggle:where([data-icon-only="true"]) .dc-toggle-active-layer { width: 100%; padding: 0; }
+  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { color: var(--navigation-hover-foreground); }
+  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-hover-background); }
+  .dc-toggle:where([aria-pressed="true"], [data-pressed], [data-state="on"]) { color: var(--navigation-selected-foreground); }
+  .dc-toggle:where([aria-pressed="true"], [data-pressed], [data-state="on"]) .dc-toggle-active-layer { background: var(--navigation-selected-background); }
+  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-selected-hover-background); }
+  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-pressed-background); }
+  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-selected-pressed-background); }
+  .dc-toggle-group { position: relative; isolation: isolate; display: flex; width: fit-content; align-items: center; padding: var(--ui-spacing); border-radius: 999px; background: var(--navigation-background); }
+  .dc-toggle-group:where([data-orientation="vertical"]) { flex-direction: column; align-items: stretch; }
+  .dc-toggle-group-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--navigation-selected-background); opacity: 0; transition: width var(--ui-duration-normal) var(--ui-ease-out), height var(--ui-duration-normal) var(--ui-ease-out), transform var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-normal) var(--ui-ease-out), background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-toggle-group-item { --toggle-height: 1.75rem; position: relative; z-index: 1; flex-shrink: 0; min-width: 2.25rem; padding: 0 calc(var(--ui-spacing) * 2); background: transparent; }
+  .dc-toggle-group-item.dc-toggle-size-sm { --toggle-height: 1.5rem; min-width: 2rem; padding-inline: calc(var(--ui-spacing) * 1.5); }
+  .dc-toggle-group-item.dc-toggle-size-lg { --toggle-height: 2rem; min-width: 2.5rem; padding-inline: calc(var(--ui-spacing) * 2.5); }
+  .dc-toggle-group-item.dc-toggle:where([data-icon-only="true"]) { width: var(--toggle-height); padding: 0; }
+  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background); }
+  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background); }
+  /* The selected item stays transparent: only the shared indicator paints selection. */
+  .dc-toggle-group-item:where([aria-pressed="true"], [data-pressed], [data-state="on"]) { background: transparent; }
+  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-group-indicator { background: var(--navigation-selected-hover-background); }
+  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-group-indicator { background: var(--navigation-selected-pressed-background); }
+  :is(.dc-tabs-trigger, .dc-toggle):where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground); cursor: not-allowed; }
+  .dc-tabs-list-default .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) { background: var(--navigation-disabled-background); }
+  .dc-tabs-list-line .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"])::after { background: var(--navigation-disabled-foreground); }
+  .dc-toggle:where(:disabled, [data-disabled], [aria-disabled="true"]) .dc-toggle-active-layer,
+  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:is(:disabled, [data-disabled], [aria-disabled="true"])) .dc-toggle-group-indicator { background: var(--navigation-disabled-background); }
+  :is(.dc-tabs-trigger, .dc-tabs-content, .dc-toggle):where(:focus-visible) { outline: 2px solid var(--navigation-focus-ring); outline-offset: 2px; }
+  .dc-toggle-group-item:where(:focus-visible) { z-index: 2; }
+  :is(.dc-tabs-trigger, .dc-toggle) svg { pointer-events: none; flex-shrink: 0; }
+  :is(.dc-tabs-trigger, .dc-toggle) svg:where(:not([class*="size-"])) { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
+  .dc-button-group { display: flex; width: fit-content; align-items: stretch; }
+  .dc-button-group:where([data-orientation="vertical"]) { flex-direction: column; }
+  .dc-button-group > [data-slot="button"] { position: relative; border-radius: 0; }
+  .dc-button-group > [data-slot="button"]:focus-visible { z-index: 1; }
+  .dc-button-group:where([data-orientation="horizontal"]) > [data-slot="button"] + [data-slot="button"] { margin-inline-start: -1px; }
+  .dc-button-group:where([data-orientation="horizontal"]) > [data-slot="button"]:first-child { border-start-start-radius: var(--ui-radius-control); border-end-start-radius: var(--ui-radius-control); }
+  .dc-button-group:where([data-orientation="horizontal"]) > [data-slot="button"]:last-child { border-start-end-radius: var(--ui-radius-control); border-end-end-radius: var(--ui-radius-control); }
+  .dc-button-group:where([data-orientation="vertical"]) > [data-slot="button"] + [data-slot="button"] { margin-top: -1px; }
+  .dc-button-group:where([data-orientation="vertical"]) > [data-slot="button"]:first-child { border-start-start-radius: var(--ui-radius-control); border-start-end-radius: var(--ui-radius-control); }
+  .dc-button-group:where([data-orientation="vertical"]) > [data-slot="button"]:last-child { border-end-start-radius: var(--ui-radius-control); border-end-end-radius: var(--ui-radius-control); }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-tabs-trigger, .dc-tabs-trigger::after, .dc-toggle, .dc-toggle-active-layer, .dc-toggle-group-indicator { transition: none; }
+  }
+}

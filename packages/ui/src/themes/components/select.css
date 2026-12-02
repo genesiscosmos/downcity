@@ -1,0 +1,20 @@
+/** Select popup roles stay separate from field/trigger roles and inherit local themes. */
+:where(:root), [data-theme] {
+  --select-popup-background: var(--popover);
+  --select-popup-foreground: var(--tone-neutral-text-strong);
+  --select-popup-border: var(--tone-neutral-border);
+  --select-item-background: transparent;
+  --select-item-foreground: var(--tone-neutral-text-strong);
+  --select-item-highlighted-background: var(--tone-neutral-fill-subtle);
+  --select-item-highlighted-foreground: var(--tone-neutral-text-strong);
+  --select-item-selected-background: var(--tone-neutral-fill);
+  --select-item-selected-foreground: var(--tone-neutral-text-strong);
+  --select-item-selected-highlighted-background: var(--tone-neutral-fill-pressed);
+  --select-item-selected-highlighted-foreground: var(--tone-neutral-text-strong);
+  --select-item-disabled-background: transparent;
+  --select-item-disabled-foreground: var(--tone-neutral-solid);
+  --select-description-foreground: var(--tone-neutral-text);
+  --select-group-foreground: var(--tone-neutral-text);
+  --select-separator-background: var(--tone-neutral-border);
+  --select-scroll-foreground: var(--tone-neutral-text);
+}

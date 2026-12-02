@@ -1,0 +1,50 @@
+/**
+ * Sonner 的第三方样式由 JS 在运行时注入且不分层，本适配同样不放入 layer，
+ * 用实际 data slot 和限定于 dc-toaster 的更高 specificity 覆盖颜色与控件皮肤。
+ * 保留 Sonner 自己的定位、堆叠、滑动、计时和动效；unstyled/custom 通知由调用方绘制。
+ */
+.dc-toaster[data-sonner-toaster] { font-family: var(--ui-font-sans); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  --dc-toast-background: var(--toast-background);
+  --dc-toast-foreground: var(--toast-foreground);
+  --dc-toast-border: var(--toast-border);
+  --dc-toast-description: var(--toast-description-foreground);
+  --dc-toast-icon: var(--toast-icon-foreground);
+  gap: .5rem;
+  border: 1px solid var(--dc-toast-border);
+  border-radius: var(--ui-radius-surface);
+  background: var(--dc-toast-background);
+  color: var(--dc-toast-foreground);
+  padding: 1rem;
+  font-family: var(--ui-font-sans);
+  font-size: var(--ui-font-size-sm);
+  line-height: var(--ui-line-height-sm);
+  box-shadow: none;
+}
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:where([data-type="success"]) { --dc-toast-background: var(--toast-success-background); --dc-toast-foreground: var(--toast-success-foreground); --dc-toast-border: var(--toast-success-border); --dc-toast-description: var(--toast-success-foreground); --dc-toast-icon: var(--toast-success-icon); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:where([data-type="warning"]) { --dc-toast-background: var(--toast-warning-background); --dc-toast-foreground: var(--toast-warning-foreground); --dc-toast-border: var(--toast-warning-border); --dc-toast-description: var(--toast-warning-foreground); --dc-toast-icon: var(--toast-warning-icon); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:where([data-type="info"]) { --dc-toast-background: var(--toast-info-background); --dc-toast-foreground: var(--toast-info-foreground); --dc-toast-border: var(--toast-info-border); --dc-toast-description: var(--toast-info-foreground); --dc-toast-icon: var(--toast-info-icon); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:where([data-type="error"]) { --dc-toast-background: var(--toast-error-background); --dc-toast-foreground: var(--toast-error-foreground); --dc-toast-border: var(--toast-error-border); --dc-toast-description: var(--toast-error-foreground); --dc-toast-icon: var(--toast-error-icon); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:focus-visible { box-shadow: none; outline: 2px solid var(--toast-focus-ring); outline-offset: 2px; }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-content] { min-width: 0; }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-title] { color: var(--dc-toast-foreground); font-weight: 500; line-height: inherit; }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] { color: var(--dc-toast-description); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] { color: var(--dc-toast-icon); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] svg { width: 1rem; height: 1rem; }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button] { border-radius: var(--ui-radius-control); font-family: inherit; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action] { background: var(--toast-action-background); color: var(--toast-action-foreground); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action]:hover { background: var(--toast-action-hover-background); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action]:active { background: var(--toast-action-pressed-background); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-cancel] { background: var(--toast-cancel-background); color: var(--toast-cancel-foreground); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-cancel]:hover { background: var(--toast-cancel-hover-background); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-cancel]:active { background: var(--toast-cancel-pressed-background); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] { border-color: var(--dc-toast-border); background: var(--dc-toast-background); color: var(--toast-close-foreground); box-shadow: none; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover { border-color: var(--dc-toast-border); background: var(--toast-close-hover-background); color: var(--dc-toast-foreground); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:active,
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:active { background: var(--toast-close-pressed-background); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] :is([data-button], [data-close-button]):focus-visible { box-shadow: none; outline: 2px solid var(--toast-focus-ring); outline-offset: 2px; }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] :is([data-button], [data-close-button]):is(:disabled, [data-disabled="true"]) { pointer-events: none; color: var(--toast-disabled-foreground); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:is(:hover, :focus-within) [data-close-button][data-disabled="true"] { background: var(--dc-toast-background); color: var(--toast-disabled-foreground); }
+@media (prefers-reduced-motion: reduce) {
+  .dc-toaster[data-sonner-toaster], .dc-toaster[data-sonner-toaster] [data-sonner-toast], .dc-toaster[data-sonner-toaster] [data-sonner-toast] *, .dc-toaster[data-sonner-toaster] [data-sonner-toast]::before, .dc-toaster[data-sonner-toaster] [data-sonner-toast]::after { animation-duration: .01ms; transition-duration: .01ms; }
+}

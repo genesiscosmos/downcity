@@ -1,0 +1,20 @@
+/** Cmdk-owned filtering and keyboard state; SDK only paints its exposed attributes. */
+@layer components {
+  .dc-command { background: var(--command-background); color: var(--command-foreground); border-color: var(--command-border); }
+  .dc-command-input-wrapper { border-color: var(--command-separator); color: var(--command-muted-foreground); }
+  .dc-command-input { color: var(--command-foreground); background: transparent; }
+  .dc-command-input::placeholder { color: var(--command-muted-foreground); opacity: 1; }
+  .dc-command-input:focus-visible { outline: none; box-shadow: inset 0 -2px var(--command-focus-ring); }
+  .dc-command-input:disabled { color: var(--command-disabled-foreground); cursor: not-allowed; }
+  .dc-command-empty, .dc-command-shortcut { color: var(--command-muted-foreground); }
+  .dc-command-group { color: var(--command-foreground); }
+  .dc-command-group [cmdk-group-heading] { color: var(--command-muted-foreground); }
+  .dc-command-item { color: var(--command-foreground); }
+  .dc-command-item:where([data-selected="true"]) { background: var(--command-item-highlighted-background); color: var(--command-item-highlighted-foreground); }
+  .dc-command-item:where([data-disabled="true"]) { background: transparent; color: var(--command-disabled-foreground); pointer-events: none; }
+  .dc-command-item:where(:focus-visible) { outline: 2px solid var(--command-focus-ring); outline-offset: -2px; }
+  .dc-command-item svg { color: currentColor; }
+  .dc-command-item:where([data-selected="true"]) .dc-command-shortcut { color: inherit; }
+  .dc-command-separator { background: var(--command-separator); }
+  @media (prefers-reduced-motion: reduce) { .dc-command-item { transition: none; } }
+}

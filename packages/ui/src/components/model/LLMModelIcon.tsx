@@ -14,13 +14,13 @@ export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "si
   const matches = (...tokens: string[]) => tokens.some((token) => search_text.includes(token));
   if (matches("gpt", "openai", "o1", "o3", "o4")) return <TbBrandOpenai className={size_class} aria-label="OpenAI" />;
   if (matches("claude", "anthropic")) return <ClaudeIcon class_name={size_class} />;
-  if (matches("gemini", "google")) return <SiGooglegemini className={`${size_class} text-[#3186ff]`} aria-label="Gemini" />;
-  if (matches("deepseek")) return <SiDeepseek className={`${size_class} text-[#4d6bfe]`} aria-label="DeepSeek" />;
-  if (matches("qwen", "qwq")) return <SiQwen className={`${size_class} text-[#6f69f7]`} aria-label="Qwen" />;
+  if (matches("gemini", "google")) return <SiGooglegemini className={`${size_class} dc-chat-model-gemini`} aria-label="Gemini" />;
+  if (matches("deepseek")) return <SiDeepseek className={`${size_class} dc-chat-model-deepseek`} aria-label="DeepSeek" />;
+  if (matches("qwen", "qwq")) return <SiQwen className={`${size_class} dc-chat-model-qwen`} aria-label="Qwen" />;
   if (matches("grok", "xai")) return <GrokIcon class_name={size_class} />;
   if (matches("glm", "zhipu", "zai", "z-image")) return <ZaiIcon class_name={size_class} />;
   if (matches("kimi", "moonshot")) return <KimiIcon class_name={size_class} />;
-  return <span className={`${size_class} flex shrink-0 items-center justify-center text-muted-foreground`}><TbSparkles className="size-full" /></span>;
+  return <span className={`${size_class} flex shrink-0 items-center justify-center dc-chat-muted-text`}><TbSparkles className="size-full" /></span>;
 }
 
 /** Claude 品牌图标。 */

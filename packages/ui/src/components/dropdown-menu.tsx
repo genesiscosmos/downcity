@@ -15,27 +15,32 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
+function dropdown_menu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-function DropdownMenuPortal({ container, ...props }: MenuPrimitive.Portal.Props) {
+function dropdown_menu_portal({ container, ...props }: MenuPrimitive.Portal.Props) {
   const theme_container = use_theme_portal_container();
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" container={container ?? theme_container} {...props} />;
 }
 
-function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
+function dropdown_menu_trigger({ ...props }: MenuPrimitive.Trigger.Props) {
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
 }
 
-function DropdownMenuContent({
+function dropdown_menu_content({
   align = "start",
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
   className,
+  scroll_class_name,
+  children,
   ...props
-}: MenuPrimitive.Popup.Props &
+}: MenuPrimitive.Popup.Props & {
+  /** Inner scroll region classes; put content height limits here. */
+  scroll_class_name?: string;
+} &
   Pick<
     MenuPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
@@ -51,48 +56,53 @@ function DropdownMenuContent({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          className={cn(
-            "z-50 max-h-80 min-w-48 overflow-y-auto rounded-xl border border-divider bg-popover p-1 text-popover-foreground outline-none data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 duration-150",
-            className,
+          className={(state) => cn(
+            "dc-menu-surface dc-floating-motion",
+            typeof className === "function" ? className(state) : className,
           )}
           {...props}
-        />
+        >
+          <div role="presentation" className={cn("dc-menu-scroll", scroll_class_name)}>{children}</div>
+        </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </DropdownMenuPortal>
   );
 }
 
-function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
+function dropdown_menu_group({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
-function DropdownMenuLabel({
+function dropdown_menu_label({
   className,
   inset,
   ...props
 }: MenuPrimitive.GroupLabel.Props & {
+  /** Reserve leading space to align with indented menu items. */
   inset?: boolean;
 }) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
       data-inset={inset}
-      className={cn(
-        "px-2 py-2 text-[11px] font-medium text-muted-foreground data-inset:pl-8",
-        className,
+      className={(state) => cn(
+        "dc-menu-label",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />
   );
 }
 
-function DropdownMenuItem({
+function dropdown_menu_item({
   className,
   inset,
   variant = "default",
   ...props
 }: MenuPrimitive.Item.Props & {
+  /** Reserve leading space to align with items that contain icons. */
   inset?: boolean;
+  /** Semantic color pairing for the action and all interactive states. */
   variant?: "default" | "destructive";
 }) {
   return (
@@ -100,34 +110,35 @@ function DropdownMenuItem({
       data-slot="dropdown-menu-item"
       data-inset={inset}
       data-variant={variant}
-      className={cn(
-        "group/dropdown-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs text-foreground outline-none transition-colors focus:bg-interaction-hover focus:text-foreground data-highlighted:bg-interaction-hover data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
-        className,
+      className={(state) => cn(
+        "group/dropdown-menu-item dc-menu-item",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />
   );
 }
 
-function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
+function dropdown_menu_sub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
 
-function DropdownMenuSubTrigger({
+function dropdown_menu_sub_trigger({
   className,
   inset,
   children,
   ...props
 }: MenuPrimitive.SubmenuTrigger.Props & {
+  /** Align the submenu trigger label with indented menu items. */
   inset?: boolean;
 }) {
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
-      className={cn(
-        "flex min-h-10 cursor-default items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-foreground outline-hidden select-none focus:bg-interaction-hover data-inset:pl-7 data-popup-open:bg-interaction-selected data-open:bg-interaction-selected [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     >
@@ -137,7 +148,7 @@ function DropdownMenuSubTrigger({
   );
 }
 
-function DropdownMenuSubContent({
+function dropdown_menu_sub_content({
   align = "start",
   alignOffset = -3,
   side = "right",
@@ -148,10 +159,7 @@ function DropdownMenuSubContent({
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(
-        "w-auto min-w-48 rounded-xl border border-divider bg-popover p-1 text-popover-foreground duration-150 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
-        className,
-      )}
+      className={(state) => cn("w-auto", typeof className === "function" ? className(state) : className)}
       align={align}
       alignOffset={alignOffset}
       side={side}
@@ -161,28 +169,29 @@ function DropdownMenuSubContent({
   );
 }
 
-function DropdownMenuCheckboxItem({
+function dropdown_menu_checkbox_item({
   className,
   children,
   checked,
   inset,
   ...props
 }: MenuPrimitive.CheckboxItem.Props & {
+  /** Reserve leading space while retaining the trailing checkbox indicator. */
   inset?: boolean;
 }) {
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       data-inset={inset}
-      className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-1.5 rounded-lg py-2 pr-8 pl-3 text-sm text-foreground outline-hidden select-none focus:bg-interaction-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator",
+        typeof className === "function" ? className(state) : className,
       )}
       checked={checked}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className="dc-menu-item-indicator"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <MenuPrimitive.CheckboxItemIndicator>
@@ -194,30 +203,31 @@ function DropdownMenuCheckboxItem({
   );
 }
 
-function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
+function dropdown_menu_radio_group({ ...props }: MenuPrimitive.RadioGroup.Props) {
   return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
 }
 
-function DropdownMenuRadioItem({
+function dropdown_menu_radio_item({
   className,
   children,
   inset,
   ...props
 }: MenuPrimitive.RadioItem.Props & {
+  /** Reserve leading space while retaining the trailing radio indicator. */
   inset?: boolean;
 }) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
-      className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-1.5 rounded-lg py-2 pr-8 pl-3 text-sm text-foreground outline-hidden select-none focus:bg-interaction-hover data-inset:pl-7 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className="dc-menu-item-indicator"
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <MenuPrimitive.RadioItemIndicator>
@@ -229,20 +239,20 @@ function DropdownMenuRadioItem({
   );
 }
 
-function DropdownMenuSeparator({
+function dropdown_menu_separator({
   className,
   ...props
 }: MenuPrimitive.Separator.Props) {
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("bg-divider -mx-1 my-1 h-px", className)}
+      className={(state) => cn("dc-menu-separator", typeof className === "function" ? className(state) : className)}
       {...props}
     />
   );
 }
 
-function DropdownMenuShortcut({
+function dropdown_menu_shortcut({
   className,
   ...props
 }: React.ComponentProps<"span">) {
@@ -250,7 +260,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-foreground",
+        "dc-menu-shortcut",
         className,
       )}
       {...props}
@@ -258,20 +268,24 @@ function DropdownMenuShortcut({
   );
 }
 
+// Public React component names remain stable while implementations follow SDK naming conventions.
+const DropdownMenuPortal = dropdown_menu_portal;
+const DropdownMenuContent = dropdown_menu_content;
+
 export {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
+  dropdown_menu as DropdownMenu,
+  dropdown_menu_checkbox_item as DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
+  dropdown_menu_group as DropdownMenuGroup,
+  dropdown_menu_item as DropdownMenuItem,
+  dropdown_menu_label as DropdownMenuLabel,
   DropdownMenuPortal,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
+  dropdown_menu_radio_group as DropdownMenuRadioGroup,
+  dropdown_menu_radio_item as DropdownMenuRadioItem,
+  dropdown_menu_separator as DropdownMenuSeparator,
+  dropdown_menu_shortcut as DropdownMenuShortcut,
+  dropdown_menu_sub as DropdownMenuSub,
+  dropdown_menu_sub_content as DropdownMenuSubContent,
+  dropdown_menu_sub_trigger as DropdownMenuSubTrigger,
+  dropdown_menu_trigger as DropdownMenuTrigger,
 };

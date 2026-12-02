@@ -9,7 +9,7 @@ import { cn } from "../lib/utils";
 
 /** 生命周期仅映射语气；Input 不使用 running 动画。 */
 const activity_tone_class: Record<AgentActivityTone, string> = {
-  running: "is-running", complete: "is-complete", failed: "is-failed", waiting: "is-complete",
+  running: "is-running", complete: "is-complete", failed: "is-failed", waiting: "is-waiting",
 };
 
 /** 单条与分组共享同一折叠结构；收起即卸载正文，文件入口不触发展开。 */
@@ -21,8 +21,8 @@ export function ActivityRow({ item_id, open, on_open_change, icon, tone, diff_st
     {state ? <span className="activity-tool-state">{state}</span> : null}
     {identity ? <span className="activity-tool-identity">{identity}</span> : null}
     {diff_stat ? <span className="activity-tool-pill activity-tool-diff-stat">
-      {diff_stat.additions > 0 ? <span className="text-diff-added-foreground">+{diff_stat.additions}</span> : null}
-      {diff_stat.deletions > 0 ? <span className="ml-1 text-diff-removed-foreground">-{diff_stat.deletions}</span> : null}
+      {diff_stat.additions > 0 ? <span className="activity-diff-added">+{diff_stat.additions}</span> : null}
+      {diff_stat.deletions > 0 ? <span className="activity-diff-removed ml-1">-{diff_stat.deletions}</span> : null}
     </span> : null}
     {summary ? <span className="activity-tool-target" title={summary_text ?? (typeof summary === "string" ? summary : undefined)}>{summary}</span> : null}
     {badge ? <span className="activity-tool-pill activity-tool-count">{badge}</span> : null}

@@ -10,24 +10,36 @@ import type * as React from "react";
 
 import { cn } from "../lib/utils";
 
-function MenuSurface({ className, children, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("min-w-48 overflow-hidden rounded-xl border border-divider bg-popover p-1 text-popover-foreground outline-none", className)} {...props}>{children}</div>;
+/** Keep the scroll region inside the rounded clipping boundary. */
+function menu_surface({ className, scroll_class_name, children, ...props }: React.ComponentProps<"div"> & {
+  /** Inner scroll region classes, including any content height limit. */
+  scroll_class_name?: string;
+}) {
+  return <div className={cn("dc-menu-surface", className)} {...props}>
+    <div role="presentation" className={cn("dc-menu-scroll", scroll_class_name)}>{children}</div>
+  </div>;
 }
 
-function MenuGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col", className)} {...props} />;
+function menu_group({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("dc-menu-group", className)} {...props} />;
 }
 
-function MenuLabel({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="menu-label" className={cn("px-2 py-2 text-[11px] font-medium text-muted-foreground", className)} {...props} />;
+function menu_label({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="menu-label" className={cn("dc-menu-label", className)} {...props} />;
 }
 
-function MenuSeparator({ className, ...props }: React.ComponentProps<"div">) {
-  return <div role="separator" className={cn("-mx-1 my-1 h-px bg-divider", className)} {...props} />;
+function menu_separator({ className, ...props }: React.ComponentProps<"div">) {
+  return <div role="separator" className={cn("dc-menu-separator", className)} {...props} />;
 }
 
-function MenuEmpty({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("px-3 py-6 text-center text-sm text-muted-foreground", className)} {...props} />;
+function menu_empty({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("dc-menu-empty", className)} {...props} />;
 }
 
-export { MenuEmpty, MenuGroup, MenuLabel, MenuSeparator, MenuSurface };
+export {
+  menu_empty as MenuEmpty,
+  menu_group as MenuGroup,
+  menu_label as MenuLabel,
+  menu_separator as MenuSeparator,
+  menu_surface as MenuSurface,
+};

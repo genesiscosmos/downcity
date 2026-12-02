@@ -1,0 +1,13 @@
+/** Standalone overlays component styles. Product layout and data ownership remain in the host. */
+@import "./layers.css";
+@import "./foundations/index.css";
+@import "./themes/index.css";
+@import "./styles/theme-container.css";
+@import "./styles/components/menu.css";
+@import "./styles/components/floating.css";
+@import "./styles/components/modal.css";
+@import "./styles/components/toast.css";
+@import "./styles/components/button.css";
+@import "./styles/components/field.css";
+
+@import "./styles/components/preview.css";

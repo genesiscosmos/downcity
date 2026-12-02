@@ -1,0 +1,20 @@
+/**
+ * Complete text-field color contract. Existing theme field roles keep precedence;
+ * missing roles fall back to control semantics on every local theme boundary.
+ * Foreground, keyboard focus, disabled and readonly roles can be themed independently.
+ */
+:where(:root, [data-theme]) {
+  --field-background: var(--control-surface);
+  --field-hover: var(--control-hover);
+  --field-focus: var(--control-focus);
+  --field-invalid: var(--control-invalid);
+  --field-invalid-focus: var(--control-invalid-focus);
+  --field-placeholder: var(--text-placeholder);
+  --field-foreground: var(--foreground);
+  --field-focus-ring: var(--ring);
+  --field-disabled-background: var(--control-surface);
+  --field-disabled-foreground: var(--muted-foreground);
+  --field-disabled-placeholder: var(--muted-foreground);
+  --field-readonly-background: var(--field-background);
+  --field-readonly-foreground: var(--foreground);
+}

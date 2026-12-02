@@ -190,4 +190,5 @@
   .dc-tag:where([data-emphasis="outline"]) { box-shadow: inset 0 0 0 1px var(--tag-border); }
   .dc-tag:where(a, button, [role="button"]):hover { background-color: var(--tag-hover-background); color: var(--tag-hover-foreground); }
   .dc-tag:where(a, button, [role="button"]):active { background-color: var(--tag-pressed-background); color: var(--tag-pressed-foreground); }
+  .dc-tag-focus:focus-visible { outline: 2px solid var(--tag-focus-ring); outline-offset: 2px; }
 }

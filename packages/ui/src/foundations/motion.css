@@ -1,0 +1,8 @@
+/** Shared control motion inputs; component skins respect reduced-motion preferences. */
+:where(:root) {
+  --ui-duration-fast: 140ms;
+  --ui-duration-normal: 200ms;
+  --ui-duration-slow: 220ms;
+  --ui-ease-standard: ease;
+  --ui-ease-out: ease-out;
+}

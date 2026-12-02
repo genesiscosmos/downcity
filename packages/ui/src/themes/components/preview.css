@@ -1,0 +1,20 @@
+/** Code and image preview roles reuse the owning code/modal contracts at each theme boundary. */
+:where(:root), [data-theme] {
+  --preview-code-background: var(--code-background);
+  --preview-code-foreground: var(--code-foreground);
+  --preview-code-border: var(--code-border);
+  --preview-code-label: var(--muted-foreground);
+  --preview-action-background: transparent;
+  --preview-action-foreground: var(--button-ghost-foreground);
+  --preview-action-hover-background: var(--button-ghost-hover-background);
+  --preview-action-hover-foreground: var(--button-ghost-state-foreground);
+  --preview-action-pressed-background: var(--button-ghost-pressed-background);
+  --preview-action-focus-ring: var(--button-focus-ring);
+  --preview-copy-error: var(--tone-danger-text);
+  --preview-copy-success: var(--tone-success-text);
+  --preview-image-scrim: var(--modal-scrim);
+  --preview-image-action-background: var(--modal-background);
+  --preview-image-action-foreground: var(--modal-foreground);
+  --preview-image-action-hover-background: var(--modal-close-hover-background);
+  --preview-image-action-focus-ring: var(--modal-focus-ring);
+}

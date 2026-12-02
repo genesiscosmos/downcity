@@ -1,0 +1,11 @@
+/** Readable content roles; annotations select matching semantic families, independent of page surfaces. */
+:where(:root), [data-theme] {
+  --typography-foreground: var(--foreground);
+  --typography-muted-foreground: var(--muted-foreground);
+  --typography-border: var(--divider);
+  --typography-code-background: var(--code-background);
+  --typography-code-foreground: var(--code-foreground);
+  --typography-link-foreground: var(--tone-brand-text);
+  --typography-link-hover-foreground: var(--tone-brand-text-strong);
+  --typography-focus-ring: var(--ring-focus);
+}

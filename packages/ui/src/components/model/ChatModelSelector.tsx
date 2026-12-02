@@ -10,7 +10,7 @@ import type { KeyboardEvent } from "react";
 import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectGroup, SelectItem } from "../select";
-import { chat_model_trigger_class_name, model_field_surface_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_menu_interaction_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
+import { chat_model_trigger_class_name, model_field_surface_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
 import { Button } from "../button";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
@@ -37,7 +37,7 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
   const [open, set_open] = useState(false);
 
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<Button variant="ghost" size="default" data-popup-open={open || undefined} className={cn(chat_model_trigger_class_name, "max-w-64 flex-none justify-start whitespace-nowrap")} title={trigger_accessible_label} aria-label={trigger_accessible_label} disabled={props.models_loading && !selected_model}>{props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}<span className="min-w-0 flex-1 truncate">{trigger_label}</span>{selected_effort?.name ? <span className="max-w-20 shrink-0 truncate rounded-full bg-surface-emphasis px-1.5 py-0.5 text-3xs font-medium leading-none text-muted-foreground">{selected_effort.name}</span> : null}</Button>} />
+    <PopoverTrigger render={<Button variant="ghost" size="default" data-popup-open={open || undefined} className={cn(chat_model_trigger_class_name, "max-w-64 flex-none justify-start whitespace-nowrap")} title={trigger_accessible_label} aria-label={trigger_accessible_label} disabled={props.models_loading && !selected_model}>{props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}<span className="min-w-0 flex-1 truncate">{trigger_label}</span>{selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}</Button>} />
     <PopoverContent side="top" align="start" sideOffset={4} className={cn(model_popover_class_name, "w-64 max-w-[calc(100vw-1rem)] p-1")}>
       <SelectorSubmenu label={translate("model.model")} value={current_model?.name || selected_model?.id || translate("model.select")}>
         <ModelOptions models={text_models} selected_model={selected_model} loading={props.models_loading} on_select={props.set_model} favorite_models={props.favorite_models} recent_models={props.recent_models} />
@@ -53,7 +53,7 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
 export function SelectorSubmenu({ label, value, children }: SelectorSubmenuProps) {
   const [open, set_open] = useState(false);
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<button type="button" className={cn("flex min-h-10 w-full items-center gap-2 rounded-item px-2.5 text-left outline-none transition-colors hover:bg-interaction-hover focus-visible:bg-interaction-hover", open && "bg-interaction-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-foreground">{label}</span><span className="block truncate text-3xs text-muted-foreground">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-subtle-foreground" /></button>} />
+    <PopoverTrigger render={<button type="button" className={cn("dc-menu-item min-h-10 gap-2 px-2.5", open && "dc-menu-item-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-current">{label}</span><span className="block truncate text-3xs text-[var(--menu-shortcut-foreground)]">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-current" /></button>} />
     {/* 外层仅限高与裁剪；搜索区和滚动内容分别留白，让滚动条贴齐浮层内边缘。 */}
     <PopoverContent side="right" align="start" sideOffset={4} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-72 max-w-[calc(100vw-1rem)] flex-col")}>
       {children}
@@ -123,40 +123,40 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
     }
   };
 
-  if (loading && models.length === 0 && !selected_model) return <div className="flex min-h-20 items-center justify-center gap-2 text-xs text-muted-foreground"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
+  if (loading && models.length === 0 && !selected_model) return <div className="flex min-h-20 items-center justify-center gap-2 text-xs text-[var(--chat-muted-foreground)]"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
 
   return <div className="flex min-h-0 flex-1 flex-col">
     {source_options.length ? <div className="mx-1 mb-1"><Select items={source_options} value={effective_source} onValueChange={(value) => { if (value) { set_source_filter(value); set_query(""); set_browse_all(false); } }}><SelectTrigger size="sm" className="w-full" aria-label={translate("model.source")}><SelectValue placeholder={translate("model.source")} /></SelectTrigger><SelectContent><SelectGroup>{source_options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent></Select></div> : null}
     <div className="shrink-0 p-1">
       <InputGroup className={cn(model_field_surface_class_name, "h-8 min-h-0 w-full gap-2 px-2.5 text-xs leading-5")}>
-        <TbSearch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <TbSearch className="size-3.5 shrink-0 text-[var(--chat-muted-foreground)]" aria-hidden="true" />
         <InputGroupInput className="h-full p-0 text-xs leading-5 placeholder:text-[var(--field-placeholder,var(--text-placeholder,var(--muted-foreground)))] placeholder:opacity-100" ref={input_ref} disabled={!effective_source} value={query} aria-label={translate("model.search_placeholder")} placeholder={translate("model.search_placeholder")} spellCheck={false} onChange={(event) => set_query(event.target.value)} onKeyDown={handle_key_down} />
       </InputGroup>
     </div>
 
-    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="break-all p-2 text-xs text-muted-foreground">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
-    {!effective_source ? <p className="p-4 text-center text-xs text-muted-foreground">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="p-4 text-center text-xs text-muted-foreground">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <div ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
+    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="break-all p-2 text-xs text-[var(--chat-muted-foreground)]">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
+    {!effective_source ? <p className="p-4 text-center text-xs text-[var(--chat-muted-foreground)]">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="p-4 text-center text-xs text-[var(--chat-muted-foreground)]">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <div ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
       const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
       const current = items.indexOf(document.activeElement as HTMLButtonElement);
       if (current < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
-    }} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-1", variant === "field" && "space-y-0.5 pb-0.5")} >
+    }} className={cn("dc-menu-scroll min-h-0 max-h-none flex-1", variant === "field" && "space-y-0.5 pb-0.5")} >
       {filtered_models.map((model) => {
         const active = same_model(model.model, selected_model);
         return <div key={JSON.stringify(model.model)}>
           <PreviewCard.Root>
-          <PreviewCard.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active ? variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name : model_menu_interaction_class_name, variant === "field" && "focus-visible:ring-2 focus-visible:ring-ring-focus")} onClick={() => void on_select(model.model)} />}>
+          <PreviewCard.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name), variant === "field" && "focus-visible:ring-2 focus-visible:ring-[var(--menu-item-focus-ring)]")} onClick={() => void on_select(model.model)} />}>
             <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class={variant === "field" ? "size-4" : "size-3.5"} />
             <span className="min-w-0 flex-1 truncate">{model.name}</span>
-            {active ? <TbCheck className="ml-auto text-primary" /> : null}
+            {active ? <TbCheck className="ml-auto text-current" /> : null}
           </PreviewCard.Trigger>
           <ModelPreview model={model} />
         </PreviewCard.Root></div>;
       })}
     </div>}
-    {has_shortlist ? <button type="button" disabled={!effective_source} className="shrink-0 rounded-control px-3 py-2 text-left text-xs text-muted-foreground hover:bg-interaction-hover focus-visible:bg-interaction-hover disabled:opacity-50" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button> : null}
+    {has_shortlist ? <button type="button" disabled={!effective_source} className="dc-menu-item shrink-0 rounded-control px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button> : null}
   </div>;
 }
 
@@ -177,7 +177,7 @@ function ModelPreview({ model }: ModelDetailsProps) {
   const container = use_theme_portal_container();
   return <PreviewCard.Portal container={container}>
     <PreviewCard.Positioner side="right" align="start" sideOffset={8} collisionPadding={12} className="z-[60] outline-none">
-      <PreviewCard.Popup className={cn("w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden border outline-none data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 duration-150", model_preview_class_name)}>
+      <PreviewCard.Popup className={cn("w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border outline-none data-open:animate-in data-closed:animate-out data-open:fade-in-0 data-closed:fade-out-0 duration-150", model_preview_class_name)}>
         <ModelDetails model={model} />
       </PreviewCard.Popup>
     </PreviewCard.Positioner>
@@ -192,21 +192,21 @@ function ModelDetailsContent({ model }: ModelDetailsProps) {
   const default_effort = get_default_model_reasoning(model);
   return <div className="max-h-[min(60vh,var(--available-height,100vh))] overflow-y-auto overscroll-contain p-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-subtle"><LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class="size-5" /></span>
-          <span className="min-w-0 flex-1"><span className="block truncate text-base font-medium">{model.name}</span><span className="mt-0.5 block truncate font-mono text-3xs text-muted-foreground">{model.id}</span></span>
+          <span className="dc-chat-model-detail flex size-8 shrink-0 items-center justify-center rounded-lg"><LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class="size-5" /></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-base font-medium">{model.name}</span><span className="mt-0.5 block truncate font-mono text-3xs text-[var(--chat-muted-foreground)]">{model.id}</span></span>
         </div>
-        {model.description ? <p className="mt-3 text-xs leading-5 text-muted-foreground">{model.description}</p> : null}
-        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-item bg-surface-subtle p-2.5 text-2xs">
+        {model.description ? <p className="mt-3 text-xs leading-5 text-[var(--chat-muted-foreground)]">{model.description}</p> : null}
+        <dl className="dc-chat-model-detail mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-item p-2.5 text-2xs">
           <ModelDetail label={translate("model.context")} value={model.context_window ? format_token_count(model.context_window) : translate("model.not_provided")} />
           <ModelDetail label={translate("model.capabilities")} value={model.modalities.join(" / ") || translate("model.not_provided")} />
           <ModelDetail label={translate("model.reasoning")} value={reasoning_label || translate("model.not_supported")} />
           <ModelDetail label={translate("model.default_effort")} value={default_effort?.name || common_translate("state.automatic")} />
         </dl>
         <div className="mt-3 flex items-center gap-2 text-2xs">
-          <span className="text-muted-foreground">{translate("model.price")}</span>
-          <span className="ml-auto tabular-nums text-foreground">{pricing ? translate("model.price_detail", { input: format_usd_price(pricing.input_usd_per_1m), output: format_usd_price(pricing.output_usd_per_1m) }) : translate("model.not_provided")}</span>
+          <span className="text-[var(--chat-muted-foreground)]">{translate("model.price")}</span>
+          <span className="ml-auto tabular-nums text-[var(--chat-foreground)]">{pricing ? translate("model.price_detail", { input: format_usd_price(pricing.input_usd_per_1m), output: format_usd_price(pricing.output_usd_per_1m) }) : translate("model.not_provided")}</span>
         </div>
-        {model.tags.length ? <div className="mt-3 flex flex-wrap gap-1">{model.tags.map((tag) => <span key={tag} className="rounded-chip bg-surface-subtle px-1.5 py-0.5 text-3xs text-muted-foreground">{tag}</span>)}</div> : null}
+        {model.tags.length ? <div className="mt-3 flex flex-wrap gap-1">{model.tags.map((tag) => <span key={tag} className="dc-chat-model-tag rounded-chip px-1.5 py-0.5 text-3xs">{tag}</span>)}</div> : null}
         </div>;
 }
 /** 可放在页面、侧栏或自定义浮层中的模型详情。 */
@@ -216,17 +216,17 @@ export function ModelDetails(props: ModelDetailsProps) {
 
 /** 详情卡中的紧凑键值信息。 */
 function ModelDetail({ label, value }: ModelDetailProps) {
-  return <div className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="mt-0.5 truncate text-foreground" title={value}>{value}</dd></div>;
+  return <div className="min-w-0"><dt className="text-[var(--chat-muted-foreground)]">{label}</dt><dd className="mt-0.5 truncate text-[var(--chat-foreground)]" title={value}>{value}</dd></div>;
 }
 
 /** 推理强度列表；留白放在滚动内容内，滚动条与模型目录保持相同对齐。 */
 export function ReasoningOptions({ efforts, selected_effort, on_select }: ReasoningOptionsProps) {
-  return <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><div className="p-1">{efforts.map((effort) => {
+  return <div className="dc-menu-scroll min-h-0 max-h-none flex-1 p-0"><div className="p-1">{efforts.map((effort) => {
     const active = effort.id === selected_effort;
-    return <button key={effort.id} type="button" aria-pressed={active} onClick={() => void on_select(effort.id)} className={cn(model_menu_item_class_name, active ? model_menu_selected_class_name : model_menu_interaction_class_name)}>
+    return <button key={effort.id} type="button" aria-pressed={active} onClick={() => void on_select(effort.id)} className={cn(model_menu_item_class_name, active && model_menu_selected_class_name)}>
       <span className="min-w-0 flex-1 truncate">{effort.name}</span>
       {effort.description ? <span className="sr-only">{effort.description}</span> : null}
-      {active ? <TbCheck className="ml-auto text-primary" /> : null}
+      {active ? <TbCheck className="ml-auto text-current" /> : null}
     </button>;
   })}</div></div>;
 }

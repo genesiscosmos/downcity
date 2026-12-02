@@ -24,7 +24,6 @@
   --chart-3: var(--palette-foundation-rgb-37-99-239);
   --chart-4: var(--palette-foundation-rgb-26-78-218);
   --chart-5: var(--palette-foundation-rgb-31-63-173);
-  --radius: 0.625rem;
   --code-background: var(--surface-subtle);
   --code-foreground: var(--foreground);
   --code-border: var(--border);
@@ -147,7 +146,6 @@
   --chart-3: var(--palette-foundation-rgb-37-99-239);
   --chart-4: var(--palette-foundation-rgb-26-78-218);
   --chart-5: var(--palette-foundation-rgb-31-63-173);
-  --radius: 0.625rem;
   --code-background: var(--surface-subtle);
   --code-foreground: var(--foreground);
   --code-border: var(--border);

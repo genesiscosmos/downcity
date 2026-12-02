@@ -11,13 +11,13 @@ function ShellListContent({ items }: ShellListProps) {
   return <div className="status-panel-list-area flex flex-col gap-0.5">
     <StatusPanelHeader title={translate("status_panel.shells")} />
     <div className="status-panel-list">
-      {items.map(item => <div key={item.key} className="status-panel-item text-foreground">
-        <TbLoader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none text-muted-foreground" />
+      {items.map(item => <div key={item.key} className="status-panel-item">
+        <TbLoader2 aria-hidden="true" className="status-panel-running-icon size-3.5 shrink-0 animate-spin motion-reduce:animate-none" />
         <div className="min-w-0 flex-1">
           <div title={item.cmd} className="truncate font-mono">{item.cmd}</div>
-          <div title={item.session_label} className="truncate text-2xs text-muted-foreground">{item.session_label}</div>
+          <div title={item.session_label} className="status-panel-meta truncate text-2xs">{item.session_label}</div>
         </div>
-        <span className="shrink-0 text-2xs text-muted-foreground">{translate(`status_panel.shell_${item.status}`)}</span>
+        <span className="status-panel-shell-state shrink-0 text-2xs">{translate(`status_panel.shell_${item.status}`)}</span>
       </div>)}
     </div>
   </div>;

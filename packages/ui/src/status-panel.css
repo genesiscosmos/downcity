@@ -1,5 +1,6 @@
-/** 状态面板列表、交互表单与待处理区布局；分类控件复用同一份分段器配色。 */
+/** 状态面板、交互表单与待处理区几何；分类复用 PillSwitcher，场景绘制位于 activity-composite。 */
 @import "./pill-switcher.css";
+@import "./styles/components/activity-composite.css";
 /**
  * StatusPanel 内容条目的共享几何与反馈。
  * 外壳负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
@@ -37,20 +38,6 @@
   transition: background-color 120ms ease-out;
 }
 
-.status-panel-item:hover {
-  background: var(--interaction-hover);
-}
-
-.status-panel-item[aria-current="true"] {
-  background: var(--interaction-selected);
-}
-
-.status-panel-item:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-  background: var(--interaction-hover);
-}
-
 .chat-status-panel .question-options {
   gap: 2px;
 }
@@ -72,7 +59,6 @@
   display: grid;
   min-width: 0;
   gap: var(--interaction-gap, 0.65rem);
-  color: var(--foreground);
   font-size: var(--text-xs);
   line-height: 1.5;
 }
@@ -107,7 +93,6 @@
 .interaction-card-meta,
 .approval-card-message,
 .question-option-description {
-  color: var(--muted-foreground);
   font-size: var(--text-2xs, 0.6875rem);
 }
 
@@ -124,7 +109,6 @@
 }
 
 .interaction-page {
-  color: var(--muted-foreground);
   font-size: var(--text-2xs, 0.6875rem);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -133,7 +117,6 @@
 /* 命令默认只显示一行；展开后完整内容可读、可选择。 */
 .interaction-command {
   min-width: 0;
-  color: var(--muted-foreground);
   font-family: var(--font-mono);
   font-size: var(--text-2xs, 0.6875rem);
 }
@@ -197,13 +180,7 @@
 .interaction-note-input { min-width: 0; flex: 1; }
 .question-interaction > .interaction-card-actions { align-items: center; }
 
-.interaction-command > summary:focus-visible {
-  outline: none;
-  background: var(--interaction-active);
-}
-
 .interaction-answer-list { display: grid; gap: 0.5rem; margin: 0; }
-.interaction-answer-list dt { color: var(--muted-foreground); }
 .interaction-answer-list dd { margin: 0.15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Inbox 页面表单独立声明几何；所有规则限定 input，不改变聊天与 StatusPanel。 */
@@ -233,10 +210,7 @@
 }
 .interaction-card[data-presentation="input"] .question-option-label { font-weight: 500; }
 .interaction-card[data-presentation="input"] .question-option-description { margin-top: 0.125rem; }
-.interaction-card[data-presentation="input"] .question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--interaction-active); }
 .interaction-card[data-presentation="input"] .question-option:has(input:disabled) { cursor: default; opacity: 0.5; }
-.interaction-card[data-presentation="input"] .question-option:has(input:disabled):hover { background: transparent; }
-.interaction-card[data-presentation="input"] .question-option:has(input:disabled:checked):hover { background: var(--interaction-selected); }
 .interaction-card[data-presentation="input"] .question-text-input,
 .interaction-card[data-presentation="input"] .interaction-note-input {
   min-width: 0;
@@ -248,10 +222,8 @@
 .interaction-card[data-presentation="input"] input.question-text-input,
 .interaction-card[data-presentation="input"] .interaction-note-input { height: 2rem; }
 .interaction-card[data-presentation="input"] textarea.question-text-input { min-height: 6rem; resize: vertical; line-height: 1.5; }
-.interaction-card[data-presentation="input"] .question-text-input:focus-visible,
-.interaction-card[data-presentation="input"] .interaction-note-input:focus-visible { box-shadow: 0 0 0 2px var(--ring-focus); }
-.interaction-card[data-presentation="input"] .interaction-error { margin: 0; color: var(--destructive); font-size: var(--text-2xs, 0.6875rem); overflow-wrap: anywhere; }
-.interaction-card[data-presentation="input"] .interaction-command { padding: 0.75rem; background: var(--surface-subtle); border-radius: var(--radius-control, 0.375rem); }
+.interaction-error { margin: 0; font-size: var(--text-2xs, 0.6875rem); overflow-wrap: anywhere; }
+.interaction-card[data-presentation="input"] .interaction-command { padding: 0.75rem; border-radius: var(--radius-control, 0.375rem); }
 .interaction-command-standalone { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   .interaction-card[data-presentation="input"] .question-option { transition: none; }
@@ -290,14 +262,11 @@
 }
 
 /* 原生单选/多选保留浏览器键盘与表单语义，颜色由 SDK 主题提供。 */
-.interaction-choice { width: 15px; height: 15px; accent-color: var(--foreground); }
+.interaction-choice { width: 15px; height: 15px; }
 .question-option { border-radius: var(--radius-item, 8px); }
-.question-option:hover { background: var(--interaction-hover); }
-.question-option:has(input:checked) { background: var(--interaction-selected); }
-.question-option:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
 
-/* 队列正文与资源使用阅读字号，仅对文字摘要缩小，宿主可覆盖 chat-text-size。 */
-.status-panel-item .chat-text-size-content { font-size: var(--chat-text-size, 1rem); }
-.status-panel-item .chat-queued-message-text { font-size: calc(var(--chat-text-size, 1rem) * 0.875); }
+/* 队列内容由 SDK 统一读取阅读字号，摘要仅相对父内容缩放一次，资源保持父级大小。 */
+.status-panel-item .chat-text-size-content { font-size: var(--chat-text-size, var(--ui-font-size-base)); }
+.status-panel-item .chat-queued-message-text { font-size: 0.875em; }
 
 /* 操作按钮的尺寸与焦点由 StatusPanelButton 统一声明，此处仅负责内容布局。 */

@@ -46,7 +46,7 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
       aria-controls={props.controlled_panel_id}
       aria-expanded={props.controlled_panel_id ? props.value === option.value : undefined}
       data-pill-option={option.value}
-      className="relative inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring-focus disabled:pointer-events-none"
+      className="relative inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none disabled:pointer-events-none"
       onClick={() => props.on_value_change(option.value)}
       onKeyDown={(event) => handle_key_down(event, option.value)}
     ><span data-pill-label>{option.label}</span></button>)}

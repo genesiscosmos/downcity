@@ -19,25 +19,27 @@ import type {
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
 
-function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
+function context_menu({ ...props }: ContextMenuPrimitive.Root.Props) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
 }
 
-function ContextMenuPortal({ container, ...props }: ContextMenuPrimitive.Portal.Props) {
+function context_menu_portal({ container, ...props }: ContextMenuPrimitive.Portal.Props) {
   const theme_container = use_theme_portal_container();
   return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" container={container ?? theme_container} {...props} />;
 }
 
-function ContextMenuTrigger({ ...props }: ContextMenuPrimitive.Trigger.Props) {
+function context_menu_trigger({ ...props }: ContextMenuPrimitive.Trigger.Props) {
   return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />;
 }
 
-function ContextMenuContent({
+function context_menu_content({
   align = "start",
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
   className,
+  scroll_class_name,
+  children,
   ...props
 }: DowncityContextMenuContentProps) {
   return (
@@ -51,38 +53,40 @@ function ContextMenuContent({
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
-          className={cn(
-            "max-h-80 min-w-48 overflow-y-auto rounded-xl border border-divider bg-popover p-1 text-popover-foreground outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 duration-150",
-            className,
+          className={(state) => cn(
+            "dc-menu-surface dc-floating-motion",
+            typeof className === "function" ? className(state) : className,
           )}
           {...props}
-        />
+        >
+          <div role="presentation" className={cn("dc-menu-scroll", scroll_class_name)}>{children}</div>
+        </ContextMenuPrimitive.Popup>
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPortal>
   );
 }
 
-function ContextMenuGroup({ ...props }: ContextMenuPrimitive.Group.Props) {
+function context_menu_group({ ...props }: ContextMenuPrimitive.Group.Props) {
   return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />;
 }
 
-function ContextMenuLabel({
+function context_menu_label({
   className,
   ...props
 }: ContextMenuPrimitive.GroupLabel.Props) {
   return (
     <ContextMenuPrimitive.GroupLabel
       data-slot="context-menu-label"
-      className={cn(
-        "px-2 py-2 text-[11px] font-medium text-muted-foreground",
-        className,
+      className={(state) => cn(
+        "dc-menu-label",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />
   );
 }
 
-function ContextMenuItem({
+function context_menu_item({
   className,
   inset,
   variant = "default",
@@ -93,16 +97,16 @@ function ContextMenuItem({
       data-slot="context-menu-item"
       data-inset={inset}
       data-variant={variant}
-      className={cn(
-        "group/context-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-xs text-foreground outline-none transition-colors data-highlighted:bg-interaction-hover data-highlighted:text-foreground focus:bg-interaction-hover focus:text-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:shrink-0",
-        className,
+      className={(state) => cn(
+        "group/context-menu-item dc-menu-item",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     />
   );
 }
 
-function ContextMenuCheckboxItem({
+function context_menu_checkbox_item({
   className,
   children,
   checked,
@@ -111,9 +115,9 @@ function ContextMenuCheckboxItem({
   return (
     <ContextMenuPrimitive.CheckboxItem
       data-slot="context-menu-checkbox-item"
-      className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm text-foreground outline-none select-none focus:bg-interaction-hover data-disabled:pointer-events-none data-disabled:opacity-50",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator gap-2",
+        typeof className === "function" ? className(state) : className,
       )}
       checked={checked}
       {...props}
@@ -128,11 +132,11 @@ function ContextMenuCheckboxItem({
   );
 }
 
-function ContextMenuRadioGroup({ ...props }: ContextMenuPrimitive.RadioGroup.Props) {
+function context_menu_radio_group({ ...props }: ContextMenuPrimitive.RadioGroup.Props) {
   return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />;
 }
 
-function ContextMenuRadioItem({
+function context_menu_radio_item({
   className,
   children,
   ...props
@@ -140,9 +144,9 @@ function ContextMenuRadioItem({
   return (
     <ContextMenuPrimitive.RadioItem
       data-slot="context-menu-radio-item"
-      className={cn(
-        "relative flex min-h-10 cursor-default items-center gap-2 rounded-lg py-2 pr-8 pl-3 text-sm text-foreground outline-none select-none focus:bg-interaction-hover data-disabled:pointer-events-none data-disabled:opacity-50",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator gap-2",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     >
@@ -156,25 +160,25 @@ function ContextMenuRadioItem({
   );
 }
 
-function ContextMenuSeparator({
+function context_menu_separator({
   className,
   ...props
 }: ContextMenuPrimitive.Separator.Props) {
   return (
     <ContextMenuPrimitive.Separator
       data-slot="context-menu-separator"
-      className={cn("-mx-1 my-1 h-px bg-divider", className)}
+      className={(state) => cn("dc-menu-separator", typeof className === "function" ? className(state) : className)}
       {...props}
     />
   );
 }
 
-function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span">) {
+function context_menu_shortcut({ className, ...props }: React.ComponentProps<"span">) {
   return (
     <span
       data-slot="context-menu-shortcut"
       className={cn(
-        "ml-auto text-xs tracking-widest text-muted-foreground group-focus/context-menu-item:text-foreground",
+        "dc-menu-shortcut",
         className,
       )}
       {...props}
@@ -182,11 +186,11 @@ function ContextMenuShortcut({ className, ...props }: React.ComponentProps<"span
   );
 }
 
-function ContextMenuSub({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) {
+function context_menu_sub({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) {
   return <ContextMenuPrimitive.SubmenuRoot data-slot="context-menu-sub" {...props} />;
 }
 
-function ContextMenuSubTrigger({
+function context_menu_sub_trigger({
   className,
   children,
   ...props
@@ -194,9 +198,9 @@ function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubmenuTrigger
       data-slot="context-menu-sub-trigger"
-      className={cn(
-        "flex min-h-10 cursor-default items-center gap-2 rounded-lg px-3 py-2 text-sm text-foreground outline-none select-none focus:bg-interaction-hover data-popup-open:bg-interaction-selected",
-        className,
+      className={(state) => cn(
+        "dc-menu-item dc-menu-item-comfortable gap-2",
+        typeof className === "function" ? className(state) : className,
       )}
       {...props}
     >
@@ -206,7 +210,7 @@ function ContextMenuSubTrigger({
   );
 }
 
-function ContextMenuSubContent({
+function context_menu_sub_content({
   align = "start",
   alignOffset = -3,
   side = "right",
@@ -225,20 +229,24 @@ function ContextMenuSubContent({
   );
 }
 
+// Composition uses public React names without changing the primitive or its ref target.
+const ContextMenuPortal = context_menu_portal;
+const ContextMenuContent = context_menu_content;
+
 export {
-  ContextMenu,
-  ContextMenuCheckboxItem,
+  context_menu as ContextMenu,
+  context_menu_checkbox_item as ContextMenuCheckboxItem,
   ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuLabel,
+  context_menu_group as ContextMenuGroup,
+  context_menu_item as ContextMenuItem,
+  context_menu_label as ContextMenuLabel,
   ContextMenuPortal,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
-  ContextMenuTrigger,
+  context_menu_radio_group as ContextMenuRadioGroup,
+  context_menu_radio_item as ContextMenuRadioItem,
+  context_menu_separator as ContextMenuSeparator,
+  context_menu_shortcut as ContextMenuShortcut,
+  context_menu_sub as ContextMenuSub,
+  context_menu_sub_content as ContextMenuSubContent,
+  context_menu_sub_trigger as ContextMenuSubTrigger,
+  context_menu_trigger as ContextMenuTrigger,
 };

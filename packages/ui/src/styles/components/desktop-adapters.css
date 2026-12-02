@@ -1,0 +1,25 @@
+/** Shared pill-action painting; host adapters retain pill size, spacing, shape and transition timing. */
+@layer components {
+  .dc-pill-action-surface {
+    border-color: var(--pill-action-border);
+    background: var(--pill-action-background);
+    color: var(--pill-action-foreground);
+  }
+  .dc-pill-action-button { background: transparent; color: var(--pill-action-button-foreground); }
+  .dc-pill-action-button:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible)) {
+    background: var(--pill-action-hover-background);
+    color: var(--pill-action-state-foreground);
+  }
+  .dc-pill-action-button:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
+    background: var(--pill-action-pressed-background);
+    color: var(--pill-action-state-foreground);
+  }
+  .dc-pill-action-button:where(:focus-visible) { box-shadow: 0 0 0 2px var(--pill-action-focus-ring); }
+  @media (hover: hover) {
+    .dc-pill-action-button:where(:active:not(:hover):not(:focus-visible)) { background: transparent; color: var(--pill-action-button-foreground); }
+  }
+  .dc-pill-action-button:where(:disabled, [data-disabled], [aria-disabled="true"]) {
+    background: transparent;
+    color: var(--pill-action-disabled-foreground);
+  }
+}

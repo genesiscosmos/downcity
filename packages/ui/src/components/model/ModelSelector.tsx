@@ -33,7 +33,7 @@ function ModelSelectorContent({ selected_model, reasoning_effort, models, loadin
       title={accessible_label} aria-label={accessible_label} disabled={loading && !selected_model}>
       {loading ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <LLMModelIcon model_id={selected_model?.id ?? ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {selected_effort ? <span className="max-w-20 shrink-0 truncate rounded-full bg-surface-emphasis px-1.5 py-0.5 text-3xs font-medium leading-none text-muted-foreground">{selected_effort.name}</span> : null}
+      {selected_effort ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}
     </Button>} />
     <PopoverContent align={align} side={side} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-80 max-w-[calc(100vw-1rem)] flex-col", reasoning_efforts?.length && "p-1")}>
       {reasoning_efforts?.length ? <>

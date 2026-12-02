@@ -89,7 +89,7 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
     observer.observe(content);
     return () => observer.disconnect();
   }, [has_content, display_tab, available_width]);
-  if (!has_content) return error ? <p role="alert" className="py-2 text-xs text-destructive">{error}</p> : null;
+  if (!has_content) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
     ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbListDetails />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
     ...(interaction_count ? [{ value: "interaction" as const, label: <StatusPillLabel icon={<TbMessageQuestion />} label={translate("status_panel.interaction")} count={interaction_count} /> }] : []),
@@ -97,7 +97,7 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
     ...(shell_count ? [{ value: "shells" as const, label: <StatusPillLabel icon={<TbTerminal2 />} label={translate("status_panel.shells")} count={shell_count} /> }] : []),
   ];
   return <section ref={container_ref} className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
-    <div className="chat-status-surface max-w-full overflow-hidden rounded-surface bg-control-surface" style={{
+    <div className="chat-status-surface max-w-full overflow-hidden rounded-surface" style={{
       width: active_tab ? available_width || "100%" : pill_width ? Math.min(pill_width, available_width || pill_width) : "max-content",
       borderRadius: "1rem",
       transition: reduce_motion ? "none" : "width 0.18s ease-out",
@@ -118,7 +118,7 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
           </div>
           <div hidden={display_tab !== "shells"}>{shells ? <ShellList {...shells} items={active_shells} /> : null}</div>
           <div hidden={display_tab !== "sub_sessions"}>{sub_sessions ? <SubSessionList {...sub_sessions} /> : null}</div>
-          {error ? <p role="alert" className="px-3 pb-2 text-2xs text-destructive">{error}</p> : null}
+          {error ? <p role="alert" className="status-panel-error px-3 pb-2 text-2xs">{error}</p> : null}
         </div>
       </motion.div>
       {/* 使用可用宽度约束自然尺寸；折叠动画期间也不创建横向滚动区域。 */}
@@ -139,7 +139,7 @@ function StatusPillLabel({ icon, label, count }: StatusPillLabelProps) {
   return <span className="inline-flex min-w-0 items-center gap-1.5">
     <span aria-hidden="true" className="flex shrink-0 items-center [&_svg]:size-3.5">{icon}</span>
     <span className="min-w-0 truncate">{label}</span>
-    <span className="shrink-0 rounded-full bg-surface-emphasis px-1.5 py-0.5 text-3xs font-medium leading-none text-muted-foreground tabular-nums">{count}</span>
+    <span className="status-panel-count shrink-0 rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none tabular-nums">{count}</span>
   </span>;
 }
 

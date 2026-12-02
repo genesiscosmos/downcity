@@ -31,7 +31,7 @@ export function ActivityErrorContent({ reason, original, translate }: ActivityEr
   return <div className="activity-error-content">
     <p role="alert" className="activity-error-reason">{redact_private(bounded_text(reason))}</p>
     {can_copy ? <div className="activity-error-actions">
-      <span role="status" aria-live="polite" className="activity-error-status">{status}</span>
+      <span role="status" aria-live="polite" className="activity-error-status" data-copy-state={copy_state}>{status}</span>
       <button type="button" className="activity-error-copy" title={copy_label} aria-label={copy_label}
         disabled={copy_state === "copying"} onClick={() => { void copy(); }}>
         {copy_state === "copied" ? <TbCheck aria-hidden /> : <TbCopy aria-hidden />}

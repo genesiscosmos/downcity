@@ -7,7 +7,8 @@
  * - `styles.css` 作为独立样式入口，由宿主应用按需引入。
  */
 
-export { cn } from "./lib/utils";
+export { cn, font_size_scale } from "./lib/utils";
+export type { FieldSize, FieldSizing, FieldInputProps, FieldTextareaProps, FieldGroupProps, FieldAddonProps } from "./types/field";
 export { Activity } from "./components/activity";
 export { ActivityItem } from "./components/activity-item";
 export { ActivityHeader } from "./components/activity-header";

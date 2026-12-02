@@ -1,0 +1,18 @@
+/** Navigation color roles. Geometry and state selectors belong to SDK styles. */
+:where(:root), [data-theme] {
+  --navigation-background: var(--tone-neutral-fill-subtle);
+  --navigation-foreground: var(--muted-foreground);
+  --navigation-hover-background: var(--tone-neutral-fill-subtle);
+  --navigation-hover-foreground: var(--foreground);
+  --navigation-pressed-background: var(--tone-neutral-fill-pressed);
+  --navigation-selected-background: var(--selection-background);
+  --navigation-selected-hover-background: var(--selection-hover-background);
+  --navigation-selected-pressed-background: var(--selection-pressed-background);
+  --navigation-selected-foreground: var(--selection-foreground);
+  --navigation-tab-background: var(--popover);
+  --navigation-indicator: var(--foreground);
+  --navigation-divider: var(--tone-neutral-border);
+  --navigation-focus-ring: var(--tone-neutral-solid);
+  --navigation-disabled-foreground: var(--tone-neutral-solid);
+  --navigation-disabled-background: var(--tone-neutral-fill-subtle);
+}

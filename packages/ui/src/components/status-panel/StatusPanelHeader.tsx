@@ -4,10 +4,10 @@ import type { StatusPanelHeaderProps } from "../../types/status-panel";
 
 /** Queue、Interaction、Sessions 的统一顶部行。 */
 export function StatusPanelHeader({ title, source, actions }: StatusPanelHeaderProps) {
-  return <header className="flex min-h-8 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 text-2xs text-muted-foreground">
+  return <header className="status-panel-header flex min-h-8 min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 text-2xs">
     <div className="flex min-w-0 flex-1 items-center gap-2">
       <span className="shrink-0">{title}</span>
-      {source ? <div className="min-w-0 truncate text-subtle-foreground">{source}</div> : null}
+      {source ? <div className="status-panel-source min-w-0 truncate">{source}</div> : null}
     </div>
     {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
   </header>;

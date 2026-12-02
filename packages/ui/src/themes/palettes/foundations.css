@@ -487,3 +487,11 @@
   --palette-foundation-dededf: #dededf;
   --palette-foundation-938d8a: #938d8a;
 }
+
+/** Fixed model-brand identities and chat elevation pigment, independent of neutral UI tones. */
+:where(:root), [data-theme] {
+  --palette-model-gemini: #3186ff;
+  --palette-model-deepseek: #4d6bfe;
+  --palette-model-qwen: #6f69f7;
+  --palette-chat-shadow: rgb(0 0 0 / 0.10);
+}

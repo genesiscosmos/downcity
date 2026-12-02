@@ -17,7 +17,7 @@ import type { BadgeProps } from "../types/badge";
 import { cn } from "../lib/utils";
 
 const badge_variants = cva(
-  "dc-tag group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring-focus [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
+  "dc-tag group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors dc-tag-focus [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
   {
     variants: {
       size: {

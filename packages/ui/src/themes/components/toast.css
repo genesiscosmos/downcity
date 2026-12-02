@@ -1,0 +1,40 @@
+/**
+ * 通知颜色契约。默认与 loading 使用中性色，状态通知分别消费对应 tone。
+ * 仅声明变量，Sonner 的实际 slot 绘制由 styles/components/toast.css 负责。
+ */
+:where(:root), [data-theme] {
+  --toast-background: var(--popover);
+  --toast-foreground: var(--foreground);
+  --toast-border: var(--tone-neutral-border);
+  --toast-description-foreground: var(--tone-neutral-text);
+  --toast-icon-foreground: var(--tone-neutral-icon);
+  --toast-success-background: var(--tone-success-background);
+  --toast-success-foreground: var(--tone-success-text-strong);
+  --toast-success-border: var(--tone-success-border);
+  --toast-success-icon: var(--tone-success-icon);
+  --toast-warning-background: var(--tone-warning-background);
+  --toast-warning-foreground: var(--tone-warning-text-strong);
+  --toast-warning-border: var(--tone-warning-border);
+  --toast-warning-icon: var(--tone-warning-icon);
+  --toast-info-background: var(--tone-info-background);
+  --toast-info-foreground: var(--tone-info-text-strong);
+  --toast-info-border: var(--tone-info-border);
+  --toast-info-icon: var(--tone-info-icon);
+  --toast-error-background: var(--tone-danger-background);
+  --toast-error-foreground: var(--tone-danger-text-strong);
+  --toast-error-border: var(--tone-danger-border);
+  --toast-error-icon: var(--tone-danger-icon);
+  --toast-action-background: var(--tone-neutral-action);
+  --toast-action-hover-background: var(--tone-neutral-action-hover);
+  --toast-action-pressed-background: var(--tone-neutral-action-pressed);
+  --toast-action-foreground: var(--tone-neutral-action-foreground);
+  --toast-cancel-background: var(--tone-neutral-fill-subtle);
+  --toast-cancel-hover-background: var(--tone-neutral-fill);
+  --toast-cancel-pressed-background: var(--tone-neutral-fill-strong);
+  --toast-cancel-foreground: var(--tone-neutral-text-strong);
+  --toast-close-foreground: var(--tone-neutral-text);
+  --toast-close-hover-background: var(--tone-neutral-fill-subtle);
+  --toast-close-pressed-background: var(--tone-neutral-fill-strong);
+  --toast-disabled-foreground: var(--tone-neutral-solid);
+  --toast-focus-ring: var(--ring);
+}

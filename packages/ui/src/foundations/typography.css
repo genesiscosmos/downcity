@@ -1,0 +1,26 @@
+/** Default typography inputs. Products may override ui-* without changing color themes or HTML rem size. */
+:where(:root) {
+  --ui-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --ui-font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --ui-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --ui-font-size-3xs: .625rem;
+  --ui-line-height-3xs: .875rem;
+  --ui-font-size-2xs: .6875rem;
+  --ui-line-height-2xs: .9375rem;
+  --ui-font-size-xs: .75rem;
+  --ui-line-height-xs: 1rem;
+  --ui-font-size-sm: .8125rem;
+  --ui-line-height-sm: 1.1875rem;
+  --ui-font-size-base: .875rem;
+  --ui-line-height-base: 1.25rem;
+  --ui-font-size-lg: 1rem;
+  --ui-line-height-lg: 1.5rem;
+  --ui-font-size-xl: 1.25rem;
+  --ui-line-height-xl: 1.75rem;
+  --ui-font-size-2xl: 1.5rem;
+  --ui-line-height-2xl: 2rem;
+  --ui-font-size-3xl: 1.875rem;
+  --ui-line-height-3xl: 2.25rem;
+  --ui-leading-reading: 1.8;
+  --ui-leading-chat: 1.6;
+}

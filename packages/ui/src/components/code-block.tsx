@@ -9,18 +9,18 @@
  */
 
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { DowncityCodeBlockProps } from "../types/components";
 import { cn } from "../lib/utils";
 
-/** 为未经过构建期 Shiki 处理的短代码提供 GitHub Light 风格的轻量语法着色。 */
+/** 未经构建期高亮的短代码只消费所属主题 code-* 语义，不引入浏览器高亮引擎。 */
 function render_fallback_highlight(code: string) {
   const token_pattern = /(\/\/[^\n]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b(?:import|from|export|return|function|const|let|type|interface|extends|if|else|async|await|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b|\b[A-Z][A-Za-z0-9_$]*\b|\b[A-Za-z_$][A-Za-z0-9_$]*(?=\s*\())/g;
-  return code.split("\n").map((line, line_index) => <span key={line_index} className="block min-h-5">{line.split(token_pattern).filter(Boolean).map((token, token_index) => <span key={token_index} className={token.startsWith("//") ? "text-code-comment italic" : /^("|'|`)/.test(token) ? "text-code-string" : /^(import|from|export|return|function|const|let|type|interface|extends|if|else|async|await|true|false|null|undefined)$/.test(token) ? "text-code-keyword" : /^\d/.test(token) ? "text-code-number" : /^[A-Z]/.test(token) ? "text-code-type" : /^[A-Za-z_$]/.test(token) ? "text-code-function" : undefined}>{token}</span>)}</span>);
+  return code.split(token_pattern).filter(Boolean).map((token, token_index) => <span key={token_index} className={token.startsWith("//") ? "text-code-comment italic" : /^("|'|`)/.test(token) ? "text-code-string" : /^(import|from|export|return|function|const|let|type|interface|extends|if|else|async|await|true|false|null|undefined)$/.test(token) ? "text-code-keyword" : /^\d/.test(token) ? "text-code-number" : /^[A-Z]/.test(token) ? "text-code-type" : /^[A-Za-z_$]/.test(token) ? "text-code-function" : undefined}>{token}</span>);
 }
 
-function CodeBlock({
+function code_block({
   children,
   className,
   code,
@@ -31,41 +31,67 @@ function CodeBlock({
   style,
   ...props
 }: DowncityCodeBlockProps) {
-  const [is_copied, set_is_copied] = useState(false);
+  const [copy_state, set_copy_state] = useState<"idle" | "pending" | "copied" | "error">("idle");
+  const copy_pending = useRef(false);
+  const copy_revision = useRef(0);
   const raw_code = code ?? data_raw ?? "";
   const resolved_language = language ?? data_language;
+  useEffect(() => {
+    copy_revision.current += 1;
+    copy_pending.current = false;
+    set_copy_state("idle");
+    return () => { copy_revision.current += 1; };
+  }, [raw_code]);
+  useEffect(() => {
+    if (copy_state !== "copied") return;
+    const reset_timer = window.setTimeout(() => set_copy_state("idle"), 1800);
+    return () => window.clearTimeout(reset_timer);
+  }, [copy_state]);
 
   const copy_code = async () => {
-    if (!raw_code) return;
-    await navigator.clipboard.writeText(raw_code);
-    set_is_copied(true);
+    if (!raw_code || copy_pending.current) return;
+    const revision = copy_revision.current;
+    copy_pending.current = true;
+    set_copy_state("pending");
+    try {
+      await navigator.clipboard.writeText(raw_code);
+      if (revision === copy_revision.current) set_copy_state("copied");
+    } catch {
+      if (revision === copy_revision.current) set_copy_state("error");
+    } finally {
+      if (revision === copy_revision.current) copy_pending.current = false;
+    }
   };
+  const copy_label = copy_state === "copied" ? "Copied" : copy_state === "error" ? "Unable to copy; try again" : "Copy code";
 
   return (
     <div
       data-slot="code-block"
-      className="group/code-block overflow-hidden rounded-lg border border-code-border bg-code-background text-code-foreground"
+      className="dc-code-preview"
     >
-      <div className="relative flex h-9 items-center px-3">
-        <span className="truncate font-mono text-[11px] font-medium text-muted-foreground">
+      <div className="dc-code-preview-header">
+        <span className="dc-code-preview-label">
           {label ?? resolved_language ?? "code"}
         </span>
         {raw_code ? (
           <button
             type="button"
             onClick={() => void copy_code()}
-            aria-label={is_copied ? "Copied" : "Copy code"}
-            title={is_copied ? "Copied" : "Copy code"}
-            className="absolute inset-y-1 right-1 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-[color,background-color,opacity] group-hover/code-block:opacity-100 focus-visible:opacity-100 hover:bg-surface-emphasis hover:text-code-foreground"
+            aria-label={copy_label}
+            title={copy_label}
+            disabled={copy_state === "pending"}
+            data-copy-state={copy_state}
+            className="dc-code-preview-copy"
           >
-            {is_copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+            {copy_state === "copied" ? <CheckIcon /> : <CopyIcon />}
           </button>
         ) : null}
+        <span className="sr-only" role="status">{copy_state === "copied" ? "Code copied" : copy_state === "error" ? "Unable to copy code" : ""}</span>
       </div>
       <pre
         data-language={resolved_language}
         className={cn(
-          "overflow-x-auto bg-transparent px-3 pb-3 font-mono text-xs leading-5 [tab-size:2] [&_code]:font-inherit",
+          "dc-code-preview-body",
           className,
         )}
         style={{ ...style, backgroundColor: "transparent" }}
@@ -77,4 +103,4 @@ function CodeBlock({
   );
 }
 
-export { CodeBlock };
+export { code_block as CodeBlock };

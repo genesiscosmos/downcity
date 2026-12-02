@@ -28,17 +28,17 @@ interface ComposerMentionMenuProps {
 /** 支持鼠标及由编辑器统一处理的方向键、Enter 和 IME 交互。 */
 export function ComposerMentionMenu(props: ComposerMentionMenuProps) {
   const translate = use_chat_input_host().translate;
-  const row_class_name = (index: number) => `flex w-full items-center gap-2 rounded-chip px-2 py-1.5 text-left text-xs outline-none hover:bg-interaction-hover focus-visible:bg-interaction-hover ${index === props.selected_index ? "bg-interaction-selected" : ""}`;
-  return <div className="chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 overflow-hidden rounded-surface border border-border bg-background p-1 text-popover-foreground outline-none">
-    <div ref={props.menu_ref} role="listbox" aria-label={translate("composer.mention_candidates")} className="max-h-64 overflow-y-auto">
-    {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-muted-foreground">{translate("composer.no_mention_match")}</p> : null}
+  const row_class_name = (index: number) => `dc-menu-item gap-2 rounded-chip ${index === props.selected_index ? "dc-menu-item-selected" : ""}`;
+  return <div className="dc-menu-surface chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 p-1">
+    <div ref={props.menu_ref} role="listbox" aria-label={translate("composer.mention_candidates")} className="dc-menu-scroll max-h-64 p-0">
+    {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-[var(--menu-label-foreground)]">{translate("composer.no_mention_match")}</p> : null}
     {props.agents.map((agent, index) => <button key={agent.agent_id} type="button" role="option" aria-selected={index === props.selected_index} onMouseEnter={() => props.set_index(index)} className={row_class_name(index)} onMouseDown={event => event.preventDefault()} onClick={() => props.select_agent(agent)}>
-      <AgentAvatar agent={agent} class_name="size-5" /><span className="min-w-0 flex-1 truncate">@{agent.name}{props.show_agent_id ? <span className="ml-2 text-2xs text-muted-foreground">{agent.agent_id}</span> : null}</span>
+      <AgentAvatar agent={agent} class_name="size-5" /><span className="min-w-0 flex-1 truncate">@{agent.name}{props.show_agent_id ? <span className="ml-2 text-2xs text-[var(--menu-shortcut-foreground)]">{agent.agent_id}</span> : null}</span>
     </button>)}
     {props.files.map((file, file_index) => {
       const index = props.agents.length + file_index;
       return <button key={file.relative_path} type="button" role="option" aria-selected={index === props.selected_index} onMouseEnter={() => props.set_index(index)} className={row_class_name(index)} onMouseDown={event => event.preventDefault()} onClick={() => props.select_file(file)}>
-        <TbPaperclip className="size-3.5 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span>
+        <TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span>
       </button>;
     })}
     </div>

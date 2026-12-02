@@ -1,0 +1,30 @@
+/** Choice controls own paired state colors independently of their host surface. */
+:where(:root), [data-theme] {
+  --choice-background: var(--tone-neutral-fill-subtle);
+  --choice-hover-background: var(--tone-neutral-fill);
+  --choice-pressed-background: var(--tone-neutral-fill-pressed);
+  --choice-border: var(--tone-neutral-border-strong);
+  --choice-checked-background: var(--tone-neutral-action);
+  --choice-checked-hover-background: var(--tone-neutral-action-hover);
+  --choice-checked-pressed-background: var(--tone-neutral-action-pressed);
+  --choice-checked-foreground: var(--tone-neutral-action-foreground);
+  --choice-focus-ring: var(--tone-neutral-solid);
+  --choice-invalid-background: var(--tone-danger-fill-subtle);
+  --choice-invalid-border: var(--tone-danger-border-strong);
+  --choice-invalid-focus-ring: var(--tone-danger-solid);
+  --choice-disabled-background: var(--tone-neutral-fill-subtle);
+  --choice-disabled-border: var(--tone-neutral-border);
+  --choice-disabled-checked-background: var(--tone-neutral-border-strong);
+  --choice-disabled-foreground: var(--tone-neutral-background);
+  --switch-track-background: var(--tone-neutral-fill-pressed);
+  --switch-track-hover-background: var(--tone-neutral-border);
+  --switch-track-pressed-background: var(--tone-neutral-border-strong);
+  --switch-thumb-background: var(--tone-neutral-background);
+  --switch-checked-thumb-background: var(--choice-checked-foreground);
+  --slider-track-background: var(--tone-neutral-fill-pressed);
+  --slider-track-hover-background: var(--tone-neutral-border);
+  --slider-fill-background: var(--tone-neutral-border-strong);
+  --slider-active-fill-background: var(--tone-neutral-action);
+  --slider-thumb-background: var(--tone-neutral-action);
+  --slider-thumb-foreground: var(--tone-neutral-action-foreground);
+}

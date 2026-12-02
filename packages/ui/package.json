@@ -29,7 +29,12 @@
     "./src/activity.css",
     "./src/components.css",
     "./src/button.css",
-    "./src/styles/**/*.css"
+    "./src/styles/**/*.css",
+    "./src/foundations.css",
+    "./src/foundations/**/*.css",
+    "./src/forms.css",
+    "./src/overlays.css",
+    "./src/data.css"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -56,7 +61,11 @@
     "./activity.css": "./src/activity.css",
     "./themes.css": "./src/themes/index.css",
     "./components.css": "./src/components.css",
-    "./button.css": "./src/button.css"
+    "./button.css": "./src/button.css",
+    "./foundations.css": "./src/foundations.css",
+    "./forms.css": "./src/forms.css",
+    "./overlays.css": "./src/overlays.css",
+    "./data.css": "./src/data.css"
   },
   "files": [
     "dist",
@@ -73,7 +82,12 @@
     "src/activity.css",
     "src/components.css",
     "src/button.css",
-    "src/styles/**/*.css"
+    "src/styles/**/*.css",
+    "src/foundations.css",
+    "src/foundations/**/*.css",
+    "src/forms.css",
+    "src/overlays.css",
+    "src/data.css"
   ],
   "scripts": {
     "build": "tsup src/index.ts src/composer.ts --format esm,cjs --dts --clean",

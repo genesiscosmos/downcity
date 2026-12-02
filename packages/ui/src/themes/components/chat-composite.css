@@ -1,0 +1,34 @@
+/**
+ * Chat-only color vocabulary. Message surfaces retain their business meaning;
+ * controls consume shared button/menu/field/tag/choice roles at each theme boundary.
+ * Composer roles remain host-selectable, including the independent edit surface.
+ */
+:where(:root), [data-theme] {
+  --chat-foreground: var(--foreground);
+  --chat-muted-foreground: var(--muted-foreground);
+  --chat-subtle-foreground: var(--subtle-foreground);
+  --chat-border: var(--border);
+  --chat-subtle-border: var(--border-subtle);
+  --chat-message-background: var(--surface-subtle);
+  --chat-user-message-background: var(--surface-emphasis);
+  --chat-detail-background: var(--surface-subtle);
+  --chat-inline-code-background: var(--surface-emphasis);
+  --chat-interaction-background: var(--surface-brand);
+  --chat-prompt-background: var(--surface-subtle);
+  --chat-error-background: var(--tag-danger-subtle-background);
+  --chat-error-foreground: var(--tag-danger-subtle-foreground);
+  --chat-link-foreground: var(--button-link-foreground);
+  --chat-focus-ring: var(--field-focus-ring);
+  --chat-scroll-background: var(--floating-surface);
+  --chat-scroll-shadow: 0 2px 10px var(--palette-chat-shadow);
+  --chat-reference-background: var(--tag-neutral-background);
+  --chat-reference-foreground: var(--tag-neutral-foreground);
+  --chat-reference-muted-foreground: var(--tag-neutral-subtle-foreground);
+  --chat-reference-hover-background: var(--tag-neutral-hover-background);
+  --chat-reference-hover-foreground: var(--tag-neutral-hover-foreground);
+  --chat-reference-pressed-background: var(--tag-neutral-pressed-background);
+  --chat-reference-pressed-foreground: var(--tag-neutral-pressed-foreground);
+  --chat-model-brand-gemini: var(--palette-model-gemini);
+  --chat-model-brand-deepseek: var(--palette-model-deepseek);
+  --chat-model-brand-qwen: var(--palette-model-qwen);
+}

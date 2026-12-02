@@ -1,0 +1,12 @@
+/** Command search shares semantic families with menus while retaining its own contract. */
+:where(:root), [data-theme] {
+  --command-background: var(--popover);
+  --command-foreground: var(--foreground);
+  --command-border: var(--border);
+  --command-muted-foreground: var(--muted-foreground);
+  --command-item-highlighted-background: var(--selection-background);
+  --command-item-highlighted-foreground: var(--selection-foreground);
+  --command-disabled-foreground: var(--disabled-foreground);
+  --command-focus-ring: var(--ring-focus);
+  --command-separator: var(--divider);
+}

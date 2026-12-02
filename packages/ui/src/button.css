@@ -1,4 +1,5 @@
 /** Standalone common Button styles; works without Desktop CSS or the full SDK stylesheet. */
 @import "./layers.css";
+@import "./foundations/index.css";
 @import "./themes/index.css";
 @import "./styles/components/button.css";

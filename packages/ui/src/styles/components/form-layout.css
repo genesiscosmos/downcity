@@ -1,0 +1,25 @@
+/** Form text, upload targets and empty-state painting; no product data or layout ownership. */
+@layer components {
+  .dc-form-label { color: var(--form-label-foreground); }
+  .dc-form-description { color: var(--form-description-foreground); }
+  .dc-form-error, .dc-form-required { color: var(--form-error-foreground); }
+  .dc-form-row:hover { background: var(--form-row-hover-background); }
+  .dc-upload-target { background: var(--upload-background); border-color: var(--upload-border); color: var(--upload-foreground); }
+  .dc-upload-target:where(:not(:disabled):hover) { background: var(--upload-hover-background); }
+  .dc-upload-target:where([data-dragging="true"]:not(:disabled)) { background: var(--upload-drag-background); border-color: var(--upload-drag-border); }
+  .dc-upload-target:focus-visible { outline: 2px solid var(--upload-focus-ring); outline-offset: 2px; }
+  .dc-upload-target:disabled { background: var(--upload-disabled-background); color: var(--upload-disabled-foreground); cursor: not-allowed; }
+  .dc-upload-muted { color: var(--upload-muted-foreground); }
+  .dc-upload-target:disabled .dc-upload-muted { color: inherit; }
+  .dc-upload-files { background: var(--upload-list-background); color: var(--upload-foreground); }
+  .dc-upload-files > li + li { border-top: 1px solid var(--upload-separator); }
+  .dc-upload-remove { color: var(--upload-muted-foreground); }
+  .dc-upload-remove:where(:not(:disabled):hover) { background: var(--upload-hover-background); color: var(--upload-foreground); }
+  .dc-upload-remove:focus-visible { outline: 2px solid var(--upload-focus-ring); outline-offset: 2px; }
+  .dc-upload-remove:disabled { color: var(--upload-disabled-foreground); cursor: not-allowed; }
+  .dc-empty { background: var(--empty-background); border-color: var(--empty-border); color: var(--empty-foreground); }
+  .dc-empty-media { background: var(--empty-media-background); border-color: var(--empty-border); color: var(--empty-description-foreground); }
+  .dc-empty-title { color: var(--empty-foreground); }
+  .dc-empty-description { color: var(--empty-description-foreground); }
+  @media (prefers-reduced-motion: reduce) { .dc-form-row, .dc-upload-target { transition: none; } }
+}

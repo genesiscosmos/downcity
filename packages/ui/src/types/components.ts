@@ -200,7 +200,7 @@ export interface DowncitySpinnerProps
 }
 
 /** Textarea 原生多行输入属性。 */
-export type TextareaProps = React.TextareaHTMLAttributes<HTMLTextAreaElement>;
+export type TextareaProps = import("./field").FieldTextareaProps;
 
 /** CodeBlock 组件属性。 */
 export interface DowncityCodeBlockProps extends React.ComponentProps<"pre"> {
@@ -227,6 +227,8 @@ export type DowncityCommandInputProps = React.ComponentPropsWithoutRef<
 /** ContextMenu 浮层属性。 */
 export interface DowncityContextMenuContentProps
   extends ContextMenuPrimitive.Popup.Props {
+  /** 内层滚动区样式；内容高度上限应放在这里，圆角 Popup 只负责裁剪。 */
+  scroll_class_name?: string;
   /** 浮层相对指针锚点的对齐方向。 */
   align?: ContextMenuPrimitive.Positioner.Props["align"];
   /** 浮层与对齐位置之间的横向偏移量。 */
@@ -249,12 +251,12 @@ export interface DowncityContextMenuItemProps
 /** Toaster 属性；实现会忽略 Sonner 的旧 theme 输入并继承 ThemeContainer。 */
 export type DowncityToasterProps = ToasterProps;
 
-/** Select 触发器支持的尺寸。 */
-export type DowncitySelectTriggerSize = "default" | "sm";
+/** Select 触发器的基础规格档位；sm 使用与 compact 相同的 24px 规格。 */
+export type DowncitySelectTriggerSize = "compact" | "default" | "large" | "sm";
 
 /** Select 触发器属性。 */
 export interface DowncitySelectTriggerProps extends SelectPrimitive.Trigger.Props {
-  /** 触发器的视觉尺寸。 */
+  /** 触发器的高度、内边距、字号档位，默认使用 default。 */
   size?: DowncitySelectTriggerSize;
 }
 
@@ -268,6 +270,8 @@ export interface DowncitySelectContentProps extends SelectPrimitive.Popup.Props 
   side?: SelectPrimitive.Positioner.Props["side"];
   /** 浮层与触发器之间的距离。 */
   sideOffset?: SelectPrimitive.Positioner.Props["sideOffset"];
+  /** 定位层附加类，用于宿主已有的弹层层级与布局规则。 */
+  positioner_class_name?: string;
 }
 
 /** Select 选项属性。 */

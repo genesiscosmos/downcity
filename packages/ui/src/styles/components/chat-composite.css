@@ -1,0 +1,41 @@
+/**
+ * Chat composition painting. Existing components retain geometry, refs and runtime state.
+ * Editor candidates use dc-menu surfaces; message/error/reference surfaces stay semantic.
+ * Model fields only paint color here so the owning control keeps its compact dimensions.
+ */
+@layer components {
+  .dc-message-foreground { color: var(--chat-foreground); }
+  .dc-message-muted { color: var(--chat-muted-foreground); }
+  .dc-message-agent-bubble { background: var(--chat-message-background); }
+  .dc-message-user-bubble { background: var(--chat-user-message-background); }
+  .dc-message-collapse { color: var(--button-ghost-foreground); background: transparent; outline: none; }
+  .dc-message-collapse:hover { background: var(--button-ghost-hover-background); color: var(--button-ghost-state-foreground); }
+  .dc-message-collapse:active { background: var(--button-ghost-pressed-background); color: var(--button-ghost-state-foreground); }
+  .dc-message-collapse:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: -2px; }
+  .chat-composer { background: var(--composer-background); color: var(--composer-foreground); }
+  .chat-composer:where(:hover) { background: var(--composer-hover); }
+  .chat-composer:where(:focus-within) { background: var(--composer-focus); }
+  .chat-composer:where([data-composer-mode="edit"]) { background: var(--composer-edit-background); }
+  .chat-composer:where([data-composer-mode="edit"]:hover) { background: var(--composer-edit-hover); }
+  .chat-composer:where([data-composer-mode="edit"]:focus-within) { background: var(--composer-edit-focus); }
+  .dc-chat-error-surface { background: var(--chat-error-background); }
+  .dc-chat-error-text { color: var(--chat-error-foreground); }
+  .dc-chat-muted-text { color: var(--chat-muted-foreground); }
+  .dc-chat-avatar { background: var(--chat-reference-background); color: var(--chat-reference-foreground); }
+  .dc-chat-model-tag { background: var(--tag-neutral-subtle-background); color: var(--tag-neutral-subtle-foreground); }
+  .dc-chat-model-detail { background: var(--chat-detail-background); }
+  .dc-chat-model-field { background: var(--field-background); color: var(--field-foreground); }
+  .dc-chat-model-field:where(:hover) { background: var(--field-hover); }
+  .dc-chat-model-field:where(:focus-within, [data-popup-open]) { background: var(--field-focus); }
+  .dc-chat-model-field:where(:focus-visible) { outline: 2px solid var(--field-focus-ring); outline-offset: 2px; }
+  .dc-chat-model-field:where([aria-invalid="true"]) { background: var(--field-invalid); }
+  .dc-chat-model-field:where([aria-invalid="true"]:focus-within) { background: var(--field-invalid-focus); }
+  .dc-chat-model-field:where(:disabled, [aria-disabled="true"], [data-disabled]) {
+    background: var(--field-disabled-background);
+    color: var(--field-disabled-foreground);
+    outline: none;
+  }
+  .dc-chat-model-gemini { color: var(--chat-model-brand-gemini); }
+  .dc-chat-model-deepseek { color: var(--chat-model-brand-deepseek); }
+  .dc-chat-model-qwen { color: var(--chat-model-brand-qwen); }
+}

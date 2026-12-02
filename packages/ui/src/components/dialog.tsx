@@ -5,7 +5,9 @@
  *
  * 关键说明（中文）
  * - 用于确认、编辑、详情查看等需要阻断上下文的弹窗场景。
- * - 默认提供统一遮罩、容器、标题区与关闭按钮样式。
+ * - 默认提供统一遮罩、容器、标题区与关闭按钮样式，颜色只消费 modal 契约。
+ * - Popup 裁剪圆角，正文可使用 dc-modal-scroll 建立独立滚动区域。
+ * - 保留 Base UI 的状态 className、render、ref 和焦点生命周期。
  */
 
 import type * as React from "react";
@@ -13,7 +15,6 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import { Button } from "./button";
 import { use_theme_portal_container } from "./theme-container";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
@@ -37,10 +38,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0",
-        className,
-      )}
+      className={(modal_state) => cn("dc-modal-backdrop", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -51,23 +49,23 @@ function DialogContent({
   children,
   showCloseButton = true,
   ...props
-}: DialogPrimitive.Popup.Props & { showCloseButton?: boolean }) {
+}: DialogPrimitive.Popup.Props & {
+  /** 是否显示右上角关闭按钮；Base UI 继续负责焦点恢复与关闭事件。 */
+  showCloseButton?: boolean;
+}) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] max-w-[90vw] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-xl border border-divider bg-floating-surface text-sm text-floating-foreground transition duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 data-ending-style:scale-95 data-starting-style:scale-95",
-          className,
-        )}
+        className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-dialog", typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >
         {children}
         {showCloseButton ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={<Button size="icon-sm" variant="ghost" className="absolute top-3 right-3" />}
+            className="dc-modal-close dc-modal-close-position"
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -82,7 +80,7 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-header"
-      className={cn("flex flex-col gap-0.5 p-4 pr-12", className)}
+      className={cn("dc-modal-header dc-dialog-header", className)}
       {...props}
     />
   );
@@ -92,7 +90,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex items-center justify-end gap-2 p-4", className)}
+      className={cn("dc-modal-footer", className)}
       {...props}
     />
   );
@@ -102,7 +100,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-base font-medium text-foreground", className)}
+      className={(modal_state) => cn("dc-modal-title dc-modal-heading", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -112,7 +110,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={cn("text-sm text-muted-foreground", className)}
+      className={(modal_state) => cn("dc-modal-description dc-modal-copy", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );

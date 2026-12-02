@@ -51,7 +51,7 @@ export const agent_message_identity_header_class_name = "flex min-h-5 min-w-0 it
 export const agent_message_status_class_name = "flex min-h-5 min-w-0 items-center gap-2";
 
 /** 默认时间在悬停或键盘焦点进入消息时显示，避免干扰正文。 */
-export const agent_message_timestamp_class_name = "shrink-0 text-2xs text-muted-foreground opacity-0 transition-opacity group-hover/agent-message:opacity-100 group-focus-within/agent-message:opacity-100";
+export const agent_message_timestamp_class_name = "shrink-0 text-2xs dc-message-muted opacity-0 transition-opacity group-hover/agent-message:opacity-100 group-focus-within/agent-message:opacity-100";
 
 /**
  * 完整消息内容与其下方动作栏（复制 / 引用 / 分支）的分组。
@@ -79,7 +79,7 @@ export const agent_identity_row_class_name = "flex min-w-0 items-center gap-2";
 export const agent_identity_avatar_class_name = "size-9";
 
 /** 名称使用 13px 常规字重与次要文字灰色，弱化署名并保留可读性。 */
-export const agent_identity_name_class_name = "min-w-0 truncate text-sm font-normal text-muted-foreground";
+export const agent_identity_name_class_name = "min-w-0 truncate text-sm font-normal dc-message-muted";
 
 /**
  * 正文容器占满消息列宽度，与身份行保持同一左缘。
@@ -91,13 +91,13 @@ export const agent_identity_name_class_name = "min-w-0 truncate text-sm font-nor
  * `text-base` 为附属内容提供默认字号；Markdown 正文的字号和行高由 MarkdownView 管理。
  * 正文与名称共用右列左缘，连续回复仍保持该起点。
  */
-export const agent_message_body_class_name = "flex min-w-0 w-full flex-col gap-1 text-base text-foreground";
+export const agent_message_body_class_name = "flex min-w-0 w-full flex-col gap-1 text-base dc-message-foreground";
 
 /** Chat 正文使用左对齐浅底气泡；短内容收缩，长内容不超过右列或 42rem。 */
-export const agent_message_bubble_class_name = "mr-auto w-fit min-w-0 max-w-[min(100%,42rem)] rounded-message bg-surface-subtle px-3.5 py-2.5 text-foreground";
+export const agent_message_bubble_class_name = "mr-auto w-fit min-w-0 max-w-[min(100%,42rem)] dc-message-agent-bubble rounded-message px-3.5 py-2.5 dc-message-foreground";
 
 /** Work 正文占满消息列，使用文稿布局并保留内部活动与正文的原始顺序。 */
-export const agent_message_work_content_class_name = "min-w-0 w-full text-foreground";
+export const agent_message_work_content_class_name = "min-w-0 w-full dc-message-foreground";
 
 /**
  * 用户消息的纯文本折叠预览排版；截断后不适合解析 Markdown 的文本使用此类名。
@@ -107,14 +107,14 @@ export const agent_message_work_content_class_name = "min-w-0 w-full text-foregr
 export const user_message_text_class_name = "downcity-writing-text chat-text-size-content";
 
 /** 活动块容器与正文同宽，使用统一的 4px 块间距，不附加缩进和上下留白。 */
-export const agent_message_process_class_name = "flex min-w-0 w-full flex-col gap-1 text-base text-foreground";
+export const agent_message_process_class_name = "flex min-w-0 w-full flex-col gap-1 text-base dc-message-foreground";
 
 /**
  * 按原始顺序排列全部消息 Part，与 Markdown 段落共用 --markdown-flow-ratio。
  * 使用当前对话正文字号计算间距，避免工具或附件自身的字号影响 Part 间的阅读节奏。
  * 范围外回退到 Markdown medium；`data-chat-content-region` 为展开和收起时保留阅读位置提供定位区域。
  */
-export const agent_message_content_class_name = "flex min-w-0 w-full flex-col gap-[calc(var(--chat-text-size,0.875rem)*var(--markdown-flow-ratio))] text-base text-foreground";
+export const agent_message_content_class_name = "flex min-w-0 w-full flex-col gap-[calc(var(--chat-text-size,0.875rem)*var(--markdown-flow-ratio))] text-base dc-message-foreground";
 
 /**
  * Footer：Chat 的实时文件改动等补充信息；Work 的运行状态与消息操作。
@@ -148,10 +148,10 @@ export const user_message_stack_expanded_class_name = "max-w-[42rem]";
  * 左右 14px、上下 8px 内边距，配合正文行高形成均衡留白与紧凑高度。
  * 单行与多行均保持四角相同的 1.25rem 半径。
  */
-export const user_message_bubble_class_name = "ml-auto w-fit max-w-full overflow-hidden rounded-message bg-surface-emphasis px-3.5 py-2 text-foreground";
+export const user_message_bubble_class_name = "ml-auto w-fit max-w-full overflow-hidden dc-message-user-bubble rounded-message px-3.5 py-2 dc-message-foreground";
 
 /** 就地编辑时的容器：不要气泡外观，编辑器自带边框与背景。 */
-export const user_message_editor_class_name = "ml-auto flex w-full max-w-full flex-col overflow-visible text-foreground";
+export const user_message_editor_class_name = "ml-auto flex w-full max-w-full flex-col overflow-visible dc-message-foreground";
 
 /**
  * 气泡下方的元信息行：时间与消息操作。
@@ -171,4 +171,4 @@ export const user_message_meta_class_name = "flex h-6 items-center gap-1";
  * 它是普通流里的一行，不是浮层：代码块先前的教训是浮层会被滚动内容穿过，
  * 且必然压住首行或末行文字。
  */
-export const user_message_collapse_button_class_name = "-ml-1.5 mt-0.5 flex h-6 items-center gap-0.5 rounded-control px-1 text-2xs font-medium text-muted-foreground outline-none transition-colors hover:bg-interaction-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring-focus [&_svg]:size-3.5 [&_svg]:shrink-0";
+export const user_message_collapse_button_class_name = "-ml-1.5 mt-0.5 flex h-6 items-center gap-0.5 rounded-control px-1 text-2xs font-medium dc-message-collapse transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0";

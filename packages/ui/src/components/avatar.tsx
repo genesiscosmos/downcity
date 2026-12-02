@@ -1,8 +1,22 @@
+/**
+ * Avatar image loading and fallback timing remain owned by Base UI.
+ * SDK skins supply fallback colors; render, refs and state-based classes stay composable.
+ */
 "use client";
-/** Vibecape 风格 Avatar 组件组。 */
+
 import { Avatar as Primitive } from "@base-ui/react/avatar";
 import { cn } from "../lib/utils";
-const Avatar = ({ className, ...props }: Primitive.Root.Props) => <Primitive.Root className={cn("relative flex size-8 shrink-0 overflow-hidden rounded-full bg-muted text-xs text-muted-foreground", className)} {...props} />;
-const AvatarImage = ({ className, ...props }: Primitive.Image.Props) => <Primitive.Image className={cn("size-full object-cover", className)} {...props} />;
-const AvatarFallback = ({ className, ...props }: Primitive.Fallback.Props) => <Primitive.Fallback className={cn("flex size-full items-center justify-center", className)} {...props} />;
-export { Avatar, AvatarFallback, AvatarImage };
+
+function avatar({ className: class_name, ...props }: Primitive.Root.Props) {
+  return <Primitive.Root data-slot="avatar" className={(control_state) => cn("dc-avatar", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function avatar_image({ className: class_name, ...props }: Primitive.Image.Props) {
+  return <Primitive.Image data-slot="avatar-image" className={(control_state) => cn("dc-avatar-image", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+function avatar_fallback({ className: class_name, ...props }: Primitive.Fallback.Props) {
+  return <Primitive.Fallback data-slot="avatar-fallback" className={(control_state) => cn("dc-avatar-fallback", typeof class_name === "function" ? class_name(control_state) : class_name)} {...props} />;
+}
+
+export { avatar as Avatar, avatar_fallback as AvatarFallback, avatar_image as AvatarImage };

@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, type ComponentPropsWithoutRef, type
 import { File, MessageSquare, X } from "lucide-react";
 import type { ChatAttachmentNodeAttributes, ChatInputHost, ChatInputMember, ChatReferenceNodeAttributes } from "../../types/chat-input";
 import { cn } from "../../lib/utils";
-import { input_menu_item_class_name, input_menu_item_selected_class_name, input_menu_item_interaction_class_name } from "./input-controls";
+import { input_menu_item_class_name, input_menu_item_selected_class_name } from "./input-controls";
 import { input_messages } from "./messages";
 import { local_file_reference_tag, read_local_file_reference } from "./local_file_reference";
 
@@ -31,12 +31,12 @@ export function InputAvatar({ agent, class_name }: { /** 最小成员身份。 *
   const host = use_chat_input_host();
   return host.render_avatar?.(agent, class_name) ?? (agent.avatar_url
     ? <img src={agent.avatar_url} alt="" className={`${class_name} rounded-full object-cover`} />
-    : <span aria-hidden className={`${class_name} inline-flex shrink-0 items-center justify-center rounded-full bg-surface-emphasis text-xs`}>{agent.name.slice(0, 1)}</span>);
+    : <span aria-hidden className={`${class_name} inline-flex shrink-0 items-center justify-center rounded-full dc-chat-avatar text-xs`}>{agent.name.slice(0, 1)}</span>);
 }
 
 /** 可访问的 Slash 候选，键盘选择由所属菜单持有。 */
 export function InputMenuItem({ is_selected, className = "", ...props }: ComponentPropsWithoutRef<"button"> & { /** 当前键盘选中项。 */ is_selected?: boolean }) {
-  return <button type="button" className={cn(input_menu_item_class_name, is_selected ? input_menu_item_selected_class_name : input_menu_item_interaction_class_name, className)} {...props} />;
+  return <button type="button" className={cn(input_menu_item_class_name, is_selected && input_menu_item_selected_class_name, className)} {...props} />;
 }
 
 /** 默认附件可查看图片或下载原文件；宿主可替换预览行为。 */

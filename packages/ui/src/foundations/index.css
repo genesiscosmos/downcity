@@ -1,0 +1,8 @@
+/** Default foundation inputs and utility vocabulary. No product layout or rem reset. */
+@import "./typography.css";
+@import "./spacing.css";
+@import "./radius.css";
+@import "./controls.css";
+@import "./motion.css";
+@import "./aliases.css";
+@import "./utilities.css";

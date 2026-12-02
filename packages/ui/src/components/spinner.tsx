@@ -17,8 +17,8 @@ const spinner_size_class_names: Record<DowncitySpinnerSize, string> = {
   lg: "size-5",
 };
 
-function Spinner({
-  className,
+function spinner({
+  className: class_name,
   size = "default",
   ...props
 }: DowncitySpinnerProps) {
@@ -26,10 +26,10 @@ function Spinner({
     <LoaderCircleIcon
       data-slot="spinner"
       aria-hidden="true"
-      className={cn("animate-spin", spinner_size_class_names[size], className)}
+      className={cn("dc-spinner", spinner_size_class_names[size], class_name)}
       {...props}
     />
   );
 }
 
-export { Spinner };
+export { spinner as Spinner };

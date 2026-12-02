@@ -1,0 +1,19 @@
+/** Compact/default/large control geometry. Theme palettes do not redefine these inputs. */
+:where(:root) {
+  --ui-control-height-compact: 1.5rem;
+  --ui-control-padding-x-compact: .375rem;
+  --ui-control-padding-y-compact: .25rem;
+  --ui-control-height-default: 2rem;
+  --ui-control-padding-x-default: .625rem;
+  --ui-control-padding-y-default: .5rem;
+  --ui-control-height-large: 2.5rem;
+  --ui-control-padding-x-large: .75rem;
+  --ui-control-padding-y-large: .625rem;
+  --ui-control-icon-size: .875rem;
+  --ui-choice-size: 1rem;
+  --ui-choice-indicator-size: .375rem;
+  --ui-switch-width: 2.25rem;
+  --ui-switch-height: 1.25rem;
+  --ui-switch-thumb-size: 1rem;
+  --ui-slider-track-height: .625rem;
+}

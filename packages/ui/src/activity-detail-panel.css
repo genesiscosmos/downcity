@@ -1,27 +1,27 @@
-/** Activity 结构与唯一详情面板；分组保持无表面，详情视口限高滚动，正文独立持有留白。 */
+/** Activity 结构与唯一详情面板几何；保留限高滚动，场景绘制由 activity-composite 样式持有。 */
+@import "./layers.css";
+@import "./components.css";
 .activity { display: flex; flex-direction: column; gap: var(--spacing, .25rem); min-width: 0; }
 .activity-item { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
-.activity-header { min-width: 0; padding: .5rem .625rem; list-style: none; color: var(--foreground); font-size: var(--text-2xs, .6875rem); line-height: 1.65; }
+.activity-header { min-width: 0; padding: .5rem .625rem; list-style: none; font-size: var(--text-2xs, .6875rem); line-height: 1.65; }
 .activity-header.activity-tool-summary { padding: .08rem 0; font-size: inherit; line-height: inherit; }
 summary.activity-header { cursor: pointer; user-select: none; }
 .activity-header::-webkit-details-marker { display: none; }
-.activity-header:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-chip); }
+.activity-header:focus-visible { border-radius: var(--radius-chip); }
 .activity-header-row { display: flex; align-items: center; gap: .375rem; min-width: 0; }
 .activity-header-description { min-width: 0; overflow-wrap: anywhere; }
 .activity-header-chevron { flex-shrink: 0; width: .875rem; height: .875rem; }
 .activity-item[open] > .activity-header .activity-header-chevron { transform: rotate(90deg); }
 .activity-header-trailing { display: flex; flex-shrink: 0; gap: .25rem; margin-left: auto; }
 .activity-header-metadata, .activity-header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; min-width: 0; margin-top: .5rem; }
-.activity-header-metadata { color: var(--muted-foreground); }
 .activity-detail-panel {
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
   max-height: min(24rem, 60dvh);
   overflow: auto;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid;
   border-radius: var(--radius-chip);
-  background: var(--surface-subtle);
 }
 
 /* 字体、行高与颜色复用 downcity-writing-text；字号和 Markdown 使用相同受控档位。 */

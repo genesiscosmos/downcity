@@ -1,0 +1,7 @@
+/** Shared spacing grid; host layout stays outside the SDK. */
+:where(:root) {
+  --ui-spacing: .25rem;
+  --ui-gap-compact: .25rem;
+  --ui-gap-default: .5rem;
+  --ui-gap-comfortable: .75rem;
+}

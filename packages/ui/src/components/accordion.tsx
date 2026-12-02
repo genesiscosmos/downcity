@@ -1,10 +1,32 @@
 "use client";
-/** Vibecape 风格 Accordion 组件组。 */
+/** Downcity Accordion keeps Base UI state, refs and measured panel-height transitions. */
 import { Accordion as Primitive } from "@base-ui/react/accordion";
 import { ChevronDownIcon } from "lucide-react";
 import { cn } from "../lib/utils";
-const Accordion = ({ className, ...props }: Primitive.Root.Props) => <Primitive.Root className={cn("divide-y divide-divider overflow-hidden rounded-xl bg-surface-subtle", className)} {...props} />;
-const AccordionItem = ({ className, ...props }: Primitive.Item.Props) => <Primitive.Item className={cn("min-w-0", className)} {...props} />;
-const AccordionTrigger = ({ className, children, ...props }: Primitive.Trigger.Props) => <Primitive.Header><Primitive.Trigger data-slot="accordion-trigger" className={cn("flex min-h-11 w-full items-center justify-between gap-3 px-4 text-left text-sm text-foreground outline-none transition-colors hover:bg-interaction-hover", className)} {...props}>{children}<ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform data-[panel-open]:rotate-180" /></Primitive.Trigger></Primitive.Header>;
-const AccordionContent = ({ className, ...props }: Primitive.Panel.Props) => <Primitive.Panel className={cn("overflow-hidden px-4 pb-3 text-xs leading-5 text-muted-foreground data-ending-style:opacity-0 data-starting-style:opacity-0", className)} {...props} />;
+function Accordion({ className, ...props }: Primitive.Root.Props) {
+  return <Primitive.Root data-slot="accordion" className={(control_state) => cn("dc-accordion", typeof className === "function" ? className(control_state) : className)} {...props} />;
+}
+
+function AccordionItem({ className, ...props }: Primitive.Item.Props) {
+  return <Primitive.Item data-slot="accordion-item" className={(control_state) => cn("dc-accordion-item", typeof className === "function" ? className(control_state) : className)} {...props} />;
+}
+
+function AccordionTrigger({ className, children, ...props }: Primitive.Trigger.Props) {
+  return (
+    <Primitive.Header>
+      <Primitive.Trigger data-slot="accordion-trigger" className={(control_state) => cn("dc-accordion-trigger", typeof className === "function" ? className(control_state) : className)} {...props}>
+        {children}
+        <ChevronDownIcon className="dc-accordion-chevron" />
+      </Primitive.Trigger>
+    </Primitive.Header>
+  );
+}
+
+function AccordionContent({ className, children, ...props }: Primitive.Panel.Props) {
+  return (
+    <Primitive.Panel data-slot="accordion-content" className={(control_state) => cn("dc-accordion-content", typeof className === "function" ? className(control_state) : className)} {...props}>
+      <div className="dc-accordion-content-inner">{children}</div>
+    </Primitive.Panel>
+  );
+}
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger };

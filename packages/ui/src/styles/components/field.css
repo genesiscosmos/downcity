@@ -1,0 +1,133 @@
+/**
+ * SDK text fields, field triggers and single-surface groups. Geometry consumes SDK
+ * foundations; colors consume the field contract. Utility classes may adjust layout.
+ * Precedence: rest → hover → focus/open → readonly → invalid/focused-invalid → disabled.
+ * Keyboard focus is independent; only group roots paint a member's focus ring.
+ */
+@layer components {
+  :where(.dc-field, .dc-field-group) {
+    --dc-field-height: var(--ui-control-height-default);
+    --dc-field-padding-x: var(--ui-control-padding-x-default);
+    --dc-field-padding-y: var(--ui-control-padding-y-default);
+    --dc-field-font-size: var(--ui-font-size-xs);
+    --dc-field-line-height: var(--ui-line-height-base);
+  }
+  :where(.dc-field, .dc-field-group)[data-control-size="compact"] {
+    --dc-field-height: var(--ui-control-height-compact);
+    --dc-field-padding-x: var(--ui-control-padding-x-compact);
+    --dc-field-padding-y: var(--ui-control-padding-y-compact);
+    --dc-field-font-size: var(--ui-font-size-2xs);
+    --dc-field-line-height: var(--ui-line-height-xs);
+  }
+  :where(.dc-field, .dc-field-group)[data-control-size="large"] {
+    --dc-field-height: var(--ui-control-height-large);
+    --dc-field-padding-x: var(--ui-control-padding-x-large);
+    --dc-field-padding-y: var(--ui-control-padding-y-large);
+    --dc-field-font-size: var(--ui-font-size-sm);
+    --dc-field-line-height: var(--ui-line-height-lg);
+  }
+
+  .dc-field,
+  .dc-field-group {
+    box-sizing: border-box;
+    min-width: 0;
+    border: 0;
+    border-radius: var(--ui-radius-control);
+    background: var(--field-background);
+    color: var(--field-foreground);
+    font-family: inherit;
+    font-size: var(--dc-field-font-size);
+    line-height: var(--dc-field-line-height);
+    outline: none;
+    box-shadow: none;
+    transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard), box-shadow var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-field-input,
+  .dc-field-trigger,
+  .dc-field-group {
+    height: var(--dc-field-height);
+    padding-inline: var(--dc-field-padding-x);
+    padding-block: 0;
+  }
+  .dc-field-input,
+  .dc-field-textarea { width: 100%; }
+  .dc-field-textarea {
+    display: block;
+    min-height: 6rem;
+    padding: var(--dc-field-padding-y) var(--dc-field-padding-x);
+    text-align: start;
+    resize: none;
+  }
+  .dc-field-trigger,
+  .dc-field-group { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .dc-field-trigger { justify-content: space-between; text-align: start; cursor: pointer; }
+  .dc-field-trigger svg { flex-shrink: 0; width: 0.875rem; height: 0.875rem; }
+  .dc-field-addon { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; color: var(--muted-foreground); }
+  .dc-field-addon:where([data-align="inline-end"]) { order: 1; }
+  .dc-field::placeholder { color: var(--field-placeholder); opacity: 1; }
+
+  :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):hover) {
+    background: var(--field-hover);
+  }
+  .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):is(:focus, [data-popup-open], [data-state="open"])),
+  .dc-field-group:where(:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
+    background: var(--field-focus);
+  }
+  :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([readonly], [aria-readonly="true"])) {
+    background: var(--field-readonly-background);
+    color: var(--field-readonly-foreground);
+    cursor: text;
+  }
+  :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid])),
+  .dc-field-group:where(:has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))) {
+    background: var(--field-invalid);
+  }
+  .dc-field:where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]):is(:focus, [data-popup-open], [data-state="open"])),
+  .dc-field-group:where(:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid], :has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))):focus-within) {
+    background: var(--field-invalid-focus);
+  }
+  .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):focus-visible),
+  .dc-field-group:where(:not([aria-disabled="true"]):has(> .dc-field-member:focus-visible)) {
+    box-shadow: inset 0 0 0 1px var(--field-focus-ring);
+  }
+  :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is(:disabled, [aria-disabled="true"], [data-disabled])) {
+    background: var(--field-disabled-background);
+    color: var(--field-disabled-foreground);
+    cursor: not-allowed;
+  }
+  .dc-field:where(:disabled, [aria-disabled="true"], [data-disabled])::placeholder,
+  .dc-field-group:where([aria-disabled="true"]) > .dc-field-member::placeholder { color: var(--field-disabled-placeholder); }
+
+  /* Direct members inherit group typography, never another background or focus ring. */
+  .dc-field-group > .dc-field-member {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    outline: none;
+    box-shadow: none;
+    opacity: 1;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .dc-field-group > .dc-field-member:where(:disabled) { color: var(--field-disabled-foreground); cursor: not-allowed; }
+  .dc-field-group > .dc-field-member:where([readonly]) { cursor: text; }
+  .dc-field-group:where([data-multiline]) {
+    height: auto;
+    min-height: 6rem;
+    padding-block: var(--dc-field-padding-y);
+    align-items: stretch;
+  }
+  .dc-field-group:where([data-multiline]) > .dc-field-textarea { min-height: calc(6rem - 2 * var(--dc-field-padding-y)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dc-field,
+    .dc-field-group { transition: none; }
+  }
+}

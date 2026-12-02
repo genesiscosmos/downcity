@@ -1,9 +1,62 @@
-/** Downcity DataTable 受控数据表格组件。 */
+/**
+ * Controlled DataTable retains row identity, rendering and click callbacks with keyboard activation.
+ * Header, empty-state and interactive-row painting share SDK data-display roles.
+ */
 import { cn } from "../lib/utils";
 import type { DowncityDataTableProps } from "../types/components";
 
-function DataTable<Row>({ data, columns, getRowId, empty = "No data available.", onRowClick, className }: DowncityDataTableProps<Row>) {
-  return <div className="w-full overflow-hidden rounded-xl bg-surface-subtle"><div className="overflow-x-auto"><table className={cn("w-full caption-bottom text-sm", className)}><thead className="border-b border-divider text-muted-foreground"><tr>{columns.map((column) => <th key={column.id} className={cn("h-9 px-3 text-xs font-medium", column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left", column.className)}>{column.header}</th>)}</tr></thead><tbody>{data.length === 0 ? <tr><td colSpan={columns.length} className="px-3 py-8 text-center text-sm text-muted-foreground">{empty}</td></tr> : data.map((row, index) => <tr key={getRowId(row, index)} onClick={() => onRowClick?.(row)} className={cn("border-b border-divider transition-colors last:border-b-0", onRowClick && "cursor-pointer hover:bg-interaction-hover")}>{columns.map((column) => <td key={column.id} className={cn("px-3 py-2.5 align-middle", column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left", column.className)}>{column.cell(row)}</td>)}</tr>)}</tbody></table></div></div>;
+function data_table<Row>({
+  data,
+  columns,
+  getRowId: get_row_id,
+  empty = "No data available.",
+  onRowClick: on_row_click,
+  className: class_name,
+}: DowncityDataTableProps<Row>) {
+  return (
+    <div className="dc-table-container">
+      <div className="dc-table-scroll">
+        <table data-slot="data-table" className={cn("dc-table", class_name)}>
+          <thead className="dc-table-header">
+            <tr>
+              {columns.map((column) => (
+                <th key={column.id} className={cn("dc-table-head dc-data-table-head", column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left", column.className)}>
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="dc-table-body">
+            {data.length === 0 ? (
+              <tr><td colSpan={columns.length} className="dc-data-table-empty">{empty}</td></tr>
+            ) : data.map((row, index) => (
+              <tr
+                key={get_row_id(row, index)}
+                onClick={() => on_row_click?.(row)}
+                tabIndex={on_row_click ? 0 : undefined}
+                onKeyDown={(event) => {
+                  // Nested cell controls keep their own keyboard activation.
+                  if (!on_row_click || event.target !== event.currentTarget) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    if (!event.repeat) on_row_click(row);
+                  }
+                }}
+                data-interactive={on_row_click ? "true" : undefined}
+                className="dc-table-row dc-data-table-row"
+              >
+                {columns.map((column) => (
+                  <td key={column.id} className={cn("dc-table-cell dc-data-table-cell", column.align === "right" ? "text-right" : column.align === "center" ? "text-center" : "text-left", column.className)}>
+                    {column.cell(row)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
-export { DataTable };
+export { data_table as DataTable };
