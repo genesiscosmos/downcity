@@ -1,0 +1,24 @@
+/** Public feedback roles share semantic families with tags and alerts. */
+:where(:root), [data-theme] {
+  --info: var(--tone-info-text);
+  --info-surface: var(--tone-info-fill-subtle);
+  --info-foreground: var(--tone-info-text);
+  --success: var(--tone-success-text);
+  --success-surface: var(--tone-success-fill-subtle);
+  --success-foreground: var(--tone-success-text);
+  --warning: var(--tone-warning-text);
+  --warning-surface: var(--tone-warning-fill-subtle);
+  --warning-foreground: var(--tone-warning-text);
+  --destructive: var(--tone-danger-text);
+  --destructive-hover: var(--tone-danger-text-strong);
+  --destructive-active: var(--tone-danger-text-strong);
+  --destructive-surface: var(--tone-danger-fill-subtle);
+  --destructive-surface-hover: var(--tone-danger-fill);
+  --destructive-surface-foreground: var(--tone-danger-text);
+  --diff-added-background: var(--tone-success-fill-subtle);
+  --diff-added-foreground: var(--tone-success-text);
+  --diff-added-marker: var(--tone-success-text);
+  --diff-removed-background: var(--tone-danger-fill-subtle);
+  --diff-removed-foreground: var(--tone-danger-text);
+  --diff-removed-marker: var(--tone-danger-text);
+}

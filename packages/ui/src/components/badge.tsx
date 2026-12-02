@@ -3,7 +3,8 @@
  *
  * 关键说明（中文）
  * - 用于状态、分类、标签等轻量信息承载。
- * - 语义颜色、尺寸、字重和文字省略统一在 SDK 内定义，宿主仅负责标签组布局。
+ * - tone 与 emphasis 声明颜色含义和强调程度，dc-tag 从集中主题 CSS 消费 tag-* 变量。
+ * - 尺寸、字重和文字省略统一在 SDK 内定义，宿主仅负责标签组布局。
  * - 高度由行高和上下留白自然撑开；仅正文标签负责横向省略，避免压缩和裁切字形。
  */
 
@@ -15,27 +16,16 @@ import type { BadgeProps } from "../types/badge";
 
 import { cn } from "../lib/utils";
 
-const badgeVariants = cva(
-  "group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring-focus aria-invalid:text-destructive aria-invalid:ring-destructive [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
+const badge_variants = cva(
+  "dc-tag group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring-focus [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
   {
     variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary-hover",
-        secondary: "bg-surface-emphasis text-foreground [a]:hover:bg-interaction-selected",
-        destructive:
-          "bg-destructive-surface text-destructive focus-visible:ring-destructive [a]:hover:bg-destructive-surface-hover",
-        outline:
-          "bg-transparent text-foreground inset-ring inset-ring-border-subtle [a]:hover:bg-surface-subtle",
-        ghost: "hover:bg-interaction-hover hover:text-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
       size: {
         sm: "min-h-5 px-2 py-0.5 text-[11px] leading-4",
         default: "min-h-6 px-2.5 py-0.5 text-xs leading-5",
       },
     },
     defaultVariants: {
-      variant: "default",
       size: "default",
     },
   },
@@ -43,7 +33,8 @@ const badgeVariants = cva(
 
 function Badge({
   className,
-  variant = "default",
+  tone = "neutral",
+  emphasis = "default",
   size = "default",
   children,
   title,
@@ -61,7 +52,7 @@ function Badge({
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn(badgeVariants({ variant, size }), className),
+        className: cn(badge_variants({ size }), className),
         children: content,
         title: title ?? full_text,
       },
@@ -70,10 +61,11 @@ function Badge({
     render,
     state: {
       slot: "badge",
-      variant,
+      tone,
+      emphasis,
       size,
     },
   });
 }
 
-export { Badge, badgeVariants };
+export { Badge, badge_variants };

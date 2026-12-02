@@ -1,0 +1,30 @@
+/** blue explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-blue-1: #fbfdff;
+  --palette-blue-2: #f4f9ff;
+  --palette-blue-3: #e8f1fd;
+  --palette-blue-4: #d9e8fc;
+  --palette-blue-5: #c7dcf9;
+  --palette-blue-6: #b2cef4;
+  --palette-blue-7: #95b9eb;
+  --palette-blue-8: #6b9cdd;
+  --palette-blue-9: #2464c8;
+  --palette-blue-10: #1c56b0;
+  --palette-blue-11: #235393;
+  --palette-blue-12: #183153;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-blue-1: #111821;
+  --palette-blue-2: #17212e;
+  --palette-blue-3: #1b2d45;
+  --palette-blue-4: #203b5d;
+  --palette-blue-5: #264973;
+  --palette-blue-6: #2d598c;
+  --palette-blue-7: #386da7;
+  --palette-blue-8: #4a84c4;
+  --palette-blue-9: #75a7ed;
+  --palette-blue-10: #8cb8f4;
+  --palette-blue-11: #a5caf8;
+  --palette-blue-12: #dcebff;
+}

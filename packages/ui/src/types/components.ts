@@ -119,7 +119,10 @@ export type DowncityThemeVariant =
   | "zinc"
   | "slate"
   | "stone"
-  | "blue";
+  | "blue"
+  | "downcity"
+  | "graph"
+  | "mono";
 
 /** ThemeContainer 支持的明暗模式。 */
 export type DowncityThemeMode = "light" | "dark";
@@ -146,9 +149,9 @@ export type DowncityButtonVariant =
   | "primary"
   | "default"
   | "outline"
-  | "secondary"
   | "ghost"
   | "destructive"
+  | "destructive-solid"
   | "link";
 
 /**

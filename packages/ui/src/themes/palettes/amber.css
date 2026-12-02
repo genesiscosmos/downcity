@@ -1,0 +1,30 @@
+/** amber explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-amber-1: #fefdfb;
+  --palette-amber-2: #fcf8ef;
+  --palette-amber-3: #f7eed9;
+  --palette-amber-4: #f0e1be;
+  --palette-amber-5: #e8d19f;
+  --palette-amber-6: #ddc07e;
+  --palette-amber-7: #cfab59;
+  --palette-amber-8: #b98d2c;
+  --palette-amber-9: #a06500;
+  --palette-amber-10: #8c5700;
+  --palette-amber-11: #805400;
+  --palette-amber-12: #493515;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-amber-1: #1c1710;
+  --palette-amber-2: #282014;
+  --palette-amber-3: #382c18;
+  --palette-amber-4: #4b3a1e;
+  --palette-amber-5: #5e4925;
+  --palette-amber-6: #755c2d;
+  --palette-amber-7: #8f723a;
+  --palette-amber-8: #aa8c50;
+  --palette-amber-9: #cda55b;
+  --palette-amber-10: #ddba76;
+  --palette-amber-11: #e6cb94;
+  --palette-amber-12: #f5e7c7;
+}

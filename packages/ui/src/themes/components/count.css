@@ -1,0 +1,8 @@
+/** Shared count color contract, rebound on every theme boundary. Geometry remains in existing components. */
+:where(:root), [data-theme] {
+  --count-background: var(--tone-neutral-fill-strong);
+  --count-foreground: var(--tone-neutral-text-strong);
+  --count-unread-background: var(--tone-info-solid);
+  --count-unread-foreground: var(--tone-info-solid-foreground);
+  --count-hover-background: var(--tone-neutral-fill-pressed);
+}

@@ -1,0 +1,96 @@
+/**
+ * Shared Button painting for SDK, Desktop adapters and StatusPanel.
+ * Variants bind theme roles; geometry stays in the owning primitive. State precedence is
+ * rest → hover/open/selected → active → disabled. Focus always remains independently visible.
+ */
+.dc-button:where([data-variant="primary"]) {
+  --button-background: var(--button-primary-background);
+  --button-foreground: var(--button-primary-foreground);
+  --button-hover-background: var(--button-primary-hover-background);
+  --button-pressed-background: var(--button-primary-pressed-background);
+  --button-open-background: var(--button-primary-hover-background);
+  --button-state-foreground: var(--button-primary-foreground);
+}
+.dc-button:where([data-variant="default"]) {
+  --button-background: var(--button-default-background);
+  --button-foreground: var(--button-default-foreground);
+  --button-hover-background: var(--button-default-hover-background);
+  --button-pressed-background: var(--button-default-pressed-background);
+  --button-open-background: var(--button-default-open-background);
+  --button-state-foreground: var(--button-default-foreground);
+}
+.dc-button:where([data-variant="ghost"]) {
+  --button-background: transparent;
+  --button-foreground: var(--button-ghost-foreground);
+  --button-hover-background: var(--button-ghost-hover-background);
+  --button-pressed-background: var(--button-ghost-pressed-background);
+  --button-open-background: var(--button-ghost-open-background);
+  --button-state-foreground: var(--button-ghost-state-foreground);
+}
+.dc-button:where([data-variant="outline"]) {
+  --button-background: transparent;
+  --button-foreground: var(--button-outline-foreground);
+  --button-hover-background: var(--button-outline-hover-background);
+  --button-pressed-background: var(--button-outline-pressed-background);
+  --button-open-background: var(--button-outline-open-background);
+  --button-state-foreground: var(--button-outline-foreground);
+  --button-outline-color: var(--button-outline-border);
+}
+.dc-button:where([data-variant="destructive"]) {
+  --button-background: var(--button-danger-subtle-background);
+  --button-foreground: var(--button-danger-subtle-foreground);
+  --button-hover-background: var(--button-danger-subtle-hover-background);
+  --button-pressed-background: var(--button-danger-subtle-pressed-background);
+  --button-open-background: var(--button-danger-subtle-hover-background);
+  --button-state-foreground: var(--button-danger-subtle-state-foreground);
+}
+.dc-button:where([data-variant="destructive-solid"]) {
+  --button-background: var(--button-danger-background);
+  --button-foreground: var(--button-danger-foreground);
+  --button-hover-background: var(--button-danger-hover-background);
+  --button-pressed-background: var(--button-danger-pressed-background);
+  --button-open-background: var(--button-danger-hover-background);
+  --button-state-foreground: var(--button-danger-foreground);
+}
+.dc-button:where([data-variant="link"]) {
+  --button-background: transparent;
+  --button-foreground: var(--button-link-foreground);
+  --button-hover-background: transparent;
+  --button-pressed-background: transparent;
+  --button-open-background: transparent;
+  --button-state-foreground: var(--button-link-hover-foreground);
+}
+@layer components {
+  .dc-button {
+    background-color: var(--button-background);
+    color: var(--button-foreground);
+    box-shadow: inset 0 0 0 1px var(--button-outline-color, transparent);
+  }
+  .dc-button:where(:hover, [data-popup-open], [data-state="open"], [data-selected="true"], [aria-pressed="true"]) {
+    background-color: var(--button-open-background);
+    color: var(--button-state-foreground);
+  }
+  .dc-button:where(:hover):not(:where([data-popup-open], [data-state="open"], [data-selected="true"], [aria-pressed="true"])) {
+    background-color: var(--button-hover-background);
+  }
+  .dc-button:where(:active) {
+    background-color: var(--button-pressed-background);
+    color: var(--button-state-foreground);
+  }
+  .dc-button:where(:focus-visible) {
+    outline: 2px solid var(--button-focus-ring);
+    outline-offset: 2px;
+  }
+  .dc-button:where([data-variant="link"]):where(:hover, :active) { text-decoration: underline; text-underline-offset: 4px; }
+  .dc-button:where(:disabled, [data-disabled], [aria-disabled="true"]) {
+    background-color: var(--button-disabled-background);
+    color: var(--button-disabled-foreground);
+    opacity: 1;
+  }
+  .dc-button:where([data-variant="ghost"], [data-variant="outline"], [data-variant="link"]):where(:disabled, [data-disabled], [aria-disabled="true"]) {
+    background-color: transparent;
+  }
+}
+
+
+.dc-button:where([data-variant="outline"]):where(:disabled, [data-disabled], [aria-disabled="true"]) { --button-outline-color: var(--button-disabled-border); }

@@ -6,9 +6,13 @@
  * 测量、首次定位、尺寸同步与键盘导航仍由组件和既有 Hook 管理。
  */
 @import "./layers.css";
+@import "./components.css";
 
 @layer components {
   .pill-switcher {
+    --pill-hover: var(--selection-hover-background);
+    --pill-selected: var(--selection-background);
+    --pill-active: var(--selection-pressed-background);
     background-color: var(--surface-subtle);
     color: var(--muted-foreground);
   }

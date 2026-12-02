@@ -1,0 +1,25 @@
+/** status rendering consumes SDK-owned component roles; no palette values or layout ownership. */
+.dc-alert[data-tone="neutral"] { --alert-background: var(--alert-neutral-background); --alert-foreground: var(--alert-neutral-foreground); --alert-border: var(--alert-neutral-border); --alert-icon: var(--alert-neutral-icon); }
+.dc-alert[data-tone="brand"] { --alert-background: var(--alert-brand-background); --alert-foreground: var(--alert-brand-foreground); --alert-border: var(--alert-brand-border); --alert-icon: var(--alert-brand-icon); }
+.dc-alert[data-tone="info"] { --alert-background: var(--alert-info-background); --alert-foreground: var(--alert-info-foreground); --alert-border: var(--alert-info-border); --alert-icon: var(--alert-info-icon); }
+.dc-alert[data-tone="success"] { --alert-background: var(--alert-success-background); --alert-foreground: var(--alert-success-foreground); --alert-border: var(--alert-success-border); --alert-icon: var(--alert-success-icon); }
+.dc-alert[data-tone="warning"] { --alert-background: var(--alert-warning-background); --alert-foreground: var(--alert-warning-foreground); --alert-border: var(--alert-warning-border); --alert-icon: var(--alert-warning-icon); }
+.dc-alert[data-tone="danger"] { --alert-background: var(--alert-danger-background); --alert-foreground: var(--alert-danger-foreground); --alert-border: var(--alert-danger-border); --alert-icon: var(--alert-danger-icon); }
+
+@layer components {
+  .dc-alert { background-color: var(--alert-background); color: var(--alert-foreground); }
+  .dc-alert > svg { color: var(--alert-icon); }
+  .dc-alert [data-alert-description] { color: inherit; }
+}
+.dc-status-running-marker { background-color: var(--status-running-marker); }
+.dc-status-running-icon { color: var(--status-running-marker); }
+.dc-status-waiting-marker { background-color: var(--status-waiting-marker); }
+.dc-status-waiting-icon { color: var(--status-waiting-marker); }
+.dc-status-completed-marker { background-color: var(--status-completed-marker); }
+.dc-status-completed-icon { color: var(--status-completed-marker); }
+.dc-status-succeeded-marker { background-color: var(--status-succeeded-marker); }
+.dc-status-succeeded-icon { color: var(--status-succeeded-marker); }
+.dc-status-failed-marker { background-color: var(--status-failed-marker); }
+.dc-status-failed-icon { color: var(--status-failed-marker); }
+.dc-status-idle-marker { background-color: var(--status-idle-marker); }
+.dc-status-idle-icon { color: var(--status-idle-marker); }

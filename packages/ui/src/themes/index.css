@@ -1,0 +1,26 @@
+/** Single SDK/Desktop color entry: palettes → theme roles → semantic roles → components. */
+@import "../layers.css";
+@import "./palettes/neutral.css";
+@import "./palettes/brand.css";
+@import "./palettes/blue.css";
+@import "./palettes/green.css";
+@import "./palettes/amber.css";
+@import "./palettes/red.css";
+@import "./palettes/foundations.css";
+@import "./definitions/neutral.css";
+@import "./definitions/zinc.css";
+@import "./definitions/slate.css";
+@import "./definitions/stone.css";
+@import "./definitions/blue.css";
+@import "./definitions/downcity.css";
+@import "./definitions/graph.css";
+@import "./definitions/mono.css";
+@import "./definitions/desktop-roles.css";
+@import "./semantic.css";
+@import "./components/tag.css";
+@import "./components/count.css";
+@import "./components/chip.css";
+@import "./components/status.css";
+@import "./components/button.css";
+@import "./components/selection.css";
+@import "./components/feedback.css";

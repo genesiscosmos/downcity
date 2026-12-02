@@ -1,0 +1,42 @@
+/**
+ * Complete common Button color contract. Themes own all semantic choices; SDK rendering
+ * and Desktop adapters consume the same rest, hover, pressed, open, focus and disabled roles.
+ */
+:where(:root), [data-theme] {
+  --button-primary-background: var(--tone-neutral-action);
+  --button-primary-hover-background: var(--tone-neutral-action-hover);
+  --button-primary-pressed-background: var(--tone-neutral-action-pressed);
+  --button-primary-foreground: var(--tone-neutral-action-foreground);
+  --button-default-background: var(--tone-neutral-fill);
+  --button-default-hover-background: var(--tone-neutral-fill-strong);
+  --button-default-pressed-background: var(--tone-neutral-fill-pressed);
+  --button-default-open-background: var(--tone-neutral-fill-strong);
+  --button-default-foreground: var(--tone-neutral-text-strong);
+  --button-ghost-foreground: var(--tone-neutral-text);
+  --button-ghost-state-foreground: var(--tone-neutral-text-strong);
+  --button-ghost-hover-background: var(--tone-neutral-fill-subtle);
+  --button-ghost-pressed-background: var(--tone-neutral-fill-strong);
+  --button-ghost-open-background: var(--tone-neutral-fill);
+  --button-outline-border: var(--tone-neutral-border-strong);
+  --button-outline-foreground: var(--tone-neutral-text-strong);
+  --button-outline-hover-background: var(--tone-neutral-fill-subtle);
+  --button-outline-pressed-background: var(--tone-neutral-fill-strong);
+  --button-outline-open-background: var(--tone-neutral-fill);
+  --button-brand-background: var(--tone-brand-solid);
+  --button-brand-foreground: var(--tone-brand-solid-foreground);
+  --button-danger-background: var(--tone-danger-solid);
+  --button-danger-hover-background: var(--tone-danger-solid-hover);
+  --button-danger-pressed-background: var(--tone-danger-text);
+  --button-danger-foreground: var(--tone-danger-solid-foreground);
+  --button-danger-subtle-background: var(--tone-danger-fill-subtle);
+  --button-danger-subtle-hover-background: var(--tone-danger-fill);
+  --button-danger-subtle-pressed-background: var(--tone-danger-fill-strong);
+  --button-danger-subtle-foreground: var(--tone-danger-text);
+  --button-danger-subtle-state-foreground: var(--tone-danger-text-strong);
+  --button-link-foreground: var(--tone-brand-text);
+  --button-link-hover-foreground: var(--tone-brand-text-strong);
+  --button-focus-ring: var(--tone-neutral-solid);
+  --button-disabled-background: var(--tone-neutral-fill-subtle);
+  --button-disabled-foreground: var(--tone-neutral-solid);
+  --button-disabled-border: var(--tone-neutral-border);
+}

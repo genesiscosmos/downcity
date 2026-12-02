@@ -1,0 +1,30 @@
+/** brand explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-brand-1: #fdfcfb;
+  --palette-brand-2: #faf5f3;
+  --palette-brand-3: #f3e8e3;
+  --palette-brand-4: #ebdad2;
+  --palette-brand-5: #e2cbbf;
+  --palette-brand-6: #d7b9aa;
+  --palette-brand-7: #c8a18f;
+  --palette-brand-8: #b3836d;
+  --palette-brand-9: #966253;
+  --palette-brand-10: #855345;
+  --palette-brand-11: #7d4e3d;
+  --palette-brand-12: #3c2922;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-brand-1: #191411;
+  --palette-brand-2: #231b17;
+  --palette-brand-3: #30231d;
+  --palette-brand-4: #3f2d25;
+  --palette-brand-5: #4d372d;
+  --palette-brand-6: #604538;
+  --palette-brand-7: #795746;
+  --palette-brand-8: #9b715b;
+  --palette-brand-9: #c6957b;
+  --palette-brand-10: #d6a68b;
+  --palette-brand-11: #e0b399;
+  --palette-brand-12: #f4dfcf;
+}

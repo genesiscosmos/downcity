@@ -184,15 +184,17 @@ export type {
   DowncityWorkboardHoverTagSetter,
 } from "./types/workboard-game-ui";
 
-export { Button, buttonVariants } from "./components/button";
+export { Button, button_variants } from "./components/button";
 export { ButtonGroup } from "./components/button-group";
 export { ThemeContainer } from "./components/theme-container";
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./components/alert-dialog";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/avatar";
-export { Badge, badgeVariants } from "./components/badge";
+export { Badge, badge_variants } from "./components/badge";
 export type { BadgeProps } from "./types/badge";
+export { CountBadge } from "./components/count-badge";
+export type { CountBadgeProps } from "./types/count-badge";
 export {
   Card,
   CardAction,

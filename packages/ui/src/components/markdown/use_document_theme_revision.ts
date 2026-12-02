@@ -8,7 +8,7 @@
 
 import { useEffect, useState, type RefObject } from "react";
 
-const observed_attributes = ["class", "data-theme", "data-ui-theme", "data-ui-mode", "style", "data-color-scheme"];
+const observed_attributes = ["class", "data-theme", "data-mode", "style", "data-color-scheme"];
 
 /** 订阅真实宿主及祖先主题；未提供宿主时只观察文档根。 */
 export function use_document_theme_revision(host_ref?: RefObject<HTMLElement | null>): number {

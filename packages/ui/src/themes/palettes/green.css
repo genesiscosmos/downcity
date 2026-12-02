@@ -1,0 +1,30 @@
+/** green explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-green-1: #fbfefc;
+  --palette-green-2: #f2faf5;
+  --palette-green-3: #e4f2e9;
+  --palette-green-4: #d2eadb;
+  --palette-green-5: #bedfcb;
+  --palette-green-6: #a6d1b7;
+  --palette-green-7: #87be9d;
+  --palette-green-8: #5eaa7d;
+  --palette-green-9: #287b51;
+  --palette-green-10: #206b45;
+  --palette-green-11: #27633f;
+  --palette-green-12: #193d2b;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-green-1: #111a15;
+  --palette-green-2: #17251c;
+  --palette-green-3: #1d3225;
+  --palette-green-4: #254330;
+  --palette-green-5: #2d533c;
+  --palette-green-6: #38664a;
+  --palette-green-7: #477d5c;
+  --palette-green-8: #5f9673;
+  --palette-green-9: #82bd99;
+  --palette-green-10: #96cca9;
+  --palette-green-11: #afdcbc;
+  --palette-green-12: #def3e3;
+}

@@ -171,7 +171,7 @@
   align-items: center;
   padding: 0.06rem 0.28rem;
   border-radius: 999px;
-  background: var(--surface-emphasis);
+  background: var(--count-background);
   font-size: var(--text-3xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -179,7 +179,7 @@
 
 /* 分组计数：中性色，跟在分组摘要后面。 */
 .activity-tool-count {
-  color: var(--muted-foreground);
+  color: var(--count-foreground);
 }
 
 /* 改动行数紧跟文件路径，间距沿用活动行的 gap；配色与文件差异视图共用。 */

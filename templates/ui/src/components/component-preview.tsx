@@ -424,7 +424,9 @@ function render_component_example(
             <Button variant="primary"><PlusIcon />Create</Button>
             <Button variant="default"><SearchIcon />Inspect</Button>
             <Button variant="outline">Outline</Button>
-            <Button variant="secondary">Secondary</Button>
+            <Button variant="destructive">Remove</Button>
+            <Button variant="destructive-solid">Delete permanently</Button>
+            <Button variant="link">Details</Button>
             <Button variant="ghost" aria-label="Continue"><ArrowRightIcon /></Button>
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" aria-label="Theme actions" />}>
@@ -450,7 +452,7 @@ function render_component_example(
               <Button variant="outline">Next</Button>
             </ButtonGroup>
             <ButtonGroup>
-              <Button variant="secondary"><SearchIcon />Inspect</Button>
+              <Button variant="default"><SearchIcon />Inspect</Button>
               <Button variant="primary">Create<ArrowRightIcon /></Button>
             </ButtonGroup>
           </div>
@@ -461,9 +463,9 @@ function render_component_example(
         <PreviewCanvas compact>
           <div className="flex flex-wrap justify-center gap-3">
             <Badge>active</Badge>
-            <Badge variant="secondary">queued</Badge>
-            <Badge variant="outline">draft</Badge>
-            <Badge variant="destructive">issue</Badge>
+            <Badge tone="neutral">queued</Badge>
+            <Badge emphasis="outline">draft</Badge>
+            <Badge tone="danger">issue</Badge>
           </div>
         </PreviewCanvas>
       );
@@ -671,7 +673,7 @@ function render_component_example(
     case "toaster":
       return (
         <PreviewCanvas compact>
-          <Card className="mx-auto max-w-md"><CardHeader><CardTitle>Application feedback</CardTitle><CardDescription>The Toaster is mounted once at the showcase root and inherits the shared theme tokens.</CardDescription></CardHeader><CardContent><Badge variant="outline">Mounted globally</Badge></CardContent></Card>
+          <Card className="mx-auto max-w-md"><CardHeader><CardTitle>Application feedback</CardTitle><CardDescription>The Toaster is mounted once at the showcase root and inherits the shared theme tokens.</CardDescription></CardHeader><CardContent><Badge emphasis="outline">Mounted globally</Badge></CardContent></Card>
         </PreviewCanvas>
       );
     case "menu":

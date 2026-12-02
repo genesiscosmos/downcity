@@ -1,0 +1,142 @@
+/** Full semantic color vocabulary; every theme root rebinds locally to its own palette. */
+/* Solid actions use a narrow continuous range, separate from readable text emphasis. */
+:where(:root), [data-theme] {
+  --tone-neutral-action: var(--palette-foundation-333333);
+  --tone-neutral-action-hover: var(--palette-foundation-262626);
+  --tone-neutral-action-pressed: var(--palette-foundation-111111);
+  --tone-neutral-action-foreground: var(--palette-foreground-light);
+}
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --tone-neutral-action: var(--palette-foundation-d4d4d4);
+  --tone-neutral-action-hover: var(--palette-foundation-e0e0e0);
+  --tone-neutral-action-pressed: var(--palette-foundation-ededed);
+  --tone-neutral-action-foreground: var(--palette-foreground-dark);
+}
+:where(:root), [data-theme] {
+  --tone-neutral-background: var(--palette-neutral-2);
+  --tone-neutral-fill-subtle: var(--palette-neutral-3);
+  --tone-neutral-fill: var(--palette-neutral-4);
+  --tone-neutral-fill-strong: var(--palette-neutral-5);
+  --tone-neutral-fill-pressed: var(--palette-neutral-6);
+  --tone-neutral-border: var(--palette-neutral-7);
+  --tone-neutral-border-strong: var(--palette-neutral-8);
+  --tone-neutral-solid: var(--palette-neutral-9);
+  --tone-neutral-solid-hover: var(--palette-neutral-10);
+  --tone-neutral-text: var(--palette-neutral-11);
+  --tone-neutral-text-strong: var(--palette-neutral-12);
+  --tone-neutral-icon: var(--palette-neutral-11);
+  --tone-brand-background: var(--palette-brand-2);
+  --tone-brand-fill-subtle: var(--palette-brand-3);
+  --tone-brand-fill: var(--palette-brand-4);
+  --tone-brand-fill-strong: var(--palette-brand-5);
+  --tone-brand-fill-pressed: var(--palette-brand-6);
+  --tone-brand-border: var(--palette-brand-7);
+  --tone-brand-border-strong: var(--palette-brand-8);
+  --tone-brand-solid: var(--palette-brand-9);
+  --tone-brand-solid-hover: var(--palette-brand-10);
+  --tone-brand-text: var(--palette-brand-11);
+  --tone-brand-text-strong: var(--palette-brand-12);
+  --tone-brand-icon: var(--palette-brand-11);
+  --tone-info-background: var(--palette-blue-2);
+  --tone-info-fill-subtle: var(--palette-blue-3);
+  --tone-info-fill: var(--palette-blue-4);
+  --tone-info-fill-strong: var(--palette-blue-5);
+  --tone-info-fill-pressed: var(--palette-blue-6);
+  --tone-info-border: var(--palette-blue-7);
+  --tone-info-border-strong: var(--palette-blue-8);
+  --tone-info-solid: var(--palette-blue-9);
+  --tone-info-solid-hover: var(--palette-blue-10);
+  --tone-info-text: var(--palette-blue-11);
+  --tone-info-text-strong: var(--palette-blue-12);
+  --tone-info-icon: var(--palette-blue-11);
+  --tone-success-background: var(--palette-green-2);
+  --tone-success-fill-subtle: var(--palette-green-3);
+  --tone-success-fill: var(--palette-green-4);
+  --tone-success-fill-strong: var(--palette-green-5);
+  --tone-success-fill-pressed: var(--palette-green-6);
+  --tone-success-border: var(--palette-green-7);
+  --tone-success-border-strong: var(--palette-green-8);
+  --tone-success-solid: var(--palette-green-9);
+  --tone-success-solid-hover: var(--palette-green-10);
+  --tone-success-text: var(--palette-green-11);
+  --tone-success-text-strong: var(--palette-green-12);
+  --tone-success-icon: var(--palette-green-11);
+  --tone-warning-background: var(--palette-amber-2);
+  --tone-warning-fill-subtle: var(--palette-amber-3);
+  --tone-warning-fill: var(--palette-amber-4);
+  --tone-warning-fill-strong: var(--palette-amber-5);
+  --tone-warning-fill-pressed: var(--palette-amber-6);
+  --tone-warning-border: var(--palette-amber-7);
+  --tone-warning-border-strong: var(--palette-amber-8);
+  --tone-warning-solid: var(--palette-amber-9);
+  --tone-warning-solid-hover: var(--palette-amber-10);
+  --tone-warning-text: var(--palette-amber-11);
+  --tone-warning-text-strong: var(--palette-amber-12);
+  --tone-warning-icon: var(--palette-amber-11);
+  --tone-danger-background: var(--palette-red-2);
+  --tone-danger-fill-subtle: var(--palette-red-3);
+  --tone-danger-fill: var(--palette-red-4);
+  --tone-danger-fill-strong: var(--palette-red-5);
+  --tone-danger-fill-pressed: var(--palette-red-6);
+  --tone-danger-border: var(--palette-red-7);
+  --tone-danger-border-strong: var(--palette-red-8);
+  --tone-danger-solid: var(--palette-red-9);
+  --tone-danger-solid-hover: var(--palette-red-10);
+  --tone-danger-text: var(--palette-red-11);
+  --tone-danger-text-strong: var(--palette-red-12);
+  --tone-danger-icon: var(--palette-red-11);
+  --tone-neutral-solid-foreground: var(--palette-foreground-light);
+  --tone-brand-solid-foreground: var(--palette-foreground-light);
+  --tone-info-solid-foreground: var(--palette-foreground-light);
+  --tone-success-solid-foreground: var(--palette-foreground-light);
+  --tone-warning-solid-foreground: var(--palette-foreground-light);
+  --tone-danger-solid-foreground: var(--palette-foreground-light);
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --tone-neutral-solid-foreground: var(--palette-foreground-dark);
+  --tone-brand-solid-foreground: var(--palette-foreground-dark);
+  --tone-info-solid-foreground: var(--palette-foreground-dark);
+  --tone-success-solid-foreground: var(--palette-foreground-dark);
+  --tone-warning-solid-foreground: var(--palette-foreground-dark);
+  --tone-danger-solid-foreground: var(--palette-foreground-dark);
+}
+
+/* Graph keeps subdued colored fills, while Mono restricts ordinary brand emphasis to neutral. */
+[data-theme="graph"] {
+  --tone-brand-fill-subtle: var(--palette-brand-2);
+  --tone-brand-fill: var(--palette-brand-3);
+  --tone-brand-fill-strong: var(--palette-brand-4);
+  --tone-brand-fill-pressed: var(--palette-brand-5);
+  --tone-info-fill-subtle: var(--palette-blue-2);
+  --tone-info-fill: var(--palette-blue-3);
+  --tone-info-fill-strong: var(--palette-blue-4);
+  --tone-info-fill-pressed: var(--palette-blue-5);
+  --tone-success-fill-subtle: var(--palette-green-2);
+  --tone-success-fill: var(--palette-green-3);
+  --tone-success-fill-strong: var(--palette-green-4);
+  --tone-success-fill-pressed: var(--palette-green-5);
+  --tone-warning-fill-subtle: var(--palette-amber-2);
+  --tone-warning-fill: var(--palette-amber-3);
+  --tone-warning-fill-strong: var(--palette-amber-4);
+  --tone-warning-fill-pressed: var(--palette-amber-5);
+  --tone-danger-fill-subtle: var(--palette-red-2);
+  --tone-danger-fill: var(--palette-red-3);
+  --tone-danger-fill-strong: var(--palette-red-4);
+  --tone-danger-fill-pressed: var(--palette-red-5);
+}
+[data-theme="mono"] {
+  --tone-brand-background: var(--tone-neutral-background);
+  --tone-brand-fill-subtle: var(--tone-neutral-fill-subtle);
+  --tone-brand-fill: var(--tone-neutral-fill);
+  --tone-brand-fill-strong: var(--tone-neutral-fill-strong);
+  --tone-brand-fill-pressed: var(--tone-neutral-fill-pressed);
+  --tone-brand-border: var(--tone-neutral-border);
+  --tone-brand-border-strong: var(--tone-neutral-border-strong);
+  --tone-brand-solid: var(--tone-neutral-solid);
+  --tone-brand-solid-hover: var(--tone-neutral-solid-hover);
+  --tone-brand-text: var(--tone-neutral-text);
+  --tone-brand-text-strong: var(--tone-neutral-text-strong);
+  --tone-brand-icon: var(--tone-neutral-icon);
+  --tone-brand-solid-foreground: var(--tone-neutral-solid-foreground);
+}

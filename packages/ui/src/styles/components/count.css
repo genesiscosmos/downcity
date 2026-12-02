@@ -1,0 +1,5 @@
+/** count rendering consumes SDK-owned component roles; no palette values or layout ownership. */
+@layer components {
+  .dc-count { background-color: var(--count-background); color: var(--count-foreground); }
+  .dc-count:where([data-unread="true"]) { background-color: var(--count-unread-background); color: var(--count-unread-foreground); }
+}

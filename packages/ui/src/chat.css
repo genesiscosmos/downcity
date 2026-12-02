@@ -1,5 +1,6 @@
 /** SDK 富文本输入表面、代码块与引用节点；所有宿主加载同一份规则。 */
 @import "./layers.css";
+@import "./components.css";
 
 @layer components {
   .chat-composer { background: var(--composer-background); color: var(--composer-foreground); }

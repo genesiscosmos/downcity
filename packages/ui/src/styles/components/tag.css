@@ -1,0 +1,193 @@
+/** tag rendering consumes SDK-owned component roles; no palette values or layout ownership. */
+.dc-tag:where([data-tone="neutral"]) {
+  --tag-background: var(--tag-neutral-background);
+  --tag-foreground: var(--tag-neutral-foreground);
+  --tag-border: var(--tag-neutral-border);
+  --tag-hover-background: var(--tag-neutral-hover-background);
+  --tag-hover-foreground: var(--tag-neutral-hover-foreground);
+  --tag-pressed-background: var(--tag-neutral-pressed-background);
+  --tag-pressed-foreground: var(--tag-neutral-pressed-foreground);
+}
+.dc-tag:where([data-tone="neutral"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-neutral-subtle-background);
+  --tag-foreground: var(--tag-neutral-subtle-foreground);
+}
+.dc-tag:where([data-tone="neutral"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-neutral-strong-background);
+  --tag-foreground: var(--tag-neutral-strong-foreground);
+}
+.dc-tag:where([data-tone="neutral"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-neutral-solid-background);
+  --tag-foreground: var(--tag-neutral-solid-foreground);
+  --tag-hover-background: var(--tag-neutral-solid-hover-background);
+  --tag-hover-foreground: var(--tag-neutral-solid-foreground);
+  --tag-pressed-background: var(--tag-neutral-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-neutral-solid-foreground);
+}
+.dc-tag:where([data-tone="neutral"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-neutral-outline-background);
+  --tag-foreground: var(--tag-neutral-outline-foreground);
+  --tag-border: var(--tag-neutral-outline-border);
+}
+
+.dc-tag:where([data-tone="brand"]) {
+  --tag-background: var(--tag-brand-background);
+  --tag-foreground: var(--tag-brand-foreground);
+  --tag-border: var(--tag-brand-border);
+  --tag-hover-background: var(--tag-brand-hover-background);
+  --tag-hover-foreground: var(--tag-brand-hover-foreground);
+  --tag-pressed-background: var(--tag-brand-pressed-background);
+  --tag-pressed-foreground: var(--tag-brand-pressed-foreground);
+}
+.dc-tag:where([data-tone="brand"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-brand-subtle-background);
+  --tag-foreground: var(--tag-brand-subtle-foreground);
+}
+.dc-tag:where([data-tone="brand"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-brand-strong-background);
+  --tag-foreground: var(--tag-brand-strong-foreground);
+}
+.dc-tag:where([data-tone="brand"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-brand-solid-background);
+  --tag-foreground: var(--tag-brand-solid-foreground);
+  --tag-hover-background: var(--tag-brand-solid-hover-background);
+  --tag-hover-foreground: var(--tag-brand-solid-foreground);
+  --tag-pressed-background: var(--tag-brand-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-brand-solid-foreground);
+}
+.dc-tag:where([data-tone="brand"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-brand-outline-background);
+  --tag-foreground: var(--tag-brand-outline-foreground);
+  --tag-border: var(--tag-brand-outline-border);
+}
+
+.dc-tag:where([data-tone="info"]) {
+  --tag-background: var(--tag-info-background);
+  --tag-foreground: var(--tag-info-foreground);
+  --tag-border: var(--tag-info-border);
+  --tag-hover-background: var(--tag-info-hover-background);
+  --tag-hover-foreground: var(--tag-info-hover-foreground);
+  --tag-pressed-background: var(--tag-info-pressed-background);
+  --tag-pressed-foreground: var(--tag-info-pressed-foreground);
+}
+.dc-tag:where([data-tone="info"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-info-subtle-background);
+  --tag-foreground: var(--tag-info-subtle-foreground);
+}
+.dc-tag:where([data-tone="info"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-info-strong-background);
+  --tag-foreground: var(--tag-info-strong-foreground);
+}
+.dc-tag:where([data-tone="info"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-info-solid-background);
+  --tag-foreground: var(--tag-info-solid-foreground);
+  --tag-hover-background: var(--tag-info-solid-hover-background);
+  --tag-hover-foreground: var(--tag-info-solid-foreground);
+  --tag-pressed-background: var(--tag-info-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-info-solid-foreground);
+}
+.dc-tag:where([data-tone="info"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-info-outline-background);
+  --tag-foreground: var(--tag-info-outline-foreground);
+  --tag-border: var(--tag-info-outline-border);
+}
+
+.dc-tag:where([data-tone="success"]) {
+  --tag-background: var(--tag-success-background);
+  --tag-foreground: var(--tag-success-foreground);
+  --tag-border: var(--tag-success-border);
+  --tag-hover-background: var(--tag-success-hover-background);
+  --tag-hover-foreground: var(--tag-success-hover-foreground);
+  --tag-pressed-background: var(--tag-success-pressed-background);
+  --tag-pressed-foreground: var(--tag-success-pressed-foreground);
+}
+.dc-tag:where([data-tone="success"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-success-subtle-background);
+  --tag-foreground: var(--tag-success-subtle-foreground);
+}
+.dc-tag:where([data-tone="success"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-success-strong-background);
+  --tag-foreground: var(--tag-success-strong-foreground);
+}
+.dc-tag:where([data-tone="success"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-success-solid-background);
+  --tag-foreground: var(--tag-success-solid-foreground);
+  --tag-hover-background: var(--tag-success-solid-hover-background);
+  --tag-hover-foreground: var(--tag-success-solid-foreground);
+  --tag-pressed-background: var(--tag-success-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-success-solid-foreground);
+}
+.dc-tag:where([data-tone="success"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-success-outline-background);
+  --tag-foreground: var(--tag-success-outline-foreground);
+  --tag-border: var(--tag-success-outline-border);
+}
+
+.dc-tag:where([data-tone="warning"]) {
+  --tag-background: var(--tag-warning-background);
+  --tag-foreground: var(--tag-warning-foreground);
+  --tag-border: var(--tag-warning-border);
+  --tag-hover-background: var(--tag-warning-hover-background);
+  --tag-hover-foreground: var(--tag-warning-hover-foreground);
+  --tag-pressed-background: var(--tag-warning-pressed-background);
+  --tag-pressed-foreground: var(--tag-warning-pressed-foreground);
+}
+.dc-tag:where([data-tone="warning"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-warning-subtle-background);
+  --tag-foreground: var(--tag-warning-subtle-foreground);
+}
+.dc-tag:where([data-tone="warning"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-warning-strong-background);
+  --tag-foreground: var(--tag-warning-strong-foreground);
+}
+.dc-tag:where([data-tone="warning"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-warning-solid-background);
+  --tag-foreground: var(--tag-warning-solid-foreground);
+  --tag-hover-background: var(--tag-warning-solid-hover-background);
+  --tag-hover-foreground: var(--tag-warning-solid-foreground);
+  --tag-pressed-background: var(--tag-warning-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-warning-solid-foreground);
+}
+.dc-tag:where([data-tone="warning"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-warning-outline-background);
+  --tag-foreground: var(--tag-warning-outline-foreground);
+  --tag-border: var(--tag-warning-outline-border);
+}
+
+.dc-tag:where([data-tone="danger"]) {
+  --tag-background: var(--tag-danger-background);
+  --tag-foreground: var(--tag-danger-foreground);
+  --tag-border: var(--tag-danger-border);
+  --tag-hover-background: var(--tag-danger-hover-background);
+  --tag-hover-foreground: var(--tag-danger-hover-foreground);
+  --tag-pressed-background: var(--tag-danger-pressed-background);
+  --tag-pressed-foreground: var(--tag-danger-pressed-foreground);
+}
+.dc-tag:where([data-tone="danger"][data-emphasis="subtle"]) {
+  --tag-background: var(--tag-danger-subtle-background);
+  --tag-foreground: var(--tag-danger-subtle-foreground);
+}
+.dc-tag:where([data-tone="danger"][data-emphasis="strong"]) {
+  --tag-background: var(--tag-danger-strong-background);
+  --tag-foreground: var(--tag-danger-strong-foreground);
+}
+.dc-tag:where([data-tone="danger"][data-emphasis="solid"]) {
+  --tag-background: var(--tag-danger-solid-background);
+  --tag-foreground: var(--tag-danger-solid-foreground);
+  --tag-hover-background: var(--tag-danger-solid-hover-background);
+  --tag-hover-foreground: var(--tag-danger-solid-foreground);
+  --tag-pressed-background: var(--tag-danger-solid-hover-background);
+  --tag-pressed-foreground: var(--tag-danger-solid-foreground);
+}
+.dc-tag:where([data-tone="danger"][data-emphasis="outline"]) {
+  --tag-background: var(--tag-danger-outline-background);
+  --tag-foreground: var(--tag-danger-outline-foreground);
+  --tag-border: var(--tag-danger-outline-border);
+}
+
+@layer components {
+  .dc-tag { background-color: var(--tag-background); color: var(--tag-foreground); }
+  .dc-tag:where([data-emphasis="outline"]) { box-shadow: inset 0 0 0 1px var(--tag-border); }
+  .dc-tag:where(a, button, [role="button"]):hover { background-color: var(--tag-hover-background); color: var(--tag-hover-foreground); }
+  .dc-tag:where(a, button, [role="button"]):active { background-color: var(--tag-pressed-background); color: var(--tag-pressed-foreground); }
+}

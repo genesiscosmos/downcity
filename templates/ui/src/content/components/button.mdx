@@ -24,10 +24,14 @@ export function Example() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `variant` | `primary \| default \| outline \| secondary \| ghost \| destructive \| link` | `default` |
+| `variant` | `primary \| default \| outline \| ghost \| destructive \| destructive-solid \| link` | `default` |
 | `size` | `default \| xs \| sm \| lg \| icon-*` | `default` |
 | `render` | `ReactElement` | — |
 
 异步状态通过 `Spinner`、`disabled` 与 Button 组合。
 
-`default` 使用与 `secondary` 一致的半透明控件表面，`ghost` 用于轻量文本操作，`primary` 用于每个区域的主要动作。所有 variant 都消费 `ThemeContainer` 提供的主题 token，组件调用不需要传入主题 class。仅传入一个 SVG 图标时，Button 会自动采用图标按钮尺寸。
+`default` 是普通填充操作，`ghost` 是透明轻操作，`primary` 用于每个区域的主要动作，`outline` 提供明确控件轮廓，`link` 用于行内文本操作。`destructive` 使用浅底危险样式，`destructive-solid` 用于强调危险的确认操作。Desktop Button adapter 默认使用 `ghost`，显式 variant 的含义与 SDK 一致。`StatusPanelButton` 将自身的 `default` 映射为 SDK `ghost`，`primary` 映射为 SDK `primary`。
+
+所有 variant 都消费 `ThemeContainer` 提供的 `button-*` 主题变量；背景、文字、边框及 hover、pressed、open、disabled 和可见键盘焦点由共享 Button CSS 绘制。组件调用不需要传入主题 class。`@downcity/ui/styles.css` 与 `@downcity/ui/chat.css` 已包含按钮样式；可独立引入 `@downcity/ui/button.css`，或使用包含 `themes.css` 的共享组件绘制入口 `@downcity/ui/components.css`。
+
+仅传入一个 SVG 图标时，Button 会自动采用图标按钮尺寸；显式 `size` 始终优先。

@@ -1,0 +1,30 @@
+/** red explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-red-1: #fffcfc;
+  --palette-red-2: #fdf5f4;
+  --palette-red-3: #fae8e6;
+  --palette-red-4: #f5d8d5;
+  --palette-red-5: #efc5c0;
+  --palette-red-6: #e7aea8;
+  --palette-red-7: #dc938b;
+  --palette-red-8: #ce7069;
+  --palette-red-9: #bd4248;
+  --palette-red-10: #a9353b;
+  --palette-red-11: #9a3438;
+  --palette-red-12: #511e24;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-red-1: #201213;
+  --palette-red-2: #2d1a1c;
+  --palette-red-3: #402326;
+  --palette-red-4: #552d31;
+  --palette-red-5: #69383c;
+  --palette-red-6: #80464b;
+  --palette-red-7: #9c585d;
+  --palette-red-8: #b97277;
+  --palette-red-9: #e0969a;
+  --palette-red-10: #eaa9ad;
+  --palette-red-11: #f0bcc0;
+  --palette-red-12: #ffe0e2;
+}

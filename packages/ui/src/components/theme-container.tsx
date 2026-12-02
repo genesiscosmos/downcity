@@ -38,8 +38,8 @@ function ThemeContainer({
     <theme_context.Provider value={theme_value}>
       <div
         data-slot="theme-container"
-        data-ui-theme={variant}
-        data-ui-mode={mode}
+        data-theme={variant}
+        data-mode={mode}
         className={cn("dc-theme-container", mode === "dark" && "dark", className)}
         {...props}
       >

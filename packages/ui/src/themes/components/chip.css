@@ -1,0 +1,12 @@
+/** Shared chip color contract, rebound on every theme boundary. Geometry remains in existing components. */
+:where(:root), [data-theme] {
+  --chip-background: var(--tone-neutral-fill);
+  --chip-foreground: var(--tone-neutral-text);
+  --chip-border: var(--tone-neutral-border);
+  --chip-hover-background: var(--tone-neutral-fill-strong);
+  --chip-hover-foreground: var(--tone-neutral-text-strong);
+  --chip-selected-background: var(--tone-neutral-fill-strong);
+  --chip-selected-foreground: var(--tone-neutral-text-strong);
+  --chip-remove-foreground: var(--tone-neutral-icon);
+  --chip-remove-hover-background: var(--tone-neutral-fill-pressed);
+}

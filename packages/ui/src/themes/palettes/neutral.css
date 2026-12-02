@@ -1,0 +1,30 @@
+/** neutral explicit twelve-step light/dark palette. Only palette files own color literals. */
+:where(:root), [data-theme] {
+  --palette-neutral-1: #fdfdfd;
+  --palette-neutral-2: #f7f7f7;
+  --palette-neutral-3: #f0f0f0;
+  --palette-neutral-4: #e8e8e8;
+  --palette-neutral-5: #dfdfdf;
+  --palette-neutral-6: #d5d5d5;
+  --palette-neutral-7: #c5c5c5;
+  --palette-neutral-8: #a9a9a9;
+  --palette-neutral-9: #6e6e6e;
+  --palette-neutral-10: #606060;
+  --palette-neutral-11: #555555;
+  --palette-neutral-12: #202020;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-neutral-1: #111111;
+  --palette-neutral-2: #191919;
+  --palette-neutral-3: #242424;
+  --palette-neutral-4: #303030;
+  --palette-neutral-5: #3b3b3b;
+  --palette-neutral-6: #484848;
+  --palette-neutral-7: #595959;
+  --palette-neutral-8: #6b6b6b;
+  --palette-neutral-9: #a3a3a3;
+  --palette-neutral-10: #b8b8b8;
+  --palette-neutral-11: #c8c8c8;
+  --palette-neutral-12: #eeeeee;
+}

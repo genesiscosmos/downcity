@@ -1,9 +1,5 @@
 @import "./layers.css";
-@import "./themes/neutral.css";
-@import "./themes/zinc.css";
-@import "./themes/slate.css";
-@import "./themes/stone.css";
-@import "./themes/blue.css";
+@import "./components.css";
 @import "./chat.css";
 @import "./activity-detail-panel.css";
 @import "./activity.css";

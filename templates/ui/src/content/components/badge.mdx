@@ -12,7 +12,7 @@
 import { Badge } from "@downcity/ui";
 
 export function Example() {
-  return <Badge variant="secondary">Queued</Badge>;
+  return <Badge tone="warning" emphasis="default">Queued</Badge>;
 }
 ```
 
@@ -20,7 +20,8 @@ export function Example() {
 
 | Prop | Type | Default |
 | --- | --- | --- |
-| `variant` | `default \| secondary \| destructive \| outline \| ghost \| link` | `default` |
+| `tone` | `neutral \| brand \| info \| success \| warning \| danger` | `neutral` |
+| `emphasis` | `subtle \| default \| strong \| solid \| outline` | `default` |
 | `render` | `ReactElement` | — |
 
 Badge 适合简短状态，不用于承载主要操作。
