@@ -7,6 +7,14 @@
  */
 
 export { MessengerPower } from "./messenger/MessengerPower.js";
+export type {
+  MessengerTextBlock,
+  MessengerAttachmentBlock,
+  MessengerContentBlock,
+  MessengerOutboundTarget,
+  MessengerSendInput,
+  MessengerReactInput,
+} from "./messenger/types/MessengerContent.js";
 export {
   MessengerAccessService,
   is_messenger_access_channel,

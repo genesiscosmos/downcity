@@ -1,5 +1,7 @@
 /** Memory 完成反馈的持久化协议；接收方与被提炼来源分开，正文只包含有界处理结果。 */
 
+import type { MemoryAgentSnapshot } from "./MemoryAgentLifecycle.js";
+
 /** 由真实调用环境固定的结果接收方。 */
 export interface MemoryResultRecipient {
   /** 拥有原会话的 Agent，不能由模型自由指定。 */
@@ -13,7 +15,7 @@ export interface MemoryResultRecipient {
 }
 
 /** 一个调用方订阅一个 Job，终态投递与记忆提交相互独立。 */
-export interface MemoryResultSubscription {
+export interface MemoryResultSubscription extends MemoryAgentSnapshot {
   /** Job 与接收身份确定性生成的记录标识。 */
   subscription_id: string;
   /** 所订阅的内部处理请求。 */

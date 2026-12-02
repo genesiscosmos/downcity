@@ -404,10 +404,10 @@ export class MessengerStore {
     delivery_id?: string;
     /** 负责发送的 Bot Account。 */
     account_id: string;
-    /** 目标 Conversation。 */
-    conversation_id: string;
+    /** 自动回复的来源 Conversation；主动发送不要求存在输入会话。 */
+    conversation_id?: string;
     /** 平台操作类型。 */
-    operation: "text" | "attachment" | "reaction";
+    operation: MessengerOutboxRecord["operation"];
     /** 平台操作数据。 */
     payload: Record<string, unknown>;
     /** 最早允许发送的时间。 */
@@ -423,7 +423,7 @@ export class MessengerStore {
     `).run(
       delivery_id,
       normalize_required(input.account_id, "account_id"),
-      normalize_required(input.conversation_id, "conversation_id"),
+      normalize_text(input.conversation_id) || null,
       input.operation,
       JSON.stringify(input.payload),
       input.available_at ?? current_time,
@@ -658,7 +658,7 @@ function to_outbox(row: SqlRow): MessengerOutboxRecord {
   return {
     delivery_id: normalize_required(row.delivery_id, "delivery_id"),
     account_id: normalize_required(row.account_id, "account_id"),
-    conversation_id: normalize_required(row.conversation_id, "conversation_id"),
+    ...(normalize_text(row.conversation_id) ? { conversation_id: normalize_text(row.conversation_id) } : {}),
     operation: normalize_required(row.operation, "operation") as MessengerOutboxRecord["operation"],
     payload: parse_object(row.payload_json),
     status: normalize_required(row.status, "status") as MessengerOutboxRecord["status"],

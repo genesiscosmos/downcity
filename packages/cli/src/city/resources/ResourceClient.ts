@@ -2,10 +2,11 @@
  * CLI/TUI 共用资源客户端。先发现并握手当前 City，无宿主时只允许配置与纯历史浏览。
  * 不自动启动宿主、装配 Agent、使用默认端口或按 daemon 启动快照推断 loaded。
  */
+import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
 import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
-import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
-import { read_power_agent_references } from "@downcity/powers";
+import { validate_resource_input, create_agent_lifecycle_owner, create_shell_agent_owner, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
+import { read_power_agent_references, create_builtin_agent_reference_owners, read_power_configuration_agent_ids } from "@downcity/powers";
 import { CliTownHost } from "../runtime/CliTownHost.js";
 import { resolve_cli_agent_model } from "../runtime/AgentAssembly.js";
 
@@ -35,6 +36,7 @@ export class ResourceClient {
 
   /** 执行一个白名单资源用例并附上本次已验证的宿主/观察信息。 */
   async call(method: string, input: Record<string, unknown> = {}) {
+    if (["agent.delete", "agent.deletion.execute"].includes(method) && input.operation_id === undefined) input = { ...input, operation_id: randomUUID() };
     validate_resource_input(method, input);
     const client = await LocalHostClient.connect({ root_path: this.root_path, handshake_timeout_ms: Math.min(this.options.timeout_ms ?? 5000, 5000), abort_signal: this.options.abort_signal });
     if (client) {
@@ -47,6 +49,9 @@ export class ResourceClient {
           const default_timeout_ms = initializes_workspace ? 365_000 : method === "session.send" ? 305_000 : 30_000;
           data = await client.call(method, input, { timeout_ms: this.options.timeout_ms ?? default_timeout_ms, abort_signal: this.options.abort_signal });
         } catch (error) {
+          if (["agent.delete", "agent.deletion.execute"].includes(method) && error instanceof ResourceError && [5, 7, 130].includes(error.exit_code)) {
+            throw new ResourceError(error.code, error.message, error.exit_code, error.retryable, { operation_id: input.operation_id, outcome: "unknown", ...error.details });
+          }
           if (method !== "session.send" || !(error instanceof ResourceError) || ![5, 7, 130].includes(error.exit_code) || typeof input.request_id !== "string") throw error;
           // 不重发 prompt。独立只读连接核对同一 request_id，原客户端取消不能取消核实。
           try {
@@ -65,7 +70,7 @@ export class ResourceClient {
         return { data, meta: { root_path: this.root_path, host: { owner: state.owner, instance_id: state.instance_id }, source: "host", observed_at: new Date().toISOString() } };
       } finally { await client.close(); }
     }
-    const readonly = ["agent.list", "agent.get", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.power.get", "config.env.get"].includes(method);
+    const readonly = ["agent.list", "agent.get", "agent.deletion.inspect", "agent.deletion.result", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.power.get", "config.env.get"].includes(method);
     if (method.startsWith("session.") && !readonly) throw new ResourceError("host_offline", "Start City explicitly with city on or open Desktop before executing this command", 5);
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
     let store: ResourceStore | undefined;
@@ -87,8 +92,16 @@ export class ResourceClient {
       const selection_town = town;
       service = new ResourceService({ root_path: this.root_path, agents: store.agents, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
         resolve_model: selection_town ? (model_id) => resolve_cli_agent_model(model_id, selection_town) : undefined,
+        power_configuration_agent_ids: (power_id, config) => read_power_configuration_agent_ids(this.root_path, power_id, config),
+        agent_deletion_owners: [
+          create_agent_lifecycle_owner(this.root_path, current_store.agents),
+          { id: "registry", inspect: async (agent_id) => current_store.agent_references(agent_id).map(details => ({ owner: "registry", status: "blocked" as const, kind: String(details.kind), details })) },
+          ...create_builtin_agent_reference_owners(this.root_path, readonly),
+          create_shell_agent_owner(this.root_path),
+        ],
         agent_references: async (agent_id) => [...current_store.agent_references(agent_id), ...await read_power_agent_references(this.root_path, agent_id, readonly)],
       });
+      await service.agents.deletion.restore_admission();
       const data = await service.dispatch(method, input);
       return { data, meta: { root_path: this.root_path, host: null, source: "local", observed_at: new Date().toISOString() } };
     } finally {

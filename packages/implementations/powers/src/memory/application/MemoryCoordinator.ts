@@ -1,4 +1,5 @@
 /** Memory 处理编排：持久化请求、受限 Session 计算、幂等提交；模型最终文字不代表记忆已保存。 */
+import { MemoryAgentLifecycle, memory_job_agent_ids } from "../storage/MemoryAgentLifecycle.js";
 import { same_model } from "@downcity/type";
 import { read_power_model_configuration } from "../../shared/PowerModelSelection.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
@@ -16,6 +17,8 @@ import { register_memory_session_profile, MEMORY_SESSION_PROFILE_VERSION } from 
 export interface MemoryCoordinatorOptions {
   /** City 可信生命周期端口。 */
   host: PowerLifecycleContext;
+  /** Memory 自有受理与目录生命期，覆盖模型解析和真实 Job 提交之间的窗口。 */
+  agent_lifecycle?: MemoryAgentLifecycle;
   /** 确定性记忆提交与查询。 */
   provider: MemoryProvider;
   /** 本 Power 的内部处理账本。 */
@@ -34,6 +37,10 @@ export class MemoryCoordinator {
   private chain: Promise<void> = Promise.resolve();
   /** 持久 Job 的待运行集合，值表示是否为低优先级后台工作。 */
   private readonly pending = new Map<string, boolean>();
+  /** guard 期间尚未开始的 Job 保留原队列属性，不改成失败或取消。 */
+  private readonly deferred = new Map<string, boolean>();
+  /** 每个被暂缓请求命中的 Agent，释放后才重新受理。 */
+  private readonly deferred_agents = new Map<string, string>();
   /** 是否已经安排消费者，防止同一实例并行启动多个模型。 */
   private draining = false;
   /** 正在运行的 Job 是否属于显式请求。 */
@@ -66,6 +73,14 @@ export class MemoryCoordinator {
 
   /** 先保存请求再调度；调用方得到的是 accepted，而非 saved。 */
   async submit(input: MemoryJobInput): Promise<MemoryJob> {
+    const selected = { ...input, creation_context: input.creation_context ?? { agent_id: input.access.agent_id }, execution_agent_id: input.execution_agent_id ?? this.options.execution_agent_id ?? input.access.agent_id };
+    return this.options.agent_lifecycle
+      ? await this.options.agent_lifecycle.run(memory_job_agent_ids(selected), input, () => this.submit_admitted(selected), selected)
+      : await this.submit_admitted(selected);
+  }
+
+  /** 受理后允许短写和模型解析自行结算，删除以 busy 返回。 */
+  private async submit_admitted(input: MemoryJobInput): Promise<MemoryJob> {
     if (this.stopped) throw new Error("Memory Coordinator is stopping");
     if (input.kind === "dream" && (input.memory_kind !== "knowledge" || input.scope === "user")) throw new Error("Automatic memory only supports Agent/Workspace knowledge");
     require_memory_transactions(this.options.provider);
@@ -83,6 +98,14 @@ export class MemoryCoordinator {
 
   /** 即使自动开关关闭，也可根据已有提交回执补齐终态；此路径绝不发起新提交。 */
   async reconcile_committed(job: MemoryJob): Promise<MemoryJob> {
+    await this.options.jobs.assert_lifetime(job);
+    return this.options.agent_lifecycle
+      ? await this.options.agent_lifecycle.run(memory_job_agent_ids(job), job, () => this.reconcile_admitted(job), job)
+      : await this.reconcile_admitted(job);
+  }
+
+  /** 对账同样属于状态写入，不能使用已删除 Agent 的旧 Job。 */
+  private async reconcile_admitted(job: MemoryJob): Promise<MemoryJob> {
     if (job.status === "skipped") return job;
     const receipt = await require_memory_transactions(this.options.provider).read_commit_receipt({ access: job.access, scope: job.scope, commit_id: `job:${job.job_id}` });
     if (!receipt && job.status === "succeeded") throw new Error("Memory succeeded Job has no matching commit receipt");
@@ -93,6 +116,14 @@ export class MemoryCoordinator {
 
   /** 人工重试失败请求，保留原身份与证据。 */
   async retry(job: MemoryJob): Promise<MemoryJob> {
+    await this.options.jobs.assert_lifetime(job);
+    return this.options.agent_lifecycle
+      ? await this.options.agent_lifecycle.run(memory_job_agent_ids(job), job, () => this.retry_admitted(job), job)
+      : await this.retry_admitted(job);
+  }
+
+  /** 原身份快照必须仍属于同一 Agent 目录。 */
+  private async retry_admitted(job: MemoryJob): Promise<MemoryJob> {
     if (job.status !== "failed") throw new Error("Only failed Memory Jobs can be retried");
     const committed = await require_memory_transactions(this.options.provider).read_commit_receipt({ access: job.access, scope: job.scope, commit_id: `job:${job.job_id}` });
     const updated = await this.options.jobs.update(job.job_id, {
@@ -110,6 +141,17 @@ export class MemoryCoordinator {
     this.scheduled.add(job_id);
     this.pending.set(job_id, background);
     this.start_queue();
+  }
+
+  /** 删除未获准时恢复暂缓的持久请求；仍被其他 guard 保护的请求继续等待。 */
+  resume_agent_work(): void {
+    for (const [job_id, background] of this.deferred) {
+      const agent_id = this.deferred_agents.get(job_id)!;
+      if (this.scheduled.has(job_id) || this.options.agent_lifecycle?.is_guarded(agent_id)) continue;
+      this.deferred.delete(job_id);
+      this.deferred_agents.delete(job_id);
+      this.schedule(job_id, background);
+    }
   }
 
   /** 合并唤醒，并封闭消费者退出与新请求到达之间的微任务窗口。 */
@@ -132,8 +174,16 @@ export class MemoryCoordinator {
             }
           });
         } catch (error) {
-          this.options.host.logger.warn("Memory Job execution or persistence unavailable", { job_id: next_id, error: String(error) });
-        } finally { this.scheduled.delete(next_id); this.active_explicit = false; }
+          if (error instanceof Error && "code" in error && error.code === "memory_agent_guarded" && "agent_id" in error) {
+            this.deferred.set(next_id, is_background);
+            this.deferred_agents.set(next_id, String(error.agent_id));
+          } else this.options.host.logger.warn("Memory Job execution or persistence unavailable", { job_id: next_id, error: String(error) });
+        } finally {
+          this.scheduled.delete(next_id);
+          this.active_explicit = false;
+          // guard 可能在受理失败的微任务返回前释放，不能丢掉这次恢复唤醒。
+          this.resume_agent_work();
+        }
       }
     }).finally(() => {
       this.draining = false;
@@ -234,7 +284,7 @@ export class MemoryCoordinator {
     const scope = { access: job.access, scope: job.scope };
     const existing = await require_memory_transactions(this.options.provider).read_commit_receipt({ ...scope, commit_id });
     const receipt = existing ?? await require_memory_transactions(this.options.provider).commit({
-      ...scope, commit_id, expected_scope_version: job.scope_version,
+      ...scope, commit_id, expected_scope_version: job.scope_version, creation_context: job.creation_context,
       changes: memory_job_changes(job),
     });
     await this.options.jobs.update(job.job_id, {

@@ -10,6 +10,8 @@
 import { create_deferred, create_active_session_turn_state, create_turn_handle, assert_session_turn_stop, resolve_prompt_request_identity } from "./SessionTurnHandles.js";
 import { isDeepStrictEqual } from "node:util";
 import { nanoid } from "nanoid";
+import { ModelResponseCommitFailure } from "@/model/ModelResponseCommitFailure.js";
+import { ResultSaveFailure } from "@/model/results/ResultSaveFailure.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { reject_failed_session_turn } from "./SessionTurnFailure.js";
 import { finalize_session_execution } from "./SessionTurnFinalization.js";
@@ -92,6 +94,8 @@ export class SessionLoop {
   private readonly internal_inputs = new Map<string, SessionInternalInput>();
   /** 无权威完成日志的历史 Turn 阻止所有新输入，避免重放未知副作用。 */
   private unknown_turn_id?: string;
+  /** 未确认持久化的只读故障，不能伪装为已保存的 canonical Error。 */
+  private recovery_error?: import("@downcity/type").SessionRuntimeSnapshot["recovery_error"];
   /** 队列消费的同步状态，在发布事件前设置，避免订阅回调重入启动第二个消费器。 */
   private processing = false;
   /** 当前无 Turn 的维护命令仍需受回收保护。 */
@@ -120,13 +124,11 @@ export class SessionLoop {
   /** 尚未完成 canonical 接收的幂等 Prompt，防止进程内并发重复入队。 */
   private readonly pending_power_descriptors = new Map<string, PromptPowerDescriptor[]>();
   private readonly pending_request_handles = new Map<string, Promise<AgentSessionTurnHandle>>();
-
   /** 手动重试与输入接收共用 Session 的步骤检查点。 */
   readonly model_retry: SessionModelRetryControl;
   /** 统一派生快照、事件和外部执行通知。 */
   readonly execution: SessionExecutionState;
   private readonly acquire_execution?: () => () => void;
-
   /** Agent 定义是模型唯一来源；Turn 创建后执行只依赖其上下文。 */
   private readonly agent: SessionLoopOptions["agent"];
 
@@ -149,11 +151,13 @@ export class SessionLoop {
     this.queue = options.queue;
     this.interactions = options.interactions;
     this.model_retry = new SessionModelRetryControl(this.messages,
-      () => this.stopping || this.has_live_execution() || this.has_pending_command(),
+      () => this.unknown_turn_id ? "storage_unavailable" : this.stopping ? "busy"
+        : this.messages.list_pending_interactions().length ? "pending_interaction"
+        : this.has_live_execution() ? "finishing" : this.has_pending_command() ? "busy" : undefined,
       replay => this.enqueue_model_retry(replay), () => this.execution.publish());
     this.execution = new SessionExecutionState({
       read: () => ({ live_execution: this.has_live_execution(), active_turn_id: this.current_turn_id(),
-        model_retry: this.model_retry.current(), reply_message_id: this.active_turn?.turn_context?.output.assistant?.reply_message_id, processing: this.processing,
+        model_retry: this.model_retry.current(), recovery_error: this.recovery_error, reply_message_id: this.active_turn?.turn_context?.output.assistant?.reply_message_id, processing: this.processing,
         interaction: this.messages.list_pending_interactions().length > 0 }),
       publish: snapshot => this.events.publish({ mutation_id: nanoid(), variant: "session", type: "runtime",
         session_id: this.session_id, ...snapshot, created_at: Date.now() }),
@@ -178,14 +182,13 @@ export class SessionLoop {
         is_context_limit: is_provider_context_limit_error,
         advance_context: options.advance_context,
         retry_control: this.model_retry,
+        record_context_usage: usage => this.execution.record_context_usage(usage),
       });
   }
-
   /** 覆盖占用、等待执行和收口阶段，供归档边界同步校验。 */
   has_live_execution(): boolean {
     return this.occupation.occupied_by !== null || this.active_turn !== null || this.pending_prompt_count > 0 || this.maintenance_active;
   }
-
   /** 接收原失败请求的新执行；命令不向 canonical 历史追加输入。 */
   private enqueue_model_retry(replay: import("@/types/session/SessionModelInput.js").SessionModelReplay): Promise<AgentSessionTurnResult> {
     const release = this.occupation.acquire(local_user_prompt_actor, this.session_id);
@@ -210,17 +213,14 @@ export class SessionLoop {
     }));
     return finished.promise;
   }
-
   /** 接收普通输入；缺省身份为本地用户，归一化后用于占用、去重与恢复。 */
   async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
     return await this.receive_prompt(input, false, options);
   }
-
   /** 可信后台输入沿用占用身份，但 canonical 主体始终是 Agent input。 */
   async prompt_input(input: AgentSessionPromptInput): Promise<AgentSessionTurnHandle> {
     return await this.receive_prompt(input, true);
   }
-
   /** 所有接收入口共享取消、Powers 快照及 callback 校验。 */
   private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
     input.abort_signal?.throwIfAborted();
@@ -242,7 +242,6 @@ export class SessionLoop {
     }
     return await this.submit_normalized_prompt(normalized, options);
   }
-
   /** 已确定调用对象的接收流程；所有内部路径共用这一份实现。 */
   private async submit_normalized_prompt(
     input: NormalizedAgentSessionPromptInput,
@@ -299,10 +298,8 @@ export class SessionLoop {
       throw error;
     } finally { if (identity) this.pending_actors.delete(identity.turn_id); }
   }
-
   /** 对外提供只读占用快照，运行态判断以同一事实源为准。 */
   occupied_by(): AgentSessionPromptInput["actor"] | null { return this.occupation.occupied_by; }
-
   /** 恢复本会话的可信占用；导入历史不恢复执行。后台续轮中断明确收口，避免冒险重放副作用。 */
   async initialize_occupation(): Promise<void> {
     this.occupation_initialized ??= (async () => {
@@ -349,7 +346,6 @@ export class SessionLoop {
       throw error;
     }
   }
-
   /** 可信后台接收共用现有 FIFO；跨停止代次的异步检查不得放行。 */
   async accept_background_result(input: SessionBackgroundInput): Promise<SessionBackgroundReceipt> {
     const generation = this.stop_generation;
@@ -359,7 +355,6 @@ export class SessionLoop {
       completions: this.completions, loop: this,
       is_current: () => !this.stopping && generation === this.stop_generation }, input);
   }
-
   /** 可信结果注入指定活动 Turn，并保留原调用 Turn 来源；调用方先验证持久化委派记录。 */
   async accept_delegation_result(turn_id: string, request_id: string, query: AgentSessionPromptInput["query"], execution_id?: string, source_turn_id = turn_id): Promise<boolean> {
     const generation = this.stop_generation;
@@ -375,7 +370,6 @@ export class SessionLoop {
       return true;
     });
   }
-
   /** 已通过占用校验的请求沿用幂等接收和 Session 队列。 */
   private async submit_prompt(input: NormalizedAgentSessionPromptInput, stop_generation: number, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
     if (is_agent_session_prompt_input_empty(input)) {
@@ -530,7 +524,7 @@ export class SessionLoop {
     const turn_changed = () => Object.assign(new Error("Session Turn changed before stop"), { code: "turn_changed" });
     assert_session_turn_stop(observed_turn, observed_id, expected_turn_id, expected_message);
     // 停止请求在首个 await 前封闭接收并撤销原步骤，Retry 清除错误期间也不能抢先复活。
-    this.model_retry.notify_input();
+    this.model_retry.notify_input("stopped");
     this.stopping = true;
     const stop_generation = ++this.stop_generation;
     observed_turn?.turn_context?.lifecycle.abort(new Error(TURN_STOPPED_MESSAGE));
@@ -580,11 +574,12 @@ export class SessionLoop {
     if (this.processing) return;
     this.processing = true;
     this.execution.publish();
-    void this.process_loop().finally(() => {
+    void this.process_loop().finally(async () => {
       this.processing = false;
       if (this.has_pending_command()) {
         this.ensure_processing();
       } else {
+        await this.model_retry.reconcile();
         this.execution.publish();
       }
     });
@@ -780,12 +775,14 @@ export class SessionLoop {
       error = new SessionFailure("flush_inputs", error, failure);
     }
     if (error instanceof SessionFailure) {
+      this.record_storage_failure(active_turn, "finalization");
       this.unknown_turn_id = active_turn.turn_id;
       if (this.active_turn === active_turn) this.active_turn = null;
       await reject_failed_session_turn(active_turn, error, this.logger, this.session_id);
       return;
     }
     if (error instanceof CompletionPersistenceError) {
+      this.record_storage_failure(active_turn, "finalization");
       this.recovered_turn_id = active_turn.turn_id;
       this.recovered_execution_id = active_turn.execution_id;
       if (this.active_turn === active_turn) this.active_turn = null;
@@ -800,12 +797,21 @@ export class SessionLoop {
         ? await complete_session_turn(this.turn_completion_options(), active_turn, prepared.result)
         : await fail_session_turn(this.turn_completion_options(), active_turn, error);
     } catch (failure) {
+      this.record_storage_failure(active_turn, "finalization");
       if (this.active_turn === active_turn) this.active_turn = null;
       await reject_failed_session_turn(active_turn, new SessionFailure("turn_finalize", error, failure), this.logger, this.session_id);
       return;
     }
     if (this.active_turn === active_turn) this.active_turn = null;
     if (!active_turn.settle_after_release) active_turn.deferred_finished.resolve(final_result);
+  }
+
+  /** 保存失败只发布事实并封闭后续执行；第一批不暂存或补写原结果。 */
+  private record_storage_failure(active: ActiveSessionTurnState, operation: NonNullable<import("@downcity/type").SessionRuntimeSnapshot["recovery_error"]>["operation"]): void {
+    this.unknown_turn_id = active.turn_id;
+    this.recovery_error = { turn_id: active.turn_id, message_id: active.turn_context?.output.assistant?.reply_message_id, operation };
+    this.model_retry.notify_input("storage_unavailable");
+    this.execution.publish();
   }
 
   /** 执行一个 Turn 内的模型与 Tool Step Loop。 */
@@ -835,6 +841,9 @@ export class SessionLoop {
       };
     }
 
+    if (result.failure instanceof ModelResponseCommitFailure || result.failure instanceof ResultSaveFailure) {
+      this.record_storage_failure(input.active_turn, result.failure instanceof ModelResponseCommitFailure ? "model_response" : "tool_result");
+    }
     try {
       // 当前 Turn 结束后直接收口；Child 结果会作为新的后台输入在后续 Turn 处理。
       while (result.success && !turn_context.lifecycle.abort_signal.aborted

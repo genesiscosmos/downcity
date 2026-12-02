@@ -4,8 +4,7 @@
  */
 import { omit_oldest_automatic_image } from "@/model/messages/AutomaticImageBudget.js";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
-import { estimate_request_tokens, estimate_message_tokens, estimate_content_tokens } from "./RequestTokenEstimate.js";
-import { estimate_context_tokens } from "@/session/input/composer/ContextTokenBudget.js";
+import { RequestTokenMeasurement, estimate_content_tokens } from "./RequestTokenEstimate.js";
 import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
 
 /** 协议及估算误差的最低预留。 */
@@ -33,13 +32,13 @@ type RequestBudgetItem = {
 
 /** 使用与实际发送完全相同的请求装配结果计算估算值与固定开销。 */
 export function measure_request(input: SessionStepExecutionInput) {
-  const call = build_model_step_call(input.system, input.messages, input.tools);
+  // 重试保留原始 ModelCall；其消息和输出约束比重绑后的派生输入更权威。
+  const call = input.call ?? build_model_step_call(input.system, input.messages, input.tools);
   const window = input.context_window ?? input.model.context_window;
-  const system = call.messages.filter(message => message.role === "system");
-  const serialized_call = JSON.stringify(call);
-  const token_estimate = estimate_request_tokens(call);
+  // 单次同步计量共享消息序列化；跨请求只复用不可变 JSON 字符串的字符统计。
+  const measurement = new RequestTokenMeasurement();
+  const { token_estimate, request_bytes, fixed_tokens } = measurement.measure_call(call);
   const estimated_input_tokens = token_estimate.text_estimated_tokens + token_estimate.image_estimated_tokens;
-  const fixed_tokens = estimate_context_tokens(JSON.stringify({ messages: system, tools: call.tools })) + system.length * 16;
   const output_tokens = call.max_output_tokens!;
   const safety_tokens = Math.max(REQUEST_SAFETY_TOKENS, Math.ceil((window ?? 0) * 0.05));
   const input_budget = window && window > 0 ? window - output_tokens - safety_tokens : null;
@@ -51,7 +50,7 @@ export function measure_request(input: SessionStepExecutionInput) {
     const message_item: RequestBudgetItem = {
       category: `${message.role}_message`, message_index: message_offset + 1, role: message.role,
       part_index: null, tool_name: null, tool_call_id: null,
-      estimated_tokens: has_tool_parts ? 0 : estimate_message_tokens(message),
+      estimated_tokens: has_tool_parts ? 0 : measurement.estimate_message(message),
     };
     if (!has_tool_parts && (!largest_item || message_item.estimated_tokens > largest_item.estimated_tokens)) largest_item = message_item;
     for (const [part_offset, part] of message.content.entries()) {
@@ -69,7 +68,7 @@ export function measure_request(input: SessionStepExecutionInput) {
     }
   }
   return { estimated_input_tokens, fixed_tokens, input_budget, output_tokens, safety_tokens,
-    context_window: window ?? null, request_bytes: Buffer.byteLength(serialized_call), largest_tool_result_bytes,
+    context_window: window ?? null, request_bytes, largest_tool_result_bytes,
     ...token_estimate, largest_item };
 }
 

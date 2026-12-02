@@ -193,6 +193,7 @@ export function register_messenger_account_host_actions(
         (item) => item.account_id === current.account_id,
       );
       if (!account) throw new Error(`Messenger Account not found: ${current.account_id}`);
+      return await resolve_runtime().agent_resources.with_agent(agent_id, async () => {
       const next_session = route_changed
         ? await context.system.create_agent_session({
             agent_id,
@@ -204,6 +205,7 @@ export function register_messenger_account_host_actions(
         agent_id,
         ...(next_session ? { session_id: next_session.session_id } : {}),
       }));
+      });
     },
   });
   context.power.action({
@@ -216,6 +218,7 @@ export function register_messenger_account_host_actions(
         (item) => item.account_id === current.account_id,
       );
       if (!account) throw new Error(`Messenger Account not found: ${current.account_id}`);
+      return await resolve_runtime().agent_resources.with_agent(current.agent_id, async () => {
       const session = await context.system.create_agent_session({
         agent_id: current.agent_id,
         type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
@@ -224,6 +227,7 @@ export function register_messenger_account_host_actions(
         conversation_id,
         session_id: session.session_id,
       }));
+      });
     },
   });
   context.power.action({

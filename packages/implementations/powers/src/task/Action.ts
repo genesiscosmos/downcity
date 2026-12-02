@@ -521,7 +521,7 @@ export async function runTaskDefinition(params: {
             },
           );
         });
-      });
+      }, task);
     });
 
     if (!accepted) {

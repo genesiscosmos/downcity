@@ -54,7 +54,7 @@ const empty_chat_content = create_chat_composer();
 const draft_sync_delay_ms = 300;
 
 /** 普通粘贴超过此字符数时，将完整原文作为文本附件加入草稿。 */
-const pasted_text_attachment_threshold = 1000;
+const pasted_text_attachment_threshold = 10_000;
 
 /** 支持结构化草稿、多媒体节点、Slash 命令和消息引用的输入表面。 */
 const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
@@ -668,7 +668,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     if (editor && editor.isEditable === Boolean(props.read_only)) editor.setEditable(!props.read_only);
   }, [editor, props.read_only]);
 
-  return (<div role={props.edit_mode ? "group" : undefined} aria-label={props.edit_mode?.aria_label} data-composer-mode={props.edit_mode ? "edit" : undefined} className={`desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`}>
+  return (<div role={props.edit_mode ? "group" : undefined} aria-label={props.edit_mode?.aria_label} data-composer-mode={props.edit_mode ? "edit" : undefined} data-surface-context={props.compact ? undefined : "embedded"} className={`desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`}>
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     {attachment_error ? <div className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
@@ -697,6 +697,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           读快照会让按钮晚一拍才出现。
         */}
         {input_empty && props.expand_visibility !== "always" ? null : props.expand}
+        {!props.compact || props.task_inline ? props.submit_toolbar : null}
         {can_stop && !show_stop ? stop_button : null}
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>

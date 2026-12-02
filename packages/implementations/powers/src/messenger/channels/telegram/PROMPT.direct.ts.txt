@@ -1,2 +1,7 @@
+# Telegram Channel
 
+## Usage Constraints
 
+- Final output is automatically sent as text to the current chat and topic. Send attachments through Messenger's ordered content blocks.
+- Attachment sources may be controlled local Workspace files or HTTP(S) URLs reachable by Telegram. Media formats and permissions must satisfy Telegram's Bot API.
+- `thread_id` must be a positive-integer Forum Topic ID. Attachment captions are limited to 1024 characters. Reactions require the platform message ID and a supported Unicode emoji.

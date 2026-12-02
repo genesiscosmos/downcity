@@ -2,4 +2,7 @@
 
 ## Usage Constraints
 
-- Your direct output is automatically sent to the current Feishu conversation.
+- Final output is automatically sent as text to the current Feishu conversation. Send attachments through Messenger's ordered content blocks.
+- Attachments require controlled local Workspace files; HTTP(S) attachment URLs are not supported.
+- Image blocks upload as images. File, voice, audio, and video blocks upload as files; captions are sent as following text.
+- `thread_id` is not supported. The Bot needs permission to send to the target chat. Reactions through Messenger are Telegram-only.

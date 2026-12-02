@@ -5,6 +5,7 @@
  * 时才通过 City 进入定义声明的 Agent/Workspace 动态执行范围。
  */
 
+import { task_agent_resources } from "../runtime/TaskAgentResources.js";
 import type { PowerJsonValue, PowerLifecycleContext } from "@downcity/city/power";
 import {
   createTaskDefinition,
@@ -206,13 +207,15 @@ async function run_task(
     task.agent_id,
     task.workspace_id,
   );
-  const result = await invoke_task_action(
+  const invoke = async () => await invoke_task_action(
     context,
     task.agent_id,
     task.workspace_id,
     "run",
     { title: input.task_title },
   );
+  const resources = task_agent_resources(runtime.storage);
+  const result = resources ? await resources.with_references(task, "scheduling", invoke) : await invoke();
   if (!result.success) throw new Error(result.error || `运行 ${input.task_title} 失败`);
   return { task_title: input.task_title };
 }

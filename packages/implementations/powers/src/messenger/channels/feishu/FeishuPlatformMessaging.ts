@@ -12,17 +12,13 @@ import { outbound_http_fetch } from "@downcity/city/http";
 import type {
   FeishuMessagePayloadType,
 } from "@/messenger/channels/feishu/types/FeishuChannel.js";
-import type { ParsedFeishuAttachmentCommand } from "@/messenger/types/FeishuAttachment.js";
+import type { MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
 import type { FeishuSdkClient } from "./types/FeishuSdk.js";
 
 /**
  * Feishu 发送类依赖。
  */
 export interface FeishuMessagingDeps {
-  /**
-   * 项目根目录。
-   */
-  rootPath: string;
   /**
    * 日志器。
    */
@@ -46,11 +42,8 @@ export interface FeishuMessagingDeps {
   getNormalizedDomain: () => string;
 }
 
-async function resolveAttachmentLocalPath(
-  deps: FeishuMessagingDeps,
-  pathOrUrl: string,
-): Promise<string> {
-  const raw = String(pathOrUrl || "").trim();
+async function resolve_attachment_local_path(source: string): Promise<string> {
+  const raw = String(source || "").trim();
   if (!raw) {
     throw new Error("Attachment path is empty");
   }
@@ -58,7 +51,9 @@ async function resolveAttachmentLocalPath(
     throw new Error("Feishu attachment currently only supports local file path");
   }
 
-  const absPath = path.isAbsolute(raw) ? raw : path.resolve(deps.rootPath, raw);
+  // 结构化发送入口已按显式 roots 解析；底层上传不猜测 Workspace。
+  if (!path.isAbsolute(raw)) throw new Error("Feishu attachment requires a preflighted absolute path");
+  const absPath = raw;
   const exists = await fs.pathExists(absPath);
   if (!exists) {
     throw new Error(`Attachment file not found: ${raw}`);
@@ -196,10 +191,10 @@ export async function sendFeishuAttachment(
   chatId: string,
   chatType: string,
   message_id: string | undefined,
-  attachment: ParsedFeishuAttachmentCommand,
+  attachment: MessengerAttachmentBlock,
 ): Promise<void> {
-  const localPath = await resolveAttachmentLocalPath(deps, attachment.pathOrUrl);
-  if (attachment.type === "photo") {
+  const localPath = await resolve_attachment_local_path(attachment.source);
+  if (attachment.type === "image") {
     const imageKey = await uploadImageToFeishu(deps, localPath);
     await sendFeishuPlatformMessage(deps, chatId, chatType, message_id, "image", {
       image_key: imageKey,
@@ -211,7 +206,7 @@ export async function sendFeishuAttachment(
     });
   }
 
-  const caption = String(attachment.caption || "").trim();
+  const caption = attachment.caption;
   if (caption) {
     await sendFeishuPlatformMessage(deps, chatId, chatType, message_id, "text", {
       text: caption,

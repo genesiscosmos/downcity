@@ -1,11 +1,11 @@
 /**
- * @file 验证 Chat 可靠投递的失败语义与受理回执。
+ * @file 验证 Messenger 结构化投递的失败语义与受理回执。
  *
  * 关键点（中文）
  * - 附件投递失败必须上抛，不能降级成一条 "❌ ..." 文本后正常返回，
  *   否则 Outbox 会误记为已投递，发起方永远无法感知文件未送达。
- * - `chat.send` / `chat.react` 返回的是受理回执（已入队），不是送达回执。
- * - 全部用例只桩掉网络层，保留真实的路径解析、FormData 组装与错误传播逻辑。
+ * - `messenger.send` / `messenger.react` 返回受理回执（已入队）。
+ * - Telegram 保留真实路径预检与 FormData，飞书以平台上传桩验证错误传播。
  */
 
 import assert from "node:assert/strict";
@@ -61,7 +61,11 @@ test("Telegram 附件投递失败必须上抛，且不得被改写成聊天文�
   };
 
   await assert.rejects(
-    () => client.sendMessage("123", '<file type="document">report.md</file>'),
+    () => client.send_content({
+      chatId: "123",
+      content: [{ type: "file", source: "report.md" }],
+      attachment_roots: [project_root],
+    }),
     (error) => {
       // 关键点（中文）：上抛的必须是附件本身的失败原因，而不是网络错误。
       assert.match(String(error.message), /there is no document in the request/u);
@@ -69,8 +73,7 @@ test("Telegram 附件投递失败必须上抛，且不得被改写成聊天文�
     },
   );
 
-  // 关键点（中文）：修复前这里会有一条 "❌ Failed to send document: ..." 文本，
-  // 并让 sendMessage 正常返回，Outbox 因此误判投递成功。
+  // 附件失败向调用方传播，禁止补发错误文本后将本次投递视为成功。
   assert.deepEqual(
     sent_texts,
     [],
@@ -104,7 +107,11 @@ test("Telegram 附件路径不存在时给出可读错误而非网络错误", as
   };
 
   await assert.rejects(
-    () => client.sendMessage("123", '<file type="document">missing.md</file>'),
+    () => client.send_content({
+      chatId: "123",
+      content: [{ type: "text", text: "must not be sent" }, { type: "file", source: "missing.md" }],
+      attachment_roots: [project_root],
+    }),
     (error) => {
       assert.match(String(error.message), /Attachment not found/u);
       return true;
@@ -127,8 +134,10 @@ test("纯文本发送仍然正常，不受附件失败语义影响", async () =>
     sent_texts.push(String(data?.text ?? ""));
     return {};
   };
-  await client.sendMessage("123", "hello");
-  assert.deepEqual(sent_texts, ["hello"]);
+  const literal_text = 'hello <file type="document">report.md</file>';
+  client.requestForm = async () => assert.fail("Text must not trigger attachment upload");
+  await client.sendMessage("123", literal_text);
+  assert.deepEqual(sent_texts, [literal_text]);
   fs.rmSync(project_root, { recursive: true, force: true });
 });
 
@@ -160,7 +169,7 @@ function create_feishu_bot(project_root, log_records) {
   );
 }
 
-test("飞书附件投递失败同样必须上抛，不得降级为聊天文本", async () => {
+test("飞书结构化附件失败返回明确错误，不得降级为聊天文本", async () => {
   const project_root = create_project_root();
   const log_records = [];
   const sent_messages = [];
@@ -172,13 +181,14 @@ test("飞书附件投递失败同样必须上抛，不得降级为聊天文本",
     sent_messages.push({ msgType, content });
   };
 
-  await assert.rejects(
-    () => bot.sendChatMessage("chat-1", "p2p", '<file type="document">report.md</file>'),
-    (error) => {
-      assert.match(String(error.message), /Feishu file upload failed/u);
-      return true;
-    },
-  );
+  const result = await bot.sendToolContent({
+    chatId: "chat-1",
+    chatType: "p2p",
+    content: [{ type: "file", source: "report.md" }],
+    attachment_roots: [project_root],
+  });
+  assert.equal(result.success, false);
+  assert.match(result.error, /Feishu file upload failed/u);
   assert.deepEqual(sent_messages, [], "附件失败时不允许向用户补发错误文本");
   assert.ok(
     log_records.some(
@@ -191,13 +201,17 @@ test("飞书附件投递失败同样必须上抛，不得降级为聊天文本",
   fs.rmSync(project_root, { recursive: true, force: true });
 });
 
-test("chat.send 返回受理回执而不是送达承诺", async () => {
+test("messenger.send 返回受理回执而不是送达承诺", async () => {
   const actions = create_messenger_agent_actions(() =>
     create_runtime_stub({ delivery_id: "delivery_test_1", status: "pending" }),
   );
   const result = await actions.send.execute({
-    context: { agent: { id: "agent-1" }, snapshot: { session_id: "session-1" } },
-    input: { text: "hello" },
+    context: {
+      agent: { id: "agent-1" },
+      snapshot: { session_id: "session-1" },
+      call: { abort_signal: new AbortController().signal },
+    },
+    input: { account_id: "bot", chat_id: "123", content: [{ type: "text", text: "hello" }] },
   });
 
   assert.equal(result.success, true);
@@ -205,23 +219,29 @@ test("chat.send 返回受理回执而不是送达承诺", async () => {
   assert.deepEqual(result.data, {
     delivery_id: "delivery_test_1",
     status: "pending",
-    session_id: "session-1",
+    account_id: "bot",
+    chat_id: "123",
   });
 });
 
-test("chat.react 同样返回受理回执", async () => {
+test("messenger.react 同样返回受理回执", async () => {
   const actions = create_messenger_agent_actions(() =>
     create_runtime_stub({ delivery_id: "delivery_test_2", status: "retry_wait" }),
   );
   const result = await actions.react.execute({
-    context: { agent: { id: "agent-1" }, snapshot: { session_id: "session-1" } },
-    input: { message_id: "9", emoji: "👍" },
+    context: {
+      agent: { id: "agent-1" },
+      snapshot: { session_id: "session-1" },
+      call: { abort_signal: new AbortController().signal },
+    },
+    input: { account_id: "bot", chat_id: "123", message_id: "9", emoji: "👍" },
   });
 
   assert.equal(result.success, true);
   assert.deepEqual(result.data, {
     delivery_id: "delivery_test_2",
     status: "retry_wait",
-    session_id: "session-1",
+    account_id: "bot",
+    chat_id: "123",
   });
 });

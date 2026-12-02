@@ -66,6 +66,8 @@ export class GroupSession implements GroupSessionContract {
   private readonly interaction_sessions = new Map<string, AgentSession>();
   private readonly member_running_counts = new Map<string, number>();
   private readonly pending_message_ids = new Set<string>();
+  /** 仍在 pending 中但已交给成员的触发消息，供历史页恢复阅读状态。 */
+  private readonly dispatched_pending_message_ids = new Set<string>();
   /** 消息到达时空闲的用户输入；随 pending 检查点消费与恢复。 */
   private readonly idle_response_message_ids = new Set<string>();
   /** 成员生成或等待输入都算忙；恢复后的 Session 也由 runtime 事件维护。 */
@@ -73,6 +75,8 @@ export class GroupSession implements GroupSessionContract {
   /** 从成员准备到整轮完成始终持有，覆盖运行态空隙与审批等待。 */
   private member_round_active = false;
   private store?: GroupSessionDataStore;
+  /** 串行分配追加序号、落盘并发布，覆盖并行成员同时完成的情况。 */
+  private message_append_chain: Promise<void> = Promise.resolve();
   private dispatch_loop_promise: Promise<void> | null = null;
   private stop_promise: Promise<void> | null = null;
   private input_revision = 0;
@@ -120,6 +124,9 @@ export class GroupSession implements GroupSessionContract {
     const message_ids = new Set(this.messages_by_id.map((message) => message.id));
     for (const message_id of metadata.pending_message_ids || []) {
       if (message_ids.has(message_id)) this.pending_message_ids.add(message_id);
+    }
+    for (const message_id of metadata.dispatched_pending_message_ids ?? []) {
+      if (this.pending_message_ids.has(message_id)) this.dispatched_pending_message_ids.add(message_id);
     }
     const user_message_ids = new Set(this.messages_by_id.filter((message) => message.sender_type === "user").map((message) => message.id));
     for (const message_id of metadata.idle_response_message_ids || []) {
@@ -420,6 +427,8 @@ export class GroupSession implements GroupSessionContract {
     }));
     const prepared_deliveries = prepared_results.filter((item): item is NonNullable<typeof item> => item !== null);
     if (prepared_deliveries.length > 0) {
+      this.dispatched_pending_message_ids.add(message.id);
+      if (this.store) await this.store.update_metadata({ dispatched_pending_message_ids: [...this.dispatched_pending_message_ids] });
       this.publish_status(turn_id, "dispatched", {
         message_id: message.id,
         dispatched_member_ids: prepared_deliveries.map(({ agent }) => agent.id),
@@ -619,13 +628,18 @@ export class GroupSession implements GroupSessionContract {
   }
 
   /** 追加共享消息并发布事件；用户入队和整轮交接通过状态事务串行提交。 */
-  private async append_message(input: Omit<GroupMessage, "id" | "group_id" | "created_at">): Promise<GroupMessage> {
-    const message: GroupMessage = { ...input, id: `group-message-${nanoid(12)}`, group_id: this.group_id, created_at: Date.now() };
-    if (!this.store) throw new Error(`GroupSession "${this.id}" is not initialized`);
-    await this.store.append_message(message);
-    this.messages_by_id.push(message);
-    for (const subscriber of this.subscribers) void subscriber({ type: "message", message });
-    return message;
+  private async append_message(input: Omit<GroupMessage, "id" | "group_id" | "created_at" | "sequence">): Promise<GroupMessage> {
+    const append = async () => {
+      const message: GroupMessage = { ...input, id: `group-message-${nanoid(12)}`, group_id: this.group_id, sequence: this.messages_by_id.length + 1, created_at: Date.now() };
+      if (!this.store) throw new Error(`GroupSession "${this.id}" is not initialized`);
+      await this.store.append_message(message);
+      this.messages_by_id.push(message);
+      for (const subscriber of this.subscribers) void subscriber({ type: "message", message });
+      return message;
+    };
+    const task = this.message_append_chain.then(append, append);
+    this.message_append_chain = task.then(() => undefined, () => undefined);
+    return await task;
   }
 
   /** 基于首条用户消息异步生成标题，不阻塞 Group 调度主链路。 */
@@ -666,7 +680,11 @@ export class GroupSession implements GroupSessionContract {
 
   /** 保存尚未消费的输入；执行期间本轮输入仍在集合中，重启可重新判断。 */
   private async persist_dispatch_checkpoint(): Promise<void> {
+    for (const message_id of this.dispatched_pending_message_ids) {
+      if (!this.pending_message_ids.has(message_id)) this.dispatched_pending_message_ids.delete(message_id);
+    }
     if (this.store) await this.store.update_metadata({
+      dispatched_pending_message_ids: [...this.dispatched_pending_message_ids],
       pending_message_ids: [...this.pending_message_ids],
       idle_response_message_ids: [...this.idle_response_message_ids],
     });

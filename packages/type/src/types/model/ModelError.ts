@@ -33,6 +33,10 @@ export interface ModelError {
   status_code?: number;
   /** 超时所属阶段，恢复总预算耗尽与用户取消保持独立分类。 */
   timeout_phase?: ModelTimeoutPhase;
+  /** Agent 步骤时限的具体原因：单次调用、重试流程累计到期，或剩余时间不足以遵守重试等待；仅 recovery_budget 使用。 */
+  step_timeout_reason?: "single_attempt" | "retry_attempts" | "retry_wait";
+  /** 实际配置的步骤墙钟时限，单位毫秒，范围 1..2147483647；与合法 step_timeout_reason 成对传递。 */
+  timeout_ms?: number;
   /** 服务端建议的下一次尝试 Unix 毫秒时间，跨层传递时不得重新开始计时。 */
   retry_at_ms?: number;
   /** 可选上游请求 ID。 */
@@ -79,10 +83,26 @@ export function read_model_error(value: unknown): ModelError | undefined {
     ? record.timeout_phase as ModelTimeoutPhase : undefined;
   const retry_at_ms = Number.isSafeInteger(record.retry_at_ms) && Number(record.retry_at_ms) >= 0
     ? Number(record.retry_at_ms) : undefined;
-  return { code, message: timeout_phase === "recovery_budget" ? "Model recovery budget exhausted" : MODEL_ERROR_MESSAGES[code],
+  // 原因与时长必须成对校验；不信任跨边界传入的自由文本，也不接受其他阶段附带的步骤字段。
+  const step_timeout_reason = timeout_phase === "recovery_budget"
+    && (record.step_timeout_reason === "single_attempt" || record.step_timeout_reason === "retry_attempts" || record.step_timeout_reason === "retry_wait")
+    && Number.isSafeInteger(record.timeout_ms) && Number(record.timeout_ms) >= 1 && Number(record.timeout_ms) <= 2_147_483_647
+    ? record.step_timeout_reason : undefined;
+  const timeout_ms = step_timeout_reason ? Number(record.timeout_ms) : undefined;
+  const message = step_timeout_reason === "single_attempt"
+    ? `Model step time limit reached (${timeout_ms} ms) during a single model call`
+    : step_timeout_reason === "retry_attempts"
+      ? `Model step time limit reached (${timeout_ms} ms) across model attempts and retry waits`
+      : step_timeout_reason === "retry_wait"
+        ? `Model step time limit (${timeout_ms} ms) cannot accommodate the required retry wait`
+        : timeout_phase === "recovery_budget" ? "Model step time limit reached" : MODEL_ERROR_MESSAGES[code];
+  return { code, message,
     ...(timeout_phase ? { timeout_phase } : {}), ...(retry_at_ms !== undefined ? { retry_at_ms } : {}),
-    retryable: (code === "rate_limited" || code === "transport_error" || code === "provider_error" || code === "provider_timeout") && record.retryable === true,
-    ...(status_code ? { status_code } : {}), ...(provider_request_id ? { provider_request_id } : {}),
+    ...(step_timeout_reason ? { step_timeout_reason, timeout_ms } : {}),
+    retryable: timeout_phase !== "recovery_budget"
+      && (code === "rate_limited" || code === "transport_error" || code === "provider_error" || code === "provider_timeout") && record.retryable === true,
+    ...(timeout_phase === "recovery_budget" ? { status_code: 504 } : status_code ? { status_code } : {}),
+    ...(provider_request_id ? { provider_request_id } : {}),
     ...(provider_error_code ? { provider_error_code } : {}),
     ...(provider_error_param ? { provider_error_param } : {}),
     ...(provider_error_reason ? { provider_error_reason } : {}) };

@@ -36,6 +36,10 @@ import { normalize_session_descriptor, normalize_session_type, SESSION_TYPE_WORK
 import type { SessionContextResolution } from "@/types/agent/SessionContext.js";
 
 type AgentSessionsOptions = {
+  /** Agent 自有委派/完成记账的入口关闭；只在整个 Agent 空闲保护时获取。 */
+  guard_resources?: () => () => void;
+  /** Agent 自有后台记账/回传是否仍在进行，事实由 Agent 持有。 */
+  has_pending_resources?: () => boolean;
   /** 宿主完整 Turn 租约；回调只在执行入口触发。 */
   acquire_execution?: () => () => void;
   /**
@@ -107,6 +111,8 @@ type AgentSessionsOptions = {
  */
 export class AgentSessions implements AgentSessionsContract<AgentSession> {
   private readonly agent_id: string;
+  private readonly guard_resources?: () => () => void;
+  private readonly has_pending_resources?: () => boolean;
   private readonly get_agent_name: AgentSessionsOptions["get_agent_name"];
   private readonly get_agent_role: AgentSessionsOptions["get_agent_role"];
   private readonly get_agent_description: AgentSessionsOptions["get_agent_description"];
@@ -153,6 +159,8 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   constructor(options: AgentSessionsOptions) {
     this.agent_id = options.agent_id;
+    this.guard_resources = options.guard_resources;
+    this.has_pending_resources = options.has_pending_resources;
     this.get_agent_name = options.get_agent_name;
     this.get_agent_role = options.get_agent_role;
     this.get_agent_description = options.get_agent_description;
@@ -230,11 +238,13 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   /** 同步关闭已有空闲节点的输入；任一忙碌立即拒绝，释放函数恢复尚存活节点。 */
   guard_idle(workspace_id?: string): () => void {
+    const release_resources = workspace_id ? undefined : this.guard_resources?.();
     const key = workspace_id ?? "*";
     this.resource_guards.set(key, (this.resource_guards.get(key) ?? 0) + 1);
     const unlock = () => {
       const count = (this.resource_guards.get(key) ?? 1) - 1;
       if (count > 0) this.resource_guards.set(key, count); else this.resource_guards.delete(key);
+      release_resources?.();
     };
     const guarded: AgentManagedSession[] = [];
     try {
@@ -278,7 +288,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   /** 集合是否仍拥有需保护的执行；包含交互等待和尚未完成的收尾。 */
   has_live_execution(workspace_id?: string): boolean {
-    return this.list_cached_sessions().some(session => session.has_live_execution()
+    return (!workspace_id && Boolean(this.has_pending_resources?.())) || this.list_cached_sessions().some(session => session.has_live_execution()
       && (!workspace_id || session.workspace_id === workspace_id));
   }
 

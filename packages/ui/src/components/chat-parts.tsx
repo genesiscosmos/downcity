@@ -36,11 +36,11 @@ function render_part(part: DowncityChatMessagePart, on_respond_interaction?: Dow
 /** 交互只显示历史状态；唯一可操作表单位于输入框上方的 StatusPanel。 */
 function InteractionHistory({ part }: { /** 只读的交互状态投影。 */ part: DowncityChatContentPart }) {
   const translate = use_control_translation("chat");
-  return <p className="text-xs dc-chat-muted-text">{part.title} · {translate(`interaction.${part.interaction_status ?? "pending"}`)}</p>;
+  return <p className="dc-chat-muted-text text-xs">{part.title} · {translate(`interaction.${part.interaction_status ?? "pending"}`)}</p>;
 }
 
 /** 连续活动交给完整 Activity；交互附属记录不打断工具分组，也不复制操作表单。 */
-export function render_message_parts(parts: DowncityChatMessagePart[], on_respond_interaction?: DowncityChatPanelProps["on_respond_interaction"], render_interaction?: DowncityChatPanelProps["render_interaction"], streaming = false): ReactNode[] {
+export function render_message_parts(parts: DowncityChatMessagePart[], on_respond_interaction?: DowncityChatPanelProps["on_respond_interaction"], render_interaction?: DowncityChatPanelProps["render_interaction"], streaming = false, render_error?: (part: import("@downcity/type").SessionAgentErrorPart) => ReactNode): ReactNode[] {
   const nodes: ReactNode[] = [];
   let activity: AgentActivityPart[] = [];
   const flush_activity = () => {
@@ -49,6 +49,7 @@ export function render_message_parts(parts: DowncityChatMessagePart[], on_respon
     activity = [];
   };
   for (const [index, part] of parts.entries()) {
+    if (part.type === "error" && part.error_part) { flush_activity(); nodes.push(<div key={part.id}>{render_error?.(part.error_part) ?? <p role="alert">{part.error_part.message}</p>}</div>); continue; }
     if (part.type === "step-start") continue;
     if (part.type === "interaction" && part.interaction_tool_call_id && parts.some(item => item.type === "tool" && item.tool_call_id === part.interaction_tool_call_id)) continue;
     const canonical = chat_activity_part(part, index);

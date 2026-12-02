@@ -8,6 +8,7 @@
  * - Router 不理解 Memory 内容、权限或召回，只负责确定性的双向映射。
  */
 
+import type { MemoryAgentLifecycle } from "../storage/MemoryAgentLifecycle.js";
 import type {
   MemoryStorageAdapter,
   MemoryStorageEntry,
@@ -17,6 +18,9 @@ import type {
 export interface MemoryStorageRouterOptions {
   /** 承载 Workspace 范围的共享 Memory Store。 */
   shared_storage: MemoryStorageAdapter;
+
+  /** Memory 自有 Agent 生命期；文件装配必须提供。 */
+  agent_lifecycle?: MemoryAgentLifecycle;
 
   /** 平台唯一使用者的独立 memory 目录。 */
   user_storage: MemoryStorageAdapter;
@@ -40,12 +44,17 @@ export class MemoryStorageRouter implements MemoryStorageAdapter {
   private readonly create_agent_storage: (agent_id: string) => MemoryStorageAdapter;
 
   /** 已经创建并初始化完成的 Agent 私有 Store。 */
-  private readonly agent_storages = new Map<string, MemoryStorageAdapter>();
+  private readonly agent_storages = new Map<string, Promise<MemoryStorageAdapter>>();
+  /** 缓存归属的目录身份，同名新建时重新装配而不复用旧 Adapter。 */
+  private readonly agent_generations = new Map<string, string>();
+  /** 可选的 Agent 目录身份检查。 */
+  private readonly agent_lifecycle?: MemoryAgentLifecycle;
 
   constructor(options: MemoryStorageRouterOptions) {
     if (typeof options.create_agent_storage !== "function") {
       throw new Error("MemoryStorageRouter requires create_agent_storage");
     }
+    this.agent_lifecycle = options.agent_lifecycle;
     this.shared_storage = options.shared_storage;
     this.user_storage = options.user_storage;
     this.create_agent_storage = options.create_agent_storage;
@@ -109,7 +118,8 @@ export class MemoryStorageRouter implements MemoryStorageAdapter {
   async dispose(): Promise<void> {
     await this.shared_storage.dispose();
     await this.user_storage.dispose();
-    for (const storage of this.agent_storages.values()) {
+    for (const pending of this.agent_storages.values()) {
+      const storage = await pending;
       if (storage === this.shared_storage) continue;
       await storage.dispose();
     }
@@ -137,17 +147,19 @@ export class MemoryStorageRouter implements MemoryStorageAdapter {
 
   /** 返回指定 Agent 已经初始化完成的私有 Store。 */
   private async require_agent_storage(agent_id: string): Promise<MemoryStorageAdapter> {
+    const generation = await this.agent_lifecycle?.generation(agent_id) ?? "unmanaged";
     const existing = this.agent_storages.get(agent_id);
-    if (existing) return existing;
+    if (existing && this.agent_generations.get(agent_id) === generation) return await existing;
+    if (existing) await (await existing).dispose();
     const created = this.create_agent_storage(agent_id);
-    this.agent_storages.set(agent_id, created);
-    try {
-      await created.initialize();
-    } catch (error) {
-      this.agent_storages.delete(agent_id);
+    const pending = created.initialize().then(() => created);
+    this.agent_storages.set(agent_id, pending);
+    this.agent_generations.set(agent_id, generation);
+    try { return await pending; }
+    catch (error) {
+      if (this.agent_storages.get(agent_id) === pending) this.agent_storages.delete(agent_id);
       throw error;
     }
-    return created;
   }
 }
 

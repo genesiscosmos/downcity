@@ -4,6 +4,8 @@
  * 该入口只导出纯类型、常量、JSON 校验函数和消息标记解析器，不引入 Node Session runtime。
  */
 
+export type { SessionText, SessionTextRead, SessionTextBoundary, SessionTextCursor, SessionTextPageInput, SessionTextPage } from "@/types/store/SessionText.js";
+
 export { extract_chat_message_file_tags } from "@/model/messages/ChatMessageMarkup.js";
 
 export type {

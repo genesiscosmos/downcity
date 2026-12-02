@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MotionOptions } from "../types/react";
 
-export function use_icon_motion({ motion, active, play_key, base_progress, running, duration }: MotionOptions): number {
+export function use_icon_motion({ motion, active, play_key, base_progress, running, duration, cycle = false }: MotionOptions): number {
   const target = active ? 1 : base_progress;
   const [progress, set_progress] = useState(target);
   const current = useRef(target);
@@ -39,7 +39,9 @@ export function use_icon_motion({ motion, active, play_key, base_progress, runni
         return;
       }
       let started_at: number | undefined;
-      const from = local_progress;
+      // 完整循环的重复事件从0重播；普通目标姿态仍从中断处连续返回。
+      const from = allow_replay && cycle ? 0 : local_progress;
+      if (allow_replay && cycle) assign(0);
       const tick = (time: number) => {
         if (disposed) return;
         started_at ??= time;
@@ -50,6 +52,12 @@ export function use_icon_motion({ motion, active, play_key, base_progress, runni
           return;
         }
         // 单次动作先走向目标再回到基础姿态，无无限 hover 循环。
+        if (allow_replay && cycle) {
+          const t = Math.min(1, elapsed / duration);
+          assign(t);
+          if (t < 1) frame = window.requestAnimationFrame(tick);
+          return;
+        }
         if (allow_replay) {
           const outward = duration * (1 - from);
           const inward = duration * (1 - target);
@@ -76,7 +84,7 @@ export function use_icon_motion({ motion, active, play_key, base_progress, runni
       query.removeEventListener("change", on_environment_change);
       document.removeEventListener("visibilitychange", on_environment_change);
     };
-  }, [motion, active, play_key, base_progress, running, target, duration]);
+  }, [motion, active, play_key, base_progress, running, target, duration, cycle]);
   // off 无需等待 effect，受控状态在 SSR/首帧也准确。
   return motion === "off" ? target : progress;
 }

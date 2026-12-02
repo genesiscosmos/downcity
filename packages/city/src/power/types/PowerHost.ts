@@ -222,6 +222,20 @@ export interface PowerHostSystem extends PowerInteractionHost {
     /** Session 的来源存储分区。 */
     readonly type: string;
   }): Promise<PowerHostWorkspace | undefined>;
+  /** 精确读取 canonical user/agent 正文；SQL 排除工具与其他非正文字段。 */
+  read_agent_session_text(input: import("@downcity/agent/session").SessionTextRead & {
+    /** 正文实际所属的 Agent 身份。 */ readonly agent_id: string;
+    /** 正文所属的 canonical Session 身份。 */ readonly session_id: string;
+    /** Session 实际存储分区。 */ readonly type: string;
+    /** 调用方绑定的 Workspace 身份；必须与 Session 一致。 */ readonly workspace_id?: string;
+  }): Promise<import("@downcity/agent/session").SessionText | null>;
+  /** 固定窗口的窄正文分页；不发起 Turn，不传输工具 Part。 */
+  read_agent_session_text_page(input: import("@downcity/agent/session").SessionTextPageInput & {
+    /** 正文实际所属的 Agent 身份。 */ readonly agent_id: string;
+    /** 正文所属的 canonical Session 身份。 */ readonly session_id: string;
+    /** Session 实际存储分区。 */ readonly type: string;
+    /** 调用方绑定的 Workspace 身份；必须与 Session 一致。 */ readonly workspace_id?: string;
+  }): Promise<import("@downcity/agent/session").SessionTextPage>;
   /** 精确读取已选择消息，可用于保留已授权原始来源，不扫描整个会话。 */
   read_agent_session_message(input: {
     /** 真实所属 Agent。 */ readonly agent_id: string;

@@ -7,6 +7,7 @@
  * - chat_key / audit / mention 清理 / 附件保存已下沉到 `TelegramInbound`。
  */
 
+import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
 import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import { BaseMessengerChannel } from "@/messenger/channels/BaseMessengerChannel.js";
 import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
@@ -86,18 +87,6 @@ export class TelegramBot extends BaseMessengerChannel {
     return String(this.platform.getBotId() || "").trim();
   }
 
-  /**
-   * 使用 Telegram 行内代码展示授权值。
-   *
-   * 说明（中文）
-   * - Telegram 的 Markdown 会把普通文本中的成对下划线解析为强调标记。
-   * - 行内代码可以原样保留 request ID 和 Agent ID，便于管理员直接复制执行。
-   */
-  protected format_access_code(value: string): string {
-    const escaped_value = value.replace(/([\\`])/g, "\\$1");
-    return `\`${escaped_value}\``;
-  }
-
   protected async sendTextToPlatform(
     params: ChannelSendTextParams,
   ): Promise<void> {
@@ -108,8 +97,12 @@ export class TelegramBot extends BaseMessengerChannel {
     await this.sendMessage(params.chatId, params.text, {
       messageThreadId: params.messageThreadId,
       ...(typeof replyToMessageId === "number" ? { replyToMessageId } : {}),
-      ...(params.attachment_roots ? { attachmentRoots: params.attachment_roots } : {}),
     });
+  }
+
+  /** 主动发送有序内容；附件路径仅使用本次调用声明的 roots。 */
+  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<void> {
+    await this.platform.send_content(params);
   }
 
   /**

@@ -11,6 +11,13 @@
  * - 不依赖 Workspace FileSystem；具体文件布局仍封装在 Provider/Adapter 内。
  * - Provider 生命周期跟随 City 持有的 MemoryPower 唯一实例。
  */
+import type { AgentResourceOwner } from "@downcity/city";
+import { MemoryAgentLifecycle } from "./storage/MemoryAgentLifecycle.js";
+import { read_memory_agent_references } from "./storage/MemoryAgentReferences.js";
+import { memory_configuration_agent_ids } from "./storage/MemoryAgentConfiguration.js";
+import { MemoryAgentStorageAdapter } from "./adapters/MemoryAgentStorageAdapter.js";
+import { protect_memory_provider } from "./application/MemoryAgentProvider.js";
+export { memory_configuration_agent_ids } from "./storage/MemoryAgentConfiguration.js";
 import { register_power_model_config_actions } from "../shared/host/PowerModelConfigActions.js";
 
 import { is_model_reference } from "@downcity/type";
@@ -66,6 +73,9 @@ import { register_memory_record_host_actions } from "./host/MemoryRecordHostActi
 
 /** Agent 长期记忆 Power。 */
 export class MemoryPower extends Power {
+  /** 离线内建装配可经现有包导出的类复用配置投影，无需启动 Power 或新增宿主 API。 */
+  static readonly configuration_agent_ids = memory_configuration_agent_ids;
+
   /** Power 稳定名称。 */
   readonly name = "memory";
 
@@ -100,6 +110,31 @@ export class MemoryPower extends Power {
   private service_instance?: MemoryService;
   /** 当前生命周期绑定的有界来源宿主。 */
   private host_context?: PowerLifecycleContext;
+  /** Memory 对 Agent 的真实受理事实，不依赖宿主 blocked 快照。 */
+  private agent_lifecycle?: MemoryAgentLifecycle;
+
+  /** 宿主只编排 guard/inspect，Memory 解释自己的配置、Job、投递与在途事实。 */
+  readonly agent_resources: AgentResourceOwner = {
+    id: "memory",
+    configuration_agent_ids: memory_configuration_agent_ids,
+    guard: async (agent_id) => {
+      if (!this.agent_lifecycle) throw new Error("Memory Agent lifecycle is not initialized");
+      const release = await this.agent_lifecycle.guard(agent_id);
+      return () => { release(); this.coordinator?.resume_agent_work(); };
+    },
+    inspect: async (agent_id) => {
+      if (!this.host_context || !this.agent_lifecycle) return [{ owner: "memory", status: "unknown", kind: "memory_not_initialized", details: { agent_id } }];
+      const findings = this.agent_lifecycle.inspect(agent_id);
+      if (this.options.provider) findings.push({ owner: "memory", status: "unknown", kind: "memory_external_provider", details: { agent_id, reason: "Injected provider may retain independent write handles" } });
+      const configured = memory_configuration_agent_ids(this.host_context.config.get());
+      if (configured.includes(agent_id) || this.options.execution_agent_id === agent_id) findings.push({ owner: "memory", status: "blocked", kind: "memory_execution_agent", details: { agent_id } });
+      for (const reference of await read_memory_agent_references(this.host_context.storage.path, agent_id,
+        this.platform_root_path ?? this.host_context.data_root_path)) {
+        findings.push({ owner: "memory", status: "blocked", kind: String(reference.kind), details: reference });
+      }
+      return findings;
+    },
+  };
 
   /** 仅在 City 完成初始化后提供业务服务。 */
   private get service(): MemoryService {
@@ -125,9 +160,11 @@ export class MemoryPower extends Power {
       throw new Error("MemoryPower platform_root_path must be an absolute path");
     }
     this.provider_instance = options.provider;
+    if (platform_root_path) this.agent_lifecycle = new MemoryAgentLifecycle(platform_root_path);
     if (shared_root_path && !this.provider_instance) {
       this.provider_instance = create_memory_provider({
         on_changed: options.on_changed,
+        agent_lifecycle: this.agent_lifecycle!,
         shared_root_path,
         ...(platform_root_path ? { platform_root_path } : {}),
       });
@@ -187,7 +224,10 @@ export class MemoryPower extends Power {
     const platform_root = this.platform_root_path ?? context.data_root_path;
     const users = new UserRepository(platform_root);
     users.get();
+    this.agent_lifecycle ??= new MemoryAgentLifecycle(platform_root);
+    if (this.options.provider) this.provider_instance = protect_memory_provider(this.options.provider, this.agent_lifecycle);
     this.provider_instance ??= create_memory_provider({
+      agent_lifecycle: this.agent_lifecycle,
       on_changed: this.options.on_changed,
       shared_root_path: context.storage.path,
       platform_root_path: platform_root,
@@ -201,27 +241,28 @@ export class MemoryPower extends Power {
     context.abort_signal.throwIfAborted();
     const config = context.config.get();
     const execution_agent_id = this.options.execution_agent_id ?? (typeof config.execution_agent_id === "string" ? config.execution_agent_id : undefined);
-    register_memory_management_actions(context, this.provider, execution_agent_id);
+    register_memory_management_actions(context, this.provider, execution_agent_id, this.agent_lifecycle);
     this.profile_runtime = new MemoryProfile(this.provider);
-    const jobs = new MemoryJobStore(path.join(context.storage.path, "processing"));
-    const signals = new MemorySignalStore(path.join(platform_root, "memory", "dreaming"));
+    const jobs = new MemoryJobStore(path.join(context.storage.path, "processing"), this.agent_lifecycle);
+    const signals = new MemorySignalStore(path.join(platform_root, "memory", "dreaming"), this.agent_lifecycle);
     const maintenance_owner_id = createHash("sha256").update(context.storage.path).digest("hex");
     this.coordinator = new MemoryCoordinator({ host: context, provider: this.provider,
       jobs,
+      agent_lifecycle: this.agent_lifecycle,
       can_run_background: async (job) => await can_run_memory_background(signals, maintenance_owner_id, job),
       execution_agent_id,
       resolve_model_binding: this.options.resolve_model_binding,
     });
-    this.delivery = new MemoryDelivery(jobs, new MemoryDeliveryStore(path.join(context.storage.path, "delivery")),
+    this.delivery = new MemoryDelivery(jobs, new MemoryDeliveryStore(path.join(context.storage.path, "delivery"), this.agent_lifecycle),
       async (recipient, delivery_id, text) => {
         const result = await context.system.deliver_agent_session_result({ ...recipient, delivery_id, text });
         return result.status;
       }, context.logger);
-    this.service_instance = new MemoryService(this.provider, jobs, this.coordinator, context, this.delivery);
+    this.service_instance = new MemoryService(this.provider, jobs, this.coordinator, context, this.delivery, this.agent_lifecycle);
     this.dreaming = new MemoryDreaming(context,
       signals, jobs, this.coordinator,
       async (scope) => ({ agent_id: scope.agent_id, workspace_id: scope.workspace_id, city_memory_available: true }),
-      this.options.dreaming);
+      this.options.dreaming, this.agent_lifecycle);
     await this.coordinator.initialize();
     context.abort_signal.throwIfAborted();
     await this.dreaming.initialize();
@@ -248,15 +289,14 @@ export class MemoryPower extends Power {
   }
 
   /** SDK、CLI 与普通工具共用同一个动作集合。 */
-  readonly actions: PowerActions = create_memory_actions(() => this.provider, () => this.service, () => {
-    if (!this.host_context) throw new Error("Memory host unavailable");
-    return this.host_context;
-  });
+  readonly actions: PowerActions = create_memory_actions(() => this.provider, () => this.service);
 
 }
 
 /** 创建内建 Memory Provider，并把 Agent 私有根与共享根路由到不同物理目录。 */
 function create_memory_provider(input: {
+  /** Memory 唯一生命期准入对象，供 Provider 与私有 Adapter 共用。 */
+  agent_lifecycle: MemoryAgentLifecycle;
   /** 已持久化内容的业务变更回调，不依赖调用入口。 */
   on_changed?: MemoryPowerOptions["on_changed"];
   /** City 为当前 MemoryPower 唯一实例分配的共享绝对目录。 */
@@ -271,19 +311,20 @@ function create_memory_provider(input: {
       "MemoryPower requires an absolute platform_root_path to locate Agent private memory",
     );
   }
-  return new BuiltinMemoryProvider({
+  return protect_memory_provider(new BuiltinMemoryProvider({
     on_changed: input.on_changed,
     city_memory_available: true,
     legacy_scope_probe: create_file_memory_legacy_probe(platform_root_path),
     storage: new MemoryStorageRouter({
+      agent_lifecycle: input.agent_lifecycle,
       shared_storage: new FileMemoryStorageAdapter({ root_path: input.shared_root_path }),
       user_storage: new FileMemoryStorageAdapter({ root_path: path.join(platform_root_path, "user", "memory") }),
-      create_agent_storage: (agent_id) => new FileMemoryStorageAdapter({
+      create_agent_storage: (agent_id) => new MemoryAgentStorageAdapter(new FileMemoryStorageAdapter({
         root_path: get_default_file_memory_root_path({
           platform_root_path,
           agent_id,
         }),
-      }),
+      }), input.agent_lifecycle, agent_id),
     }),
-  });
+  }), input.agent_lifecycle);
 }

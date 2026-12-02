@@ -6,19 +6,11 @@ import { resolve_icon } from '@downcity/icons/registry';
 const nodes = (id, time, spec = default_motion) => evaluate_icon(resolve_icon(id), time, 'layered', spec);
 const path = (id, time, key, spec) => nodes(id, time, spec).find((node) => node.key === key).d;
 const numbers = (d) => d.match(/-?\d+(?:\.\d+)?/g).map(Number);
-test('三关键物件有预备与跟随，不只从静止线性插到终点', () => {
-  const folder_rest = path('folder', 0, 'front');
-  const folder_prepare = path('folder', .08, 'front');
-  assert(numbers(folder_prepare)[1] < numbers(folder_rest)[1]); // 前板先收口。
-  assert.equal(path('folder', .1, 'paper'), path('folder', 0, 'paper'));
-  assert.notEqual(path('folder', .55, 'paper'), path('folder', 0, 'paper'));
-  assert(numbers(path('inbox', .08, 'letter'))[1] < numbers(path('inbox', 0, 'letter'))[1]);
-  assert.equal(path('inbox', .1, 'tray'), path('inbox', 0, 'tray')); // 未进入时不承重。
-  assert.notEqual(path('inbox', .5, 'tray'), path('inbox', 0, 'tray'));
-  const message_early = numbers(path('message', .1, 'text'));
-  const message_rest = numbers(path('message', 0, 'text'));
-  assert.equal(message_early[2], message_rest[2]); // 字线长度等气泡行动后再跟进。
-  assert.notEqual(path('message', .55, 'text'), path('message', 0, 'text'));
+test('Navbar线面母版明确静态，不再要求旧故事开封过程', () => {
+  for (const id of ['folder','file','inbox','message','search','workspace','task','skill','mail','messenger','memory','web','settings']) {
+    assert.equal(resolve_icon(id).motion_enabled, false);
+    assert.deepEqual(nodes(id, .55), nodes(id, 0));
+  }
 });
 test('阶段使用同一合法曲线和部件时段，力度零静止，余韵不泄漏到固定层', () => {
   for (const id of ['folder','file','inbox','message','task-check','terminal','search','copy','check','close']) {
@@ -28,5 +20,5 @@ test('阶段使用同一合法曲线和部件时段，力度零静止，余韵�
   }
   const delayed = { ...default_motion, tracks: { front: { start: .4, end: 1 } } };
   assert.equal(path('folder', .3, 'front', delayed), path('folder', 0, 'front', delayed));
-  for (const time of [.1,.4,.7,.9]) assert.equal(path('inbox',time,'cavity'),path('inbox',0,'cavity'));
+  for (const time of [.1,.4,.7,.9]) assert.equal(path('copy',time,'back'),path('copy',0,'back'));
 });

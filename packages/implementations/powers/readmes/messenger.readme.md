@@ -1,22 +1,48 @@
 # Messenger
 
-Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, and QQ.
+Connects Bot Accounts to Agent Sessions through Telegram and Feishu / Lark.
 
 ## Bot Accounts
 
 - City owns one Messenger Power runtime and its reliable Inbox/Outbox.
 - Multiple Accounts can use the same provider.
-- Each Account selects a default Agent for new Conversations; no Workspace binding is required.
+- Each Account selects a default Agent for inbound routing; no Workspace binding is required. This binding does not restrict which Agent may send through the Bot.
 - Credentials stay in City Power Config and are never copied into Agent state.
 - Desktop applies Account changes immediately by restarting only that Connector.
 
 ## Conversations
 
-Each external chat and thread under an Account maps to its own Channel Session (`type = "work"`, `kind = "channel"`), owned by the bound Agent. Histories are separate from other chats and the Agent's main conversation. Session Messages are the canonical conversation history. Messenger only stores routing, delivery state, Access, and diagnostic Activity.
+Each external chat and thread under an Account maps to its own Channel Session (`type = "chat"`, `kind = "channel"`), owned by the bound Agent. Histories are separate from other chats and the Agent's main conversation. Session Messages are the canonical conversation history. Messenger only stores routing, delivery state, Access, and diagnostic Activity.
 
 Changing the bound Agent or resetting a Conversation creates a new Channel Session and preserves the previous Session. Agent main and Channel Sessions load the same Session management tools. In Desktop they default to the Agent's shared main Workspace, with the same Workspace tools, Powers, and custom Agent tools. SDK hosts provide the default context through the Agent's `workspace` option. Histories stay separate; file and Shell context follow the current Workspace.
 
 Inbox deduplicates by `account_id` + external `chat_id` + platform `message_id`. Storage updates are transactional and preserve message IDs, payloads, delivery state, and routing references; an error rolls back the update and leaves the existing database intact.
+
+## Proactive messages and attachments
+
+Use `messenger({ action: "accounts", args: {} })` to list configured Bots without credentials and `messenger({ action: "targets", args: { account_id: "support-telegram" } })` to list known external chats. Omit `account_id` to list targets across Accounts. Targets are not filtered by Agent; a send does not require a pre-existing Conversation.
+
+```ts
+messenger({
+  action: "send",
+  args: {
+    account_id: "support-telegram",
+    chat_id: "123456789",
+    content: [
+      { type: "text", text: "Today's report" },
+      { type: "file", source: "reports/daily.md", caption: "Daily report" },
+    ],
+  },
+});
+```
+
+`send` takes `account_id`, `chat_id`, optional `thread_id`, ordered `content`, and optional `available_at` (earliest delivery time as Unix milliseconds). `content` contains 1–64 blocks; `thread_id` supports only a positive-integer Telegram Topic ID and is unsupported on Feishu/Lark. Blocks are `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text is literal and does not parse attachment instructions. No `session_id` or Conversation ownership is required.
+
+Local sources are read through the calling Workspace's controlled `read_file` and snapshotted before enqueueing, with a current 8 MiB limit per local file. Telegram also accepts HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark requires local files: images upload as images, other media types upload as files, and captions follow as text. Platform media constraints and permissions still apply; the Bot must be able to reach the target chat, even when its ID is known.
+
+`messenger({ action: "react", args: { account_id, chat_id, message_id, emoji } })` enqueues a Telegram reaction; `thread_id` and `is_big` are optional. `emoji` must be a supported Unicode emoji. Send/react receipts confirm enqueue acceptance, not platform delivery; do not automatically repeat an uncertain send.
+
+`context` reads current IM context and accepts an optional `session_id` belonging to the calling Agent. Use Session tools to read canonical history.
 
 ## Access feedback
 
@@ -38,8 +64,10 @@ Feishu text questions accept replies to the question message. Choice questions s
 
 ## Completion delivery
 
-Every final Channel Turn output enters Outbox through `session.turn_committed`, including Turns triggered by delegated Work Session results. Turn routes retain their original Inbox message and thread rather than selecting the latest message. Stable completion and Conversation identifiers deduplicate Outbox submissions. Failed Turns send a brief failure notice; stopped Turns do not reply automatically.
+Every final Channel Turn output is sent as text and enters Outbox through `session.turn_committed`, including Turns triggered by delegated Work Session results. Turn routes retain their original Inbox message and thread rather than selecting the latest message. Stable completion and Conversation identifiers deduplicate Outbox submissions. Failed Turns send a brief failure notice; stopped Turns do not reply automatically.
+
+Automatic final replies do not interpret frontmatter or attachment instructions. Send attachments with structured `send` content, and avoid repeating explicitly sent content in a nonempty final reply, which is also delivered automatically.
 
 Agent journals completion events and retries callback failures independently from model execution. Custom SDK hosts call `agent.resume_work()` after assembling agents, Powers, Workspaces, and subscriptions to restore pending callbacks. Application callbacks can use the same Hook and must deduplicate by `completion_id`.
 
-In Desktop, use the add button on the Messengers page to choose Telegram, Feishu/Lark, or QQ and create the corresponding Bot Account.
+In Desktop, use the add button on the Messengers page to choose Telegram or Feishu/Lark and create the corresponding Bot Account.

@@ -11,7 +11,7 @@ import type { CityExecutionProfiles } from "./CityExecutionProfiles.js";
 
 /** 创建和读取端口的明确子集；其余交互端口由既有 Runtime 持有。 */
 export type CityPowerSessionHost = Pick<PowerHostSystem,
-  "register_execution_profile" | "create_agent_session" | "read_agent_session" | "read_agent_session_messages" | "read_agent_session_message" | "stop_agent_session" | "deliver_agent_session_result">;
+  "register_execution_profile" | "create_agent_session" | "read_agent_session" | "read_agent_session_messages" | "read_agent_session_message" | "read_agent_session_text" | "read_agent_session_text_page" | "stop_agent_session" | "deliver_agent_session_result">;
 
 /** 后台结果只接受宿主路由与 JSON 数据，不接受模型执行权限或新 Turn 策略。 */
 const session_result_schema = z.object({
@@ -95,6 +95,18 @@ export function create_power_session_host(power_id: string, access: CityPowerRun
       return { session_id: input.session_id, executing: agent.sessions.runtime(input.session_id, input.type).is_executing(),
         ...(metadata.execution_profile ? { execution_profile: metadata.execution_profile } : {}), ...state };
     },
+    read_agent_session_text: async (input) => {
+      const storage = await source_storage(access, input);
+      const text = await storage.read_text(input);
+      if (text && text.session_id !== input.session_id) throw new Error("session_text_identity_invalid");
+      return text;
+    },
+    read_agent_session_text_page: async (input) => {
+      const storage = await source_storage(access, input);
+      const page = await storage.list_text_page(input);
+      if (page.items.some(text => text.session_id !== input.session_id)) throw new Error("session_text_identity_invalid");
+      return page;
+    },
     read_agent_session_message: async (input) => {
       const agent = require_agent(access, input.agent_id);
       const max_bytes = bounded_integer(input.max_bytes, 256 * 1024, 1024 * 1024, "max_bytes");
@@ -133,6 +145,16 @@ export function create_power_session_host(power_id: string, access: CityPowerRun
       };
     },
   };
+}
+
+/** 来源读取只取得已存在的存储视图，并在传输正文前核对真实归属。 */
+async function source_storage(access: CityPowerRuntimeOptions["runtime_access"], input: Parameters<PowerHostSystem["read_agent_session_text_page"]>[0]) {
+  const agent = require_agent(access, input.agent_id);
+  const storage = await agent.sessions.read_session_storage(input.session_id, input.type);
+  const metadata = await storage.read_metadata();
+  if (metadata.agent_id !== input.agent_id || metadata.session_id !== input.session_id) throw new Error("session_text_identity_invalid");
+  if (metadata.workspace_id && metadata.workspace_id !== input.workspace_id) throw new Error("session_text_workspace_denied");
+  return storage;
 }
 
 /** 参数越界直接报错，避免静默扩大来源或输出预算。 */

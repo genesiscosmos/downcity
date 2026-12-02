@@ -45,25 +45,15 @@ test("Inbox 按 Account 与平台消息 ID 幂等写入", () => {
   }
 });
 
-test("同一 Agent Turn 结果只创建一个稳定 Outbox", () => {
+test("无输入会话的结构化外发仍保持稳定 Outbox 与领取幂等", () => {
   const storage_path = create_storage_path();
   const store = new MessengerStore(storage_path);
   try {
-    const conversation = store.resolve_conversation({
-      account_id: "account-1",
-      external_chat_id: "chat-1",
-      chat_type: "private",
-      agent_id: "agent-1",
-      workspace_id: "workspace-1",
-      session_id: "session-1",
-      last_message_at: 1,
-    });
     const input = {
       delivery_id: "delivery:inbound:inbound-1",
       account_id: "account-1",
-      conversation_id: conversation.conversation_id,
-      operation: "text",
-      payload: { text: "world" },
+      operation: "message",
+      payload: { chat_id: "chat-1", content: [{ type: "text", text: "world" }] },
     };
 
     const first = store.insert_outbound(input);
@@ -71,6 +61,9 @@ test("同一 Agent Turn 结果只创建一个稳定 Outbox", () => {
 
     assert.equal(first.delivery_id, input.delivery_id);
     assert.equal(second.delivery_id, input.delivery_id);
+    assert.equal(first.conversation_id, undefined);
+    assert.deepEqual(second.payload, input.payload);
+    assert.deepEqual(store.list_conversations(), []);
     assert.equal(store.lease_next_outbound(1_000)?.delivery_id, input.delivery_id);
     assert.equal(store.lease_next_outbound(1_000), null);
   } finally {

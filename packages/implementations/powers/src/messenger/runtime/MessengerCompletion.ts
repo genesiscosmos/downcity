@@ -35,7 +35,7 @@ export function commit_messenger_completion(
         delivery_id: `delivery:${event.completion_id}:${conversation.conversation_id}`,
         account_id: conversation.account_id,
         conversation_id: conversation.conversation_id,
-        operation: "text",
+        operation: "message",
         payload: completion_payload(conversation, first, text),
       });
     }
@@ -84,7 +84,7 @@ function completion_payload(
   text: string,
 ): Record<string, unknown> {
   return {
-    text,
+    content: [{ type: "text", text }],
     chat_id: conversation.external_chat_id,
     chat_type: conversation.chat_type,
     ...(inbound ? { message_id: inbound.message.external_message_id } : {}),

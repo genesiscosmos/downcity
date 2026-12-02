@@ -73,6 +73,9 @@ export interface SessionExecutorOptions {
   /** Session 拥有的模型失败控制边界。 */
   retry_control?: SessionModelRetryControl;
 
+  /** 发布最近一次请求的 Provider 实际输入用量；不累计跨请求计费。 */
+  record_context_usage?: (usage: import("@downcity/type").SessionContextUsage) => void;
+
   /** 判断模型调用错误是否属于 Provider 上下文超限。 */
   is_context_limit: (error: unknown) => boolean;
 
@@ -131,9 +134,11 @@ export class SessionExecutor implements SessionExecutorPort {
   /** 单次执行防重入锁，退出执行后立即释放。 */
   private entered = false;
   private readonly retry_control?: SessionModelRetryControl;
+  private readonly record_context_usage?: SessionExecutorOptions["record_context_usage"];
 
   constructor(options: SessionExecutorOptions) {
     this.retry_control = options.retry_control;
+    this.record_context_usage = options.record_context_usage;
     this.session_id = String(options.session_id || "").trim();
     this.logger = options.logger;
     this.is_context_limit = options.is_context_limit;
@@ -517,10 +522,12 @@ export class SessionExecutor implements SessionExecutorPort {
     step_assistant_parts: SessionAgentMessagePart[];
   }> {
     const turn_context = input.turn_context;
+    const step_input = input.tools_override ? { ...input.step_input, finalization: true, tools: input.tools_override } : input.step_input;
     const result = await execute_session_provider_step({
       allow_empty_response: input.tools_override !== undefined || input.step_input.finalization,
-      turn_context, checkpoint: input.checkpoint, step_input: input.tools_override ? { ...input.step_input, finalization: true, tools: input.tools_override } : input.step_input,
+      turn_context, checkpoint: input.checkpoint, step_input,
       retry_control: this.retry_control, is_context_limit: this.is_context_limit, logger: this.logger,
+      record_context_usage: this.record_context_usage,
       advance_context: input.advance_context,
     });
 

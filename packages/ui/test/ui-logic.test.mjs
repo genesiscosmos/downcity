@@ -17,7 +17,7 @@ test("Chat UI 公开导出保持可用", () => {
   assert.equal(typeof chat_composer_document_to_text, "function")
 })
 
-test("canonical Agent Action 与 Error Part 投影为 UI operation", () => {
+test("canonical Agent Action 与 Error Part 分别保留活动与错误事实", () => {
   const message = session_message_to_chat_message({
     message_id: "agent-1",
     role: "agent",
@@ -30,9 +30,9 @@ test("canonical Agent Action 与 Error Part 投影为 UI operation", () => {
   assert.equal(message.role, "assistant")
   assert.equal(message.metadata.session_type, "agent")
   assert.equal(message.metadata.error, "failed")
-  assert.deepEqual(message.parts.map((part) => part.type), ["operation", "operation"])
+  assert.deepEqual(message.parts.map((part) => part.type), ["operation", "error"])
   assert.equal(message.parts[0].operation.status, "finished")
-  assert.equal(message.parts[1].operation.status, "failed")
+  assert.equal(message.parts[1].error_part.message, "failed")
 })
 
 const enter_key = (overrides = {}) => ({ key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false, altKey: false, isComposing: false, ...overrides })

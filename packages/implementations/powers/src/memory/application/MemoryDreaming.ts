@@ -2,6 +2,7 @@
  * Memory 内部 Process：低频重放可信事实，按开关、压力、预算规划后台 Job，并核对提交终态。
  * 不创建 Agent 或业务 Task，不订阅普通 Turn，也不伪造聊天接收方。停止后不开始新工作。
  */
+import type { MemoryAgentLifecycle } from "../storage/MemoryAgentLifecycle.js";
 import { createHash } from "node:crypto";
 import type { PowerLifecycleContext } from "@downcity/city/power";
 import type { MemoryDreamOptions, MemoryDreamScope, MemoryDreamSummary, MemoryDreamView, MemorySignalInput, MemoryDreamAccessResolver } from "../types/MemoryDream.js";
@@ -34,7 +35,8 @@ export class MemoryDreaming {
 
   constructor(private readonly host: PowerLifecycleContext, private readonly store: MemorySignalStore,
     private readonly jobs: MemoryJobStore, private readonly coordinator: Pick<MemoryCoordinator, "has_work" | "has_explicit_work" | "submit" | "retry" | "reconcile_committed">,
-    private readonly resolve_access: MemoryDreamAccessResolver, private readonly options: MemoryDreamOptions = {}) {
+    private readonly resolve_access: MemoryDreamAccessResolver, private readonly options: MemoryDreamOptions = {},
+    private readonly agent_lifecycle?: MemoryAgentLifecycle) {
     this.owner_id = createHash("sha256").update(host.storage.path).digest("hex");
     this.intake = new MemorySignalIntake(store);
     this.planner = new MemoryDreamPlanner(store, this.owner_id);
@@ -58,6 +60,11 @@ export class MemoryDreaming {
 
   /** 明确纠错由宿主管理输入调用，接收不意味着已经提炼或提交。 */
   async receive(input: MemorySignalInput): Promise<void> {
+    await this.run_scope(input, () => this.receive_admitted(input));
+  }
+
+  /** 从验证输入到账本提交持续保护原范围。 */
+  private async receive_admitted(input: MemorySignalInput): Promise<void> {
     if (this.stopped) throw new Error("Memory dreaming is stopping");
     await this.assert_scope(input);
     await this.intake.receive(input);
@@ -65,6 +72,11 @@ export class MemoryDreaming {
 
   /** 开关持久化后即生效；关闭不会把未完成输入标为 processed。 */
   async configure(scope: MemoryDreamScope, enabled: boolean): Promise<MemoryDreamView> {
+    return await this.run_scope(scope, () => this.configure_admitted(scope, enabled));
+  }
+
+  /** 开关写与随后读取共享准入。 */
+  private async configure_admitted(scope: MemoryDreamScope, enabled: boolean): Promise<MemoryDreamView> {
     if (this.stopped) throw new Error("Memory dreaming is stopping");
     await this.assert_scope(scope);
     await this.store.mutate(scope, (ledger) => { ledger.enabled = enabled; ledger.defer_reason = enabled ? "waiting_for_maintenance" : "disabled"; });
@@ -127,6 +139,11 @@ export class MemoryDreaming {
 
   /** 失败只在用户显式重试后重新计算，仍受同一自动范围的预算、冷却与三次尝试上限约束。 */
   async retry(scope: MemoryDreamScope, batch_id: string): Promise<MemoryDreamView> {
+    return await this.run_scope(scope, () => this.retry_admitted(scope, batch_id));
+  }
+
+  /** 重试预算、旧 Job 与提交身份属于同一次范围受理。 */
+  private async retry_admitted(scope: MemoryDreamScope, batch_id: string): Promise<MemoryDreamView> {
     await this.assert_scope(scope);
     const batch = (await this.store.read(scope)).batches.find((item) => item.batch_id === batch_id && item.owner_id === this.owner_id);
     if (!batch) throw new Error("Dream batch belongs to another City or does not exist");
@@ -177,24 +194,35 @@ export class MemoryDreaming {
     for (const scope of await this.store.scopes()) {
       if (this.stopped) return;
       try {
+        await this.run_scope(scope, async () => {
         await this.assert_scope(scope);
         await this.reconcile(scope);
         const ledger = await this.store.read(scope);
-        if (!ledger.enabled) continue;
+        if (!ledger.enabled) return;
         if (this.coordinator.has_work) {
           await this.store.mutate(scope, (state) => { state.defer_reason = this.coordinator.has_explicit_work ? "explicit_request_priority" : "memory_busy"; });
-          continue;
+          return;
         }
         const existing = ledger.batches.find((batch) => batch.owner_id === this.owner_id && ["planned", "queued"].includes(batch.status));
         const batch = existing ?? await this.planner.plan(scope, await this.resolve_access(scope));
-        if (!batch || this.stopped) continue;
+        if (!batch || this.stopped) return;
         await this.coordinator.submit(batch.input);
         await this.store.mutate(scope, (state) => {
           const current = state.batches.find((item) => item.batch_id === batch.batch_id)!;
           if (current.status === "planned") current.status = "queued";
         });
-      } catch (error) { await this.store.mutate(scope, (ledger) => { ledger.last_error = String(error); }); }
+        });
+      } catch (error) {
+        // 生命周期拒绝不能通过错误落账重新打开已删除范围。
+        try { await this.store.mutate(scope, (ledger) => { ledger.last_error = String(error); }); }
+        catch { this.source_error = String(error); }
+      }
     }
+  }
+
+  /** 只保护当前范围，不让全量扫描阻塞无关 Agent 的删除。 */
+  private async run_scope<T>(scope: MemoryDreamScope, run: () => Promise<T>): Promise<T> {
+    return this.agent_lifecycle ? await this.agent_lifecycle.run([scope.agent_id], scope, run) : await run();
   }
 
   /** succeeded 必须能对账提交回执，skipped 是正常处理终态；其余状态保留积压。 */

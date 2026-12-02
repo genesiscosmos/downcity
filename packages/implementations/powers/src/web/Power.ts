@@ -35,6 +35,7 @@ import type {
 import { WEB_POWER_ACTIONS } from "@/web/types/WebPower.js";
 import { PlaywrightBrowserProvider } from "@/web/providers/PlaywrightBrowserProvider.js";
 import { LocalBrowserProvider } from "@/web/providers/LocalBrowserProvider.js";
+import { KernelBrowserProvider } from "@/web/providers/KernelBrowserProvider.js";
 import { run_browser_operation, wait_for_browser } from "@/web/providers/BrowserOperation.js";
 import { TavilySearchProvider } from "@/web/providers/TavilySearchProvider.js";
 import { ExaSearchProvider } from "@/web/providers/ExaSearchProvider.js";
@@ -312,8 +313,7 @@ export class WebPower extends Power {
     const config = this.resolve_config(context);
     const available = Boolean(this.resolve_search_provider(context, config)
       || this.resolve_document_provider(context, config)
-      || this.browser_provider_factory
-      || config.browser_provider !== "disabled");
+      || this.resolve_browser_provider_type(config, context));
     return {
       enabled: true,
       available,
@@ -322,8 +322,12 @@ export class WebPower extends Power {
   }
 
   /** 返回当前配置实际选择的浏览器 Provider 类型；未配置时为空。 */
-  private resolve_browser_provider_type(config: WebPowerConfig): string {
+  private resolve_browser_provider_type(
+    config: WebPowerConfig,
+    context: import("@downcity/city/power").PowerContext,
+  ): string {
     if (this.browser_provider_factory) return "injected";
+    if (config.browser_provider === "kernel" && !read_secret(config.kernel_api_key, context.workspace?.env.KERNEL_API_KEY)) return "";
     return config.browser_provider === "disabled" ? "" : config.browser_provider ?? "local";
   }
 
@@ -335,7 +339,7 @@ export class WebPower extends Power {
       || this.resolve_document_provider(context, config),
     );
     const has_browser = Boolean(
-      this.browser_provider_factory || config.browser_provider !== "disabled",
+      this.resolve_browser_provider_type(config, context),
     );
     return [
       "# Web Power",
@@ -370,7 +374,7 @@ export class WebPower extends Power {
             provider: this.name,
             search_provider: this.resolve_search_provider(context, config)?.name ?? "",
             document_provider: this.resolve_document_provider(context, config)?.name ?? "",
-            browser_provider: this.resolve_browser_provider_type(config),
+            browser_provider: this.resolve_browser_provider_type(config, context),
             available: availability.available,
             reasons: availability.reasons,
           },
@@ -568,13 +572,18 @@ function web_provider_key(context: import("@downcity/city/power").PowerContext):
 
 /** 校验 WebPower 当前公开支持的内建浏览器类型。 */
 function assert_supported_config(config: WebPowerConfig | undefined): void {
+  for (const key of ["kernel_headless", "kernel_captcha_solver"] as const) {
+    if (config?.[key] !== undefined && typeof config[key] !== "boolean") throw new TypeError(`${key} must be a boolean`);
+  }
+  if (config?.kernel_proxy_mode && !["direct", "default"].includes(config.kernel_proxy_mode)) throw new TypeError("Invalid Kernel proxy mode");
+  if (config?.kernel_proxy_mode === "default" && !config.kernel_captcha_solver) throw new TypeError("Kernel default proxy requires CAPTCHA solving to be enabled");
   if (config?.search_provider && !["auto", "tavily", "exa", "deepseek", "disabled"].includes(config.search_provider)) {
     throw new TypeError(`Unsupported Web search provider: ${config.search_provider}`);
   }
   if (config?.document_provider && !["fetch", "firecrawl", "deepseek", "disabled"].includes(config.document_provider)) {
     throw new TypeError(`Unsupported Web document provider: ${config.document_provider}`);
   }
-  if (config?.browser_provider && !["local", "cdp", "disabled"].includes(config.browser_provider)) {
+  if (config?.browser_provider && !["local", "cdp", "kernel", "disabled"].includes(config.browser_provider)) {
     throw new TypeError(`Unsupported Web browser provider: ${config.browser_provider}`);
   }
 }
@@ -584,9 +593,28 @@ function resolve_builtin_browser_factory(
   config: WebPowerConfig,
 ): BrowserProviderFactory | undefined {
   if (config.browser_provider === "disabled") return undefined;
+  if (config.browser_provider === "kernel") return create_kernel_browser_provider;
   return config.browser_provider === "cdp"
     ? create_playwright_browser_provider
     : create_local_browser_provider;
+}
+
+/** 创建 Kernel 资源所有者；真正的云浏览器仅在 create_session 时分配。 */
+function create_kernel_browser_provider(
+  scope: import("@/web/types/WebPower.js").BrowserProviderScope,
+): BrowserProvider {
+  const config = scope.config;
+  const api_key = read_secret(config.kernel_api_key, scope.env.KERNEL_API_KEY);
+  if (!api_key) throw new Error("WebPower Kernel browser requires kernel_api_key or KERNEL_API_KEY");
+  return new KernelBrowserProvider({
+    api_key,
+    headless: config.kernel_headless ?? true,
+    captcha_solver: config.kernel_captcha_solver ?? false,
+    proxy_mode: config.kernel_proxy_mode ?? "direct",
+    ...(config.default_url ? { default_url: config.default_url } : {}),
+    ...(config.timeout_ms !== undefined ? { timeout_ms: config.timeout_ms } : {}),
+    ...(config.max_observation_chars !== undefined ? { max_observation_chars: config.max_observation_chars } : {}),
+  });
 }
 
 /** 根据当前作用域配置创建 Playwright/CDP Provider。 */

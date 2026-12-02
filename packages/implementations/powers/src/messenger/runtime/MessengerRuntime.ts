@@ -1,9 +1,13 @@
 /** Messenger Power 的 City 级 Bot Account、Inbox、Outbox 与 Agent Turn 运行时。 */
 
 import path from "node:path";
+import { MessengerAgentResources } from "./MessengerAgentResources.js";
 import { MessengerInteractionBridge } from "./MessengerInteractionBridge.js";
 import { SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue } from "@downcity/type";
 import { commit_messenger_completion } from "./MessengerCompletion.js";
+import { messenger_content_schema } from "./MessengerContentSchema.js";
+import { stage_messenger_content, messenger_outbound_files_root, remove_messenger_content_files, validate_messenger_outbound } from "./MessengerOutboundContent.js";
+import type { MessengerSendInput, MessengerReactInput } from "../types/MessengerContent.js";
 import { MessengerTyping } from "./MessengerTyping.js";
 import { MessengerAccounts } from "./MessengerAccounts.js";
 import type { SessionExecutionStateHookValue } from "@downcity/type";
@@ -12,6 +16,7 @@ import { createHash } from "node:crypto";
 import type {
   PowerHostSessionTurn,
   PowerLifecycleContext,
+  PowerWorkspaceHandle,
 } from "@downcity/city/power";
 import type { BaseMessengerChannel, IncomingMessengerMessage } from "@/messenger/channels/BaseMessengerChannel.js";
 import { createTelegramBot } from "@/messenger/channels/telegram/Bot.js";
@@ -54,6 +59,8 @@ export interface MessengerRuntimeAccountState {
 export class MessengerRuntime {
   /** 当前 Power 的唯一可靠状态 Store。 */
   readonly store: MessengerStore;
+  /** 本 Runtime 自行持有的 Agent 引用与短写准入。 */
+  readonly agent_resources: MessengerAgentResources;
   /** 实际执行期间的临时 typing 租约；不持久化到 Outbox。 */
   private readonly typing: MessengerTyping;
 
@@ -104,6 +111,8 @@ export class MessengerRuntime {
       create_connector: (account) => this.create_connector(account),
       stop_typing: (account_id) => this.typing.stop_account(account_id),
     });
+    this.agent_resources = new MessengerAgentResources(context, () => [...this.accounts.values()].map(runtime => runtime.account),
+      () => this.worker_tasks.size > 0 || this.active_inbox_tasks.size > 0 || this.active_turns.size > 0 || this.conversation_resolutions.size > 0);
     const access = new MessengerAccessService({ data_path: context.storage.path });
     this.interactions = new MessengerInteractionBridge({
       context, store: this.store,
@@ -162,6 +171,7 @@ export class MessengerRuntime {
   /** 所有 Channel 轮次共用的回复出口，包括委派结果触发的后续执行。 */
   commit_completion(agent_id: string, event: SessionTurnCommittedHookValue): void {
     if (this.disposed) throw new Error("Messenger is shutting down; completion retained for retry");
+    this.agent_resources.assert_available(agent_id);
     commit_messenger_completion(this.store, agent_id, event);
     void this.kick_outbox();
   }
@@ -182,7 +192,8 @@ export class MessengerRuntime {
 
   /** 使用最新配置重启一个 Account，并重置自愈重连计数。 */
   async restart_account(account: MessengerAccountConfig): Promise<void> {
-    await this.account_lifecycle.restart_account(account);
+    if (account.agent_id) await this.agent_resources.with_agent(account.agent_id, async () => await this.account_lifecycle.restart_account(account));
+    else await this.account_lifecycle.restart_account(account);
   }
 
   /**
@@ -212,82 +223,72 @@ export class MessengerRuntime {
     await this.kick_outbox();
   }
 
-  /**
-   * 为 Agent Action 创建一条经过所有权校验的可靠外发消息。
-   *
-   * 返回（中文）
-   * - 返回受理回执：消息已可靠入队，不代表已经送达平台。
-   */
-  send_from_agent(input: {
-    /** 发起操作的 Agent ID。 */
-    agent_id: string;
-    /** 目标 Conversation 对应的 Session ID。 */
-    session_id: string;
-    /** 外发正文。 */
-    text: string;
-    /** 可选最早发送时间。 */
-    available_at?: number;
-  }): MessengerDeliveryAcceptance {
-    if (this.disposed) throw new Error("Messenger is shutting down");
-    const conversation = this.store.get_conversation_by_session(input.session_id);
-    if (!conversation || conversation.agent_id !== input.agent_id) {
-      throw new Error("Messenger conversation is not owned by the current Agent");
-    }
-    const delivery = this.store.insert_outbound({
-      account_id: conversation.account_id,
-      conversation_id: conversation.conversation_id,
-      operation: "text",
-      payload: {
-        text: input.text,
-        chat_id: conversation.external_chat_id,
-        chat_type: conversation.chat_type,
-        ...(conversation.thread_id ? { thread_id: conversation.thread_id } : {}),
-      },
-      available_at: input.available_at,
-    });
-    void this.kick_outbox();
-    return { delivery_id: delivery.delivery_id, status: delivery.status };
+  /** 列出可发现的 Bot 地址与状态，不暴露凭据或输入会话历史。 */
+  list_outbound_accounts() {
+    return read_messenger_accounts_config(this.context.config.get()).accounts.map(account => ({
+      account_id: account.account_id, name: account.name, provider: account.provider,
+      enabled: account.enabled,
+      connection_state: account.enabled ? this.get_account_state(account.account_id)?.state ?? "disconnected" : "disabled",
+    }));
   }
 
-  /**
-   * 为当前 Agent 拥有的 Telegram Conversation 创建可靠 Reaction 操作。
-   *
-   * 返回（中文）
-   * - 返回受理回执：Reaction 已可靠入队，不代表已经送达平台。
-   */
-  react_from_agent(input: {
-    /** 发起操作的 Agent ID。 */
-    agent_id: string;
-    /** 目标 Conversation 对应的 Session ID。 */
-    session_id: string;
-    /** 平台目标消息 ID。 */
-    message_id: string;
-    /** Telegram 支持的 Emoji。 */
-    emoji: string;
-    /** 是否使用平台的大号 Reaction 展示。 */
-    is_big?: boolean;
-  }): MessengerDeliveryAcceptance {
+  /** 外部目标仅依赖 Bot 配置，分配给 Bot 的 Agent 不参与出站准入。 */
+  private require_outbound_account(account_id: string): MessengerAccountConfig {
     if (this.disposed) throw new Error("Messenger is shutting down");
-    const conversation = this.store.get_conversation_by_session(input.session_id);
-    if (!conversation || conversation.agent_id !== input.agent_id) {
-      throw new Error("Messenger conversation is not owned by the current Agent");
-    }
-    const runtime = this.accounts.get(conversation.account_id);
-    if (runtime?.account.provider !== "telegram") {
-      throw new Error("Messenger reaction is currently supported only for Telegram Accounts");
-    }
+    const account = read_messenger_accounts_config(this.context.config.get()).accounts.find(item => item.account_id === account_id);
+    if (!account) throw new Error(`Messenger Account not found: ${account_id}`);
+    if (!account.enabled) throw new Error(`Messenger Account is disabled: ${account_id}`);
+    return account;
+  }
+
+  /** 在调用方 Workspace 固定附件，再提交与 Session 无关的可靠消息。 */
+  send_from_agent(input: MessengerSendInput & {
+    /** 本次 Power 调用的 Agent，仅用于执行期资源准入。 */
+    agent_id: string;
+    /** 发起调用的文件上下文，支持本地和 SSH。 */
+    workspace?: PowerWorkspaceHandle;
+    /** 本次调用的取消信号。 */
+    abort_signal?: AbortSignal;
+  }): Promise<MessengerDeliveryAcceptance> {
+    return this.track_task(this.agent_resources.with_agent(input.agent_id, async () => {
+      const account = this.require_outbound_account(input.account_id);
+      const content = messenger_content_schema.parse(input.content);
+      validate_messenger_outbound(account.provider, input, content);
+      const staged = await stage_messenger_content({
+        content, workspace: input.workspace, storage_path: this.context.storage.path, abort_signal: input.abort_signal,
+      });
+      try {
+        input.abort_signal?.throwIfAborted();
+        this.require_outbound_account(input.account_id);
+        const delivery = this.store.insert_outbound({
+          account_id: input.account_id,
+          operation: "message",
+          payload: { chat_id: input.chat_id, ...(input.thread_id ? { thread_id: input.thread_id } : {}), content: staged.content },
+          available_at: input.available_at,
+        });
+        void this.kick_outbox();
+        return { delivery_id: delivery.delivery_id, status: delivery.status };
+      } catch (error) {
+        if (staged.staging_path) await fs.remove(staged.staging_path);
+        throw error;
+      }
+    }));
+  }
+
+  /** 为显式 Telegram 外部目标入队 Reaction，无需输入会话或 Agent 归属。 */
+  react_from_agent(input: MessengerReactInput & {
+    /** 本次调用 Agent，用于同步资源准入。 */
+    agent_id: string;
+  }): MessengerDeliveryAcceptance {
+    this.agent_resources.assert_available(input.agent_id);
+    const account = this.require_outbound_account(input.account_id);
+    if (account.provider !== "telegram") throw new Error("Messenger reactions require a Telegram Account");
+    validate_messenger_outbound(account.provider, input);
+    if (!/^[1-9]\d*$/.test(input.message_id) || !Number.isSafeInteger(Number(input.message_id))) throw new Error("Telegram message_id must be a positive safe integer");
     const delivery = this.store.insert_outbound({
-      account_id: conversation.account_id,
-      conversation_id: conversation.conversation_id,
-      operation: "reaction",
-      payload: {
-        chat_id: conversation.external_chat_id,
-        chat_type: conversation.chat_type,
-        message_id: input.message_id,
-        emoji: input.emoji,
-        is_big: input.is_big === true,
-        ...(conversation.thread_id ? { thread_id: conversation.thread_id } : {}),
-      },
+      account_id: input.account_id, operation: "reaction",
+      payload: { chat_id: input.chat_id, message_id: input.message_id, emoji: input.emoji,
+        is_big: input.is_big === true, ...(input.thread_id ? { thread_id: input.thread_id } : {}) },
     });
     void this.kick_outbox();
     return { delivery_id: delivery.delivery_id, status: delivery.status };
@@ -504,6 +505,7 @@ export class MessengerRuntime {
     if (pending) return await pending;
     const resolution = (async () => {
       const target = await this.resolve_account_target(account);
+      return await this.agent_resources.with_agent(target, async () => {
       const session = await this.context.system.create_agent_session({
         agent_id: target,
         type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
@@ -518,6 +520,7 @@ export class MessengerRuntime {
         session_id: session.session_id,
         last_message_at: received_at,
       });
+      });
     })();
     this.conversation_resolutions.set(route_key, resolution);
     try {
@@ -527,28 +530,6 @@ export class MessengerRuntime {
         this.conversation_resolutions.delete(route_key);
       }
     }
-  }
-
-  /**
-   * 解析一次出站投递允许的本地附件根目录。
-   *
-   * 关键点（中文）
-   * - 项目目录取自 Channel Session 的当前执行上下文，Conversation 不复制目录绑定。
-   * - 同时允许 Channel 自有存储目录，使收到的附件可以原样回传。
-   * - 顺序即优先级：首个根目录同时作为相对路径的解析基准。
-   */
-  private async resolve_outbound_attachment_roots(
-    conversation: MessengerConversationRecord,
-  ): Promise<string[]> {
-    const roots: string[] = [];
-    const workspace = await this.context.system.get_agent_session_workspace({
-      agent_id: conversation.agent_id,
-      session_id: conversation.session_id,
-      type: SESSION_TYPE_CHAT,
-    });
-    if (workspace) roots.push(workspace.workspace_path);
-    roots.push(path.join(this.context.storage.path, "accounts", conversation.account_id));
-    return roots;
   }
 
   /**
@@ -722,28 +703,23 @@ export class MessengerRuntime {
         const delivery = this.store.lease_next_outbound(OUTBOX_LEASE_MS);
         if (!delivery) return;
         const runtime = this.accounts.get(delivery.account_id);
-        const conversation = this.store.get_conversation(delivery.conversation_id);
-        if (!conversation) {
-          this.store.fail_outbound(delivery.delivery_id, "Messenger conversation is unavailable");
-          continue;
-        }
         if (!runtime?.connector || this.get_account_state(delivery.account_id)?.state !== "connected") {
           // 连接中与离线只推迟投递，不消耗有限重试次数；其他账号仍可继续外发。
           this.store.requeue_outbound(delivery.delivery_id, OFFLINE_REQUEUE_DELAY_MS);
           continue;
         }
+        let completed = false;
         try {
-          if (delivery.operation === "attachment") {
-            throw new Error(`Unsupported Messenger delivery operation: ${delivery.operation}`);
-          }
           const payload = delivery.payload;
           const thread_value = Number(payload.thread_id);
           const route = {
-            chatId: String(payload.chat_id || conversation.external_chat_id),
-            chatType: String(payload.chat_type || conversation.chat_type),
+            chatId: String(payload.chat_id || ""),
+            chatType: String(payload.chat_type || "") || undefined,
             message_id: String(payload.message_id || "") || undefined,
-            ...(Number.isFinite(thread_value) ? { messageThreadId: thread_value } : {}),
+            ...(payload.thread_id ? { thread_id: String(payload.thread_id) } : {}),
+            ...(Number.isSafeInteger(thread_value) && thread_value > 0 ? { messageThreadId: thread_value } : {}),
           };
+          const content = delivery.operation === "message" ? messenger_content_schema.parse(payload.content) : [];
           const result = delivery.operation === "reaction"
             ? await runtime.connector.sendToolAction({
                 ...route,
@@ -751,20 +727,29 @@ export class MessengerRuntime {
                 reactionEmoji: String(payload.emoji || ""),
                 reactionIsBig: payload.is_big === true,
               })
-            : await runtime.connector.sendToolText({
+            : await runtime.connector.sendToolContent({
                 ...route,
-                text: String(payload.text || ""),
-                reply_to_message: true,
-                attachment_roots: await this.resolve_outbound_attachment_roots(conversation),
+                content,
+                reply_to_message: Boolean(route.message_id),
+                attachment_roots: [messenger_outbound_files_root(this.context.storage.path)],
               });
           if (!result.success) throw new Error(result.error || "Messenger delivery failed");
           this.store.complete_outbound(delivery.delivery_id);
+          completed = true;
+          // 平台已确认后，快照清理失败只记日志，不能重试已经发送的消息。
+          await remove_messenger_content_files(this.context.storage.path, content).catch(error => {
+            this.context.logger.warn("Messenger attachment cleanup failed", { error: normalize_error(error) });
+          });
           this.store.append_activity({
             account_id: delivery.account_id,
             conversation_id: delivery.conversation_id,
             type: "delivery_completed",
           });
         } catch (error) {
+          if (completed) {
+            this.context.logger.warn("Messenger delivery bookkeeping failed after confirmation", { error: normalize_error(error) });
+            continue;
+          }
           if (this.disposed || this.accounts.get(delivery.account_id) !== runtime
             || this.get_account_state(delivery.account_id)?.state !== "connected") {
             this.store.requeue_outbound(delivery.delivery_id, OFFLINE_REQUEUE_DELAY_MS);

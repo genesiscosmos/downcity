@@ -196,6 +196,8 @@ export interface ChatInputProps {
   commands?: ChatSlashCommand[];
   /** 输入工具栏，由场景组合模型、审批等控制项。 */
   toolbar?: ReactNode;
+  /** 右侧发送控制前的宿主工具区；用于上下文用量等只读状态，业务数据由宿主提供。 */
+  submit_toolbar?: ReactNode;
   /** 发送按钮左侧的展开/收起入口，由场景决定打开或关闭哪个面板。 */
   expand?: ReactNode;
   /**

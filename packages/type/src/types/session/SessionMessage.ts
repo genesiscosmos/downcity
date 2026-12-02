@@ -284,6 +284,11 @@ export interface SessionAgentErrorPart {
   message: string;
   /** 当前错误是否允许重试恢复。 */
   recoverable: boolean;
+  /** 与错误同次持久化的展示入口；执行权限仅来自 Session 运行态。 */
+  recovery?: {
+    /** 第一批仅支持原模型步骤恢复，其他失败使用详情中的恢复说明。 */
+    kind: "retry_model";
+  };
 }
 
 /** 已持久化的 Power 回复内容，身份与顺序统一由 Session 分配。 */

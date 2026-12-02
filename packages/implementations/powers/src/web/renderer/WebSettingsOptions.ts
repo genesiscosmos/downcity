@@ -37,7 +37,7 @@ export const DEFAULT_PROVIDER = { search: "auto", document: "fetch", browser: "l
 export const PROVIDER_OPTIONS: Record<WebProviderCapability, readonly WebProviderOption[]> = {
   search: [{ value: "auto", label: "自动选择" }, { value: "tavily", label: "Tavily", credential: "tavily_api_key" }, { value: "exa", label: "Exa", credential: "exa_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }],
   document: [{ value: "fetch", label: "Fetch" }, { value: "firecrawl", label: "Firecrawl", credential: "firecrawl_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }],
-  browser: [{ value: "local", label: "Local Chrome" }, { value: "cdp", label: "Remote CDP" }],
+  browser: [{ value: "local", label: "Local Chrome" }, { value: "cdp", label: "Remote CDP" }, { value: "kernel", label: "Kernel", credential: "kernel_api_key" }],
 };
 
 /** 控制台入口仅传受控凭据标识，不允许展示组件选择任意 URL。 */

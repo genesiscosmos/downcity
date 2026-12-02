@@ -8,6 +8,7 @@
  */
 
 import path from "node:path";
+import { read_shell_agent_references } from "./session/ShellAgentReferences.js";
 import { ShellCompletionDelivery } from "./session/ShellCompletionDelivery.js";
 import type { ShellCompletionHandler } from "@downcity/type/shell";
 import type {
@@ -89,6 +90,39 @@ export class Shell {
       run_action: async (params) =>
         await this.run_action(params.action, params.payload, params.execution),
     });
+  }
+
+  /** 删除复核期间短暂冻结启动，正在进行的启动/exec 仍由原调用负责。 */
+  private readonly resource_guards = new Map<string, number>();
+  private readonly admitted_starts = new Map<string, number>();
+
+  /** 不停止进程，也不等待长命令；已受理启动构成真实占用。 */
+  guard_agent_resources(agent_id: string): () => void {
+    if (this.admitted_starts.has(agent_id) || this.admitted_starts.has("*") || this.active_commands || this.pending_starts.size) throw new Error("resource_busy: Shell start is in progress");
+    this.resource_guards.set(agent_id, (this.resource_guards.get(agent_id) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        const count = (this.resource_guards.get(agent_id) ?? 1) - 1;
+        if (count) this.resource_guards.set(agent_id, count); else this.resource_guards.delete(agent_id);
+      }
+    };
+  }
+
+  /** 内存进程与磁盘回投取自本 Shell 自己的事实源，不触发 recover。 */
+  async inspect_agent_resources(agent_id: string): Promise<import("@downcity/type/shell").ShellAgentReference[]> {
+    const binding = this.require_binding();
+    const current = [...this.state.starting_sessions.values(), ...[...this.state.sessions.values()].map(session => session.snapshot)];
+    const live = new Set(current.filter(session => ["starting", "running"].includes(session.status)).map(session => session.shell_id));
+    const references = await read_shell_agent_references(binding.data_path, agent_id, binding.workspace_id === `agent-main:${agent_id}`, live);
+    if (this.admitted_starts.has(agent_id) || this.admitted_starts.has("*")) references.push({ kind: "shell_admission", state: "starting" });
+    for (const snapshot of current) {
+      if (["starting", "running"].includes(snapshot.status) && (snapshot.completion_target?.agent_id === agent_id || binding.workspace_id === `agent-main:${agent_id}`)
+        && !references.some(reference => reference.shell_id === snapshot.shell_id && reference.kind === "shell_process")) references.push({ kind: "shell_process", shell_id: snapshot.shell_id, state: snapshot.status });
+    }
+    if (this.active_commands || this.pending_starts.size) references.push({ kind: "shell_admission", state: "running" });
+    return references;
   }
 
   /** 将 Shell 一次性绑定到 Workspace，并创建由自身持有的持久 Sandbox。 */
@@ -243,6 +277,8 @@ export class Shell {
 
   /** 在当前 Workspace 的持久 Sandbox 中执行一次短命令。 */
   async run_sandbox_command(input: WorkspaceShellSandboxCommandInput) {
+    this.require_active();
+    if (this.resource_guards.size) throw new Error("resource_busy: Shell admission is guarded");
     const context = this.create_host_context();
     const execution_dir = path.join(
       this.require_binding().data_path,
@@ -271,6 +307,20 @@ export class Shell {
     payload: Record<string, unknown>,
     execution: PrivateShellExecutionContext,
   ): Promise<ShellActionResponse> {
+    this.require_active();
+    if (action !== "start" && action !== "exec") return await this.run_accepted_action(action, payload, execution);
+    const agent_id = execution.session?.agent_id ?? "*";
+    if (this.resource_guards.has(agent_id) || (agent_id === "*" && this.resource_guards.size)) throw new Error("resource_busy: Shell admission is guarded");
+    this.admitted_starts.set(agent_id, (this.admitted_starts.get(agent_id) ?? 0) + 1);
+    try { return await this.run_accepted_action(action, payload, execution); }
+    finally {
+      const count = (this.admitted_starts.get(agent_id) ?? 1) - 1;
+      if (count) this.admitted_starts.set(agent_id, count); else this.admitted_starts.delete(agent_id);
+    }
+  }
+
+  /** 启动准入已固定后执行原 Shell 动作；异步恢复与启动均处于拥有者占用内。 */
+  private async run_accepted_action(action: ShellToolAction, payload: Record<string, unknown>, execution: PrivateShellExecutionContext): Promise<ShellActionResponse> {
     this.require_active();
     if (this.reset_promise && (action === "start" || action === "exec")) {
       throw new Error("Shell Sandbox is resetting");

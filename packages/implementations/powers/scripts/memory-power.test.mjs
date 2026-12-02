@@ -9,7 +9,19 @@ import { MemoryProfile } from "../bin/memory/runtime/MemoryAgreementProjection.j
 import { build_profile_updates, mark_profile_snapshot } from "../bin/memory/runtime/MemoryContext.js";
 import { MemoryJobStore } from "../bin/memory/storage/MemoryJobStore.js";
 import { create_memory_session_tools } from "../bin/memory/runtime/MemoryRecordTools.js";
-import { management_memory_sources } from "../bin/memory/application/MemorySourceBinding.js";
+import { capture_memory_source } from "../bin/memory/application/MemorySourceBinding.js";
+const management_memory_sources = (operation_id, input) => {
+  const text = JSON.stringify(input);
+  return [capture_memory_source({ source_type: "management_input", role: "user", locator: { operation_id }, excerpt: text }, text)];
+};
+import { MemorySignalStore } from "../bin/memory/storage/MemorySignalStore.js";
+import { MemorySignalIntake } from "../bin/memory/application/MemorySignalIntake.js";
+import { MemoryDreamPlanner } from "../bin/memory/application/MemoryDreamPlanner.js";
+import { MemoryRecords } from "../bin/memory/application/MemoryRecords.js";
+import { MemoryService } from "../bin/memory/application/MemoryService.js";
+import { memory_job_changes } from "../bin/memory/application/MemoryJobCommit.js";
+import { create_power_session_host } from "../../../city/bin/city/power/CityPowerSessionHost.js";
+import { create_session_storage } from "../../../agent/scripts/helpers/SessionStorageFixture.mjs";
 import { MEMORY_SESSION_KIND } from "../bin/memory/types/MemorySession.js";
 import { resolve_session_power_system_blocks } from "../../../agent/bin/session/input/SessionSystem.js";
 import { StepInput } from "../../../agent/bin/session/input/StepInput.js";
@@ -17,6 +29,8 @@ import { fit_request } from "../../../agent/bin/session/runner/RequestBudget.js"
 
 async function start(context, use_builtin_routing = false) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-memory-integration-"));
+  // 合成宿主声明的 Agent 必须具有真实隔离目录，供生命周期身份核验。
+  await fs.mkdir(path.join(root, "agents", "synthetic_agent"), { recursive: true });
   context.after(async () => await fs.rm(root, { recursive: true, force: true }));
   const storage = new FileMemoryStorageAdapter({ root_path: path.join(root, "data") });
   const provider = new BuiltinMemoryProvider({ storage });
@@ -38,13 +52,14 @@ async function activate(storage, type, id) {
   await publish_memory_migration({ storage, scope_prefix: prefix, preview, expected_preview_hash: memory_migration_preview_hash(preview), authorization: "explicit_management_migration", confirmed_empty: true, with_write_barrier: async (publish) => await publish() });
 }
 
-test("host User and Agent both manage individual records with current version and authenticated source", async (context) => {
+test("host User and Agent manage records with current versions and no fabricated Session", async (context) => {
   const { storage, actions } = await start(context);
   await activate(storage, "user", "local"); await activate(storage, "agent", "synthetic_agent");
   for (const routing of [{ scope: "user" }, { scope: "agent", agent_id: "synthetic_agent" }]) {
     const saved = await actions.get("memory.remember").run({ routing, payload: { scope: routing.scope, kind: "agreement", content: `条件 ${routing.scope}`, request_id: `create-${routing.scope}` } });
     assert.equal(saved.status, "committed"); assert.equal(saved.record.kind, "agreement"); assert.equal("title" in saved.record, false);
-    assert.equal(saved.record.sources[0].source_type, "management_input");
+    assert.equal("sources" in saved.record, false);
+    assert.equal(saved.record.session_id, undefined); assert.equal(saved.record.agent_id, undefined);
     const current = await actions.get("memory.read").run({ routing, payload: { memory_id: saved.record.memory_id } });
     const update = { memory_id: current.memory.memory_id, expected_version: current.memory.version, content: `更正 ${routing.scope}`, request_id: `update-${routing.scope}` };
     const receipt = await actions.get("memory.update").run({ routing, payload: update });
@@ -77,7 +92,7 @@ test("first-use empty scopes allow system and turn hooks including unregistered 
     for (const hook of [power.hooks.pipeline["session.system_context"][0], power.hooks.pipeline["session.turn_context"][0]]) {
       await hook({ context: runtime, value: { blocks: [], system_blocks: [] } });
     }
-    assert.equal((await provider.read_version({ access: { agent_id: "synthetic_agent", workspace_id, city_memory_available: true }, scope: "workspace" })).scope_version, "0");
+    assert.equal((await provider.transactions.read_version({ access: { agent_id: "synthetic_agent", workspace_id, city_memory_available: true }, scope: "workspace" })).scope_version, "0");
   }
 });
 
@@ -86,7 +101,7 @@ test("default builtin composition protects an external User Profile while a new 
   await fs.mkdir(path.join(root, "user"), { recursive: true });
   await fs.writeFile(path.join(root, "user/PROFILE.md"), "synthetic legacy rule");
   const access = { agent_id: "synthetic_agent", workspace_id: "agent-main:synthetic_agent", city_memory_available: true };
-  assert.equal((await provider.read_version({ access, scope: "agent" })).scope_version, "0");
+  assert.equal((await provider.transactions.read_version({ access, scope: "agent" })).scope_version, "0");
   const hook = power.hooks.pipeline["session.system_context"][0];
   await assert.rejects(hook({ context: { agent: { id: access.agent_id }, workspace: { id: access.workspace_id }, session: { kind: "chat" } }, value: { blocks: [], system_blocks: [] } }), /Memory context unavailable/);
   await assert.rejects(fs.stat(path.join(root, "user/memory/runtime/records/current.json")), { code: "ENOENT" });
@@ -97,12 +112,12 @@ test("full projection exceeds old truncation limits, deletion explicitly retires
   await activate(storage, "user", "local"); await activate(storage, "agent", "synthetic_agent");
   const access = { agent_id: "synthetic_agent", city_memory_available: true };
   const rules = Array.from({ length: 4 }, (_, index) => ({ operation: "create", kind: "agreement", content: `${index}: ${"完整条件".repeat(2000)}`, sources: management_memory_sources(`op-${index}`, { input: `rule-${index}` }) }));
-  const receipt = await provider.commit({ access, scope: "agent", commit_id: "large-profile", changes: rules });
+  const receipt = await provider.transactions.commit({ access, scope: "agent", commit_id: "large-profile", changes: rules });
   const profile = new MemoryProfile(provider);
   const frozen = await profile.context_block({ scope: "agent", agent_id: access.agent_id });
   assert.ok(frozen.content.length > 32000); assert.ok(frozen.content.includes(rules[3].content));
   const removed = receipt.changes[0].record;
-  await provider.commit({ access, scope: "agent", commit_id: "remove-rule", changes: [{ operation: "delete", memory_id: removed.memory_id, expected_version: removed.version, sources: management_memory_sources("delete-op", {}) }] });
+  await provider.transactions.commit({ access, scope: "agent", commit_id: "remove-rule", changes: [{ operation: "delete", memory_id: removed.memory_id, expected_version: removed.version, sources: management_memory_sources("delete-op", {}) }] });
   const updates = await build_profile_updates(profile, access.agent_id, [{ source: "power", name: "memory/core/agent", content: mark_profile_snapshot(frozen) }]);
   const update = updates.find((block) => block.name === "memory/update/agent");
   assert.ok(update.content.includes(removed.memory_id)); assert.ok(!update.checkpoint_block.content.includes(removed.content));
@@ -140,13 +155,141 @@ test("Job staging binds original sources, actual read version and declared kind;
   assert.equal(staged.committed, false);
   const current = await jobs.read(job.job_id);
   const { memory_job_changes } = await import("../bin/memory/application/MemoryJobCommit.js");
-  const receipt = await provider.commit({ access: input.access, scope: "agent", commit_id: `job:${job.job_id}`, changes: memory_job_changes(current) });
+  const receipt = await provider.transactions.commit({ access: input.access, scope: "agent", commit_id: `job:${job.job_id}`, changes: memory_job_changes(current) });
   assert.equal(receipt.changes[0].record.kind, "agreement");
-  assert.equal(receipt.changes[0].record.sources[0].role, "user");
+  assert.equal("sources" in receipt.changes[0].record, false);
   await assert.rejects(tools.memory_stage.execute({ changes: [change] }, runtime), /one outcome/);
 
 });
 
+
+test("semantic workflows accept direct records, preserve creation context and digest only SQLite body text", async (context) => {
+  const { root, provider } = await start(context);
+  const access = { agent_id: "synthetic_agent", workspace_id: "project", city_memory_available: true };
+  const session_id = "a65c231b-af6b-41f8-b4ed-4cd51c378d4e";
+  await fs.mkdir(path.join(root, "source"), { recursive: true });
+  const session_storage = await create_session_storage({ agent_id: access.agent_id, session_id, workspace_id: "project",
+    origin: { category: "chat", type: "chat" }, database_path: path.join(root, "source/sessions.db"), files: {} });
+  await session_storage.initialize(); context.after(async () => await session_storage.dispose());
+  const message = (message_id, role, text, extra = {}) => ({ message_id, session_id, turn_id: "source-turn", revision: 1, role,
+    created_at: 1, updated_at: 1, meta: { from: { kind: "user", user_id: "local" } },
+    parts: [{ part_id: `${message_id}-text`, sequence: 1, type: "text", text }], ...extra });
+  const tool_payload = "TOOL_ONLY_".repeat(250_000);
+  await session_storage.create_message(message("user", "user", "Keep complete conditions", { parts: [
+    { part_id: "user-text", sequence: 1, type: "text", text: "Keep complete conditions" },
+    { part_id: "user-context", sequence: 2, type: "context", tag: "synthetic", context: "CONTEXT_ONLY" },
+  ] }));
+  await session_storage.create_message(message("agent", "agent", "Observed a bounded result", { state: "streaming", stable_part_sequence: 1, parts: [
+    { part_id: "agent-text", sequence: 1, step_id: "step", type: "text", text: "Observed a bounded result", state: "done" },
+    { part_id: "agent-tool", sequence: 2, step_id: "step", type: "tool", tool_call_id: "call", tool_name: "synthetic", state: "running", input: { payload: tool_payload } },
+  ] }));
+  const sessions = { get: async () => ({ workspace_id: "project", kind: "normal" }), read_session_storage: async () => session_storage };
+  const ports = create_power_session_host("memory", { get_agent: () => ({ sessions }) }, {});
+  let reads = 0;
+  const host = { system: { ...ports, read_agent_session_text_page: async (input) => { reads++; return ports.read_agent_session_text_page(input); },
+    read_agent_session_messages: async () => { throw new Error("Full history forbidden"); },
+    read_agent_session_message: async () => { throw new Error("Full message forbidden"); } } };
+  const caller = { agent: { id: access.agent_id, sessions }, workspace: { id: "project" }, session: { id: "caller", type: "chat" } };
+  const records = new MemoryRecords(provider);
+  const initial = await records.remember(caller, access, { scope: "agent", kind: "agreement", content: "Keep explicit conditions" });
+  const jobs = new MemoryJobStore(path.join(root, "semantic-jobs")); await jobs.initialize(); context.after(async () => await jobs.dispose());
+  const submit = async (input) => jobs.create({ ...input, model: { downtown: "synthetic", id: "model" }, binding_id: "binding" });
+  const service = new MemoryService(provider, jobs, { submit }, host, { subscribe: async () => {} });
+  const revise = await service.revise(caller, access, { memory_id: initial.record.memory_id, expected_version: initial.record.version,
+    instruction: "Keep all conditions and add an explicit limit", evidence: "Limit applies only to this project" });
+  const replay = await service.revise({ ...caller, session: { id: "later-caller", type: "work" } }, access,
+    { memory_id: initial.record.memory_id, expected_version: initial.record.version, instruction: "Keep all conditions and add an explicit limit", evidence: "Limit applies only to this project" });
+  assert.equal(replay.job_id, revise.job_id); assert.equal(reads, 0);
+  const optimize = await service.optimize(caller, access, { scope: "agent", kind: "agreement" });
+  const optimize_job = await jobs.read(optimize.job_id);
+  assert.equal(optimize_job.sources[0].bound_source.source_type, "memory_record");
+  assert.ok(optimize_job.sources[0].text.includes(initial.record.content)); assert.equal(reads, 0);
+  const digest = await service.digest(caller, access, { session_id, type: "chat", scope: "agent", kind: "knowledge" });
+  const digest_job = await jobs.read(digest.job_id);
+  assert.ok(reads > 0);
+  assert.deepEqual(digest_job.sources.map(source => source.text), ["Keep complete conditions", "Observed a bounded result"]);
+  assert.deepEqual(digest_job.creation_context, { agent_id: access.agent_id, session_id: "caller", session_type: "chat" });
+  for (const [view, content] of [[revise, "Keep explicit conditions within this project"], [optimize, "Keep explicit conditions when making changes"]]) {
+    const job = await jobs.read(view.job_id);
+    await jobs.update(job.job_id, { status: "running", session_id: `memory-${job.kind}` });
+    const tools = create_memory_session_tools({ jobs, provider }, job.job_id);
+    const runtime = { agent_id: access.agent_id, session_id: `memory-${job.kind}`, session_type: "work", session_kind: MEMORY_SESSION_KIND };
+    await tools.memory_sources.execute({}, runtime);
+    await tools.memory_query.execute({ query: "conditions" }, runtime);
+    await tools.memory_read.execute({ memory_id: initial.record.memory_id }, runtime);
+    const source = job.sources[0];
+    // 第二个任务使用原固定版本，应被并发提交校验拒绝，而不会覆盖修订。
+    if (job.kind === "optimize") {
+      await assert.rejects(tools.memory_stage.execute({ changes: [{ operation: "update", memory_id: initial.record.memory_id, expected_version: initial.record.version,
+        content, source_ids: [source.source_id], source_excerpts: [{ source_id: source.source_id, excerpt: source.text }] }] }, runtime), /fixed optimization inventory/);
+      continue;
+    }
+    await tools.memory_stage.execute({ changes: [{ operation: "update", memory_id: initial.record.memory_id, expected_version: initial.record.version,
+      content, source_ids: [source.source_id], source_excerpts: [{ source_id: source.source_id, excerpt: source.text }] }] }, runtime);
+    const staged = await jobs.read(job.job_id);
+    const receipt = await provider.transactions.commit({ access, scope: "agent", commit_id: `job:${job.job_id}`, creation_context: job.creation_context, changes: memory_job_changes(staged) });
+    assert.equal(receipt.changes[0].record.session_id, "caller");
+    assert.equal(receipt.changes[0].record.created_at, initial.record.created_at);
+    assert.equal(receipt.changes[0].record.content, content);
+  }
+  const refreshed = await service.optimize(caller, access, { scope: "agent", kind: "agreement" });
+  for (const view of [refreshed, digest]) {
+    const job = await jobs.read(view.job_id);
+    const source = job.sources[0];
+    await jobs.update(job.job_id, { status: "running", session_id: `final-${job.kind}` });
+    const tools = create_memory_session_tools({ jobs, provider }, job.job_id);
+    const runtime = { agent_id: access.agent_id, session_id: `final-${job.kind}`, session_type: "work", session_kind: MEMORY_SESSION_KIND };
+    await tools.memory_sources.execute({}, runtime);
+    await tools.memory_query.execute({ query: "conditions" }, runtime);
+    const current = (await provider.read({ access, memory_id: initial.record.memory_id })).memory;
+    if (job.kind === "optimize") await tools.memory_read.execute({ memory_id: current.memory_id }, runtime);
+    const change = job.kind === "digest"
+      ? { operation: "create", kind: "knowledge", title: "Bounded digest", content: "A bounded condition was observed" }
+      : { operation: "update", memory_id: current.memory_id, expected_version: current.version, content: "Keep all explicit conditions within this project" };
+    await tools.memory_stage.execute({ changes: [{ ...change, source_ids: [source.source_id], source_excerpts: [{ source_id: source.source_id, excerpt: source.text }] }] }, runtime);
+    const staged = await jobs.read(job.job_id);
+    const receipt = await provider.transactions.commit({ access, scope: "agent", commit_id: `job:${job.job_id}`, creation_context: job.creation_context,
+      expected_scope_version: job.kind === "optimize" ? job.input_scope_version : undefined, changes: memory_job_changes(staged) });
+    assert.equal(receipt.changes[0].record.session_id, "caller");
+    assert.equal(receipt.changes[0].record.agent_id, access.agent_id);
+    if (job.kind === "optimize") assert.equal(receipt.changes[0].record.created_at, initial.record.created_at);
+    assert.equal("sources" in receipt.changes[0].record, false);
+  }
+});
+
+test("background Task facts retain internal inputs and commit knowledge without a fabricated Session", async (context) => {
+  const { root, provider } = await start(context);
+  const access = { agent_id: "synthetic_agent", city_memory_available: true };
+  const scope = { agent_id: access.agent_id, scope: "agent" };
+  const signals = new MemorySignalStore(path.join(root, "background-signals")); await signals.initialize(); context.after(() => signals.dispose());
+  const intake = new MemorySignalIntake(signals);
+  const text = "Accepted a bounded artifact with an explicit condition; no causal explanation was verified";
+  const source = capture_memory_source({ source_type: "task_fact", role: "agent", excerpt: text,
+    locator: { event_id: "event", task_id: "task", item_id: "item" } }, text);
+  const input = { ...scope, event_id: "event", event_type: "task_accepted", producer: "task", occurred_at: new Date().toISOString(),
+    sources: [{ source_id: source.source_id, agent_id: access.agent_id, category: "task", role: "agent", text, bound_source: source }],
+    source_boundary: "fixed Task acceptance fact", workspace_share_allowed: false };
+  const signal = await intake.receive(input);
+  assert.equal((await intake.receive(input)).signal_id, signal.signal_id);
+  const planner = new MemoryDreamPlanner(signals, "synthetic-owner");
+  assert.equal(await planner.plan(scope, access), undefined);
+  await signals.mutate(scope, ledger => { ledger.enabled = true; });
+  const batch = await planner.plan(scope, access);
+  assert.equal(batch.input.sources[0].bound_source.source_type, "task_fact");
+  const jobs = new MemoryJobStore(path.join(root, "background-jobs")); await jobs.initialize(); context.after(() => jobs.dispose());
+  const job = await jobs.create({ ...batch.input, model: { downtown: "synthetic", id: "model" }, binding_id: "binding" });
+  await jobs.update(job.job_id, { status: "running", session_id: "background-computation" });
+  const runtime = { agent_id: access.agent_id, session_id: "background-computation", session_type: "work", session_kind: MEMORY_SESSION_KIND };
+  const tools = create_memory_session_tools({ jobs, provider }, job.job_id);
+  await tools.memory_sources.execute({}, runtime);
+  await tools.memory_query.execute({ query: "artifact" }, runtime);
+  await tools.memory_stage.execute({ changes: [{ operation: "create", kind: "knowledge", title: "Artifact condition", content: text,
+    source_ids: [source.source_id], source_excerpts: [{ source_id: source.source_id, excerpt: text }] }] }, runtime);
+  const staged = await jobs.read(job.job_id);
+  const receipt = await provider.transactions.commit({ access, scope: "agent", commit_id: `job:${job.job_id}`, changes: memory_job_changes(staged) });
+  assert.equal(receipt.changes[0].record.kind, "knowledge"); assert.equal(receipt.changes[0].record.agent_id, access.agent_id);
+  assert.equal(receipt.changes[0].record.session_id, undefined); assert.equal("sources" in receipt.changes[0].record, false);
+});
 
 test("generic context checkpoint preserves frozen ordering and rejects cross-Power replacement", async () => {
   let written;

@@ -1,4 +1,4 @@
-/** Memory 的唯一内容与来源契约。宿主绑定归属及证据，模型只提交内容和来源选择。 */
+/** Memory 内容与身份契约：调用方提交内容，宿主维护创建归属、版本与时间；计算来源仅用于内部审计。 */
 
 /** 调用方可选择的范围；真实身份只由宿主解析。 */
 export type MemoryScopeType = "user" | "agent" | "workspace";
@@ -15,14 +15,14 @@ export interface MemoryScope {
   id: string;
 }
 
-/** 普通调用只选择同 Session 已获准读取的 canonical 文本。 */
-export interface MemorySourceSelector {
-  /** 当前 Session 中的原始消息身份。 */
-  message_id: string;
-  /** 消息包含多个 Part 或引用工具结果时必须指定的文本 Part。 */
-  part_id?: string;
-  /** 必须连续匹配获准读取原文的摘录；省略时宿主有界捕获。 */
-  excerpt?: string;
+/** 宿主绑定的首次创建位置，只用于追溯，不代表内容实证；管理端可没有执行归属。 */
+export interface MemoryCreationContext {
+  /** 首次创建时的调用 Agent，不能由普通输入指定。 */
+  agent_id?: string;
+  /** 首次创建所在的真实 Session；无 Session 时省略。 */
+  session_id?: string;
+  /** 与 session_id 配对的存储分类，不从当前更新会话回填。 */
+  session_type?: string;
 }
 
 /** 来源定位按来源类型约束，不能扩展任意 metadata。 */
@@ -50,8 +50,8 @@ export type MemorySourceLocator =
       message_id: string;
       /** 被实际读取的原始文本 Part 身份。 */
       part_id: string;
-      /** 实际被捕获的 canonical 文本字段；结构化折叠包不冒充完整工具输出。 */
-      field?: "text" | "model_output";
+      /** 实际捕获的正文路径，仅为 text 或 Input 的 content.<index>.text。 */
+      field?: string;
       /** 原始 Part 文本 UTF-16 半开区间起点。 */
       start_offset: number;
       /** 原始 Part 文本 UTF-16 半开区间终点。 */
@@ -74,6 +74,12 @@ export type MemorySourceLocator =
       truncated?: boolean;
     }
   | {
+      /** 整理时固定读取的已有记录身份，只表达计算输入，不提供新实证。 */
+      memory_id: string;
+      /** 该输入记录当时的并发版本。 */
+      version: string;
+    }
+  | {
       /** 人工迁移选择固化的历史材料身份。 */
       snapshot_id: string;
     };
@@ -83,7 +89,7 @@ export interface MemorySource {
   /** 宿主生成并绑定实际捕获内容的来源身份。 */
   source_id: string;
   /** 真实来源性质，模型不能自行填写。 */
-  source_type: "request" | "management_input" | "session_message" | "task_fact" | "legacy_snapshot";
+  source_type: "request" | "management_input" | "session_message" | "task_fact" | "legacy_snapshot" | "memory_record";
   /** 原始角色；请求必须保持 request，未知历史保持 unknown。 */
   role: "request" | "user" | "agent" | "tool" | "unknown";
   /** 实际捕获文本的 SHA-256，不声称覆盖完整 Session。 */
@@ -118,7 +124,7 @@ export type MemoryContent =
     };
 
 /** 系统管理的记录字段，普通写入不得覆盖。 */
-export interface MemoryRecordIdentity {
+export interface MemoryRecordIdentity extends MemoryCreationContext {
   /** 系统生成的逻辑身份，不授予路径访问。 */
   memory_id: string;
   /** 宿主绑定的真实归属。 */
@@ -127,8 +133,6 @@ export interface MemoryRecordIdentity {
   version: string;
   /** 当前有效性，不表示事实可信程度。 */
   state: MemoryState;
-  /** 本版依据及真实请求来源，至少一项。 */
-  sources: MemorySource[];
   /** 初次创建的宿主 UTC ISO 时间。 */
   created_at: string;
   /** 当前版本发布的宿主 UTC ISO 时间。 */
@@ -142,8 +146,6 @@ export type MemoryRecord = MemoryRecordIdentity & MemoryContent;
 export type MemoryRememberInput = MemoryContent & {
   /** 有限范围选择器，由宿主绑定真实身份。 */
   scope: MemoryScopeType;
-  /** 可选的同 Session canonical 文本选择。 */
-  source_refs?: MemorySourceSelector[];
   /** 重试时复用的业务幂等键。 */
   request_id?: string;
 };
@@ -158,8 +160,6 @@ export interface MemoryUpdateInput {
   content: string;
   /** Knowledge 必填，Agreement 禁止，由已读类型进一步校验。 */
   title?: string;
-  /** 本版使用的原始消息选择。 */
-  source_refs?: MemorySourceSelector[];
   /** 重试复用的业务幂等键。 */
   request_id?: string;
 }
@@ -172,8 +172,6 @@ export interface MemoryForgetInput {
   expected_version: string;
   /** 默认 deleted；invalidated 表示撤销或不再适用。 */
   state?: "invalidated" | "deleted";
-  /** 操作的原始来源选择。 */
-  source_refs?: MemorySourceSelector[];
   /** 重试复用的业务幂等键。 */
   request_id?: string;
 }

@@ -18,7 +18,7 @@
   .dc-item-size-default { min-height: 3.5rem; padding: calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 3.5); }
   .dc-item-size-sm { min-height: 2.5rem; padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3); }
   .dc-item-default { background: transparent; }
-  .dc-item:where(.dc-item-outline, .dc-item-muted) { background: var(--surface-container-background); }
+  .dc-item:where(.dc-item-outline, .dc-item-muted) { background: var(--context-raised-background); }
   .dc-item-media { display: flex; flex-shrink: 0; align-items: center; justify-content: center; color: var(--surface-muted-foreground); }
   .dc-item-media:where(.dc-item-media-default, .dc-item-media-icon) svg { width: 1rem; height: 1rem; }
   .dc-item-media-icon { width: 2.25rem; height: 2.25rem; border: 1px solid var(--surface-media-border); border-radius: var(--ui-radius-item); background: var(--surface-media-background); }

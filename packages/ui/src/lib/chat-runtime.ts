@@ -78,6 +78,8 @@ export class DowncityChatRuntime {
     if (this.snapshot.retry_message_id !== message_id || !this.options.retry_message) throw new Error("This message cannot be retried");
     await this.options.retry_message(message_id);
   }
+  /** Session 连接发布单一权威运行态，展示身份不等于可执行权限。 */
+  set_session_runtime(session_runtime: import("@downcity/type").SessionRuntimeSnapshot): void { this.update({ session_runtime }); }
   /** 修改模型。 */
   set_model(model_id: string): void { this.update({ model_id }); }
   /** 修改 approval 模式。 */

@@ -5,6 +5,7 @@
  * 允许从 Error.message 精确匹配已知领域代码，绝不按前缀放行任意异常消息。
  */
 import type { SafeErrorDiagnostic } from "@/types/agent/SafeErrorDiagnostic.js";
+import { read_model_error } from "@downcity/type";
 
 const error_names = new Set([
   "Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "URIError", "EvalError",
@@ -51,8 +52,13 @@ function project_error(error: unknown, depth: number, seen: Set<unknown>, budget
   const phase = typeof record.phase === "string" && failure_phases.has(record.phase) ? record.phase : undefined;
   const sqlite_code = typeof record.sqlite_code === "number" && Number.isSafeInteger(record.sqlite_code)
     && record.sqlite_code > 0 && record.sqlite_code <= 0x7fffffff ? record.sqlite_code : undefined;
+  const model_error = read_model_error(record.model_error ?? record);
   const diagnostic: SafeErrorDiagnostic = { name, ...(code ? { code } : {}), ...(phase ? { phase } : {}),
-    ...(sqlite_code ? { sqlite_code } : {}) };
+    ...(sqlite_code ? { sqlite_code } : {}),
+    ...(model_error?.timeout_phase ? { timeout_phase: model_error.timeout_phase } : {}),
+    ...(model_error?.step_timeout_reason ? {
+      step_timeout_reason: model_error.step_timeout_reason, timeout_ms: model_error.timeout_ms,
+    } : {}) };
   if (error.cause !== undefined) diagnostic.cause = project_error(error.cause, depth + 1, seen, budget);
   if (record.secondary_error !== undefined) diagnostic.secondary_error = project_error(record.secondary_error, depth + 1, seen, budget);
   if (error instanceof AggregateError) {

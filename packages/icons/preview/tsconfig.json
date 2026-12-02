@@ -1,7 +1,9 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "paths": {
+      "@common/*": ["../../../../private/apps/desktop/src/common/*"],
       "@/*": ["../../../../private/apps/desktop/src/renderer/*"]
     }
   },

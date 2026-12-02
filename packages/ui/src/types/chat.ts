@@ -4,6 +4,7 @@
  * 该协议刻意贴近 Session SDK 的 canonical message，不包含网络、存储或
  * Electron 能力；宿主负责把自己的 SessionMessage 投影到这里。
  */
+import type { ChatRecoveryProps } from "./chat-recovery";
 import type * as React from "react";
 import type { DowncityChatInputPart } from "./chat-runtime-input";
 
@@ -12,7 +13,7 @@ export type DowncityChatStatus = "ready" | "submitted" | "streaming" | "building
 /** 消息角色。 */
 export type DowncityChatMessageRole = "user" | "assistant" | "system" | "error";
 /** 消息 part 类型。 */
-export type DowncityChatMessagePartType = "text" | "reasoning" | "tool" | "interaction" | "file" | "source" | "operation" | "changed-files" | "data" | "step-start" | "input";
+export type DowncityChatMessagePartType = "text" | "reasoning" | "tool" | "interaction" | "file" | "source" | "operation" | "changed-files" | "data" | "step-start" | "input" | "error";
 
 /** Chat 消息中的结构化 Part；运行时输入使用独立的 input 协议。 */
 export type DowncityChatMessagePart = DowncityChatContentPart | DowncityChatInputPart;
@@ -23,6 +24,7 @@ export interface DowncityChatContentPart {
   /** part 类型；input 使用独立的判别分支。 */ type: Exclude<DowncityChatMessagePartType, "input">;
   /** canonical 活动快照；SDK 保留字段供完整 Activity 使用，不重新猜测工具语义。 */ activity_part?: import("./chat-blocks").AgentActivityPart;
   /** canonical 交互请求与已保存历史结果；待处理表单由 StatusPanel 持有。 */ interaction?: import("@downcity/type").SessionAgentInteraction;
+  /** canonical 错误及同帧恢复描述，不包含执行权限。 */ error_part?: import("@downcity/type").SessionAgentErrorPart;
   /** 文本内容。 */ text?: string;
   /** part 是否仍在流式生成。 */ state?: string;
   /** 工具调用标识。 */ tool_call_id?: string;
@@ -97,7 +99,7 @@ export interface DowncityChatSubmitInput { /** 原始富文本编辑文档，仅
 /** 自定义消息渲染参数。 */
 export interface DowncityChatMessageRenderProps { /** 当前消息。 */ message: DowncityChatMessage; }
 /** Chat Panel 属性。 */
-export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "title" | "translate"> {
+export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "title" | "translate">, Pick<ChatRecoveryProps, "model_retry"> {
   /** 可选 Chat runtime；提供后由 runtime 持有消息、状态和提交逻辑。 */
   runtime?: import("../lib/chat-runtime").DowncityChatRuntime;
   /** Optional host translations for shared message interaction and composer labels; missing keys use SDK defaults. */ translate?: import("./chat-controls").ChatControlTranslate;

@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { BuiltinMemoryProvider, FileMemoryStorageAdapter, MemoryStorageRouter, preview_memory_migration, memory_migration_preview_hash, publish_memory_migration } from "@downcity/powers/memory";
 import { MemoryRecords } from "../bin/memory/application/MemoryRecords.js";
-import { bind_memory_sources, management_memory_sources, capture_memory_source } from "../bin/memory/application/MemorySourceBinding.js";
+import { capture_memory_source, capture_session_text } from "../bin/memory/application/MemorySourceBinding.js";
 import { resolve_writable_memory_address } from "../bin/memory/runtime/MemoryAddress.js";
 import { read_memory_manifest, read_memory_version } from "../bin/memory/storage/MemoryRecordStore.js";
 import { memory_remember_schema, memory_read_schema, memory_update_schema, memory_forget_schema, memory_revise_schema } from "../bin/memory/runtime/MemorySchema.js";
@@ -17,7 +17,7 @@ import { create_file_memory_legacy_probe, prepare_memory_scope } from "../bin/me
 
 const access = { agent_id: "synthetic_agent", workspace_id: "synthetic_project", city_memory_available: true };
 const request_sources = (text = "request") => [capture_memory_source({ source_type: "request", role: "request" }, text)];
-const user_sources = (text = "以后保留完整条件") => management_memory_sources(randomUUID(), { content: text });
+const user_sources = (text = "以后保留完整条件") => [capture_memory_source({ source_type: "management_input", role: "user", locator: { operation_id: randomUUID() }, excerpt: text }, text)];
 async function fixture(context, scopes = ["agent"]) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-records-boundary-"));
   context.after(async () => await fs.rm(root, { recursive: true, force: true }));
@@ -172,18 +172,24 @@ test("strict schema rejects old fields, forged sources, unsupported scope and Un
   assert.throws(() => memory_remember_schema.parse({ scope: "agent", kind: "agreement", title: "forbidden", content: "rule" }));
   assert.throws(() => memory_remember_schema.parse({ scope: "agent", kind: "knowledge", content: "missing title" }));
   assert.throws(() => memory_remember_schema.parse({ scope: "workspace", kind: "agreement", content: "rule" }));
-  for (const key of ["mode", "target", "topic", "memory_type", "owner", "subject", "metadata", "confidence"]) {
+  for (const key of ["mode", "target", "topic", "memory_type", "owner", "subject", "metadata", "confidence", "session_id", "session_type", "agent_id", "created_at", "updated_at", "sources"]) {
     assert.throws(() => memory_remember_schema.parse({ scope: "agent", kind: "knowledge", title: "a", content: "b", [key]: "old" }));
   }
   assert.throws(() => memory_remember_schema.parse({ scope: "agent", kind: "agreement", content: "a", source_refs: [{ message_id: "m", role: "user" }] }));
+  const memory_id = "agent/synthetic_agent/wiki/record";
+  for (const [schema, input] of [
+    [memory_remember_schema, { scope: "agent", kind: "agreement", content: "rule" }],
+    [memory_update_schema, { memory_id, expected_version: "1", content: "rule" }],
+    [memory_forget_schema, { memory_id, expected_version: "1" }],
+    [memory_revise_schema, { memory_id, expected_version: "1", instruction: "revise" }],
+  ]) assert.throws(() => schema.parse({ ...input, source_refs: [] }));
   assert.doesNotThrow(() => memory_remember_schema.parse({ scope: "agent", kind: "knowledge", title: "😀".repeat(160), content: "a" }));
   assert.throws(() => memory_remember_schema.parse({ scope: "agent", kind: "knowledge", title: "😀".repeat(161), content: "a" }));
 });
 
 test("Agreement tombstones remain readable for audit and never poison subsequent scope transactions", async (context) => {
   const { provider, storage } = await fixture(context);
-  await assert.rejects(create(provider, "以后保留条件", request_sources(), "agreement"), /AGREEMENT_SOURCE_REQUIRED/);
-  const agreement = await create(provider, "以后保留条件", user_sources(), "agreement");
+  const agreement = await create(provider, "以后保留条件", [], "agreement");
   const receipt = await provider.commit({ access, scope: "agent", commit_id: "delete-rule", changes: [{ operation: "delete", memory_id: agreement.memory_id, expected_version: agreement.version, sources: request_sources("delete") }] });
   assert.equal(receipt.changes[0].record.state, "deleted"); assert.equal("content" in receipt.changes[0].record, false);
   assert.equal((await provider.read({ access, memory_id: agreement.memory_id })).memory, null);
@@ -194,12 +200,14 @@ test("Agreement tombstones remain readable for audit and never poison subsequent
   await assert.rejects(create(provider, "以后保留条件", user_sources(), "agreement"), /SUPPRESSED/);
 });
 
-test("same-body provenance updates stay writable; stale versions and duplicate batch identities do not publish", async (context) => {
+test("same-body updates retain their version; stale versions and duplicate batch identities do not publish", async (context) => {
   const { provider } = await fixture(context);
   let current = await create(provider, "same body");
   for (let index = 0; index < 3; index++) {
     const receipt = await provider.commit({ access, scope: "agent", commit_id: `provenance-${index}`, changes: [{ operation: "update", memory_id: current.memory_id,
       expected_version: current.version, content: current.content, title: current.title, sources: request_sources(`evidence-${index}`) }] });
+    assert.equal(receipt.changes[0].status, "unchanged");
+    assert.equal(receipt.changes[0].record.version, current.version);
     current = receipt.changes[0].record;
   }
   const before = await provider.read_version({ access, scope: "agent" });
@@ -208,17 +216,18 @@ test("same-body provenance updates stay writable; stale versions and duplicate b
     { operation: "update", memory_id: current.memory_id, expected_version: "stale", title: current.title, content: "wrong", sources: request_sources() },
   ] }), /changed/);
   assert.equal((await provider.read_version({ access, scope: "agent" })).scope_version, before.scope_version);
-  const same = { operation: "update", memory_id: current.memory_id, expected_version: current.version, title: current.title, content: current.content, sources: current.sources };
+  const same = { operation: "update", memory_id: current.memory_id, expected_version: current.version, title: current.title, content: current.content, sources: [] };
   await assert.rejects(provider.commit({ access, scope: "agent", commit_id: "duplicate-unchanged", changes: [same, same] }), /Duplicate/);
 });
 
 test("application replay works after update/delete and across tool-call identities, rejects reused business key", async (context) => {
   const { records } = await fixture(context);
-  const first_context = { agent: { id: access.agent_id }, call: { tool_call_id: "call-a" } };
-  const second_context = { agent: { id: access.agent_id }, call: { tool_call_id: "call-b" } };
+  const first_context = { agent: { id: access.agent_id }, session: { id: "first-session", type: "chat" }, call: { tool_call_id: "call-a" } };
+  const second_context = { agent: { id: access.agent_id }, session: { id: "later-session", type: "work" }, call: { tool_call_id: "call-b" } };
   const payload = { scope: "agent", kind: "knowledge", title: "Title", content: "body", request_id: "same-request" };
   const first = await records.remember(first_context, access, payload);
   assert.deepEqual(await records.remember(second_context, access, payload), first);
+  assert.equal(first.record.session_id, "first-session");
   await assert.rejects(records.remember(second_context, access, { ...payload, content: "different" }), /IDEMPOTENCY_CONFLICT/);
   const update = { memory_id: first.record.memory_id, expected_version: first.record.version, title: "Changed title", content: "changed body", request_id: "update-request" };
   const updated = await records.update(first_context, access, update);
@@ -228,19 +237,32 @@ test("application replay works after update/delete and across tool-call identiti
   assert.deepEqual(await records.forget(second_context, access, removal), deleted);
 });
 
-test("canonical Part evidence distinguishes runtime actors, exact excerpts and bounded pages", async () => {
-  const message = { message_id: "m", session_id: "s", turn_id: "t", role: "user", meta: { from: { kind: "user", user_id: "local" } }, parts: [{ part_id: "p", type: "text", text: "以后保留完整条件。" }] };
-  const context = { agent: { id: access.agent_id }, session: { id: "s", type: "chat" }, turn: { id: "t" }, call: { tool_call_id: "c" } };
-  let reads = 0;
-  const host = { system: { read_agent_session_message: async () => null, read_agent_session_messages: async (input) => { reads++; assert.equal(input.limit, 100); assert.equal(input.max_bytes, 256000); return { messages: [message] }; } } };
-  const bound = await bind_memory_sources(context, { content: "rule" }, [], true, host);
-  assert.equal(bound[0].role, "request"); assert.equal(bound[1].role, "user"); assert.equal(reads, 1);
-  message.meta.from = { kind: "runtime", namespace: "task", object_id: "x" };
-  assert.equal((await bind_memory_sources(context, {}, [], true, host)).length, 1);
-  const selected = await bind_memory_sources(context, {}, [{ message_id: "m", part_id: "p", excerpt: "保留完整条件" }], false, host);
-  assert.equal(selected[1].role, "request"); assert.equal(selected[1].locator.start_offset, 2);
-  await assert.rejects(bind_memory_sources(context, {}, [{ message_id: "m", excerpt: "invented" }], false, host), /MISMATCH/);
-  await assert.rejects(bind_memory_sources(context, {}, [{ message_id: "foreign" }], false, host), /UNAVAILABLE/);
+test("ordinary writes preserve exact content and host creation context without reading Session or invoking models", async (context) => {
+  const { records, provider } = await fixture(context);
+  const forbidden = new Proxy({}, { get() { throw new Error("Session/model access forbidden"); } });
+  const origin = { agent: { id: access.agent_id }, session: { id: "creation", type: "chat" }, system: forbidden, model: forbidden };
+  const later = { ...origin, session: { id: "update", type: "work" } };
+  for (const kind of ["agreement", "knowledge"]) {
+    const content = `  ${kind}: exact\r\nbody 😀  `;
+    const saved = await records.remember(origin, access, { scope: "agent", kind, content, ...(kind === "knowledge" ? { title: " Exact title " } : {}) });
+    assert.equal(saved.record.content, content);
+    assert.equal(saved.record.agent_id, access.agent_id);
+    assert.equal(saved.record.session_id, "creation"); assert.equal(saved.record.session_type, "chat");
+    assert.equal("sources" in saved.record, false);
+    const changed = await records.update(later, access, { memory_id: saved.record.memory_id, expected_version: saved.record.version,
+      content: `${content}changed`, ...(kind === "knowledge" ? { title: " Exact title " } : {}) });
+    assert.equal(changed.record.content, `${content}changed`);
+    assert.equal(changed.record.created_at, saved.record.created_at);
+    assert.equal(changed.record.session_id, "creation"); assert.equal(changed.record.session_type, "chat");
+    assert.ok(changed.record.updated_at > saved.record.updated_at);
+    await records.forget(later, access, { memory_id: saved.record.memory_id, expected_version: changed.record.version });
+  }
+  const managed = await records.create_bound({ authority: "local_user", user_id: "local", managed_scope: { type: "agent", id: access.agent_id }, city_memory_available: false },
+    { scope: "agent", kind: "agreement", content: "Management rule" });
+  assert.equal(managed.record.session_id, undefined); assert.equal(managed.record.agent_id, undefined);
+  const updated = await records.update(later, access, { memory_id: managed.record.memory_id, expected_version: managed.record.version, content: "Management rule revised" });
+  assert.equal(updated.record.session_id, undefined); assert.equal(updated.record.agent_id, undefined);
+  assert.equal((await provider.read({ access, memory_id: updated.record.memory_id })).memory.content, "Management rule revised");
 });
 
 test("title-only retrieval keeps body line offsets and private scope isolation", async (context) => {
@@ -341,22 +363,24 @@ test("reviewed nonempty migration retains unsupported sources as legacy snapshot
   const preview = preview_memory_migration(scope, [material], [{ legacy_ids: [material.legacy_id], content: { kind: "knowledge", title: "Reviewed title", content: original }, state: "active", reviewed: true, review_note: "Exact content and historical time reviewed" }], preservation);
   const receipt = await publish_memory_migration({ storage, scope_prefix: `agent/${access.agent_id}`, preview, expected_preview_hash: memory_migration_preview_hash(preview), authorization: "explicit_management_migration", with_write_barrier: async (publish) => await publish() });
   const record = (await provider.read({ access, memory_id: receipt.mappings[material.legacy_id][0].memory_id })).memory;
-  assert.equal(record.content, original); assert.equal(record.sources[0].source_type, "legacy_snapshot");
+  assert.equal(record.content, original); assert.equal("sources" in record, false);
   await assert.rejects(create(provider, suppressed), /SUPPRESSED/);
 });
 
 
-test("credential patterns reject automatic user capture and management source before persistence", async () => {
+test("credential patterns reject digest capture and internal source material before persistence", async () => {
   const fake_credential = "api_key = synthetic_not_a_real_credential";
   const context = { agent: { id: access.agent_id }, session: { id: "synthetic-source-session", type: "chat" }, turn: { id: "synthetic-turn" }, call: { tool_call_id: "synthetic-call" } };
   const message = { message_id: "synthetic-message", session_id: context.session.id, turn_id: context.turn.id, role: "user", meta: { from: { kind: "user", user_id: "local" } },
     parts: [{ part_id: "synthetic-part", type: "text", text: `Keep complete conditions. Unrelated sample: ${fake_credential}` }] };
-  const host = { system: { read_agent_session_messages: async () => ({ messages: [message] }) } };
-  await assert.rejects(bind_memory_sources(context, { content: "Keep complete conditions" }, [], true, host), (error) => {
-    assert.equal(error.message.includes(fake_credential), false);
-    return error.message.includes("MEMORY_SENSITIVE_TEXT");
-  });
-  assert.throws(() => management_memory_sources("synthetic-operation", { password: "synthetic_value_only" }), /MEMORY_SENSITIVE_TEXT/);
+  const text = message.parts[0].text;
+  const host = { system: { read_agent_session_text_page: async () => ({ items: [{
+    session_id: message.session_id, message_id: message.message_id, turn_id: message.turn_id,
+    part_id: message.parts[0].part_id, field: "text", role: "user", text, start_offset: 0, end_offset: text.length,
+  }] }) } };
+  const page = await host.system.read_agent_session_text_page();
+  assert.throws(() => capture_session_text(access.agent_id, "chat", context.session.id, page.items[0]), /MEMORY_SENSITIVE_TEXT/);
+  assert.throws(() => user_sources("password: synthetic_value_only"), /MEMORY_SENSITIVE_TEXT/);
   assert.throws(() => capture_memory_source({ source_type: "request", role: "request" }, fake_credential), /MEMORY_SENSITIVE_TEXT/);
 });
 

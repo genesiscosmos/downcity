@@ -5,8 +5,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { default_motion, evaluate_motion, cubic_bezier_progress, validate_motion, evaluate_icon, get_static_svg } from "@downcity/icons";
 import { folder_definition } from "@downcity/icons/definitions/folder";
-import { file_definition } from "@downcity/icons/definitions/file";
-import { inbox_definition } from "@downcity/icons/definitions/inbox";
+import { copy_definition } from "@downcity/icons/definitions/copy";
+
 import { FolderIcon } from "@downcity/icons/react/folder";
 const paths = (svg) => [...svg.matchAll(/ d="([^"]+)"/g)].map((match) => match[1]);
 
@@ -27,13 +27,13 @@ test("有限 MotionSpec 校验与部件独立时段", () => {
   assert.equal(evaluate_motion(spec, 0.8).parts.content, 1);
   assert(Math.abs(evaluate_motion(spec, 0.5).parts.content - 0.5) < 1e-8);
   assert(Math.abs(evaluate_motion(spec, 0.1).parts.front - 0.1) < 1e-8);
-  const folder_early = evaluate_motion(folder_definition.motion, 0.12);
-  assert(folder_early.parts.front > 0);
-  assert.equal(folder_early.parts.content, folder_early.parts.front); // 默认无错峰；固定纸张由几何保证。
+  const default_early = evaluate_motion(default_motion, 0.12);
+  assert(default_early.parts.front > 0);
+  assert.equal(default_early.parts.content, default_early.parts.front); // 默认轨道本身仍正确，v1 folder不消费动作。
 });
 
 test("幅度在几何层生效，打开/进入同构、稳定背板与非整体平移", () => {
-  for (const definition of [folder_definition, inbox_definition]) {
+  for (const definition of [copy_definition]) {
     const spec = definition.motion;
     const rest = evaluate_icon(definition, 0, "layered", spec);
     assert.deepEqual(evaluate_icon(definition, 1, "layered", { ...spec, amplitude: 0 }), rest);
@@ -45,17 +45,13 @@ test("幅度在几何层生效，打开/进入同构、稳定背板与非整体�
       assert.deepEqual(nodes.map((node) => [node.key, node.d.replace(/[^a-z]/gi, "")]), rest.map((node) => [node.key, node.d.replace(/[^a-z]/gi, "")]));
     }
   }
-  const file_start = evaluate_icon(file_definition, 0, "layered");
-  const file_end = evaluate_icon(file_definition, 1, "layered");
-  assert.notDeepEqual(file_start, file_end);
-  assert.notDeepEqual(file_start, evaluate_icon(file_definition, 0.5, "layered", { ...file_definition.motion, amplitude: 1.5 }));
-  assert.deepEqual(file_start.filter((node) => node.part === "content"), file_end.filter((node) => node.part === "content"));
-  const inbox = evaluate_icon(inbox_definition, 1, "layered");
-  assert(inbox.findIndex((node) => node.key === "letter") < inbox.findIndex((node) => node.key === "tray"));
+  const copy = evaluate_icon(copy_definition, .5, 'layered');
+  assert(copy.findIndex((node) => node.key === 'back') < copy.findIndex((node) => node.key === 'front'));
+  assert.notDeepEqual(copy, evaluate_icon(copy_definition, 0, 'layered'));
 });
 
 test("静态中间帧与 evaluate 同源，覆盖参数的 SSR 首帧一致", () => {
-  const spec = { ...folder_definition.motion, amplitude: 0.6, duration: 500, cubic_bezier: [0.1, 0.2, 0.8, 1], tracks: { front: { start: 0, end: 0.9 }, content: { start: 0.4, end: 1 } } };
+  const spec = { ...default_motion, amplitude: 0.6, duration: 500, cubic_bezier: [0.1, 0.2, 0.8, 1], tracks: { front: { start: 0, end: 0.9 }, content: { start: 0.4, end: 1 } } };
   assert.deepEqual(paths(get_static_svg(folder_definition, { progress: 0.5, variant: "layered", motion_spec: spec })), evaluate_icon(folder_definition, 0.5, "layered", spec).map((node) => node.d));
   for (const motion of ["off", "auto"]) assert.deepEqual(paths(renderToStaticMarkup(createElement(FolderIcon, { state: "open", variant: "layered", motion_spec: spec, motion }))), paths(get_static_svg(folder_definition, { state: "open", variant: "layered", motion_spec: spec })));
   assert.throws(() => get_static_svg(folder_definition, { progress: NaN }));

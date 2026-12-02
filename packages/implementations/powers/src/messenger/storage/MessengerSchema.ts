@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 
-const MESSENGER_STORE_SCHEMA_VERSION = "3";
+const MESSENGER_STORE_SCHEMA_VERSION = "4";
 
 /** 配置连接，并在同一事务中完成建表、历史结构升级和版本提交。 */
 export function ensure_messenger_schema(database: DatabaseSync): void {
@@ -16,6 +16,7 @@ export function ensure_messenger_schema(database: DatabaseSync): void {
     create_tables(database);
     upgrade_channel_sessions(database);
     upgrade_inbox_identity(database);
+    upgrade_outbox_target(database);
     database.exec(`
       CREATE INDEX IF NOT EXISTS messenger_inbox_ready_idx
       ON messenger_inbox(status, available_at, created_at);
@@ -63,8 +64,8 @@ function create_tables(database: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS messenger_outbox (
       delivery_id TEXT PRIMARY KEY NOT NULL,
       account_id TEXT NOT NULL,
-      conversation_id TEXT NOT NULL,
-      operation TEXT NOT NULL CHECK (operation IN ('text', 'attachment', 'reaction')),
+      conversation_id TEXT,
+      operation TEXT NOT NULL CHECK (operation IN ('message', 'reaction')),
       payload_json TEXT NOT NULL,
       status TEXT NOT NULL CHECK (status IN (
         'pending', 'sending', 'retry_wait', 'delivered', 'failed'
@@ -78,7 +79,7 @@ function create_tables(database: DatabaseSync): void {
       updated_at INTEGER NOT NULL,
       FOREIGN KEY (conversation_id)
         REFERENCES messenger_conversations(conversation_id)
-        ON DELETE CASCADE
+        ON DELETE SET NULL
     );
 
     CREATE INDEX IF NOT EXISTS messenger_outbox_ready_idx
@@ -100,6 +101,42 @@ function create_tables(database: DatabaseSync): void {
     ON messenger_activity(account_id, created_at DESC);
   `);
   create_inbox(database, "messenger_inbox");
+}
+
+/** 出站记录的输入会话关联改为可空，迁移保留 ID、租约和投递状态。 */
+function upgrade_outbox_target(database: DatabaseSync): void {
+  const columns = database.prepare("PRAGMA table_info(messenger_outbox)").all();
+  if (!columns.some(column => column.name === "conversation_id" && column.notnull === 1)) return;
+  database.exec(`
+    CREATE TABLE messenger_outbox_upgrade (
+      delivery_id TEXT PRIMARY KEY NOT NULL,
+      account_id TEXT NOT NULL,
+      conversation_id TEXT,
+      operation TEXT NOT NULL CHECK (operation IN ('message', 'reaction')),
+      payload_json TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'sending', 'retry_wait', 'delivered', 'failed')),
+      attempt_count INTEGER NOT NULL DEFAULT 0,
+      available_at INTEGER NOT NULL,
+      lease_expires_at INTEGER,
+      external_message_id TEXT,
+      error TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (conversation_id) REFERENCES messenger_conversations(conversation_id) ON DELETE SET NULL
+    );
+    INSERT INTO messenger_outbox_upgrade
+    SELECT delivery_id, account_id, conversation_id,
+      CASE WHEN operation = 'reaction' THEN 'reaction' ELSE 'message' END,
+      CASE WHEN operation = 'text' THEN json_remove(json_set(payload_json,
+        '$.content', json_array(json_object('type', 'text', 'text', COALESCE(json_extract(payload_json, '$.text'), '')))), '$.text')
+        ELSE payload_json END,
+      status, attempt_count, available_at, lease_expires_at, external_message_id,
+      error, created_at, updated_at
+    FROM messenger_outbox;
+    DROP TABLE messenger_outbox;
+    ALTER TABLE messenger_outbox_upgrade RENAME TO messenger_outbox;
+    CREATE INDEX messenger_outbox_ready_idx ON messenger_outbox(status, available_at, created_at);
+  `);
 }
 
 /** 两个表名均由升级流程固定提供，不能接受外部输入。 */

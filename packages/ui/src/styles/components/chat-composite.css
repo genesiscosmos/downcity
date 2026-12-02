@@ -8,16 +8,24 @@
   .dc-message-muted { color: var(--chat-muted-foreground); }
   .dc-message-agent-bubble { background: var(--chat-message-background); }
   .dc-message-user-bubble { background: var(--chat-user-message-background); }
+  :is(.dc-message-agent-bubble, .dc-message-user-bubble) { box-shadow: inset 0 0 0 1px var(--chat-message-border); }
   .dc-message-collapse { color: var(--button-ghost-foreground); background: transparent; outline: none; }
   .dc-message-collapse:hover { background: var(--button-ghost-hover-background); color: var(--button-ghost-state-foreground); }
   .dc-message-collapse:active { background: var(--button-ghost-pressed-background); color: var(--button-ghost-state-foreground); }
   .dc-message-collapse:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: -2px; }
-  .chat-composer { background: var(--composer-background); color: var(--composer-foreground); }
-  .chat-composer:where(:hover) { background: var(--composer-hover); }
-  .chat-composer:where(:focus-within) { background: var(--composer-focus); }
-  .chat-composer:where([data-composer-mode="edit"]) { background: var(--composer-edit-background); }
-  .chat-composer:where([data-composer-mode="edit"]:hover) { background: var(--composer-edit-hover); }
-  .chat-composer:where([data-composer-mode="edit"]:focus-within) { background: var(--composer-edit-focus); }
+  /* Composer owns its paint once; an inset edge preserves geometry on matching host fills. */
+  .chat-composer {
+    border: 0;
+    background: var(--chat-composer-surface-background);
+    color: var(--composer-foreground);
+    outline: none;
+    box-shadow: inset 0 0 0 1px var(--chat-composer-border);
+    transition: background-color 140ms ease;
+  }
+  .chat-composer:where([aria-disabled="true"]) { cursor: not-allowed; opacity: 0.5; }
+  @media (prefers-reduced-motion: reduce) {
+    .chat-composer { transition: none; }
+  }
   .dc-chat-error-surface { background: var(--chat-error-background); }
   .dc-chat-error-text { color: var(--chat-error-foreground); }
   .dc-chat-muted-text { color: var(--chat-muted-foreground); }

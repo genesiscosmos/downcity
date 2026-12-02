@@ -56,4 +56,8 @@ export interface ResourceDependencies {
   immutable: boolean;
   /** 强引用预检；返回公开地址摘要，不能返回 Power 私密配置。 */
   agent_references: (agent_id: string) => Promise<Record<string, unknown>[]>;
+  /** 宿主注册的所有者报告与关入口端口；删除算法不识别具体 Power。 */
+  /** 离线配置同样复用领域所有者的结构化引用提取，不在控制面搜索任意 JSON。 */
+  power_configuration_agent_ids?: (power_id: string, config: Record<string, unknown>) => readonly string[];
+  agent_deletion_owners?: readonly import("./types/AgentDeletion.js").AgentDeletionOwner[];
 }

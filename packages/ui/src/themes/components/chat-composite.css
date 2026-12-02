@@ -1,34 +1,84 @@
 /**
  * Chat-only color vocabulary. Message surfaces retain their business meaning;
  * controls consume shared button/menu/field/tag/choice roles at each theme boundary.
- * Composer roles remain host-selectable, including the independent edit surface.
+ * Filled message objects use object roles, independently of text-field colors.
+ * Composer keeps its own theme palette; only its painted shell is an embedded boundary.
+ * Transparent ChatSurface, viewport, editor and toolbar wrappers inherit their actual host.
  */
-:where(:root), [data-theme] {
+:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
   --chat-foreground: var(--foreground);
   --chat-muted-foreground: var(--muted-foreground);
   --chat-subtle-foreground: var(--subtle-foreground);
   --chat-border: var(--border);
   --chat-subtle-border: var(--border-subtle);
-  --chat-message-background: var(--surface-subtle);
-  --chat-user-message-background: var(--surface-emphasis);
-  --chat-detail-background: var(--surface-subtle);
-  --chat-inline-code-background: var(--surface-emphasis);
+  --chat-message-background: var(--tone-neutral-fill);
+  --chat-user-message-background: var(--tone-neutral-fill-strong);
+  --chat-message-border: var(--context-surface-border);
+  --chat-detail-background: var(--context-object-background);
+  --chat-inline-code-background: var(--context-object-background);
   --chat-interaction-background: var(--surface-brand);
-  --chat-prompt-background: var(--surface-subtle);
+  --chat-prompt-background: var(--context-object-background);
+  --chat-composer-border: var(--context-surface-border);
+  --chat-composer-invalid-background: var(--control-invalid);
+  --chat-composer-invalid-focus: var(--control-invalid-focus);
   --chat-error-background: var(--tag-danger-subtle-background);
   --chat-error-foreground: var(--tag-danger-subtle-foreground);
   --chat-link-foreground: var(--button-link-foreground);
   --chat-focus-ring: var(--field-focus-ring);
   --chat-scroll-background: var(--floating-surface);
   --chat-scroll-shadow: 0 2px 10px var(--palette-chat-shadow);
-  --chat-reference-background: var(--tag-neutral-background);
+  --chat-reference-background: var(--context-object-background);
   --chat-reference-foreground: var(--tag-neutral-foreground);
   --chat-reference-muted-foreground: var(--tag-neutral-subtle-foreground);
-  --chat-reference-hover-background: var(--tag-neutral-hover-background);
+  --chat-reference-hover-background: var(--context-object-hover);
   --chat-reference-hover-foreground: var(--tag-neutral-hover-foreground);
-  --chat-reference-pressed-background: var(--tag-neutral-pressed-background);
+  --chat-reference-pressed-background: var(--context-object-pressed);
   --chat-reference-pressed-foreground: var(--tag-neutral-pressed-foreground);
   --chat-model-brand-gemini: var(--palette-model-gemini);
   --chat-model-brand-deepseek: var(--palette-model-deepseek);
   --chat-model-brand-qwen: var(--palette-model-qwen);
+}
+
+/* Bubbles are painted embedded surfaces, not fields or layout wrappers.
+ * Their inner objects use a separate tone so references, code and details remain visible. */
+:where(.dc-message-agent-bubble[data-surface-context="embedded"]) {
+  --context-background: var(--chat-message-background);
+}
+:where(.dc-message-user-bubble[data-surface-context="embedded"]) {
+  --context-background: var(--chat-user-message-background);
+}
+:where(.dc-message-agent-bubble, .dc-message-user-bubble):where([data-surface-context="embedded"]) {
+  --context-object-background: var(--tone-neutral-fill-subtle);
+  --context-object-hover: var(--tone-neutral-fill);
+  --context-object-pressed: var(--tone-neutral-fill-strong);
+}
+
+/* Only the actual composer shell chooses its state; transparent inner layout never does.
+ * The explicit embedded boundary rebinds child controls to that same painted background. */
+:where(.chat-composer) {
+  --chat-composer-surface-background: var(--composer-background);
+}
+:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
+  --chat-composer-surface-background: var(--composer-hover);
+}
+:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
+  --chat-composer-surface-background: var(--composer-focus);
+}
+:where(.chat-composer[data-composer-mode="edit"]) {
+  --chat-composer-surface-background: var(--composer-edit-background);
+}
+:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
+  --chat-composer-surface-background: var(--composer-edit-hover);
+}
+:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
+  --chat-composer-surface-background: var(--composer-edit-focus);
+}
+:where(.chat-composer[aria-invalid="true"]) {
+  --chat-composer-surface-background: var(--chat-composer-invalid-background);
+}
+:where(.chat-composer[aria-invalid="true"]:focus-within) {
+  --chat-composer-surface-background: var(--chat-composer-invalid-focus);
+}
+:where(.chat-composer[data-surface-context="embedded"]) {
+  --context-background: var(--chat-composer-surface-background);
 }

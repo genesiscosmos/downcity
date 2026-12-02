@@ -4,6 +4,7 @@ import type { ChatControlTranslate, ControlMessagesProviderProps } from "../type
 import { activity_labels } from "./activity/messages";
 const messages: Record<string, string> = {
   ...activity_labels,
+  "chat:message.retry": "Retry",
   "chat:activity.power.running": "Calling Power",
   "chat:activity.power.completed": "Called Power",
   "chat:interaction.resolved": "Responded",

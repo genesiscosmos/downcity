@@ -27,6 +27,10 @@ export class ModelStreamFailure extends Error {
   readonly retry_at_ms?: number;
   /** 具体超时阶段，用于区分恢复预算和调用方取消。 */
   readonly timeout_phase?: ModelError["timeout_phase"];
+  /** 步骤墙钟时限的结构化原因，与配置时长一起跨层传递。 */
+  readonly step_timeout_reason?: ModelError["step_timeout_reason"];
+  /** 实际配置的步骤时限，单位毫秒；由模型错误协议校验。 */
+  readonly timeout_ms?: number;
   /** 上游结构化错误码。 */
   readonly provider_error_code?: string;
   /** 被拒绝的参数路径，不包含参数值。 */
@@ -43,6 +47,8 @@ export class ModelStreamFailure extends Error {
     this.status_code = error.status_code;
     this.retry_at_ms = error.retry_at_ms;
     this.timeout_phase = error.timeout_phase;
+    this.step_timeout_reason = error.step_timeout_reason;
+    this.timeout_ms = error.timeout_ms;
     this.provider_error_code = error.provider_error_code;
     this.provider_error_param = error.provider_error_param;
     this.provider_error_reason = error.provider_error_reason;

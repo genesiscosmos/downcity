@@ -7,7 +7,7 @@
  */
 import type { ModelStreamEvent } from "./types/model/ModelStreamEvent.js";
 import type { ModelExecutionError, ModelStreamPolicy, ModelStreamResult, ModelTimeoutPhase } from "./types/model/ModelStreamPolicy.js";
-import type { ModelError } from "./types/model/ModelError.js";
+import { read_model_error, type ModelError } from "./types/model/ModelError.js";
 
 /** 校验宿主定义的模型期限；具体入口决定配置拥有者，不接受请求正文中的覆盖。 */
 export function resolve_model_stream_policy(input: Partial<ModelStreamPolicy> = {}): ModelStreamPolicy {
@@ -189,11 +189,14 @@ function unref_timer(timer: ReturnType<typeof setTimeout>): void {
 }
 
 /** 超时是服务故障，不冒充用户取消；只有连接和首输出阶段具有暂时性恢复语义。 */
-export function create_model_timeout_error(phase: ModelTimeoutPhase): ModelExecutionError {
-  const model_error: ModelError = {
+export function create_model_timeout_error(
+  phase: ModelTimeoutPhase,
+  step_timeout: Pick<ModelError, "step_timeout_reason" | "timeout_ms"> = {},
+): ModelExecutionError {
+  const model_error = read_model_error({
     code: "provider_timeout", status_code: 504, timeout_phase: phase,
     retryable: phase === "connect" || phase === "first_output",
-    message: phase === "recovery_budget" ? "Model recovery budget exhausted" : "Model provider timed out",
-  };
+    step_timeout_reason: step_timeout.step_timeout_reason, timeout_ms: step_timeout.timeout_ms,
+  })!;
   return Object.assign(new Error(model_error.message), { statusCode: 504, model_error });
 }

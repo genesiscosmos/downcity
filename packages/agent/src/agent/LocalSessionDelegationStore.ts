@@ -3,13 +3,20 @@
  * 依赖受控 FileSystem，独立 SDK 的内存存储与 City 的持久化存储使用同一协议。
  * 数据损坏明确失败；执行与投递更新读取最新记录，避免停止和完成互相覆盖。
  */
+import { delegation_lifecycle_header, encode_lifecycle_record } from "./AgentLifecycleHeader.js";
 import { createHash } from "node:crypto";
 import type { FileSystem } from "@downcity/type";
 import type { SessionDelegationRecord, SessionDelegationStore } from "@/types/agent/SessionDelegation.js";
 
 /** 基于 Agent 私有文件能力的委派存储。 */
 export class LocalSessionDelegationStore implements SessionDelegationStore {
-  constructor(private readonly files: FileSystem) {}
+  constructor(private readonly files: FileSystem, private readonly acquire_resource?: (allow_stopping: boolean) => () => void) {}
+
+  /** 在首个目录创建前进入 Agent 自有写入边界，覆盖文件锁等待和原子发布。 */
+  private async with_resource<T>(operation: () => Promise<T>, allow_stopping = true): Promise<T> {
+    const release = this.acquire_resource?.(allow_stopping);
+    try { return await operation(); } finally { release?.(); }
+  }
 
   /** 读取单条快照；原子写入保证读取不会看到半条 JSON。 */
   async get(delegation_id: string): Promise<SessionDelegationRecord | undefined> {
@@ -24,6 +31,10 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
 
   /** 同一工具调用只创建一条委派。 */
   async create(record: SessionDelegationRecord): Promise<SessionDelegationRecord> {
+    return await this.with_resource(async () => await this.create_admitted(record), false);
+  }
+
+  private async create_admitted(record: SessionDelegationRecord): Promise<SessionDelegationRecord> {
     if (!record.caller.execution_id) throw new Error("Session input requires a parent execution identity");
     await this.files.ensure_directory("delegations");
     // 创建与父执行取消共用事务锁；重复请求复用记录，独立请求可创建多个子会话。
@@ -51,6 +62,18 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
     });
   }
 
+  /** 显式恢复已有权威记录的同状态投影；删除预检不调用此写入入口。 */
+  async prepare_lifecycle_evidence(): Promise<void> {
+    await this.with_resource(async () => {
+      for (const record of await this.list_records()) {
+        if (!("lifecycle_header" in record)) await this.transaction(record.delegation_id, async () => {
+          const latest = await this.get(record.delegation_id);
+          if (latest && !("lifecycle_header" in latest)) await this.save(latest);
+        });
+      }
+    });
+  }
+
   /** 返回待执行或待投递的记录；不把终态委派重新启动。 */
   async pending(): Promise<SessionDelegationRecord[]> {
     return (await this.list_records()).filter((record) => record.delivery_state === "pending");
@@ -65,6 +88,10 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
 
   /** 取消与创建共用事务锁，只拒绝所属执行代次的迟到请求。 */
   async cancel_execution(agent_id: string, type: string, session_id: string, turn_id: string, execution_id: string): Promise<void> {
+    return await this.with_resource(async () => await this.cancel_admitted(agent_id, type, session_id, turn_id, execution_id));
+  }
+
+  private async cancel_admitted(agent_id: string, type: string, session_id: string, turn_id: string, execution_id: string): Promise<void> {
     await this.files.ensure_directory("delegations");
     await this.files.with_file_lock("delegations/create.lock", async () => {
       await this.files.ensure_directory("delegations/cancelled");
@@ -98,13 +125,15 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
 
   /** 完整快照以原子替换方式提交。 */
   private async save(record: SessionDelegationRecord): Promise<void> {
-    await this.files.write_file_atomically(this.record_path(record.delegation_id), JSON.stringify(record));
+    await this.files.write_file_atomically(this.record_path(record.delegation_id), encode_lifecycle_record(record, delegation_lifecycle_header(record)));
   }
 
   /** 文件锁由 FileSystem 管理，存储不持有 Session 或执行对象。 */
   private async transaction<T>(delegation_id: string, action: () => Promise<T>): Promise<T> {
-    const path = this.record_path(delegation_id);
-    await this.files.ensure_directory("delegations");
-    return await this.files.with_file_lock(`${path}.lock`, action);
+    return await this.with_resource(async () => {
+      const path = this.record_path(delegation_id);
+      await this.files.ensure_directory("delegations");
+      return await this.files.with_file_lock(`${path}.lock`, action);
+    });
   }
 }

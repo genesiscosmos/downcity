@@ -1,6 +1,18 @@
 # @downcity/icons
 
-Downcity 原创参数化 SVG，首批样例验收版本。默认单色、静止，继承 `currentColor`。不包含任何 Kubai 图稿、工具、Skill 或规则文件。
+已补齐 **Navbar 10个入口＋更多/新增两个操作符号**：message、workspace、inbox（通知）、task、skill、messenger、memory、web、mail、settings；more/plus为合理单色例外。沿用用户认可的**一条连续主轮廓＋一块内嵌色面**，彩色线重1.25，不加文字线、白亮线、渐变或阴影。文件夹/搜索/文件等前五图保留。HTML首屏展示完整Navbar、14/16/24/32px和复用Desktop控件的排列样例，点击只选择，不连接真实业务。生产导航未替换，新增图形仍待审美验收。[规范v1](./docs/design-spec-v1.md)顶部记录当前方向。
+
+```tsx
+import { FolderIcon, SearchIcon, MessageIcon } from '@downcity/icons/react';
+<FolderIcon className="size-4" />
+<SearchIcon variant="layered" style={{color:'#557ea4',width:24,height:24}} />
+```
+
+静态线面组消费唯一`static_tokens`：24网格、Outline1.75、彩色轮廓color_contour1.25。色面沿用core的front角色，可局部覆盖--icon-front，没有另建材质引擎。预览深浅自动适配currentColor，并在浅底覆盖front保证功能色面可辨；自定义色不保证任意背景合格。`motion_enabled:false`不分配动作时钟。Folder历史open暂无第二姿态。旧workspace/task/mail故事动作撤下，Session/Copy等仍有资源和动作测试，不宣称全库已统一。
+
+图标默认单色、静止、currentColor；Navbar与前五枚线面图的`variant="layered"`无需defs。其余历史材质研究仍使用有限渐变/滤镜资源。React通过useId产生文档唯一且SSR稳定的渐变/滤镜ID；服务端和客户端应使用相同组件树与identifierPrefix。静态`get_static_svg(...,{id_prefix:"document_unique_prefix"})`可显式指定安全唯一前缀；缺省模块递增（跨多个独立渲染进程合并时必须自行指定）。无外部资源或任意markup/URL注入。所有静态资源构建使用确定前缀。当前workspace是资源工具箱，不再沿用已撤回的六边形品牌式母版。新静态图全部使用24网格。
+
+本轮规则见`docs/design-spec-v1.md`，实施记录见工作区`reports/icons-navbar-line-plane.md`。以下folder/mail/inbox相关段落是历史研究API与验证说明，不代表当前母版方向。未包含Kubai图稿、工具、Skill或规则文件。
 
 ## React
 
@@ -33,9 +45,9 @@ import { folder_definition } from "@downcity/icons/definitions/folder";
 const svg = get_static_svg(folder_definition, { size: 24, state: "open" });
 ```
 
-核心不依赖 React/DOM；React SSR 使用同一纯几何求值，不在 render 时读取 window。静态资源通过 `@downcity/icons/static/folder.svg` 等入口导入，构建器负责 URL 处理。所有图形无 defs/filter/mask，无多实例 ID 冲突。
+核心不依赖 React/DOM；React SSR 使用同一纯几何求值，不在 render 时读取 window。静态资源通过 `@downcity/icons/static/folder.svg` 等入口导入，构建器负责 URL 处理。材质图形使用有限白名单defs/filter；多实例通过独立安全前缀避免ID冲突，不接受任意资源。
 
-动态场景显式导入 `@downcity/icons/registry`，`resolve_icon(name)` 只匹配 12 个 canonical ID，未知名字稳定回退 message。不读取任意路径、URL 或旧库名称。常规组件不导入 registry；逐图标和具名导入均可 tree-shaking。
+动态场景显式导入 `@downcity/icons/registry`，`resolve_icon(name)` 只匹配当前registry中的canonical ID，未知名字稳定回退 message。不读取任意路径、URL 或旧库名称。常规组件不导入 registry；逐图标和具名导入均可 tree-shaking。
 
 ## 节奏与形变
 
@@ -92,11 +104,11 @@ pnpm --filter @downcity/icons preview:build
 PLAYWRIGHT_MODULE=file:///absolute/path/to/playwright-core/index.mjs node tests/browser_check.mjs
 ```
 
-浏览器检查和截图写入工作区 `reports/icons-evidence/`，本轮使用 `material-motion-` 前缀，不覆盖旧证据。无需浏览器的测试通过 `test` 运行。此包不引入第三方动画库，也不包含 Desktop 业务数据。
+浏览器检查和截图写入工作区 `reports/icons-evidence/`，本轮使用 `workspace-hex-` 前缀，不覆盖旧证据。无需浏览器的测试通过 `test` 运行。此包不引入第三方动画库，也不包含 Desktop 业务数据。
 
 当前工作区尚未执行依赖安装/lockfile 更新；本轮仅用现有依赖的本地链接验证。干净环境需由维护者批准后按既有 workspace 安装流程接入。新包尚未发布，也未执行发布版本 bump 或全量迁移。
 
-## 设计与许可证
+## 上一轮整组设计记录（历史，三图当前修订优先）
 
 原创定义位于`src/definitions/`。规范见[设计语言](docs/design-language.md)：24网格；outline线重1.75/1.5，材质细边.85、内容.95、亮边.65；物体最多5个path，必要短亮边只在上表面/折角/盘沿/镜面。无渐变/defs/filter，SSR无需随机ID；需要支持color-mix的现代浏览器。
 

@@ -20,7 +20,8 @@ export type {
 } from "./types/agent/SessionExecutionProfile.js";
 
 export { read_agent_pending_references, has_delivered_session_turn } from "./session/storage/AgentPendingReferences.js";
-export type { AgentPendingReference } from "./session/storage/AgentPendingReferences.js";
+export { read_agent_lifecycle_references } from "./session/storage/AgentLifecycleReferences.js";
+export type { AgentPendingReference, AgentLifecycleReference } from "./types/agent/AgentLifecycleReference.js";
 /** 显式离线维护；调用方负责根独占维护权，不由会话生命周期自动触发。 */
 export { cleanup_agent_session_attachments } from "./session/storage/agent-db/AgentAttachmentCleanup.js";
 export type {
@@ -103,6 +104,8 @@ export type {
   GroupSessionDataStore,
   GroupSessionHistoryMeta,
   GroupSessionStore,
+  GroupMessagePage,
+  GroupMessagePageInput,
 } from "./types/group/GroupSessionStore.js";
 export type {
   GroupDispatchTurnRecord,

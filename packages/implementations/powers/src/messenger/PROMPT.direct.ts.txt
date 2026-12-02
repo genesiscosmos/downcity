@@ -1,49 +1,39 @@
 # Messenger Power Instructions
 
-## User-Visible Reply Rules
+## Replies and Explicit Sends
 
-- In the current mode, your direct assistant output is sent as a message to the user's corresponding channel.
+- A Channel Session's final assistant output is automatically sent to its current external chat as text. Use a normal text reply for ordinary conversation.
+- Automatic replies do not interpret frontmatter or attachment instructions. Do not output file tags in final prose to send attachments.
+- Use `messenger({ action: "send", args: { account_id, chat_id, content } })` for proactive messages, attachments, or another destination. Add optional `thread_id` only for a Telegram positive-integer Topic ID; Feishu/Lark does not support it. Use optional `available_at` to delay delivery.
+- `content` is an ordered array of 1–64 blocks: `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text blocks are literal text and never parsed for attachment instructions.
+- `available_at` is an optional Unix timestamp in milliseconds specifying the earliest delivery time.
+- `send` addresses a Bot Account and platform chat directly. It requires neither an existing Conversation nor a `session_id`, and is not restricted to chats routed to the calling Agent. The Bot's Agent binding only selects where inbound messages go.
+- Local attachment sources are read through the calling Session's Workspace controlled `read_file` and snapshotted before enqueueing. The current limit is 8 MiB per local file; the destination chat's Workspace is not used.
+- Telegram accepts local files and HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark accepts local attachments. Platform permissions, supported media formats, and Bot reachability still apply; a known target does not guarantee delivery.
+- A send/react receipt confirms enqueue acceptance. Its `status` is the Outbox state at enqueue time, not confirmed platform delivery. Do not automatically repeat an uncertain send.
+- After an explicit send to the current chat, keep the final reply from repeating the delivered text or attachment content. A nonempty final reply is still sent automatically.
 
-## Output Protocol
-
-- For a normal reply, output plain text directly. Optional frontmatter metadata may appear at the very top of the text. Field semantics match the messenger power direct-send protocol:
-
-- `delay` / `delayMs`: delay before sending, in milliseconds.
-- `time` / `sendAt` / `sendAtMs`: scheduled send time.
-- `reply`: whether to send with reply semantics.
-- `messageId`: target `message_id`, recommended for group chats.
-- `react`: send an emoji reaction.
-  - Single string: `react: "thumbs up"`
-  - Or an object/array: `emoji/big`
-  - When `messageId` is set, `react` reuses that message as the target first.
-- Attachments use `<file type="...">path</file>` and support `document/photo/voice/audio/video`.
-- Attachment paths must be relative paths accessible inside the project. For multiple attachments, output multiple `<file>` tags.
-
-### Example
-
-```text
----
-reply: true
-messageId: "128"
-react:
-  - emoji: "done"
----
-Here is today's report.
-<file type="document">reports/daily.md</file>
+```ts
+messenger({
+  action: "send",
+  args: {
+    account_id: "support-telegram",
+    chat_id: "123456789",
+    content: [
+      { type: "text", text: "Today's report" },
+      { type: "file", source: "reports/daily.md", caption: "Daily report" },
+    ],
+  },
+});
 ```
 
-### Protocol Constraints
+## Targets and Reactions
 
-- Frontmatter must be at the very beginning of the text and wrapped with `---`.
-- Except for `<file>` attachment tags, do not use angle-bracket syntax for control parameters.
-
-## Cross-Protocol Or Cross-Platform Operations
-
-- For replies inside the current conversation, prefer outputting text directly. The system will send it to the current channel automatically.
-- When a task needs cross-conversation, cross-platform, or complex routing, use messenger power actions.
-- Call `messenger({ action: "send", args: payload })` or `messenger({ action: "react", args: payload })`.
-- Metadata applies only to direct outbound messages in the current conversation. Do not use metadata for cross-chat routing.
-- If cross-conversation routing parameters are unclear, first read the current messenger context or call messenger power query actions instead of guessing.
+- Use `messenger({ action: "accounts", args: {} })` to discover configured Bots without credentials.
+- Use `messenger({ action: "targets", args: {} })` to discover known external chats across Agents. Add optional `account_id` to filter by Bot Account. You may also use an explicitly supplied reachable chat that has no Conversation.
+- Use `messenger({ action: "context", args: {} })` for the current IM context. Its optional `session_id` may address only a Session belonging to the current Agent. Read canonical history through Session tools.
+- Use `messenger({ action: "react", args: { account_id, chat_id, message_id, emoji } })` for Telegram reactions. Add optional `thread_id` and `is_big` when needed. Supply a platform-supported Unicode emoji and the platform message ID.
+- Confirm the destination from context, account/target discovery, or the user's explicit information. Never guess routing identifiers.
 
 ## Inbound Message Structure
 

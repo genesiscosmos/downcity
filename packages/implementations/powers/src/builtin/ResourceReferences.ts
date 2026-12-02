@@ -1,45 +1,37 @@
-/**
- * 本机资源删除的只读 Power 引用查询。复用 Task 定义解析与 Messenger 表协议，
- * 不装配 Power、不注册 scheduler、不创建或迁移文件；仅返回公开引用地址。
- */
-import fs from "node:fs/promises";
+/** 内置 Power 的只读所有者装配；各领域自己解释持久化引用，不在删除算法中读取业务表。 */
 import path from "node:path";
-import { LocalDatabase, PowerRepository } from "@downcity/city/local";
-import { parseTaskDefinition } from "../task/runtime/Model.js";
-import { getTaskRootDir, getTaskPath } from "../task/runtime/Paths.js";
-import { get_messenger_store_path } from "../messenger/storage/MessengerStore.js";
-import { read_messenger_accounts_config } from "../messenger/accounts/MessengerAccountConfig.js";
+import { PowerRepository } from "@downcity/city/local";
+import type { AgentResourceOwner } from "@downcity/city";
+import { read_task_agent_references, task_storage_path } from "../task/runtime/TaskAgentReferences.js";
+import { read_messenger_agent_references, messenger_storage_path, messenger_configuration_agent_ids } from "../messenger/storage/MessengerAgentReferences.js";
+import { memory_configuration_agent_ids } from "../memory/storage/MemoryAgentConfiguration.js";
+import { read_memory_agent_references } from "../memory/storage/MemoryAgentReferences.js";
 
-/** 不创建 PowerStorage，读取 Task 执行/交付与 Messenger Account/路由的持久化强引用。 */
-export async function read_power_agent_references(root_path: string, agent_id: string, immutable = false): Promise<Record<string, unknown>[]> {
-  const references: Record<string, unknown>[] = [];
-  const task_storage = path.join(root_path, "powers", "task");
-  const tasks = await fs.readdir(getTaskRootDir(task_storage), { withFileTypes: true }).catch((error: unknown) => {
-    if (is_missing(error)) return [];
-    throw error;
-  });
-  for (const entry of tasks) {
-    if (!entry.isDirectory()) continue;
-    const file_path = getTaskPath(task_storage, entry.name);
-    const text = await fs.readFile(file_path, "utf8").catch((error: unknown) => { if (is_missing(error)) return null; throw error; });
-    if (text === null) continue;
-    const parsed = parseTaskDefinition({ taskId: entry.name, text, task_file_path: file_path, data_path: task_storage });
-    if (!parsed.ok) throw new Error(`Cannot verify Task references: ${entry.name}`);
-    if ([parsed.task.agent_id, parsed.task.source_agent_id, parsed.task.delivery_session?.agent_id].includes(agent_id)) references.push({ kind: "task", task_id: entry.name });
-  }
-  const accounts = read_messenger_accounts_config(new PowerRepository(root_path).get_config("messenger"));
-  for (const account of accounts.accounts) if (account.agent_id === agent_id) references.push({ kind: "messenger_account", account_id: account.account_id });
-  const database_path = get_messenger_store_path(path.join(root_path, "powers", "messenger"));
-  try { await fs.stat(database_path); }
-  catch (error) { if (is_missing(error)) return references; throw error; }
-  const database = new LocalDatabase({ filename: database_path, read_only: true, immutable });
-  try {
-    for (const row of database.prepare("SELECT conversation_id FROM messenger_conversations WHERE agent_id = ?").all(agent_id)) references.push({ kind: "messenger_conversation", conversation_id: row.conversation_id });
-    const routes_table = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'messenger_completion_routes'").get();
-    if (routes_table && database.prepare("SELECT 1 FROM messenger_completion_routes WHERE agent_id = ? LIMIT 1").get(agent_id)) references.push({ kind: "messenger_completion_route", agent_id });
-  } finally { database.close(); }
-  return references;
+/** 持久化只读报告不初始化 Power、调度器、连接器或 Memory Provider。 */
+export function create_builtin_agent_reference_owners(root_path: string, immutable = false): AgentResourceOwner[] {
+  return [
+    { id: "task", inspect: async (agent_id) => (await read_task_agent_references(task_storage_path(root_path), agent_id)).map(details => finding("task", details)) },
+    { id: "messenger", configuration_agent_ids: messenger_configuration_agent_ids, inspect: async (agent_id) => (await read_messenger_agent_references(messenger_storage_path(root_path), new PowerRepository(root_path).get_config("messenger"), agent_id, immutable)).map(details => finding("messenger", details)) },
+    { id: "memory", configuration_agent_ids: memory_configuration_agent_ids, inspect: async (agent_id) => [
+      ...(memory_configuration_agent_ids(new PowerRepository(root_path).get_config("memory")).includes(agent_id) ? [finding("memory", { kind: "memory_execution_agent", agent_id })] : []),
+      ...(await read_memory_agent_references(path.join(root_path, "powers", "memory"), agent_id, root_path)).map(details => finding("memory", details)),
+    ] },
+  ];
 }
 
-/** 缺失是空集合，权限或内容错误阻止删除预检。 */
-function is_missing(error: unknown): boolean { return error instanceof Error && "code" in error && error.code === "ENOENT"; }
+/** 既有配置/详情浏览复用所有者报告，返回公开地址而非私有配置。 */
+export async function read_power_agent_references(root_path: string, agent_id: string, immutable = false): Promise<Record<string, unknown>[]> {
+  const result: Record<string, unknown>[] = [];
+  for (const owner of create_builtin_agent_reference_owners(root_path, immutable)) for (const report of await owner.inspect(agent_id)) result.push({ ...report.details });
+  return result;
+}
+
+/** 统一包装事实，不复制业务引用判断。 */
+function finding(owner: string, details: Record<string, unknown>) {
+  return { owner, status: "blocked" as const, kind: String(details.kind), details };
+}
+
+/** 与离线删除报告相同的 owner 解析配置关联，控制面只校验返回的正式 Agent ID。 */
+export function read_power_configuration_agent_ids(root_path: string, power_id: string, config: Record<string, unknown>): readonly string[] {
+  return create_builtin_agent_reference_owners(root_path).find(owner => owner.id === power_id)?.configuration_agent_ids?.(config) ?? [];
+}

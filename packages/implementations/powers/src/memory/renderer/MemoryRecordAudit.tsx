@@ -1,27 +1,21 @@
-/** Memory 追溯视图：来源与历史临时占用正文区域，历史按需读取，离开后释放异步状态。 */
+/** Memory 追溯视图：创建位置与历史复用正文区域，历史按需读取，离开后释放异步状态。 */
 import { useEffect, useState } from "react";
 import type { MemoryRecord } from "../types/MemoryRecord.js";
 import type { MemoryRecordsViewProps } from "../types/MemoryRenderer.js";
 import { memory_time } from "./MemoryPresentation.js";
 
-/** 来源标签表达捕获性质，不代表事实已经验证。 */
-function source_label(source: MemoryRecord["sources"][number]): string {
-  return source.source_type === "management_input" ? "直接管理输入" : source.source_type === "request" ? "保存请求"
-    : source.source_type === "task_fact" ? "任务记录" : source.role === "user" ? "用户原文" : "原始资料";
-}
-
-/** 来源只使用当前记录已经绑定的证据，不重新请求或拼接会话历史。 */
-export function MemoryRecordSources({ record, ui }: {
-  /** 已读版本及其宿主绑定来源。 */ record: MemoryRecord;
-  /** 原生空状态组件。 */ ui: MemoryRecordsViewProps["ui"];
+/** 仅展示宿主固化的首次创建位置和时间，不读取会话正文。 */
+export function MemoryRecordOrigin({ record }: {
+  /** 当前记录以及首次创建归属。 */ record: MemoryRecord;
 }) {
-  const { EmptyState } = ui.components;
-  return <section aria-label="记忆来源" style={{ display: "flex", flexDirection: "column", gap: "1.25rem", minWidth: 0 }}>
-    <h2 style={{ margin: 0, fontSize: "var(--text-sm, .875rem)", fontWeight: 500 }}>来源</h2>
-    {record.sources.length ? record.sources.map((source) => <section key={source.source_id}>
-      <p style={{ margin: "0 0 .375rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{source_label(source)}</p>
-      <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", lineHeight: 1.75 }}>{source.excerpt ?? source.note ?? "未保留来源摘录"}</p>
-    </section>) : <EmptyState title="暂无来源" size="compact" />}
+  const fields = [["Agent", record.agent_id], ["Session", record.session_id], ["类型", record.session_type],
+    ["创建时间", memory_time(record.created_at)], ["更新时间", memory_time(record.updated_at)]];
+  return <section aria-label="创建信息" style={{ display: "flex", flexDirection: "column", gap: "1.25rem", minWidth: 0 }}>
+    <h2 style={{ margin: 0, fontSize: "var(--text-sm, .875rem)", fontWeight: 500 }}>创建信息</h2>
+    {fields.filter(([, value]) => value).map(([label, value]) => <section key={label}>
+      <p style={{ margin: "0 0 .375rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{label}</p>
+      <p style={{ margin: 0, overflowWrap: "anywhere" }}>{value}</p>
+    </section>)}
   </section>;
 }
 

@@ -7,6 +7,7 @@
  */
 
 import path from "node:path";
+import { read_group_message_page } from "@/group/storage/GroupMessagePage.js";
 import { assert_group_session_metadata } from "@/group/storage/GroupSessionMetadata.js";
 import type { FileSystem } from "@downcity/type";
 import type { GroupMessage } from "@/types/group/Group.js";
@@ -17,6 +18,8 @@ import type {
 import type {
   GroupSessionDataStore,
   GroupSessionHistoryMeta,
+  GroupMessagePage,
+  GroupMessagePageInput,
 } from "@/types/group/GroupSessionStore.js";
 
 /** 单个 GroupSession 的本地文件存储。 */
@@ -92,6 +95,23 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     return await this.read_messages();
   }
 
+  /** 在同一提交快照内倒读消息与阅读状态；不触发全量修复或运行态恢复。 */
+  async list_messages_page(input: GroupMessagePageInput = {}): Promise<GroupMessagePage> {
+    if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100)) throw new Error("Invalid Group message page limit");
+    return await this.files.with_file_lock(this.transaction_lock_path, async () => {
+      const metadata = await this.read_metadata_unlocked();
+      if (!(await this.files.path_exists(this.messages_file_path))) {
+        if (metadata.message_count > 0) throw new Error("group_session_messages_not_found");
+        if (input.before) throw new Error("Invalid Group message cursor");
+        return { messages: [], has_more: false, read_message_ids: [] };
+      }
+      const page = await read_group_message_page(this.files, this.messages_file_path, this.group_id, this.session_id, metadata.message_count, input);
+      const pending_ids = new Set(metadata.pending_message_ids ?? []);
+      const dispatched_ids = new Set(metadata.dispatched_pending_message_ids ?? []);
+      return { ...page, read_message_ids: page.messages.filter((message) => message.sender_type === "user" && (!pending_ids.has(message.id) || dispatched_ids.has(message.id))).map((message) => message.id) };
+    });
+  }
+
   /** 追加一条消息并更新 metadata。 */
   async append_message(message: GroupMessage): Promise<void> {
     if (message.group_id !== this.group_id) {
@@ -105,6 +125,8 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
         updated_at: message.created_at,
         message_count: metadata.message_count + 1,
         preview_text: message.text,
+        // 用户输入与待消费标记原子提交，分页不能在后续 checkpoint 前误判为已读。
+        ...(message.sender_type === "user" ? { pending_message_ids: [...new Set([...(metadata.pending_message_ids ?? []), message.id])] } : {}),
       };
       assert_group_session_metadata(next_metadata, this.session_id, this.group_id);
       await this.files.append_file(this.messages_file_path, `${JSON.stringify(message)}\n`);

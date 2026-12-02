@@ -1,0 +1,24 @@
+/** 文件夹研究稿：圆润浅前面、同色后层；固定页脚，前板显著外翻、纸张抬出。原创路径。 */
+import type { IconDefinition } from "../types/definition";
+import { study_motion, study_phase } from "../core/study_motion";
+export const folder_definition: IconDefinition = {
+  id: "folder", label: "文件夹", layered: true, materials: true, view_box: [-1, -3, 26, 28], motion: study_motion,
+  draw: ({ times, amplitude, variant }) => {
+    const open = study_phase(times.front) * Math.min(amplitude, 1.5);
+    const lift = study_phase(times.content, .12, .88) * Math.min(amplitude, 1.5);
+    const top = 8.8 + Math.min(open,1.35) * 5.3, left = 3 - open * .9, right = 21 + open * .9;
+    const paper_top = 10 - lift * 6;
+    const front = `M${left + 1.8} ${top} H${right - 1.8} Q${right + .3} ${top} ${right} ${top + 1.9} L20.4 19.4 Q20.2 21 18.5 21 H5.5 Q3.8 21 3.6 19.4 L${left} ${top + 1.9} Q${left - .3} ${top} ${left + 1.8} ${top} Z`;
+    if (variant === "outline") return [
+      { key: "back", part: "back", tag: "path", d: `M3 ${top} V7 Q3 5 5 5 H8.5 L10.5 7 H19 Q21 7 21 9 V${top}`, stroke_width: 1.5 },
+      { key: "front", part: "front", tag: "path", d: front, stroke_width: 1.5 },
+    ];
+    return [
+      { key: "back", part: "back", tag: "path", d: "M3 7 Q3 5 5 5 H8.5 L10.5 7 H19 Q21 7 21 9 V19 Q21 21 19 21 H5 Q3 21 3 19 Z", surface: "back", stroke: "edge", stroke_width: .7 },
+      { key: "paper", part: "content", tag: "path", d: `M7 ${paper_top} H17 Q18 ${paper_top} 18 ${paper_top + 1} V19 H6 V${paper_top + 1} Q6 ${paper_top} 7 ${paper_top} Z`, surface: "paper", no_stroke: true, shadow: true },
+      { key: "paper-line", part: "content", tag: "path", d: `M8.5 ${paper_top + 2.6} H15.5`, stroke: "ink", stroke_width: 1 },
+      { key: "front", part: "front", tag: "path", d: front, surface: "front", stroke: "edge", stroke_width: .75, shadow: true },
+      { key: "lip", part: "front", tag: "path", d: `M${left + 2} ${top + .8} H${right - 2}`, stroke: "highlight", stroke_width: .55 },
+    ];
+  },
+};

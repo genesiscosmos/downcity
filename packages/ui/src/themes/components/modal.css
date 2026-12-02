@@ -2,10 +2,10 @@
  * 弹层颜色契约：Dialog、AlertDialog、Sheet、Drawer 与 Desktop 共用。
  * 主题只声明角色变量；布局、绘制和交互状态由 styles/components/modal.css 拥有。
  */
-:where(:root), [data-theme] {
-  --modal-background: var(--popover);
+:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+  --modal-background: var(--context-background);
   --modal-foreground: var(--foreground);
-  --modal-border: var(--tone-neutral-border);
+  --modal-border: var(--context-surface-border);
   --modal-scrim: var(--scrim-strong);
   --modal-title-foreground: var(--foreground);
   --modal-description-foreground: var(--tone-neutral-text);
@@ -15,9 +15,9 @@
   --modal-danger-icon-foreground: var(--tone-danger-icon);
   --modal-close-background: transparent;
   --modal-close-foreground: var(--tone-neutral-text);
-  --modal-close-hover-background: var(--tone-neutral-fill-subtle);
+  --modal-close-hover-background: var(--context-control-background);
   --modal-close-hover-foreground: var(--tone-neutral-text-strong);
-  --modal-close-pressed-background: var(--tone-neutral-fill-strong);
+  --modal-close-pressed-background: var(--context-control-pressed);
   --modal-close-pressed-foreground: var(--tone-neutral-text-strong);
   --modal-close-disabled-foreground: var(--tone-neutral-solid);
   --modal-focus-ring: var(--ring);

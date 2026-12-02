@@ -149,7 +149,7 @@ export class CliCityRuntime {
           path: data.powers.config_path(power_id),
           get: () => structuredClone(data.powers.get_config(power_id)),
           set: async (config) => {
-            await coordinator.mutate(() => data.powers.set_config(power_id, structuredClone(config)));
+            await resources.config.call("config.power.set", { power_id, config: structuredClone(config) });
           },
         }),
       },
@@ -233,8 +233,10 @@ export class CliCityRuntime {
     resources = create_cli_resources(data, city, coordinator, town_host, agent_main_workspaces);
     const agents: Agent[] = [];
     try {
+      await resources.agents.deletion.restore_admission();
       await data.extensions.restore();
       for (const config of data.agents.list()) {
+        if (coordinator.blocked_agents.has(config.agent_id)) continue;
         const agent = await create_cli_agent({
           config,
           root_path,

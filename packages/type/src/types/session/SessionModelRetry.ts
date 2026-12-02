@@ -1,11 +1,14 @@
 /** 同 Turn 原失败 Step 的 Retry 协议；绑定只存在于运行时，不保存尝试历史。 */
 
-/** 当前进程内仍可恢复的错误位置；由 Session.status 投影。 */
-export interface SessionModelRetry {
-  /** 当前失败步骤所在的 canonical 消息。 */
-  message_id: string;
-  /** 当前错误 Part；每次失败重新分配，旧按钮无法重放。 */
-  error_part_id: string;
+/** 已核实的恢复阻塞或失效原因；缺少绑定不能证明进程重启。 */
+export type SessionModelRetryReason = "finishing" | "busy" | "pending_interaction" | "new_input" | "configuration_changed" | "attachments_changed" | "checkpoint_changed" | "stopped" | "released" | "unavailable" | "storage_unavailable";
+
+/** 错误的只读恢复状态；描述存在不代表授予执行权限。 */
+export interface SessionModelRetry extends SessionModelRetryInput {
+  /** 只有 ready 可提交；服务端仍重新校验全部前置条件。 */
+  status: "settling" | "ready" | "blocked" | "submitting" | "expired";
+  /** 已核实的原因，由宿主翻译为用户文案。 */
+  reason?: SessionModelRetryReason;
 }
 
 /** 手动重试的最小输入，不接受正文、恢复提示词或历史步骤。 */

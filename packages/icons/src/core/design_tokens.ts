@@ -1,4 +1,13 @@
-/** 图标体系的最小语义变量；尺寸/主题归宿主，控制点归各图标，时序只在此定义。 */
+/** 语义变量的唯一模块；新静态母版与待迁移历史实现分开标记，避免逐图私设数值。 */
+export const static_tokens = Object.freeze({
+  /** 规范v1的静态坐标基线；不是另一套宿主尺寸。 */
+  grid: 24, inset: 2,
+  /** 纯轮廓1.75；线＋色面的彩色轮廓1.25，避免填充与粗边叠加过重。 */
+  stroke: Object.freeze({ outline: 1.75, color_contour: 1.25, detail: 1.5, material_edge: .8, material_mark: 1, highlight: .5 }),
+  /** 主体与内部必要部件的转折。 */
+  radius: Object.freeze({ body: 2, part: 1 }),
+});
+/** 下方为未迁移历史动作/图形的变量，不代表规范v1已经全库落地。 */
 export const icon_tokens = Object.freeze({
   /** 轮廓可读性与材质细边分别校准；不是把粗轮廓描在彩色面外。 */
   stroke: Object.freeze({ boundary: 1.75, detail: 1.5, material_edge: 0.85, material_detail: 0.95, highlight: 0.65, symbol_edge: 2.5, symbol_face: 1.25 }),

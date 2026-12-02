@@ -19,6 +19,7 @@ import { resolve_prompt_request_identity } from "../../loop/SessionTurnHandles.j
 import { read_session_completion } from "../AgentPendingReferences.js";
 import type { AgentVariables } from "@/types/agent/AgentVariables.js";
 import { assert_agent_variable_key } from "./AgentVariables.js";
+import type { AgentSessionLifecycleEvidence } from "@/types/store/AgentSessionLifecycle.js";
 
 /** 独立读租约可长于执行器生命周期，dispose 返回资源关闭的真实 Promise。 */
 export class AgentSessionBrowser {
@@ -39,6 +40,12 @@ export class AgentSessionBrowser {
       return result.value === null ? undefined : JSON.parse(result.value);
     },
   };
+
+  /** 生命周期预检专用窄投影；旧库和读取故障继续抛出，不伪装成空闲。 */
+  async lifecycle_evidence(): Promise<AgentSessionLifecycleEvidence[]> {
+    const lease = await this.collection_connection();
+    return lease ? await lease.read({ command: "lifecycle_evidence" }) : [];
+  }
 
   /** 按不可变记录身份读取，不猜测逻辑地址；调用方必须检查返回视图的归档状态。 */
   async get_record(session_id: string): Promise<SessionReadView> {

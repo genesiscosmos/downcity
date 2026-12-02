@@ -105,6 +105,35 @@ export class Agent {
   /** 容器绑定时注入的主体发现与项目解析能力。 */
   private work_host?: AgentWorkHost;
   /** 委派执行与结果回传运行时；独立于工具的生命周期。 */
+  /** Agent 自有异步记账准入；不持有 Power 或宿主资源。 */
+  private background_resource_guards = 0;
+  private background_resource_writes = 0;
+  private resources_disposed = false;
+
+  private has_pending_resources(): boolean {
+    return this.background_resource_writes > 0 || Boolean(this.delegations?.has_active_resources() || this.completions?.has_active_resources());
+  }
+
+  /** 不停止后台回调；已有记账/回传仍在执行时拒绝整个 Agent 的空闲保护。 */
+  private guard_background_resources(): () => void {
+    if (this.has_pending_resources()) throw Object.assign(new Error("Agent has active delegation or completion resources"), { code: "session_busy" });
+    this.background_resource_guards++;
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true; this.background_resource_guards--;
+        if (!this.background_resource_guards) { this.delegations?.resume_after_guard(); this.completions?.resume_after_guard(); }
+      }
+    };
+  }
+
+  /** 先同步登记再允许文件写入，旧 Agent 句柄在 dispose 后不能重建已移走的目录。 */
+  private acquire_background_write(allow_stopping = false): () => void {
+    if (this.resources_disposed || (this.dispose_promise && !allow_stopping) || this.background_resource_guards) throw Object.assign(new Error("Agent resource admission is closed"), { code: "session_busy" });
+    this.background_resource_writes++;
+    return () => { this.background_resource_writes--; };
+  }
+
   private delegations?: SessionDelegations;
   /** 持久化完成事件及其回调重试；生命周期跟随 Agent。 */
   private completions?: SessionCompletions;
@@ -162,6 +191,8 @@ export class Agent {
       completion_ids.add(id);
     }
     this.session_manager = new AgentSessions({
+      guard_resources: () => this.guard_background_resources(),
+      has_pending_resources: () => this.has_pending_resources(),
       agent_id: this.id,
       acquire_execution: options.acquire_execution,
       // 关键点（中文）：身份用回调实时读取，使重配后的名称与描述立即进入 system、
@@ -480,6 +511,7 @@ export class Agent {
       // 存储关闭也会产生诊断；等待关闭后再排空独立日志文件。
       results.push(...await Promise.allSettled([this.logger.save_all_logs()]));
       const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
+      this.resources_disposed = true;
       this.agent_storage = undefined;
       if (errors.length > 0) throw new AggregateError(errors, "Agent dispose failed");
     })();
@@ -489,13 +521,14 @@ export class Agent {
   /** 获取或创建 Agent 唯一的 Session 存储。 */
   private resolve_storage(): AgentStorage {
     if (this.agent_storage) return this.agent_storage;
+    if (this.dispose_promise || this.background_resource_guards) throw Object.assign(new Error("Agent storage admission is closed"), { code: "session_busy" });
     const scope = this.storage_provider.open_scope(["agents", this.id]);
     this.logger.bind_storage(scope.files, scope.root_path, { agent_id: this.id });
     this.agent_storage = {
       root_path: scope.root_path,
       files: scope.files,
       database_location: scope.database_location,
-      delegations: new LocalSessionDelegationStore(scope.files),
+      delegations: new LocalSessionDelegationStore(scope.files, (allow_stopping) => this.acquire_background_write(allow_stopping)),
       sessions: new AgentSessionStore({
         files: scope.files,
         storage_root_path: scope.root_path,
@@ -596,6 +629,7 @@ export class Agent {
       await this.prepare_work_session?.(session);
     };
     this.delegations = new SessionDelegations({
+      is_resource_guarded: () => this.background_resource_guards > 0 || Boolean(this.dispose_promise),
       agent_id: this.id,
       store: storage.delegations,
       resolve_workspace,
@@ -633,6 +667,8 @@ export class Agent {
   /** Agent 为完成 Hook 提供持久化与恢复；不将 callback 逻辑写进 Session 执行器。 */
   private resolve_completions(): SessionCompletions {
     this.completions ??= new SessionCompletions({
+      acquire_resource: () => this.acquire_background_write(true),
+      is_resource_guarded: () => this.background_resource_guards > 0 || Boolean(this.dispose_promise),
       files: this.resolve_storage().files,
       get_handlers: () => this.resolve_raw_hooks().effect[SESSION_HOOK_POINTS.turn_committed] ?? [],
       restore_context: async (record) => {

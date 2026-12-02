@@ -234,6 +234,8 @@ export interface PowerHttpDefinition {
 
 /** City 中一个 PowerDefinition 的 Agent 执行模块。 */
 export interface PowerDefinition {
+  /** 本 Power 自行提供 Agent 关联与运行占用的报告/门禁；宿主按端口注册，不按 Power 类型分支。 */
+  readonly agent_resources?: import("../../city/types/AgentResourceOwner.js").AgentResourceOwner;
   /** 按完整宿主协议声明的静态前端集合，由宿主选择且不影响后端生命周期。 */
   readonly renderers?: import("./PowerRendererBinding.js").PowerRendererBindings;
   /** 按语言标签声明的可选展示标题；无匹配语言时使用 title，身份仍由 name 决定。 */

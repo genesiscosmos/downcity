@@ -44,6 +44,7 @@ export async function execute_resource_command(command: string, options: Record<
   const client = new ResourceClient({ abort_signal: controller.signal, root: typeof normalized.root === "string" ? normalized.root : undefined, ...(normalized.timeout !== undefined ? { timeout_ms: Number(normalized.timeout) * 1000 } : {}) });
   const json = normalized.json === true;
   let request_id: string | undefined;
+  let operation_id: string | undefined;
   let meta: unknown = { root_path: client.root_path, host: null, source: "local", observed_at: new Date().toISOString() };
   try {
     if (normalized.timeout !== undefined && !(Number.isFinite(Number(normalized.timeout)) && Number(normalized.timeout) > 0)) throw new ResourceError("usage_error", "timeout must be a positive finite number", 2);
@@ -62,6 +63,10 @@ export async function execute_resource_command(command: string, options: Record<
       parameters.request_id = request_id;
       if (normalized.timeout !== undefined) parameters.wait_timeout_ms = Number(normalized.timeout) * 1000;
     }
+    if (["agent.delete", "agent.deletion.execute"].includes(command)) {
+      operation_id = typeof parameters.operation_id === "string" ? parameters.operation_id : randomUUID();
+      parameters.operation_id = operation_id;
+    }
     const result = await client.call(command, parameters);
     meta = result.meta;
     if (json) process.stdout.write(`${JSON.stringify({ schema_version: 1, success: true, command, data: result.data, error: null, meta })}\n`);
@@ -70,8 +75,8 @@ export async function execute_resource_command(command: string, options: Record<
     const failure = as_resource_error(error);
     meta = client.get_meta();
     process.exitCode = failure.exit_code;
-    const envelope = { schema_version: 1, success: false, command, data: null, error: { code: failure.code, message: failure.message, retryable: failure.retryable, details: { ...(request_id ? { request_id } : {}), ...failure.details } }, meta };
+    const envelope = { schema_version: 1, success: false, command, data: null, error: { code: failure.code, message: failure.message, retryable: failure.retryable, details: { ...(request_id ? { request_id } : {}), ...(operation_id ? { operation_id } : {}), ...failure.details } }, meta };
     if (json) process.stdout.write(`${JSON.stringify(envelope)}\n`);
-    else process.stderr.write(`${failure.code}: ${failure.message}\n`);
+    else process.stderr.write(`${failure.code}: ${failure.message}${operation_id ? ` (operation_id: ${operation_id})` : ""}\n`);
   } finally { process.off("SIGINT", interrupt); }
 }

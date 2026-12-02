@@ -1,4 +1,6 @@
 /** 不包含异常消息、堆栈或业务参数的有界日志异常树。 */
+import type { ModelError } from "@downcity/type";
+
 export type SafeErrorDiagnostic = {
   /** 固定白名单异常类型；未知对象使用 UnknownError。 */
   name: string;
@@ -6,6 +8,12 @@ export type SafeErrorDiagnostic = {
   code?: string;
   /** 固定白名单执行或收尾阶段。 */
   phase?: string;
+  /** 经模型协议校验的超时阶段，不复制错误说明。 */
+  timeout_phase?: ModelError["timeout_phase"];
+  /** 经白名单校验的步骤时限原因，与 timeout_ms 成对保留。 */
+  step_timeout_reason?: ModelError["step_timeout_reason"];
+  /** 实际配置的步骤墙钟上限，单位毫秒，经过模型协议范围校验。 */
+  timeout_ms?: number;
   /** SQLite 数字扩展码，不包含数据库消息。 */
   sqlite_code?: number;
   /** 安全异常的原始原因，最多保留六层。 */

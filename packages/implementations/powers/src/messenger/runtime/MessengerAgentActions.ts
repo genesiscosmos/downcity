@@ -1,8 +1,8 @@
-/** Messenger Power 面向 Agent 的严格会话内 Actions。 */
+/** Messenger 的 Bot 查询、外部目标发送与当前 IM 上下文 Actions。 */
 
 import { create_action } from "@downcity/city/power";
 import type { PowerActions } from "@downcity/city/power";
-import { SESSION_TYPE_CHAT } from "@downcity/type";
+import { messenger_content_schema, messenger_target_fields } from "./MessengerContentSchema.js";
 import { z } from "zod";
 import type { MessengerRuntime } from "./MessengerRuntime.js";
 
@@ -10,7 +10,7 @@ const session_input = z.object({
   session_id: z.string().min(1).optional(),
 }).strict();
 
-/** 创建只允许访问当前 Agent Conversation 的 Messenger Actions。 */
+/** 使用显式 Bot 和聊天地址发送；Bot 的 Agent 分配只负责输入路由。 */
 export function create_messenger_agent_actions(
   resolve_runtime: () => MessengerRuntime,
 ): PowerActions {
@@ -33,51 +33,45 @@ export function create_messenger_agent_actions(
         return { success: true, data: conversation as unknown as import("@downcity/city/power").PowerJsonValue };
       },
     }),
-    list: create_action({
-      description: "List external chat conversations owned by the current Agent.",
-      returns:
-        "conversations(conversation_id, external_chat_id, chat_type, title, session_id, status, last_message_at)",
+    accounts: create_action({
+      description: "List configured Messenger Bot Accounts without credentials. Agent assignment only controls incoming chats.",
+      returns: "accounts(account_id, name, provider, enabled, connection_state)",
       access: "read",
       input_schema: z.object({}).strict(),
-      execute: async ({ context }) => ({
+      execute: async () => ({ success: true, data: resolve_runtime().list_outbound_accounts() }),
+    }),
+    targets: create_action({
+      description: "List known external chat targets across Agents. These are addresses, not conversation histories; sending does not require a known target.",
+      returns: "targets(account_id, chat_id, chat_type, thread_id, title, last_message_at)",
+      access: "read",
+      input_schema: z.object({ account_id: z.string().trim().min(1).optional() }).strict(),
+      execute: async ({ input }) => ({
         success: true,
-        data: resolve_runtime().store.list_agent_conversations(context.agent.id) as unknown as import("@downcity/city/power").PowerJsonValue,
+        data: resolve_runtime().store.list_conversations(input.account_id).map(conversation => ({
+          account_id: conversation.account_id,
+          chat_id: conversation.external_chat_id,
+          chat_type: conversation.chat_type,
+          ...(conversation.thread_id ? { thread_id: conversation.thread_id } : {}),
+          ...(conversation.title ? { title: conversation.title } : {}),
+          ...(conversation.last_message_at ? { last_message_at: conversation.last_message_at } : {}),
+        })),
       }),
     }),
-    history: create_action({
-      description: "Read canonical Agent Session messages for a Messenger conversation.",
-      returns: "messages(canonical Session messages in order)",
-      access: "read",
-      input_schema: session_input,
-      execute: async ({ context, input }) => {
-        const session_id = input.session_id || context.snapshot.session_id || "";
-        const conversation = session_id
-          ? resolve_runtime().store.get_conversation_by_session(session_id)
-          : null;
-        if (!conversation || conversation.agent_id !== context.agent.id) {
-          return { success: false, error: "Messenger conversation is not owned by the current Agent" };
-        }
-        const session = await context.agent.sessions.get(session_id, SESSION_TYPE_CHAT);
-        return { success: true, data: await session.messages() };
-      },
-    }),
     send: create_action({
-      description: "Reliably enqueue text to a Messenger conversation owned by the current Agent. Returns an acceptance receipt: `status` is the Outbox state at enqueue time, not the platform delivery result.",
-      returns: "delivery_id, status, session_id",
+      description: "Reliably enqueue ordered text and attachments to a Bot Account and external chat. No Session or Conversation ownership is required. Local files are read from the caller Workspace. The receipt is acceptance, not platform delivery.",
+      returns: "delivery_id, status, account_id, chat_id, thread_id",
       access: "write",
       input_schema: z.object({
-        session_id: z.string().min(1).optional(),
-        text: z.string().min(1),
+        ...messenger_target_fields,
+        content: messenger_content_schema,
         available_at: z.number().int().nonnegative().optional(),
       }).strict(),
       execute: async ({ context, input }) => {
-        const session_id = input.session_id || context.snapshot.session_id || "";
-        if (!session_id) return { success: false, error: "session_id is required" };
-        const delivery = resolve_runtime().send_from_agent({
+        const delivery = await resolve_runtime().send_from_agent({
+          ...input,
           agent_id: context.agent.id,
-          session_id,
-          text: input.text,
-          available_at: input.available_at,
+          workspace: context.workspace,
+          abort_signal: context.call.abort_signal,
         });
         // 关键点（中文）：明确告知这是受理回执，不是送达回执。
         return {
@@ -85,39 +79,34 @@ export function create_messenger_agent_actions(
           data: {
             delivery_id: delivery.delivery_id,
             status: delivery.status,
-            session_id,
+            account_id: input.account_id,
+            chat_id: input.chat_id,
+            ...(input.thread_id ? { thread_id: input.thread_id } : {}),
           },
         };
       },
     }),
     react: create_action({
-      description: "Reliably enqueue a Telegram reaction in a conversation owned by the current Agent. Returns an acceptance receipt: `status` is the Outbox state at enqueue time, not the platform delivery result.",
-      returns: "delivery_id, status, session_id",
+      description: "Reliably enqueue a Telegram reaction using an explicit Bot Account, chat and platform message ID. The receipt is acceptance, not platform delivery.",
+      returns: "delivery_id, status, account_id, chat_id",
       access: "write",
       input_schema: z.object({
-        session_id: z.string().min(1).optional(),
-        message_id: z.string().min(1),
+        ...messenger_target_fields,
+        message_id: z.string().trim().regex(/^[1-9]\d*$/, "Telegram message_id must be a positive integer"),
         emoji: z.string().min(1),
         is_big: z.boolean().optional(),
       }).strict(),
       execute: async ({ context, input }) => {
-        const session_id = input.session_id || context.snapshot.session_id || "";
-        if (!session_id) return { success: false, error: "session_id is required" };
         try {
-          const delivery = resolve_runtime().react_from_agent({
-            agent_id: context.agent.id,
-            session_id,
-            message_id: input.message_id,
-            emoji: input.emoji,
-            is_big: input.is_big,
-          });
+          const delivery = resolve_runtime().react_from_agent({ ...input, agent_id: context.agent.id });
           // 关键点（中文）：与 send 一致，返回值描述的是受理状态。
           return {
             success: true,
             data: {
               delivery_id: delivery.delivery_id,
               status: delivery.status,
-              session_id,
+              account_id: input.account_id,
+              chat_id: input.chat_id,
             },
           };
         } catch (error) {

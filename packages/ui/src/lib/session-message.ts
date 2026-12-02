@@ -137,7 +137,7 @@ export function session_part_to_chat_part(raw_part: unknown, index = 0): Downcit
     const data = part.data && typeof part.data === "object" && !Array.isArray(part.data) ? part.data as Record<string, unknown> : undefined;
     return { id, type: "operation", activity_part: part as unknown as import("@downcity/type").SessionAgentActionPart, operation: { status, name: String(part.action_type ?? "operation"), label: to_string(part.title), error: status === "failed" ? to_string(part.description) : undefined, progress: typeof data?.progress === "number" ? data.progress : undefined } };
   }
-  if (type === "error") return { id, type: "operation", operation: { status: "failed", name: to_string(part.code) ?? "error", label: to_string(part.message), error: to_string(part.message) } };
+  if (type === "error") return { id, type: "error", error_part: part as unknown as import("@downcity/type").SessionAgentErrorPart };
   return null;
 }
 

@@ -131,6 +131,12 @@ export class AgentSessionStorage implements SessionStorage {
   async has_attachment(file_path: string): Promise<boolean> {
     await this.initialize(); return await this.options.lease.read({ command: "has_attachment", session_id: this.session_id, file_path });
   }
+  async read_text(input: import("@/types/store/SessionText.js").SessionTextRead): ReturnType<SessionStorage["read_text"]> {
+    await this.initialize(); return await this.options.lease.read({ command: "text", session_id: this.session_id, input });
+  }
+  async list_text_page(input: import("@/types/store/SessionText.js").SessionTextPageInput = {}): ReturnType<SessionStorage["list_text_page"]> {
+    await this.initialize(); return await this.options.lease.read({ command: "text_page", session_id: this.session_id, input });
+  }
   async read_message(message_id: string): Promise<SessionMessage | null> {
     await this.initialize(); return await this.options.lease.read({ command: "message", session_id: this.session_id, id: message_id });
   }

@@ -26,6 +26,8 @@ export interface GroupMessage {
   readonly id: string;
   /** 所属 Group 标识。 */
   readonly group_id: string;
+  /** 当前会话内从 1 开始的追加序号；旧 JSONL 行由分页读取根据行位置计算。 */
+  readonly sequence?: number;
   /** 发送者标识；用户使用 user，系统使用 system。 */
   readonly sender_id: string;
   /** 发送者类型。 */

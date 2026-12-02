@@ -19,7 +19,7 @@ const MAX_REDIRECTS = 5;
 /** 受限 HTTP 请求参数。 */
 export interface SafeFetchOptions {
   /** HTTP 方法。 */
-  readonly method?: "GET" | "POST";
+  readonly method?: "GET" | "POST" | "DELETE";
   /** 不含敏感日志行为的请求头。 */
   readonly headers?: Readonly<Record<string, string>>;
   /** 可选请求正文。 */

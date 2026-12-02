@@ -19,7 +19,7 @@ export class ResourceService implements ResourceDispatcher {
   /** 既有共享配置写入口，与资源删除共用协调器。 */
   readonly config: ConfigResources;
   /** 支持的完整操作名，不允许任意函数路径访问。 */
-  readonly capabilities = ["agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", "session.create", "session.list", "session.get", "session.history", "session.receipt", "session.send", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.power.get", "config.power.set", "config.env.get", "config.env.set", "config.env.delete"];
+  readonly capabilities = ["agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.execute", "agent.deletion.result", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", "session.create", "session.list", "session.get", "session.history", "session.receipt", "session.send", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.power.get", "config.power.set", "config.env.get", "config.env.set", "config.env.delete"];
 
   constructor(private readonly dependencies: ResourceDependencies) {
     if (dependencies.extensions) this.capabilities.push(...dependencies.extensions.service.capabilities);
@@ -48,7 +48,10 @@ export class ResourceService implements ResourceDispatcher {
         case "agent.get": return await this.agents.get(target(), input.include_instruction === true);
         case "agent.create": return await this.agents.create(input);
         case "agent.update": return await this.agents.update(target(), input);
-        case "agent.delete": return await this.agents.delete(target(), revision);
+        case "agent.deletion.inspect": return await this.agents.deletion.inspect(target());
+        case "agent.deletion.result": return await this.agents.deletion.operation_result(target(), String(input.operation_id ?? ""));
+        case "agent.delete":
+        case "agent.deletion.execute": return await this.agents.delete(target(), revision, typeof input.operation_id === "string" ? input.operation_id : undefined, typeof input.if_incarnation === "string" ? input.if_incarnation : undefined);
         case "workspace.list": return await this.workspaces.list(input);
         case "workspace.get": return await this.workspaces.get(target());
         case "workspace.register": return await this.workspaces.register(String(input.path ?? ""), typeof input.name === "string" ? input.name : undefined, input.source as import("../types/LocalConfig.js").LocalWorkspaceConfig["source"], { initialize_dependencies: input.initialize_dependencies === true, confirmed_prompt: typeof input.confirmed_prompt === "string" ? input.confirmed_prompt : undefined });
@@ -85,9 +88,12 @@ export class ResourceService implements ResourceDispatcher {
     }
   }
 
-  /** 只释放浏览快照；City/DB/租约按组合根逆序释放。 */
+  /** 收口已接受的清理并释放浏览快照；City/DB/root 租约随后由组合根逆序释放。 */
   async dispose(): Promise<void> {
     try { await this.dependencies.town?.dispose?.(); }
-    finally { await this.sessions.dispose(); }
+    finally {
+      try { await this.agents.deletion.store.settle_cleanup(); }
+      finally { await this.sessions.dispose(); }
+    }
   }
 }

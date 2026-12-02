@@ -45,6 +45,22 @@ export class CityPowerLifecycle {
 
   constructor(private readonly options: CityPowerLifecycleOptions) {}
 
+  /** 删除引用复核期间固定当前所有者集合，不阻塞任何普通 Power 调用。 */
+  private membership_guards = 0;
+
+  /** 只允许稳定空闲的集合获取；在途初始化/清理不等待、不取消。 */
+  guard_membership(): () => void {
+    this.assert_active();
+    if (this.chains.size || this.pending.size || [...this.records.values()].some(record => record.staged)) throw new Error("resource_busy: Power membership is changing");
+    this.membership_guards++;
+    let released = false;
+    return () => { if (!released) { released = true; this.membership_guards--; } };
+  }
+
+  private assert_membership_available(): void {
+    if (this.membership_guards) throw new Error("resource_busy: Power membership is guarded");
+  }
+
   /** 不等待同 ID 队列，立即取消指定或全部已提交的初始化。 */
   cancel_initialization(power_id?: string): void {
     const entries = power_id === undefined ? this.pending.values() : [this.pending.get(power_id.trim())];
@@ -77,6 +93,7 @@ export class CityPowerLifecycle {
   /** 共用提交边界，使取消同时覆盖 add 与不存在 ID 的 refresh。 */
   private submit(input: CityPowerInput, refresh: boolean): Promise<void> {
     this.assert_active();
+    this.assert_membership_available();
     const registration = normalize_registration(input);
     const power_id = normalize_id(registration.power.name);
     const controller = new AbortController();
@@ -108,6 +125,7 @@ export class CityPowerLifecycle {
   /** 接管全部实例与清理上下文，初始化和目录发布由独立检查点控制。 */
   prepare(inputs: readonly CityPowerInput[]): CityPowerBatch {
     this.assert_active();
+    this.assert_membership_available();
     const registrations = inputs.map(normalize_registration);
     const ids = new Set<string>();
     for (const registration of registrations) {
@@ -121,6 +139,7 @@ export class CityPowerLifecycle {
     let published = false;
     return {
       initialize: () => {
+        this.assert_membership_available();
         initialization ??= (async () => {
           for (const record of records) { record.ready = this.initialize(record); await record.ready; }
         })();
@@ -129,6 +148,7 @@ export class CityPowerLifecycle {
       },
       publish: () => {
         this.assert_active();
+        this.assert_membership_available();
         if (published) return;
         for (const record of records) {
           if (record.state !== "ready" || this.records.get(record.power_id) !== record) throw new Error("Power batch has not initialized");
@@ -140,6 +160,7 @@ export class CityPowerLifecycle {
         this.options.changed();
       },
       dispose: async () => {
+        this.assert_membership_available();
         for (const record of [...records].reverse()) {
           if (this.records.get(record.power_id) !== record) continue;
           await this.revoke(record); await this.cleanup(record);
@@ -204,6 +225,7 @@ export class CityPowerLifecycle {
   /** 取消立即送达，撤销及清理仍在同 ID 链内结算；失败可再次 remove。 */
   remove(power_id_input: string): Promise<boolean> {
     this.assert_active();
+    this.assert_membership_available();
     const power_id = normalize_id(power_id_input);
     this.cancel_initialization(power_id);
     const operation = this.enqueue(power_id, async () => {

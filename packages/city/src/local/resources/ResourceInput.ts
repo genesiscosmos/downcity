@@ -11,6 +11,10 @@ export function validate_resource_input(method: string, input: Record<string, un
     require_resource_value(!(input.loaded && input.unloaded), "loaded and unloaded are mutually exclusive");
     require_resource_value(!(input.model !== undefined && input.unset_model), "model and unset_model are mutually exclusive");
   }
+  if (["agent.deletion.execute", "agent.deletion.result"].includes(method) || (method === "agent.delete" && input.operation_id !== undefined)) {
+    require_resource_value(typeof input.operation_id === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(input.operation_id), "operation_id must be a UUID v4");
+  }
+  if (input.if_incarnation !== undefined) require_resource_value(typeof input.if_incarnation === "string" && input.if_incarnation.length > 0, "if_incarnation must be an inspected Agent identity");
   if (method.startsWith("workspace.") && !["workspace.list", "workspace.register"].includes(method)) require_workspace_id(input.id, method === "workspace.get");
   if (method === "workspace.register") {
     if (input.source !== undefined) {

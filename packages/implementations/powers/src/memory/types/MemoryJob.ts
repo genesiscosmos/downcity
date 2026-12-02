@@ -1,7 +1,8 @@
 /** Memory 内部处理请求、来源边界与暂存结果；Job 不属于用户 Task。 */
+import type { MemoryAgentSnapshot } from "./MemoryAgentLifecycle.js";
 import type { ModelReference } from "@downcity/type";
 import type { MemoryAccessContext, MemoryScopeType } from "./MemoryAccess.js";
-import type { MemoryKind, MemorySource } from "./MemoryProtocol.js";
+import type { MemoryKind, MemorySource, MemoryCreationContext } from "./MemoryProtocol.js";
 
 /** 有界、带身份的原始消息证据。 */
 export interface MemoryJobSource {
@@ -100,7 +101,7 @@ export interface MemoryJobChangeDetail {
 }
 
 /** 一次有界的记忆处理请求。 */
-export interface MemoryJob {
+export interface MemoryJob extends MemoryAgentSnapshot {
   /** Job 稳定标识。 */
   job_id: string;
   /** 上层请求去重键，不包含未授权的自由范围。 */
@@ -111,6 +112,8 @@ export interface MemoryJob {
   instruction: string;
   /** 创建时绑定的可信访问上下文。 */
   access: MemoryAccessContext;
+  /** 请求受理时绑定的创建位置；只用于该 Job 新建记录，不覆盖已有记录。 */
+  creation_context?: MemoryCreationContext;
   /** 本 Job 唯一允许写入的目标范围。 */
   scope: MemoryScopeType;
   /** 需要修订的既有记忆 ID。 */
@@ -158,7 +161,7 @@ export interface MemoryJob {
 }
 
 /** 创建请求时由应用服务提供的不可变输入。 */
-export type MemoryJobInput = Pick<MemoryJob, "request_key" | "kind" | "instruction" | "access" | "scope" | "memory_kind" | "sources" | "memory_id" | "expected_version" | "input_scope_version" | "inventory" | "execution_agent_id" | "model" | "binding_id">;
+export type MemoryJobInput = Pick<MemoryJob, "creation_context" | "agent_generations" | "request_key" | "kind" | "instruction" | "access" | "scope" | "memory_kind" | "sources" | "memory_id" | "expected_version" | "input_scope_version" | "inventory" | "execution_agent_id" | "model" | "binding_id">;
 
 /** 对调用方公开的最小处理状态，不泄露来源正文。 */
 export interface MemoryJobView {

@@ -1,20 +1,17 @@
-/** 搜索：柄端固定，镜头轻扫并回位；镜面与短高光表达材质，不把整图旋转。 */
+/** 搜索线面母版：圆环接短柄组成单一连续线，一块镜面与轮廓保持2单位offset。 */
 import type { IconDefinition } from "../types/definition";
-import { default_motion } from "../core/motion";
-import { story_motion } from "../core/story_motion";
-import { surface_style, detail_style, symbol_nodes } from "../core/material";
+import { static_tokens as token } from "../core/design_tokens";
 export const search_definition: IconDefinition = {
-  id: "search", label: "搜索", layered: true, motion: default_motion,
-  draw: ({ times, amplitude, curve, variant }) => {
-    const story = story_motion(times.front, amplitude, curve);
-    // 镜头先向回看一眼，再循线找到位置；柄端不动，余韵只留给镜面。
-    const scan = -story.prepare * 0.45 + story.action - story.follow * 0.35 + story.settle * 0.1;
-    const x = +(10.5 + scan * 0.75).toFixed(3);
-    const y = +(10.5 - scan * 0.35).toFixed(3);
+  id: "search", label: "搜索", layered: true, materials: "core", motion_enabled: false,
+  draw: ({ variant }) => {
+    const lens = "M16.75 10.75 A6.25 6.25 0 1 1 4.25 10.75 A6.25 6.25 0 1 1 16.75 10.75 Z";
+    if (variant === "outline") return [
+      { key: "handle", part: "back", tag: "path", d: "M15.25 15.5 L20 20.25", stroke_width: token.stroke.outline },
+      { key: "lens", part: "front", tag: "path", d: lens, stroke_width: token.stroke.outline },
+    ];
     return [
-      ...symbol_nodes("handle", `M${x + 4.3} ${y + 4.3} L19.75 19.75`, variant),
-      { key: "lens", part: "front", tag: "path", d: `M${x + 6} ${y} A6 6 0 1 1 ${x - 6} ${y} A6 6 0 1 1 ${x + 6} ${y} Z`, ...surface_style(variant, "front") },
-      ...(variant === "layered" ? [{ key: "reflection", part: "detail" as const, tag: "path" as const, d: `M${x - 3.7} ${y - 0.7} Q${x - 3.2} ${y - 3.6} ${x - 0.7} ${y - 3.8}`, ...detail_style(variant, "highlight") }] : []),
+      { key: "glass", part: "content", tag: "path", d: "M14.75 10.75 A4.25 4.25 0 1 1 6.25 10.75 A4.25 4.25 0 1 1 14.75 10.75 Z", fill: "front", no_stroke: true },
+      { key: "contour", part: "front", tag: "path", d: "M20 20.25 L14.92 15.17 A6.25 6.25 0 1 1 6.08 6.33 A6.25 6.25 0 1 1 14.92 15.17", stroke: "currentColor", stroke_width: token.stroke.color_contour },
     ];
   },
 };

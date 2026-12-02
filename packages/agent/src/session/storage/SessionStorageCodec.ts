@@ -291,6 +291,9 @@ function decode_session_part(
         code: read_string(content, "code", row),
         message: read_string(content, "message", row),
         recoverable: read_boolean(content, "recoverable", row),
+        ...(content.recovery === undefined ? {} : { recovery: {
+          kind: read_enum(read_json_object(content, "recovery", row), "kind", ["retry_model"], row),
+        } }),
       };
     default:
       return assert_never(row.type);

@@ -27,7 +27,7 @@ export class MemorySignalIntake {
     const input = signal_schema.parse(raw_input);
     for (const source of input.sources) {
       if (!source.bound_source) throw new Error("Trusted signals require bound original provenance");
-      validate_sources([source.bound_source], false);
+      validate_sources([source.bound_source]);
       if (source.bound_source.role !== source.role || source.bound_source.excerpt !== source.text) throw new Error("Signal source identity/content mismatch");
     }
     if (input.scope === "workspace" && (!input.workspace_id || !input.workspace_share_allowed)) {

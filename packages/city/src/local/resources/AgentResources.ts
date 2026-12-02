@@ -1,10 +1,7 @@
 /** Agent 身份配置用例；创建独立于项目，更新仅作用于新 Session，删除受执行/引用门禁保护。 */
 import { normalize_agent_role, is_model_reference } from "@downcity/type";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
 import { create_agent_id } from "../repositories/AgentRepository.js";
-import { read_session_agent_references } from "./SessionReferences.js";
+import { AgentDeletion } from "./AgentDeletion.js";
 import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { ResourceDependencies } from "./types.js";
 import { assert_resource_revision, resource_revision } from "./ResourceCoordinator.js";
@@ -13,7 +10,12 @@ import type { ModelReference, JsonObject } from "@downcity/type";
 
 /** CLI、TUI 与 Desktop 共用的 Agent 业务实现。 */
 export class AgentResources {
-  constructor(private readonly dependencies: ResourceDependencies) {}
+  /** 独立删除用例，CLI 与 Desktop 共享相同预检和操作事实。 */
+  readonly deletion: AgentDeletion;
+
+  constructor(private readonly dependencies: ResourceDependencies) {
+    this.deletion = new AgentDeletion(dependencies, dependencies.agent_deletion_owners ?? []);
+  }
 
   /** 登记与运行实例的并集，运行状态只从当前宿主取得。 */
   list(input: Record<string, unknown> = {}) {
@@ -43,6 +45,7 @@ export class AgentResources {
     const agent_id = input.id === undefined ? create_agent_id(input.name) : input.id;
     require_agent_id(agent_id);
     return await this.dependencies.coordinator.mutate(async () => {
+      await this.deletion.store.assert_reusable(agent_id);
       if (this.dependencies.coordinator.blocked_agents.has(agent_id)) throw new ResourceError("resource_busy", "Agent ID has an incomplete runtime application or deletion; recover it before reuse", 4);
       if (this.dependencies.agents.get(agent_id) || this.dependencies.host?.city.agents.get(agent_id)) throw new ResourceError("dependency_conflict", `Agent already exists: ${agent_id}`, 4);
       const references = await this.dependencies.agent_references(agent_id);
@@ -67,6 +70,7 @@ export class AgentResources {
     require_resource_value(["name", "role", "description", "model", "instruction", "unset_model"].some((key) => input[key] !== undefined && input[key] !== false), "At least one Agent configuration field is required");
     require_resource_value(!(input.model !== undefined && input.unset_model), "model and unset_model are mutually exclusive");
     return await this.dependencies.coordinator.mutate(async () => {
+      await this.deletion.store.assert_reusable(agent_id);
       const current = this.require_registered(agent_id);
       assert_resource_revision(current, optional_text(input.if_revision));
       const name = optional_text(input.name);
@@ -113,39 +117,9 @@ export class AgentResources {
     return await this.dependencies.resolve_model?.(model_id);
   }
 
-  /** 永久删除自有 scope；只释放空闲运行资源，绝不隐式 stop 或级联删除外部资源。 */
-  async delete(agent_id: string, if_revision?: string) {
-    require_agent_id(agent_id);
-    return await this.dependencies.coordinator.mutate(async () => {
-      const config = this.require_registered(agent_id);
-      assert_resource_revision(config, if_revision);
-      const references = [...await this.dependencies.agent_references(agent_id), ...await read_session_agent_references(this.dependencies.root_path, this.dependencies.agents.list().map((item) => item.agent_id), agent_id, this.dependencies.immutable)];
-      if (references.length) throw new ResourceError("dependency_conflict", "Resolve Agent references before permanent deletion", 4, false, { references });
-      const host = this.dependencies.host;
-      if (host?.city.agents.get(agent_id)?.sessions.has_live_execution()) throw new ResourceError("resource_busy", "Agent has active or queued work", 4);
-      const coordinator = this.dependencies.coordinator;
-      const release_guard = host?.city.agents.get(agent_id)?.sessions.guard_idle();
-      coordinator.blocked_agents.add(agent_id);
-      const source = path.join(this.dependencies.root_path, "agents", agent_id);
-      const trash_root = path.join(this.dependencies.root_path, "runtimes", "city", "deletions");
-      const trash = path.join(trash_root, `${agent_id}-${randomUUID()}`);
-      let committed = false;
-      try {
-        if (host) {
-          await host.release_agent(agent_id);
-          if (host.city.agents.get(agent_id)) await host.city.agents.remove(agent_id);
-        }
-        await fs.mkdir(trash_root, { recursive: true, mode: 0o700 });
-        await fs.rename(source, trash);
-        committed = true;
-        host?.invalidate({ kind: "agent", id: agent_id, operation: "removed" });
-        await fs.rm(trash, { recursive: true });
-        coordinator.blocked_agents.delete(agent_id);
-        return { agent_id, deleted: true, deleted_scopes: ["agent_configuration", "sessions", "archives", "attachments", "skills", "logs", "agent_power_data"], retained_references: [] };
-      } catch (error) {
-        throw new ResourceError("partial_failure", error instanceof Error ? error.message : "Agent deletion failed", 9, false, { committed, deleted: committed, cleanup_pending: committed });
-      } finally { release_guard?.(); }
-    });
+  /** 永久删除的事务与恢复语义由独立用例持有。 */
+  async delete(agent_id: string, if_revision?: string, operation_id?: string, if_incarnation?: string) {
+    return await this.deletion.execute(agent_id, if_revision, operation_id, if_incarnation);
   }
 
   private project(agent_id: string, config?: LocalAgentConfig) {

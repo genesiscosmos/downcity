@@ -1,5 +1,5 @@
+/** Telegram 平台配置、入站消息类型与文本发送辅助函数。 */
 import path from "path";
-import { parse_chat_message_markup } from "@downcity/agent";
 
 /**
  * Telegram 集成配置。
@@ -234,118 +234,6 @@ export function guessMimeType(fileName: string): string | undefined {
     default:
       return undefined;
   }
-}
-
-/**
- * 从文本中解析 `<file ...>` 附件标签。
- *
- * 说明（中文）
- * - 返回“清理后的正文 + 附件列表 + 有序 segments”
- * - `<file>` 标签会从正文中移除，便于自然语言与附件混写
- * - `segments` 会保留正文与附件的真实顺序，供出站逐段发送
- */
-export function parseTelegramAttachments(text: string): {
-  text: string;
-  attachments: Array<{
-    type: TelegramAttachmentType;
-    pathOrUrl: string;
-    caption?: string;
-  }>;
-  segments: Array<
-    | {
-        kind: "text";
-        text: string;
-      }
-    | {
-        kind: "attachment";
-        attachment: {
-          type: TelegramAttachmentType;
-          pathOrUrl: string;
-          caption?: string;
-        };
-      }
-  >;
-} {
-  const parsed = parse_chat_message_markup(text);
-  const attachments: Array<{
-    type: TelegramAttachmentType;
-    pathOrUrl: string;
-    caption?: string;
-  }> = parsed.files.map((file) => {
-    const kindRaw = String(file.type || "").toLowerCase();
-    const type: TelegramAttachmentType =
-      kindRaw === "image" || kindRaw === "photo"
-        ? "photo"
-        : kindRaw === "file" || kindRaw === "document"
-          ? "document"
-          : kindRaw === "video"
-            ? "video"
-          : kindRaw === "audio"
-            ? "audio"
-            : "voice";
-
-    const pathOrUrl = String(file.path || "").trim();
-    const caption =
-      typeof file.caption === "string" ? String(file.caption).trim() : undefined;
-    return {
-      type,
-      pathOrUrl,
-      ...(caption ? { caption } : {}),
-    };
-  }).filter((item) => item.pathOrUrl);
-
-  const segments: Array<
-    | {
-        kind: "text";
-        text: string;
-      }
-    | {
-        kind: "attachment";
-        attachment: {
-          type: TelegramAttachmentType;
-          pathOrUrl: string;
-          caption?: string;
-        };
-      }
-  > = [];
-  for (const segment of parsed.segments) {
-    if (segment.kind === "text") {
-      if (segment.text) {
-        segments.push({
-          kind: "text",
-          text: segment.text,
-        });
-      }
-      continue;
-    }
-    const kindRaw = String(segment.file.type || "").toLowerCase();
-    const type: TelegramAttachmentType =
-      kindRaw === "image" || kindRaw === "photo"
-        ? "photo"
-        : kindRaw === "file" || kindRaw === "document"
-          ? "document"
-          : kindRaw === "video"
-            ? "video"
-            : kindRaw === "audio"
-              ? "audio"
-              : "voice";
-    const pathOrUrl = String(segment.file.path || "").trim();
-    if (!pathOrUrl) continue;
-    const caption =
-      typeof segment.file.caption === "string"
-        ? String(segment.file.caption).trim()
-        : undefined;
-    segments.push({
-      kind: "attachment",
-      attachment: {
-        type,
-        pathOrUrl,
-        ...(caption ? { caption } : {}),
-      },
-    });
-  }
-
-  return { text: parsed.body_text, attachments, segments };
 }
 
 function formatActorName(name: string): string {

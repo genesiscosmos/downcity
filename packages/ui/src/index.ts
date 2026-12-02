@@ -421,3 +421,6 @@ export type { ActivityErrorContentProps } from "./types/activity-error-content";
 // 宿主领域适配器复用相同的 canonical 错误与私密引用处理。
 export { activity_call_failed, activity_error_original } from "./lib/activity/activity_error";
 export { redact_private as redact_activity_private } from "./lib/activity/activity_detail_shared";
+
+export { SessionErrorRecovery } from "./components/session-error-recovery";
+export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-recovery";

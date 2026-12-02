@@ -75,18 +75,13 @@ export async function publish_memory_migration(input: MemoryMigrationPublishInpu
       const materials = candidate.legacy_ids.map((legacy_id) => preview.materials.find((material) => material.legacy_id === legacy_id)!);
       const sources = materials.flatMap((material) => {
         let retained: MemorySource[] = [];
-        if (material.sources?.length) { try { validate_sources(material.sources, false); retained = material.sources; } catch { /* 无法核验的旧来源只保存在原始审计中。 */ } }
+        if (material.sources?.length) { try { validate_sources(material.sources); retained = material.sources; } catch { /* 无法核验的旧来源只保存在原始审计中。 */ } }
         return [...retained, migration_source(material, now)];
       });
-      // 迁移确认只证明本次选择保留的完整条目；原始证据缺失仍在 legacy_snapshot 中明确保留。
-      if (candidate.content.kind === "agreement" && candidate.state === "active") {
-        const excerpt = canonical_memory_json({ content: candidate.content.content, review_note: candidate.review_note, action: "retain_reviewed_agreement" });
-        sources.push({ source_id: `review_${memory_hash(excerpt)}`, source_type: "management_input", role: "user", content_hash: `sha256:${memory_hash(excerpt)}`,
-          captured_at: now, excerpt, locator: { operation_id: `migration:${input.expected_preview_hash}:${index}` }, note: "Current authenticated migration review, not historical user testimony" });
-      }
-      validate_sources(sources, candidate.content.kind === "agreement" && candidate.state === "active");
+      // 迁移只保留真实审计材料，不制造 Agreement 用户原文或创建 Session。
+      validate_sources(sources);
       const version = `migration:${input.expected_preview_hash}:${index}`;
-      const record: MemoryRecord = { ...candidate.content, memory_id, version, state: candidate.state, scope, sources, created_at: now, updated_at: now };
+      const record: MemoryRecord = { ...candidate.content, memory_id, version, state: candidate.state, scope, created_at: now, updated_at: now };
       const text = canonical_memory_json(record);
       const key = `${input.scope_prefix}/runtime/records/versions/${memory_hash(memory_id)}/${memory_hash(version)}.json`;
       await input.storage.write(key, text);

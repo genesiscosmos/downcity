@@ -1,22 +1,18 @@
-/** 对话：尾巴固定、气泡向上轻展，文本横向展开；只是点击演示，不创建消息。 */
+/** 对话线面母版：气泡尾角负责识别，内嵌平面承接话语，不用文字线堆叠细节。 */
 import type { IconDefinition } from "../types/definition";
-import { default_motion } from "../core/motion";
-import { story_motion } from "../core/story_motion";
-import { surface_style, detail_style } from "../core/material";
+import { static_tokens as token } from "../core/design_tokens";
 export const message_definition: IconDefinition = {
-  id: "message", label: "对话", layered: true, motion: default_motion,
-  draw: ({ times, amplitude, curve, variant }) => {
-    const story = story_motion(times.front, amplitude, curve);
-    // 先短暂收住，像在听；气泡回应后，内容才跟进，不同时拉长全部部件。
-    const lift = +(-story.prepare * 0.55 + story.action * 1.1 + story.settle * 0.12).toFixed(3);
-    const reply = +(story.follow * 1).toFixed(3);
-    const top = 4.75 - lift;
-    const body = `M5.5 ${top} H18.5 Q20.5 ${top} 20.5 ${top + 2} V14.25 Q20.5 16.25 18.5 16.25 H10 L6 19.25 V16.25 H5.5 Q3.5 16.25 3.5 14.25 V${top + 2} Q3.5 ${top} 5.5 ${top} Z`;
+  id: "message", label: "对话", layered: true, materials: "core", motion_enabled: false,
+  draw: ({ variant }) => {
+    const outline = variant === "outline";
+    const body = "M5 5.5 H19 Q21 5.5 21 7.5 V14.5 Q21 16.5 19 16.5 H10 L6 19.5 V16.5 H5 Q3 16.5 3 14.5 V7.5 Q3 5.5 5 5.5 Z";
+    if (outline) return [
+      { key: "body", part: "front", tag: "path", d: body, stroke_width: token.stroke.outline },
+      { key: "text", part: "content", tag: "path", d: "M7.5 9.5 H16.5 M7.5 12.5 H13.5", stroke_width: token.stroke.detail },
+    ];
     return [
-      ...(variant === "layered" ? [{ key: "back", part: "back" as const, tag: "path" as const, d: "M3.5 7 H20.5 V15 Q20.5 17.25 18.5 17.25 H10 L6 20.25 V17.25 H5.5 Q3.5 17.25 3.5 15 Z", ...surface_style(variant, "back") }] : []),
-      { key: "body", part: "front", tag: "path", d: body, ...surface_style(variant, "front") },
-      { key: "text", part: "content", tag: "path", d: `M8 ${9 - lift * 0.5} H${16 + reply} M8 ${12.5 - lift * 0.5} H${13 + reply * 1.625}`, ...detail_style(variant) },
-      ...(variant === "layered" ? [{ key: "top-light", part: "front" as const, tag: "path" as const, d: `M6 ${top + 0.85} H18`, ...detail_style(variant, "highlight") }] : []),
+      { key: "plane", part: "content", tag: "path", d: "M6.25 7.5 H17.75 Q19 7.5 19 8.75 V13.25 Q19 14.5 17.75 14.5 H6.25 Q5 14.5 5 13.25 V8.75 Q5 7.5 6.25 7.5 Z", fill: "front", no_stroke: true },
+      { key: "body", part: "front", tag: "path", d: body, stroke: "currentColor", stroke_width: token.stroke.color_contour },
     ];
   },
 };

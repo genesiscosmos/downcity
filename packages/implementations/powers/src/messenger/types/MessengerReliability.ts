@@ -97,7 +97,7 @@ export interface MessengerInboxRecord {
 }
 
 /** Outbox 支持的平台操作。 */
-export type MessengerDeliveryOperation = "text" | "attachment" | "reaction";
+export type MessengerDeliveryOperation = "message" | "reaction";
 
 /** Outbox 投递状态。 */
 export type MessengerOutboxStatus =
@@ -113,8 +113,8 @@ export interface MessengerOutboxRecord {
   delivery_id: string;
   /** 负责发送的 Bot Account。 */
   account_id: string;
-  /** 目标 Conversation。 */
-  conversation_id: string;
+  /** 自动回复的来源 Conversation；主动发送没有此关联。 */
+  conversation_id?: string;
   /** 需要执行的平台操作。 */
   operation: MessengerDeliveryOperation;
   /** 发送操作需要的 JSON 数据。 */

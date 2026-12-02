@@ -27,6 +27,8 @@ import {
   normalizeTaskId,
 } from "./Paths.js";
 
+import { task_agent_resources } from "./TaskAgentResources.js";
+
 /** 列出统一 Store 中全部合法 Task 定义。 */
 export async function listTasks(storage: PowerStorage): Promise<TaskListItem[]> {
   const inspection = await inspect_task_definitions(storage);
@@ -57,8 +59,10 @@ export async function inspect_task_definitions(
 ): Promise<TaskStoreInspection> {
   const root = require_storage_root(storage);
   const directory_path = getTaskRootDir(root);
-  await storage.files.ensure_directory(directory_path);
-  const entries = await storage.files.read_directory(directory_path);
+  // 定义检查保持只读；首次写入负责建立目录，空 Store 不产生文件系统副作用。
+  const entries = await storage.files.path_exists(directory_path)
+    ? await storage.files.read_directory(directory_path)
+    : [];
   const items: TaskListItem[] = [];
   const issues: TaskDefinitionIssue[] = [];
   for (const entry of entries) {
@@ -175,22 +179,23 @@ export async function writeTask(params: {
   /** 是否允许覆盖已经存在的定义。 */
   readonly overwrite?: boolean;
 }): Promise<{ taskId: string; taskPath: string }> {
-  const root = require_storage_root(params.storage);
-  const task_id = normalizeTaskId(params.taskId);
-  const task_directory = getTaskDir(root, task_id);
-  const task_file_path = getTaskPath(root, task_id);
-  await params.storage.files.ensure_directory(task_directory);
-  if (await params.storage.files.path_exists(task_file_path) && !params.overwrite) {
-    throw new Error(`task.toml already exists: ${relative_storage_path(root, task_file_path)}`);
-  }
-  await params.storage.files.write_file_atomically(
-    task_file_path,
-    buildTaskToml({ ...params.task, taskId: task_id, taskPath: relative_storage_path(root, task_file_path) }),
-  );
-  return {
-    taskId: task_id,
-    taskPath: relative_storage_path(root, task_file_path),
+  const operation = async () => {
+    const root = require_storage_root(params.storage);
+    const task_id = normalizeTaskId(params.taskId);
+    const task_directory = getTaskDir(root, task_id);
+    const task_file_path = getTaskPath(root, task_id);
+    await params.storage.files.ensure_directory(task_directory);
+    if (await params.storage.files.path_exists(task_file_path) && !params.overwrite) {
+      throw new Error(`task.toml already exists: ${relative_storage_path(root, task_file_path)}`);
+    }
+    await params.storage.files.write_file_atomically(
+      task_file_path,
+      buildTaskToml({ ...params.task, taskId: task_id, taskPath: relative_storage_path(root, task_file_path) }),
+    );
+    return { taskId: task_id, taskPath: relative_storage_path(root, task_file_path) };
   };
+  const resources = task_agent_resources(params.storage);
+  return resources ? await resources.with_references(params.task, "writing", operation) : await operation();
 }
 
 /** 确保 Task run 目录存在并返回稳定绝对/相对路径。 */

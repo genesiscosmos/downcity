@@ -177,11 +177,11 @@ export class SessionAgentMessageWriter {
   }
 
   /** 自动策略结束后只写一个普通错误，新执行的重试能力仅由进程内描述提供。 */
-  async show_model_error(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetry> {
+  async show_model_error(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetryInput> {
     return await this.enqueue_write(async () => {
       const part: SessionAgentErrorPart = {
         part_id, sequence: this.next_part_sequence(), type: "error", scope: "turn",
-        code: error.code, message: error.message, recoverable: false,
+        code: error.code, message: error.message, recoverable: false, recovery: { kind: "retry_model" },
       };
       await this.state.set_current_error(this.message_id, part);
       return { message_id: this.message_id, error_part_id: part_id };

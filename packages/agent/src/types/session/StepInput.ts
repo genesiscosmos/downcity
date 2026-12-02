@@ -34,6 +34,8 @@ export interface StepInputOptions extends SessionCallContext {
   composer: SessionComposer;
   /** 在每个 Step 检查点读取当前可用 Tool 集合。 */
   get_tools: () => Record<string, Tool>;
+  /** 读取 Agent 当前配置的模型来源；恢复时核对原来源是否仍有效。 */
+  get_model?: () => import("@downcity/type").ModelClient | undefined;
   /** 读取当前 Session 的当前目录；未绑定时返回 undefined。 */
   get_workspace?: () => WorkspaceRuntime | undefined;
   /** 读取当前持久化的目录标识；内存实例不存在时用它触发还原。 */

@@ -34,6 +34,12 @@ export class SessionDelegations implements SessionDelegationPort {
 
   constructor(private readonly options: SessionDelegationOptions) {}
 
+  /** 真实准备/回传占用，删除不能借 dispose 隐式取消它们。 */
+  has_active_resources(): boolean { return this.active.size > 0 || this.preparations.size > 0 || Boolean(this.scanning); }
+
+  /** 继续既有重试，不更改宿主显式挂起状态。 */
+  resume_after_guard(): void { this.schedule_retry(); }
+
   /** 保存稳定身份，确保子会话准备完成后立即返回。 */
   async spawn(input: SessionDelegationInput, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt> {
     require_work_creator(caller);
@@ -80,7 +86,7 @@ export class SessionDelegations implements SessionDelegationPort {
     session_id = generate_session_id(),
     followup = false,
   ): Promise<SessionDelegationReceipt> {
-    if (this.suspended) throw new Error("Session delegations are suspended");
+    if (this.suspended || this.options.is_resource_guarded?.()) throw new Error("Session delegations are suspended or guarded");
     const query = input.query.trim();
     const workspace_id = input.workspace_id.trim();
     if (!query || !workspace_id) throw new Error("Session work requires query and project workspace_id");
@@ -121,7 +127,9 @@ export class SessionDelegations implements SessionDelegationPort {
 
   /** 宿主完成 Power、Workspace 与订阅装配后显式调用；不等待工作执行结束。 */
   async resume(): Promise<void> {
+    if (this.options.is_resource_guarded?.()) throw new Error("Agent delegation resources are guarded");
     this.suspended = false;
+    await this.options.store.prepare_lifecycle_evidence?.();
     await this.scan();
   }
 
@@ -192,7 +200,7 @@ export class SessionDelegations implements SessionDelegationPort {
 
   /** 注册后台观察操作，所有失败都有日志且保留可恢复记录。 */
   private launch(delegation_id: string, prepared_session?: AgentSession): void {
-    if (this.suspended || this.active.has(delegation_id)) return;
+    if (this.suspended || this.options.is_resource_guarded?.() || this.active.has(delegation_id)) return;
     const operation = this.run(delegation_id, prepared_session)
       .catch(async (error: unknown) => {
         const context = error instanceof SessionDelegationFailure ? error.context : { phase: "prepare" as const };
@@ -219,7 +227,7 @@ export class SessionDelegations implements SessionDelegationPort {
 
   /** 仅启动到期的 pending 记录，已保存的模型结果不会重新运行。 */
   private async scan(): Promise<void> {
-    if (this.suspended) return;
+    if (this.suspended || this.options.is_resource_guarded?.()) return;
     if (this.scanning) return await this.scanning;
     this.scanning = (async () => {
       const records = await this.options.store.pending();

@@ -52,6 +52,10 @@ export function assert_group_session_metadata(
     && (!Array.isArray(value.pending_message_ids) || value.pending_message_ids.some((id) => !is_identifier(id)))) {
     throw new Error(`Invalid GroupSession metadata pending_message_ids: ${session_id}`);
   }
+  if (value.dispatched_pending_message_ids !== undefined
+    && (!Array.isArray(value.dispatched_pending_message_ids) || value.dispatched_pending_message_ids.some((id) => !is_identifier(id)))) {
+    throw new Error(`Invalid GroupSession metadata dispatched_pending_message_ids: ${session_id}`);
+  }
   if (value.idle_response_message_ids !== undefined) {
     const pending_ids = new Set(Array.isArray(value.pending_message_ids) ? value.pending_message_ids : []);
     if (!Array.isArray(value.idle_response_message_ids)

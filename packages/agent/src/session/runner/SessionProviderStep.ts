@@ -7,7 +7,7 @@
 import { model_input_digest } from "./SessionModelInput.js";
 import { ModelContextAdvanced } from "./ContextRetry.js";
 import type { Logger } from "@/utils/logger/Logger.js";
-import { read_model_error } from "@downcity/type";
+import { read_model_error, type ModelUsage, type SessionContextUsage } from "@downcity/type";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
 import { execute_model_request } from "@/model/ModelRequestRunner.js";
 import { run_model_step } from "@/model/ModelStepRunner.js";
@@ -31,6 +31,8 @@ export async function execute_session_provider_step(input: {
   step_input: SessionStepExecutionInput;
   /** Session 所有的闲置请求缓存；自定义执行器可以省略。 */
   retry_control?: SessionModelRetryControl;
+  /** 完整响应提交后发布本次实际输入；不等待工具完成，也不从估算回填。 */
+  record_context_usage?: (usage: SessionContextUsage) => void;
   /** 请求阶段诊断，保持原执行器日志能力。 */
   logger?: Logger;
   /** 识别上下文超限，避免套用普通自动请求重试。 */
@@ -48,6 +50,11 @@ export async function execute_session_provider_step(input: {
     throw new Error("Original tool definitions changed");
   }
   const step_id = step_input.retry_step_id ?? generate_id();
+  // 在请求前冻结模型身份和容量，后续改模或压缩不得将旧 usage 配上新容量。
+  const model_id = step_input.model.id;
+  const model_name = step_input.model.name?.trim() || undefined;
+  const window = step_input.context_window ?? step_input.model.context_window;
+  const context_window = Number.isSafeInteger(window) && Number(window) > 0 ? Number(window) : null;
   const prepared = await input.retry_control?.prepare_input(call, step_input.validate_retry);
   if (step_input.call) {
     await step_input.validate_replay?.();
@@ -64,6 +71,8 @@ export async function execute_session_provider_step(input: {
       execute_attempt: async model_signal => {
         const attempt_id = generate_id();
         let response_committed = false;
+        // 每个尝试独立接收协议校验后的 usage，失败尝试不能泄漏到下一次重试。
+        let actual_usage: ModelUsage | undefined;
         await output?.begin_step(step_id);
         try {
           const result = await run_model_step({
@@ -73,7 +82,23 @@ export async function execute_session_provider_step(input: {
               session_id: turn_context.session.session_id, turn_id: turn_context.session.turn_id,
               invocation_id: attempt_id, model_id: step_input.model.id, ...diagnostic,
             }),
-            on_response_committed: async () => { response_committed = true; },
+            on_event: event => {
+              if (event.type === "model_usage") actual_usage = { ...event.usage };
+            },
+            on_response_committed: async () => {
+              response_committed = true;
+              if (signal.aborted || model_signal.aborted || !actual_usage
+                || !Number.isSafeInteger(actual_usage.input_tokens) || actual_usage.input_tokens < 0) return;
+              input.record_context_usage?.({ source: "provider_usage", measured_at: Date.now(),
+                turn_id: turn_context.session.turn_id, step_id, request_id: attempt_id,
+                model_id, ...(model_name ? { model_name } : {}), context_window, input_tokens: actual_usage.input_tokens,
+                ...(Number.isSafeInteger(actual_usage.cached_input_tokens) && actual_usage.cached_input_tokens! >= 0
+                  && actual_usage.cached_input_tokens! <= actual_usage.input_tokens
+                  ? { cached_input_tokens: actual_usage.cached_input_tokens } : {}),
+                ...(Number.isSafeInteger(actual_usage.output_tokens) && actual_usage.output_tokens >= 0
+                  ? { output_tokens: actual_usage.output_tokens } : {}),
+              });
+            },
           });
           return result;
         } catch (error) {
@@ -98,6 +123,8 @@ export async function execute_session_provider_step(input: {
     const model_error = read_model_error(error)!;
     if (!is_manually_retryable_model_failure(model_error)) throw error;
     const error_part_id = `error:${generate_id()}`;
+    const anchor = output.reply_message_id;
+    if (anchor) input.retry_control.begin({ message_id: anchor, error_part_id });
     const binding = await finish_failed_session_operation("show_model_error", error,
       () => output.show_model_error!(error_part_id, model_error));
     if (prepared?.current() && step_input.rebind_retry && !signal.aborted) {
@@ -105,6 +132,8 @@ export async function execute_session_provider_step(input: {
         turn_id: turn_context.session.turn_id, step_id, checkpoint: structuredClone(input.checkpoint),
         bind: replay_step_binding(step_input.rebind_retry, call.tools?.map(tool => tool.name) ?? [], step_input.finalization),
       });
+    } else {
+      input.retry_control.notify_input(signal.aborted ? "stopped" : prepared?.reason() ?? "unavailable");
     }
     throw error;
   }

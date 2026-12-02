@@ -6,6 +6,8 @@
  * workspace_id 请求 City 创建执行范围。
  */
 
+import { task_agent_ids, task_agent_resources } from "./runtime/TaskAgentResources.js";
+import type { TaskAgentOccupancy } from "./types/TaskAgentResources.js";
 import { create_task_notification } from "./runtime/TaskNotificationDispatcher.js";
 import type { TaskNotificationChannel } from "./types/TaskNotification.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
@@ -192,8 +194,14 @@ export class TaskSchedulerCoordinator {
 
   /** 在触发瞬间复查定义，并进入其声明的 Agent/Workspace 执行范围。 */
   private async execute(task_id: string, trigger: ShipTaskRunTriggerV1): Promise<void> {
+    const resources = task_agent_resources(this.definitions.storage);
+    const occupancy: TaskAgentOccupancy = { state: "scheduling", task_id };
+    let release: (() => void) | undefined;
     try {
       const task = await readTask({ taskId: task_id, storage: this.definitions.storage });
+      occupancy.agent_ids = task_agent_ids(task);
+      release = resources?.occupy(occupancy);
+      await resources?.assert_present(occupancy.agent_ids);
       if (task.schedule !== "enabled" || task_work_is_closed(task)) return;
       if (task.preparing && task.preparing.status !== "ready") return;
       if (!trigger_matches(task, trigger)) return;
@@ -272,7 +280,7 @@ export class TaskSchedulerCoordinator {
         trigger: trigger.type,
         error: String(error),
       });
-    }
+    } finally { release?.(); }
   }
 
   /** 超过一分钟的单次触发不补跑，保留可处理的错过事项。 */

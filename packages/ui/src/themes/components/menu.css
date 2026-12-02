@@ -1,20 +1,20 @@
 /** Menu color contract shared by SDK primitives and Desktop adapters; drawing lives in styles. */
-:where(:root), [data-theme] {
-  --menu-background: var(--popover);
+:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+  --menu-background: var(--context-background);
   --menu-foreground: var(--popover-foreground);
-  --menu-border: var(--divider);
+  --menu-border: var(--context-surface-border);
   --menu-item-foreground: var(--foreground);
-  --menu-item-hover-background: var(--popover-hover, var(--tone-neutral-fill-subtle));
+  --menu-item-hover-background: var(--context-control-background);
   --menu-item-hover-foreground: var(--foreground);
-  --menu-item-selected-background: var(--popover-selected, var(--tone-neutral-fill));
+  --menu-item-selected-background: var(--context-control-hover);
   --menu-item-selected-foreground: var(--foreground);
-  --menu-item-active-background: var(--popover-active, var(--tone-neutral-fill-strong));
+  --menu-item-active-background: var(--context-control-pressed);
   --menu-item-active-foreground: var(--foreground);
   --menu-item-focus-ring: var(--tone-neutral-border-strong);
   --menu-item-disabled-foreground: var(--tone-neutral-solid);
   --menu-label-foreground: var(--muted-foreground);
   --menu-shortcut-foreground: var(--subtle-foreground, var(--muted-foreground));
-  --menu-separator-background: var(--divider);
+  --menu-separator-background: var(--context-surface-border);
   --menu-danger-foreground: var(--tone-danger-text);
   --menu-danger-hover-background: var(--tone-danger-fill-subtle);
   --menu-danger-hover-foreground: var(--tone-danger-text-strong);

@@ -3,6 +3,7 @@
  * 内容与附件版本仅驻留当前进程，不保存到 Session data 或其他持久介质。
  * canonical 内容摘要由存储拥有者投影，本模块不读取或重复摘要历史正文。
  */
+import { SessionRecoveryInvalidation } from "./SessionRecoveryInvalidation.js";
 import { createHash as create_hash } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { file_read_version } from "@downcity/type/workspace";
@@ -54,20 +55,20 @@ export async function snapshot_model_input(input: {
 
 /** 只允许原消息内容和附件仍可验证的步骤恢复，不重新生成动态 system 或提示词。 */
 export async function validate_model_input(snapshot: SessionModelInputSnapshot, call: ModelCall, versions: SessionInputVersions): Promise<void> {
-  if (model_input_digest(call) !== snapshot.request_sha256) throw new Error("Original model input is unavailable or corrupted");
+  if (model_input_digest(call) !== snapshot.request_sha256) throw new SessionRecoveryInvalidation("unavailable", "Original model input is unavailable or corrupted");
   const messages = new Map(versions.messages.map(message => [message.message_id, message]));
   for (const reference of snapshot.messages) {
     const message = messages.get(reference.message_id);
-    if (!message) throw new Error("Original model input message is unavailable");
+    if (!message) throw new SessionRecoveryInvalidation("checkpoint_changed", "Original model input message is unavailable");
     const parts = new Map(message.parts.map(part => [part.part_id, part.sha256]));
     for (const part of reference.parts) {
-      if (parts.get(part.part_id) !== part.sha256) throw new Error("Original model input content changed");
+      if (parts.get(part.part_id) !== part.sha256) throw new SessionRecoveryInvalidation("new_input", "Original model input content changed");
     }
   }
   for (const attachment of snapshot.attachments) {
     let actual: string;
     try { actual = model_input_digest(file_read_version(await stat(attachment.path))); }
-    catch { throw new Error("Original attachment is unavailable; start a new request after fixing it"); }
-    if (attachment.sha256 === "unavailable" || actual !== attachment.sha256) throw new Error("Original attachment content changed; start a new request");
+    catch { throw new SessionRecoveryInvalidation("attachments_changed", "Original attachment is unavailable; start a new request after fixing it"); }
+    if (attachment.sha256 === "unavailable" || actual !== attachment.sha256) throw new SessionRecoveryInvalidation("attachments_changed", "Original attachment content changed; start a new request");
   }
 }

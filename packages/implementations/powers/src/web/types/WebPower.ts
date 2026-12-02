@@ -350,8 +350,8 @@ export interface WebPowerConfig {
   search_provider?: "auto" | "tavily" | "exa" | "deepseek" | "disabled";
   /** 网页正文实现；fetch 无需密钥，firecrawl 与 deepseek 返回 Markdown 正文。 */
   document_provider?: "fetch" | "firecrawl" | "deepseek" | "disabled";
-  /** 浏览器运行方式；local 自动启动专用 Chromium，cdp 连接现有端点。 */
-  browser_provider?: "local" | "cdp" | "disabled";
+  /** 浏览器运行方式；local 启动本地 Chromium，cdp 连接现有端点，kernel 创建云浏览器。 */
+  browser_provider?: "local" | "cdp" | "kernel" | "disabled";
   /** Tavily API Key；只允许配置端写入，不应返回给 Renderer。 */
   tavily_api_key?: string;
   /** Exa API Key；只允许配置端写入，不应返回给 Renderer。 */
@@ -360,6 +360,14 @@ export interface WebPowerConfig {
   deepseek_api_key?: string;
   /** Firecrawl API Key；只允许配置端写入，不应返回给 Renderer。 */
   firecrawl_api_key?: string;
+  /** Kernel 云浏览器 API Key；缺省时读取 Workspace 的 KERNEL_API_KEY。 */
+  kernel_api_key?: string;
+  /** Kernel 是否使用无头浏览器，默认 true；false 启用完整浏览器。 */
+  kernel_headless?: boolean;
+  /** Kernel 是否自动处理验证码，默认 false。 */
+  kernel_captcha_solver?: boolean;
+  /** Kernel 网页代理模式，默认 direct；default 需要同时开启验证码处理。 */
+  kernel_proxy_mode?: "direct" | "default";
   /** 外部浏览器 CDP 地址，仅在 browser_provider=cdp 时使用。 */
   cdp_url?: string;
   /** 本地 Chrome/Chromium 可执行文件路径；留空时自动发现。 */

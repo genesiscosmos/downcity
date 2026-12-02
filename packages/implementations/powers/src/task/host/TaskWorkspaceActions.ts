@@ -4,6 +4,7 @@
  * 收件箱、待办和日历只操作 TaskPower 持有的聚合。所有 mutation 通过已有定义事务
  * 串行提交；真正执行继续委托 City 的 Agent/Workspace 动态范围。
  */
+import { task_agent_resources } from "../runtime/TaskAgentResources.js";
 import { randomUUID } from "node:crypto";
 import { capture_task_fact } from "../runtime/TaskFacts.js";
 import { validate_task_schedule } from "../application/TaskScheduleValidation.js";
@@ -380,13 +381,15 @@ export function register_task_workspace_actions(
     if (task.preparing && task.preparing.status !== "ready") throw new Error("任务尚未准备完成，请先补充或编辑任务");
     if (task.kind === "user")
       throw new Error("个人待办无需 Agent 执行");
-    return await context.system.invoke_agent_power({
+    const invoke = async () => await context.system.invoke_agent_power({
       agent_id: task.agent_id,
       workspace_id: task.workspace_id,
       power_id: "task",
       action_id: "run",
       input: { title: task_id, ...(occurrence_id ? { occurrence_id } : {}) },
     });
+    const resources = task_agent_resources(runtime.storage);
+    return resources ? await resources.with_references(task, "scheduling", invoke) : await invoke();
   });
   action("workspace.history", async (input) => {
     const request = identity_schema.extend({

@@ -21,7 +21,10 @@ export interface WebSecretDraft {
 /** 页面的一份完整草稿，数值使用字符串以保留空值和非法输入。 */
 export interface WebSettingsDraft {
   /** 三项能力的开关及 Provider 选择。 */ capabilities: Record<WebProviderCapability, WebCapabilityDraft>;
-  /** 四份独立凭据；DeepSeek 被搜索与网页读取共同引用。 */ secrets: Record<WebSecretKey, WebSecretDraft>;
+  /** 服务商独立凭据；DeepSeek 被搜索与网页读取共同引用。 */ secrets: Record<WebSecretKey, WebSecretDraft>;
+  /** Kernel 新会话是否使用无头镜像。 */ kernel_headless: boolean;
+  /** Kernel 是否自动处理验证码。 */ kernel_captcha_solver: boolean;
+  /** Kernel 网页网络出口。 */ kernel_proxy_mode: "direct" | "default";
   /** Remote CDP 的连接地址。 */ cdp_url: string;
   /** 本地 Chrome 路径，留空自动发现。 */ browser_executable_path: string;
   /** 新建浏览器会话的默认 URL。 */ default_url: string;
@@ -35,6 +38,7 @@ export const web_credentials = [
   { key: "exa_api_key", label: "Exa API Key", configured: "exa_api_key_configured" },
   { key: "deepseek_api_key", label: "DeepSeek API Key", configured: "deepseek_api_key_configured" },
   { key: "firecrawl_api_key", label: "Firecrawl API Key", configured: "firecrawl_api_key_configured" },
+  { key: "kernel_api_key", label: "Kernel API Key", configured: "kernel_api_key_configured" },
 ] as const;
 
 /** 读取快照只填普通字段，所有密码输入从空值开始。 */
@@ -43,7 +47,8 @@ export function create_web_draft(config: WebConfigView): WebSettingsDraft {
     provider: config[PROVIDER_FIELD[key]] === "disabled" ? DEFAULT_PROVIDER[key] : config[PROVIDER_FIELD[key]] });
   return {
     capabilities: { search: capability("search"), document: capability("document"), browser: capability("browser") },
-    secrets: { tavily_api_key: { value: "", clear: false }, exa_api_key: { value: "", clear: false }, deepseek_api_key: { value: "", clear: false }, firecrawl_api_key: { value: "", clear: false } },
+    secrets: { tavily_api_key: { value: "", clear: false }, exa_api_key: { value: "", clear: false }, deepseek_api_key: { value: "", clear: false }, firecrawl_api_key: { value: "", clear: false }, kernel_api_key: { value: "", clear: false } },
+    kernel_headless: config.kernel_headless, kernel_captcha_solver: config.kernel_captcha_solver, kernel_proxy_mode: config.kernel_proxy_mode,
     cdp_url: config.cdp_url, browser_executable_path: config.browser_executable_path, default_url: config.default_url,
     timeout_ms: String(config.timeout_ms), max_observation_chars: String(config.max_observation_chars),
   };
@@ -52,12 +57,12 @@ export function create_web_draft(config: WebConfigView): WebSettingsDraft {
 /** 每类所有凭据集中出现，DeepSeek 在两个页面引用同一草稿和保存值。 */
 export function web_capability_credentials(category: WebSettingsCategory): readonly WebSecretKey[] {
   return category === "search" ? ["tavily_api_key", "exa_api_key", "deepseek_api_key"]
-    : category === "document" ? ["firecrawl_api_key", "deepseek_api_key"] : [];
+    : category === "document" ? ["firecrawl_api_key", "deepseek_api_key"] : category === "browser" ? ["kernel_api_key"] : [];
 }
 
 /** 当前分类拥有的普通输入字段；Provider 与秘密输入单独处理。 */
 function category_fields(category: WebSettingsCategory) {
-  return category === "browser" ? ["cdp_url", "browser_executable_path", "default_url"] as const
+  return category === "browser" ? ["cdp_url", "browser_executable_path", "default_url", "kernel_headless", "kernel_captcha_solver", "kernel_proxy_mode"] as const
     : category === "general" ? ["timeout_ms", "max_observation_chars"] as const : [];
 }
 
@@ -85,8 +90,11 @@ export function web_settings_patch(draft: WebSettingsDraft, baseline: WebConfigV
     if (secret.clear) Object.assign(patch, { [`clear_${key}`]: true });
     else if (secret.value) Object.assign(patch, { [key]: secret.value });
   }
-  if (category === "browser") for (const key of ["cdp_url", "browser_executable_path", "default_url"] as const) {
-    if (draft[key] !== baseline[key]) patch[key] = draft[key];
+  if (category === "browser") {
+    if (draft.kernel_proxy_mode === "default" && !draft.kernel_captcha_solver) throw new Error("Kernel 默认代理需要开启自动验证码");
+    for (const key of category_fields(category)) {
+      if (draft[key] !== baseline[key]) Object.assign(patch, { [key]: draft[key] });
+    }
   }
   if (category === "general") {
     const numeric = (value: string, minimum: number, maximum: number, label: string) => {
@@ -122,7 +130,7 @@ export function reconcile_web_draft(draft: WebSettingsDraft, baseline: WebConfig
   for (const group of ["browser", "general"] as const) {
     if (group === category) continue;
     for (const key of category_fields(group)) if (draft[key] !== original[key]) {
-      next[key] = draft[key];
+      Object.assign(next, { [key]: draft[key] });
       Object.assign(next_baseline, { [key]: baseline[key] });
     }
   }

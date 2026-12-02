@@ -10,17 +10,17 @@ import { icon_definitions, resolve_icon } from "@downcity/icons/registry";
 import * as icons from "@downcity/icons/react";
 import { FolderIcon } from "@downcity/icons/react/folder";
 
-const component_names = { folder: "FolderIcon", file: "FileIcon", inbox: "InboxIcon", message: "MessageIcon", "task-check": "TaskCheckIcon", terminal: "TerminalIcon", search: "SearchIcon", copy: "CopyIcon", check: "CheckIcon", "chevron-down": "ChevronDownIcon", close: "CloseIcon", loader: "LoaderIcon" };
+const component_names = { settings: "SettingsIcon", skill: "SkillIcon", messenger: "MessengerIcon", memory: "MemoryIcon", web: "WebIcon", more: "MoreIcon", plus: "PlusIcon", workspace: "WorkspaceIcon", session: "SessionIcon", task: "TaskIcon", mail: "MailIcon", folder: "FolderIcon", file: "FileIcon", inbox: "InboxIcon", message: "MessageIcon", "task-check": "TaskCheckIcon", terminal: "TerminalIcon", search: "SearchIcon", copy: "CopyIcon", check: "CheckIcon", "chevron-down": "ChevronDownIcon", close: "CloseIcon", loader: "LoaderIcon" };
 
-test("12 个唯一原创定义、独立模块与 24 个静态资源", async () => {
-  assert.equal(icon_definitions.length, 12);
-  assert.equal(new Set(icon_definitions.map((definition) => definition.id)).size, 12);
+test("白名单定义、独立模块、React与全部静态资源完整对应", async () => {
+  assert.equal(icon_definitions.length, Object.keys(component_names).length);
+  assert.equal(new Set(icon_definitions.map((definition) => definition.id)).size, icon_definitions.length);
   for (const definition of icon_definitions) {
     const module = await import(`@downcity/icons/definitions/${definition.id}`);
     assert.equal(module[definition.id.replaceAll("-", "_") + "_definition"].id, definition.id);
-    const svg = get_static_svg(definition);
+    const svg = get_static_svg(definition, { id_prefix: `dc-static-${definition.id}` });
     assert.equal(svg, await readFile(new URL(`../dist/static/${definition.id}.svg`, import.meta.url), "utf8"));
-    if (definition.layered) assert.equal(get_static_svg(definition, { variant: "layered" }), await readFile(new URL(`../dist/static/${definition.id}-layered.svg`, import.meta.url), "utf8"));
+    if (definition.layered) assert.equal(get_static_svg(definition, { variant: "layered", id_prefix: `dc-static-${definition.id}-layered` }), await readFile(new URL(`../dist/static/${definition.id}-layered.svg`, import.meta.url), "utf8"));
   }
   assert.equal(resolve_icon("../../secret"), resolve_icon("message"));
 });
@@ -56,17 +56,21 @@ test("层叠的视觉部件和材质同源，非法颜色与线重不能注入",
     const definition = resolve_icon(id);
     for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
       const nodes = evaluate_icon(definition, progress, "layered");
-      for (const part of id === "file" ? ["detail", "content", "front"] : ["back", "content", "front"]) assert(nodes.some((node) => node.part === part));
-      assert(nodes.some((node) => node.fill === (id === "file" ? "front" : "paper")));
+      for (const part of id === "folder" ? ["back", "front"] : ["content", "front"]) assert(nodes.some((node) => node.part === part));
+      assert(nodes.some((node) => node.fill === "front"));
       assert(nodes.every((node) => node.opacity === undefined || node.opacity === 1));
+      // 线面母版只有不透明色面，不以透明叠线模拟结构。
+      assert(nodes.filter((node) => node.fill || node.surface).every((node) => node.opacity === undefined || node.opacity === 1));
     }
     const svg = get_static_svg(definition, { variant: "layered" });
     const react_svg = renderToStaticMarkup(createElement(icons[component_names[id]], { variant: "layered" }));
-    const paint_attributes = (text) => [...text.matchAll(/ (?:fill|stroke|stroke-width)="([^"]+)"/g)].map((match) => match[0]);
+    const paint_attributes = (text) => [...text.matchAll(/ (?:fill|stroke|stroke-width)="([^"]+)"/g)].map((match) => match[0].replace(/url\(#[^)]+\)/g, "url(#instance-resource)"));
     assert.deepEqual(paint_attributes(svg), paint_attributes(react_svg));
     assert.match(svg, /color-mix/);
-    assert.notDeepEqual(evaluate_icon(definition, 0, "layered"), evaluate_icon(definition, 0.5, "layered"));
-    assert.notDeepEqual(evaluate_icon(definition, 0, "layered"), evaluate_icon(definition, 1, "layered"));
+    for (const time of [.5, 1]) {
+      if (definition.motion_enabled === false) assert.deepEqual(evaluate_icon(definition, 0, "layered"), evaluate_icon(definition, time, "layered"));
+      else assert.notDeepEqual(evaluate_icon(definition, 0, "layered"), evaluate_icon(definition, time, "layered"));
+    }
   }
   assert.throws(() => resolve_paint("url(https://example.com)"));
   for (const node of [{ fill: "red" }, { stroke: "url(x)" }, { stroke_width: -1 }, { part: "untrusted" }]) {

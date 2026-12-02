@@ -7,6 +7,7 @@
  * 外部副作用与本地确认之间中断仍可能重放，因此必须按 completion_id 幂等。
  * 关闭会取消等待，忽略取消的业务函数不会阻止资源释放。函数和 ToolCallContext 不参与持久化。
  */
+import { completion_lifecycle_header, encode_lifecycle_record } from "./AgentLifecycleHeader.js";
 import { createHash } from "node:crypto";
 import type { EffectHook, JsonValue, SessionTurnCommittedHookValue, ToolCallContext } from "@downcity/type";
 import { select_session_input, session_input_facts } from "@/session/loop/SessionInputFacts.js";
@@ -36,6 +37,17 @@ export class SessionCompletions {
 
   constructor(private readonly options: SessionCompletionOptions) {}
 
+  /** 包含未完成写前日志与忽略取消的回调，删除不能中止这些真实工作。 */
+  has_active_resources(): boolean { return this.active.size > 0 || this.submissions.size > 0 || this.preparing.size > 0 || this.running_handlers.size > 0 || Boolean(this.scanning); }
+
+  private async with_resource<T>(operation: () => Promise<T>): Promise<T> {
+    const release = this.options.acquire_resource?.();
+    try { return await operation(); } finally { release?.(); }
+  }
+
+  /** 短门禁释放后只恢复既有重试，不改变 suspended 或持久化完成状态。 */
+  resume_after_guard(): void { this.schedule(); }
+
   /** 请求提交前校验回调名称，函数不进入持久化输入。 */
   validate_callback(name: string): void {
     if (!name.trim() || !this.handlers().has(`callback:${name}`)) throw new Error(`Unknown Session callback: ${name}`);
@@ -54,6 +66,10 @@ export class SessionCompletions {
 
   /** canonical 终态前保存权威 Turn 结果；即使没有回调，也用于恢复占用与幂等结果。 */
   async prepare(event: SessionTurnCommittedHookValue, context: ToolCallContext, notify = true): Promise<void> {
+    return await this.with_resource(async () => await this.prepare_admitted(event, context, notify));
+  }
+
+  private async prepare_admitted(event: SessionTurnCommittedHookValue, context: ToolCallContext, notify: boolean): Promise<void> {
     const handlers = notify ? this.handlers() : new Map<string, EffectHook>();
     const recipient_ids = [...handlers.keys()].filter((id) => !id.startsWith("callback:"));
     for (const fact of notify ? session_input_facts(event.messages) : []) {
@@ -99,7 +115,11 @@ export class SessionCompletions {
   }
 
   /** 同一完成记录只替换当前结果，不触碰原事件、接收方或投递状态。 */
-  async update_result(event: SessionTurnCommittedHookValue, _context: ToolCallContext): Promise<void> {
+  async update_result(event: SessionTurnCommittedHookValue, context: ToolCallContext): Promise<void> {
+    return await this.with_resource(async () => await this.update_result_admitted(event, context));
+  }
+
+  private async update_result_admitted(event: SessionTurnCommittedHookValue, _context: ToolCallContext): Promise<void> {
     const path = this.record_path(event.completion_id);
     await this.options.files.with_file_lock(`${path}.lock`, async () => {
       const record = await this.read_record(path);
@@ -109,6 +129,10 @@ export class SessionCompletions {
 
   /** 先持久化，再启动后台投递；Turn Handle 不等待业务回调完成。 */
   async commit(event: SessionTurnCommittedHookValue, context: ToolCallContext): Promise<void> {
+    return await this.with_resource(async () => await this.commit_admitted(event, context));
+  }
+
+  private async commit_admitted(event: SessionTurnCommittedHookValue, context: ToolCallContext): Promise<void> {
     const operation = this.submit(event, context);
     this.submissions.add(operation);
     try { await operation; } finally {
@@ -120,6 +144,11 @@ export class SessionCompletions {
 
   /** 恢复宿主已装配完成的 Agent；只等待扫描，不等待业务回调。 */
   async resume(): Promise<void> {
+    return await this.with_resource(async () => await this.resume_admitted());
+  }
+
+  private async resume_admitted(): Promise<void> {
+    if (this.options.is_resource_guarded?.()) throw new Error("Agent completion resources are guarded");
     this.suspended = false;
     // 显式恢复会重新发现磁盘记录与最新处理器；本进程尚在提交的记录仍由提交者负责。
     if (this.timer) clearTimeout(this.timer);
@@ -163,6 +192,7 @@ export class SessionCompletions {
 
   /** 注册唯一投递操作；持久化失败后由未完成索引安排重新读取。 */
   private launch(record: SessionCompletionRecord, context?: ToolCallContext): Promise<void> {
+    if (this.options.is_resource_guarded?.()) return Promise.resolve();
     const key = record.event.completion_id;
     const existing = this.active.get(key);
     if (existing) return existing;
@@ -294,12 +324,18 @@ export class SessionCompletions {
 
   /** 恢复一条记录；活动提交与投递保持唯一所有权，不被恢复快照覆盖。 */
   private async resume_record(file_path: string): Promise<void> {
+    return await this.with_resource(async () => await this.resume_record_admitted(file_path));
+  }
+
+  private async resume_record_admitted(file_path: string): Promise<void> {
     await this.options.files.with_file_lock(`${file_path}.lock`, async () => {
       // 活动记录不参与补读：否则旧快照可能在投递确认后把它重新加入索引。
       const is_owned = () => [...this.preparing, ...this.active.keys()]
         .some((key) => this.record_path(key) === file_path);
       if (this.suspended || is_owned()) return;
       const record = await this.read_record(file_path);
+      // 宿主显式恢复已经读取权威日志时，为旧记录发布同状态有界头；不补造 delivered。
+      if (!("lifecycle_header" in record)) await this.save(record);
       const key = record.event.completion_id;
       if (this.suspended || this.preparing.has(key) || this.active.has(key)) return;
       if (record.state !== "delivered" && Object.values(record.deliveries).every((delivery) => delivery.delivered)) {
@@ -318,7 +354,7 @@ export class SessionCompletions {
 
   /** Timer 只补读到期的未完成记录；损坏或暂时不可读的单条记录独立退避。 */
   private async retry_pending(): Promise<void> {
-    if (this.suspended || this.scanning) return;
+    if (this.suspended || this.options.is_resource_guarded?.() || this.scanning) return;
     this.scanning = (async () => {
       for (const [key, retry_at] of [...this.pending]) {
         if (this.suspended) return;
@@ -359,7 +395,7 @@ export class SessionCompletions {
   private schedule(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
-    if (this.suspended || this.scanning) return;
+    if (this.suspended || this.options.is_resource_guarded?.() || this.scanning) return;
     let retry_at = Infinity;
     for (const [key, next_retry_at] of this.pending) {
       if (!this.preparing.has(key) && !this.active.has(key)) retry_at = Math.min(retry_at, next_retry_at);
@@ -388,7 +424,7 @@ export class SessionCompletions {
 
   /** 文件替换提交完整状态，崩溃时保留上次可读版本。 */
   private async save(record: SessionCompletionRecord): Promise<void> {
-    await this.options.files.write_file_atomically(this.record_path(record.event.completion_id), JSON.stringify(record));
+    await this.options.files.write_file_atomically(this.record_path(record.event.completion_id), encode_lifecycle_record(record, completion_lifecycle_header(record)));
     this.track_pending(record);
   }
 }

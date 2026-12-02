@@ -21,6 +21,10 @@ export interface IconNode {
   stroke?: IconPaint;
   /** 语义线重；轮廓1.75/1.5，材质细边/内容/亮边见icon_tokens。 */
   stroke_width?: number;
+  /** 有限纵向材质渐变；仅接受三种表面，不能传入任意URL。 */
+  surface?: "back" | "front" | "paper";
+  /** 本节点使用共享接触软影；不允许任意filter表达式。 */
+  shadow?: boolean;
   /** 可选弱面透明度，不承载唯一语义。 */
   opacity?: number;
   /** 是否关闭本节点描边；默认继承根描边。 */
@@ -39,8 +43,16 @@ export interface IconDefinition {
   label: string;
   /** 是否确实提供第二种绘制。 */
   layered: boolean;
+  /** true保留历史研究材质；core使用Downcity哑光框架材质，未指定沿用纯色。 */
+  materials?: boolean | "core";
+  /** 含运动和阴影padding的视窗[x,y,width,height]；缺省24网格。 */
+  view_box?: readonly [number, number, number, number];
   /** 是否有持续运行相位；目前只有 loader。 */
   continuous?: boolean;
+  /** true表示draw的0→1本身包含交接与归位，事件只前进一次，不再倒放一遍。 */
+  motion_cycle?: boolean;
+  /** false为明确静态定义：React不分配动画时钟；未指定保留历史图行为。 */
+  motion_enabled?: boolean;
   /** 图标建议节奏；缺省使用 default_motion。 */
   motion?: MotionSpec;
   /** 纯函数：同一帧在静态与 React 输出同一几何。 */
@@ -57,6 +69,8 @@ export interface StaticIconOptions {
   progress?: number;
   /** 完整运动覆盖，与 React 和调校台共用求值。 */
   motion_spec?: MotionSpec;
+  /** 材质资源的文档唯一前缀；合并多段静态SVG时必须分别提供。缺省为本模块安全递增前缀。 */
+  id_prefix?: string;
   /** 可访问名称；缺省为装饰性 SVG。 */
   title?: string;
 }

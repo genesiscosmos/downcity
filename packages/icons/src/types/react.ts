@@ -24,6 +24,8 @@ export interface LoaderIconProps extends IconProps {
   running?: boolean;
 }
 export interface MotionOptions {
+  /** 完整动作循环在定义内完成，事件只播放0→1一次。 */
+  cycle?: boolean;
   /** 已验证的单程时长；控制线性时间，不在 hook 内重复缓动。 */
   duration: number;
   /** 禁用所有运动时仍应立即对齐受控姿态。 */

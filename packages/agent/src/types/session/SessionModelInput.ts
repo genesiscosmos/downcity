@@ -27,7 +27,7 @@ export interface SessionModelReplay {
   /** 接收 Retry 时读取的 canonical 消息版本，恢复 Writer 前必须再次匹配。 */
   message_revision?: number;
   /** 普通错误的展示锚点，不是执行身份。 */
-  binding: import("@downcity/type").SessionModelRetry;
+  binding: import("@downcity/type").SessionModelRetryInput;
   /** 失败的完整模型请求，发送时始终复制。 */
   call: import("@downcity/type").ModelCall;
   /** 接收前校验静态配置及原输入引用。 */
@@ -56,6 +56,8 @@ export interface SessionStepCheckpoint {
 export interface SessionModelInputValidation {
   /** 当前请求是否仍属于采集时的输入代次。 */
   current: () => boolean;
+  /** 代次变化已有事实时返回稳定原因；不从错误文本推断。 */
+  reason: () => import("@downcity/type").SessionModelRetryReason | undefined;
   /** 校验原消息、附件及静态配置。 */
   validate: () => Promise<void>;
 }

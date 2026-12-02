@@ -3,8 +3,8 @@ import type { PowerJsonObject, PowerJsonValue } from "@downcity/city/power";
 import type { ModelReference } from "@downcity/type";
 import type { MemoryAccessContext, MemoryKnowledgeAccess } from "./MemoryAccess.js";
 import type { MemoryCommitProvider } from "./MemoryTransaction.js";
-import type { MemoryKind, MemoryRecord, MemoryScopeType, MemorySourceSelector } from "./MemoryRecord.js";
-export type { MemoryRecord, MemoryRememberInput, MemoryUpdateInput, MemoryForgetInput, MemoryWriteResult, MemorySource, MemorySourceSelector, MemoryScope, MemoryScopeType, MemoryKind, MemoryState } from "./MemoryRecord.js";
+import type { MemoryKind, MemoryRecord, MemoryScopeType } from "./MemoryRecord.js";
+export type { MemoryRecord, MemoryRememberInput, MemoryUpdateInput, MemoryForgetInput, MemoryWriteResult, MemorySource, MemoryCreationContext, MemoryScope, MemoryScopeType, MemoryKind, MemoryState } from "./MemoryRecord.js";
 
 /** Provider 健康状态，与对象和执行状态无关。 */
 export type MemoryProviderState = "ready" | "degraded";
@@ -152,8 +152,6 @@ export interface MemoryReviseInput {
   instruction: string;
   /** 请求材料，不自动成为用户证据。 */
   evidence?: string;
-  /** 已授权原始消息选择。 */
-  source_refs?: MemorySourceSelector[];
 }
 /** Provider 不调用模型，写入必须通过统一事务。 */
 export interface MemoryProvider {

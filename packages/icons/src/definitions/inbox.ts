@@ -1,29 +1,14 @@
-/** 收件盘：固定盘沿遮挡整张下移的纸，不缩短纸张，不让内容穿透前板。 */
+/** 收件箱线面母版：单一带凹口托盘轮廓加内嵌面，不堆信纸或来件动作。 */
 import type { IconDefinition } from "../types/definition";
-import { default_motion } from "../core/motion";
-import { story_motion } from "../core/story_motion";
-import { surface_style, detail_style } from "../core/material";
+import { static_tokens as token } from "../core/design_tokens";
 export const inbox_definition: IconDefinition = {
-  id: "inbox", label: "收件箱", layered: true,
-  motion: default_motion,
-  draw: ({ times, amplitude, curve, variant }) => {
-    const story = story_motion(times.content, amplitude, curve);
-    const y = +(4.5 - story.prepare * 0.65 + story.action * 3.2 + story.settle * 0.12).toFixed(3);
-    // 盘沿在纸张进入之后才承重；底座固定，不跟纸张一起下沉。
-    const give = +(Math.sin(Math.min(1, story.follow / Math.max(amplitude, 0.001)) * Math.PI) * amplitude * 0.35).toFixed(3);
-    const tray = `M3 13.5 H7.5 L9 ${16 + give} H15 L16.5 13.5 H21 V17.5 Q21 19.5 19 19.5 H5 Q3 19.5 3 17.5 Z`;
-    if (variant === "outline") return [
-      { key: "cavity", part: "back", tag: "path", d: "M3 13.5 L5 10 Q5.5 9 6.5 9 M17.5 9 Q18.5 9 19 10 L21 13.5" },
-      { key: "letter", part: "content", tag: "path", d: `M7 13.5 V${y + 1.5} Q7 ${y} 8.5 ${y} H15.5 Q17 ${y} 17 ${y + 1.5} V13.5`, ...detail_style(variant) },
-      { key: "letter-lines", part: "content", tag: "path", d: `M10 ${y + 3.5} H14`, ...detail_style(variant) },
-      { key: "tray", part: "front", tag: "path", d: tray },
-    ];
+  id: "inbox", label: "收件箱", layered: true, materials: "core", motion_enabled: false,
+  draw: ({ variant }) => {
+    const tray = "M5 6.5 H8 V8 Q8 9.5 9.5 9.5 H14.5 Q16 9.5 16 8 V6.5 H19 Q21 6.5 21 8.5 V17.5 Q21 19.5 19 19.5 H5 Q3 19.5 3 17.5 V8.5 Q3 6.5 5 6.5 Z";
+    if (variant === "outline") return [{ key: "tray", part: "front", tag: "path", d: tray, stroke_width: token.stroke.outline }];
     return [
-      { key: "cavity", part: "back", tag: "path", d: "M6.5 9 H17.5 Q18.5 9 19 10 L21 14 V17.5 Q21 19.5 19 19.5 H5 Q3 19.5 3 17.5 V14 L5 10 Q5.5 9 6.5 9 Z", ...surface_style(variant, "back") },
-      { key: "letter", part: "content", tag: "path", d: `M8.5 ${y} H15.5 Q17 ${y} 17 ${y + 1.5} V${y + 9} H7 V${y + 1.5} Q7 ${y} 8.5 ${y} Z`, ...surface_style(variant, "paper") },
-      { key: "letter-lines", part: "content", tag: "path", d: `M10 ${y + 3.5} H14`, ...detail_style(variant) },
-      { key: "tray", part: "front", tag: "path", d: tray, ...surface_style(variant, "front") },
-      { key: "rim", part: "front", tag: "path", d: "M4.5 14.35 H7 M17 14.35 H19.5", ...detail_style(variant, "highlight") },
+      { key: "plane", part: "content", tag: "path", d: "M6.25 11.5 H17.75 Q19 11.5 19 12.75 V16.25 Q19 17.5 17.75 17.5 H6.25 Q5 17.5 5 16.25 V12.75 Q5 11.5 6.25 11.5 Z", fill: "front", no_stroke: true },
+      { key: "tray", part: "front", tag: "path", d: tray, stroke: "currentColor", stroke_width: token.stroke.color_contour },
     ];
   },
 };

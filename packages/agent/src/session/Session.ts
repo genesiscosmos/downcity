@@ -193,6 +193,7 @@ export class Session implements AgentSession {
       store: this.store,
       composer: this.composer,
       get_tools: this.get_tools,
+      get_model: () => this.agent.model,
       instruction_system_blocks: options.instruction_system_blocks,
       get_instruction_system_blocks: this.get_instruction_system_blocks,
       get_hooks: this.get_hooks,
@@ -283,7 +284,7 @@ export class Session implements AgentSession {
    * - 当前已经发出的 provider 请求不受影响，后续 step 使用新 snapshot。
    */
   async syncshot(): Promise<void> {
-    this.session_loop.model_retry.notify_input();
+    this.session_loop.model_retry.notify_input("configuration_changed");
     await this.step_input.syncshot(this.agent.model);
   }
 
@@ -462,7 +463,7 @@ export class Session implements AgentSession {
   begin_archive(): void {
     if (this.archive_state !== "active") throw new Error(`Session is ${this.archive_state}: ${this.id}`);
     if (this.has_live_execution()) throw Object.assign(new Error(`Session "${this.id}" is currently executing or queued`), { code: "session_busy" });
-    this.session_loop.model_retry.notify_input();
+    this.session_loop.model_retry.notify_input("released");
     this.archive_state = "archiving";
   }
 
@@ -495,6 +496,7 @@ export class Session implements AgentSession {
   /** 读取当前 Session 的运行与安全状态。 */
   async status(): Promise<AgentSessionStatus> {
     await this.session_loop.initialize_occupation();
+    await this.session_loop.model_retry.reconcile();
     return {
       id: this.id,
       ...this.session_loop.execution.snapshot(),
@@ -532,7 +534,7 @@ export class Session implements AgentSession {
   /** 宿主释放空闲 Session 时清除私密内存，不删除用户明确写出的配置。 */
   clear_secrets(): void {
     if (this.has_live_execution()) throw new Error("Stop the Session before clearing private values");
-    this.session_loop.model_retry.notify_input();
+    this.session_loop.model_retry.notify_input("released");
     this.session_interactions.clear_secrets();
   }
 
@@ -648,7 +650,7 @@ export class Session implements AgentSession {
     if (this.has_live_execution() || this.session_queue.has_command()) {
       throw new Error("Cannot replace history while Session is executing or has queued commands");
     }
-    this.session_loop.model_retry.notify_input();
+    this.session_loop.model_retry.notify_input("checkpoint_changed");
     this.replacing_history = true;
     try {
       const message_id = String(input.message_id || "").trim();

@@ -12,3 +12,5 @@ export type * from "./types/shell/ShellHostContext.js";
 export type * from "./types/shell/ShellRuntime.js";
 export type * from "./types/shell/ShellRuntimeOptions.js";
 export type * from "./types/shell/WorkspaceShell.js";
+
+export type * from "./types/shell/ShellAgentResources.js";

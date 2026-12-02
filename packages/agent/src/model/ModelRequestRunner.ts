@@ -4,7 +4,7 @@
  * 本模块唯一拥有请求重试次数、退避和逐次失败通知；具体模型流解析由调用方提供。
  */
 
-import { create_model_timeout_error, read_model_error } from "@downcity/type";
+import { create_model_timeout_error, read_model_error, type ModelError } from "@downcity/type";
 import type { ExecuteModelRequestInput } from "@/types/model/ModelRecovery.js";
 import { ModelStreamFailure, is_retryable_empty_model_stream_failure } from "@/model/ModelStreamFailure.js";
 
@@ -29,8 +29,13 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
   const controller = new AbortController();
   const signal = input.abort_signal ? AbortSignal.any([input.abort_signal, controller.signal]) : controller.signal;
   const deadline = performance.now() + recovery_timeout_ms;
-  const budget_error = () => new ModelStreamFailure(create_model_timeout_error("recovery_budget").model_error, false);
-  const timer = setTimeout(() => controller.abort(create_model_timeout_error("recovery_budget")), recovery_timeout_ms);
+  let step_timeout_reason: ModelError["step_timeout_reason"] = "single_attempt";
+  const timeout_error = (reason = step_timeout_reason) => create_model_timeout_error("recovery_budget", {
+    step_timeout_reason: reason, timeout_ms: recovery_timeout_ms,
+  });
+  const budget_error = (reason = step_timeout_reason, has_partial_output = false) =>
+    new ModelStreamFailure(timeout_error(reason).model_error, has_partial_output);
+  const timer = setTimeout(() => controller.abort(timeout_error()), recovery_timeout_ms);
   timer.unref();
   /** 通知也受恢复生命周期约束，日志或订阅端阻塞不能延长模型恢复预算。 */
   const report_failure = async (failure: ModelStreamFailure, attempt: number, can_retry: boolean, next_retry_at_ms?: number): Promise<void> => {
@@ -55,18 +60,22 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
       } catch (caught) {
         if (!(caught instanceof ModelStreamFailure)) throw caught;
         const error = controller.signal.aborted && !input.abort_signal?.aborted
-          ? new ModelStreamFailure(create_model_timeout_error("recovery_budget").model_error, caught.has_partial_output)
+          ? budget_error(step_timeout_reason, caught.has_partial_output)
           : caught;
         const eligible_for_retry = !signal.aborted && is_retryable_empty_model_stream_failure(error)
           && (input.should_retry?.(error) ?? true);
         const retry_delay_ms = error.retry_at_ms !== undefined
           ? Math.max(0, error.retry_at_ms - Date.now()) : resolve_model_request_retry_delay(attempt);
         const next_retry_at_ms = error.retry_at_ms ?? Date.now() + retry_delay_ms;
-        const retry_fits_budget = retry_delay_ms < deadline - performance.now();
+        const remaining_ms = deadline - performance.now();
+        const retry_fits_budget = retry_delay_ms < remaining_ms;
         const attempts_remaining = attempt < MAX_MODEL_REQUEST_ATTEMPTS;
         const can_retry = eligible_for_retry && attempts_remaining && retry_fits_budget;
         // 无法遵守上游等待建议时立即以预算不足收口，绝不提前重发。
-        const failure = eligible_for_retry && attempts_remaining && !retry_fits_budget ? budget_error() : error;
+        const failure = eligible_for_retry && attempts_remaining && !retry_fits_budget
+          ? budget_error(remaining_ms <= 0 ? step_timeout_reason : "retry_wait") : error;
+        // 一旦决定重试，后续等待及调用共用累计时限原因；首次调用持续输出仍属于 single_attempt。
+        if (can_retry) step_timeout_reason = "retry_attempts";
         if (failure.code !== "cancelled" && !input.abort_signal?.aborted) {
           await report_failure(failure, attempt, can_retry, next_retry_at_ms);
         }

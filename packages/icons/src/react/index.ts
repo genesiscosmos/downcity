@@ -1,5 +1,16 @@
 /** 具名入口；构建保留独立模块，未使用图标可被 tree-shaking。 */
+export { SettingsIcon } from "./icons/settings";
+export { SkillIcon } from "./icons/skill";
+export { MessengerIcon } from "./icons/messenger";
+export { MemoryIcon } from "./icons/memory";
+export { WebIcon } from "./icons/web";
+export { MoreIcon } from "./icons/more";
+export { PlusIcon } from "./icons/plus";
+export { WorkspaceIcon } from "./icons/workspace";
+export { SessionIcon } from "./icons/session";
+export { TaskIcon } from "./icons/task";
 export { FolderIcon } from "./icons/folder";
+export { MailIcon } from "./icons/mail";
 export { FileIcon } from "./icons/file";
 export { InboxIcon } from "./icons/inbox";
 export { MessageIcon } from "./icons/message";

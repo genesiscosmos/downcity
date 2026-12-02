@@ -9,7 +9,7 @@
   max-width: var(--chat-content-width, 48rem);
   margin: var(--chat-composer-spacing, 0.5rem) auto;
   border-radius: var(--radius-surface);
-  /* 状态由 desktop-editor-surface 负责；菜单需要超出输入外壳显示。 */
+  /* SDK chat-composite 统一绘制状态；菜单需要超出输入外壳显示。 */
   overflow: visible;
 }
 
@@ -130,7 +130,7 @@
   content: attr(data-placeholder);
   /* 占位符曾经同时写了 50% 透明度色值与 opacity: .5，双重减淡后在浅色主题只有 1.4:1，
      整个空会话引导几乎看不见。占位符是文本，不再用透明度表达层级。 */
-  color: var(--field-placeholder);
+  color: var(--composer-placeholder);
   float: left;
   height: 0;
   pointer-events: none;

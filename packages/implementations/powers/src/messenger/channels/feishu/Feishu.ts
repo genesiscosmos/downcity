@@ -7,6 +7,7 @@
  * - 纯入站解析逻辑下沉到 `FeishuInbound`，保持渠道门面聚焦主流程。
  */
 
+import type { MessengerChannelContentParams, MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
 import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import fs from "fs-extra";
 import path from "path";
@@ -19,15 +20,13 @@ import type { MessengerConnectorContext } from "@/messenger/types/MessengerConne
 import type { PowerJsonObject } from "@downcity/city/power";
 import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
 import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
-import type { ParsedFeishuAttachmentCommand } from "@/messenger/types/FeishuAttachment.js";
 import type {
   FeishuConfig,
   FeishuMessageEvent,
   FeishuMessagePayloadType,
 } from "@/messenger/channels/feishu/types/FeishuChannel.js";
-import { parseFeishuAttachments } from "./Shared.js";
-import { resolve_messenger_attachment_target } from "../AttachmentPath.js";
 import { FeishuPlatformClient } from "./FeishuPlatformClient.js";
+import { preflight_messenger_content } from "../ContentPreflight.js";
 import { handleFeishuMessage } from "./FeishuMessageHandler.js";
 import { isMissingFeishuSdkDependencyError } from "./FeishuSdk.js";
 
@@ -106,13 +105,29 @@ export class FeishuBot extends BaseMessengerChannel {
     const text = String(params.text ?? "");
     const shouldReplyToMessage = params.reply_to_message === true;
 
-    // 关键点（中文）：附件基准由调用方按当前会话声明，Channel 不自行推断 Workspace。
-    const attachment_roots = params.attachment_roots;
-
     if (shouldReplyToMessage && message_id && chatType !== "p2p") {
-      await this.sendMessage(params.chatId, chatType, message_id, text, attachment_roots);
+      await this.sendMessage(params.chatId, chatType, message_id, text);
     } else {
-      await this.sendMessengerMessage(params.chatId, chatType, text, attachment_roots);
+      await this.sendMessengerMessage(params.chatId, chatType, text);
+    }
+  }
+
+  /** 主动发送显式内容；首条平台请求前预检全部块，附件说明紧随其附件发送。 */
+  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<void> {
+    const content = await preflight_messenger_content(params, "feishu");
+    const chat_type = params.chatType ?? "p2p";
+    const message_id = params.reply_to_message ? params.message_id : undefined;
+    for (const block of content) {
+      if (block.type === "text") {
+        await this.sendPlatformMessage(params.chatId, chat_type, message_id, "text", { text: block.text });
+      } else {
+        try {
+          await this.sendAttachment(params.chatId, chat_type, message_id, block);
+        } catch (error) {
+          this.logger.error("Failed to send Feishu attachment", { source: block.source, error: String(error) });
+          throw error;
+        }
+      }
     }
   }
 
@@ -361,10 +376,9 @@ Available commands:
     chatType: string,
     message_id: string,
     text: string,
-    attachment_roots?: string[],
   ): Promise<void> {
-    const parsed = parseFeishuAttachments(text);
-    await this.sendParsedMessage(chatId, chatType, message_id, parsed.segments, attachment_roots);
+    if (!text.trim()) return;
+    await this.sendPlatformMessage(chatId, chatType, message_id, "text", { text });
   }
 
   /**
@@ -374,64 +388,9 @@ Available commands:
     chatId: string,
     chatType: string,
     text: string,
-    attachment_roots?: string[],
   ): Promise<void> {
-    const parsed = parseFeishuAttachments(text);
-    await this.sendParsedMessage(chatId, chatType, undefined, parsed.segments, attachment_roots);
-  }
-
-  /**
-   * 按正文与附件的真实顺序发送。
-   */
-  private async sendParsedMessage(
-    chatId: string,
-    chatType: string,
-    message_id: string | undefined,
-    segments: Array<
-      | {
-          kind: "text";
-          text: string;
-        }
-      | {
-          kind: "attachment";
-          attachment: ParsedFeishuAttachmentCommand;
-        }
-    >,
-    attachment_roots?: string[],
-  ): Promise<void> {
-    for (const segment of segments) {
-      if (segment.kind === "text") {
-        const normalizedText = String(segment.text || "").trim();
-        if (!normalizedText) continue;
-        await this.sendPlatformMessage(chatId, chatType, message_id, "text", {
-          text: normalizedText,
-        });
-        continue;
-      }
-
-      try {
-        // 关键点（中文）：路径解析发生在送入平台之前，且与 Telegram 共用同一套基准与越界校验。
-        // 解析后的绝对路径再交给平台层读取，平台层不需要理解 Workspace 或根目录概念。
-        const target = resolve_messenger_attachment_target({
-          path_or_url: segment.attachment.pathOrUrl,
-          ...(attachment_roots ? { roots: attachment_roots } : {}),
-          fallback_root: this.rootPath,
-        });
-        await this.sendAttachment(chatId, chatType, message_id, {
-          ...segment.attachment,
-          pathOrUrl: target.path,
-        });
-      } catch (error) {
-        // 关键点（中文）：附件失败必须上抛，不能降级成一条 "❌ ..." 文本后正常返回。
-        // 降级会让 Outbox 记为已投递，Agent 无法感知文件未送达。
-        // 抛出原错误而不包装，以保留 OutboundHttpError 的 timeout / connect / proxy 诊断字段。
-        this.logger.error("Failed to send Feishu attachment", {
-          path: segment.attachment.pathOrUrl,
-          error: String(error),
-        });
-        throw error;
-      }
-    }
+    if (!text.trim()) return;
+    await this.sendPlatformMessage(chatId, chatType, undefined, "text", { text });
   }
 
   /**
@@ -441,7 +400,7 @@ Available commands:
     chatId: string,
     chatType: string,
     message_id: string | undefined,
-    attachment: ParsedFeishuAttachmentCommand,
+    attachment: MessengerAttachmentBlock,
   ): Promise<void> {
     await this.platform.sendAttachment(chatId, chatType, message_id, attachment);
   }

@@ -7,6 +7,7 @@
  * - `TelegramBot` 只保留入站授权、命令分发、消息入队等业务编排。
  */
 
+import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
 import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import { send_telegram_interaction } from "./TelegramInteraction.js";
 import type { PowerLogger } from "@downcity/city/power";
@@ -348,10 +349,14 @@ export class TelegramPlatformClient {
     opts?: {
       messageThreadId?: number;
       replyToMessageId?: number;
-      attachmentRoots?: string[];
     },
   ): Promise<void> {
     await this.api.sendMessage(chatId, text, opts);
+  }
+
+  /** 将显式内容交给 API 层整批预检并顺序发送。 */
+  async send_content(params: MessengerChannelContentParams): Promise<void> {
+    await this.api.send_content(params);
   }
 
   /** 创建或替换单条交互消息，并返回真实平台消息 ID。 */

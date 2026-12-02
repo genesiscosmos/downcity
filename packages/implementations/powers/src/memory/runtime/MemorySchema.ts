@@ -20,12 +20,8 @@ export const memory_scope_schema = z.enum(["user", "agent", "workspace"]);
 export const memory_kind_schema = z.enum(["agreement", "knowledge"]);
 export const memory_content_schema = bounded_text(12_000);
 export const memory_title_schema = bounded_text(160);
-export const memory_source_selector_schema = z.object({
-  message_id: z.string().min(1), part_id: z.string().min(1).optional(), excerpt: bounded_text(12_000).optional(),
-}).strict();
-const source_refs = z.array(memory_source_selector_schema).max(100).optional();
 const request_id = z.string().min(1).max(512).optional();
-const scope_fields = { scope: memory_scope_schema, source_refs, request_id };
+const scope_fields = { scope: memory_scope_schema, request_id };
 
 export const memory_remember_schema = z.discriminatedUnion("kind", [
   z.object({ ...scope_fields, kind: z.literal("agreement"), content: memory_content_schema }).strict(),
@@ -37,11 +33,11 @@ export const memory_remember_schema = z.discriminatedUnion("kind", [
 });
 export const memory_update_schema = z.object({
   memory_id: memory_id_schema, expected_version: z.string().min(1),
-  content: memory_content_schema, title: memory_title_schema.optional(), source_refs, request_id,
+  content: memory_content_schema, title: memory_title_schema.optional(), request_id,
 }).strict();
 export const memory_forget_schema = z.object({
   memory_id: memory_id_schema, expected_version: z.string().min(1),
-  state: z.enum(["invalidated", "deleted"]).optional(), source_refs, request_id,
+  state: z.enum(["invalidated", "deleted"]).optional(), request_id,
 }).strict();
 export const memory_read_schema = z.object({
   memory_id: memory_id_schema, from_line: z.number().int().positive().optional(),
@@ -62,7 +58,7 @@ export const memory_digest_schema = z.object({
 }).strict();
 export const memory_revise_schema = z.object({
   memory_id: memory_id_schema, expected_version: z.string().min(1), instruction: memory_content_schema,
-  evidence: memory_content_schema.optional(), source_refs,
+  evidence: memory_content_schema.optional(),
 }).strict();
 export const memory_optimize_schema = z.object({ scope: memory_scope_schema, kind: memory_kind_schema }).strict();
 

@@ -7,6 +7,8 @@
 export { WebPower } from "./web/Power.js";
 export { PlaywrightBrowserProvider } from "./web/providers/PlaywrightBrowserProvider.js";
 export { LocalBrowserProvider } from "./web/providers/LocalBrowserProvider.js";
+export { KernelBrowserProvider } from "./web/providers/KernelBrowserProvider.js";
+export type { KernelBrowserProviderOptions } from "./web/types/KernelBrowserProvider.js";
 export { TavilySearchProvider } from "./web/providers/TavilySearchProvider.js";
 export { ExaSearchProvider } from "./web/providers/ExaSearchProvider.js";
 export { DeepSeekSearchProvider } from "./web/providers/DeepSeekSearchProvider.js";

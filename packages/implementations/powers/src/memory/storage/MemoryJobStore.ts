@@ -1,10 +1,12 @@
 /** Memory Job 文件账本：串行读改写、稳定请求键与有界来源，正文不进入普通状态接口。 */
+import { MemoryAgentLifecycle, memory_job_agent_ids } from "./MemoryAgentLifecycle.js";
 import { is_model_reference } from "@downcity/type";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { with_memory_scope_lock } from "./MemoryScopeLock.js";
 import { canonical_memory_json } from "./MemoryRecordStore.js";
 import { FileMemoryStorageAdapter } from "../adapters/FileMemoryStorageAdapter.js";
+import type { MemoryJobContinuation } from "../types/MemoryAgentLifecycle.js";
 import type { MemoryJob, MemoryJobInput } from "../types/MemoryJob.js";
 import type { MemoryModelBinding } from "../types/MemoryModelBinding.js";
 
@@ -21,8 +23,10 @@ export class MemoryJobStore {
   private readonly storage: FileMemoryStorageAdapter;
   /** 防止同一实例内读改写互相覆盖。 */
   private chain: Promise<unknown> = Promise.resolve();
+  /** 真实执行中的 Job 才允许 Session stage 跨队列继续原受理。 */
+  private readonly execution_continuations = new Map<string, MemoryJobContinuation>();
 
-  constructor(private readonly root_path: string) {
+  constructor(private readonly root_path: string, private readonly agent_lifecycle?: MemoryAgentLifecycle) {
     this.storage = new FileMemoryStorageAdapter({ root_path });
   }
 
@@ -43,6 +47,7 @@ export class MemoryJobStore {
     return await this.serial(async () => {
       const existing = await this.read(job_id);
       if (existing) {
+        await this.assert_lifetime(existing);
         const fingerprint = (value: MemoryJobInput) => canonical_memory_json({ kind: value.kind, instruction: value.instruction,
           access: { agent_id: value.access.agent_id, workspace_id: value.access.workspace_id }, scope: value.scope, memory_kind: value.memory_kind,
           memory_id: value.memory_id, expected_version: value.expected_version, inventory: value.inventory, input_scope_version: value.input_scope_version,
@@ -56,7 +61,7 @@ export class MemoryJobStore {
       const configured = Boolean(input.model && input.binding_id);
       const job: MemoryJob = { ...input, job_id, status: configured ? "queued" : "failed", attempt: 0, created_at: now, updated_at: now,
         ...(!configured ? { error: "memory_model_configuration_required: explicitly select a model and durable authorization binding before submitting a new Job" } : {}) };
-      await this.storage.write(this.key(job_id), JSON.stringify(job));
+      await this.write_job(job);
       return job;
     });
   }
@@ -67,6 +72,15 @@ export class MemoryJobStore {
     return content ? JSON.parse(content) as MemoryJob : null;
   }
 
+  /** 终态旧账本没有可靠生命期证据时只允许审计；不能把历史请求绑定到同名新 Agent。 */
+  async assert_lifetime(job: MemoryJob): Promise<void> {
+    if (!this.agent_lifecycle) return;
+    if (!job.agent_generations && !["queued", "running", "committing", "retry_wait"].includes(job.status)) {
+      throw new Error("Memory Job has no Agent lifetime binding; submit a new request instead of replaying this historical Job");
+    }
+    await this.agent_lifecycle.run(memory_job_agent_ids(job), job, async () => {}, job);
+  }
+
   /** 新 attempt 在创建会话前原子固定模型；已开始的 attempt 不能经此入口换模。 */
   async begin_attempt(job_id: string, binding: MemoryModelBinding): Promise<MemoryJob> {
     if (!is_model_reference(binding.model) || !binding.binding_id.trim()) throw new Error("Invalid Memory attempt model");
@@ -75,7 +89,7 @@ export class MemoryJobStore {
       if (!job || !["queued", "retry_wait"].includes(job.status) || job.session_id) throw new Error("Memory Job is not ready for a new attempt");
       const updated: MemoryJob = { ...job, model: { ...binding.model }, binding_id: binding.binding_id,
         status: "running", attempt: job.attempt + 1, updated_at: new Date().toISOString() };
-      await this.storage.write(this.key(job_id), JSON.stringify(updated));
+      await this.write_job(updated);
       return updated;
     });
   }
@@ -88,7 +102,7 @@ export class MemoryJobStore {
       const job = await this.read(job_id);
       if (!job) throw new Error("Memory Job not found");
       const updated = { ...job, ...change, updated_at: new Date().toISOString() };
-      await this.storage.write(this.key(job_id), JSON.stringify(updated));
+      await this.write_job(updated);
       return updated;
     });
   }
@@ -99,7 +113,7 @@ export class MemoryJobStore {
       const job = await this.read(job_id);
       if (!job || job.session_id !== session_id || job.status !== "running") throw new Error("Memory Job is no longer running in this Session");
       if (job.changes || job.skip_reason) throw new Error("Memory Job already has a staged outcome");
-      await this.storage.write(this.key(job_id), JSON.stringify({ ...job, ...outcome, updated_at: new Date().toISOString() }));
+      await this.write_job({ ...job, ...outcome, updated_at: new Date().toISOString() });
     });
   }
 
@@ -112,7 +126,25 @@ export class MemoryJobStore {
   /** 同一 Job 在多个本机 City 实例中只允许一个计算者；账本写锁使用独立目录。 */
   async with_execution<T>(job_id: string, run: () => Promise<T>): Promise<T> {
     this.key(job_id);
-    return await with_memory_scope_lock(path.join(this.root_path, "executions", job_id), run);
+    const job = await this.read(job_id);
+    const execute = () => with_memory_scope_lock(path.join(this.root_path, "executions", job_id), async () => {
+      const continuation = this.agent_lifecycle?.bind_job_continuation();
+      if (continuation) this.execution_continuations.set(job_id, continuation);
+      try { return await run(); }
+      finally { this.execution_continuations.delete(job_id); }
+    });
+    return this.agent_lifecycle && job
+      ? await this.agent_lifecycle.run(memory_job_agent_ids(job), job, execute, job)
+      : await execute();
+  }
+
+  /** 所有状态写共用准入，运行中 Session 的 stage 也不能绕过生命周期。 */
+  private async write_job(job: MemoryJob): Promise<void> {
+    const write = () => this.storage.write(this.key(job.job_id), JSON.stringify(job));
+    const commit = () => this.agent_lifecycle ? this.agent_lifecycle.run(memory_job_agent_ids(job), job, write, job) : write();
+    const continuation = this.execution_continuations.get(job.job_id);
+    if (continuation) await continuation(commit);
+    else await commit();
   }
 
   /** 等待正在提交的内部状态写入。 */

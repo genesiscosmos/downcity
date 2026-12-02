@@ -1,5 +1,5 @@
 /** Progress and loading colors share existing tone roles without derived alpha colors. */
-:where(:root), [data-theme] {
+:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
   --progress-track-background: var(--tone-neutral-fill-pressed);
   --progress-fill-background: var(--tone-neutral-action);
   --progress-highlight-background: var(--tone-neutral-border-strong);

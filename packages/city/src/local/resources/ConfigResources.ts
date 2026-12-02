@@ -32,7 +32,14 @@ export class ConfigResources {
         const power_id = String(input.power_id ?? "");
         if (method === "config.power.get") return repository.get_config(power_id);
         require_resource_value(method === "config.power.set" && input.config && typeof input.config === "object" && !Array.isArray(input.config), "Power configuration must be an object");
-        const result = repository.set_config(power_id, input.config as import("@downcity/type").JsonObject);
+        const config = input.config as import("@downcity/type").JsonObject;
+        const references = this.dependencies.host?.city.powers.get(power_id)?.agent_resources?.configuration_agent_ids
+          ?? ((value: Record<string, unknown>) => this.dependencies.power_configuration_agent_ids?.(power_id, value) ?? []);
+        for (const agent_id of references(config)) {
+          this.dependencies.coordinator.assert_available(agent_id);
+          if (!this.dependencies.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
+        }
+        const result = repository.set_config(power_id, config);
         this.dependencies.host?.invalidate({ kind: "power", id: power_id, operation: "updated" });
         return result;
       }
@@ -77,7 +84,10 @@ export class ConfigResources {
       if (method === "config.token.regenerate") return repository.regenerate(token_id);
       const config = input.config as CityTokenConfig;
       require_resource_value(config && Array.isArray(config.agent_ids), "Token configuration is required");
-      for (const agent_id of config.agent_ids) if (!this.dependencies.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
+      for (const agent_id of config.agent_ids) {
+        this.dependencies.coordinator.assert_available(agent_id);
+        if (!this.dependencies.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
+      }
       if (method === "config.token.create") return repository.create(config);
       require_resource_value(method === "config.token.update", "Unsupported Token operation");
       return repository.update(token_id, config);

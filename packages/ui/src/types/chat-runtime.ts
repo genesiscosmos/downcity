@@ -28,6 +28,7 @@ export interface DowncityChatRuntimeSnapshot {
   /** 当前输入所属的 Session，受控宿主也可用 thread.id 指定。 */ session_id?: string;
   /** 当前连接或操作错误；不会写入 canonical 消息。 */ error?: string;
   /** 当前进程可重试消息，历史错误不提供此能力。 */ retry_message_id?: string;
+  /** Session 权威运行态；存在表示已完成至少一次状态核对。 */ session_runtime?: import("@downcity/type").SessionRuntimeSnapshot;
   /** 当前消息。 */ messages: DowncityChatMessage[];
   /** 当前运行状态。 */ status: DowncityChatStatus;
   /** 模型列表。 */ model_options: DowncityChatModelOption[];

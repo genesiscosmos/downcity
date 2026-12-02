@@ -94,7 +94,7 @@ export class SessionAssistantOutputAdapter implements SessionAssistantOutput {
   }
 
   /** 写入当前失败，恢复绑定只留在执行栈。 */
-  async show_model_error(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetry> {
+  async show_model_error(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetryInput> {
     return await (await this.ensure_writer()).show_model_error(part_id, error);
   }
 

@@ -41,6 +41,8 @@ import { reloadTaskSchedulerAfterMutation } from "@/task/runtime/TaskActionExecu
 import { TASK_POWER_PROMPT } from "@/task/runtime/TaskPowerSystem.js";
 import { TaskExecutionCoordinator } from "@/task/runtime/TaskExecutionCoordinator.js";
 import { TaskDefinitionRepository } from "@/task/runtime/TaskDefinitionRepository.js";
+import { TaskAgentResources } from "./runtime/TaskAgentResources.js";
+import type { AgentResourceOwner } from "@downcity/city";
 import {
   TaskSchedulerCoordinator,
   resolve_task_timezone,
@@ -104,8 +106,14 @@ export class TaskPower extends Power {
   /** 当前实例持有的显式配置。 */
   readonly options: TaskPowerOptions;
 
+  /** 实例内部持有真实写入门禁与占用状态。 */
+  private readonly agent_resource_owner = new TaskAgentResources();
+
+  /** 宿主只获得生命周期窄端口，不操作 Task 内部占用。 */
+  readonly agent_resources: AgentResourceOwner = this.agent_resource_owner;
+
   /** 手动触发与 scheduler 共享的实例级执行协调器。 */
-  private readonly executions = new TaskExecutionCoordinator(() => this.notify_changed());
+  private readonly executions = new TaskExecutionCoordinator(() => this.notify_changed(), this.agent_resource_owner);
 
   /** initialize 后由 Agent action、宿主 action 与 Scheduler 共享的定义事务入口。 */
   private definitions?: TaskDefinitionRepository;
@@ -345,6 +353,7 @@ export class TaskPower extends Power {
     register_power_model_config_actions(context);
     context.abort_signal.throwIfAborted();
     this.lifecycle_context = context;
+    this.agent_resource_owner.initialize(context);
     register_task_execution_profile(context);
     const definitions = new TaskDefinitionRepository(
       context.storage,
@@ -407,6 +416,8 @@ export class TaskPower extends Power {
       if (this.scheduler === scheduler) this.scheduler = undefined;
     } catch (error) { errors.push(error); }
     try { await this.executions.settle(); } catch (error) { errors.push(error); }
+    // 即使其他组件释放失败，owner 也必须拒绝旧 Store / repository 句柄的新写入。
+    this.agent_resource_owner.dispose();
     if (errors.length) throw new AggregateError(errors, "TaskPower disposal failed");
     this.workspace_actions = undefined;
     this.definitions = undefined;

@@ -3,6 +3,24 @@ import type { IconDefinition, IconPart, IconVariant, MotionSpec } from "@downcit
 import type { use_studio_timeline } from "./use_studio_timeline";
 import type { ComponentType } from "react";
 import type { IconProps } from "@downcity/icons/react";
+export interface StaticPilotItem {
+  /** 公开包的静态定义。 */
+  definition: IconDefinition;
+  /** 同定义的公开React组件。 */
+  Component: ComponentType<IconProps>;
+  /** 最短结构说明，不为造型补故事。 */
+  description: string;
+}
+export interface CoreDemoProps {
+  /** 母版定义，与静态和检查器同源。 */
+  definition: IconDefinition;
+  /** 公开React组件，不使用预览私有替身。 */
+  Component: ComponentType<IconProps>;
+  /** 系统减少动态时改为手动前后帧。 */
+  reduced: boolean;
+  /** 单句动作意图，不冒充业务状态。 */
+  caption: string;
+}
 export interface FrameProps {
   /** 同源的纯图形定义。 */
   definition: IconDefinition;

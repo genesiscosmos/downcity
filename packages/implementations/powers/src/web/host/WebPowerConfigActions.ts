@@ -89,6 +89,7 @@ const CREDENTIAL_CONSOLE_URLS: Record<WebCredentialTarget, string> = {
   exa_api_key: "https://dashboard.exa.ai/api-keys",
   deepseek_api_key: "https://platform.deepseek.com/api_keys",
   firecrawl_api_key: "https://www.firecrawl.dev/app/api-keys",
+  kernel_api_key: "https://dashboard.onkernel.com",
   cdp_url: "https://playwright.dev/docs/browser-contexts",
 };
 
@@ -115,6 +116,10 @@ export function public_config(source: PowerJsonObject): WebConfigView {
     exa_api_key_configured: Boolean(read_string(config.exa_api_key)),
     deepseek_api_key_configured: Boolean(read_string(config.deepseek_api_key)),
     firecrawl_api_key_configured: Boolean(read_string(config.firecrawl_api_key)),
+    kernel_api_key_configured: Boolean(read_string(config.kernel_api_key)),
+    kernel_headless: config.kernel_headless ?? true,
+    kernel_captcha_solver: config.kernel_captcha_solver ?? false,
+    kernel_proxy_mode: config.kernel_proxy_mode ?? "direct",
     cdp_url: read_string(config.cdp_url),
     browser_executable_path: read_string(config.browser_executable_path),
     default_url: read_string(config.default_url),
@@ -174,6 +179,19 @@ export function apply_config_patch(
   assign_secret(result, "exa_api_key", patch.exa_api_key, patch.clear_exa_api_key, current);
   assign_secret(result, "deepseek_api_key", patch.deepseek_api_key, patch.clear_deepseek_api_key, current);
   assign_secret(result, "firecrawl_api_key", patch.firecrawl_api_key, patch.clear_firecrawl_api_key, current);
+  assign_secret(result, "kernel_api_key", patch.kernel_api_key, patch.clear_kernel_api_key, current);
+  for (const key of ["kernel_headless", "kernel_captcha_solver"] as const) {
+    if (patch[key] === undefined) continue;
+    if (typeof patch[key] !== "boolean") throw new Error(`${key} must be a boolean`);
+    result[key] = patch[key];
+  }
+  if (patch.kernel_proxy_mode !== undefined) {
+    if (patch.kernel_proxy_mode !== "direct" && patch.kernel_proxy_mode !== "default") throw new Error("Invalid Kernel proxy mode");
+    result.kernel_proxy_mode = patch.kernel_proxy_mode;
+  }
+  if (result.kernel_proxy_mode === "default" && !result.kernel_captcha_solver) {
+    throw new Error("Kernel 默认代理需要开启自动验证码");
+  }
   return result;
 }
 
@@ -251,7 +269,7 @@ function read_document_provider(value: unknown): NonNullable<WebPowerConfig["doc
 
 /** 读取浏览器 Provider 枚举。 */
 function read_browser_provider(value: unknown): NonNullable<WebPowerConfig["browser_provider"]> {
-  return value === "cdp" || value === "disabled" ? value : "local";
+  return value === "cdp" || value === "kernel" || value === "disabled" ? value : "local";
 }
 
 /** 读取经过空白裁剪的字符串。 */
@@ -279,7 +297,7 @@ function assign_optional<TKey extends "cdp_url" | "browser_executable_path" | "d
 /** 按新值、显式清除、保留旧值的顺序处理密钥。 */
 function assign_secret(
   target: WebPowerConfig,
-  key: "tavily_api_key" | "exa_api_key" | "deepseek_api_key" | "firecrawl_api_key",
+  key: "tavily_api_key" | "exa_api_key" | "deepseek_api_key" | "firecrawl_api_key" | "kernel_api_key",
   value: unknown,
   clear: unknown,
   current: WebPowerConfig,

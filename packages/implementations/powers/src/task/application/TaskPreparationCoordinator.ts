@@ -1,5 +1,7 @@
 /** 持久化准备协调器：模型在事务外运行，提交时检查版本与处理身份。 */
 import { randomUUID } from "node:crypto";
+import { task_agent_ids, task_agent_resources } from "../runtime/TaskAgentResources.js";
+import type { TaskAgentOccupancy } from "../types/TaskAgentResources.js";
 import { resolve_task_analysis_model } from "./TaskAnalysisModel.js";
 import { resolve_task_delegation } from "./TaskDelegationService.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
@@ -48,13 +50,20 @@ export class TaskPreparationCoordinator {
   /** 排队不阻塞录入响应；失败已写入任务，不作为未处理异常抛出。 */
   enqueue(task_id: string): void {
     if (this.abort.signal.aborted || this.pending.has(task_id)) return;
-    const operation = Promise.resolve().then(() => this.prepare(task_id)).catch((error) => {
+    const operation = Promise.resolve().then(async () => {
+      // catalog 尚未取得时目标未知；模型运行期间持续占用 catalog 中的候选 Agent。
+      const occupancy: TaskAgentOccupancy = { state: "preparing", task_id };
+      const release = task_agent_resources(this.definitions.storage)?.occupy(occupancy);
+      try { await this.prepare(task_id, occupancy); }
+      finally { release?.(); }
+    }).catch((error) => {
       this.context.logger.warn("[TASK] Preparation failed", { task_id, error: String(error) });
     }).finally(async () => {
       this.pending.delete(task_id);
       if (this.abort.signal.aborted) return;
       const current = await readTask({ storage: this.definitions.storage, taskId: task_id }).catch(() => undefined);
-      if (current?.preparing?.status === "queued" && !task_work_is_closed(current)) this.enqueue(task_id);
+      if (current?.preparing?.status === "queued" && !task_work_is_closed(current)
+        && (task_agent_resources(this.definitions.storage)?.can_prepare() ?? true)) this.enqueue(task_id);
     });
     this.pending.set(task_id, operation);
   }
@@ -75,7 +84,7 @@ export class TaskPreparationCoordinator {
     await Promise.allSettled([...this.pending.values()]);
   }
 
-  private async prepare(task_id: string): Promise<void> {
+  private async prepare(task_id: string, occupancy: TaskAgentOccupancy): Promise<void> {
     const processing_id = randomUUID();
     const task = await this.definitions.mutate(async (storage) => {
       const current = await readTask({ storage, taskId: task_id });
@@ -90,6 +99,8 @@ export class TaskPreparationCoordinator {
     try {
       if (!this.analyze) throw new Error("尚未配置任务分析模型，可在详情中手动设置任务");
       const [agents, workspaces] = await Promise.all([this.context.system.list_agents(), this.context.system.list_workspaces()]);
+      occupancy.agent_ids = [...new Set([...agents.map((agent) => agent.agent_id), ...task_agent_ids(task)])];
+      task_agent_resources(this.definitions.storage)?.assert_open(occupancy.agent_ids);
       const agent_id = task.delivery_session?.agent_id || task.source_agent_id || task.agent_id;
       const model = await resolve_task_analysis_model(this.context, this.definitions.model_host, agent_id);
       const text = [task.source ?? task.body, ...task.preparing.supplements].join("\n\n补充：\n");

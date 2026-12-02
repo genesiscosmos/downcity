@@ -69,6 +69,11 @@ export interface WorkspaceActiveShell {
 
 /** 由 Workspace 持有并绑定到项目边界的命令执行能力。 */
 export interface WorkspaceShell {
+  /** 本 Shell 自行报告目标 Agent 的启动、运行和待回投占用；不返回命令或输出。 */
+  inspect_agent_resources?(agent_id: string): Promise<import("./ShellAgentResources.js").ShellAgentReference[]>;
+  /** 短暂关闭启动入口；已有启动/执行不取消，忙碌时拒绝获取。 */
+  guard_agent_resources?(agent_id: string): () => void;
+
   /** 当前 Shell 向 Agent 暴露的命令与进程工具。 */
   readonly tools: Record<string, AgentTool>;
 

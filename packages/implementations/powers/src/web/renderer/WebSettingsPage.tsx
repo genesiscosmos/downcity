@@ -14,7 +14,7 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
   /** 宿主导航保护，缺省宿主仍保留刷新关闭的浏览器提示。 */ options: WebRendererOptions;
 }) {
   const { power, ui } = props;
-  const { Page, Section, Group, Row, Switch, Input, Button, Callout, Inline, ItemMenu, LoadingState } = ui.components;
+  const { Page, Section, Group, Row, Switch, Select, Input, Button, Callout, Inline, ItemMenu, LoadingState } = ui.components;
   const provider_group = useId();
   const category = read_web_category(props.navigation.route.capability);
   const form = use_web_settings(props, props.options, category);
@@ -65,7 +65,7 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
       <div role="radiogroup" aria-label={`${label}服务商`}><Group>
         {PROVIDER_OPTIONS[category].map((provider) => {
           const select = () => form.update({ ...draft, capabilities: { ...draft.capabilities, [category]: { ...capability, provider: provider.value } } });
-          if (category === "browser") return <WebBrowserProviderRow key={`${category}:${provider.value}`} value={provider.value === "local" ? "local" : "cdp"} label={provider.label}
+          if (category === "browser" && (provider.value === "local" || provider.value === "cdp")) return <WebBrowserProviderRow key={`${category}:${provider.value}`} value={provider.value === "local" ? "local" : "cdp"} label={provider.label}
             group_name={provider_group} selected={capability.provider === provider.value} disabled={locked} on_select={select} components={ui.components}
             input_value={provider.value === "local" ? draft.browser_executable_path : draft.cdp_url}
             on_value_change={(value) => update_text(provider.value === "local" ? "browser_executable_path" : "cdp_url", value)} />;
@@ -90,6 +90,15 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
       </Group></Section>
       {snapshot.config_path ? <Section title="配置文件" surface={false}><Group><Row label="配置文件" description={snapshot.config_path} trailing={<Button disabled={locked} on_click={() => void reveal_config()}>打开所在目录</Button>} /></Group></Section> : null}
     </>}
+    {category === "browser" && capability?.provider === "kernel" ? <Section title="Kernel" surface={false}><Group>
+      <Row label="无头模式" trailing={<Switch aria_label="Kernel 无头模式" checked={draft.kernel_headless} disabled={locked}
+        on_checked_change={(kernel_headless) => form.update({ ...draft, kernel_headless })} />} />
+      <Row label="自动验证码" trailing={<Switch aria_label="Kernel 自动验证码" checked={draft.kernel_captcha_solver} disabled={locked}
+        on_checked_change={(kernel_captcha_solver) => form.update({ ...draft, kernel_captcha_solver, kernel_proxy_mode: kernel_captcha_solver ? draft.kernel_proxy_mode : "direct" })} />} />
+      <Row label="代理" description="默认 ISP 代理需开启自动验证码。" trailing={<Select value={draft.kernel_proxy_mode} disabled={locked || !draft.kernel_captcha_solver}
+        options={[{ value: "direct", label: "直连" }, { value: "default", label: "默认 ISP" }]}
+        on_value_change={(value) => form.update({ ...draft, kernel_proxy_mode: value === "default" ? "default" : "direct" })} />} />
+    </Group></Section> : null}
     {category === "browser" && form.sessions?.sessions.length ? <Section title="浏览器会话" surface={false}><Group>
       {form.sessions.sessions.map((session) => <Row key={session.session_id} label={session.title || "未命名页面"} description={session.url} />)}
     </Group>{form.session_error ? <p role="status" style={{ margin: 0, fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{form.session_error}</p> : null}</Section> : null}

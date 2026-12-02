@@ -100,6 +100,7 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       release_profiles: (power_id) => this.execution_profiles.release_power(power_id),
     });
     this.public_api = Object.freeze({
+      guard_membership: () => this.lifecycle.guard_membership(),
       add: (input) => this.lifecycle.add(input),
       prepare: (inputs) => this.lifecycle.prepare(inputs),
       refresh: (input) => this.lifecycle.refresh(input),

@@ -133,7 +133,7 @@
   --divider: var(--palette-page-divider);
   --ring-focus: var(--palette-border-focus);
   --control-track: var(--palette-border-strong);
-  --text-selection-background: var(--palette-page-hover);
+  --text-selection-background: var(--palette-foundation-c6c6c6);
   --scrollbar-thumb: var(--palette-border-default);
   --scrollbar-hover: var(--palette-border-strong);
   --scrollbar-active: var(--palette-text-tertiary);
@@ -336,7 +336,7 @@
   --divider: var(--palette-page-divider);
   --ring-focus: var(--palette-border-focus);
   --control-track: var(--palette-border-strong);
-  --text-selection-background: var(--palette-page-hover);
+  --text-selection-background: var(--palette-foundation-4a4a4a);
   --scrollbar-thumb: var(--palette-border-default);
   --scrollbar-hover: var(--palette-border-strong);
   --scrollbar-active: var(--palette-text-tertiary);
@@ -409,33 +409,4 @@
   --popover-active: var(--palette-popover-pressed);
   --popover-divider: var(--palette-popover-divider);
   --popover-border-subtle: var(--palette-popover-border-subtle);
-}
-
-/* 胶囊在实际容器中解析交互角色，浮层、卡片与侧栏不继承错误的状态底色。 */
-
-
-/* 阅读内容使用实际容器的最终叠层色，恢复页面、卡片、面板中不同的嵌套关系。 */
-[data-theme="downcity"] :is(.desktop-main-view, .desktop-main-view-header, .desktop-setting-group, [data-shell-panel], [data-surface-container], .chat-status-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --code-background: var(--surface-subtle);
-  --code-border: var(--border-subtle);
-  --diagram-background: var(--surface-subtle);
-  --diagram-border: var(--border-subtle);
-}
-
-/* 弱线依实际容器固化，与普通控件边界分工；仅作用于 Downcity。 */
-:where([data-theme="downcity"], [data-theme="downcity"] .desktop-main-view, [data-theme="downcity"] .desktop-main-view-header) {
-  --divider: var(--page-divider);
-  --border-subtle: var(--page-border-subtle);
-}
-[data-theme="downcity"] :is(.desktop-shell, [data-shell-panel], [data-surface-container], .chat-status-surface) {
-  --divider: var(--panel-divider);
-  --border-subtle: var(--panel-border-subtle);
-}
-[data-theme="downcity"] .desktop-setting-group {
-  --divider: var(--card-divider);
-  --border-subtle: var(--card-border-subtle);
-}
-[data-theme="downcity"] :is(.desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --divider: var(--popover-divider);
-  --border-subtle: var(--popover-border-subtle);
 }

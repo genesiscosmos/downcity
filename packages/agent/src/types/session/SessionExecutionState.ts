@@ -6,7 +6,7 @@ import type { SessionTurnCompletionOptions } from "./SessionTurnCompletion.js";
 /** 统一阶段发布所需的窄端口。 */
 export interface SessionExecutionStateOptions {
   /** 读取原 Loop 的生命周期与有效恢复绑定。 */
-  read: () => Omit<SessionRuntimeSnapshot, "state"> & {
+  read: () => Omit<SessionRuntimeSnapshot, "state" | "runtime_version"> & {
     /** 消费器正在自主执行或收尾。 */
     processing: boolean;
     /** canonical 交互中存在等待用户的请求。 */

@@ -21,7 +21,7 @@ import type {
 } from "@/messenger/channels/feishu/types/FeishuChannel.js";
 import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
 import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
-import type { ParsedFeishuAttachmentCommand } from "@/messenger/types/FeishuAttachment.js";
+import type { MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
 import type { FeishuIncomingAttachmentDescriptor } from "@/messenger/types/FeishuInboundAttachment.js";
 import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
 import {
@@ -68,7 +68,6 @@ export interface FeishuPlatformClientOptions {
  * 飞书平台 client。
  */
 export class FeishuPlatformClient {
-  private readonly rootPath: string;
   private readonly dataPath: string;
   private readonly logger: PowerLogger;
   private readonly appId: string;
@@ -94,7 +93,6 @@ export class FeishuPlatformClient {
   private readonly lookupWarnings: Set<string> = new Set();
 
   constructor(options: FeishuPlatformClientOptions) {
-    this.rootPath = options.workspace_path;
     this.dataPath = options.storage_path;
     this.logger = options.logger;
     this.appId = options.config.appId;
@@ -377,7 +375,7 @@ export class FeishuPlatformClient {
     chatId: string,
     chatType: string,
     message_id: string | undefined,
-    attachment: ParsedFeishuAttachmentCommand,
+    attachment: MessengerAttachmentBlock,
   ): Promise<void> {
     return sendFeishuAttachment(this.getMessagingDeps(), chatId, chatType, message_id, attachment);
   }
@@ -482,7 +480,6 @@ export class FeishuPlatformClient {
    */
   private getMessagingDeps() {
     return {
-      rootPath: this.rootPath,
       logger: this.logger,
       client: this.client,
       getAppAccessToken: () => this.getAppAccessToken(),

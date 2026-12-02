@@ -1,0 +1,108 @@
+/**
+ * Finite surface vocabulary. Catalog values resolve at the theme boundary; actual surfaces
+ * choose a row locally. Layout depth never changes colors. Component contracts are rebound
+ * on the same explicit boundaries so CSS var() values cannot freeze at a distant ancestor.
+ */
+:where(:root), [data-theme] {
+  --context-page-background: var(--background);
+  --context-page-control: var(--field-page-background, var(--palette-neutral-4));
+  --context-page-hover: var(--field-page-hover, var(--palette-neutral-5));
+  --context-page-pressed: var(--field-page-focus, var(--palette-neutral-6));
+  --context-panel-background: var(--muted);
+  --context-panel-control: var(--field-panel-background, var(--palette-neutral-4));
+  --context-panel-hover: var(--field-panel-hover, var(--palette-neutral-5));
+  --context-panel-pressed: var(--field-panel-focus, var(--palette-neutral-6));
+  --context-card-background: var(--card);
+  --context-card-control: var(--field-card-background, var(--palette-neutral-3));
+  --context-card-hover: var(--field-card-hover, var(--palette-neutral-4));
+  --context-card-pressed: var(--field-card-focus, var(--palette-neutral-5));
+  --context-popover-background: var(--popover);
+  --context-popover-control: var(--field-popover-background, var(--palette-neutral-3));
+  --context-popover-hover: var(--field-popover-hover, var(--palette-neutral-4));
+  --context-popover-pressed: var(--field-popover-focus, var(--palette-neutral-5));
+  --context-embedded-background: var(--palette-neutral-2);
+  --context-embedded-control: var(--context-card-control);
+  --context-embedded-hover: var(--context-card-hover);
+  --context-embedded-pressed: var(--context-card-pressed);
+  --context-surface-border: var(--tone-neutral-border);
+}
+
+/* Dark presets with identical card/panel fills use the existing page tone for cards. */
+:is([data-theme="zinc"], [data-theme="slate"], [data-theme="stone"]):is(.dark, [data-mode="dark"]) {
+  --context-card-background: var(--background);
+}
+
+:where(:root, [data-theme], .dc-theme-container, [data-surface-context="page"]) {
+  --context-owner: page;
+  --context-background: var(--context-page-background);
+  --context-control-background: var(--context-page-control);
+  --context-control-hover: var(--context-page-hover);
+  --context-control-pressed: var(--context-page-pressed);
+  --context-raised-background: var(--context-card-background);
+  --context-object-background: var(--palette-neutral-4);
+  --context-object-hover: var(--palette-neutral-5);
+  --context-object-pressed: var(--palette-neutral-6);
+}
+:where(.dc-card, .dc-setting-group, .desktop-setting-group, [data-surface-context="card"]) {
+  --context-owner: card;
+  --context-background: var(--context-card-background);
+  --context-control-background: var(--context-card-control);
+  --context-control-hover: var(--context-card-hover);
+  --context-control-pressed: var(--context-card-pressed);
+  --context-raised-background: var(--context-embedded-background);
+  --context-object-background: var(--palette-neutral-4);
+  --context-object-hover: var(--palette-neutral-5);
+  --context-object-pressed: var(--palette-neutral-6);
+}
+:where(.chat-status-surface, [data-surface-context="embedded"]) {
+  --context-owner: embedded;
+  --context-background: var(--context-embedded-background);
+  --context-control-background: var(--context-embedded-control);
+  --context-control-hover: var(--context-embedded-hover);
+  --context-control-pressed: var(--context-embedded-pressed);
+  --context-raised-background: var(--context-card-background);
+  --context-object-background: var(--palette-neutral-4);
+  --context-object-hover: var(--palette-neutral-5);
+  --context-object-pressed: var(--palette-neutral-6);
+}
+:where(.dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface,
+  .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup,
+  .desktop-command-palette, [data-surface-context="popover"]) {
+  --context-owner: popover;
+  --context-background: var(--context-popover-background);
+  --context-control-background: var(--context-popover-control);
+  --context-control-hover: var(--context-popover-hover);
+  --context-control-pressed: var(--context-popover-pressed);
+  --context-raised-background: var(--context-card-background);
+  --context-object-background: var(--palette-neutral-4);
+  --context-object-hover: var(--palette-neutral-5);
+  --context-object-pressed: var(--palette-neutral-6);
+}
+:where([data-surface-context="sidebar"], [data-surface-context="baybar"]) {
+  --context-owner: panel;
+  --context-background: var(--context-panel-background);
+  --context-control-background: var(--context-panel-control);
+  --context-control-hover: var(--context-panel-hover);
+  --context-control-pressed: var(--context-panel-pressed);
+  --context-raised-background: var(--context-card-background);
+  --context-object-background: var(--palette-neutral-5);
+  --context-object-hover: var(--palette-neutral-6);
+  --context-object-pressed: var(--palette-neutral-7);
+}
+
+/* Compatibility names for existing scene CSS are rebound at the real surface itself.
+ * These are aliases to the chosen context, not another palette or a depth counter. */
+:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+  --surface-subtle: var(--context-control-background);
+  --surface-emphasis: var(--context-control-hover);
+  --interaction-hover: var(--context-control-background);
+  --interaction-selected: var(--context-control-hover);
+  --interaction-active: var(--context-control-pressed);
+  --divider: var(--context-surface-border);
+  --border-subtle: var(--context-surface-border);
+  --code-background: var(--context-control-background);
+  --code-border: var(--context-surface-border);
+  --diagram-background: var(--context-control-background);
+  --diagram-border: var(--context-surface-border);
+  --markdown-inline-code-background: var(--context-control-background);
+}

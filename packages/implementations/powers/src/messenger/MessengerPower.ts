@@ -21,6 +21,9 @@ export class MessengerPower extends Power {
   /** Power 稳定 ID。 */
   readonly name = "messenger";
 
+  /** 宿主按所有者端口注册，引用与入口关闭均由 Messenger Runtime 负责。 */
+  get agent_resources() { return this.require_runtime().agent_resources; }
+
   /** Power 用户可见标题。 */
   readonly title = "Messengers";
   /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
@@ -29,7 +32,7 @@ export class MessengerPower extends Power {
   /** Power 用户可见说明。 */
   readonly description = "Connects Bot Accounts and external conversations to Agent Sessions.";
 
-  /** Agent Actions 将在可靠 Outbox 路由完成后只保留严格的会话内能力。 */
+  /** Agent Actions 提供 Bot 发现、显式目标发送与当前 IM 会话上下文。 */
   readonly actions: PowerActions;
 
   /** 完成事件统一负责自动回复，不依赖入站等待者是否仍在内存。 */

@@ -57,9 +57,10 @@ export async function read_memory_version(storage: MemoryStorageAdapter, manifes
   const record = JSON.parse(text) as MemoryRecord;
   if (record.memory_id !== memory_id || record.version !== pointer.version || record.state !== pointer.state
     || canonical_memory_json(record.scope) !== canonical_memory_json(manifest.scope)) throw new Error("Memory immutable identity mismatch");
-  validate_memory_content(record.kind, record.content, record.title);
-  validate_sources(record.sources, record.state === "active" && record.kind === "agreement");
-  return record;
+  // 仅投影当前公开记录字段；内部计算材料保存在 Job/迁移审计中。
+  const { memory_id: id, scope, version, state, agent_id, session_id, session_type, created_at, updated_at } = record;
+  const content = validate_memory_content(record.kind, record.content, record.title);
+  return { ...content, memory_id: id, scope, version, state, agent_id, session_id, session_type, created_at, updated_at };
 }
 /** 只返回 active，墓碑及历史不进入召回。 */
 export async function active_memory_records(storage: MemoryStorageAdapter, manifest: MemoryScopeManifest): Promise<MemoryRecord[]> {
@@ -67,14 +68,15 @@ export async function active_memory_records(storage: MemoryStorageAdapter, manif
     .map(([memory_id, pointer]) => read_memory_version(storage, manifest, memory_id, pointer)));
   return records.filter((record): record is MemoryRecord => record !== null);
 }
-/** request 绝不能充当 user，Agreement 必须有真实用户消息或管理输入。 */
-export function validate_sources(sources: MemorySource[], agreement: boolean): void {
-  if (!Array.isArray(sources) || !sources.length || sources.length > 100) throw new Error("Memory requires 1..100 bound sources");
+/** 仅校验内部计算材料的完整性；记录内容和 Agreement 不要求正文来源。 */
+export function validate_sources(sources: MemorySource[]): void {
+  if (!Array.isArray(sources) || sources.length > 100) throw new Error("Memory allows 0..100 internal sources");
   for (const source of sources) {
     if (source.excerpt !== undefined) assert_memory_text_safe(source.excerpt);
-    if (!["request", "management_input", "session_message", "task_fact", "legacy_snapshot"].includes(source.source_type)
+    if (!["request", "management_input", "session_message", "task_fact", "legacy_snapshot", "memory_record"].includes(source.source_type)
       || !["request", "user", "agent", "tool", "unknown"].includes(source.role)) throw new Error("Invalid source type or role");
     if (source.source_type === "task_fact" && (!source.locator || !("event_id" in source.locator) || !source.locator.event_id || !source.locator.task_id || !source.locator.item_id)) throw new Error("Invalid TaskFact locator");
+    if (source.source_type === "memory_record" && (!source.locator || !("memory_id" in source.locator) || !source.locator.version)) throw new Error("Invalid existing record input");
     if (source.source_type === "legacy_snapshot" && (!source.locator || !("snapshot_id" in source.locator) || !source.locator.snapshot_id)) throw new Error("Invalid legacy snapshot locator");
     if (!source.source_id || !/^sha256:[a-f0-9]{64}$/u.test(source.content_hash) || !Number.isFinite(Date.parse(source.captured_at))) throw new Error("Invalid bound Memory source");
     if (source.source_type === "request" && source.role !== "request") throw new Error("Request provenance cannot claim user role");
@@ -87,13 +89,10 @@ export function validate_sources(sources: MemorySource[], agreement: boolean): v
     }
     if (source.excerpt !== undefined && `sha256:${memory_hash(source.excerpt)}` !== source.content_hash) throw new Error("Source excerpt hash mismatch");
   }
-  if (agreement && !sources.some((source) => source.role === "user" && ["session_message", "management_input"].includes(source.source_type))) {
-    throw new Error("AGREEMENT_SOURCE_REQUIRED");
-  }
 }
 /** 规范内容判重；标题不作为唯一键。 */
 function same_content(left: MemoryRecord, right: Pick<MemoryRecord, "kind" | "content" | "title">): boolean {
-  return left.kind === right.kind && normalize_memory_content(left.content) === normalize_memory_content(right.content)
+  return left.kind === right.kind && left.content === right.content
     && (left.kind !== "knowledge" || left.title === right.title);
 }
 /** 捕获时间及随机来源身份不参与请求幂等，实际来源定位与内容必须保持一致。 */
@@ -109,6 +108,12 @@ function request_fingerprint(input: MemoryChangeSet, address: MemoryScopeAddress
 /** 同 scope 全部变更在锁内计算；任何前置失败均不发布 manifest。 */
 export async function commit_memory_changes(storage: MemoryStorageAdapter, address: MemoryScopeAddress, input: MemoryChangeSet): Promise<MemoryCommitReceipt> {
   const request = structuredClone(input);
+  const origin = request.creation_context;
+  if (origin && (Object.keys(origin).some(key => !["agent_id", "session_id", "session_type"].includes(key))
+    || Object.values(origin).some(value => value !== undefined && (typeof value !== "string" || !value.trim()))
+    || Boolean(origin.session_id) !== Boolean(origin.session_type)
+    || (origin.session_id && !origin.agent_id)
+    || ("agent_id" in request.access && origin.agent_id !== undefined && origin.agent_id !== request.access.agent_id))) throw new Error("Invalid Memory creation context");
   if (!request.commit_id || request.commit_id.length > 512 || (request.request_id !== undefined && (!request.request_id || request.request_id.length > 512))) throw new Error("Invalid Memory idempotency key");
   if (!Array.isArray(request.changes) || !request.changes.length || request.changes.length > 500) throw new Error("Memory commit requires 1..500 changes");
   // 直接事务调用与公开入口采用相同 ID 语法和范围校验，先拒绝无效身份再读取回执。
@@ -140,7 +145,7 @@ export async function commit_memory_changes(storage: MemoryStorageAdapter, addre
     const tombstone = request.recreation ? loaded.get(request.recreation.memory_id) : undefined;
     if (request.recreation && (!("authority" in request.access) || request.access.authority !== "local_user" || request.changes.length !== 1
       || request.changes[0]!.operation !== "create" || !tombstone || tombstone.state === "active" || tombstone.version !== request.recreation.expected_version
-      || !request.changes[0]!.sources.some(source => source.source_type === "management_input" && source.role === "user"))) throw new Error("RECREATION_AUTHORIZATION_REQUIRED");
+      )) throw new Error("RECREATION_AUTHORIZATION_REQUIRED");
     for (const [index, change] of request.changes.entries()) {
       if (!["create", "update", "delete", "invalidate"].includes(change.operation)) throw new Error("Invalid Memory operation");
       const previous = change.operation === "create" ? undefined : loaded.get(change.memory_id);
@@ -149,16 +154,15 @@ export async function commit_memory_changes(storage: MemoryStorageAdapter, addre
       }
       const kind = change.operation === "create" ? change.kind : previous!.kind;
       const replaces = change.operation === "create" || change.operation === "update";
-      validate_sources(change.sources, replaces && kind === "agreement");
+      validate_sources(change.sources);
       if (kind === "agreement" && address.scope.type === "workspace") throw new Error("Workspace supports Knowledge only");
-      const content = replaces ? validate_memory_content(kind, change.content, change.title) : undefined;
-      const normalized = content ? { ...content, content: normalize_memory_content(content.content) } : undefined;
+      const replacement = replaces ? validate_memory_content(kind, change.content, change.title) : undefined;
       if (change.operation !== "create") {
         if (touched.has(change.memory_id)) throw new Error("Duplicate Memory identity in transaction");
         touched.add(change.memory_id);
       }
       if (change.operation === "create") {
-        const duplicate = [...loaded.values()].find((record) => record.state === "active" && same_content(record, normalized!));
+        const duplicate = [...loaded.values()].find((record) => record.state === "active" && same_content(record, replacement!));
         if (duplicate) {
           results.push({ status: "unchanged", operation: "create", record: duplicate, request_id: request.request_id ?? request.commit_id,
             commit_id: request.commit_id, committed_at, activation: kind === "agreement" ? "next_turn_or_new_session" : "on_recall" });
@@ -169,11 +173,9 @@ export async function commit_memory_changes(storage: MemoryStorageAdapter, addre
       if (!memory_id.startsWith(`${address.prefix}/wiki/`) || memory_id.includes("..") || (change.operation === "create" && touched.has(memory_id))) throw new Error("Memory transaction has duplicate or foreign identity");
       touched.add(memory_id);
       if (change.operation === "create" && loaded.has(memory_id)) throw new MemoryVersionConflictError("Memory already exists");
-      if (replaces && !request.recreation && (!previous || previous.content !== normalized!.content) && manifest.suppressions.some((item) => item.content_hash === memory_content_hash(normalized!.content))) throw new Error("MEMORY_SUPPRESSED: explicit management authorization required to remember again");
-      // 完全不变时不造新版本；显式 update 只有新增合法来源时才发布来源新版本。
-      const unchanged = change.operation === "update" && same_content(previous!, normalized!)
-        && change.sources.every((source) => previous!.sources.some((existing) => existing.content_hash === source.content_hash
-          && canonical_memory_json(existing.locator) === canonical_memory_json(source.locator)));
+      if (replaces && !request.recreation && (!previous || previous.content !== replacement!.content) && manifest.suppressions.some((item) => item.content_hash === memory_content_hash(replacement!.content))) throw new Error("MEMORY_SUPPRESSED: explicit management authorization required to remember again");
+      // 同内容更新不造新版本；内部计算材料不改变记录内容与创建归属。
+      const unchanged = change.operation === "update" && same_content(previous!, replacement!);
       if (unchanged) {
         results.push({ status: "unchanged", operation: change.operation, record: previous!, request_id: request.request_id ?? request.commit_id,
           commit_id: request.commit_id, committed_at, activation: kind === "agreement" ? "next_turn_or_new_session" : "on_recall" });
@@ -181,14 +183,17 @@ export async function commit_memory_changes(storage: MemoryStorageAdapter, addre
       }
       const version = `${scope_version}:${index + 1}`;
       const state = change.operation === "delete" ? "deleted" : change.operation === "invalidate" ? "invalidated" : "active";
-      const record = { ...(normalized ?? previous!), memory_id, scope: address.scope, version, state,
-        sources: change.sources, created_at: previous?.created_at ?? committed_at, updated_at: committed_at } as MemoryRecord;
+      // 更新只继承首次创建位置，绝不使用当前调用补写或覆盖历史归属。
+      const origin = previous ? { agent_id: previous.agent_id, session_id: previous.session_id, session_type: previous.session_type }
+        : { ...request.creation_context, ...("agent_id" in request.access ? { agent_id: request.access.agent_id } : {}) };
+      const record = { ...(replacement ?? previous!), ...origin, memory_id, scope: address.scope, version, state,
+        created_at: previous?.created_at ?? committed_at, updated_at: committed_at } as MemoryRecord;
       const text = canonical_memory_json(record);
       const pointer: MemoryRecordPointer = { key: `${address.prefix}/runtime/records/versions/${memory_hash(memory_id)}/${memory_hash(version)}.json`, version, state, hash: memory_hash(text) };
       await storage.write(pointer.key, text);
       if (previous) {
         (manifest.history[memory_id] ??= []).push(manifest.records[memory_id]!);
-        if (previous.content !== record.content || state !== "active") manifest.suppressions.push({ memory_id, version: previous.version, content_hash: memory_content_hash(previous.content), sources: previous.sources, reason: change.operation as "update" | "delete" | "invalidate" });
+        if (previous.content !== record.content || state !== "active") manifest.suppressions.push({ memory_id, version: previous.version, content_hash: memory_content_hash(previous.content), sources: [], reason: change.operation as "update" | "delete" | "invalidate" });
       }
       if (request.recreation && tombstone) (manifest.recreations ??= []).push({ tombstone_id: tombstone.memory_id, tombstone_version: tombstone.version, memory_id, commit_id: request.commit_id });
       manifest.records[memory_id] = pointer;

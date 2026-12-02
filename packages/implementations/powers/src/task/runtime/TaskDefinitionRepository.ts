@@ -8,6 +8,7 @@
 import type { PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
 import type { TaskExecutionCoordinator } from "./TaskExecutionCoordinator.js";
 import { readTask, writeTask } from "./Store.js";
+import { task_agent_resources } from "./TaskAgentResources.js";
 import { resolve_task_model } from "./TaskModelBinding.js";
 import type { TaskDefinitionV1 } from "../types/Task.js";
 import type { TaskModelBinding, TaskModelHost } from "../types/TaskModelBinding.js";
@@ -46,10 +47,13 @@ export class TaskDefinitionRepository {
   async mutate<TResult>(
     operation: (storage: PowerStorage) => Promise<TResult>,
   ): Promise<TResult> {
-    const current = this.mutation_chain.then(
-      async () => await operation(this.storage),
-      async () => await operation(this.storage),
-    );
+    const commit = async () => {
+      // 未知回调目标期间登记短事务占用；删除 guard 不等待跨宿主锁的回调。
+      const release = task_agent_resources(this.storage)?.occupy({ state: "mutation" });
+      try { return await operation(this.storage); }
+      finally { release?.(); }
+    };
+    const current = this.mutation_chain.then(commit, commit);
     this.mutation_chain = current.then(() => undefined, () => undefined);
     const result = await current;
     this.invalidate();

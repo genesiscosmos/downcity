@@ -76,3 +76,5 @@ export type {
 } from "./city/transport/types/AgentRpcBinding.js";
 export type { AgentRpcRuntimeOptions } from "./city/transport/types/AgentRpcRuntime.js";
 export type { CityRpcRuntimeOptions } from "./city/transport/types/CityRpcRuntime.js";
+
+export type { AgentResourceOwner, AgentResourceFinding } from "./city/types/AgentResourceOwner.js";

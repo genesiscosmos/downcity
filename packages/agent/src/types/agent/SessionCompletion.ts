@@ -44,6 +44,10 @@ export interface SessionCompletionPort {
 
 /** Agent 完成投递运行时的窄依赖。 */
 export interface SessionCompletionOptions {
+  /** 完成记账写入前同步登记 Agent 占用，返回释放函数。 */
+  acquire_resource?: () => () => void;
+  /** 仅阻止新回传启动，不中止已有处理器。 */
+  is_resource_guarded?: () => boolean;
   /** Agent 自有文件端口；完成日志不进入项目文件。 */
   files: FileSystem;
   /** 读取最新注册的完成处理器；恢复不会执行旧的函数快照。 */

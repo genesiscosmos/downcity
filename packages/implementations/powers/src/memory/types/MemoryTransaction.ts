@@ -1,8 +1,8 @@
 /** 同一 scope 的确定性原子变更、不可变历史与回执协议。 */
 import type { MemoryKnowledgeAccess } from "./MemoryAccess.js";
-import type { MemoryContent, MemoryRecord, MemoryScope, MemoryScopeType, MemorySource, MemoryState, MemoryWriteResult } from "./MemoryRecord.js";
+import type { MemoryContent, MemoryCreationContext, MemoryRecord, MemoryScope, MemoryScopeType, MemorySource, MemoryState, MemoryWriteResult } from "./MemoryRecord.js";
 
-/** 所有来源已由宿主固化，模型 stage 不能直接构造此结构。 */
+/** 内容直接提交；sources 仅保留内部计算审计，普通写入为空。模型 stage 不能直接构造此结构。 */
 export type MemoryChange =
   | (MemoryContent & {
       /** 创建稳定对象，不由模型指定 ID 或版本。 */
@@ -49,6 +49,8 @@ export interface MemoryChangeSet {
   expected_scope_version?: string;
   /** 1 至 500 条同范围操作。 */
   changes: MemoryChange[];
+  /** 首次创建位置由可信调用入口绑定，更新继承原对象且不回填。 */
+  creation_context?: MemoryCreationContext;
   /** 统一应用服务固定的业务参数指纹，模型不可设置。 */
   business_hash?: string;
   /** 认证管理端明确重新记住所指墓碑；普通模型入口不能构造。 */

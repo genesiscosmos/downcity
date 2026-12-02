@@ -7,9 +7,11 @@ import { AgentArchivePlans } from "./AgentArchivePlan.js";
 import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import { AgentSessionMessages } from "./AgentSessionMessages.js";
+import { AgentSessionText } from "./AgentSessionText.js";
 import { AgentSessionConfiguration } from "./AgentSessionConfiguration.js";
 import { read_agent_variable, mutate_agent_variable } from "./AgentVariables.js";
 import { read_session_input_versions } from "./AgentSessionInputVersions.js";
+import { read_agent_session_lifecycle } from "./AgentSessionLifecycle.js";
 
 /** Writer 命令集合用于 Reader 防线，不能依赖 TypeScript 在运行时阻止写入。 */
 export function is_agent_session_write_command(operation: AgentSessionReadCommand | AgentSessionWriteCommand): boolean {
@@ -24,6 +26,7 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
   switch (operation.command) {
     case "ensure_creation": return catalog.ensure_creation(operation.operation_id, operation.input);
     case "variable_get": return read_agent_variable(owner, operation.key);
+    case "lifecycle_evidence": return read_agent_session_lifecycle(owner);
     case "variable_mutate": return mutate_agent_variable(owner, operation.input);
     case "archive_plan": return new AgentArchivePlans(owner).read(operation.operation_id);
     case "archive_prepare": {
@@ -64,6 +67,8 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
     case "configuration": return catalog.configuration(operation.session_id);
     case "recoverable": return messages.recoverable(operation.session_id);
     case "input_versions": return read_session_input_versions(owner, operation.session_id);
+    case "text": return new AgentSessionText(owner).read(operation.session_id, operation.input);
+    case "text_page": return new AgentSessionText(owner).page(operation.session_id, operation.input);
     case "messages": return messages.page(operation.session_id, operation.input);
     case "message": return messages.message(operation.session_id, operation.id);
     case "part_message": return messages.part_message(operation.session_id, operation.id);

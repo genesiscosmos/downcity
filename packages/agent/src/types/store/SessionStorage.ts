@@ -80,6 +80,10 @@ export interface SessionStorage extends SessionDescriptor {
   read_input_versions(): Promise<import("./SessionInputVersions.js").SessionInputVersions>;
   /** 检查 canonical 用户消息或 Input 内容是否登记该精确附件路径，不加载完整历史。 */
   has_attachment(file_path: string): Promise<boolean>;
+  /** 精确读取 user/agent 正文，SQL 排除工具字段并限制实际文本预算。 */
+  read_text(input: import("./SessionText.js").SessionTextRead): Promise<import("./SessionText.js").SessionText | null>;
+  /** 固定消息与稳定 Part 水位的正文分页。 */
+  list_text_page(input?: import("./SessionText.js").SessionTextPageInput): Promise<import("./SessionText.js").SessionTextPage>;
   /** 读取指定 Message。 */
   read_message(message_id: string): Promise<SessionMessage | null>;
   /** 通过 canonical Part 主键读取所属消息，供分支中保留的结果引用精确定位。 */

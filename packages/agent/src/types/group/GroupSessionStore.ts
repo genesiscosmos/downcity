@@ -29,8 +29,30 @@ export interface GroupSessionHistoryMeta {
   readonly member_session_ids?: Readonly<Record<string, string>>;
   /** 尚未消费的用户消息和整轮回复 ID；执行中的输入保留到整轮交接，重启从同一集合恢复。 */
   readonly pending_message_ids?: readonly string[];
+  /** pending 集合中已交给成员的触发消息，整轮结束后移除；用于恢复执行中的阅读状态。 */
+  readonly dispatched_pending_message_ids?: readonly string[];
   /** pending_message_ids 的用户消息子集：消息到达时无成员执行或等待交互，消费前保留至少一位回应的兜底资格。 */
   readonly idle_response_message_ids?: readonly string[];
+}
+
+/** 群消息分页请求。 */
+export interface GroupMessagePageInput {
+  /** 同一群会话上一页的排他字节游标；省略时读取最近一页。 */
+  readonly before?: string;
+  /** 本页最大条数；默认 64，范围 1 至 100。 */
+  readonly limit?: number;
+}
+
+/** 群消息页，按持久追加顺序返回。 */
+export interface GroupMessagePage {
+  /** 本页消息，最早在前。 */
+  readonly messages: GroupMessage[];
+  /** 是否仍有更早消息。 */
+  readonly has_more: boolean;
+  /** 更早一页的排他游标。 */
+  readonly next_before?: string;
+  /** 本页已交给成员或完成调度消费的用户消息 ID。 */
+  readonly read_message_ids: string[];
 }
 
 /** 单个 GroupSession 的持久化数据视图。 */
@@ -41,6 +63,8 @@ export interface GroupSessionDataStore {
   initialize(): Promise<void>;
   /** 读取完整共享消息历史。 */
   list_messages(): Promise<GroupMessage[]>;
+  /** 有界倒读消息，不初始化运行态或读取完整历史。 */
+  list_messages_page(input?: GroupMessagePageInput): Promise<GroupMessagePage>;
   /** 追加一条消息并同步更新 metadata。 */
   append_message(message: GroupMessage): Promise<void>;
   /** 读取当前 GroupSession metadata。 */

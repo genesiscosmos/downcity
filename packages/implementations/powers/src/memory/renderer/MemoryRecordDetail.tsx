@@ -1,9 +1,9 @@
-/** Memory 单条记录：一条操作栏与互斥的阅读、编辑、来源或历史视图；写入保留版本检查。 */
+/** Memory 单条记录：一条操作栏与互斥的阅读、编辑、创建信息或历史视图；写入保留版本检查。 */
 import { useEffect, useRef, useState } from "react";
 import type { MemoryRecord, MemoryReadResult, MemoryWriteResult } from "../types/MemoryProtocol.js";
 import type { MemoryRecordsViewProps } from "../types/MemoryRenderer.js";
 import { memory_scope_label, memory_time } from "./MemoryPresentation.js";
-import { MemoryRecordSources, MemoryRecordHistory } from "./MemoryRecordAudit.js";
+import { MemoryRecordOrigin, MemoryRecordHistory } from "./MemoryRecordAudit.js";
 import { use_memory_input_guard } from "./MemoryLeaveGuard.js";
 
 /** 页面仅缓存当前读取版本和本机表单，写入失败保留草稿与幂等请求身份。 */
@@ -15,7 +15,7 @@ export function MemoryRecordDetail({ power, ui, scope, kind, agent_id, workspace
   const [loading, set_loading] = useState(!initial_create);
   const [error, set_error] = useState("");
   const [revision, set_revision] = useState(0);
-  const [mode, set_mode] = useState<"read" | "edit" | "sources" | "history">(initial_create ? "edit" : "read");
+  const [mode, set_mode] = useState<"read" | "edit" | "origin" | "history">(initial_create ? "edit" : "read");
   const editing = mode === "edit";
   const [draft, set_draft] = useState("");
   const [draft_title, set_draft_title] = useState("");
@@ -91,10 +91,10 @@ export function MemoryRecordDetail({ power, ui, scope, kind, agent_id, workspace
   const stale = editing && !!record && base.version !== record.version;
   return <article data-memory-record="" style={{ width: "100%", maxWidth: "56rem", minWidth: 0, marginInline: "auto", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
     {mode !== "edit" && record ? <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", minWidth: 0 }}>
-      <div>{mode === "sources" || mode === "history" ? <Button on_click={() => set_mode("read")}>返回正文</Button> : null}</div>
+      <div>{mode === "origin" || mode === "history" ? <Button on_click={() => set_mode("read")}>返回正文</Button> : null}</div>
       {mode === "read" && record ? <Inline><Button disabled={busy || loading} on_click={() => begin_edit(record)}>编辑</Button>
         <ItemMenu label="更多记忆操作" actions={[
-          { action_id: "sources", label: "来源", disabled: busy, on_select: () => set_mode("sources") },
+          { action_id: "origin", label: "创建信息", disabled: busy, on_select: () => set_mode("origin") },
           { action_id: "history", label: "版本历史", disabled: busy, on_select: () => set_mode("history") },
           { action_id: "refresh", label: "刷新", disabled: busy || loading, on_select: () => set_revision((value) => value + 1) },
           { action_id: "delete", label: "删除", disabled: busy || loading, destructive: true, separator_before: true, on_select: () => void forget() },
@@ -111,7 +111,7 @@ export function MemoryRecordDetail({ power, ui, scope, kind, agent_id, workspace
       <Field label="内容"><Textarea value={draft} rows={12} disabled={busy} on_value_change={(value) => change(value)} /></Field>
       <Inline><Button variant="primary" disabled={busy || stale || (!!memory_id && (loading || !record)) || !draft.trim() || (kind === "knowledge" && !draft_title.trim())} on_click={() => void save()}>{busy ? "保存中…" : "保存"}</Button>
         <Button disabled={busy} on_click={() => void leave_editor()}>取消</Button></Inline>
-    </div> : record ? mode === "sources" ? <MemoryRecordSources record={record} ui={ui} />
+    </div> : record ? mode === "origin" ? <MemoryRecordOrigin record={record} />
       : mode === "history" ? <MemoryRecordHistory record={record} power={power} ui={ui} scope={scope} kind={kind} agent_id={agent_id} workspace_id={workspace_id} />
       : <section aria-label="记忆正文" style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
         {record.kind === "knowledge" ? <h1 style={{ margin: 0, fontSize: "var(--text-2xl, 1.5rem)", lineHeight: 1.4, fontWeight: 600, overflowWrap: "anywhere" }}>{record.title}</h1> : null}

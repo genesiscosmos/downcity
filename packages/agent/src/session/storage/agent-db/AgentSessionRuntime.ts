@@ -67,7 +67,8 @@ class AgentSessionRuntime {
   private report_diagnostic(target: string, diagnostic: AgentSessionWorkerDiagnostic): void {
     const sinks = this.owners.get(target)?.diagnostic_sinks;
     if (!sinks?.size) {
-      try { console.info("[session.storage.worker]", JSON.stringify(diagnostic)); } catch { /* 尽力诊断。 */ }
+      // 默认诊断使用 stderr，不能污染 CLI 单对象 JSON 的 stdout。
+      try { console.error("[session.storage.worker]", JSON.stringify(diagnostic)); } catch { /* 尽力诊断。 */ }
       return;
     }
     for (const sink of sinks.keys()) {

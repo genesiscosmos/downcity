@@ -9,6 +9,9 @@ import type { AgentSessionAppendMessage, AgentSessionMessagePageInput, AgentSess
 
 /** 仅读取 canonical 事实的命令。 */
 export type AgentSessionReadCommand = {
+  /** 仅投影非归档 User Turn 身份、streaming 状态与 pending 交互标识，不返回正文。 */
+  command: "lifecycle_evidence";
+} | {
   /** 读取 Agent 范围的 JSON 文本；null 表示键缺失。 */
   command: "variable_get";
   /** 宿主定义的完整变量键。 */
@@ -62,6 +65,20 @@ export type AgentSessionReadCommand = {
   command: "record" | "configuration" | "recoverable" | "input_versions";
   /** 已确认的永久会话 UUID。 */
   session_id: string;
+} | {
+  /** 精确投影一个正文范围，不返回原 Message 或工具 JSON。 */
+  command: "text";
+  /** 目标永久会话 UUID。 */
+  session_id: string;
+  /** 获准字段、连续范围和实际文本预算。 */
+  input: import("./SessionText.js").SessionTextRead;
+} | {
+  /** 固定窗口正文分页，游标包含稳定消息与 Part 水位。 */
+  command: "text_page";
+  /** 目标永久会话 UUID。 */
+  session_id: string;
+  /** 明确窗口、正文限额和续读位置。 */
+  input: import("./SessionText.js").SessionTextPageInput;
 } | {
   /** 消息页及同事务 total。 */
   command: "messages";

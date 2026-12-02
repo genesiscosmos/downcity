@@ -7,6 +7,7 @@
  * - 不持有 Agent PowerContext，也不访问 Agent Session 或 Messenger Store。
  */
 
+import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
 import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
 import type {
   MessengerDispatchAction,
@@ -37,15 +38,6 @@ export type ChannelMessengerKeyParams = {
 export type ChannelSendTextParams = ChannelMessengerKeyParams & {
   text: string;
   reply_to_message?: boolean;
-  /**
-   * 本地附件路径允许的根目录，由调用方按当前会话上下文声明。
-   *
-   * 说明（中文）
-   * - Channel 不推断、也不持有任何 Workspace 概念；它只按调用方声明校验路径。
-   * - 首个根目录同时作为相对路径的解析基准。
-   * - 缺省时回退到 Connector 构造期的根目录，保持既有调用方行为不变。
-   */
-  attachment_roots?: string[];
 };
 
 export type ChannelSendActionParams = ChannelMessengerKeyParams & {
@@ -149,6 +141,11 @@ export abstract class BaseMessengerChannel {
 
   protected abstract sendTextToPlatform(
     params: ChannelSendTextParams,
+  ): Promise<void>;
+
+  /** 发送显式有序内容；实现必须在首条请求前预检全部内容块。 */
+  protected abstract sendContentToPlatform(
+    params: MessengerChannelContentParams,
   ): Promise<void>;
 
   /**
@@ -294,6 +291,23 @@ export abstract class BaseMessengerChannel {
       return { success: true };
     } catch (e) {
       return { success: false, error: String(e) };
+    }
+  }
+
+  /** 结构化主动发送入口；平台输入错误和发送异常均作为明确失败返回。 */
+  public async sendToolContent(
+    params: MessengerChannelContentParams,
+  ): Promise<{ /** 是否已完成平台发送。 */ success: boolean; /** 校验或平台错误原因。 */ error?: string }> {
+    const chat_id = String(params.chatId ?? "").trim();
+    if (!chat_id) return { success: false, error: "Missing chatId" };
+    if (!Array.isArray(params.content) || params.content.length === 0) {
+      return { success: false, error: "Messenger content must contain at least one block" };
+    }
+    try {
+      await this.sendContentToPlatform({ ...params, chatId: chat_id });
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
     }
   }
 

@@ -6,9 +6,9 @@
  */
 import { cva } from "class-variance-authority";
 
-export const chat_model_trigger_class_name = "h-6 w-auto min-w-0 gap-1 rounded-full border-none bg-transparent px-1.5 text-2xs font-normal leading-4 text-muted-foreground hover:bg-interaction-hover hover:text-foreground data-[popup-open]:bg-interaction-selected data-[popup-open]:text-foreground data-[popup-open]:hover:bg-interaction-active focus-visible:ring-2 focus-visible:ring-ring-focus [&_svg]:size-3.5";
+export const chat_model_trigger_class_name = "h-6 w-auto min-w-0 gap-1 rounded-full border-none px-1.5 text-2xs font-normal leading-4 [&_svg]:size-3.5";
 
-export const model_field_surface_class_name = "rounded-control border-0 bg-[var(--field-background)] font-normal text-foreground shadow-none outline-none transition-colors hover:bg-[var(--field-hover)] focus-within:bg-[var(--field-focus)] data-[popup-open]:bg-[var(--field-focus)] disabled:cursor-not-allowed disabled:opacity-50";
+export const model_field_surface_class_name = "dc-chat-model-field rounded-control border-0 font-normal shadow-none transition-colors disabled:cursor-not-allowed";
 
 export const model_field_trigger_variants = cva("inline-flex min-w-0 items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0", {
   variants: {
@@ -22,11 +22,10 @@ export const model_field_trigger_variants = cva("inline-flex min-w-0 items-cente
 });
 
 // Portal 根选择浮层自己的实色角色，避免继承页面卡片的字段状态。
-export const model_popover_class_name = "rounded-surface border-border bg-background p-0 [--field-background:var(--field-popover-background)] [--field-hover:var(--field-popover-hover)] [--field-focus:var(--field-popover-focus)] [--field-invalid:var(--field-popover-invalid)] [--field-invalid-focus:var(--field-popover-invalid-focus)]";
-export const model_preview_class_name = "rounded-surface border-border bg-background text-foreground data-[side=right]:slide-in-from-left-1";
+export const model_popover_class_name = "dc-menu-surface p-0 [--field-background:var(--field-popover-background)] [--field-hover:var(--field-popover-hover)] [--field-focus:var(--field-popover-focus)] [--field-invalid:var(--field-popover-invalid)] [--field-invalid-focus:var(--field-popover-invalid-focus)]";
+export const model_preview_class_name = "dc-hover-card rounded-surface p-0 data-[side=right]:slide-in-from-left-1";
 
-export const model_menu_item_class_name = "relative flex w-full cursor-default select-none items-center gap-2.5 rounded-item px-2 py-1.5 text-left text-xs text-foreground outline-none transition-all duration-100 [&>svg]:size-3.5 [&>svg]:shrink-0";
-export const model_menu_selected_class_name = "bg-interaction-selected text-foreground hover:bg-interaction-active focus:bg-interaction-active";
-export const model_menu_interaction_class_name = "hover:bg-interaction-hover hover:text-foreground data-highlighted:bg-interaction-hover data-highlighted:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
+export const model_menu_item_class_name = "dc-menu-item";
+export const model_menu_selected_class_name = "dc-menu-item-selected";
 export const model_field_item_class_name = "h-6 gap-1 rounded-item px-1.5 py-0 text-2xs leading-4";
-export const model_field_selected_class_name = "bg-interaction-selected text-foreground hover:bg-interaction-selected";
+export const model_field_selected_class_name = "dc-menu-item-selected";

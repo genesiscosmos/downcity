@@ -34,7 +34,7 @@ export interface SessionAssistantOutput {
   /** 放弃当前未完成 Step 的临时作用域。 */
   abort_step(): Promise<void>;
   /** 写入当前普通错误，返回进程内恢复绑定。 */
-  show_model_error?(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetry>;
+  show_model_error?(part_id: string, error: import("@downcity/type").ModelError): Promise<import("@downcity/type").SessionModelRetryInput>;
   /** 真人 User steer 持久化后关闭当前连续 Assistant Message。 */
   close_current_message(): Promise<void>;
   /**

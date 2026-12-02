@@ -52,6 +52,8 @@ export interface SessionDelegationRecord {
 
 /** 委派存储边界，事务实现由具体存储提供。 */
 export interface SessionDelegationStore {
+  /** 仅在宿主显式恢复时，把已经读取的旧权威记录按原状态原子发布有界生命周期头。 */
+  prepare_lifecycle_evidence?: () => Promise<void>;
   /** 按稳定标识读取委派，不存在时返回空。 */
   get(delegation_id: string): Promise<SessionDelegationRecord | undefined>;
   /** 原子创建；同一标识已存在时返回原记录。 */
@@ -68,6 +70,8 @@ export interface SessionDelegationStore {
 
 /** 委派运行时依赖；所有宿主资源都在执行前通过端口解析。 */
 export interface SessionDelegationOptions {
+  /** Agent 已关入口时暂停后台启动，不取消已接受工作或修改持久化状态。 */
+  is_resource_guarded?: () => boolean;
   /** 拥有工作会话和委派记录的 Agent 标识。 */
   agent_id: string;
   /** 当前 Agent 的委派存储。 */

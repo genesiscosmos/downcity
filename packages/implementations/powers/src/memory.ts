@@ -14,7 +14,7 @@ export {
 } from "./memory/adapters/FileMemoryStorageAdapter.js";
 export { MemoryStorageRouter } from "./memory/adapters/MemoryStorageRouter.js";
 export type {
-  MemoryKind, MemoryState, MemoryScope, MemoryScopeType, MemorySource, MemorySourceSelector, MemoryUpdateInput, MemoryWriteResult,
+  MemoryKind, MemoryState, MemoryScope, MemoryScopeType, MemorySource, MemoryCreationContext, MemoryUpdateInput, MemoryWriteResult,
   MemoryActionPayload,
   MemoryDigestInput,
   MemoryForgetInput,

@@ -1,4 +1,5 @@
 /** Memory 内部做梦契约：可信事实、有界固定批次、预算和水位；不属于业务 Task。 */
+import type { MemoryAgentSnapshot } from "./MemoryAgentLifecycle.js";
 import type { MemoryAccessContext } from "./MemoryAccess.js";
 import type { MemoryJobInput, MemoryJobSource, MemoryJobView } from "./MemoryJob.js";
 
@@ -68,7 +69,7 @@ export interface MemoryDreamBatch {
   created_at: string;
 }
 
-export interface MemoryDreamLedger {
+export interface MemoryDreamLedger extends MemoryAgentSnapshot {
   /** 明确选定的执行和唯一写入范围。 */
   scope: MemoryDreamScope;
   /** 默认关闭，只有宿主管理入口明确配置才启用。 */

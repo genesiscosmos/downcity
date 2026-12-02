@@ -15,11 +15,11 @@ export async function connect_chat_session(session: DowncityChatSession): Promis
   let next_before_sequence: number | undefined;
   let has_more = false;
   let loading_earlier: Promise<boolean> | undefined;
-  let snapshot: SessionRuntimeSnapshot = { state: "idle", live_execution: false };
+  let snapshot: SessionRuntimeSnapshot = { state: "idle", live_execution: false, runtime_version: { instance_id: "", revision: 0 } };
   let unsubscribe: (() => void) | undefined;
   let connection_error: Error | undefined;
-  let runtime_generation = 0;
   let status_request = 0;
+  let retry_outcome_unknown: string | undefined;
 
   const assert_open = () => {
     if (closed) throw new Error("Chat connection is closed");
@@ -27,10 +27,9 @@ export async function connect_chat_session(session: DowncityChatSession): Promis
   };
   /** 请求开始之后收到更新运行态时，迟到快照不能回滚新 Turn。 */
   const refresh_status = async () => {
-    const generation = runtime_generation;
     const request = ++status_request;
     const next = await session.status();
-    if (generation === runtime_generation && request === status_request) sync_runtime(next);
+    if (request === status_request) sync_runtime(next);
   };
   const runtime = new DowncityChatRuntime({
     session_id: session.id,
@@ -62,8 +61,16 @@ export async function connect_chat_session(session: DowncityChatSession): Promis
     retry_message: async message_id => {
       assert_open();
       const retry = snapshot.model_retry;
-      if (!retry || retry.message_id !== message_id || snapshot.live_execution) throw new Error("This failure can no longer be retried");
-      const result = await session.retry_model_step(retry);
+      if (!retry || retry.status !== "ready" || retry.message_id !== message_id || snapshot.live_execution) throw new Error("This failure can no longer be retried");
+      let result;
+      try { result = await session.retry_model_step(retry); }
+      catch (error) {
+        try { await refresh_status(); } catch { /* 回读失败也不能自动重发。 */ }
+        retry_outcome_unknown = "The retry submission outcome is unknown.";
+        runtime.set_connection_state(retry_outcome_unknown);
+        runtime.set_status("error");
+        throw new Error(retry_outcome_unknown, { cause: error });
+      }
       if (!closed) await refresh_status();
       if (!result.accepted) throw new Error(result.reason || "Retry was not accepted");
     },
@@ -83,9 +90,12 @@ export async function connect_chat_session(session: DowncityChatSession): Promis
   };
   const sync_runtime = (next: SessionRuntimeSnapshot) => {
     if (closed || connection_error) return;
+    if (snapshot.runtime_version.instance_id === next.runtime_version.instance_id
+      && snapshot.runtime_version.revision > next.runtime_version.revision) return;
     snapshot = next;
-    runtime.set_connection_state(undefined, next.model_retry?.message_id);
-    runtime.set_status(next.state === "failed" ? "error" : next.live_execution ? "streaming" : "ready");
+    runtime.set_session_runtime(next);
+    runtime.set_connection_state(retry_outcome_unknown, next.model_retry?.status === "ready" ? next.model_retry.message_id : undefined);
+    runtime.set_status(retry_outcome_unknown || next.state === "failed" ? "error" : next.live_execution ? "streaming" : "ready");
   };
   const flush = () => {
     scheduled = false;
@@ -102,7 +112,6 @@ export async function connect_chat_session(session: DowncityChatSession): Promis
   };
   const receive = (mutation: SessionMutation) => {
     if (closed || mutation.session_id !== session.id) return;
-    if (mutation.variant === "session" && mutation.type === "runtime") runtime_generation += 1;
     buffered.push(mutation);
     if (ready && !scheduled) { scheduled = true; queueMicrotask(flush); }
   };

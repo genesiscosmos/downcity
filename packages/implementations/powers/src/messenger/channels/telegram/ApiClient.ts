@@ -5,13 +5,13 @@ import type { PowerLogger } from "@downcity/city/power";
 import { outbound_http_fetch } from "@downcity/city/http";
 import {
   guessMimeType,
-  parseTelegramAttachments,
-  sanitizeMessengerText,
   splitTelegramMessage,
   type TelegramApiResponse,
   type TelegramAttachmentType,
 } from "./Shared.js";
-import { resolve_messenger_attachment_target } from "../AttachmentPath.js";
+import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
+import { preflight_messenger_content } from "../ContentPreflight.js";
+import { parseTelegramMessageId } from "./TelegramInbound.js";
 
 const TELEGRAM_SEND_MAX_ATTEMPTS = 3;
 const TELEGRAM_SEND_RETRY_DELAYS_MS = [1_000, 3_000];
@@ -44,7 +44,6 @@ function sleep(ms: number): Promise<void> {
  */
 export class TelegramApiClient {
   private readonly botToken: string;
-  private readonly rootPath: string;
   private readonly dataPath: string;
   private readonly logger: PowerLogger;
 
@@ -55,7 +54,6 @@ export class TelegramApiClient {
     logger: PowerLogger;
   }) {
     this.botToken = opts.botToken;
-    this.rootPath = opts.project_root;
     this.dataPath = opts.data_path;
     this.logger = opts.logger;
   }
@@ -228,77 +226,56 @@ export class TelegramApiClient {
     return outPath;
   }
 
-  /**
-   * 发送文本消息。
-   *
-   * 说明（中文）
-   * - 自动拆分超长消息（保留换行优先）
-   * - 先尝试 Markdown，失败后回退纯文本
-   */
+  /** 只发送纯文本；自动拆分长消息，正文中的附件标签不具有特殊含义。 */
   async sendMessage(
-    chatId: string,
+    chat_id: string,
     text: string,
     opts?: {
+      /** 原始消息所属的 Telegram topic。 */
       messageThreadId?: number;
+      /** 要引用的平台消息 ID。 */
       replyToMessageId?: number;
-      attachmentRoots?: string[];
     },
   ): Promise<void> {
-    const parsed = parseTelegramAttachments(sanitizeMessengerText(text));
-    const message_thread_id =
-      typeof opts?.messageThreadId === "number"
-        ? opts.messageThreadId
-        : undefined;
-    const reply_to_message_id =
-      typeof opts?.replyToMessageId === "number" && opts.replyToMessageId > 0
-        ? opts.replyToMessageId
-        : undefined;
-    for (const segment of parsed.segments) {
-      if (segment.kind === "text") {
-        const chunks = splitTelegramMessage(segment.text);
-        for (const chunk of chunks) {
-          if (!chunk) continue;
-          try {
-            await this.requestSendJson("sendMessage", {
-              chat_id: chatId,
-              text: chunk,
-              parse_mode: "Markdown",
-              ...(message_thread_id ? { message_thread_id } : {}),
-              ...(reply_to_message_id ? { reply_to_message_id } : {}),
-            });
-          } catch {
-            // Fallback to plain text (Markdown is strict and often fails)
-            try {
-              await this.requestSendJson("sendMessage", {
-                chat_id: chatId,
-                text: chunk,
-                ...(message_thread_id ? { message_thread_id } : {}),
-                ...(reply_to_message_id ? { reply_to_message_id } : {}),
-              });
-            } catch (error2) {
-              this.logger.error(`Failed to send message: ${String(error2)}`);
-              // 关键点（中文）：平台发送失败必须向上冒泡，避免 history 误记为已发送。
-              throw error2;
-            }
-          }
-        }
-        continue;
-      }
+    for (const chunk of splitTelegramMessage(text)) {
+      if (!chunk.trim()) continue;
+      await this.requestSendJson("sendMessage", {
+        chat_id,
+        text: chunk,
+        ...(opts?.messageThreadId ? { message_thread_id: opts.messageThreadId } : {}),
+        ...(opts?.replyToMessageId ? { reply_to_message_id: opts.replyToMessageId } : {}),
+      });
+    }
+  }
 
-      try {
-        await this.sendAttachment(chatId, segment.attachment, {
-          messageThreadId: message_thread_id,
-          replyToMessageId: reply_to_message_id,
-          ...(opts?.attachmentRoots ? { attachmentRoots: opts.attachmentRoots } : {}),
-        });
-      } catch (error) {
-        // 关键点（中文）：附件投递失败必须向上冒泡，交由 Outbox 记录失败并重试。
-        // 绝不能把失败改写成一条 "❌ ..." 文本后正常返回：那会让 Outbox 误判为投递成功，
-        // 发起方永远无法感知文件其实没有送达（PRD 记录的静默失败）。
-        this.logger.error(
-          `Failed to send ${segment.attachment.type} attachment: ${String(error)}`,
-        );
-        throw error;
+  /** 先预检整批内容，再按块顺序复用文本与附件发送能力。 */
+  async send_content(params: MessengerChannelContentParams): Promise<void> {
+    const content = await preflight_messenger_content(params, "telegram");
+    const thread_id = params.thread_id?.trim();
+    const message_thread_id = params.messageThreadId ?? (thread_id ? Number(thread_id) : undefined);
+    if (message_thread_id !== undefined && (!Number.isSafeInteger(message_thread_id) || message_thread_id <= 0)) {
+      throw new Error("Telegram thread_id must be a positive safe integer");
+    }
+    if (thread_id && (Number(thread_id) !== message_thread_id || !/^\d+$/.test(thread_id))) {
+      throw new Error("Telegram thread_id conflicts with messageThreadId or is not numeric");
+    }
+    const reply_to_message_id = params.reply_to_message ? parseTelegramMessageId(params.message_id) : undefined;
+    if (params.reply_to_message && !reply_to_message_id) throw new Error("Telegram reply requires a numeric message_id");
+    const send_options = { messageThreadId: message_thread_id, replyToMessageId: reply_to_message_id };
+    for (const block of content) {
+      if (block.type === "text") {
+        await this.sendMessage(params.chatId, block.text, send_options);
+      } else {
+        try {
+          await this.sendAttachment(params.chatId, {
+            type: block.type === "file" ? "document" : block.type === "image" ? "photo" : block.type,
+            pathOrUrl: block.source,
+            caption: block.caption,
+          }, send_options);
+        } catch (error) {
+          this.logger.error(`Failed to send ${block.type === "file" ? "document" : block.type} attachment: ${String(error)}`);
+          throw error;
+        }
       }
     }
   }
@@ -380,11 +357,19 @@ export class TelegramApiClient {
 
   private async sendAttachment(
     chatId: string,
-    att: { type: TelegramAttachmentType; pathOrUrl: string; caption?: string },
+    att: {
+      /** 预检后映射的 Telegram 附件类型。 */
+      type: TelegramAttachmentType;
+      /** 预检后的真实本地路径或远程 URL。 */
+      pathOrUrl: string;
+      /** 平台附件说明，预检保证不超过限制。 */
+      caption?: string;
+    },
     opts?: {
+      /** 目标 Telegram topic。 */
       messageThreadId?: number;
+      /** 引用的平台消息 ID。 */
       replyToMessageId?: number;
-      attachmentRoots?: string[];
     },
   ): Promise<void> {
     const message_thread_id =
@@ -397,17 +382,12 @@ export class TelegramApiClient {
         : undefined;
     const caption =
       typeof att.caption === "string" && att.caption.trim()
-        ? att.caption.trim().slice(0, 900)
+        ? att.caption
         : undefined;
 
     const src = att.pathOrUrl.trim();
-    // 关键点（中文）：附件基准由调用方按当前会话声明，Channel 不自行推断 Workspace。
-    // 未声明时回退到 Connector 构造期根目录，越界校验统一由 AttachmentPath 负责。
-    const target = resolve_messenger_attachment_target({
-      path_or_url: src,
-      ...(opts?.attachmentRoots ? { roots: opts.attachmentRoots } : {}),
-      fallback_root: this.rootPath,
-    });
+    // source 已在 send_content 的整批预检中完成允许根目录和真实路径校验。
+    const target = { is_url: /^https?:\/\//iu.test(src), path: src };
 
     // URL mode: send via JSON request
     if (target.is_url) {

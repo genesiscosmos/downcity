@@ -28,6 +28,14 @@ export interface WebConfigView extends PowerJsonObject {
   deepseek_api_key_configured: boolean;
   /** Firecrawl Key 是否已保存。 */
   firecrawl_api_key_configured: boolean;
+  /** Kernel Key 是否已保存；不包含明文。 */
+  kernel_api_key_configured: boolean;
+  /** Kernel 是否使用无头浏览器；默认 true。 */
+  kernel_headless: boolean;
+  /** Kernel 托管验证码处理是否开启。 */
+  kernel_captcha_solver: boolean;
+  /** Kernel 网页访问出口，默认 direct。 */
+  kernel_proxy_mode: "direct" | "default";
   /** 外部 CDP 地址。 */
   cdp_url: string;
   /** 可选本地浏览器路径。 */
@@ -69,6 +77,16 @@ export interface WebConfigPatch {
   firecrawl_api_key?: string;
   /** 是否删除 Firecrawl Key。 */
   clear_firecrawl_api_key?: boolean;
+  /** 新 Kernel Key；空字符串表示保留已有 Key。 */
+  kernel_api_key?: string;
+  /** 是否删除 Kernel Key。 */
+  clear_kernel_api_key?: boolean;
+  /** Kernel 新建会话是否使用无头浏览器。 */
+  kernel_headless?: boolean;
+  /** 是否开启 Kernel 托管验证码处理。 */
+  kernel_captcha_solver?: boolean;
+  /** Kernel 网页代理模式；default 必须同时开启验证码处理。 */
+  kernel_proxy_mode?: "direct" | "default";
   /** 外部 CDP 地址；空字符串表示清除。 */
   cdp_url?: string;
   /** 本地浏览器路径；空字符串表示恢复自动发现。 */
@@ -106,4 +124,5 @@ export type WebCredentialTarget =
   | "exa_api_key"
   | "deepseek_api_key"
   | "firecrawl_api_key"
+  | "kernel_api_key"
   | "cdp_url";

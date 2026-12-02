@@ -27,6 +27,9 @@ export type CityPowerCollection =
 
 /** City 对外暴露的 Power 集合。 */
 export interface CityPowers {
+  /** 宿主短暂固定资源所有者集合以复核删除；在途变更直接拒绝，释放函数幂等。 */
+  guard_membership(): () => void;
+
   /**
    * 向 City 添加唯一 Power 实例或带 UI 元数据的注册项，并等待初始化完成。
    *

@@ -238,7 +238,8 @@ export class AgentSessionWorkerPool {
   private publish_diagnostic(target: string, diagnostic: AgentSessionWorkerDiagnostic): void {
     try {
       if (this.on_diagnostic) this.on_diagnostic(target, diagnostic);
-      else console.info("[session.storage.worker]", JSON.stringify(diagnostic));
+      // 无宿主接收器时仍保留诊断，stdout 专用于业务结果。
+      else console.error("[session.storage.worker]", JSON.stringify(diagnostic));
     } catch { /* 诊断失败不影响存储。 */ }
   }
 }

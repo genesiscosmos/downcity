@@ -1,10 +1,11 @@
 /** SDK OAuth adapter: isolated credentials, cancellable loopback login and validated HTTPS discovery. */
-import { auth, discoverOAuthServerInfo, extractWWWAuthenticateParams, type OAuthClientProvider, type OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
+import { auth, extractWWWAuthenticateParams, type OAuthClientProvider, type OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { PowerLifecycleContext } from "@downcity/city/power";
 import { wait_for_mcp } from "../runtime/Cancellation.js";
 import { McpOperationError, mcp_operation_error } from "../runtime/McpOperationError.js";
 import { OAuthCallbackServer } from "./OAuthCallbackServer.js";
+import { discover_mcp_oauth } from "./OAuthDiscovery.js";
 import { McpOAuthStorage } from "./OAuthStorage.js";
 import type { McpOAuthCredential, McpOAuthState, McpOAuthTransportConfig } from "./OAuthTypes.js";
 
@@ -155,9 +156,8 @@ export class McpOAuthProvider implements OAuthClientProvider {
     try {
       assert_https(this.options.endpoint);
       if (metadata_url) assert_https(metadata_url);
-      const discovery = await discoverOAuthServerInfo(this.options.endpoint, { resourceMetadataUrl: metadata_url, fetchFn: secure_fetch });
-      const metadata = discovery.authorizationServerMetadata;
-      if (!metadata || metadata.issuer !== discovery.authorizationServerUrl) throw new McpOperationError({ kind: "authorization", phase: "oauth", reason_code: "issuer_metadata_mismatch" });
+      const discovery = await discover_mcp_oauth(this.options.endpoint, metadata_url, secure_fetch, this.auth_signal);
+      const metadata = discovery.authorizationServerMetadata!;
       for (const value of [discovery.authorizationServerUrl, metadata.authorization_endpoint, metadata.token_endpoint, metadata.registration_endpoint]) if (value) assert_https(value);
       if (metadata.grant_types_supported && !metadata.grant_types_supported.includes("authorization_code")) throw new McpOperationError({ kind: "authorization", phase: "oauth", reason_code: "unsupported_grant_type" });
       this.discovery = discovery;
@@ -189,7 +189,7 @@ export class McpOAuthProvider implements OAuthClientProvider {
       this.options.on_state("authorized");
     } catch (error) {
       this.options.on_state("expired");
-      throw mcp_operation_error(error, "oauth", this.auth_signal, failed_http_status);
+      throw error instanceof McpOperationError ? error : mcp_operation_error(error, "oauth", this.auth_signal, failed_http_status);
     } finally {
       this.verifier = undefined;
       this.csrf_state = "";

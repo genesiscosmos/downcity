@@ -1,8 +1,8 @@
 /** CLI 宿主资源服务装配，复用当前 City/Repository；不拥有宿主启动或停止权限。 */
-import { ResourceService, ResourceCoordinator, ResourceError, GroupRepository, AgentMainWorkspaces, get_agent_main_workspace_id } from "@downcity/city/local";
+import { ResourceService, create_agent_lifecycle_owner, create_shell_agent_owner, collect_power_agent_owners, ResourceCoordinator, ResourceError, GroupRepository, AgentMainWorkspaces, get_agent_main_workspace_id } from "@downcity/city/local";
 import type { CliTownHost } from "../runtime/CliTownHost.js";
 import { CLI_TOWN_CAPABILITIES } from "../runtime/CliTownHost.js";
-import { read_power_agent_references } from "@downcity/powers";
+import { read_power_agent_references, create_builtin_agent_reference_owners, read_power_configuration_agent_ids } from "@downcity/powers";
 import type { City } from "@downcity/city";
 import type { CliLocalData } from "../runtime/LocalData.js";
 import { create_cli_agent, create_cli_agent_model, create_cli_workspace, resolve_cli_agent_model, reload_cli_workspace_env } from "../runtime/AgentAssembly.js";
@@ -12,6 +12,19 @@ export function create_cli_resources(data: CliLocalData, city: City, coordinator
   return new ResourceService({ extensions: data.extensions, root_path: data.root_path, agents: data.agents,
     town: { capabilities: CLI_TOWN_CAPABILITIES, dispatch: (method, input) => town_host.dispatch(method, input) },
     workspaces: data.workspaces, coordinator, immutable: false,
+    power_configuration_agent_ids: (power_id, config) => read_power_configuration_agent_ids(data.root_path, power_id, config),
+    agent_deletion_owners: [
+      ...collect_power_agent_owners(city),
+      create_agent_lifecycle_owner(data.root_path, data.agents, city),
+      { id: "registry", inspect: async (agent_id) => [
+        ...new GroupRepository(data.database).list().filter(group => group.member_agent_ids.includes(agent_id)).map(group => ({ owner: "group", status: "blocked" as const, kind: "group", details: { group_id: group.group_id } })),
+        ...data.city_tokens.list().filter(token => token.agent_ids.includes(agent_id)).map(token => ({ owner: "city_token", status: "blocked" as const, kind: "city_token", details: { token_id: token.token_id } })),
+      ] },
+      ...create_builtin_agent_reference_owners(data.root_path).map(owner => ({ ...owner,
+        inspect: async (agent_id: string) => city.powers.get(owner.id)?.agent_resources ? [] : await owner.inspect(agent_id),
+      })),
+      create_shell_agent_owner(data.root_path, city),
+    ],
     agent_references: async (agent_id) => [
       ...new GroupRepository(data.database).list().filter((group) => group.member_agent_ids.includes(agent_id)).map((group) => ({ kind: "group", group_id: group.group_id })),
       ...data.city_tokens.list().filter((token) => token.agent_ids.includes(agent_id)).map((token) => ({ kind: "city_token", token_id: token.token_id })),

@@ -8,6 +8,7 @@
  * - 不拥有 Message、Turn 或 Store 生命周期。
  */
 
+import { SessionRecoveryInvalidation } from "../runner/SessionRecoveryInvalidation.js";
 import { read_model_context_window } from "@downcity/type";
 import { model_input_digest } from "../runner/SessionModelInput.js";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
@@ -138,20 +139,21 @@ export class StepInput {
         : {}),
     };
     const configured_model = turn_context.model;
+    const configured_source = this.options.get_model?.();
     const configured_tools = Object.entries(this.options.get_tools()).map(([name, tool]) => ({ name, execute: tool.execute, is_available: tool.is_available }));
     const config_digest = () => model_input_digest({
-      model_id: configured_model?.id, timezone: this.options.get_timezone(),
+      model_id: this.options.get_model ? this.options.get_model()?.id : configured_model?.id, timezone: this.options.get_timezone(),
       workspace: this.options.get_workspace_path(), env: this.read_workspace_env(), instruction: this.instruction_blocks(),
       tools: build_model_step_call([], [], this.options.get_tools() as Record<string, BoundAgentTool>).tools,
     });
     const original_config = config_digest();
     request.validate_retry = async () => {
-      if (powers.some(power => power.abort_signal?.aborted)) throw new Error("Original Power execution is unavailable");
+      if (powers.some(power => power.abort_signal?.aborted)) throw new SessionRecoveryInvalidation("released", "Original Power execution is unavailable");
       const current_tools = this.options.get_tools();
-      if (configured_tools.some(tool => current_tools[tool.name]?.execute !== tool.execute
+      if (this.options.get_model && this.options.get_model() !== configured_source || configured_tools.some(tool => current_tools[tool.name]?.execute !== tool.execute
         || current_tools[tool.name]?.is_available !== tool.is_available)
         || config_digest() !== original_config) {
-        throw new Error("Model or tool configuration changed; start a new request");
+        throw new SessionRecoveryInvalidation("configuration_changed", "Model or tool configuration changed; start a new request");
       }
     };
     const budget = measure_request(request);

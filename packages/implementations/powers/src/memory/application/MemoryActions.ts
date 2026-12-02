@@ -1,7 +1,7 @@
 /** Power/CLI 共用的公开 Memory 动作；所有内容输入直接使用唯一严格 schema。 */
 import { z } from "zod";
 import { create_action } from "@downcity/city/power";
-import type { PowerActions, PowerContext, PowerJsonObject, PowerLifecycleContext, PowerJsonValue } from "@downcity/city/power";
+import type { PowerActions, PowerContext, PowerJsonObject, PowerJsonValue } from "@downcity/city/power";
 import type { Command } from "commander";
 import type { MemoryProvider } from "../types/MemoryProtocol.js";
 import type { MemoryService } from "./MemoryService.js";
@@ -22,12 +22,12 @@ function command_payload(opts: Record<string, unknown>, fields: readonly string[
     const value = opts[key];
     if (value === undefined) continue;
     payload[field] = ["limit", "offset", "max_results", "max_messages", "from_line", "line_count", "min_score"].includes(field) ? Number(value)
-      : field === "source_refs" ? JSON.parse(String(value)) : value;
+      : value;
   }
   return payload;
 }
 /** 创建唯一公开动作面，调用后始终区分业务失败和已提交结果。 */
-export function create_memory_actions(get_provider: () => MemoryProvider, get_service: () => MemoryService, get_host: () => PowerLifecycleContext): PowerActions {
+export function create_memory_actions(get_provider: () => MemoryProvider, get_service: () => MemoryService): PowerActions {
   const run = async (operation: () => Promise<unknown>) => {
     try { return { success: true as const, data: await operation() as PowerJsonValue }; }
     catch (error) { return { success: false as const, error: error instanceof Error ? error.message : String(error),
@@ -43,13 +43,13 @@ export function create_memory_actions(get_provider: () => MemoryProvider, get_se
   const job_id_schema = z.object({ job_id: z.string().regex(/^[a-f0-9]{64}$/u) }).strict();
   return {
     status: define(z.object({}).strict(), "Inspect the Memory provider and capabilities without reading records.", "read", [], async () => get_provider().inspect()),
-    remember: define(memory_remember_schema, "Create one Agreement (no title) or Knowledge (title required). scope is user, agent or workspace; workspace supports Knowledge only. Agreement requires traceable user evidence. Never change scope after a failed write.", "write", ["scope", "kind", "title", "content", "source_refs", "request_id"], async (context, raw) =>
-      new MemoryRecords(get_provider(), get_host()).remember(context, resolve_memory_access(context), memory_remember_schema.parse(raw))),
-    update: define(memory_update_schema, "Replace one record's complete content using the version actually read. Knowledge requires title; Agreement forbids it. Scope and kind cannot change.", "write", ["memory_id", "expected_version", "content", "title", "source_refs", "request_id"], async (context, raw) =>
-      new MemoryRecords(get_provider(), get_host()).update(context, resolve_memory_access(context), memory_update_schema.parse(raw))),
-    forget: define(memory_forget_schema, "Delete or invalidate a record using its read version. A tombstone receipt contains no deleted body.", "write", ["memory_id", "expected_version", "state", "source_refs", "request_id"], async (context, raw) =>
-      new MemoryRecords(get_provider(), get_host()).forget(context, resolve_memory_access(context), memory_forget_schema.parse(raw))),
-    read: define(memory_read_schema, "Read an exact active record, version and host-bound sources. Body ranges do not include the separate Knowledge title.", "read", ["memory_id", "from_line", "line_count"], async (context, raw) =>
+    remember: define(memory_remember_schema, "Create one Agreement (no title) or Knowledge (title required). scope is user, agent or workspace; workspace supports Knowledge only. Save supplied content directly without a model call. Decide agreements from user instructions; the host binds creation Session and timestamps. Never change scope after a failed write.", "write", ["scope", "kind", "title", "content", "request_id"], async (context, raw) =>
+      new MemoryRecords(get_provider()).remember(context, resolve_memory_access(context), memory_remember_schema.parse(raw))),
+    update: define(memory_update_schema, "Replace one record's complete content using the version actually read. Knowledge requires title; Agreement forbids it. Scope and kind cannot change.", "write", ["memory_id", "expected_version", "content", "title", "request_id"], async (context, raw) =>
+      new MemoryRecords(get_provider()).update(context, resolve_memory_access(context), memory_update_schema.parse(raw))),
+    forget: define(memory_forget_schema, "Delete or invalidate a record using its read version. A tombstone receipt contains no deleted body.", "write", ["memory_id", "expected_version", "state", "request_id"], async (context, raw) =>
+      new MemoryRecords(get_provider()).forget(context, resolve_memory_access(context), memory_forget_schema.parse(raw))),
+    read: define(memory_read_schema, "Read an exact active record, version and host-bound creation metadata. Body ranges do not include the separate Knowledge title.", "read", ["memory_id", "from_line", "line_count"], async (context, raw) =>
       get_provider().read({ ...memory_read_schema.parse(raw), access: resolve_memory_access(context) })),
     list: define(memory_list_schema, "List active authorized records by scope and kind.", "read", ["scope", "kind", "sort", "limit", "offset"], async (context, raw) =>
       get_provider().list({ ...memory_list_schema.parse(raw), access: resolve_memory_access(context) })),
@@ -57,7 +57,7 @@ export function create_memory_actions(get_provider: () => MemoryProvider, get_se
       get_provider().recall({ ...memory_search_schema.parse(raw), access: resolve_memory_access(context) })),
     digest: define(memory_digest_schema, "Extract one selected kind from a bounded canonical Session window into one scope. Accepted Job is not saved memory.", "write", ["session_id", "type", "scope", "kind", "max_messages"], async (context, raw) =>
       get_service().digest(context, resolve_memory_access(context), memory_digest_schema.parse(raw))),
-    revise: define(memory_revise_schema, "Request semantic revision of one record and its read version. Job inherits scope and kind.", "write", ["memory_id", "expected_version", "instruction", "evidence", "source_refs"], async (context, raw) =>
+    revise: define(memory_revise_schema, "Request semantic revision of one record and its read version. Job inherits scope and kind.", "write", ["memory_id", "expected_version", "instruction", "evidence"], async (context, raw) =>
       get_service().revise(context, resolve_memory_access(context), memory_revise_schema.parse(raw))),
     optimize: define(memory_optimize_schema, "Explicitly consolidate one scope and kind while preserving still-applicable agreements, conditions and sources.", "write", ["scope", "kind"], async (context, raw) =>
       get_service().optimize(context, resolve_memory_access(context), memory_optimize_schema.parse(raw))),

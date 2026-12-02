@@ -7,7 +7,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Archive, ArrowDown, ArrowUp, ChevronLeft, History, LoaderCircle, MessageCircle, Paperclip, Plus, X } from "lucide-react";
 import { cn } from "../lib/utils";
-import { ControlMessagesProvider, default_control_translate } from "../lib/control-messages";
+import { ControlMessagesProvider, default_control_translate, use_control_translation } from "../lib/control-messages";
+import { render_message_parts } from "./chat-parts";
+import { SessionErrorRecovery } from "./session-error-recovery";
 import { AgentChatMessage, UserMessage } from "./chat-messages";
 import { ChatInput } from "./chat-input/ChatInput";
 import { ActivityProvider } from "./agent-activity";
@@ -28,10 +30,11 @@ function format_thread_time(value: DowncityChatThread["updated_at"]): string {
 }
 
 /** 聊天消息统一使用 SDK 的 AgentChatMessage 与 UserMessage。 */
-export function ChatMessage({ message, agent, render_message, on_respond_interaction, render_interaction, on_retry_message, retry_message_id }: Pick<DowncityChatPanelProps, "agent" | "render_message" | "on_respond_interaction" | "render_interaction" | "on_retry_message" | "retry_message_id"> & { message: DowncityChatMessage }) {
+export function ChatMessage({ message, agent, render_message, on_respond_interaction, render_interaction, on_retry_message, retry_message_id, model_retry }: Pick<DowncityChatPanelProps, "agent" | "render_message" | "on_respond_interaction" | "render_interaction" | "on_retry_message" | "retry_message_id" | "model_retry"> & { /** 当前正式消息。 */ message: DowncityChatMessage; }) {
+  const translate = use_control_translation();
   if (message.role === "system") return null;
-  const content = render_message?.({ message });
-  return message.role === "user" ? <UserMessage message={message}>{content}</UserMessage> : <AgentChatMessage message={message} agent={agent} retry_message={retry_message_id === message.id ? on_retry_message : undefined} can_retry={retry_message_id === message.id} on_respond_interaction={on_respond_interaction} render_interaction={render_interaction}>{content}</AgentChatMessage>;
+  const content = render_message?.({ message }) ?? (message.role !== "user" && message.parts?.length ? render_message_parts(message.parts, on_respond_interaction, render_interaction, message.is_streaming, part => <SessionErrorRecovery message_id={message.id} part={part} retry_label={translate("chat:message.retry")} model_retry={model_retry} retry_message={on_retry_message} can_retry={retry_message_id === message.id} />) : undefined);
+  return message.role === "user" ? <UserMessage message={message}>{content}</UserMessage> : <AgentChatMessage message={message} agent={agent} retry_message={message.parts?.some(part => part.type === "error") ? undefined : retry_message_id === message.id ? on_retry_message : undefined} can_retry={retry_message_id === message.id} on_respond_interaction={on_respond_interaction} render_interaction={render_interaction}>{content}</AgentChatMessage>;
 }
 
 /** 直接组合消息列表；宿主可在自己的 Chat 页面中使用，不需要 ChatPanel 封装。 */
@@ -77,7 +80,7 @@ export function ChatComposer({ translate, editor_key = "chat-panel", status = "r
       }}
       attachments={{ list_files: async () => [], read_file: async () => { throw new Error("Workspace files are not configured"); } }}
       toolbar={<>{on_attach ? <button type="button" onClick={on_attach} aria-label="Attach"><Paperclip className="size-4" /></button> : null}{on_model_change && model_options.length ? <select aria-label="Model" value={model_id} onChange={event => void on_model_change(event.target.value)}>{model_options.map(option => <option value={option.id} key={option.id}>{option.label}</option>)}</select> : null}{on_approval_mode_change ? <select aria-label="Approval mode" value={approval_mode} onChange={event => void on_approval_mode_change(event.target.value as DowncityChatApprovalMode)}><option value="ask">Ask</option><option value="always-allow">Allow</option></select> : null}</>}
-    /></div>{submit_error ? <p role="alert" className="text-xs dc-chat-error-text">{submit_error}</p> : null}
+    /></div>{submit_error ? <p role="alert" className="dc-chat-error-text text-xs">{submit_error}</p> : null}
   </div>;
 }
 
@@ -87,7 +90,7 @@ export function ChatHistory({ threads, current_thread_id, loading, has_more, on_
 }
 
 /** 组合顶部栏、对话滚动区、消息和输入区的通用 Chat Panel。 */
-export function ChatPanel({ className, runtime, translate, agent, thread, threads = [], messages: provided_messages = [], status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true, on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…", earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder, model_options: provided_model_options, model_id: provided_model_id, on_model_change, approval_mode: provided_approval_mode, on_approval_mode_change, on_submit, on_stop, on_respond_interaction, render_interaction, on_attach, on_create_thread, on_select_thread, on_archive_thread, on_load_more_threads, render_message, render_header_actions, render_footer, on_retry_message, retry_message_id, activity_host, status_panel, ...props }: DowncityChatPanelProps) {
+export function ChatPanel({ className, runtime, translate, agent, thread, threads = [], messages: provided_messages = [], status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true, on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…", earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder, model_options: provided_model_options, model_id: provided_model_id, on_model_change, approval_mode: provided_approval_mode, on_approval_mode_change, on_submit, on_stop, on_respond_interaction, render_interaction, on_attach, on_create_thread, on_select_thread, on_archive_thread, on_load_more_threads, render_message, render_header_actions, render_footer, on_retry_message, retry_message_id, activity_host, status_panel, model_retry, ...props }: DowncityChatPanelProps) {
   const runtime_snapshot = useSyncExternalStore(useMemo(() => runtime ? (listener: () => void) => runtime.subscribe(listener) : () => () => {}, [runtime]), () => runtime?.get_snapshot() ?? null, () => runtime?.get_snapshot() ?? null);
   const messages = runtime_snapshot?.messages ?? provided_messages;
   const status = runtime_snapshot?.status ?? provided_status;
@@ -130,7 +133,7 @@ export function ChatPanel({ className, runtime, translate, agent, thread, thread
           // Wait for both the runtime prepend and host loading/control updates to commit.
           requestAnimationFrame(() => requestAnimationFrame(() => { if (history_anchor.current === request_anchor) history_anchor.current = undefined; }));
         });
-      }}>{earlier_loading ? <LoaderCircle className="animate-spin" size={12} /> : null}{earlier_loading ? earlier_loading_label : earlier_label}</button> : null}{earlier_error ? <p role="alert">{earlier_error}</p> : null}</div> : null}{visible_messages.length ? visible_messages.map((message: DowncityChatMessage) => <ChatMessage key={message.id} message={message} agent={agent} retry_message_id={runtime_snapshot?.retry_message_id ?? retry_message_id} on_retry_message={runtime ? id => runtime.retry(id) : on_retry_message} render_message={render_message} on_respond_interaction={runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction} render_interaction={render_interaction} />) : <div className="dc-chat-empty"><MessageCircle /><h2>{empty_title}</h2><p>{empty_description}</p></div>}{runtime_snapshot?.error ? <p role="alert" className="text-xs dc-chat-error-text">{runtime_snapshot.error}</p> : null}{render_footer?.()}</div></div>
+      }}>{earlier_loading ? <LoaderCircle className="animate-spin" size={12} /> : null}{earlier_loading ? earlier_loading_label : earlier_label}</button> : null}{earlier_error ? <p role="alert">{earlier_error}</p> : null}</div> : null}{visible_messages.length ? visible_messages.map((message: DowncityChatMessage) => <ChatMessage key={message.id} message={message} agent={agent} retry_message_id={runtime_snapshot?.retry_message_id ?? retry_message_id} on_retry_message={runtime ? id => runtime.retry(id) : on_retry_message} model_retry={runtime_snapshot?.session_runtime?.model_retry ?? model_retry} render_message={render_message} on_respond_interaction={runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction} render_interaction={render_interaction} />) : <div className="dc-chat-empty"><MessageCircle /><h2>{empty_title}</h2><p>{empty_description}</p></div>}{runtime_snapshot?.error ? <p role="alert" className="dc-chat-error-text text-xs">{runtime_snapshot.error}</p> : null}{render_footer?.()}</div></div>
       {!is_at_bottom ? <button className="dc-chat-scroll-button" aria-label="Scroll to latest message" onClick={() => conversation_ref.current?.scrollTo({ top: conversation_ref.current.scrollHeight, behavior: "smooth" })}><ArrowDown /></button> : null}
       <ChatComposer translate={translate_controls} key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} editor_key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} status={status} input_placeholder={input_placeholder} model_options={model_options} model_id={model_id} on_model_change={on_model_change ? async next_model_id => { await on_model_change(next_model_id); runtime?.set_model(next_model_id); } : undefined} approval_mode={approval_mode} on_approval_mode_change={on_approval_mode_change ? async next_mode => { await on_approval_mode_change(next_mode); runtime?.set_approval_mode(next_mode); } : undefined} on_submit={(input, mode = "send") => runtime ? runtime.submit(input, mode) : on_submit?.(input, mode)} on_stop={() => runtime ? runtime.stop() : on_stop?.()} on_attach={on_attach} composer_status={{ runtime, snapshot: runtime_snapshot ?? undefined, status_panel, interactions: message_pending_interactions(messages), respond: runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction }} />
     </div>}
