@@ -1,0 +1,41 @@
+/** Shared Item state contract. A row is an interaction group, not an extra Surface.
+ * Descendant controls consume the current row action/count roles; nested Surfaces reset them.
+ * Precedence: rest → hover/focus → selected/menu-open → pressed → disabled.
+ */
+@layer components {
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure) {
+    --surface-action-hover: var(--surface-item-action-hover);
+    --surface-action-pressed: var(--surface-item-action-pressed);
+    --surface-count-background: var(--surface-item-count-rest);
+    color: var(--surface-row-foreground, var(--surface-item-foreground));
+  }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, [data-highlighted])),
+  .dc-surface-action-row:where(:focus-within) {
+    --surface-count-background: var(--surface-item-count-hover);
+    background: var(--surface-row-hover-background, var(--surface-item-hover));
+  }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure):where([data-selected="true"], [data-selected=""], [aria-selected="true"], [data-active="true"], [data-popup-open]),
+  .dc-surface-row:where(:has([data-popup-open])),
+  :where(.group\/context-menu[data-popup-open]) .dc-surface-row {
+    --surface-action-hover: var(--surface-item-selected-action-hover);
+    --surface-action-pressed: var(--surface-item-selected-action-pressed);
+    --surface-count-background: var(--surface-item-count-selected);
+    background: var(--surface-row-selected-background, var(--surface-item-selected));
+    color: var(--surface-row-selected-foreground, var(--surface-item-selected-foreground));
+  }
+  :is(.dc-item, .dc-surface-row):where(:is([data-selected="true"], [data-selected=""], [aria-selected="true"], [data-active="true"], [data-popup-open]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
+    background: var(--surface-row-selected-hover-background, var(--surface-item-selected-hover));
+  }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
+    --surface-count-background: var(--surface-item-count-pressed);
+    background: var(--surface-row-pressed-background, var(--surface-item-pressed));
+  }
+  :is(.dc-item, .dc-surface-row):where(:is([data-selected="true"], [data-selected=""], [aria-selected="true"], [data-active="true"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
+    background: var(--surface-row-selected-pressed-background, var(--surface-item-selected-pressed));
+  }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure):where(:focus-visible) { outline: 2px solid var(--surface-focus-ring); outline-offset: -2px; }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure):where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--surface-disabled-foreground); cursor: not-allowed; pointer-events: none; }
+  :is(.dc-item, .dc-surface-row):where(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-item-title, .dc-item-description, .dc-item-media, .dc-surface-foreground, .dc-surface-muted) { color: inherit; }
+  .dc-accordion:where([data-disabled]) .dc-accordion-trigger, .dc-accordion-item:where([data-disabled]) .dc-accordion-trigger { color: var(--surface-disabled-foreground); cursor: not-allowed; pointer-events: none; }
+  .dc-accordion-trigger:where(:disabled, [aria-disabled="true"]) .dc-accordion-chevron { color: inherit; }
+}

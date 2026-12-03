@@ -19,6 +19,7 @@
 @import "./styles/components/floating.css";
 @import "./styles/components/navigation.css";
 @import "./styles/components/surface.css";
+@import "./styles/components/item-interaction.css";
 @import "./styles/components/modal.css";
 @import "./styles/components/toast.css";
 @import "./styles/components/data-display.css";

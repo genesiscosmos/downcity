@@ -1,6 +1,29 @@
 /** Actual painted roots select complete recipes. Layout wrappers inherit. */
 :where(:root, [data-theme]:not([data-surface]), [data-surface="page"]) {
   --surface-kind: page;
+  --surface-navigation-background: var(--theme-surface-page-object-background);
+  --surface-navigation-selected: var(--theme-surface-page-object-hover);
+  --surface-navigation-hover: var(--theme-surface-page-object-pressed);
+  --surface-navigation-pressed: var(--theme-surface-page-object-pressed);
+  --surface-action-selected: var(--theme-surface-page-action-selected);
+  --surface-action-selected-hover: var(--theme-surface-page-action-selected-hover);
+  --surface-action-selected-pressed: var(--theme-surface-page-action-selected-pressed);
+  --surface-item-hover: var(--theme-surface-page-item-hover);
+  --surface-item-selected: var(--theme-surface-page-item-selected);
+  --surface-item-selected-hover: var(--theme-surface-page-item-selected-hover);
+  --surface-item-pressed: var(--theme-surface-page-item-pressed);
+  --surface-item-selected-pressed: var(--theme-surface-page-item-selected-pressed);
+  --surface-item-foreground: var(--theme-surface-page-item-foreground);
+  --surface-item-selected-foreground: var(--theme-surface-page-item-selected-foreground);
+  --surface-item-count-rest: var(--theme-surface-page-item-count-rest);
+  --surface-item-count-hover: var(--theme-surface-page-item-count-hover);
+  --surface-item-count-selected: var(--theme-surface-page-item-count-selected);
+  --surface-item-count-pressed: var(--theme-surface-page-item-count-pressed);
+  --surface-item-action-hover: var(--theme-surface-page-item-action-hover);
+  --surface-item-action-pressed: var(--theme-surface-page-item-action-pressed);
+  --surface-item-selected-action-hover: var(--theme-surface-page-item-selected-action-hover);
+  --surface-item-selected-action-pressed: var(--theme-surface-page-item-selected-action-pressed);
+  --surface-count-background: var(--theme-surface-page-object-background);
   --surface-background: var(--theme-surface-page-background);
   --surface-foreground: var(--theme-surface-page-foreground);
   --surface-muted-foreground: var(--theme-surface-page-muted-foreground);
@@ -30,6 +53,29 @@
 
 :where([data-surface="panel"]) {
   --surface-kind: panel;
+  --surface-navigation-background: var(--theme-surface-panel-object-background);
+  --surface-navigation-selected: var(--theme-surface-panel-object-hover);
+  --surface-navigation-hover: var(--theme-surface-panel-object-pressed);
+  --surface-navigation-pressed: var(--theme-surface-panel-object-pressed);
+  --surface-action-selected: var(--theme-surface-panel-action-selected);
+  --surface-action-selected-hover: var(--theme-surface-panel-action-selected-hover);
+  --surface-action-selected-pressed: var(--theme-surface-panel-action-selected-pressed);
+  --surface-item-hover: var(--theme-surface-panel-item-hover);
+  --surface-item-selected: var(--theme-surface-panel-item-selected);
+  --surface-item-selected-hover: var(--theme-surface-panel-item-selected-hover);
+  --surface-item-pressed: var(--theme-surface-panel-item-pressed);
+  --surface-item-selected-pressed: var(--theme-surface-panel-item-selected-pressed);
+  --surface-item-foreground: var(--theme-surface-panel-item-foreground);
+  --surface-item-selected-foreground: var(--theme-surface-panel-item-selected-foreground);
+  --surface-item-count-rest: var(--theme-surface-panel-item-count-rest);
+  --surface-item-count-hover: var(--theme-surface-panel-item-count-hover);
+  --surface-item-count-selected: var(--theme-surface-panel-item-count-selected);
+  --surface-item-count-pressed: var(--theme-surface-panel-item-count-pressed);
+  --surface-item-action-hover: var(--theme-surface-panel-item-action-hover);
+  --surface-item-action-pressed: var(--theme-surface-panel-item-action-pressed);
+  --surface-item-selected-action-hover: var(--theme-surface-panel-item-selected-action-hover);
+  --surface-item-selected-action-pressed: var(--theme-surface-panel-item-selected-action-pressed);
+  --surface-count-background: var(--theme-surface-panel-object-background);
   --surface-background: var(--theme-surface-panel-background);
   --surface-foreground: var(--theme-surface-panel-foreground);
   --surface-muted-foreground: var(--theme-surface-panel-muted-foreground);
@@ -59,6 +105,29 @@
 
 :where([data-surface="card"]) {
   --surface-kind: card;
+  --surface-navigation-background: var(--theme-surface-card-object-background);
+  --surface-navigation-selected: var(--theme-surface-card-object-hover);
+  --surface-navigation-hover: var(--theme-surface-card-object-pressed);
+  --surface-navigation-pressed: var(--theme-surface-card-object-pressed);
+  --surface-action-selected: var(--theme-surface-card-action-selected);
+  --surface-action-selected-hover: var(--theme-surface-card-action-selected-hover);
+  --surface-action-selected-pressed: var(--theme-surface-card-action-selected-pressed);
+  --surface-item-hover: var(--theme-surface-card-item-hover);
+  --surface-item-selected: var(--theme-surface-card-item-selected);
+  --surface-item-selected-hover: var(--theme-surface-card-item-selected-hover);
+  --surface-item-pressed: var(--theme-surface-card-item-pressed);
+  --surface-item-selected-pressed: var(--theme-surface-card-item-selected-pressed);
+  --surface-item-foreground: var(--theme-surface-card-item-foreground);
+  --surface-item-selected-foreground: var(--theme-surface-card-item-selected-foreground);
+  --surface-item-count-rest: var(--theme-surface-card-item-count-rest);
+  --surface-item-count-hover: var(--theme-surface-card-item-count-hover);
+  --surface-item-count-selected: var(--theme-surface-card-item-count-selected);
+  --surface-item-count-pressed: var(--theme-surface-card-item-count-pressed);
+  --surface-item-action-hover: var(--theme-surface-card-item-action-hover);
+  --surface-item-action-pressed: var(--theme-surface-card-item-action-pressed);
+  --surface-item-selected-action-hover: var(--theme-surface-card-item-selected-action-hover);
+  --surface-item-selected-action-pressed: var(--theme-surface-card-item-selected-action-pressed);
+  --surface-count-background: var(--theme-surface-card-object-background);
   --surface-background: var(--theme-surface-card-background);
   --surface-foreground: var(--theme-surface-card-foreground);
   --surface-muted-foreground: var(--theme-surface-card-muted-foreground);
@@ -88,6 +157,29 @@
 
 :where([data-surface="popover"]) {
   --surface-kind: popover;
+  --surface-navigation-background: var(--theme-surface-popover-object-background);
+  --surface-navigation-selected: var(--theme-surface-popover-object-hover);
+  --surface-navigation-hover: var(--theme-surface-popover-object-pressed);
+  --surface-navigation-pressed: var(--theme-surface-popover-object-pressed);
+  --surface-action-selected: var(--theme-surface-popover-action-selected);
+  --surface-action-selected-hover: var(--theme-surface-popover-action-selected-hover);
+  --surface-action-selected-pressed: var(--theme-surface-popover-action-selected-pressed);
+  --surface-item-hover: var(--theme-surface-popover-item-hover);
+  --surface-item-selected: var(--theme-surface-popover-item-selected);
+  --surface-item-selected-hover: var(--theme-surface-popover-item-selected-hover);
+  --surface-item-pressed: var(--theme-surface-popover-item-pressed);
+  --surface-item-selected-pressed: var(--theme-surface-popover-item-selected-pressed);
+  --surface-item-foreground: var(--theme-surface-popover-item-foreground);
+  --surface-item-selected-foreground: var(--theme-surface-popover-item-selected-foreground);
+  --surface-item-count-rest: var(--theme-surface-popover-item-count-rest);
+  --surface-item-count-hover: var(--theme-surface-popover-item-count-hover);
+  --surface-item-count-selected: var(--theme-surface-popover-item-count-selected);
+  --surface-item-count-pressed: var(--theme-surface-popover-item-count-pressed);
+  --surface-item-action-hover: var(--theme-surface-popover-item-action-hover);
+  --surface-item-action-pressed: var(--theme-surface-popover-item-action-pressed);
+  --surface-item-selected-action-hover: var(--theme-surface-popover-item-selected-action-hover);
+  --surface-item-selected-action-pressed: var(--theme-surface-popover-item-selected-action-pressed);
+  --surface-count-background: var(--theme-surface-popover-object-background);
   --surface-background: var(--theme-surface-popover-background);
   --surface-foreground: var(--theme-surface-popover-foreground);
   --surface-muted-foreground: var(--theme-surface-popover-muted-foreground);
@@ -117,6 +209,29 @@
 
 :where([data-surface="embedded"]) {
   --surface-kind: embedded;
+  --surface-navigation-background: var(--theme-surface-embedded-object-background);
+  --surface-navigation-selected: var(--theme-surface-embedded-object-hover);
+  --surface-navigation-hover: var(--theme-surface-embedded-object-pressed);
+  --surface-navigation-pressed: var(--theme-surface-embedded-object-pressed);
+  --surface-action-selected: var(--theme-surface-embedded-action-selected);
+  --surface-action-selected-hover: var(--theme-surface-embedded-action-selected-hover);
+  --surface-action-selected-pressed: var(--theme-surface-embedded-action-selected-pressed);
+  --surface-item-hover: var(--theme-surface-embedded-item-hover);
+  --surface-item-selected: var(--theme-surface-embedded-item-selected);
+  --surface-item-selected-hover: var(--theme-surface-embedded-item-selected-hover);
+  --surface-item-pressed: var(--theme-surface-embedded-item-pressed);
+  --surface-item-selected-pressed: var(--theme-surface-embedded-item-selected-pressed);
+  --surface-item-foreground: var(--theme-surface-embedded-item-foreground);
+  --surface-item-selected-foreground: var(--theme-surface-embedded-item-selected-foreground);
+  --surface-item-count-rest: var(--theme-surface-embedded-item-count-rest);
+  --surface-item-count-hover: var(--theme-surface-embedded-item-count-hover);
+  --surface-item-count-selected: var(--theme-surface-embedded-item-count-selected);
+  --surface-item-count-pressed: var(--theme-surface-embedded-item-count-pressed);
+  --surface-item-action-hover: var(--theme-surface-embedded-item-action-hover);
+  --surface-item-action-pressed: var(--theme-surface-embedded-item-action-pressed);
+  --surface-item-selected-action-hover: var(--theme-surface-embedded-item-selected-action-hover);
+  --surface-item-selected-action-pressed: var(--theme-surface-embedded-item-selected-action-pressed);
+  --surface-count-background: var(--theme-surface-embedded-object-background);
   --surface-background: var(--theme-surface-embedded-background);
   --surface-foreground: var(--theme-surface-embedded-foreground);
   --surface-muted-foreground: var(--theme-surface-embedded-muted-foreground);

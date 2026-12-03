@@ -10,10 +10,10 @@
 
 @layer components {
   .pill-switcher {
-    --pill-hover: var(--navigation-selected-hover-background, var(--surface-object-pressed));
-    --pill-selected: var(--navigation-selected-background, var(--surface-object-hover));
-    --pill-active: var(--navigation-selected-pressed-background, var(--surface-object-pressed));
-    background-color: var(--navigation-background, var(--surface-object-background));
+    --pill-hover: var(--navigation-selected-hover-background, var(--surface-navigation-hover));
+    --pill-selected: var(--navigation-selected-background, var(--surface-navigation-selected));
+    --pill-active: var(--navigation-selected-pressed-background, var(--surface-navigation-pressed));
+    background-color: var(--navigation-background, var(--surface-navigation-background));
     color: var(--navigation-foreground);
   }
 
