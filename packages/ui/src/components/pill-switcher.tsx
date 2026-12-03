@@ -1,14 +1,14 @@
 "use client";
 /**
- * 宿主胶囊分段选择控件，支持方向键导航、焦点管理和滑动选中态。
- * 共享样式将 hover、选中胶囊与标签分层绘制，保持点击提交前后的背景连续性。
+ * 宿主胶囊分段选择控件，支持方向键导航、焦点管理和即时选中态。
+ * 共享样式将 hover、选中胶囊与标签分层绘制，选中背景直接切换。
  */
 
 import type { KeyboardEvent } from "react";
 import { use_selection_indicator } from "../lib/use-selection-indicator";
 import { cn } from "../lib/utils";
 
-/** 按内容收缩的紧凑分段控件；首次显示直接定位，仅选项切换播放滑动动画。 */
+/** 按内容收缩的紧凑分段控件；选中切换与布局变化均直接定位。 */
 export function PillSwitcher<const Value extends string>(props: PillSwitcherProps<Value>) {
   const { group_ref, indicator_ref } = use_selection_indicator<HTMLDivElement>(
     props.value,

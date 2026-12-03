@@ -49,6 +49,7 @@ export interface SubSessionItem<Address = unknown> {
 export interface SubSessionListProps<Address = unknown> extends ChatControlMessages {
   /** 父节点优先排列的已加载后代。 */ items: readonly SubSessionItem<Address>[];
   /** 打开选中地址；失败会在列表中显示。 */ on_select(address: Address): Promise<void>;
+  /** 宿主按条目的完整身份渲染执行者头像；显示在标题左侧，状态图标位于行右侧，建议使用 16px 尺寸并提供执行者名称。 */ render_avatar?(item: SubSessionItem<Address>): ReactNode;
 }
 /** 分类共用的紧凑标题行。 */
 export interface StatusPanelHeaderProps {
@@ -71,12 +72,14 @@ export interface StatusPanelShellItem {
 export interface ShellListProps extends ChatControlMessages {
   /** 当前 Session 及所有后代拥有的活动 Shell，顺序由宿主确定。 */
   items: readonly StatusPanelShellItem[];
+  /** 打开指定稳定身份的只读输出；提供时每行成为可访问按钮，宿主负责查看页面和进程归属校验。 */
+  on_select?(key: string): void;
 }
 /** 一个会话的完整状态面板。 */
 export interface StatusPanelProps<Address = unknown> extends ChatControlMessages {
   /** 当前会话的本地队列。 */ queue?: MessageQueueProps;
   /** 已解析来源的交互与响应动作。 */ interactions?: PendingInteractionAreaProps;
-  /** 每个新待处理交互出现时自动展开；按 key 或 interaction_id 去重，同一交互刷新保留手动选择，默认关闭。 */ auto_expand_interactions?: boolean;
+  /** 每个新待处理交互出现时自动打开交互浮层；按 key 或 interaction_id 去重，同一交互刷新保留手动选择，默认关闭。 */ auto_expand_interactions?: boolean;
   /** 已加载子会话与导航动作。 */ sub_sessions?: SubSessionListProps<Address>;
   /** 当前会话及所有后代的活动 Shell。 */ shells?: ShellListProps;
   /** 来源解析或详情操作错误。 */ error?: string;
@@ -89,7 +92,7 @@ export interface QueuedMessageResourcesProps {
   /** 可选宿主附件与引用渲染器。 */ host?: Pick<ChatInputHost, "render_attachment" | "render_reference">;
 }
 
-/** 分类标识；空串表示收起。 */
+/** 分类标识；空串表示浮层关闭。 */
 export type StatusTab = "queue" | "interaction" | "sub_sessions" | "shells" | "";
 /** 分类图标、名称与数量。 */
 export interface StatusPillLabelProps {

@@ -2,6 +2,8 @@
  * Content surfaces, settings rows and accordion painting. Containers own fills;
  * rows own interaction and sibling boundaries. Desktop adapters keep their geometry.
  */
+@import "../interaction-motion.css";
+
 @layer components {
   .dc-card { display: flex; flex-direction: column; gap: calc(var(--ui-spacing) * 3); overflow: hidden; border-radius: var(--ui-radius-surface); background: var(--surface-container-background, var(--surface-background)); color: var(--surface-container-foreground); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
   .dc-card:where([data-size="sm"]) { gap: calc(var(--ui-spacing) * 2); }
@@ -64,7 +66,7 @@
   .dc-accordion-content-inner { padding: 0 calc(var(--ui-spacing) * 4) calc(var(--ui-spacing) * 3); }
   .dc-accordion-content:where([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
   /* Shared paint-only row contract also serves Desktop's existing menu/settings geometry. */
-  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure) { outline: none; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure) { outline: none; }
   :is(.dc-item, .dc-surface-row, .dc-accordion-trigger) { color: var(--surface-row-foreground, var(--surface-item-foreground)); }
   :is(.dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure) { background: transparent; }
   .dc-menu-item { border-radius: var(--ui-radius-item); }

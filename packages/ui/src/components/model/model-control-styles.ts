@@ -23,7 +23,7 @@ export const model_field_trigger_variants = cva("inline-flex min-w-0 items-cente
 
 // Portal 根选择浮层自己的实色角色，避免继承页面卡片的字段状态。
 export const model_popover_class_name = "dc-menu-surface p-0 [--field-background:var(--field-popover-background)] [--field-hover:var(--field-popover-hover)] [--field-focus:var(--field-popover-focus)] [--field-invalid:var(--field-popover-invalid)] [--field-invalid-focus:var(--field-popover-invalid-focus)]";
-export const model_preview_class_name = "dc-hover-card rounded-surface p-0 data-[side=right]:slide-in-from-left-1";
+export const model_preview_class_name = "dc-hover-card dc-floating-motion rounded-surface p-0";
 
 export const model_menu_item_class_name = "dc-menu-item";
 export const model_menu_selected_class_name = "dc-menu-item-selected";

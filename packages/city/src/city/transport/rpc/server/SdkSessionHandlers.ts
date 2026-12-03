@@ -14,7 +14,6 @@ import type {
   RpcWriteSuccess,
   RpcRequestHandlerOptions,
 } from "@/city/transport/rpc/server/ServerTypes.js";
-import { resolve_remote_session_set_input } from "@/city/transport/session/RemoteSessionConfig.js";
 
 /**
  * 解析 Session 列表请求的 Workspace 过滤。
@@ -154,15 +153,6 @@ export async function handle_sdk_session_rpc_request(params: {
     case "sdk.sessions.status": {
       const session = await get_session(request.params.session_id, request.params.type);
       write_success(request.id, { status: await session.status() });
-      return true;
-    }
-    case "sdk.sessions.set": {
-      const session = await get_session(request.params.session_id, request.params.type);
-      const input = await resolve_remote_session_set_input({
-        config: request.params.input,
-      });
-      await session.set(input, request.params.options);
-      write_success(request.id, { queued: true });
       return true;
     }
     case "sdk.sessions.retry_model_step": {

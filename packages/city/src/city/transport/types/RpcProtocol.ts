@@ -20,8 +20,6 @@ import type {
   AgentArchiveSessionResult,
   AgentArchiveSessionsResult,
   AgentCleanArchiveResult,
-  AgentSessionSetOptions,
-  RemoteSessionSetInput,
   AgentSessionSystemSnapshot,
   SessionMutation,
   RespondSessionInteractionInput,
@@ -204,19 +202,6 @@ type RpcRequestPayload =
       method: "sdk.sessions.status";
       /** 目标 Session 参数。 */
       params: { session_id: string; type: string };
-    }
-  | {
-      /** 请求 id，用于匹配响应。 */
-      id: string;
-      /** 更新指定 Session 的可序列化动态配置。 */
-      method: "sdk.sessions.set";
-      /** Session 与动态配置参数。 */
-      params: {
-        session_id: string;
-        type: string;
-        input: RemoteSessionSetInput;
-        options?: AgentSessionSetOptions;
-      };
     }
   | {
       /** 请求 id，用于匹配响应。 */

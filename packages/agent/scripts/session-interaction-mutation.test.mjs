@@ -247,23 +247,23 @@ test("Agent 集合无需 UI 即可观察 Chat/Work/task，并经原 Session 响�
   });
   t.after(unsubscribe);
   // 不打开 UI，不对单个 Session 调用 subscribe；只订阅 Agent 主体。
-  const origins = [{ category: "chat", type: "channel" }, { category: "work", type: "work" }, { category: "work", type: "task" }];
-  for (const origin of origins) {
-    const session = await agent.sessions.create({ origin });
+  const descriptors = [{ type: "chat", kind: "channel" }, { type: "work", kind: "work" }, { type: "work", kind: "task" }];
+  for (const descriptor of descriptors) {
+    const session = await agent.sessions.create(descriptor);
     const pending = new Promise((resolve) => { waiters.set(session.id, resolve); });
-    const turn = await session.prompt({ actor: { kind: "user", user_id: "local" }, query: origin.type === "task" ? "private-input" : "public-input" });
+    const turn = await session.prompt({ actor: { kind: "user", user_id: "local" }, query: descriptor.kind === "task" ? "private-input" : "public-input" });
     const item = await pending;
-    assert.deepEqual(item.reference, { session_category: origin.category, session_id: session.id,
+    assert.deepEqual(item.reference, { session_type: descriptor.type, session_id: session.id,
       turn_id: turn.id, interaction_id: item.interaction.interaction_id });
     assert.equal(item.can_respond, true);
     assert.deepEqual((await agent.interactions.list()).map((entry) => entry.reference), [item.reference]);
     assert.equal((await agent.interactions.list())[0].can_respond, true);
     const response = { type: "question", outcome: "resolved", payload: { answers: [{
       question_id: item.interaction.request.payload.questions[0].question_id,
-      value: origin.type === "task" ? "private-answer-fixture" : "public-answer",
+      value: descriptor.kind === "task" ? "private-answer-fixture" : "public-answer",
     }] } };
     await assert.rejects(agent.interactions.respond({ reference: { ...item.reference, turn_id: "wrong-turn" }, response }), /turn reference mismatch/);
-    if (origin.type === "task") {
+    if (descriptor.kind === "task") {
       await assert.rejects(agent.interactions.respond({ reference: item.reference, response }), /private submission endpoint/);
       const receipt = await agent.interactions.submit_private({ reference: item.reference, response });
       assert.equal(receipt.response.payload.answers[0].value, "$" + "{secrets.fixture_secret}");
@@ -288,7 +288,7 @@ test("Agent 集合无需 UI 即可观察 Chat/Work/task，并经原 Session 响�
 
 test("历史 pending 没有原运行 waiter 时 can_respond 为 false，读取及回应均不恢复执行器", async () => {
   const interaction = { interaction_id: "cold", interaction_type: "question", status: "pending", request: create_question_request("cold") };
-  const item = { reference: { session_category: "work", session_id: "cold-session", turn_id: "turn-1", interaction_id: "cold" },
+  const item = { reference: { session_type: "work", session_id: "cold-session", turn_id: "turn-1", interaction_id: "cold" },
     interaction, can_respond: true };
   const collection = new AgentInteractions({
     sessions: { on_removed: () => () => {}, list_cached_sessions: () => [],

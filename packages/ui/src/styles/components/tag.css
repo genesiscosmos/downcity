@@ -1,12 +1,15 @@
-/** tag rendering consumes SDK-owned component roles; no palette values or layout ownership. */
-.dc-tag:where([data-tone="neutral"]) {
-  --tag-background: var(--tag-neutral-background, var(--surface-object-background));
-  --tag-foreground: var(--tag-neutral-foreground);
+/** Default neutral tags and badges consume the current Count recipe on the control
+ * itself, including Item state changes and nested Surface resets. Bare dc-tag labels
+ * use the same defaults. Explicit emphasis, semantic tones and overrides stay local.
+ */
+.dc-tag:where(:not([data-tone]), [data-tone="neutral"]) {
+  --tag-background: var(--tag-neutral-background, var(--count-background, var(--surface-count-background)));
+  --tag-foreground: var(--tag-neutral-foreground, var(--count-foreground));
   --tag-border: var(--tag-neutral-border);
-  --tag-hover-background: var(--tag-neutral-hover-background, var(--surface-object-hover));
-  --tag-hover-foreground: var(--tag-neutral-hover-foreground);
-  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--surface-object-pressed));
-  --tag-pressed-foreground: var(--tag-neutral-pressed-foreground);
+  --tag-hover-background: var(--tag-neutral-hover-background, var(--count-background, var(--surface-count-background)));
+  --tag-hover-foreground: var(--tag-neutral-hover-foreground, var(--count-foreground));
+  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--count-background, var(--surface-count-background)));
+  --tag-pressed-foreground: var(--tag-neutral-pressed-foreground, var(--count-foreground));
 }
 .dc-tag:where([data-tone="neutral"][data-emphasis="subtle"]) {
   --tag-background: var(--tag-neutral-subtle-background);

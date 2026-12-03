@@ -18,11 +18,9 @@ import type {
   AgentCleanArchiveResult,
   AgentSessionForkInput,
   AgentSessionInfo,
-  AgentSessionSetOptions,
   AgentSessionStatus,
   AgentSessionSummaryPage,
   AgentSessionSystemSnapshot,
-  RemoteSessionSetInput,
 } from "@downcity/agent";
 import type {
   ListSessionMessagesInput,
@@ -220,15 +218,6 @@ export class RpcRemoteAgentTransport implements RemoteAgentTransport {
   /** Retry 仅转交原 Session 的控制屏障。 */
   async retry_model_step(session_id: string, type: string, input: import("@downcity/type").SessionModelRetryInput): Promise<import("@downcity/type").SessionModelRetryResult> {
     return await this.client.retry_model_step(session_id, type, input);
-  }
-
-  async set(
-    session_id: string,
-    type: string,
-    input: RemoteSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void> {
-    await this.client.set_session(session_id, type, input, options);
   }
 
   async respond(

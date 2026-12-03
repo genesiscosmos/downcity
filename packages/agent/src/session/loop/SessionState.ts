@@ -15,7 +15,7 @@ import type { Logger } from "@/utils/logger/Logger.js";
 import { SessionTitleTask } from "@/session/loop/SessionTitleTask.js";
 import type { SessionStateOptions } from "@/types/session/SessionState.js";
 import type { SessionStorage } from "@/types/store/SessionStorage.js";
-import type { SessionApprovalMode, WorkspaceRuntime } from "@downcity/type";
+import type { WorkspaceRuntime } from "@downcity/type";
 import { create_session_model_request_warning } from "@/session/messages/SessionModelRequestWarning.js";
 
 /** 创建单个 Session 唯一的可变内存状态。 */
@@ -26,7 +26,6 @@ export function create_session_local_state(input: {
   fallback_workspace_path: string;
 }): SessionLocalState {
   return {
-    configured_approval_mode: "ask",
     ...(input.workspace ? { current_workspace: input.workspace } : {}),
     fallback_workspace_path: input.fallback_workspace_path,
     created_at: Date.now(),
@@ -80,11 +79,6 @@ export class SessionState {
     });
   }
 
-  /** 读取当前 Session 已接受的 Shell 审批模式。 */
-  get_approval_mode(): SessionApprovalMode {
-    return this.state.configured_approval_mode;
-  }
-
   /**
    * 读取当前 session 创建时间。
    */
@@ -124,7 +118,6 @@ export class SessionState {
         // 初始化与中断消息恢复并行，保留恢复提交已推进的活动时间。
         this.state.updated_at = Math.max(this.state.updated_at ?? 0, metadata.updated_at ?? created_at);
         this.state.title = normalize_session_title(metadata.title);
-        this.state.configured_approval_mode = metadata.approval_mode || "ask";
       })();
     }
     const initialize_promise = this.state.initialize_promise;
@@ -153,21 +146,6 @@ export class SessionState {
     if (!model) {
       throw Object.assign(new Error("Agent model is not configured. Configure the Agent model before execution."), { code: "agent_model_required" });
     }
-  }
-
-  /** 接受并持久化当前 Session 的 Shell 审批模式。 */
-  async set_approval_mode(mode: SessionApprovalMode): Promise<boolean> {
-    if (mode === this.state.configured_approval_mode) return false;
-    await this.run_metadata_mutation(async () => {
-      const metadata = await this.store.read_metadata();
-      await this.store.write_metadata({
-        ...metadata,
-        agent_id: this.agent_id,
-        approval_mode: mode,
-      });
-    });
-    this.state.configured_approval_mode = mode;
-    return true;
   }
 
   /** 原子修改 Session 标题并发布唯一的标题 mutation。 */

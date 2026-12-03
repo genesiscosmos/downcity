@@ -53,8 +53,12 @@ export interface SshProcessSession {
     started_at: number;
     /** 当前 OpenSSH 子进程。 */
     process: ChildProcessWithoutNullStreams;
-    /** 有界输出缓冲。 */
+    /** Agent 工具尚未消费的有界脱敏输出缓冲，由 snapshot 消费。 */
     output: string;
+    /** 宿主只读的脱敏累计输出尾部，最多 256000 个 JavaScript 字符，独立于 Agent 消费缓冲。 */
+    cumulative_output: string;
+    /** 宿主累计输出是否因尾部保留策略或脱敏失败抑制而丢失过内容。 */
+    cumulative_truncated: boolean;
     /** 输出是否已经丢弃过前缀。 */
     truncated: boolean;
     /** 进程退出码；运行中为 null。 */

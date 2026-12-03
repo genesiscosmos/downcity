@@ -133,6 +133,7 @@ export async function initCommand(
   if (existing_agent && allowOverwrite) {
     save_agent_config({
       agent_id,
+      approval_mode: existing_agent.approval_mode,
       name: existing_agent.name,
       role: existing_agent.role,
       description: existing_agent.description,

@@ -1,15 +1,12 @@
 /** Shared tag color contract, rebound on every theme boundary. Geometry remains in existing components. */
 :where(:root), [data-theme] {
   --tag-focus-ring: var(--tone-neutral-solid);
-  --tag-neutral-foreground: var(--tone-neutral-text);
   --tag-neutral-border: var(--tone-neutral-border);
   --tag-neutral-subtle-background: var(--tone-neutral-fill-subtle);
   --tag-neutral-subtle-foreground: var(--tone-neutral-text);
   --tag-neutral-outline-background: var(--tone-neutral-background);
   --tag-neutral-outline-foreground: var(--tone-neutral-text);
   --tag-neutral-outline-border: var(--tone-neutral-border-strong);
-  --tag-neutral-hover-foreground: var(--tone-neutral-text-strong);
-  --tag-neutral-pressed-foreground: var(--tone-neutral-text-strong);
   --tag-neutral-strong-background: var(--tone-neutral-fill-strong);
   --tag-neutral-strong-foreground: var(--tone-neutral-text-strong);
   --tag-neutral-solid-background: var(--tone-neutral-solid);
@@ -100,11 +97,12 @@
   --tag-danger-solid-background: var(--tone-danger-solid);
   --tag-danger-solid-foreground: var(--tone-danger-solid-foreground);
   --tag-danger-solid-hover-background: var(--tone-danger-solid-hover);
-  --tag-background: var(--tag-neutral-background, var(--surface-object-background));
-  --tag-foreground: var(--tag-neutral-foreground);
+  /* Default neutral tags resolve Count colors locally at the consuming control. */
+  --tag-background: var(--tag-neutral-background, var(--count-background, var(--surface-count-background)));
+  --tag-foreground: var(--tag-neutral-foreground, var(--count-foreground));
   --tag-border: var(--tag-neutral-border);
-  --tag-hover-background: var(--tag-neutral-hover-background, var(--surface-object-hover));
-  --tag-hover-foreground: var(--tag-neutral-hover-foreground);
-  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--surface-object-pressed));
-  --tag-pressed-foreground: var(--tag-neutral-pressed-foreground);
+  --tag-hover-background: var(--tag-neutral-hover-background, var(--count-background, var(--surface-count-background)));
+  --tag-hover-foreground: var(--tag-neutral-hover-foreground, var(--count-foreground));
+  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--count-background, var(--surface-count-background)));
+  --tag-pressed-foreground: var(--tag-neutral-pressed-foreground, var(--count-foreground));
 }

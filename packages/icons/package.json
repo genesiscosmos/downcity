@@ -6,7 +6,7 @@
     "url": "git+https://github.com/genesiscosmos/downcity.git",
     "directory": "packages/icons"
   },
-  "description": "Downcity 原创参数化 SVG 图标。",
+  "description": "Downcity 参数化 SVG 图标、种子画廊与图形编辑器。",
   "type": "module",
   "license": "MIT",
   "sideEffects": false,
@@ -14,19 +14,24 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./react": { "types": "./dist/react/index.d.ts", "import": "./dist/react/index.js" },
+    "./gallery": { "types": "./dist/gallery/index.d.ts", "import": "./dist/gallery/index.js" },
+    "./editor": { "types": "./dist/editor/index.d.ts", "import": "./dist/editor/index.js" },
+    "./react/editor": { "types": "./dist/react/editor/index.d.ts", "import": "./dist/react/editor/index.js" },
     "./react/*": { "types": "./dist/react/icons/*.d.ts", "import": "./dist/react/icons/*.js" },
     "./definitions/*": { "types": "./dist/definitions/*.d.ts", "import": "./dist/definitions/*.js" },
     "./registry": { "types": "./dist/registry.d.ts", "import": "./dist/registry.js" },
     "./static/*.svg": "./dist/static/*.svg"
   },
   "scripts": {
-    "build": "tsup && node scripts/build_static.mjs",
+    "build": "tsup && node scripts/finalize_react.mjs && node scripts/build_static.mjs",
     "typecheck": "tsc --noEmit && tsc -p preview/tsconfig.json --noEmit",
     "test": "node --test tests/*.test.mjs",
     "preview:build": "node scripts/build_preview.mjs"
   },
-  "peerDependencies": { "react": "^18.2.0 || ^19.0.0" },
+  "peerDependencies": { "react": "^18.2.0 || ^19.0.0", "@downcity/ui": "^1.5.16" },
+  "peerDependenciesMeta": { "@downcity/ui": { "optional": true } },
   "devDependencies": {
+    "@downcity/ui": "workspace:*",
     "@tailwindcss/node": "^4.3.0",
     "tailwindcss": "^4.3.0",
     "@types/react": "^19.2.15",

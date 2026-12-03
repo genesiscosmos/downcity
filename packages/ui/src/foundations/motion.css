@@ -1,5 +1,8 @@
 /** Shared control motion inputs; component skins respect reduced-motion preferences. */
 :where(:root) {
+  /* Pointer feedback is independent of panel lifecycles. */
+  --ui-duration-feedback-in: 80ms;
+  --ui-duration-feedback-out: 50ms;
   --ui-duration-fast: 140ms;
   --ui-duration-normal: 200ms;
   --ui-duration-slow: 220ms;

@@ -41,12 +41,13 @@
   max-height: 90dvh;
   max-width: 90vw;
   translate: -50% -50%;
-  transition: opacity var(--ui-duration-normal) var(--ui-ease-out), scale var(--ui-duration-normal) var(--ui-ease-out);
 }
-.dc-dialog:where([data-starting-style], [data-ending-style]) { opacity: 0; scale: .95; }
+/* Dialog geometry is independent of its short, opacity-only opening feedback. */
+:is(.dc-dialog-motion, .dc-dialog-backdrop) { transition: opacity var(--ui-duration-feedback-in) var(--ui-ease-out); }
+:is(.dc-dialog-motion, .dc-dialog-backdrop):where([data-starting-style], [data-ending-style]) { opacity: 0; }
+:is(.dc-dialog-motion, .dc-dialog-backdrop):where([data-ending-style]) { transition: none; }
 .dc-modal-viewport { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-.dc-alert-dialog { width: 100%; max-width: 28rem; transition: opacity var(--ui-duration-normal) var(--ui-ease-out), scale var(--ui-duration-normal) var(--ui-ease-out); }
-.dc-alert-dialog:where([data-starting-style], [data-ending-style]) { opacity: 0; scale: .95; }
+.dc-alert-dialog { width: 100%; max-width: 28rem; }
 .dc-modal-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .dc-modal-padded-body { padding: 1rem; }
 .dc-modal-header { display: flex; flex-shrink: 0; flex-direction: column; gap: .125rem; padding: 1rem; }
@@ -100,6 +101,6 @@
 .dc-drawer-footer { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; padding-top: 1rem; }
 @media (min-width: 640px) { .dc-sheet:where([data-side="left"], [data-side="right"]) { max-width: 24rem; } }
 @media (prefers-reduced-motion: reduce) {
-  .dc-modal-backdrop, .dc-dialog, .dc-alert-dialog, .dc-sheet, .dc-drawer, .dc-modal-close { transition: none; }
+  .dc-modal-backdrop, .dc-dialog-motion, .dc-dialog-backdrop, .dc-sheet, .dc-drawer, .dc-modal-close { transition: none; }
 }
 }

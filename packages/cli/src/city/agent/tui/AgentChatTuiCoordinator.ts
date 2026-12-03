@@ -27,7 +27,6 @@ import { ApprovalPanelComponent } from "@/city/agent/tui/dialogs/ApprovalDialog.
 import { QuestionPanelComponent } from "@/city/agent/tui/dialogs/QuestionDialog.js";
 import { has_private_questions, supports_private_submission } from "@/city/agent/PrivateQuestions.js";
 import { GenericInteractionPanelComponent } from "@/city/agent/tui/dialogs/InteractionDialog.js";
-import { SecurityPolicyPanelComponent } from "@/city/agent/tui/dialogs/SecurityPolicyDialog.js";
 import type {
   AgentChatPendingInteractionView,
   AgentChatSessionSummaryView,
@@ -123,9 +122,6 @@ export class AgentChatTuiCoordinator {
       open_agent_configuration: async () => {
         await this.stop("configure");
       },
-      show_security_policy_picker: () => {
-        this.show_security_policy_picker();
-      },
       stop: async () => {
         await this.stop();
       },
@@ -141,7 +137,6 @@ export class AgentChatTuiCoordinator {
     this.app_state = {
       agent_id: options.agent_id,
       session_id: options.session_id,
-      security: undefined,
       session_title: undefined,
       model_label: undefined,
       is_executing: false,
@@ -179,10 +174,8 @@ export class AgentChatTuiCoordinator {
     this.security_controller = new ChatSecurityController({
       get_session: () => this.session_subscription.session,
       get_session_id: () => this.current_session_id,
-      get_approval_mode: () => this.app_state.security?.approval_mode,
-      on_status: ({ is_executing, live_execution, security }) => {
+      on_status: ({ is_executing, live_execution }) => {
         this.app_state.live_execution = live_execution;
-        this.app_state.security = security;
         this.set_session_executing(is_executing);
         this.request_render();
       },
@@ -582,7 +575,6 @@ export class AgentChatTuiCoordinator {
 
   /** 提交一轮用户输入并等待权威完成结果；当前故障仍保留原 Turn。 */
   private async run_turn(message: string): Promise<boolean> {
-    if (!(await this.security_controller.wait())) return false;
     const session = this.session_subscription.session;
     if (!session) {
       this.add_error_message("Active Session is not available.");
@@ -709,34 +701,10 @@ export class AgentChatTuiCoordinator {
     this.request_render();
   }
 
-  /** 在输入框下方展示当前 Session 的安全策略选择器。 */
-  private show_security_policy_picker(): void {
-    if (!this.can_open_command_panel()) return;
-    if (!this.app_state.security) {
-      this.add_error_message("Security policy is not available for this Session.");
-      this.request_render();
-      return;
-    }
-    const picker = new SecurityPolicyPanelComponent({
-      current_mode: this.app_state.security.approval_mode,
-      on_select: (mode) => {
-        this.hide_command_panel();
-        this.security_controller.apply(mode);
-      },
-      on_cancel: () => {
-        this.hide_command_panel();
-      },
-    });
-    this.command_panel.show(picker);
-    this.tui.setFocus(this.command_panel as Component);
-    this.request_render();
-  }
-
   /** 判断当前是否允许打开输入框下方交互面板。 */
   private can_open_command_panel(): boolean {
     return !this.stopped
       && !this.command_panel_loading
-      && !this.security_controller.is_updating
       && !this.command_panel.is_active
       && !this.interaction_panel.is_active;
   }
@@ -779,7 +747,6 @@ export class AgentChatTuiCoordinator {
     this.app_state.session_id = session_id;
     this.app_state.session_title = undefined;
     this.app_state.model_label = undefined;
-    this.app_state.security = undefined;
     this.header.set_state(this.app_state);
     this.footer.set_state(this.app_state);
     this.terminal.setTitle(this.build_title());
@@ -808,7 +775,6 @@ export class AgentChatTuiCoordinator {
     if (snapshot.session_id !== this.current_session_id) return;
     this.app_state.session_title = snapshot.title;
     this.app_state.model_label = snapshot.model_label;
-    this.app_state.security = snapshot.security;
     this.app_state.live_execution = snapshot.live_execution;
     this.set_session_executing(snapshot.is_executing);
     this.header.set_state(this.app_state);

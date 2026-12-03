@@ -5,7 +5,6 @@
  */
 
 import type {
-  AgentSessionSecurityStatus,
   SessionMessage,
   SessionMutation,
   SessionInteractionRequest,
@@ -22,8 +21,6 @@ export interface ChatSessionSnapshot {
   model_label?: string;
   /** 当前 Session 的完整可见与内部 Message 快照。 */
   messages: SessionMessage[];
-  /** 当前 Session configured 与 effective 审批模式。 */
-  security: AgentSessionSecurityStatus;
   /** 读取快照时 Session 是否正在执行 Turn。 */
   is_executing: boolean;
   /** 原执行生命周期仍需保护；当前失败不等于完成。 */

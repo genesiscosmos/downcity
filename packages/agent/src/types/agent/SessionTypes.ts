@@ -6,7 +6,7 @@
  * - session actor 方法接口拆到 `SessionActor.ts`。
  */
 
-import type { ModelClient, SessionApprovalMode, SessionDescriptor } from "@downcity/type";
+import type { ModelClient, SessionDescriptor } from "@downcity/type";
 import type { SessionSystemBlock, SessionSystemBlockSource } from "@downcity/type/session";
 
 /**
@@ -68,70 +68,12 @@ export interface AgentListSessionsInput {
   query?: string;
 }
 
-/**
- * Session 可变配置。
- */
-export interface AgentSessionSetInput {
-  /**
-   * 当前 Session 的安全策略。
-   *
-   * 关键点（中文）
-   * - configured 值在 `set()` 返回前被 Session 接受。
-   * - 执行面在下一 Session Step 检查点原子提交该值。
-   */
-  security?: AgentSessionSecurityConfig;
-}
-
-/** Session 配置提交后的 Action 可观测性选项。 */
-export interface AgentSessionSetOptions {
-  /**
-   * 是否把真实配置变化持久化为包含 completed Action Part 的 Agent Message。
-   *
-   * 关键点（中文）
-   * - 默认值为 true。
-   * - 设为 false 只关闭 Action Part 历史，不影响配置写入与检查点提交。
-   * - 适用于 Session 初始化、恢复与其他不应进入时间线的宿主装配流程。
-   */
-  persist_action?: boolean;
-
-  /**
-   * 是否在 Action Part 所属 Agent Message 持久化成功后发布对应 Session Mutation。
-   *
-   * 关键点（中文）
-   * - 默认跟随 `persist_action`。
-   * - 只有 `persist_action=true` 时才允许设为 true，避免发布不存在于 canonical Message 历史中的事件。
-   */
-  publish_mutation?: boolean;
-}
-
-/** 可通过本地或远程 Session 动态更新的安全策略。 */
-export interface AgentSessionSecurityConfig {
-  /** 高风险操作是否需要用户逐次审批。 */
-  approval_mode: SessionApprovalMode;
-}
-
-/** 远程 Session 可序列化的动态配置输入。 */
-export interface RemoteSessionSetInput {
-  /** 当前远程 Session 的安全策略。 */
-  security?: AgentSessionSecurityConfig;
-}
-
-/** Session 当前安全状态。 */
-export interface AgentSessionSecurityStatus {
-  /** Session 已接受的 configured 审批模式。 */
-  approval_mode: SessionApprovalMode;
-  /** 执行面在最近 Step 检查点提交的审批模式。 */
-  effective_approval_mode: SessionApprovalMode;
-}
-
 /** Session 当前运行状态。 */
 export type AgentSessionStatus = import("@downcity/type").SessionRuntimeSnapshot & {
   /** 当前 Session 的稳定标识。 */
   id: string;
   /** 当前 Turn 的普通输入占用对象，空闲时为 null。 */
   occupied_by?: import("../sdk/SessionPromptActor.js").SessionPromptActor | null;
-  /** 当前 Session 的安全状态。 */
-  security: AgentSessionSecurityStatus;
 }
 
 /**

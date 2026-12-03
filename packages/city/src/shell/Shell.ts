@@ -10,6 +10,7 @@
 import path from "node:path";
 import { read_shell_agent_references } from "./session/ShellAgentReferences.js";
 import { ShellCompletionDelivery } from "./session/ShellCompletionDelivery.js";
+import { read_session_output } from "./session/ShellSessionOutput.js";
 import type { ShellCompletionHandler } from "@downcity/type/shell";
 import type {
   ShellActionResponse,
@@ -273,6 +274,11 @@ export class Shell {
         ...(item.completion_target ? { owner: { agent_id: item.completion_target.agent_id,
           type: item.completion_target.type, session_id: item.completion_target.session_id } } : {}),
       }));
+  }
+
+  /** 只读既有会话及脱敏日志；不进入工具执行上下文，不创建或恢复任何执行资源。 */
+  async read_session_output(shell_id: string): Promise<import("@downcity/type/shell").WorkspaceShellOutput | null> {
+    return await read_session_output(this.state, this.binding?.data_path, shell_id);
   }
 
   /** 在当前 Workspace 的持久 Sandbox 中执行一次短命令。 */

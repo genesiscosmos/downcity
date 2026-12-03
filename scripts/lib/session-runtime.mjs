@@ -19,7 +19,7 @@ const city_source = path.join(public_root, "packages/city/src/");
 
 /** Import only pure runtime modules, with source-local aliases and TS transformation. */
 export async function load_runtime(agent_database = true, protocol = "current", filesystem = false) {
-  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
+  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14", "historical-v15"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
   const historical_version = protocol === "current" ? undefined : Number(protocol.slice("historical-v".length));
   // City 的错误类使用 TS 参数属性；由已安装编译器转换，避免依赖 Node 的实验转换模式。
   const typescript = agent_database ? create_require(path.join(city_source, "offline.cjs"))("typescript") : undefined;

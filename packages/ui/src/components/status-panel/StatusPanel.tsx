@@ -1,19 +1,14 @@
 "use client";
 /**
- * ChatInput 上方共用的状态面板：同一外壳从胶囊组向上展开为内容面板。
- * 底部分类与内容共用底色和圆角，按实测宽高过渡；内容保持完整宽度，避免文字随外壳挤压。
- * 内容高度由 ResizeObserver 跟随，分类切换、表单变化与队列增减均从当前高度平滑过渡。
- *
- * 展开状态属于当前会话，默认收起；宿主可启用待处理交互自动展开，支持异步加载。
- * 按完整交互身份去重，每个新交互展开一次；同一交互刷新保留手动选择，分类清空后收起。
- * 收起和切换保留未提交表单，隐藏区域
- * 退出焦点与辅助技术访问；不同交互之间仍由交互卡片的 key 释放临时输入。
- * 这里只保存已提交交互的身份，不保存答案或私密值。
+ * ChatInput 上方的状态分类，通过共享 Popover 展示队列、交互、子会话和 Shell。
+ * 分类触发器保持自然尺寸；浮层负责定位、关闭与焦点管理，不测量或过渡外壳宽高。
+ * 打开状态属于当前会话；每个新待处理交互可自动打开一次，分类清空后关闭。
+ * 浮层关闭和分类切换保留表单，隐藏内容退出焦点与辅助技术访问。
+ * 会话或交互身份变化时释放临时输入；这里只保存已提交身份，不保存答案或私密值。
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { TbHierarchy2, TbListDetails, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
-import { motion, useReducedMotion } from "framer-motion";
-import { PillSwitcher } from "../pill-switcher";
+import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
 import type { StatusPanelProps, StatusTab, StatusPillLabelProps } from "../../types/status-panel";
 import { PendingInteractionArea } from "./PendingInteractionArea";
@@ -25,17 +20,8 @@ import { SubSessionList } from "./SubSessionList";
 function StatusPanelContent<Address>({ queue, interactions, auto_expand_interactions = false, sub_sessions, shells, error }: StatusPanelProps<Address>) {
   const translate = use_translation("chat");
   const panel_id = useId();
-  const reduce_motion = useReducedMotion();
-  const container_ref = useRef<HTMLElement>(null);
-  const switcher_ref = useRef<HTMLDivElement>(null);
-  const content_ref = useRef<HTMLDivElement>(null);
-  const [content_height, set_content_height] = useState(0);
-  const [available_width, set_available_width] = useState(0);
-  const [pill_width, set_pill_width] = useState(0);
   const [selected_tab, set_selected_tab] = useState<StatusTab>("");
   const seen_interaction_keys = useRef(new Set<string>());
-  // 收起时保留最后一个内容的布局，使高度能够完整过渡到零。
-  const [display_tab, set_display_tab] = useState<StatusTab>("queue");
   const [submitted_keys, set_submitted_keys] = useState<ReadonlySet<string>>(() => new Set());
   const pending = interactions?.items.filter((item) => item.part.status === "pending"
     && !submitted_keys.has(item.key ?? item.part.interaction_id)) ?? [];
@@ -52,7 +38,6 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
       has_new_interaction = true;
     }
     if (!has_new_interaction) return;
-    set_display_tab("interaction");
     set_selected_tab("interaction");
   }, [auto_expand_interactions, pending]);
   const sub_session_count = sub_sessions?.items.length ?? 0;
@@ -65,30 +50,6 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
     if (selected_tab && !active_tab) set_selected_tab("");
   }, [active_tab, selected_tab]);
   const has_content = Object.values(counts).some((count) => count > 0);
-  useLayoutEffect(() => {
-    const container = container_ref.current;
-    const switcher = switcher_ref.current;
-    if (!container || !switcher) return;
-    const measure = () => {
-      set_available_width(container.clientWidth);
-      set_pill_width(switcher.offsetWidth);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    observer.observe(switcher);
-    return () => observer.disconnect();
-  }, [has_content]);
-  useLayoutEffect(() => {
-    const content = content_ref.current;
-    if (!content) return;
-    const measure_height = () => set_content_height(content.getBoundingClientRect().height);
-    // 切换提交后立即读取目标高度；后续异步内容和宽度变化由 observer 跟随。
-    measure_height();
-    const observer = new ResizeObserver(measure_height);
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [has_content, display_tab, available_width]);
   if (!has_content) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
     ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbListDetails />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
@@ -96,41 +57,49 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
     ...(sub_session_count ? [{ value: "sub_sessions" as const, label: <StatusPillLabel icon={has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />} label={translate("status_panel.sessions")} count={sub_session_count} /> }] : []),
     ...(shell_count ? [{ value: "shells" as const, label: <StatusPillLabel icon={<TbTerminal2 />} label={translate("status_panel.shells")} count={shell_count} /> }] : []),
   ];
-  return <section ref={container_ref} className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
-    <div data-surface="panel" className="chat-status-surface max-w-full overflow-hidden rounded-surface" style={{
-      width: active_tab ? available_width || "100%" : pill_width ? Math.min(pill_width, available_width || pill_width) : "max-content",
-      borderRadius: "1rem",
-      transition: reduce_motion ? "none" : "width 0.18s ease-out",
-    }}>
-      <motion.div id={panel_id} initial={false}
-        animate={{ height: active_tab ? content_height : 0, opacity: active_tab ? 1 : 0 }}
-        transition={{ duration: reduce_motion ? 0 : 0.2, ease: "easeOut" }}
-        aria-hidden={!active_tab} inert={!active_tab}
-        className="overflow-hidden" style={{ width: available_width }}>
-        <div ref={content_ref} className="flow-root">
-          {/* 测量自然高度而非动画容器，避免高度过渡反过来触发测量循环。 */}
-          <div hidden={display_tab !== "queue"}>{queue ? <MessageQueue {...queue} /> : null}</div>
-          <div hidden={display_tab !== "interaction"}>
-            {interactions ? <PendingInteractionArea items={pending} respond={async (input, private_question, item) => {
-              await interactions.respond(input, private_question, item);
-              set_submitted_keys((current) => new Set([...current, item.key ?? item.part.interaction_id]));
-            }} /> : null}
-          </div>
-          <div hidden={display_tab !== "shells"}>{shells ? <ShellList {...shells} items={active_shells} /> : null}</div>
-          <div hidden={display_tab !== "sub_sessions"}>{sub_sessions ? <SubSessionList {...sub_sessions} /> : null}</div>
-          {error ? <p role="alert" className="status-panel-error px-3 pb-2 text-2xs">{error}</p> : null}
-        </div>
-      </motion.div>
-      {/* 使用可用宽度约束自然尺寸；折叠动画期间也不创建横向滚动区域。 */}
-      <div ref={switcher_ref} className="w-max" style={{ maxWidth: available_width || "100%" }}>
-        <PillSwitcher<StatusTab> value={active_tab} options={options} controlled_panel_id={panel_id}
-          class_name="h-auto min-h-8 flex-wrap bg-transparent [&_[data-pill-option]]:max-w-full [&_[data-pill-option]]:overflow-hidden"
-          aria_label={translate("status_panel.label")} on_value_change={(tab) => {
-            set_display_tab(tab);
-            set_selected_tab((current) => current === tab ? "" : tab);
-          }} />
+  return <section className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
+    <Popover open={!!active_tab} triggerId={active_tab ? `${panel_id}-${active_tab}` : null}
+      onOpenChange={(open, details) => {
+        set_selected_tab(open ? options.find((option) => `${panel_id}-${option.value}` === details.trigger?.id)?.value ?? "" : "");
+      }}>
+      <div data-surface="panel" role="group" aria-label={translate("status_panel.label")}
+        className="chat-status-surface pill-switcher status-panel-tabs relative isolate inline-flex h-auto min-h-8 w-fit max-w-full flex-wrap items-center rounded-full p-1"
+        onKeyDown={(event) => {
+          const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
+          if (!direction && event.key !== "Home" && event.key !== "End") return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-pill-option]"));
+          const current_index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+          if (current_index < 0) return;
+          event.preventDefault();
+          const next_index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current_index + direction + buttons.length) % buttons.length;
+          buttons[next_index].focus();
+          set_selected_tab(options[next_index].value);
+        }}>
+        {options.map((option) => <PopoverTrigger key={option.value} id={`${panel_id}-${option.value}`}
+          data-pill-option={option.value}
+          className="relative inline-flex h-6 min-w-0 max-w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none">
+          <span data-pill-label>{option.label}</span>
+        </PopoverTrigger>)}
       </div>
-    </div>
+      <PopoverContent id={panel_id} side="top" align="start" sideOffset={8} keepMounted
+        aria-label={translate("status_panel.label")} aria-hidden={!active_tab} inert={!active_tab}
+        initialFocus={(interaction_type) => interaction_type === "keyboard"}
+        className="chat-status-panel w-[32rem] max-w-[calc(100vw-1rem)] max-h-[min(70dvh,var(--available-height,100vh))] overflow-y-auto p-0">
+        <div hidden={active_tab !== "queue"}>{queue ? <MessageQueue {...queue} /> : null}</div>
+        <div hidden={active_tab !== "interaction"}>
+          {interactions ? <PendingInteractionArea items={pending} respond={async (input, private_question, item) => {
+            await interactions.respond(input, private_question, item);
+            set_submitted_keys((current) => new Set([...current, item.key ?? item.part.interaction_id]));
+          }} /> : null}
+        </div>
+        <div hidden={active_tab !== "shells"}>{shells ? <ShellList {...shells} items={active_shells} on_select={shells.on_select ? (key) => {
+          shells.on_select?.(key);
+          set_selected_tab("");
+        } : undefined} /> : null}</div>
+        <div hidden={active_tab !== "sub_sessions"}>{sub_sessions ? <SubSessionList {...sub_sessions} /> : null}</div>
+        {error ? <p role="alert" className="status-panel-error px-3 pb-2 text-2xs">{error}</p> : null}
+      </PopoverContent>
+    </Popover>
   </section>;
 }
 

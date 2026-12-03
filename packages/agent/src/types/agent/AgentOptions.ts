@@ -7,7 +7,7 @@
  */
 
 import type { SessionCallbacks } from "./SessionCallback.js";
-import type { ModelClient, AgentTool as Tool, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
+import type { AgentApprovalMode, ModelClient, AgentTool as Tool, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
 
 import type {
   AgentManagedSession,
@@ -33,6 +33,8 @@ export type AgentSessionConstructor = new (
 export interface AgentOptions {
   /** 宿主同步取得执行租约；覆盖排队和整个 Turn，返回幂等释放函数。只读历史不调用。 */
   acquire_execution?: () => () => void;
+  /** 用户指定的 Agent 审批策略；省略为 ask，所有 Session 每次审批读取当前值。仅向可信宿主暴露写入。 */
+  approval_mode?: AgentApprovalMode;
   /** 请求级完成回调注册表；名称与函数在启动时注册，prompt 仅保存名称和参数。 */
   callbacks?: SessionCallbacks;
   /**

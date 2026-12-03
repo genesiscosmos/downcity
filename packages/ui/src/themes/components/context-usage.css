@@ -1,0 +1,8 @@
+/** Provider usage visualization semantics; fixed theme colors, independent of button fills. */
+:where(:root), [data-theme] {
+  --context-usage-grid-empty: var(--tone-neutral-fill);
+  --context-usage-grid-filled: var(--tone-neutral-solid);
+  --context-usage-ring-track: var(--tone-neutral-border);
+  --context-usage-ring-value: var(--tone-neutral-text);
+  --context-usage-foreground: var(--foreground);
+}

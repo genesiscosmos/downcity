@@ -100,7 +100,7 @@ type AgentSessionsOptions = {
   session_composer?: SessionComposer;
 
   /** 所属 Agent 的模型定义；集合只把同一只读引用传给 Session。 */
-  agent: Pick<Agent, "model">;
+  agent: Pick<Agent, "model" | "approval_mode">;
 
   /** 缓存实例时立即装配 Agent 级观察；返回的订阅在释放实例时一并解除。 */
   observe_session?: (session: AgentManagedSession) => () => void;
@@ -781,6 +781,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     const workspace_id = input && Object.hasOwn(input, "workspace_id") ? input.workspace_id : context.workspace_id;
     this.assert_resource_available(workspace_id);
     const behavior_revision = this.behavior_revision;
+    const executing_agent = this.agent;
     const created = new this.session_class({
       acquire_execution: () => {
         if (behavior_revision !== this.behavior_revision) throw new Error("Session behavior changed; restore this Session before executing");
@@ -810,7 +811,11 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       instruction_system_blocks: instruction_blocks(),
       get_instruction_system_blocks: instruction_blocks,
       get_workspace: () => context.get_workspace(),
-      agent: execution_model ? Object.freeze({ model: execution_model }) : this.agent,
+      agent: execution_model ? Object.freeze({
+        model: execution_model,
+        // 可信执行配置只冻结模型；审批策略始终属于实际执行 Agent。
+        get approval_mode() { return executing_agent.approval_mode; },
+      }) : this.agent,
       get_hooks: () => { assert_profile(); return profile?.resources.hooks ?? context.get_hooks(); },
       completions: profile ? context.result_completions : context.completions,
       child_work: profile ? undefined : context.child_work,

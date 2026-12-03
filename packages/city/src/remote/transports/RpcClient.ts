@@ -25,11 +25,9 @@ import type {
   AgentArchiveSessionsResult,
   AgentCleanArchiveResult,
   AgentSessionInfo,
-  AgentSessionSetOptions,
   AgentSessionStatus,
   AgentSessionSummaryPage,
   AgentSessionSystemSnapshot,
-  RemoteSessionSetInput,
 } from "@downcity/agent";
 import type {
   ListSessionMessagesInput,
@@ -329,18 +327,6 @@ export class RpcClient {
       method: "sdk.sessions.retry_model_step", params: { session_id, type, input },
     });
     return data.result;
-  }
-
-  async set_session(
-    session_id: string,
-    type: string,
-    input: RemoteSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void> {
-    await this.request<{ queued: true }>({
-      method: "sdk.sessions.set",
-      params: { session_id: session_id, type, input, ...(options ? { options } : {}) },
-    });
   }
 
   async respond_session_interaction(

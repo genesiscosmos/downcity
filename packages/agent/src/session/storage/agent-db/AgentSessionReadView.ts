@@ -27,7 +27,6 @@ export function project_agent_session_record(agent_id: string, row: AgentSession
 export function project_agent_session_metadata(agent_id: string, row: AgentSessionRecord, configuration?: AgentSessionConfigurationRow): SessionHistoryMeta {
   const { id, ...summary } = project_agent_session_record(agent_id, row);
   return { ...summary, session_id: id, agent_id, v: 2, timezone: row.timezone, updated_at: row.updated_at,
-    ...(configuration?.approval_mode ? { approval_mode: configuration.approval_mode } : {}),
     ...(configuration?.execution_profile ? { execution_profile: JSON.parse(configuration.execution_profile) } : {}),
   };
 }
@@ -47,7 +46,6 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
       await assert_record();
       const config = await lease.read<AgentSessionConfigurationRow>({ command: "configuration", session_id: row.session_id });
       return { system_snapshot: config.system_snapshot,
-        ...(config.approval_mode ? { approval_mode: config.approval_mode } : {}),
         ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) } : {}),
       };
     },

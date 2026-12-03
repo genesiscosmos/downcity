@@ -6,8 +6,6 @@
  * - 会话消息直接使用 @downcity/agent 的 canonical SessionMessage，不在此复制。
  */
 
-import type { AgentSessionSecurityStatus } from "@downcity/agent";
-
 /** 审批面板展示的一条真实请求明细。 */
 export interface ApprovalPanelDetail {
   /** 明细字段的短标签。 */
@@ -53,9 +51,6 @@ export interface AppState {
 
   /** 当前 session id。 */
   session_id: string;
-
-  /** 当前 Session configured 与 effective 审批模式快照；加载前为空。 */
-  security?: AgentSessionSecurityStatus;
 
   /**
    * 当前 session 可读标题。

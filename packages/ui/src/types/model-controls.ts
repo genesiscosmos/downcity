@@ -1,6 +1,6 @@
 /** 模型控件展示协议；价格、推理与能力字段复用共享 City 目录类型。 */
 import type { ModelReference } from "@downcity/type";
-import type { CityModelDescriptor, SessionApprovalMode } from "@downcity/type";
+import type { CityModelDescriptor } from "@downcity/type";
 import type { ReactNode } from "react";
 import type { ChatControlMessages } from "./chat-controls";
 
@@ -79,13 +79,6 @@ export interface ReasoningOptionsProps extends ChatControlMessages {
   /** 模型声明的可用档位，顺序保持不变。 */ efforts: NonNullable<CityModelDescriptor["reasoning"]>["efforts"];
   /** 当前显式档位；省略表示自动。 */ selected_effort?: string;
   /** 保存选择，undefined 表示自动。 */ on_select(reasoning_effort?: string): Promise<void>;
-}
-/** 审批模式选择器。 */
-export interface ChatApprovalModeSelectorProps extends ChatControlMessages {
-  /** 宿主当前配置，未提供时禁用选择。 */ configuration?: {
-    /** 当前共享 Session 审批模式。 */ approval_mode: SessionApprovalMode;
-  };
-  /** 保存审批模式，由宿主处理异常。 */ set_approval_mode(approval_mode: SessionApprovalMode): Promise<void>;
 }
 /** SVG 输入输出价格对比图。 */
 export interface ModelPricingChartProps extends ChatControlMessages {

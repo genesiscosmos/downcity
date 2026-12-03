@@ -2,6 +2,8 @@
  * Tabs and toggle painting. Base UI owns selection, focus and activation timing.
  * Tabs line has one pseudo-element indicator; ToggleGroup keeps its measured moving layer.
  */
+@import "../interaction-motion.css";
+
 @layer components {
   .dc-tabs { display: flex; gap: calc(var(--ui-spacing) * 2); }
   .dc-tabs:where([data-orientation="horizontal"]) { flex-direction: column; }
@@ -34,7 +36,6 @@
     line-height: var(--ui-line-height-xs);
     white-space: nowrap;
     outline: none;
-    transition: color var(--ui-duration-fast) var(--ui-ease-standard), background-color var(--ui-duration-fast) var(--ui-ease-standard);
   }
   .dc-tabs-trigger:where([data-orientation="vertical"]) { width: 100%; justify-content: flex-start; }
   .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { color: var(--navigation-selected-foreground); }
@@ -52,7 +53,7 @@
     height: 2px;
     background: var(--navigation-indicator);
     opacity: 0;
-    transition: opacity var(--ui-duration-fast) var(--ui-ease-standard);
+    transition: none;
   }
   .dc-tabs-list-line .dc-tabs-trigger:where([data-active], [aria-selected="true"])::after { opacity: 1; }
   .dc-tabs-list-line .dc-tabs-trigger:where([data-orientation="vertical"])::after { inset-inline: auto -1px; inset-block: 0; width: 2px; height: auto; }
@@ -75,12 +76,11 @@
     line-height: var(--ui-line-height-xs);
     white-space: nowrap;
     outline: none;
-    transition: color var(--ui-duration-fast) var(--ui-ease-standard), background-color var(--ui-duration-fast) var(--ui-ease-standard);
   }
   .dc-toggle-size-sm { --toggle-height: 2rem; --toggle-padding: calc(var(--ui-spacing) * 2); }
   .dc-toggle-size-lg { --toggle-height: 2.5rem; --toggle-padding: calc(var(--ui-spacing) * 3); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
   .dc-toggle:where([data-icon-only="true"]) { width: var(--toggle-height); }
-  .dc-toggle-active-layer { display: flex; height: 100%; align-items: center; justify-content: center; gap: calc(var(--ui-spacing) * 1.5); padding-inline: var(--toggle-padding); border-radius: inherit; background: transparent; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-toggle-active-layer { display: flex; height: 100%; align-items: center; justify-content: center; gap: calc(var(--ui-spacing) * 1.5); padding-inline: var(--toggle-padding); border-radius: inherit; background: transparent; }
   .dc-toggle:where([data-icon-only="true"]) .dc-toggle-active-layer { width: 100%; padding: 0; }
   .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { color: var(--navigation-hover-foreground); }
   .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-hover-background, var(--surface-field-hover)); }
@@ -91,7 +91,7 @@
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-selected-pressed-background, var(--surface-object-pressed)); }
   .dc-toggle-group { position: relative; isolation: isolate; display: flex; width: fit-content; align-items: center; padding: var(--ui-spacing); border-radius: 999px; background: var(--navigation-background, var(--surface-object-background)); }
   .dc-toggle-group:where([data-orientation="vertical"]) { flex-direction: column; align-items: stretch; }
-  .dc-toggle-group-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--navigation-selected-background, var(--surface-object-hover)); opacity: 0; transition: width var(--ui-duration-normal) var(--ui-ease-out), height var(--ui-duration-normal) var(--ui-ease-out), transform var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-normal) var(--ui-ease-out), background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-toggle-group-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--navigation-selected-background, var(--surface-object-hover)); opacity: 0; transition: none; }
   .dc-toggle-group-item { --toggle-height: 1.75rem; position: relative; z-index: 1; flex-shrink: 0; min-width: 2.25rem; padding: 0 calc(var(--ui-spacing) * 2); background: transparent; }
   .dc-toggle-group-item.dc-toggle-size-sm { --toggle-height: 1.5rem; min-width: 2rem; padding-inline: calc(var(--ui-spacing) * 1.5); }
   .dc-toggle-group-item.dc-toggle-size-lg { --toggle-height: 2rem; min-width: 2.5rem; padding-inline: calc(var(--ui-spacing) * 2.5); }

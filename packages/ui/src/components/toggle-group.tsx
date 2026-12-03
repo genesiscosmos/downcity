@@ -4,7 +4,7 @@
  * Downcity ToggleGroup 组件组。
  *
  * 关键说明（中文）
- * - 组件固定为互斥单选，多个项目共享唯一的移动激活层。
+ * - 组件固定为互斥单选，多个项目共享唯一的即时激活层。
  * - 激活层依据真实项目尺寸定位，因此支持不同长度标签和纵向排列。
  * - 尺寸变化由 ResizeObserver 同步，不要求宿主应用手动刷新布局。
  */
@@ -51,7 +51,7 @@ const ToggleGroup = React.forwardRef<HTMLDivElement, Omit<DowncityToggleGroupPro
     else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = element;
   }, [ref]);
 
-  /** 将唯一激活层移动到当前按下的项目位置。 */
+  /** 将唯一激活层直接定位到当前按下的项目。 */
   const update_indicator = React.useCallback(() => {
     const group_element = group_ref.current;
     const indicator_element = indicator_ref.current;

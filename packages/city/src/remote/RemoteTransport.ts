@@ -16,11 +16,9 @@ import type {
   AgentCleanArchiveResult,
   AgentSessionForkInput,
   AgentSessionInfo,
-  AgentSessionSetOptions,
   AgentSessionStatus,
   AgentSessionSummaryPage,
   AgentSessionSystemSnapshot,
-  RemoteSessionSetInput,
 } from "@downcity/agent";
 import type {
   RemoteAgentPowerActionInput,
@@ -92,13 +90,6 @@ export type RemoteSessionTransport = {
   status(session_id: string, type: string): Promise<AgentSessionStatus>;
   /** 向原进程的当前失败绑定提交一次 Retry；不重建 Prompt 或保存回执。 */
   retry_model_step(session_id: string, type: string, input: import("@downcity/type").SessionModelRetryInput): Promise<import("@downcity/type").SessionModelRetryResult>;
-  /** 更新指定 Session 的可序列化动态配置。 */
-  set(
-    session_id: string,
-    type: string,
-    input: RemoteSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void>;
   /** 提交指定 Session 的 Interaction 用户响应。 */
   respond(
     session_id: string,

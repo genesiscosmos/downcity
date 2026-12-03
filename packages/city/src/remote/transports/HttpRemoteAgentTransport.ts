@@ -21,11 +21,9 @@ import type {
   AgentCleanArchiveResult,
   AgentSessionForkInput,
   AgentSessionInfo,
-  AgentSessionSetOptions,
   AgentSessionStatus,
   AgentSessionSummaryPage,
   AgentSessionSystemSnapshot,
-  RemoteSessionSetInput,
 } from "@downcity/agent";
 import type {
   ListSessionMessagesInput,
@@ -571,28 +569,6 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
       });
     if (!payload.success || !payload.result) throw new Error(payload.error || "Remote model retry submission failed");
     return payload.result;
-  }
-
-  async set(
-    session_id: string,
-    type: string,
-    input: RemoteSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void> {
-    const payload = await read_http_json<{
-      success?: boolean;
-      error?: string;
-      queued?: boolean;
-    }>(this.session_url(session_id, type, "/set"), {
-      method: "POST",
-      headers: this.headers({
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify({ ...input, ...(options ? { options } : {}) }),
-    });
-    if (payload.success !== true || payload.queued !== true) {
-      throw new Error(String(payload.error || "Remote session set failed"));
-    }
   }
 
   async respond(

@@ -1,0 +1,25 @@
+/**
+ * Shared paint-only control feedback; panel lifecycles retain their own motion.
+ * Rest rules own the short exit; pointer, keyboard and open states own entry.
+ * Selectable row backgrounds switch directly so deselection cannot fade through
+ * a stale selected fill. Reveals retain the caller's focus and popup semantics.
+ */
+@layer components {
+  :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-tabs-trigger, .dc-toggle, .dc-toggle-active-layer, .dc-hover-feedback) {
+    transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out), color var(--ui-duration-feedback-out) var(--ui-ease-out);
+  }
+  :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-tabs-trigger, .dc-toggle, .dc-hover-feedback):where(:hover, :focus-visible, :active, [data-highlighted], [data-popup-open], [data-open], [data-state="open"]),
+  .dc-toggle:where(:hover, :focus-visible, :active) .dc-toggle-active-layer {
+    transition-duration: var(--ui-duration-feedback-in);
+  }
+  :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure, .dc-selection-feedback, .dc-toggle-group-item) {
+    transition: color var(--ui-duration-feedback-out) var(--ui-ease-out);
+  }
+  /* Visibility switches directly; the control may still paint short color feedback. */
+  .dc-hover-reveal {
+    transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out), color var(--ui-duration-feedback-out) var(--ui-ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure, .dc-selection-feedback, .dc-tabs-trigger, .dc-toggle, .dc-toggle-active-layer, .dc-toggle-group-item, .dc-hover-feedback, .dc-hover-reveal) { transition: none; }
+  }
+}

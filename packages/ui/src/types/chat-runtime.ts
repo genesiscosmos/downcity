@@ -1,5 +1,5 @@
 /** Chat runtime 的可移植状态和宿主回调协议。 */
-import type { DowncityChatApprovalMode, DowncityChatMessage, DowncityChatModelOption, DowncityChatStatus, DowncityChatSubmitInput, DowncityChatSubmitMode } from "./chat";
+import type { DowncityChatMessage, DowncityChatModelOption, DowncityChatStatus, DowncityChatSubmitInput, DowncityChatSubmitMode } from "./chat";
 
 /** 已排队但尚未交给 Agent 执行的输入。 */
 export interface DowncityChatQueuedInput {
@@ -17,7 +17,6 @@ export interface DowncityChatRuntimeOptions {
   /** 初始规范化消息。 */ initial_messages?: DowncityChatMessage[];
   /** 默认模型列表。 */ model_options?: DowncityChatModelOption[];
   /** 当前模型。 */ model_id?: string;
-  /** 当前 approval 模式。 */ approval_mode?: DowncityChatApprovalMode;
   /** 将用户输入提交到宿主 Session。 */ submit_message?: (input: DowncityChatSubmitInput, mode: DowncityChatSubmitMode) => void | Promise<void>;
   /** 请求宿主停止当前 turn。 */ stop_generation?: () => void | Promise<void>;
   /** 将 approval/question 响应写回 Session。 */ respond_interaction?: (interaction_id: string, response: unknown) => void | Promise<void>;
@@ -33,7 +32,6 @@ export interface DowncityChatRuntimeSnapshot {
   /** 当前运行状态。 */ status: DowncityChatStatus;
   /** 模型列表。 */ model_options: DowncityChatModelOption[];
   /** 当前模型。 */ model_id: string;
-  /** approval 模式。 */ approval_mode: DowncityChatApprovalMode;
   /** 当前等待执行的输入队列。 */ queued_inputs: DowncityChatQueuedInput[];
   /** 暂停后不自动调度；显式发送仍可立即执行。 */ queue_paused: boolean;
   /** 正在编辑的条目标识；编辑期间阻止自动调度并锁定队列动作。 */ editing_queue_id?: string;

@@ -1,6 +1,6 @@
 /** Chat runtime：把 Session JSONL、发送队列和宿主执行能力连接到 ChatPanel。 */
 import { session_jsonl_to_chat_messages } from "./session-message";
-import type { DowncityChatApprovalMode, DowncityChatMessage, DowncityChatModelOption, DowncityChatStatus, DowncityChatSubmitInput, DowncityChatSubmitMode } from "../types/chat";
+import type { DowncityChatMessage, DowncityChatModelOption, DowncityChatStatus, DowncityChatSubmitInput, DowncityChatSubmitMode } from "../types/chat";
 import type { DowncityChatRuntimeListener, DowncityChatRuntimeOptions, DowncityChatRuntimeSnapshot } from "../types/chat-runtime";
 
 function create_id(prefix: string): string { return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
@@ -23,7 +23,6 @@ export class DowncityChatRuntime {
       status: "ready",
       model_options: options.model_options ?? [{ id: "default", label: "Default model" }],
       model_id: options.model_id ?? options.model_options?.[0]?.id ?? "default",
-      approval_mode: options.approval_mode ?? "ask",
       queued_inputs: [],
       queue_paused: false,
     };
@@ -82,8 +81,6 @@ export class DowncityChatRuntime {
   set_session_runtime(session_runtime: import("@downcity/type").SessionRuntimeSnapshot): void { this.update({ session_runtime }); }
   /** 修改模型。 */
   set_model(model_id: string): void { this.update({ model_id }); }
-  /** 修改 approval 模式。 */
-  set_approval_mode(approval_mode: DowncityChatApprovalMode): void { this.update({ approval_mode }); }
   /** 取出下一条队列输入。 */
   dequeue(): DowncityChatSubmitInput | undefined {
     if (this.snapshot.queue_paused || this.snapshot.editing_queue_id || this.queued_inputs[0]?.sending) return undefined;

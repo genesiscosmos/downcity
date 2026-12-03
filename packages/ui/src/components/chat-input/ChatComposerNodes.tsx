@@ -31,7 +31,7 @@ function ChatDataView({ node, deleteNode }: NodeViewProps) {
   return <NodeViewWrapper as="span" className="mx-0.5 inline align-baseline">
     <span contentEditable={false} className="group/chat-data relative inline-flex max-w-[16rem] items-center rounded-control bg-[var(--chat-reference-background,var(--surface-object-background))] align-middle text-2xs font-medium text-[var(--chat-reference-foreground)]">
       <span className="inline-flex min-w-0 items-center gap-1 px-1.5 py-0.5"><TbBraces className="size-3 text-[var(--chat-reference-muted-foreground)]" /><span className="truncate">{attributes.data_type}</span></span>
-      <button type="button" className="mr-1 inline-flex size-3.5 items-center justify-center rounded-chip text-[var(--chat-reference-muted-foreground)] opacity-0 transition-opacity hover:text-[var(--chat-reference-foreground)] focus-visible:opacity-100 group-hover/chat-data:opacity-100" onClick={deleteNode}><TbX className="size-2.5" /></button>
+      <button type="button" className="mr-1 inline-flex size-3.5 items-center justify-center rounded-chip text-[var(--chat-reference-muted-foreground)] opacity-0 dc-hover-reveal hover:text-[var(--chat-reference-foreground)] focus-visible:opacity-100 group-hover/chat-data:opacity-100" onClick={deleteNode}><TbX className="size-2.5" /></button>
     </span>
   </NodeViewWrapper>;
 }

@@ -4,10 +4,13 @@
  * Agent 与 Workspace 是独立实体；Agent 定义不保存 Workspace 绑定。
  */
 
+import type { AgentApprovalMode } from "@downcity/type";
 import type { DowncityConfig } from "@/city/types/config/DowncityConfig.js";
 
 /** Downcity 全局数据库中的单个 Agent 配置。 */
 export interface AgentConfig {
+  /** 用户选择的 Agent 审批策略；缺省为 ask，所有会话在审批时读取最新值。 */
+  approval_mode?: AgentApprovalMode;
   /** Agent 的全局稳定标识，也是数据库主键。 */
   agent_id: string;
 
@@ -40,6 +43,8 @@ export interface AgentConfig {
 
 /** 创建 Agent 配置时允许调用方提供的字段。 */
 export interface CreateAgentConfigInput {
+  /** 可信用户创建时选择的审批策略；省略使用 ask。 */
+  approval_mode?: AgentApprovalMode;
   /** Agent 的全局稳定标识。 */
   agent_id: string;
 
@@ -66,6 +71,8 @@ export interface CreateAgentConfigInput {
 
 /** 更新 Agent 配置时允许修改的字段。 */
 export interface UpdateAgentConfigInput {
+  /** 可信用户明确选择的审批策略；省略保留当前值。 */
+  approval_mode?: AgentApprovalMode;
   /** 需要更新的 Agent 全局标识。 */
   agent_id: string;
 

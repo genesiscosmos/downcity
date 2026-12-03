@@ -27,15 +27,19 @@ function popover_content({
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
+  keepMounted = false,
   ...props
 }: PopoverPrimitive.Popup.Props &
   Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+  > & {
+    /** 关闭时保留内容挂载，用于保留尚未提交的表单状态。 */
+    keepMounted?: boolean;
+  }) {
   const theme_container = use_theme_portal_container();
   return (
-    <PopoverPrimitive.Portal container={theme_container}>
+    <PopoverPrimitive.Portal container={theme_container} keepMounted={keepMounted}>
       <PopoverPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}

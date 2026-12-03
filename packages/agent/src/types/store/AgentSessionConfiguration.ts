@@ -18,8 +18,6 @@ export interface AgentSessionConfigurationUpdate {
   model_label?: string | null;
   /** 省略保留的 configured 时区。 */
   timezone?: string;
-  /** 省略保留，null 恢复未显式设置。 */
-  approval_mode?: "ask" | "always-allow" | null;
   /** 省略保留，已有非空引用仅接受语义同值重入。 */
   execution_profile?: SessionExecutionProfileReference;
   /** 省略保留，null 移除显式快照；非空内容不得隐式截断。 */

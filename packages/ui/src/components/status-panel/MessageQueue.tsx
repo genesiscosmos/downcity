@@ -34,7 +34,7 @@ function MessageQueueContent(props: MessageQueueProps) {
       const is_editing = message.message_id === props.editing_message_id;
       const text = read_chat_composer_visible_text(message.input);
       const atom_count = count_chat_composer_atoms(message.input);
-      return <div key={message.message_id} aria-current={is_editing ? "true" : undefined} className="status-panel-item status-panel-queue-item">
+      return <div key={message.message_id} aria-current={is_editing ? "true" : undefined} data-disabled={message.sending || editing ? "" : undefined} className="status-panel-item status-panel-queue-item">
         {/* 状态图标共用固定占位，进入编辑或发送状态时正文保持对齐。 */}
         <span role={is_editing ? "img" : undefined} aria-label={is_editing ? translate("queue.editing") : undefined} title={is_editing ? translate("queue.editing") : undefined} className="flex size-4 shrink-0 items-center justify-center">
           {is_editing ? <TbPencil className="size-3" aria-hidden="true" /> : message.sending ? <TbLoader2 className="status-panel-queue-icon size-3 animate-spin" /> : <TbCornerDownRight className="status-panel-queue-placeholder size-3" />}
@@ -43,11 +43,11 @@ function MessageQueueContent(props: MessageQueueProps) {
           <StatusPanelButton size="inline-icon" aria-label={translate("queue.send_now")} title={translate("queue.send_now")} disabled={message.sending || editing} onClick={() => void props.send_queued_message(message.message_id)}><TbCornerDownRight /></StatusPanelButton>
           <DropdownMenu>
             <DropdownMenuTrigger render={<StatusPanelButton size="inline-icon" aria-label={translate("queue.more")} title={translate("queue.more")} disabled={message.sending || editing}><TbDots /></StatusPanelButton>} />
-            <DropdownMenuContent align="end" className="max-h-none overflow-hidden p-0"><div role="presentation" className="max-h-[min(20rem,var(--available-height,100vh))] overflow-y-auto overscroll-contain p-1">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem disabled={message.sending || editing} onClick={() => props.edit_queued_message(message.message_id)}><TbPencil /><span>{translate("queue.edit")}</span></DropdownMenuItem>
               <DropdownMenuItem disabled={editing || message.sending || index <= first_pending_index} onClick={() => props.pin_queued_message(message.message_id)}><TbPinned /><span>{translate("queue.pin")}</span></DropdownMenuItem>
               <DropdownMenuItem disabled={editing || message.sending} onClick={() => props.remove_queued_message(message.message_id)}><TbTrash /><span>{translate("queue.delete")}</span></DropdownMenuItem>
-            </div></DropdownMenuContent>
+            </DropdownMenuContent>
           </DropdownMenu>
       </div>;
     })}</div>

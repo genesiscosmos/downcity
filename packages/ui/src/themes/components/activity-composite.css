@@ -26,14 +26,34 @@
   --status-panel-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
   --status-panel-muted-foreground: var(--surface-muted-foreground);
   --status-panel-subtle-foreground: var(--surface-subtle-foreground);
-  --status-panel-item-selected-foreground: var(--menu-item-selected-foreground);
-  --status-panel-item-focus-ring: var(--menu-item-focus-ring);
   --status-panel-count-foreground: var(--count-foreground);
   --status-panel-error-foreground: var(--status-failed-foreground);
 
   --interaction-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
   --interaction-muted-foreground: var(--surface-muted-foreground);
   --interaction-error-foreground: var(--status-failed-foreground);
-  --interaction-choice-focus-ring: var(--field-focus-ring, var(--surface-field-focus-ring));
   --interaction-choice-accent: var(--field-foreground, var(--surface-field-foreground));
+}
+
+/* Local composition bindings resolve at the panel, including nested Surface overrides.
+ * Popover category triggers retain shared pill colors and native press/move-out behavior.
+ */
+.status-panel-tabs {
+  --status-panel-count-hover: var(--theme-status-count-hover);
+  --status-panel-count-pressed: var(--theme-status-count-pressed);
+  --pill-hover: var(--surface-item-hover);
+  --pill-selected: var(--surface-item-selected);
+  --pill-active: var(--surface-item-pressed);
+  --navigation-foreground: var(--surface-item-foreground);
+  --navigation-hover-foreground: var(--surface-item-foreground);
+  --navigation-selected-foreground: var(--surface-item-selected-foreground);
+  --navigation-focus-ring: var(--surface-focus-ring);
+}
+.status-panel-queue-item {
+  --surface-action-hover: var(--surface-item-action-hover);
+  --surface-action-pressed: var(--surface-item-action-pressed);
+}
+.status-panel-queue-item:is([aria-current="true"], :has([data-popup-open])) {
+  --surface-action-hover: var(--surface-item-selected-action-hover);
+  --surface-action-pressed: var(--surface-item-selected-action-pressed);
 }

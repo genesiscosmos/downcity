@@ -1,0 +1,337 @@
+/** Reference objects keep their own small state steps below the actual local host fill. */
+
+[data-theme="downcity"] {
+  --theme-surface-page-reference-background: var(--palette-control-f3f3f3);
+  --theme-surface-page-reference-hover: var(--palette-foundation-ebebeb);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-e5e5e5);
+  --theme-surface-panel-reference-background: var(--palette-foundation-e8e8e8);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-e0e0e0);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-dadada);
+  --theme-surface-card-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-card-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
+  --theme-surface-page-reference-background: var(--palette-foundation-121212);
+  --theme-surface-page-reference-hover: var(--palette-control-0e0e0e);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-0b0b0b);
+  --theme-surface-panel-reference-background: var(--palette-foundation-242424);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-202020);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-1d1d1d);
+  --theme-surface-card-reference-background: var(--palette-control-1b1b1b);
+  --theme-surface-card-reference-hover: var(--palette-foundation-171717);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-141414);
+  --theme-surface-popover-reference-background: var(--palette-control-1b1b1b);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-171717);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="graph"] {
+  --theme-surface-page-reference-background: var(--palette-control-f3f3f3);
+  --theme-surface-page-reference-hover: var(--palette-foundation-ebebeb);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-e5e5e5);
+  --theme-surface-panel-reference-background: var(--palette-foundation-e8e8e8);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-e0e0e0);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-dadada);
+  --theme-surface-card-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-card-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="graph"][data-mode="dark"], [data-theme="graph"].dark {
+  --theme-surface-page-reference-background: var(--palette-foundation-121212);
+  --theme-surface-page-reference-hover: var(--palette-control-0e0e0e);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-0b0b0b);
+  --theme-surface-panel-reference-background: var(--palette-foundation-242424);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-202020);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-1d1d1d);
+  --theme-surface-card-reference-background: var(--palette-control-1b1b1b);
+  --theme-surface-card-reference-hover: var(--palette-foundation-171717);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-141414);
+  --theme-surface-popover-reference-background: var(--palette-control-1b1b1b);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-171717);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="mono"] {
+  --theme-surface-page-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-page-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-panel-reference-background: var(--palette-foundation-e9e9e9);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-e1e1e1);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-dbdbdb);
+  --theme-surface-card-reference-background: var(--palette-foundation-f2f2f2);
+  --theme-surface-card-reference-hover: var(--palette-foundation-eaeaea);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-e4e4e4);
+  --theme-surface-popover-reference-background: var(--palette-foundation-f2f2f2);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-eaeaea);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e4e4e4);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="mono"][data-mode="dark"], [data-theme="mono"].dark {
+  --theme-surface-page-reference-background: var(--palette-control-080808);
+  --theme-surface-page-reference-hover: var(--palette-control-040404);
+  --theme-surface-page-reference-pressed: var(--palette-control-010101);
+  --theme-surface-panel-reference-background: var(--palette-foundation-1d1d1d);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-191919);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-161616);
+  --theme-surface-card-reference-background: var(--palette-foundation-121212);
+  --theme-surface-card-reference-hover: var(--palette-control-0e0e0e);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-0b0b0b);
+  --theme-surface-popover-reference-background: var(--palette-foundation-121212);
+  --theme-surface-popover-reference-hover: var(--palette-control-0e0e0e);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-0b0b0b);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+:where(:root), [data-theme="neutral"] {
+  --theme-surface-page-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-page-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-panel-reference-background: var(--palette-foundation-ededed);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-e5e5e5);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-dfdfdf);
+  --theme-surface-card-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-card-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+:where(:root).dark, [data-theme="neutral"][data-mode="dark"], [data-theme="neutral"].dark {
+  --theme-surface-page-reference-background: var(--palette-control-050505);
+  --theme-surface-page-reference-hover: var(--palette-control-010101);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-000000);
+  --theme-surface-panel-reference-background: var(--palette-control-212121);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-1d1d1d);
+  --theme-surface-panel-reference-pressed: var(--palette-control-1a1a1a);
+  --theme-surface-card-reference-background: var(--palette-foundation-121212);
+  --theme-surface-card-reference-hover: var(--palette-control-0e0e0e);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-0b0b0b);
+  --theme-surface-popover-reference-background: var(--palette-control-212121);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-1d1d1d);
+  --theme-surface-popover-reference-pressed: var(--palette-control-1a1a1a);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="zinc"] {
+  --theme-surface-page-reference-background: var(--palette-foundation-f2f2f2);
+  --theme-surface-page-reference-hover: var(--palette-foundation-eaeaea);
+  --theme-surface-page-reference-pressed: var(--palette-foundation-e4e4e4);
+  --theme-surface-panel-reference-background: var(--palette-control-ececed);
+  --theme-surface-panel-reference-hover: var(--palette-control-e4e4e5);
+  --theme-surface-panel-reference-pressed: var(--palette-foundation-dededf);
+  --theme-surface-card-reference-background: var(--palette-foundation-f2f2f2);
+  --theme-surface-card-reference-hover: var(--palette-foundation-eaeaea);
+  --theme-surface-card-reference-pressed: var(--palette-foundation-e4e4e4);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="zinc"][data-mode="dark"], [data-theme="zinc"].dark {
+  --theme-surface-page-reference-background: var(--palette-sidebar-131316);
+  --theme-surface-page-reference-hover: var(--palette-control-0f0f12);
+  --theme-surface-page-reference-pressed: var(--palette-control-0c0c0f);
+  --theme-surface-panel-reference-background: var(--palette-control-222225);
+  --theme-surface-panel-reference-hover: var(--palette-control-1e1e21);
+  --theme-surface-panel-reference-pressed: var(--palette-sidebar-1b1b1e);
+  --theme-surface-card-reference-background: var(--palette-sidebar-131316);
+  --theme-surface-card-reference-hover: var(--palette-control-0f0f12);
+  --theme-surface-card-reference-pressed: var(--palette-control-0c0c0f);
+  --theme-surface-popover-reference-background: var(--palette-control-222225);
+  --theme-surface-popover-reference-hover: var(--palette-control-1e1e21);
+  --theme-surface-popover-reference-pressed: var(--palette-sidebar-1b1b1e);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="slate"] {
+  --theme-surface-page-reference-background: var(--palette-control-f0f2f4);
+  --theme-surface-page-reference-hover: var(--palette-control-e8eaec);
+  --theme-surface-page-reference-pressed: var(--palette-control-e2e4e6);
+  --theme-surface-panel-reference-background: var(--palette-control-e9edf1);
+  --theme-surface-panel-reference-hover: var(--palette-control-e1e5e9);
+  --theme-surface-panel-reference-pressed: var(--palette-control-dbdfe3);
+  --theme-surface-card-reference-background: var(--palette-control-f0f2f4);
+  --theme-surface-card-reference-hover: var(--palette-control-e8eaec);
+  --theme-surface-card-reference-pressed: var(--palette-control-e2e4e6);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="slate"][data-mode="dark"], [data-theme="slate"].dark {
+  --theme-surface-page-reference-background: var(--palette-control-0a1225);
+  --theme-surface-page-reference-hover: var(--palette-control-060e21);
+  --theme-surface-page-reference-pressed: var(--palette-control-030b1e);
+  --theme-surface-panel-reference-background: var(--palette-control-192436);
+  --theme-surface-panel-reference-hover: var(--palette-control-152032);
+  --theme-surface-panel-reference-pressed: var(--palette-sidebar-121d2f);
+  --theme-surface-card-reference-background: var(--palette-control-0a1225);
+  --theme-surface-card-reference-hover: var(--palette-control-060e21);
+  --theme-surface-card-reference-pressed: var(--palette-control-030b1e);
+  --theme-surface-popover-reference-background: var(--palette-control-192436);
+  --theme-surface-popover-reference-hover: var(--palette-control-152032);
+  --theme-surface-popover-reference-pressed: var(--palette-sidebar-121d2f);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="stone"] {
+  --theme-surface-page-reference-background: var(--palette-control-f2f2f1);
+  --theme-surface-page-reference-hover: var(--palette-sidebar-eaeae9);
+  --theme-surface-page-reference-pressed: var(--palette-sidebar-e4e4e3);
+  --theme-surface-panel-reference-background: var(--palette-foundation-ededec);
+  --theme-surface-panel-reference-hover: var(--palette-foundation-e5e5e4);
+  --theme-surface-panel-reference-pressed: var(--palette-control-dfdfde);
+  --theme-surface-card-reference-background: var(--palette-control-f2f2f1);
+  --theme-surface-card-reference-hover: var(--palette-sidebar-eaeae9);
+  --theme-surface-card-reference-pressed: var(--palette-sidebar-e4e4e3);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="stone"][data-mode="dark"], [data-theme="stone"].dark {
+  --theme-surface-page-reference-background: var(--palette-control-171412);
+  --theme-surface-page-reference-hover: var(--palette-control-13100e);
+  --theme-surface-page-reference-pressed: var(--palette-control-100d0b);
+  --theme-surface-panel-reference-background: var(--palette-control-24201f);
+  --theme-surface-panel-reference-hover: var(--palette-control-201c1b);
+  --theme-surface-panel-reference-pressed: var(--palette-sidebar-1d1918);
+  --theme-surface-card-reference-background: var(--palette-control-171412);
+  --theme-surface-card-reference-hover: var(--palette-control-13100e);
+  --theme-surface-card-reference-pressed: var(--palette-control-100d0b);
+  --theme-surface-popover-reference-background: var(--palette-control-24201f);
+  --theme-surface-popover-reference-hover: var(--palette-control-201c1b);
+  --theme-surface-popover-reference-pressed: var(--palette-sidebar-1d1918);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}
+
+[data-theme="blue"] {
+  --theme-surface-page-reference-background: var(--palette-control-f0f2f7);
+  --theme-surface-page-reference-hover: var(--palette-control-e8eaef);
+  --theme-surface-page-reference-pressed: var(--palette-control-e2e4e9);
+  --theme-surface-panel-reference-background: var(--palette-control-e7eef7);
+  --theme-surface-panel-reference-hover: var(--palette-control-dfe6ef);
+  --theme-surface-panel-reference-pressed: var(--palette-control-d9e0e9);
+  --theme-surface-card-reference-background: var(--palette-control-f0f2f7);
+  --theme-surface-card-reference-hover: var(--palette-control-e8eaef);
+  --theme-surface-card-reference-pressed: var(--palette-control-e2e4e9);
+  --theme-surface-popover-reference-background: var(--palette-control-f7f7f7);
+  --theme-surface-popover-reference-hover: var(--palette-foundation-efefef);
+  --theme-surface-popover-reference-pressed: var(--palette-foundation-e9e9e9);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-efefef);
+  --theme-surface-embedded-reference-hover: var(--palette-foundation-e7e7e7);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-e1e1e1);
+  --theme-message-reference-background: var(--palette-foundation-dedede);
+  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
+  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
+}
+
+[data-theme="blue"][data-mode="dark"], [data-theme="blue"].dark {
+  --theme-surface-page-reference-background: var(--palette-control-0a1225);
+  --theme-surface-page-reference-hover: var(--palette-control-060e21);
+  --theme-surface-page-reference-pressed: var(--palette-control-030b1e);
+  --theme-surface-panel-reference-background: var(--palette-control-193585);
+  --theme-surface-panel-reference-hover: var(--palette-control-153181);
+  --theme-surface-panel-reference-pressed: var(--palette-sidebar-122e7e);
+  --theme-surface-card-reference-background: var(--palette-control-12204f);
+  --theme-surface-card-reference-hover: var(--palette-control-0e1c4b);
+  --theme-surface-card-reference-pressed: var(--palette-control-0b1948);
+  --theme-surface-popover-reference-background: var(--palette-control-193585);
+  --theme-surface-popover-reference-hover: var(--palette-control-153181);
+  --theme-surface-popover-reference-pressed: var(--palette-sidebar-122e7e);
+  --theme-surface-embedded-reference-background: var(--palette-foundation-141414);
+  --theme-surface-embedded-reference-hover: var(--palette-sidebar-101010);
+  --theme-surface-embedded-reference-pressed: var(--palette-foundation-0d0d0d);
+  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
+  --theme-message-reference-hover: var(--palette-foundation-242424);
+  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
+}

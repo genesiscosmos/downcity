@@ -15,12 +15,12 @@ function AlertDialogContent({ className, children, ...props }: Primitive.Popup.P
   const theme_container = use_theme_portal_container();
   return (
     <Primitive.Portal container={theme_container}>
-      <Primitive.Backdrop data-slot="alert-dialog-overlay" className="dc-modal-backdrop" />
+      <Primitive.Backdrop data-slot="alert-dialog-overlay" className="dc-modal-backdrop dc-dialog-backdrop" />
       <Primitive.Viewport className="dc-modal-viewport">
         <Primitive.Popup
           data-slot="alert-dialog-content"
           data-surface="popover"
-          className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-alert-dialog", typeof className === "function" ? className(modal_state) : className)}
+          className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-alert-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
           {...props}
         >
           <div className="dc-modal-scroll dc-modal-padded-body">{children}</div>

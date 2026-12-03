@@ -16,7 +16,6 @@ export { ActivityDetailPanel } from "./components/activity-detail-panel";
 export type { ActivityProps, ActivityItemProps, ActivityHeaderProps, ActivityDetailPanelProps } from "./types/activity-components";
 export { ModelSelector } from "./components/model/ModelSelector";
 export { ChatModelSelector, ModelDetails, ModelOptions, ReasoningOptions, SelectorSubmenu } from "./components/model/ChatModelSelector";
-export { ChatApprovalModeSelector } from "./components/model/ChatApprovalModeSelector";
 export { LLMModelIcon } from "./components/model/LLMModelIcon";
 export { ModelPricingChart } from "./components/model/ModelPricingChart";
 export { format_token_count, format_usd_price, format_credit_amount, format_compact_number } from "./lib/model/model_format";
@@ -36,7 +35,7 @@ export { SubSessionList } from "./components/status-panel/SubSessionList";
 export { SubSessionStatusIcon } from "./components/status-panel/SubSessionStatusIcon";
 export { PillSwitcher } from "./components/pill-switcher";
 export type { ChatControlTranslate, ChatControlMessages } from "./types/chat-controls";
-export type { ModelSummary, ModelDisplayPreferences, ModelDetailsProps, ModelConfiguration, ModelPricingPoint, LLMModelIconProps, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ChatApprovalModeSelectorProps, ModelPricingChartProps } from "./types/model-controls";
+export type { ModelSummary, ModelDisplayPreferences, ModelDetailsProps, ModelConfiguration, ModelPricingPoint, LLMModelIconProps, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelPricingChartProps } from "./types/model-controls";
 export type { StatusPanelShellItem, ShellListProps, StatusPanelProps, QueuedMessageResourcesProps, StatusPanelHeaderProps, MessageQueueProps, QueuedChatMessage, PendingInteractionItem, PendingInteractionAreaProps, SubSessionItem, SubSessionListProps, SubSessionStatus, SubSessionStatusIconProps } from "./types/status-panel";
 export type { AgentInteractionProps, InteractionPresentation, QuestionFieldProps } from "./types/agent-interaction";
 export type { PillSwitcherOption, PillSwitcherProps } from "./types/pill-switcher";
@@ -73,7 +72,6 @@ export type {
   DowncityChatChangedFile,
   DowncityChatChangedFileSummary,
   DowncityChatModelOption,
-  DowncityChatApprovalMode,
   DowncityChatMessageRole,
   DowncityChatPanelProps,
   DowncityChatStatus,

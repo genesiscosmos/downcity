@@ -21,6 +21,10 @@ const bundle = await build({
   absWorkingDir: package_root,
   entryPoints: ["preview/main.tsx"],
   bundle: true,
+  // 编辑器从真实发布入口加载；仅 UI peer 定位到公开源码，避免依赖私有应用。
+  alias: {"@downcity/ui": resolve(preview_root, "editor_ui.ts")},
+  // 发布构建不包含 Tailwind 的源码文本，显式扫描编辑器源码生成所需布局类。
+
   format: "iife",
   jsx: "automatic",
   write: false,
@@ -38,6 +42,11 @@ for (const source of Object.keys(bundle.metafile.inputs)) {
   const source_path = resolve(package_root, source);
   if (!source_path.startsWith(preview_root) && !source_path.startsWith(ui_source_root)) continue;
   const text = await read_file(source_path, "utf8");
+  for (const match of text.matchAll(/["'`]([^"'`\n]+)["'`]/g)) candidates.push(...match[1].split(/\s+/));
+}
+
+for (const name of ["editor.tsx", "pin_select.tsx", "scene.tsx"]) {
+  const text = await read_file(new URL(`../src/react/editor/${name}`, import.meta.url), "utf8");
   for (const match of text.matchAll(/["'`]([^"'`\n]+)["'`]/g)) candidates.push(...match[1].split(/\s+/));
 }
 

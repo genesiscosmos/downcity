@@ -19,7 +19,7 @@ import type { JSONContent } from "@tiptap/core";
 import { input_messages } from "./chat-input/messages";
 import { create_chat_composer, read_chat_composer_text } from "./chat-input/chatComposerCodec";
 import { project_chat_composer } from "../lib/chat-document-projection";
-import type { DowncityChatApprovalMode, DowncityChatMessage, DowncityChatPanelProps, DowncityChatThread } from "../types/chat";
+import type { DowncityChatMessage, DowncityChatPanelProps, DowncityChatThread } from "../types/chat";
 import type { DowncityChatQueuedInput } from "../types/chat-runtime";
 
 function format_thread_time(value: DowncityChatThread["updated_at"]): string {
@@ -42,7 +42,7 @@ export function ChatMessageList({ messages, render_message, on_respond_interacti
   return <div className="dc-chat-conversation-content">{messages.filter((message) => message.role !== "system").map((message) => <ChatMessage key={message.id} message={message} render_message={render_message} on_respond_interaction={on_respond_interaction} render_interaction={render_interaction} />)}</div>;
 }
 
-type ChatComposerProps = Pick<DowncityChatPanelProps, "translate" | "status" | "input_placeholder" | "on_submit" | "on_stop" | "on_attach" | "model_options" | "model_id" | "on_model_change" | "approval_mode" | "on_approval_mode_change"> & {
+type ChatComposerProps = Pick<DowncityChatPanelProps, "translate" | "status" | "input_placeholder" | "on_submit" | "on_stop" | "on_attach" | "model_options" | "model_id" | "on_model_change"> & {
   /** 输入所属的 Session，变更时重建独立草稿。 */ editor_key?: string;
   /** 唯一状态面板与队列适配器；省略时输入区仍可独立挂载。 */
   composer_status?: Omit<ChatComposerStatusProps, "on_edit" | "session_key">;
@@ -50,7 +50,7 @@ type ChatComposerProps = Pick<DowncityChatPanelProps, "translate" | "status" | "
 };
 
 /** ChatPanel 的场景适配：输入事务与节点完全使用 ChatInput。 */
-export function ChatComposer({ translate, editor_key = "chat-panel", status = "ready", input_placeholder, on_submit, on_stop, on_attach, model_options = [], model_id, on_model_change, approval_mode = "ask", on_approval_mode_change, composer_status }: ChatComposerProps) {
+export function ChatComposer({ translate, editor_key = "chat-panel", status = "ready", input_placeholder, on_submit, on_stop, on_attach, model_options = [], model_id, on_model_change, composer_status }: ChatComposerProps) {
   const [draft, set_draft] = useState(() => create_chat_composer());
   const [submit_error, set_submit_error] = useState<string>();
   const previous_draft = useRef<JSONContent | undefined>(undefined);
@@ -79,7 +79,7 @@ export function ChatComposer({ translate, editor_key = "chat-panel", status = "r
         catch (error) { set_submit_error(String(error)); throw error; }
       }}
       attachments={{ list_files: async () => [], read_file: async () => { throw new Error("Workspace files are not configured"); } }}
-      toolbar={<>{on_attach ? <button type="button" onClick={on_attach} aria-label="Attach"><Paperclip className="size-4" /></button> : null}{on_model_change && model_options.length ? <select aria-label="Model" value={model_id} onChange={event => void on_model_change(event.target.value)}>{model_options.map(option => <option value={option.id} key={option.id}>{option.label}</option>)}</select> : null}{on_approval_mode_change ? <select aria-label="Approval mode" value={approval_mode} onChange={event => void on_approval_mode_change(event.target.value as DowncityChatApprovalMode)}><option value="ask">Ask</option><option value="always-allow">Allow</option></select> : null}</>}
+      toolbar={<>{on_attach ? <button type="button" onClick={on_attach} aria-label="Attach"><Paperclip className="size-4" /></button> : null}{on_model_change && model_options.length ? <select aria-label="Model" value={model_id} onChange={event => void on_model_change(event.target.value)}>{model_options.map(option => <option value={option.id} key={option.id}>{option.label}</option>)}</select> : null}</>}
     /></div>{submit_error ? <p role="alert" className="dc-chat-error-text text-xs">{submit_error}</p> : null}
   </div>;
 }
@@ -90,13 +90,12 @@ export function ChatHistory({ threads, current_thread_id, loading, has_more, on_
 }
 
 /** 组合顶部栏、对话滚动区、消息和输入区的通用 Chat Panel。 */
-export function ChatPanel({ className, runtime, translate, agent, thread, threads = [], messages: provided_messages = [], status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true, on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…", earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder, model_options: provided_model_options, model_id: provided_model_id, on_model_change, approval_mode: provided_approval_mode, on_approval_mode_change, on_submit, on_stop, on_respond_interaction, render_interaction, on_attach, on_create_thread, on_select_thread, on_archive_thread, on_load_more_threads, render_message, render_header_actions, render_footer, on_retry_message, retry_message_id, activity_host, status_panel, model_retry, ...props }: DowncityChatPanelProps) {
+export function ChatPanel({ className, runtime, translate, agent, thread, threads = [], messages: provided_messages = [], status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true, on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…", earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder, model_options: provided_model_options, model_id: provided_model_id, on_model_change, on_submit, on_stop, on_respond_interaction, render_interaction, on_attach, on_create_thread, on_select_thread, on_archive_thread, on_load_more_threads, render_message, render_header_actions, render_footer, on_retry_message, retry_message_id, activity_host, status_panel, model_retry, ...props }: DowncityChatPanelProps) {
   const runtime_snapshot = useSyncExternalStore(useMemo(() => runtime ? (listener: () => void) => runtime.subscribe(listener) : () => () => {}, [runtime]), () => runtime?.get_snapshot() ?? null, () => runtime?.get_snapshot() ?? null);
   const messages = runtime_snapshot?.messages ?? provided_messages;
   const status = runtime_snapshot?.status ?? provided_status;
   const model_options = runtime_snapshot?.model_options ?? provided_model_options;
   const model_id = runtime_snapshot?.model_id ?? provided_model_id;
-  const approval_mode = runtime_snapshot?.approval_mode ?? provided_approval_mode;
   const [show_history, set_show_history] = useState(history_open);
   const conversation_ref = useRef<HTMLDivElement>(null);
   const [is_at_bottom, set_is_at_bottom] = useState(true);
@@ -135,7 +134,7 @@ export function ChatPanel({ className, runtime, translate, agent, thread, thread
         });
       }}>{earlier_loading ? <LoaderCircle className="animate-spin" size={12} /> : null}{earlier_loading ? earlier_loading_label : earlier_label}</button> : null}{earlier_error ? <p role="alert">{earlier_error}</p> : null}</div> : null}{visible_messages.length ? visible_messages.map((message: DowncityChatMessage) => <ChatMessage key={message.id} message={message} agent={agent} retry_message_id={runtime_snapshot?.retry_message_id ?? retry_message_id} on_retry_message={runtime ? id => runtime.retry(id) : on_retry_message} model_retry={runtime_snapshot?.session_runtime?.model_retry ?? model_retry} render_message={render_message} on_respond_interaction={runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction} render_interaction={render_interaction} />) : <div className="dc-chat-empty"><MessageCircle /><h2>{empty_title}</h2><p>{empty_description}</p></div>}{runtime_snapshot?.error ? <p role="alert" className="dc-chat-error-text text-xs">{runtime_snapshot.error}</p> : null}{render_footer?.()}</div></div>
       {!is_at_bottom ? <button className="dc-chat-scroll-button" aria-label="Scroll to latest message" onClick={() => conversation_ref.current?.scrollTo({ top: conversation_ref.current.scrollHeight, behavior: "smooth" })}><ArrowDown /></button> : null}
-      <ChatComposer translate={translate_controls} key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} editor_key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} status={status} input_placeholder={input_placeholder} model_options={model_options} model_id={model_id} on_model_change={on_model_change ? async next_model_id => { await on_model_change(next_model_id); runtime?.set_model(next_model_id); } : undefined} approval_mode={approval_mode} on_approval_mode_change={on_approval_mode_change ? async next_mode => { await on_approval_mode_change(next_mode); runtime?.set_approval_mode(next_mode); } : undefined} on_submit={(input, mode = "send") => runtime ? runtime.submit(input, mode) : on_submit?.(input, mode)} on_stop={() => runtime ? runtime.stop() : on_stop?.()} on_attach={on_attach} composer_status={{ runtime, snapshot: runtime_snapshot ?? undefined, status_panel, interactions: message_pending_interactions(messages), respond: runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction }} />
+      <ChatComposer translate={translate_controls} key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} editor_key={runtime_snapshot?.session_id ?? thread?.id ?? "chat-panel"} status={status} input_placeholder={input_placeholder} model_options={model_options} model_id={model_id} on_model_change={on_model_change ? async next_model_id => { await on_model_change(next_model_id); runtime?.set_model(next_model_id); } : undefined} on_submit={(input, mode = "send") => runtime ? runtime.submit(input, mode) : on_submit?.(input, mode)} on_stop={() => runtime ? runtime.stop() : on_stop?.()} on_attach={on_attach} composer_status={{ runtime, snapshot: runtime_snapshot ?? undefined, status_panel, interactions: message_pending_interactions(messages), respond: runtime ? (id, response) => runtime.respond_interaction(id, response) : on_respond_interaction }} />
     </div>}
   </div></ActivityProvider></ControlMessagesProvider>;
 }

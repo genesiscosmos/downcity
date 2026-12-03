@@ -92,7 +92,6 @@ export class AgentSessionStorage implements SessionStorage {
       created_at: row.created_at, updated_at: row.updated_at, message_count: row.message_count,
       ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}), ...(row.title ? { title: row.title } : {}),
       ...(row.model_label ? { model_label: row.model_label } : {}), ...(row.preview_text ? { preview_text: row.preview_text } : {}),
-      ...(config.approval_mode ? { approval_mode: config.approval_mode } : {}),
       ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) as SessionExecutionProfileReference } : {}),
     };
   }
@@ -103,8 +102,7 @@ export class AgentSessionStorage implements SessionStorage {
     const current = await this.read_metadata();
     if (metadata.workspace_id !== current.workspace_id) throw new Error("session_workspace_immutable");
     await this.configure({ title: metadata.title ?? null,
-      model_label: metadata.model_label ?? null, timezone: metadata.timezone ?? resolve_system_timezone(),
-      approval_mode: metadata.approval_mode ?? null });
+      model_label: metadata.model_label ?? null, timezone: metadata.timezone ?? resolve_system_timezone() });
   }
 
 

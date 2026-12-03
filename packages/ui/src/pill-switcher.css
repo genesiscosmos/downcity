@@ -1,8 +1,8 @@
 /**
- * Desktop 与 SDK 胶囊分段器共用的连续反馈。
- * hover 背景、滑动胶囊与标签分层绘制，选择提交后保留 hover，由移动胶囊自然覆盖。
- * 各反馈读取独立的最终状态色；opacity 仅负责进入退出，稳定 hover/active 均完整显现。
- * 保留既有背景缩放与滑动，hover、selected、active 缺省时复用同组表面色。
+ * Desktop 与 SDK 胶囊分段器共用的即时选择反馈。
+ * hover 背景、选中胶囊与标签分层绘制，选中项仅由胶囊绘制，避免残留 hover。
+ * 选中位置与显隐直接切换，按压只改变颜色，标签与背景的尺寸保持稳定。
+ * hover、selected、active 缺省时复用同组表面色，颜色反馈使用共享短时序。
  * 测量、首次定位、尺寸同步与键盘导航仍由组件和既有 Hook 管理。
  */
 @import "./layers.css";
@@ -17,7 +17,7 @@
     color: var(--navigation-foreground);
   }
 
-  /* 指示器定位与填充分离，按压缩放不会干扰 Hook 写入的位移坐标。 */
+  /* Hook 负责即时定位，填充层仅提供颜色反馈。 */
   .pill-switcher > [data-pill-indicator] {
     position: absolute;
     z-index: 1;
@@ -26,9 +26,7 @@
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
-    transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      height 220ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
+    transition: none;
   }
 
   .pill-switcher > [data-pill-indicator]::before {
@@ -37,15 +35,14 @@
     inset: 0;
     border-radius: inherit;
     background-color: var(--pill-selected);
-    transform: scale(1);
-    transition: transform 140ms ease-out, background-color 140ms ease-out;
+    transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
 
   /* 按钮不创建层叠上下文，让本地 hover 位于胶囊下、标签位于胶囊上。 */
   .pill-switcher [data-pill-option] {
     background-color: transparent;
     color: var(--navigation-foreground);
-    transition: color 150ms ease-out;
+    transition: color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
 
   .pill-switcher [data-pill-option]:where(:focus-visible) {
@@ -61,8 +58,7 @@
     pointer-events: none;
     background-color: var(--pill-hover);
     opacity: 0;
-    transform: scale(1);
-    transition: opacity 160ms ease-out, transform 140ms ease-out, background-color 140ms ease-out;
+    transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
 
   .pill-switcher [data-pill-label] {
@@ -85,11 +81,11 @@
     color: var(--navigation-selected-foreground);
   }
 
-  /* hover 不依赖选中状态，点击提交时目标背景持续保留；触控不留下粘滞 hover。 */
+  /* 未选中项提供短 hover 反馈；选中项仅由胶囊承担填充。 */
   @media (hover: hover) {
     .pill-switcher [data-pill-option]:where(:not(:disabled):hover)::before {
       opacity: 1;
-      transition-duration: 120ms, 140ms, 140ms;
+      transition-duration: var(--ui-duration-feedback-in);
     }
 
     .pill-switcher [data-pill-option]:where(:not(:disabled):hover) {
@@ -100,8 +96,13 @@
   .pill-switcher [data-pill-option]:where(:not(:disabled):active)::before {
     background-color: var(--pill-active);
     opacity: 1;
-    transform: scale(0.97);
-    transition-duration: 70ms;
+    transition-duration: var(--ui-duration-feedback-in);
+  }
+
+  /* 选中时清除本地 hover/按压层，胶囊移开后旧项不会再露出一帧底色。 */
+  .pill-switcher [data-pill-option]:where([aria-checked="true"])::before {
+    opacity: 0;
+    transition: none;
   }
 
   .pill-switcher [data-pill-option]:where(:not(:disabled):active) {
@@ -111,15 +112,13 @@
   /* 原生按压状态同时驱动当前胶囊的填充反馈，不延迟业务选择。 */
   .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:not(:disabled):active)) > [data-pill-indicator]::before {
     background-color: var(--pill-active);
-    transform: scale(0.97);
-    transition-duration: 70ms;
+    transition-duration: var(--ui-duration-feedback-in);
   }
 
   /* 鼠标按住后移出即恢复；键盘按压保留反馈，触控由原生取消和释放处理。 */
   @media (hover: hover) {
     .pill-switcher [data-pill-option]:where(:active:not(:hover):not(:focus-visible))::before {
       opacity: 0;
-      transform: scale(1);
     }
 
     .pill-switcher [data-pill-option]:where(:active:not(:hover):not(:focus-visible):not([aria-checked="true"])) {
@@ -128,7 +127,6 @@
 
     .pill-switcher:where(:has([data-pill-option][aria-checked="true"]:active:not(:hover):not(:focus-visible))) > [data-pill-indicator]::before {
       background-color: var(--pill-selected);
-      transform: scale(1);
     }
   }
 
@@ -138,11 +136,6 @@
     .pill-switcher [data-pill-option],
     .pill-switcher [data-pill-option]::before {
       transition: none;
-    }
-
-    .pill-switcher > [data-pill-indicator]::before,
-    .pill-switcher [data-pill-option]::before {
-      transform: none;
     }
   }
 }

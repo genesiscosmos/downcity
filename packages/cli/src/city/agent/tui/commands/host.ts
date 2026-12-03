@@ -44,9 +44,6 @@ export interface SlashCommandHost {
   /** 关闭 Chat 并请求外层导航打开当前 Agent 配置。 */
   open_agent_configuration(): Promise<void>;
 
-  /** 展示当前 Session 的安全策略选择器。 */
-  show_security_policy_picker(): void;
-
   /** 停止 TUI。 */
   stop(): Promise<void>;
 }

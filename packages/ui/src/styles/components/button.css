@@ -3,6 +3,8 @@
  * Variants bind theme roles; geometry stays in the owning primitive. State precedence is
  * rest → hover/open/selected → active → disabled. Focus always remains independently visible.
  */
+@import "../interaction-motion.css";
+
 .dc-button:where([data-variant="primary"]) {
   --button-background: var(--button-primary-background);
   --button-foreground: var(--button-primary-foreground);

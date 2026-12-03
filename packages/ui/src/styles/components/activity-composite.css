@@ -72,14 +72,52 @@
 .status-panel-queue-icon { color: var(--status-panel-muted-foreground); }
 .status-panel-source,
 .status-panel-queue-placeholder { color: var(--status-panel-subtle-foreground); }
-.status-panel-item:hover { background: var(--status-panel-item-hover-background, var(--surface-field-background)); }
-.status-panel-item[aria-current="true"] { background: var(--status-panel-item-selected-background, var(--surface-field-hover)); color: var(--status-panel-item-selected-foreground); }
-.status-panel-item:focus-visible {
-  outline: 2px solid var(--status-panel-item-focus-ring);
-  outline-offset: -2px;
-  background: var(--status-panel-item-hover-background, var(--surface-field-background));
+/* Only actionable rows draw interaction feedback; Shell divs remain read-only.
+ * Queue groups rebind action roles for their existing shared child buttons.
+ */
+.status-panel-item:where(button, .status-panel-queue-item):where(:not(:disabled, [data-disabled]):hover),
+.status-panel-queue-item:where(:not([data-disabled]):focus-within) {
+  background: var(--surface-item-hover);
 }
-.status-panel-count { background: var(--status-panel-count-background, var(--count-background, var(--surface-object-background))); color: var(--status-panel-count-foreground); }
+.status-panel-item:where([aria-current="true"], :has([data-popup-open])) {
+  background: var(--surface-item-selected);
+  color: var(--surface-item-selected-foreground);
+}
+.status-panel-item:where(:is([aria-current="true"], :has([data-popup-open])):not(:disabled, [data-disabled]):hover) {
+  background: var(--surface-item-selected-hover);
+}
+.status-panel-item:where(button:not(:disabled):active) { background: var(--surface-item-pressed); }
+.status-panel-item:where(button[aria-current="true"]:not(:disabled):active) { background: var(--surface-item-selected-pressed); }
+button.status-panel-item:focus-visible {
+  outline: 2px solid var(--surface-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Popover triggers reuse pill geometry and local surface roles without a measured indicator. */
+.status-panel-tabs [data-pill-option] { --status-panel-count-background: var(--surface-count-background); }
+.status-panel-tabs [data-pill-option]:where([aria-expanded="true"]) {
+  --status-panel-count-background: var(--surface-item-count-selected);
+  color: var(--surface-item-selected-foreground);
+}
+.status-panel-tabs [data-pill-option]:where([aria-expanded="true"])::before {
+  background: var(--surface-item-selected);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .status-panel-tabs [data-pill-option]:where(:not(:disabled):hover) { --status-panel-count-background: var(--status-panel-count-hover); }
+  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:not(:disabled):hover)::before { background: var(--surface-item-selected-hover); }
+}
+.status-panel-tabs [data-pill-option]:where(:not(:disabled):active) { --status-panel-count-background: var(--status-panel-count-pressed); }
+.status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:not(:disabled):active)::before { background: var(--surface-item-selected-pressed); }
+@media (hover: hover) {
+  .status-panel-tabs [data-pill-option]:where(:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-count-background); }
+  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-item-count-selected); }
+  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible))::before {
+    background: var(--surface-item-selected);
+    opacity: 1;
+  }
+}
+.status-panel-count { background: var(--status-panel-count-background, var(--surface-count-background)); color: var(--status-panel-count-foreground); }
 .status-panel-error { color: var(--status-panel-error-foreground); }
 .status-panel-running-icon,
 .status-panel-shell-state { color: var(--status-running-foreground); }
@@ -100,9 +138,12 @@
 .interaction-card[data-presentation="input"] .interaction-command { background: var(--interaction-command-background, var(--surface-container-background, var(--surface-background))); }
 .interaction-card[data-presentation="input"] :is(.question-text-input, .interaction-note-input):focus-visible { box-shadow: 0 0 0 2px var(--field-focus-ring, var(--surface-field-focus-ring)); }
 .interaction-choice { accent-color: var(--interaction-choice-accent); }
-.question-option:hover { background: var(--interaction-choice-hover-background, var(--menu-item-hover-background, var(--surface-field-background))); }
-.question-option:has(input:checked) { background: var(--interaction-choice-selected-background, var(--menu-item-selected-background, var(--surface-field-hover))); }
-.question-option:has(input:focus-visible) { outline: 2px solid var(--interaction-choice-focus-ring); outline-offset: -2px; }
-.interaction-card[data-presentation="input"] .question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--interaction-choice-active-background, var(--menu-item-active-background, var(--surface-field-focus))); }
-.interaction-card[data-presentation="input"] .question-option:has(input:disabled):hover { background: none; }
-.interaction-card[data-presentation="input"] .question-option:has(input:disabled:checked):hover { background: var(--interaction-choice-selected-background, var(--menu-item-selected-background, var(--surface-field-hover))); }
+/* Both presentations share native :disabled matching, including fieldset disabling.
+ * Disabled options retain their checked state without label hover/press feedback.
+ */
+.question-option:not(:has(input:disabled)):hover { background: var(--surface-item-hover); }
+.question-option:has(input:checked) { background: var(--surface-item-selected); color: var(--surface-item-selected-foreground); }
+.question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--surface-item-selected-hover); }
+.question-option:not(:has(input:disabled)):active { background: var(--surface-item-pressed); }
+.question-option:has(input:checked):not(:has(input:disabled)):active { background: var(--surface-item-selected-pressed); }
+.question-option:has(input:focus-visible) { outline: 2px solid var(--surface-focus-ring); outline-offset: -2px; }

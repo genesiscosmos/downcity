@@ -4,6 +4,7 @@ import { require_agent_id, require_workspace_id, require_resource_value } from "
 /** 只校验可确定的语法；资源存在性、CAS 与引用必须留在用例事务内检查。 */
 export function validate_resource_input(method: string, input: Record<string, unknown>): void {
   if (method.startsWith("agent.")) {
+    require_resource_value(input.approval_mode === undefined || input.approval_mode === "ask" || input.approval_mode === "always-allow", "approval_mode must be ask or always-allow");
     if (method === "agent.create") {
       require_resource_value(typeof input.name === "string" && input.name.trim(), "name is required");
       if (input.id !== undefined) require_agent_id(input.id);

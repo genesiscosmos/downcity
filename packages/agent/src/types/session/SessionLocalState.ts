@@ -7,15 +7,12 @@
  * - 这里只保存运行态，不承载行为逻辑。
  */
 
-import type { SessionApprovalMode, WorkspaceRuntime } from "@downcity/type";
+import type { WorkspaceRuntime } from "@downcity/type";
 
 /**
  * 本地 Session 内存状态。
  */
 export interface SessionLocalState {
-  /** 当前 Session 已接受并持久化的 Shell 审批模式。 */
-  configured_approval_mode: SessionApprovalMode;
-
   /**
    * 当前 Session 正在哪个 Workspace 中干活。
    *

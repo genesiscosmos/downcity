@@ -21,10 +21,10 @@
   --chat-focus-ring: var(--field-focus-ring, var(--surface-field-focus-ring));
   --chat-scroll-background: var(--floating-surface);
   --chat-scroll-shadow: 0 2px 10px var(--palette-chat-shadow);
-  --chat-reference-foreground: var(--tag-neutral-foreground);
+  --chat-reference-foreground: var(--tag-neutral-foreground, var(--tone-neutral-text));
   --chat-reference-muted-foreground: var(--tag-neutral-subtle-foreground);
-  --chat-reference-hover-foreground: var(--tag-neutral-hover-foreground);
-  --chat-reference-pressed-foreground: var(--tag-neutral-pressed-foreground);
+  --chat-reference-hover-foreground: var(--tag-neutral-hover-foreground, var(--tone-neutral-text-strong));
+  --chat-reference-pressed-foreground: var(--tag-neutral-pressed-foreground, var(--tone-neutral-text-strong));
   --chat-model-brand-gemini: var(--palette-model-gemini);
   --chat-model-brand-deepseek: var(--palette-model-deepseek);
   --chat-model-brand-qwen: var(--palette-model-qwen);
@@ -34,6 +34,10 @@
  * Their inner objects use a separate tone so references, code and details remain visible. */
 :where(.dc-message-agent-bubble[data-surface="embedded"]) {
   --surface-background: var(--chat-message-background);
+  --surface-reference-background: var(--theme-message-reference-background);
+  --surface-reference-hover: var(--theme-message-reference-hover);
+  --surface-reference-pressed: var(--theme-message-reference-pressed);
+
 }
 :where(.dc-message-agent-bubble, .dc-message-user-bubble):where([data-surface]) {
   --surface-object-background: var(--tone-neutral-fill-subtle);
@@ -49,7 +53,7 @@
 :where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
   --chat-composer-surface-background: var(--composer-hover);
 }
-:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
+:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
   --chat-composer-surface-background: var(--composer-focus);
 }
 :where(.chat-composer[data-composer-mode="edit"]) {
@@ -58,15 +62,41 @@
 :where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
   --chat-composer-surface-background: var(--composer-edit-hover);
 }
-:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
+:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
   --chat-composer-surface-background: var(--composer-edit-focus);
 }
 :where(.chat-composer[aria-invalid="true"]) {
   --chat-composer-surface-background: var(--chat-composer-invalid-background);
 }
-:where(.chat-composer[aria-invalid="true"]:focus-within) {
+:where(.chat-composer[aria-invalid="true"]:is(:focus-within, :has([data-popup-open]))) {
   --chat-composer-surface-background: var(--chat-composer-invalid-focus);
 }
 :where(.chat-composer[data-surface="panel"]) {
   --surface-background: var(--chat-composer-surface-background);
+}
+
+/* The Composer is a stateful Surface. Rebind its local control group at this root;
+ * controls inherit it, and nested explicit Surfaces reset the group as usual.
+ * Open child menus retain focus feedback while keyboard focus moves into their Portal.
+ * Semantic primary/danger variants keep their own state/foreground contracts.
+ */
+:where(.chat-composer[data-surface="panel"]) {
+  --composer-control-hover: var(--theme-composer-normal-control-hover);
+  --composer-control-pressed: var(--theme-composer-normal-control-pressed);
+  --composer-control-selected-pressed: var(--theme-composer-normal-control-selected-pressed);
+  --surface-action-hover: var(--composer-control-hover);
+  --surface-action-pressed: var(--composer-control-pressed);
+  --surface-action-selected: var(--composer-control-hover);
+  --surface-action-selected-hover: var(--composer-control-pressed);
+  --surface-action-selected-pressed: var(--composer-control-selected-pressed);
+}
+:where(.chat-composer[data-surface="panel"]:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
+  --composer-control-hover: var(--theme-composer-hover-control-hover);
+  --composer-control-pressed: var(--theme-composer-hover-control-pressed);
+  --composer-control-selected-pressed: var(--theme-composer-hover-control-selected-pressed);
+}
+:where(.chat-composer[data-surface="panel"]:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
+  --composer-control-hover: var(--theme-composer-focus-control-hover);
+  --composer-control-pressed: var(--theme-composer-focus-control-pressed);
+  --composer-control-selected-pressed: var(--theme-composer-focus-control-selected-pressed);
 }

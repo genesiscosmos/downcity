@@ -69,7 +69,6 @@ export class ChatSessionSubscription {
         title: info.title?.trim() || "Untitled",
         ...(info.model_label?.trim() ? { model_label: info.model_label.trim() } : {}),
         messages: messages.items,
-        security: status.security,
         is_executing: status.state === "running",
         live_execution: status.live_execution,
         interactions,

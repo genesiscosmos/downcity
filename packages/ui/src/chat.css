@@ -149,7 +149,7 @@
   height: 1lh;
   margin: 0 0.125rem;
   border-radius: 999px;
-  background: var(--chat-reference-background, var(--surface-object-background));
+  background: var(--chat-reference-background, var(--surface-reference-background));
   color: var(--chat-reference-foreground);
   vertical-align: baseline;
   font: inherit;
@@ -207,13 +207,13 @@
 
 .chat-reference-label:hover,
 .chat-reference-action:hover {
-  background: var(--chat-reference-hover-background, var(--surface-object-hover));
+  background: var(--chat-reference-hover-background, var(--surface-reference-hover));
   color: var(--chat-reference-hover-foreground);
 }
 
 .chat-reference-label:active,
 .chat-reference-action:active {
-  background: var(--chat-reference-pressed-background, var(--surface-object-pressed));
+  background: var(--chat-reference-pressed-background, var(--surface-reference-pressed));
   color: var(--chat-reference-pressed-foreground);
 }
 

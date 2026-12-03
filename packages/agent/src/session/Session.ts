@@ -11,11 +11,11 @@ import { type ModelClient, read_model_context_window, read_model_label, type Age
 import { submit_with_execution_lease } from "./SessionExecutionLease.js";
 import { SessionMessages } from "@/session/messages/SessionMessages.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
-import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSetInput, AgentSessionSetOptions, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
+import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import { create_runtime_session_port } from "@/session/storage/RuntimeSessionPort.js";
 import type { SessionPort } from "@/types/session/SessionPort.js";
-import type { SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSessionInteractionInput, SessionApprovalMode, SessionInteractionResult, SessionInteractionRequest, ListSessionMessagesInput, SessionMessagePage, ToolCallContext, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
+import type { SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSessionInteractionInput, SessionInteractionResult, SessionInteractionRequest, ListSessionMessagesInput, SessionMessagePage, ToolCallContext, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
 import type { AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle } from "@/types/sdk/AgentSessionTurn.js";
@@ -91,8 +91,6 @@ export class Session implements AgentSession {
   private readonly session_messages: SessionMessages;
   private readonly events: SessionEventHub;
   private readonly session_interactions: SessionInteractions;
-  /** 当前执行面生效的审批模式；在 Step 检查点从 configured 同步。 */
-  private effective_approval_mode: SessionApprovalMode = "ask";
   private readonly local_state: SessionLocalState;
   /** 所属 Agent 是模型配置唯一事实源，执行模型由 Turn 自己捕获。 */
   private readonly agent: SessionOptions["agent"];
@@ -174,8 +172,8 @@ export class Session implements AgentSession {
     this.session_interactions = new SessionInteractions({
       session_id: this.id,
       messages: this.session_messages,
-      // 审批入口读执行面当前模式；configured 与 effective 的区别保留。
-      read_approval_mode: () => this.effective_approval_mode,
+      // 每次新审批读取执行 Agent 的当前策略；已创建的交互仍等待用户响应。
+      read_approval_mode: () => this.agent.approval_mode,
     });
     this.local_state = create_session_local_state({
       ...(options.workspace ? { workspace: options.workspace } : {}),
@@ -249,7 +247,6 @@ export class Session implements AgentSession {
           this.session_messages.initialize(),
           this.state.initialize(),
         ]);
-        this.effective_approval_mode = this.state.get_approval_mode();
         this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
       })();
     }
@@ -313,8 +310,6 @@ export class Session implements AgentSession {
         return read_model_label(this.agent.model) as AgentSessionStateValues[K];
       case "model_context_window":
         return read_model_context_window(this.agent.model) as AgentSessionStateValues[K];
-      case "approval_mode":
-        return this.state.get_approval_mode() as AgentSessionStateValues[K];
       case "title":
         return this.local_state.title as AgentSessionStateValues[K];
       case "timezone":
@@ -328,65 +323,6 @@ export class Session implements AgentSession {
         throw new Error(`Unsupported session state key: ${String(unreachable)}`);
       }
     }
-  }
-
-  /**
-   * 写入当前 session 默认配置。
-   */
-  async set(
-    input: AgentSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void> {
-    if (this.assert_execution_profile) throw new Error("execution_profile_immutable: configuration belongs to the host");
-    if ("workspace" in input || "workspace_id" in input) throw new Error("session_workspace_immutable");
-    if ("model" in input) throw new Error("agent_model_owned: configure the Agent model");
-    if (!input.security) throw new Error("session.set requires security");
-    const requested_approval_mode = input.security?.approval_mode;
-    if (
-      requested_approval_mode !== undefined &&
-      requested_approval_mode !== "ask" &&
-      requested_approval_mode !== "always-allow"
-    ) {
-      throw new Error("security.approval_mode must be ask or always-allow");
-    }
-    const persist_action = options?.persist_action !== false;
-    const publish_mutation =
-      options?.publish_mutation === undefined
-        ? persist_action
-        : options.publish_mutation;
-    if (!persist_action && publish_mutation) {
-      throw new Error(
-        "session.set publish_mutation requires persist_action",
-      );
-    }
-    const next_approval_mode = requested_approval_mode;
-    const security_changed = next_approval_mode !== undefined
-      ? await this.state.set_approval_mode(next_approval_mode)
-      : false;
-    if (!security_changed) return;
-    const changed_fields = [
-      ...(security_changed
-        ? [`security.approval_mode: ${String(next_approval_mode)}`]
-        : []),
-    ];
-    const completion = changed_fields.length > 0 && persist_action
-      ? {
-          type: "action" as const,
-          id: `session-config:${this.id}:${Date.now()}:${generate_id()}`,
-          title: "Session configuration updated",
-          description: changed_fields.join("; "),
-          publish_mutation,
-        }
-      : undefined;
-    this.session_loop.enqueue_command({
-      kind: "maintenance",
-      execute: async () => {
-        if (security_changed && next_approval_mode) {
-          this.effective_approval_mode = next_approval_mode;
-        }
-      },
-      ...(completion ? { completion } : {}),
-    });
   }
 
   /**
@@ -507,10 +443,6 @@ export class Session implements AgentSession {
       id: this.id,
       ...this.session_loop.execution.snapshot(),
       occupied_by: this.session_loop.occupied_by(),
-      security: {
-        approval_mode: this.state.get_approval_mode(),
-        effective_approval_mode: this.effective_approval_mode,
-      },
     };
   }
 
@@ -636,9 +568,6 @@ export class Session implements AgentSession {
       : messages;
     const forked = await this.create_fork_session(await this.allocate_session_id());
     await forked.initialize();
-    const approval_mode = this.state.get_approval_mode();
-    await forked.state.set_approval_mode(approval_mode);
-    forked.effective_approval_mode = approval_mode;
     const relocated_messages = await relocate_fork_message_files(fork_messages, this.store.attachments, forked.store.attachments);
     await forked.session_messages.import_messages(relocated_messages);
     forked.session_loop.execution.record_context_usage(await forked.store.read_context_usage());

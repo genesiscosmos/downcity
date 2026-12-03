@@ -402,6 +402,25 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           void insert_files([new File([pasted_text], `pasted-text-${Date.now()}.txt`, { type: "text/plain;charset=utf-8" })]);
           return true;
         }
+        // 独立网络链接后补一个不带链接标记的空格，光标落在空格之后便于继续输入。
+        const pasted_url = pasted_text.trim();
+        if (!has_reference_html && !in_inline_code && /^https?:\/\/\S+$/iu.test(pasted_url)) {
+          let valid_url = false;
+          try { valid_url = Boolean(new URL(pasted_url).hostname); } catch { /* 非法地址交回默认粘贴。 */ }
+          if (valid_url) {
+            event.preventDefault();
+            const { state } = view;
+            const link = state.schema.marks.link;
+            const text_marks = state.selection.$from.marks().filter(mark => mark.type !== link);
+            const content = Fragment.fromArray([
+              state.schema.text(pasted_url, link.create({ href: pasted_url }).addToSet(text_marks)),
+              state.schema.text(" ", text_marks),
+            ]);
+            const transaction = state.tr.replaceSelection(new Slice(content, 0, 0)).removeStoredMark(link);
+            view.dispatch(transaction.scrollIntoView().setMeta("paste", true).setMeta("preventAutolink", true));
+            return true;
+          }
+        }
         // 成对的围栏代码块整段恢复成 codeBlock；其余一律交回默认粘贴。
         const fenced_nodes = parse_fenced_paste(pasted_text);
         if (!fenced_nodes) return false;

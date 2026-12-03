@@ -9,7 +9,7 @@
 
 import type {
   SessionApprovalDecision,
-  SessionApprovalMode,
+  AgentApprovalMode,
   SessionApprovalPort,
   SessionApprovalRequestInput,
   SessionInteractionPort,
@@ -20,13 +20,13 @@ import { SESSION_APPROVAL_RESPONSE_SCHEMA } from "@downcity/type";
 /** 把一次高风险操作提交给用户裁定。 */
 export class ApprovalInteraction implements SessionApprovalPort {
   private readonly interactions: SessionInteractionPort;
-  private readonly read_mode: () => SessionApprovalMode;
+  private readonly read_mode: () => AgentApprovalMode;
 
   constructor(options: {
     /** 当前 Session 的通用交互原语。 */
     interactions: SessionInteractionPort;
     /** 读取当前审批模式；每次调用实时取值，模式变更立即生效。 */
-    read_mode: () => SessionApprovalMode;
+    read_mode: () => AgentApprovalMode;
   }) {
     this.interactions = options.interactions;
     this.read_mode = options.read_mode;

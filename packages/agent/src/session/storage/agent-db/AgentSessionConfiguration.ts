@@ -37,9 +37,8 @@ export class AgentSessionConfiguration {
         .run(input.title === undefined ? record.title : input.title,
           input.model_label === undefined ? record.model_label : input.model_label,
           input.timezone ?? record.timezone, record.session_key);
-      database.prepare(`UPDATE session_configuration SET approval_mode = ?, execution_profile = ?, system_snapshot = ?
+      database.prepare(`UPDATE session_configuration SET execution_profile = ?, system_snapshot = ?
         WHERE session_key = ?`).run(
-        input.approval_mode === undefined ? configuration.approval_mode : input.approval_mode,
         input.execution_profile === undefined ? configuration.execution_profile : JSON.stringify(input.execution_profile),
         input.system_snapshot === undefined ? configuration.system_snapshot : input.system_snapshot,
         record.session_key,

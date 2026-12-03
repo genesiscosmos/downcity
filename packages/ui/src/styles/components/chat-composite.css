@@ -27,7 +27,7 @@
   .dc-chat-error-surface { background: var(--chat-error-background); }
   .dc-chat-error-text { color: var(--chat-error-foreground); }
   .dc-chat-muted-text { color: var(--chat-muted-foreground); }
-  .dc-chat-avatar { background: var(--chat-reference-background, var(--surface-object-background)); color: var(--chat-reference-foreground); }
+  .dc-chat-avatar { background: var(--chat-reference-background, var(--surface-reference-background)); color: var(--chat-reference-foreground); }
   .dc-chat-model-tag { background: var(--tag-neutral-subtle-background); color: var(--tag-neutral-subtle-foreground); }
   .dc-chat-model-detail { background: var(--chat-detail-background, var(--surface-object-background)); }
   .dc-chat-model-field { background: var(--field-background, var(--surface-field-background)); color: var(--field-foreground, var(--surface-field-foreground)); }

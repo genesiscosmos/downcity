@@ -13,7 +13,7 @@ import * as React from "react";
 import { cn } from "../lib/utils";
 
 const button_variants = cva(
-  "dc-button inline-flex flex-none items-center justify-center whitespace-nowrap rounded-md border border-transparent transition-colors disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "dc-button inline-flex flex-none items-center justify-center whitespace-nowrap rounded-md border border-transparent disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {

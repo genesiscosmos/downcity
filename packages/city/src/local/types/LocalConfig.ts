@@ -1,6 +1,6 @@
 /** Downcity 本地 Agent 与 Workspace 配置管理视图。 */
 
-import type { JsonObject, ModelReference } from "@downcity/type";
+import type { AgentApprovalMode, JsonObject, ModelReference } from "@downcity/type";
 import type { LocalWorkspaceSshAuthorization } from "./WorkspaceSsh.js";
 
 /** 本地 Workspace 的持久化配置。 */
@@ -43,6 +43,8 @@ export interface LocalGroupConfig {
 
 /** 本地 Agent 的持久化管理视图。 */
 export interface LocalAgentConfig {
+  /** 用户控制的 Agent 审批策略；未配置时为 ask，所有执行入口实时读取。 */
+  approval_mode?: AgentApprovalMode;
   /** Agent 的全局稳定 ID。 */
   agent_id: string;
   /** Agent 的个人化姓名。 */

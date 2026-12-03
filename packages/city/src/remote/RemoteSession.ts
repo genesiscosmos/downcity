@@ -6,11 +6,9 @@
 
 import type {
   AgentSessionInfo,
-  AgentSessionSetOptions,
   AgentSessionForkInput,
   AgentSessionStatus,
   AgentSessionSystemSnapshot,
-  RemoteSessionSetInput,
   RemoteSessionStateKey,
   RemoteSessionStateValues,
 } from "@downcity/agent";
@@ -206,14 +204,6 @@ export class RemoteSession implements RemoteAgentSession {
     await this.ensure_event_pump();
     try { return await this.transport.retry_model_step(this.id, this.type, input); }
     finally { await this.maybe_stop_event_pump(); }
-  }
-
-  /** 更新当前远程 Session 的可序列化动态配置。 */
-  async set(
-    input: RemoteSessionSetInput,
-    options?: AgentSessionSetOptions,
-  ): Promise<void> {
-    await this.transport.set(this.id, this.type, input, options);
   }
 
   /** 提交当前远程 Session 的 Interaction 用户响应。 */

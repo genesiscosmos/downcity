@@ -38,7 +38,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={(modal_state) => cn("dc-modal-backdrop", typeof className === "function" ? className(modal_state) : className)}
+      className={(modal_state) => cn("dc-modal-backdrop dc-dialog-backdrop", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -59,7 +59,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         data-surface="popover"
-        className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-dialog", typeof className === "function" ? className(modal_state) : className)}
+        className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >
         {children}

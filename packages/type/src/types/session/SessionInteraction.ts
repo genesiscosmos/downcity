@@ -17,8 +17,8 @@ export type SessionInteractionStatus =
   | "cancelled"
   | "failed";
 
-/** 高风险操作审批请求是否需要用户逐次确认。 */
-export type SessionApprovalMode = "ask" | "always-allow";
+/** Agent 的审批策略；默认 ask，always-allow 仍保留强制用户确认与宿主资源约束。 */
+export type AgentApprovalMode = "ask" | "always-allow";
 
 /**
  * 发起 Interaction 的调用来源。

@@ -62,16 +62,6 @@ export class AgentHeaderComponent implements Component {
   private build_context(): string {
     const title = this.app_state.session_title?.trim() || "Untitled";
     const model = this.app_state.model_label?.trim() || "Loading";
-    const configured_mode = this.app_state.security?.approval_mode;
-    const security_policy = configured_mode === "always-allow"
-      ? "Always Allow"
-      : configured_mode === "ask"
-        ? "Default"
-        : "Loading";
-    const pending = this.app_state.security &&
-        this.app_state.security.approval_mode !== this.app_state.security.effective_approval_mode
-      ? " (queued)"
-      : "";
-    return `${this.app_state.agent_id} · ${title} · Model: ${model} · Security: ${security_policy}${pending}`;
+    return `${this.app_state.agent_id} · ${title} · Model: ${model}`;
   }
 }

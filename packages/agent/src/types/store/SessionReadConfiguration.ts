@@ -3,8 +3,6 @@ import type { SessionExecutionProfileReference } from "../agent/SessionExecution
 
 /** 配置与消息页独立读取，避免system snapshot阻塞历史展示。 */
 export interface SessionReadConfiguration {
-  /** configured审批模式，不代表当前执行器的effective模式。 */
-  approval_mode?: "ask" | "always-allow";
   /** 不可变执行配置引用，仅作为持久化事实展示。 */
   execution_profile?: SessionExecutionProfileReference;
   /** 显式基础system快照，未设置为null。 */

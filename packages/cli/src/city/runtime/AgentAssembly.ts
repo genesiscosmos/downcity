@@ -81,6 +81,7 @@ export async function create_cli_agent(input: {
     acquire_execution: behavior.acquire_execution,
     callbacks: behavior.callbacks,
     id: input.config.agent_id,
+    approval_mode: input.config.approval_mode ?? "ask",
     name: input.config.name,
     role: input.config.role,
     description: input.config.description,

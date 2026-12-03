@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
 import { z } from "zod";
 import { define_agent_tool, type AgentTool, type ToolCallContext } from "@downcity/type";
-import type { WorkspaceShell, WorkspaceShellSandboxCommandInput, WorkspaceShellSandboxCommandResult } from "@downcity/type/shell";
+import type { WorkspaceShell, WorkspaceShellOutput, WorkspaceShellSandboxCommandInput, WorkspaceShellSandboxCommandResult } from "@downcity/type/shell";
 import type { SshProcessSession, SshCommandOptions } from "./types/Ssh.js";
 import type { SshConnection } from "./SshConnection.js";
 import { ssh_runtime_command } from "./SshInitialization.js";
@@ -95,6 +95,22 @@ export class SshShell implements WorkspaceShell {
         return [...this.sessions.values()].filter(item => item.execution_mode === "session" && item.exit_code === null)
             .map(item => ({ shell_id: item.id, cmd: item.cmd, status: "running", owner: item.owner, started_at: item.started_at }));
     }
+    /**
+     * 只读已脱敏累计尾部与当前状态；不调用会消费 Agent 缓冲的 snapshot，不创建连接。
+     * 自然退出的会话保留到容量清理；显式 stop、dispose 或容量清理删除后返回 null，不恢复远程资源。
+     */
+    async read_session_output(shell_id: string): Promise<WorkspaceShellOutput | null> {
+        const session = this.sessions.get(shell_id);
+        if (!session || session.execution_mode !== "session") return null;
+        return {
+            shell_id: session.id, cmd: session.cmd,
+            ...(session.owner ? { owner: { ...session.owner } } : {}),
+            status: session.exit_code === null ? "running" : session.exit_code === 0 ? "completed" : "failed",
+            output: session.cumulative_output, truncated: session.cumulative_truncated,
+            ...(session.exit_code !== null ? { exit_code: session.exit_code } : {}),
+            started_at: session.started_at,
+        };
+    }
     private owner_id(context: ToolCallContext): string { return `${context.agent_id}:${context.session_type}:${context.session_id}`; }
     private async start(input: SshCommandOptions, execution_mode: SshProcessSession["execution_mode"], context?: ToolCallContext): Promise<SshProcessSession> {
         const serialized = JSON.stringify(input);
@@ -118,7 +134,7 @@ export class SshShell implements WorkspaceShell {
         const payload = Buffer.from(JSON.stringify({ ...input, cwd, env: { ...this.env, ...input.env } })).toString("base64");
         const child = this.connection.start(ssh_runtime_command('exec python3 -c "$1" "$2"', remote_shell_program, payload));
         const session: SshProcessSession = { execution_mode, cmd: input.cmd, started_at: Date.now(),
-            owner: context ? { agent_id: context.agent_id, type: context.session_type, session_id: context.session_id } : undefined, id: `ssh_${crypto.randomUUID()}`, process: child, owner_context_id: context ? this.owner_id(context) : undefined, output: "", truncated: false, exit_code: null, cleanup: () => { } };
+            owner: context ? { agent_id: context.agent_id, type: context.session_type, session_id: context.session_id } : undefined, id: `ssh_${crypto.randomUUID()}`, process: child, owner_context_id: context ? this.owner_id(context) : undefined, output: "", truncated: false, cumulative_output: "", cumulative_truncated: false, exit_code: null, cleanup: () => { } };
         this.sessions.set(session.id, session);
         const stdout_decoder = new StringDecoder("utf8");
         const stderr_decoder = new StringDecoder("utf8");
@@ -128,10 +144,14 @@ export class SshShell implements WorkspaceShell {
             try {
                 const safe = redactor ? (final ? redactor.write(text) + redactor.end() : redactor.write(text)) : text;
                 session.output += safe;
+                session.cumulative_output += safe;
+                if (session.cumulative_output.length > 256000) { session.cumulative_output = session.cumulative_output.slice(-256000); session.cumulative_truncated = true; }
                 if (session.output.length > 256000) { session.output = session.output.slice(-256000); session.truncated = true; }
             } catch {
                 redaction_failed = true;
                 session.output = "";
+                session.cumulative_output = "";
+                session.cumulative_truncated = true;
                 session.error = "SSH output redaction failed; output was suppressed and process termination requested";
                 child.kill("SIGKILL");
             }

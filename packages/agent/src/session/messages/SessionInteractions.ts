@@ -15,7 +15,7 @@ import { ApprovalInteraction } from "@/session/messages/ApprovalInteraction.js";
 import type {
   JsonValue,
   RespondSessionInteractionInput,
-  SessionApprovalMode,
+  AgentApprovalMode,
   SessionInteractionHandle,
   SessionInteractionLifecycle,
   SessionInteractionPort,
@@ -57,8 +57,8 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     session_id: string;
     /** 当前 Session 的 canonical Message 入口。 */
     messages: SessionMessages;
-    /** 读取当前 Session 审批模式；always-allow 在审批入口内生效。 */
-    read_approval_mode?: () => SessionApprovalMode;
+    /** 每次审批读取实际执行 Agent 的当前策略。 */
+    read_approval_mode?: () => AgentApprovalMode;
   }) {
     this.session_id = String(options.session_id || "").trim();
     this.messages = options.messages;

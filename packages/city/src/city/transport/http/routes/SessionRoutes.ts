@@ -14,7 +14,6 @@ import type {
   AgentCreateSessionInput,
   AgentArchiveSessionInput,
   AgentArchiveSessionsInput,
-  RemoteSessionSetInput,
 } from "@downcity/agent";
 import type { AgentSessionCollection } from "@downcity/agent";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
@@ -22,7 +21,6 @@ import type { RemotePromptInput } from "@/types/remote/PromptPowerTransport.js";
 import { register_archived_session_routes } from "./ArchivedSessionRoutes.js";
 import { register_prompt_power_routes } from "./PromptPowerRoutes.js";
 import type { RespondSessionInteractionInput } from "@downcity/agent";
-import { resolve_remote_session_set_input } from "@/city/transport/session/RemoteSessionConfig.js";
 
 const NDJSON_CONTENT_TYPE = "application/x-ndjson; charset=utf-8";
 const SDK_EVENTS_READY_FRAME = {
@@ -369,62 +367,6 @@ export function register_sdk_session_routes(
         c.req.query("type"),
       );
       return c.json({ success: true, status: await session.status() });
-    } catch (error) {
-      return c.json({ success: false, error: error instanceof Error ? error.message : String(error) }, 500);
-    }
-  });
-
-  app.post("/api/sdk/sessions/:session_id/set", async (c) => {
-    try {
-      const session = await get_session(
-        String(c.req.param("session_id") || "").trim(),
-        c.req.query("type"),
-      );
-      const body = await c.req.json().catch(() => null) as {
-        security?: { approval_mode?: unknown };
-        options?: {
-          persist_action?: unknown;
-          publish_mutation?: unknown;
-        };
-      } | null;
-      const mode = body?.security
-        ? String(body.security.approval_mode || "")
-        : undefined;
-      if (mode !== undefined && mode !== "ask" && mode !== "always-allow") {
-        return c.json({
-          success: false,
-          error: "security.approval_mode must be ask or always-allow",
-        }, 400);
-      }
-      if (body && "model" in body) return c.json({ success: false, error: "Configure the Agent model" }, 400);
-      const persist_action = body?.options?.persist_action;
-      const publish_mutation = body?.options?.publish_mutation;
-      if (persist_action !== undefined && typeof persist_action !== "boolean") {
-        return c.json({
-          success: false,
-          error: "options.persist_action must be boolean",
-        }, 400);
-      }
-      if (publish_mutation !== undefined && typeof publish_mutation !== "boolean") {
-        return c.json({
-          success: false,
-          error: "options.publish_mutation must be boolean",
-        }, 400);
-      }
-      const remote_input: RemoteSessionSetInput = {
-        ...(mode ? { security: { approval_mode: mode } } : {}),
-      };
-      const input = await resolve_remote_session_set_input({
-        config: remote_input,
-      });
-      await session.set(
-        input,
-        {
-          ...(typeof persist_action === "boolean" ? { persist_action } : {}),
-          ...(typeof publish_mutation === "boolean" ? { publish_mutation } : {}),
-        },
-      );
-      return c.json({ success: true, queued: true });
     } catch (error) {
       return c.json({ success: false, error: error instanceof Error ? error.message : String(error) }, 500);
     }

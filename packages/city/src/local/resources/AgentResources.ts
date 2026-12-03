@@ -1,4 +1,4 @@
-/** Agent 身份配置用例；创建独立于项目，更新仅作用于新 Session，删除受执行/引用门禁保护。 */
+/** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除受执行和引用门禁保护。 */
 import { normalize_agent_role, is_model_reference } from "@downcity/type";
 import { create_agent_id } from "../repositories/AgentRepository.js";
 import { AgentDeletion } from "./AgentDeletion.js";
@@ -6,7 +6,7 @@ import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { ResourceDependencies } from "./types.js";
 import { assert_resource_revision, resource_revision } from "./ResourceCoordinator.js";
 import { require_agent_id, require_resource_value, ResourceError } from "./ResourceError.js";
-import type { ModelReference, JsonObject } from "@downcity/type";
+import type { AgentApprovalMode, ModelReference, JsonObject } from "@downcity/type";
 
 /** CLI、TUI 与 Desktop 共用的 Agent 业务实现。 */
 export class AgentResources {
@@ -55,7 +55,7 @@ export class AgentResources {
       const reasoning_effort = optional_text(input.reasoning_effort);
       if (definition_id && !this.dependencies.extensions?.catalog.agents.has(definition_id)) throw new ResourceError("definition_unavailable", "The selected Agent definition is unavailable", 2);
       const model = await this.resolve_selected_model(model_id);
-      const config = this.dependencies.agents.create({ agent_id, name: input.name as string, role: optional_role(input.role), description: optional_text(input.description) ?? "", instruction: optional_text(input.instruction) ?? "", ...((model_id || definition_id || reasoning_effort) ? { execution: { ...(model?.model_reference ? { model: { ...model.model_reference } } : {}), ...(definition_id ? { definition_id } : {}), ...(reasoning_effort ? { reasoning_effort } : {}) } as JsonObject } : {}) });
+      const config = this.dependencies.agents.create({ agent_id, approval_mode: optional_approval_mode(input.approval_mode) ?? "ask", name: input.name as string, role: optional_role(input.role), description: optional_text(input.description) ?? "", instruction: optional_text(input.instruction) ?? "", ...((model_id || definition_id || reasoning_effort) ? { execution: { ...(model?.model_reference ? { model: { ...model.model_reference } } : {}), ...(definition_id ? { definition_id } : {}), ...(reasoning_effort ? { reasoning_effort } : {}) } as JsonObject } : {}) });
       this.dependencies.host?.invalidate({ kind: "agent", id: agent_id, operation: "created", revision: resource_revision(config) });
       try {
         if (this.dependencies.host) this.dependencies.host.city.agents.add(await this.dependencies.host.create_agent(config));
@@ -67,7 +67,7 @@ export class AgentResources {
   /** 保存前解析模型；同值重试仍应用运行配置，历史 Session 快照不批量改写。 */
   async update(agent_id: string, input: Record<string, unknown>) {
     require_agent_id(agent_id);
-    require_resource_value(["name", "role", "description", "model", "instruction", "unset_model"].some((key) => input[key] !== undefined && input[key] !== false), "At least one Agent configuration field is required");
+    require_resource_value(["name", "role", "description", "model", "instruction", "unset_model", "approval_mode"].some((key) => input[key] !== undefined && input[key] !== false), "At least one Agent configuration field is required");
     require_resource_value(!(input.model !== undefined && input.unset_model), "model and unset_model are mutually exclusive");
     return await this.dependencies.coordinator.mutate(async () => {
       await this.deletion.store.assert_reusable(agent_id);
@@ -84,7 +84,7 @@ export class AgentResources {
         if (effort) execution.reasoning_effort = effort;
         else delete execution.reasoning_effort;
       }
-      const next = { ...current, ...(name !== undefined ? { name: name.trim() } : {}), ...(input.role !== undefined ? { role: optional_role(input.role) } : {}), ...(input.description !== undefined ? { description: optional_text(input.description)! } : {}), ...(input.instruction !== undefined ? { instruction: optional_text(input.instruction)! } : {}), execution };
+      const next = { ...current, ...(input.approval_mode !== undefined ? { approval_mode: optional_approval_mode(input.approval_mode) } : {}), ...(name !== undefined ? { name: name.trim() } : {}), ...(input.role !== undefined ? { role: optional_role(input.role) } : {}), ...(input.description !== undefined ? { description: optional_text(input.description)! } : {}), ...(input.instruction !== undefined ? { instruction: optional_text(input.instruction)! } : {}), execution };
 
       const saved_model = read_model_reference(execution.model);
       const model = input.model !== undefined
@@ -101,7 +101,7 @@ export class AgentResources {
         const host = this.dependencies.host;
         if (host) {
           const agent = host.city.agents.get(agent_id);
-          if (agent) agent.reconfigure({ name: config.name, role: config.role ?? [], description: config.description, instruction: config.instruction, model });
+          if (agent) agent.reconfigure({ approval_mode: config.approval_mode ?? "ask", name: config.name, role: config.role ?? [], description: config.description, instruction: config.instruction, model });
           else host.city.agents.add(await host.create_agent(config));
           this.dependencies.coordinator.blocked_agents.delete(agent_id);
         }
@@ -126,7 +126,7 @@ export class AgentResources {
     const runtime = this.dependencies.host?.city.agents.get(agent_id);
     const runtime_state: "loaded" | "unloaded" | "unknown" = this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown";
     const role = config ? config.role : runtime?.role;
-    return { agent_id, name: config?.name ?? runtime?.name ?? agent_id, ...(role ? { role } : {}), description: config?.description ?? runtime?.description ?? "", version: config?.version ?? null, model: read_model_reference(config?.execution?.model) ?? null, definition_id: typeof config?.execution?.definition_id === "string" ? config.execution.definition_id : null, registered: !!config, runtime_state, revision: config ? resource_revision(config) : null, created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null };
+    return { agent_id, approval_mode: config?.approval_mode ?? runtime?.approval_mode ?? "ask", name: config?.name ?? runtime?.name ?? agent_id, ...(role ? { role } : {}), description: config?.description ?? runtime?.description ?? "", version: config?.version ?? null, model: read_model_reference(config?.execution?.model) ?? null, definition_id: typeof config?.execution?.definition_id === "string" ? config.execution.definition_id : null, registered: !!config, runtime_state, revision: config ? resource_revision(config) : null, created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null };
   }
 
   private require_registered(agent_id: string): LocalAgentConfig {
@@ -135,15 +135,22 @@ export class AgentResources {
     return config;
   }
 
+  /** 回执作用域为 Agent；模型在下一 Turn 捕获，审批在下一请求读取，指令快照独立。 */
   private saved_result(config: LocalAgentConfig, changed: boolean) {
     const revision = resource_revision(config);
-    return { agent: this.project(config.agent_id, config), changed, saved_revision: revision, applied_revision: this.dependencies.host ? revision : null, effective_scope: "new_sessions", model_validation: this.dependencies.host ? "validated" : "deferred" };
+    return { agent: this.project(config.agent_id, config), changed, saved_revision: revision, applied_revision: this.dependencies.host ? revision : null, effective_scope: "agent", model_validation: this.dependencies.host ? "validated" : "deferred" };
   }
 
   private application_failed(config: LocalAgentConfig, error: unknown): never {
     this.dependencies.coordinator.blocked_agents.add(config.agent_id);
-    throw new ResourceError("partial_failure", error instanceof Error ? error.message : "Agent runtime application failed", 9, false, { committed: true, saved_revision: resource_revision(config), applied_revision: null, effective_scope: "new_sessions" });
+    throw new ResourceError("partial_failure", error instanceof Error ? error.message : "Agent runtime application failed", 9, false, { committed: true, saved_revision: resource_revision(config), applied_revision: null, effective_scope: "agent" });
   }
+}
+
+/** 用户控制面的策略枚举；模型公开对象不得透传此字段。 */
+function optional_approval_mode(value: unknown): AgentApprovalMode | undefined {
+  require_resource_value(value === undefined || value === "ask" || value === "always-allow", "approval_mode must be ask or always-allow");
+  return value as AgentApprovalMode | undefined;
 }
 
 /** 从 Agent 执行配置读取结构化模型引用。 */

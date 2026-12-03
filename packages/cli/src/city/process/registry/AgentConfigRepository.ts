@@ -17,6 +17,7 @@ import type {
 function to_agent_config(config: LocalAgentConfig): AgentConfig {
   return {
     agent_id: config.agent_id,
+    approval_mode: config.approval_mode ?? "ask",
     name: config.name,
     role: config.role,
     description: config.description,
@@ -47,6 +48,7 @@ export function create_agent_config(input: CreateAgentConfigInput): AgentConfig 
   return with_cli_local_data((data) => {
     const config = data.agents.create({
       agent_id: input.agent_id,
+      approval_mode: input.approval_mode,
       name: input.name || input.agent_id,
       role: input.role,
       description: input.description,
@@ -66,6 +68,7 @@ export function update_agent_config(input: UpdateAgentConfigInput): AgentConfig 
     if (!current) throw new Error(`Agent not found: ${input.agent_id}`);
     const saved = to_agent_config(data.agents.save({
       ...current,
+      ...(input.approval_mode !== undefined ? { approval_mode: input.approval_mode } : {}),
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.role !== undefined ? { role: input.role } : {}),
       ...(input.description !== undefined ? { description: input.description } : {}),
@@ -84,6 +87,7 @@ export function save_agent_config(input: AgentConfig): AgentConfig {
   return with_cli_local_data((data) => {
     const saved = to_agent_config(data.agents.save({
       agent_id: input.agent_id,
+      approval_mode: input.approval_mode,
       name: input.name,
       role: input.role,
       description: input.description,

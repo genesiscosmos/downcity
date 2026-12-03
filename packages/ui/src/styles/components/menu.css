@@ -3,6 +3,8 @@
  * Utilities may override geometry. State priority is rest < selected/open < highlight < disabled.
  * Checked checkbox/radio items use their indicator, independently of navigation selection.
  */
+@import "../interaction-motion.css";
+
 @layer components {
   .dc-menu-surface {
     z-index: 50;
@@ -37,7 +39,6 @@
     outline: none;
     cursor: default;
     user-select: none;
-    transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard);
   }
   .dc-menu-item > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); flex-shrink: 0; pointer-events: none; }
   .dc-menu-item:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }

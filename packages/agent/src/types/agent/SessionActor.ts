@@ -6,7 +6,7 @@
  * - session 的数据结构、history/system payload 放在 `SessionTypes.ts`。
  */
 
-import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionForkInput, AgentSessionInfo, AgentSessionSetInput, AgentSessionSetOptions, AgentSessionStatus, AgentSessionSummaryPage, AgentSessionSystemSnapshot, RemoteSessionSetInput } from "@/types/agent/SessionTypes.js";
+import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSummaryPage, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSessionInteractionInput, SessionInteractionResult, SessionInteractionRequest, ListSessionMessagesInput, SessionMessagePage, WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
@@ -103,9 +103,6 @@ export interface AgentSession extends AgentSessionActor {
   /** 当前 session 所属 agent_id。 */
   readonly agent_id: string;
 
-  /** 写入模型与安全配置；Workspace 归属创建后不可改变。 */
-  set(input: AgentSessionSetInput, options?: AgentSessionSetOptions): Promise<void>;
-
   /**
    * 读取状态；持久化字段与运行时实例共用这一个入口。
    *
@@ -135,9 +132,6 @@ export interface AgentSession extends AgentSessionActor {
 export interface RemoteAgentSession extends AgentSessionActor {
   /** 等待事件流握手后返回取消函数；断线通过 on_close 通知，适合订阅后读取历史。 */
   watch(subscriber: SessionMutationSubscriber, on_close: (error: Error) => void): Promise<SessionMutationUnsubscribe>;
-  /** 写入当前远程 Session 的可序列化动态配置。 */
-  set(input: RemoteSessionSetInput, options?: AgentSessionSetOptions): Promise<void>;
-
   /**
    * 读取当前远程 Session 的可序列化状态。
    *

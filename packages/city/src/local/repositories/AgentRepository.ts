@@ -9,7 +9,7 @@ import { normalize_agent_role } from "@downcity/type";
 import path from "node:path";
 import fs from "fs-extra";
 import { pinyin } from "pinyin-pro";
-import type { JsonObject } from "@downcity/type";
+import type { AgentApprovalMode, JsonObject } from "@downcity/type";
 import type { LocalAgentConfig } from "@/local/types/LocalConfig.js";
 import {
   get_local_agent_path,
@@ -34,6 +34,8 @@ const AVATAR_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 interface AgentDefinitionFile {
   /** Agent 定义协议版本。 */
   schema_version: 2;
+  /** 用户控制的唯一审批策略；省略时按 ask 读取，不接受 execution 中的策略字段。 */
+  approval_mode?: AgentApprovalMode;
   /** Agent 稳定 ID。 */
   id: string;
   /** Agent 的个人化姓名。 */
@@ -99,6 +101,8 @@ export class AgentRepository {
   create(input: {
     /** Agent 稳定 ID。 */
     agent_id: string;
+    /** 用户指定的审批策略；省略为 ask。 */
+    approval_mode?: AgentApprovalMode;
     /** Agent 的个人化姓名。 */
     name?: string;
     /** 可选身份与角色列表；去除首尾空白、空项和重复项，空列表表示无角色。 */
@@ -121,6 +125,7 @@ export class AgentRepository {
     this.commit_definition({
       schema_version: 2,
       id: agent_id,
+      approval_mode: normalize_approval_mode(input.approval_mode),
       name: normalize_agent_name(input.name || agent_id),
       ...(role ? { role } : {}),
       description: normalize_agent_description(input.description),
@@ -142,6 +147,7 @@ export class AgentRepository {
     this.commit_definition({
       schema_version: 2,
       id: agent_id,
+      approval_mode: normalize_approval_mode(input.approval_mode),
       name: normalize_agent_name(input.name),
       ...(role ? { role } : {}),
       description: normalize_agent_description(input.description),
@@ -181,6 +187,7 @@ export class AgentRepository {
     const role = normalize_agent_role(definition.role);
     return {
       agent_id,
+      approval_mode: normalize_approval_mode(definition.approval_mode),
       name: normalize_agent_name(definition.name || agent_id),
       ...(role ? { role } : {}),
       description: normalize_agent_description(definition.description),
@@ -384,6 +391,13 @@ export function normalize_power_id(input: string): string {
     throw new Error(`Invalid Power ID: ${input}`);
   }
   return power_id;
+}
+
+/** 策略只接受明确枚举，缺省收敛为逐次询问。 */
+function normalize_approval_mode(value: unknown): AgentApprovalMode {
+  if (value === undefined) return "ask";
+  if (value !== "ask" && value !== "always-allow") throw new Error("approval_mode must be ask or always-allow");
+  return value;
 }
 
 function is_json_object(value: unknown): value is JsonObject {

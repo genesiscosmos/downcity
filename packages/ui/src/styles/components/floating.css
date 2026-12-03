@@ -1,4 +1,4 @@
-/** Nonmodal Popup skins and Base UI transition states. Desktop retains its own opening motion classes. */
+/** Nonmodal popup skins; shared short fade-in and immediate exit preserve Base UI lifecycle semantics. */
 @layer components {
   .dc-popover, .dc-hover-card {
     z-index: 50;
@@ -54,17 +54,10 @@
   .dc-tooltip-arrow:where([data-side="right"], [data-side="inline-end"]) { top: 50% !important; left: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
   .dc-tooltip-arrow:where([data-side="left"], [data-side="inline-start"]) { top: 50% !important; right: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
   .dc-floating-motion {
-    --floating-offset-x: 0px;
-    --floating-offset-y: 0px;
-    transform-origin: var(--transform-origin);
-    transition: opacity var(--ui-duration-fast) var(--ui-ease-out), transform var(--ui-duration-fast) var(--ui-ease-out);
+    transition: opacity var(--ui-duration-feedback-in) var(--ui-ease-out);
   }
-  .dc-floating-motion:where([data-side="bottom"]) { --floating-offset-y: calc(var(--ui-spacing) * -1); }
-  .dc-floating-motion:where([data-side="top"]) { --floating-offset-y: var(--ui-spacing); }
-  .dc-floating-motion:where([data-side="left"], [data-side="inline-start"]) { --floating-offset-x: var(--ui-spacing); }
-  .dc-floating-motion:where([data-side="right"], [data-side="inline-end"]) { --floating-offset-x: calc(var(--ui-spacing) * -1); }
-  .dc-floating-motion:where([data-starting-style], [data-ending-style]) { opacity: 0; transform: translate(var(--floating-offset-x), var(--floating-offset-y)); }
-  .dc-tooltip.dc-floating-motion:where([data-starting-style], [data-ending-style]) { transform: translate(var(--floating-offset-x), var(--floating-offset-y)) scale(.95); }
+  .dc-floating-motion:where([data-starting-style], [data-ending-style]) { opacity: 0; }
+  .dc-floating-motion:where([data-ending-style]) { transition: none; }
   @media (prefers-reduced-motion: reduce) {
     .dc-popover, .dc-hover-card, .dc-tooltip, .dc-floating-motion { animation: none !important; transition: none !important; }
   }

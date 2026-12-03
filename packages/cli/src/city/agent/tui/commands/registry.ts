@@ -45,12 +45,6 @@ export const BUILTIN_SLASH_COMMANDS: readonly SlashCommand[] = [
     availability: "idle-only",
   },
   {
-    name: "security",
-    aliases: [],
-    description: "Choose the current Session security policy",
-    availability: "always",
-  },
-  {
     name: "attach",
     aliases: ["file"],
     description: "Open the system file picker and attach files to the next message",

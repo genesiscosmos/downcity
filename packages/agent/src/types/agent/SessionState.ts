@@ -12,7 +12,7 @@
  * - 键名即语义，`workspace_id` 是持久化标识，`workspace` 是运行时实例，两者不可互相推导。
  */
 
-import type { ModelClient, SessionApprovalMode, WorkspaceRuntime } from "@downcity/type";
+import type { ModelClient, WorkspaceRuntime } from "@downcity/type";
 
 /**
  * `session.get(key)` 支持的键到值类型的映射。
@@ -37,9 +37,6 @@ export interface AgentSessionStateValues {
   /** 当前模型声明的上下文窗口长度，单位为 token。 */
   model_context_window: number | undefined;
 
-  /** 当前 Session 已接受的审批模式。 */
-  approval_mode: SessionApprovalMode;
-
   /** 当前 Session 的用户可见标题；未生成时为空。 */
   title: string | undefined;
 
@@ -60,11 +57,11 @@ export type AgentSessionStateKey = keyof AgentSessionStateValues;
  * 远程 Session 可读取的键：只包括可序列化的持久化字段。
  *
  * 关键点（中文）：只包括能从远程详情快照直接得到的可序列化字段；进程内实例
- * （`workspace`、`model`）与需要单独查询的状态（`approval_mode`）不在其中。
+ * （`workspace`、`model`）不在其中。
  */
 export type RemoteSessionStateKey = Exclude<
   AgentSessionStateKey,
-  "workspace" | "model" | "model_context_window" | "approval_mode"
+  "workspace" | "model" | "model_context_window"
 >;
 
 /** 远程 `session.get(key)` 支持的值。 */

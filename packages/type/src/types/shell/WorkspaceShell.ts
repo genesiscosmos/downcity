@@ -1,6 +1,7 @@
 /** Workspace 可选 Shell 能力协议。 */
 
 import type { AgentTool } from "@downcity/type";
+import type { ShellSessionStatus } from "./ShellAction.js";
 import type {
   SandboxNetworkMode,
   ShellProcessResult,
@@ -67,6 +68,26 @@ export interface WorkspaceActiveShell {
   started_at: number;
 }
 
+/** 宿主只读的后台会话累计输出；只包含原执行路径已经脱敏的数据。 */
+export interface WorkspaceShellOutput {
+  /** 当前 Workspace 内稳定的后台 Shell 会话标识，不包含一次性 exec。 */
+  shell_id: string;
+  /** 原执行路径已脱敏的完整命令，不从进程或环境重新构造。 */
+  cmd: string;
+  /** 与活动摘要相同的可信执行上下文来源；缺少登记身份时省略。 */
+  owner?: WorkspaceActiveShell["owner"];
+  /** 已知进程阶段，包含 completed、failed、killed 终态；磁盘数据表示最后保存的状态，不探测或恢复进程。 */
+  status: ShellSessionStatus;
+  /** 已脱敏累计输出的尾部，最多 256000 个 JavaScript 字符；不消费 Agent 的输出读取位置。 */
+  output: string;
+  /** 累计输出因当前读取上限或底层缓冲保留策略而缺少前缀时为 true。 */
+  truncated: boolean;
+  /** 已记录的进程退出码；尚未记录时省略，不通过探测进程补全。 */
+  exit_code?: number;
+  /** 原执行路径记录的命令开始启动时间，Unix 毫秒时间戳。 */
+  started_at: number;
+}
+
 /** 由 Workspace 持有并绑定到项目边界的命令执行能力。 */
 export interface WorkspaceShell {
   /** 本 Shell 自行报告目标 Agent 的启动、运行和待回投占用；不返回命令或输出。 */
@@ -110,6 +131,12 @@ export interface WorkspaceShell {
 
   /** 返回当前内存中启动或运行的后台会话，排除一次性 exec；不恢复进程、不读取输出、不创建资源。 */
   get_active_sessions?(): WorkspaceActiveShell[];
+
+  /**
+   * 只读已有后台会话的有界脱敏累计输出与状态；不存在或非后台会话返回 null，读取错误抛出。
+   * 可读取保留的终态内存或磁盘数据，不执行命令、发送 stdin、关闭进程、消费 Agent cursor，亦不创建 Sandbox 或恢复执行资源。
+   */
+  read_session_output?(shell_id: string): Promise<WorkspaceShellOutput | null>;
 
   /** 只观察活跃/启动中的进程；不创建 Sandbox。宿主移除项目必须先检查。 */
   has_active_sessions?(): boolean;

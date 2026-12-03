@@ -287,6 +287,9 @@ importers:
 
   packages/icons:
     devDependencies:
+      '@downcity/ui':
+        specifier: workspace:*
+        version: link:../ui
       '@tailwindcss/node':
         specifier: ^4.3.0
         version: 4.3.3

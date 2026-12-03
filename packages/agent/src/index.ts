@@ -154,10 +154,6 @@ export type {
   AgentListSessionsInput,
   AgentSessionForkInput,
   AgentSessionInfo,
-  AgentSessionSecurityConfig,
-  AgentSessionSecurityStatus,
-  AgentSessionSetInput,
-  AgentSessionSetOptions,
   AgentSessionStatus,
   AgentSessionSummary,
   AgentSessionSummaryPage,
@@ -166,7 +162,6 @@ export type {
   AgentSessionSystemSessionInfo,
   AgentSessionSystemSnapshot,
   AgentSessionTimelineEvent,
-  RemoteSessionSetInput,
 } from "./types/agent/SessionTypes.js";
 export type {
   ListSessionMessagesInput,
@@ -226,7 +221,7 @@ export type {
 export type {
   RespondSessionInteractionInput,
   SessionApprovalDecision,
-  SessionApprovalMode,
+  AgentApprovalMode,
   SessionApprovalPort,
   SessionApprovalRequestInput,
   SessionCancelledInteractionResult,

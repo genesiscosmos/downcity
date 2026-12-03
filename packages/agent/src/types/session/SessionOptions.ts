@@ -151,7 +151,7 @@ export interface SessionOptions extends SessionDescriptor {
   get_hooks: () => ToolHookSet;
 
   /** 模型读取源：普通会话引用 Agent；可信执行配置可提供固定模型，Turn 在开始时读取。 */
-  agent: Pick<Agent, "model">;
+  agent: Pick<Agent, "model" | "approval_mode">;
 
   /**
    * 当前 Session 使用的 Composer。

@@ -54,8 +54,6 @@ export interface AgentSessionRecord {
 export interface AgentSessionConfigurationRow {
   /** 配置所属内部 Session 主键。 */
   session_key: number;
-  /** configured 审批模式。 */
-  approval_mode: "ask" | "always-allow" | null;
   /** 不可变执行配置引用 JSON。 */
   execution_profile: string | null;
   /** 显式 system snapshot，未设置为 null。 */

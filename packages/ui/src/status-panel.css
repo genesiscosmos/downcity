@@ -1,12 +1,12 @@
-/** 状态面板、交互表单与待处理区几何；分类复用 PillSwitcher，场景绘制位于 activity-composite。 */
+/** 状态面板、交互表单与待处理区几何；分类触发 Popover，复用共享胶囊样式和 activity-composite 绘制。 */
 @import "./pill-switcher.css";
 @import "./styles/components/activity-composite.css";
 /**
  * StatusPanel 内容条目的共享几何与反馈。
- * 外壳负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
+ * Popover 负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
  * Queue 与子会话共用行规则；交互表单仅对选项应用同一规则，不增加卡片外框。
  */
-/* 分类胶囊直接使用共享 PillSwitcher 颜色契约，不在状态面板内另设覆盖。 */
+/* 分类胶囊复用共享颜色反馈；activity-composite 绑定最近 Surface 的组合角色。 */
 .status-panel-list-area {
   min-width: 0;
   padding: 6px;

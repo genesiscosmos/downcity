@@ -8,7 +8,7 @@
  */
 import { normalize_agent_role } from "@downcity/type";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
-import type { CityRuntime, ModelClient, AgentTool as Tool, StorageProvider, ToolCallContext, ToolHookSet, WorkspaceRuntime, SessionTurnCommittedHookValue, SessionSystemMessage } from "@downcity/type";
+import type { AgentApprovalMode, CityRuntime, ModelClient, AgentTool as Tool, StorageProvider, ToolCallContext, ToolHookSet, WorkspaceRuntime, SessionTurnCommittedHookValue, SessionSystemMessage } from "@downcity/type";
 import { create_instruction_system_blocks, normalize_instruction_input } from "@/agent/AgentInstructions.js";
 import type { AgentOptions, AgentSessionConstructor } from "@/types/agent/AgentOptions.js";
 import type { AgentBehavior } from "@/types/agent/AgentBehavior.js";
@@ -38,7 +38,13 @@ import { LocalSessionDelegationStore } from "@/agent/LocalSessionDelegationStore
 import type { AgentWorkHost } from "@/types/agent/AgentWorkHost.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 
-/** SDK Agent 主体。 */
+/** 严格拒绝未知策略，避免无效宿主配置意外获得自动放行。 */
+function validate_approval_mode(mode: AgentApprovalMode): AgentApprovalMode {
+  if (mode !== "ask" && mode !== "always-allow") throw new Error("approval_mode must be ask or always-allow");
+  return mode;
+}
+
+/** SDK Agent 主体；审批策略只能由可信宿主应用用户选择，模型公开面不暴露修改能力。 */
 export class Agent {
   /** Agent 的全局稳定标识。 */
   readonly id: string;
@@ -52,8 +58,11 @@ export class Agent {
   /** Agent 的一句话能力描述，供展示与 Group 调度使用；通过 `reconfigure` 原地更新。 */
   private agent_description: string;
 
-  /** Agent 默认模型；Session 可以显式覆盖，也可通过 `reconfigure` 更换。 */
+  /** Agent 默认模型；Turn 开始时捕获，宿主可通过 `reconfigure` 更换。 */
   private agent_model?: ModelClient;
+
+  /** 用户控制的唯一审批策略；Session 仅持有实时只读引用。 */
+  private agent_approval_mode: AgentApprovalMode;
 
   /**
    * 新建 Session 时注入的默认目录。
@@ -164,6 +173,7 @@ export class Agent {
     this.agent_role = normalize_agent_role(options.role);
     this.agent_description = String(options.description || "").trim();
     this.agent_model = options.model;
+    this.agent_approval_mode = validate_approval_mode(options.approval_mode ?? "ask");
     this.workspace = options.workspace;
     this.resolve_work_workspace = options.resolve_work_workspace;
     this.prepare_work_session = options.prepare_work_session;
@@ -276,6 +286,11 @@ export class Agent {
     return this.agent_description;
   }
 
+  /** 返回用户配置的审批策略；每次审批读取，不随 Session 持久化。 */
+  get approval_mode(): AgentApprovalMode {
+    return this.agent_approval_mode;
+  }
+
   /** 返回 Agent 当前的默认模型。 */
   get model(): ModelClient | undefined {
     return this.agent_model;
@@ -298,6 +313,7 @@ export class Agent {
    */
   reconfigure(input: AgentReconfigureInput): void {
     if (this.dispose_promise) throw new Error("Agent is disposing");
+    if (input.approval_mode !== undefined) this.agent_approval_mode = validate_approval_mode(input.approval_mode);
     if (input.name !== undefined) {
       this.agent_name = String(input.name || "").trim() || this.id;
     }

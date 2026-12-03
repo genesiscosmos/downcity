@@ -2,6 +2,8 @@
  * Select shares field trigger geometry and owns popup/list rendering. The rounded outer
  * popup clips a separately scrolling list; available viewport space bounds both axes.
  */
+@import "../interaction-motion.css";
+
 @layer components {
 .dc-select-trigger { min-width: 9rem; cursor: pointer; }
 .dc-select-trigger:where([data-placeholder]) { color: var(--field-placeholder, var(--surface-field-placeholder)); }
@@ -30,9 +32,10 @@
   line-height: var(--ui-line-height-xs);
   outline: none;
   transform-origin: var(--transform-origin);
-  transition: opacity var(--ui-duration-fast) var(--ui-ease-standard), transform var(--ui-duration-fast) var(--ui-ease-standard);
+  transition: opacity var(--ui-duration-feedback-in) var(--ui-ease-out);
 }
-.dc-select-popup:where([data-starting-style], [data-ending-style]) { opacity: 0; transform: translateY(-.25rem); }
+.dc-select-popup:where([data-starting-style], [data-ending-style]) { opacity: 0; }
+.dc-select-popup:where([data-ending-style]) { transition: none; }
 .dc-select-list { min-height: 0; max-height: min(20rem, var(--available-height)); overflow-y: auto; overscroll-behavior: contain; padding: .25rem; }
 .dc-select-scroll { display: flex; height: 1.75rem; flex-shrink: 0; cursor: default; align-items: center; justify-content: center; background: var(--select-popup-background, var(--surface-background)); color: var(--select-scroll-foreground); }
 .dc-select-scroll > svg { width: 1rem; height: 1rem; }
@@ -54,7 +57,6 @@
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-xs);
   outline: none;
-  transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard);
 }
 .dc-select-item:where([data-description]) { align-items: flex-start; }
 .dc-select-item:where([data-selected]) { background: var(--select-item-selected-background, var(--surface-field-hover)); color: var(--select-item-selected-foreground); }
