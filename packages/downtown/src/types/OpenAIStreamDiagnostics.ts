@@ -4,6 +4,8 @@
 export interface OpenAIStreamIdentity {
   /** 已校验并限制长度的供应商请求 ID；同时出现在 model_start 中。 */
   request_id: string;
+  /** 供应商响应头确认的 ID；本地生成的流标识不填入此字段。 */
+  provider_request_id?: string;
   /** Downtown 对外模型 ID。 */
   model_id: string;
 }

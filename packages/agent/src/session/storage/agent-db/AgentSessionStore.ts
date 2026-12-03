@@ -5,6 +5,7 @@
  * 记录状态。只读浏览不构造执行器。历史分库仅用于检测待迁移，不读取旧 canonical。
  */
 import path from "node:path";
+import { archive_receipt_uuid } from "./AgentSessionOperation.js";
 import { AgentVariableStore } from "./AgentVariableStore.js";
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import { randomUUID as random_uuid } from "node:crypto";
@@ -33,6 +34,13 @@ export class AgentSessionStore implements SessionStore {
   private readonly memory_scope = random_uuid();
 
   constructor(private readonly options: AgentSessionStoreOptions) {}
+
+  /** 完成日志为事实源；重复恢复只投影时间最大值，不以恢复时间替代。 */
+  async record_turn_finished(session_id: string, finished_at: number): Promise<void> {
+    await (await this.connection()).write("turn_completion", {
+      command: "finish_turn", operation_id: archive_receipt_uuid(["finish_turn", session_id, finished_at]), session_id, finished_at,
+    });
+  }
 
   /** 业务幂等键与候选 UUID 一起提交；不会从业务键推导会话身份。 */
   async ensure_creation(creation_key: string, descriptor: SessionDescriptor, workspace_id?: string): Promise<AgentSessionStorage> {
@@ -218,6 +226,7 @@ export class AgentSessionStore implements SessionStore {
     return { ...page, items: page.items.map(row => ({ id: row.session_id,
       ...normalize_session_descriptor(decode_session_record(row)),
       message_count: row.message_count, created_at: row.created_at, updated_at: row.updated_at,
+      ...(row.last_turn_finished_at === null ? {} : { last_turn_finished_at: row.last_turn_finished_at }),
       ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}), ...(row.title ? { title: row.title } : {}),
       ...(row.model_label ? { model_label: row.model_label } : {}), ...(row.preview_text ? { preview_text: row.preview_text } : {}),
       executing: executing.has(row.session_id),

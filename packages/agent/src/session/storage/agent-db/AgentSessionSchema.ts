@@ -1,5 +1,5 @@
 /**
- * Agent 范围 Session 数据库的正式 v16 schema。
+ * Agent 范围 Session 数据库的正式 v18 schema。
  *
  * sessions 是目录唯一事实源；canonical、配置和 Composer 数据通过内部 session_key
  * 关联。session_id 是永久 UUID，归档不会改变身份；宿主状态保存在通用变量中。
@@ -11,7 +11,7 @@ import { AGENT_ARCHIVE_PLAN_SCHEMA_SQL } from "./AgentArchivePlanSchema.js";
 import { AGENT_SESSION_CONSTRAINTS_SQL } from "./AgentSessionConstraints.js";
 
 /** 与每 Session v7 分库明确区分的 Agent DB 格式。 */
-export const AGENT_SESSION_SCHEMA_VERSION = 16;
+export const AGENT_SESSION_SCHEMA_VERSION = 18;
 
 /** 校验版本、目录结构和数据库拥有者；只读调用绝不初始化数据库。 */
 export function assert_agent_session_schema(database: DatabaseSync, agent_id: string): void {
@@ -32,7 +32,7 @@ export const AGENT_SESSION_SCHEMA_SQL = `
 CREATE TABLE storage_metadata (
   singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
   agent_id TEXT NOT NULL CHECK (length(trim(agent_id)) > 0),
-  format_version INTEGER NOT NULL CHECK (format_version = 16),
+  format_version INTEGER NOT NULL CHECK (format_version = 18),
   generation TEXT NOT NULL CHECK (length(generation) = 36),
   cursor_secret BLOB NOT NULL CHECK (length(cursor_secret) = 32),
   created_at INTEGER NOT NULL,
@@ -64,6 +64,7 @@ CREATE TABLE sessions (
   revision INTEGER NOT NULL DEFAULT 1 CHECK (revision >= 1),
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
+  last_turn_finished_at INTEGER CHECK (last_turn_finished_at IS NULL OR last_turn_finished_at >= 0),
   CHECK ((archived = 0 AND archived_at IS NULL) OR (archived = 1 AND archived_at IS NOT NULL))
 ) STRICT;
 
@@ -92,9 +93,9 @@ CREATE TABLE legacy_operation_ids (
   source_schema INTEGER NOT NULL,
   audit_sha256 TEXT NOT NULL CHECK (length(audit_sha256) = 64)
 ) STRICT;
-CREATE INDEX sessions_type_list ON sessions(type, archived, updated_at DESC, session_key DESC);
-CREATE INDEX sessions_agent_list ON sessions(type, kind, archived, updated_at DESC, session_key DESC);
-CREATE INDEX sessions_workspace_list ON sessions(workspace_id, type, kind, archived, updated_at DESC, session_key DESC);
+CREATE INDEX sessions_type_list ON sessions(type, archived, COALESCE(last_turn_finished_at, created_at) DESC, session_key DESC);
+CREATE INDEX sessions_agent_list ON sessions(type, kind, archived, COALESCE(last_turn_finished_at, created_at) DESC, session_key DESC);
+CREATE INDEX sessions_workspace_list ON sessions(workspace_id, type, kind, archived, COALESCE(last_turn_finished_at, created_at) DESC, session_key DESC);
 
 CREATE TABLE session_configuration (
   session_key INTEGER PRIMARY KEY REFERENCES sessions(session_key) ON DELETE CASCADE,

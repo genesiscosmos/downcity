@@ -6,6 +6,7 @@
  * 不读取任何隐式全局状态，也无法自行获取 Session 或 Workspace 对象。
  */
 
+import type { ToolResultBudget, ToolResultBudgetSelector } from "../model/ToolResultBudget.js";
 import type { ToolCallContext } from "../session/ToolCallContext.js";
 
 /** 允许异构工具注册表保留每个工具自己的输入类型。 */
@@ -21,6 +22,8 @@ export interface AgentTool<TInput = unknown, TOutput = unknown> {
   readonly input_schema: unknown;
   /** 按可信调用身份决定当前 Step 是否向模型提供此工具；省略时默认提供，执行权限仍由工具校验。 */
   readonly is_available?: (context: ToolCallContext) => boolean | Promise<boolean>;
+  /** 模型结果预算类别，默认 default；聚合工具可按输入动作选择，不能从输出猜测。 */
+  readonly result_budget?: ToolResultBudget | ToolResultBudgetSelector<TInput>;
   /** 可选工具执行实现；缺少时该工具只向模型声明能力。 */
   readonly execute?: AgentToolHandler<TInput, TOutput | Promise<TOutput>>;
 }

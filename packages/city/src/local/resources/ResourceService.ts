@@ -56,7 +56,7 @@ export class ResourceService implements ResourceDispatcher {
         case "workspace.get": return await this.workspaces.get(target());
         case "workspace.register": return await this.workspaces.register(String(input.path ?? ""), typeof input.name === "string" ? input.name : undefined, input.source as import("../types/LocalConfig.js").LocalWorkspaceConfig["source"], { initialize_dependencies: input.initialize_dependencies === true, confirmed_prompt: typeof input.confirmed_prompt === "string" ? input.confirmed_prompt : undefined });
         case "workspace.initialize": return await this.workspaces.initialize(target());
-        case "workspace.update": return await this.workspaces.update(target(), input.name as string, revision);
+        case "workspace.update": return await this.workspaces.update(target(), { name: input.name as string | undefined, manager_agent_id: input.unset_manager === true ? null : input.manager_agent_id as string | null | undefined }, revision);
         case "workspace.remove": return await this.workspaces.remove(target(), revision);
         case "session.create": return await this.sessions.create(input);
         case "session.list": return await this.sessions.list(input);

@@ -21,7 +21,6 @@ const FINISH_REASONS = new Set([
 export class ModelStreamValidator {
   private started = false;
   private terminal = false;
-  private saw_usage = false;
   private completed_tool_calls = 0;
   private readonly content_states = new Map<
     string,
@@ -65,6 +64,7 @@ export class ModelStreamValidator {
       if (event.type === "reasoning_finish" && event.signature !== undefined) {
         require_non_empty_string(event.signature, "reasoning_finish.signature");
       }
+      if (event.type === "reasoning_finish" && event.provider_metadata !== undefined) validate_provider_metadata(event.provider_metadata);
       return;
     }
     if (event.type === "tool_call_start") {
@@ -90,12 +90,12 @@ export class ModelStreamValidator {
       if (event.input_error !== undefined) {
         require_non_empty_string(event.input_error, "tool_call_finish.input_error");
       }
+      if (event.provider_metadata !== undefined) validate_provider_metadata(event.provider_metadata);
       this.completed_tool_calls += 1;
       return;
     }
     if (event.type === "model_usage") {
       validate_usage(event.usage);
-      this.saw_usage = true;
       return;
     }
     if (event.type === "model_finish") {
@@ -104,9 +104,6 @@ export class ModelStreamValidator {
       }
       if ([...this.content_states.values()].some((state) => state.open)) {
         throw protocol_error("model_finish received before all content finished");
-      }
-      if (!this.saw_usage) {
-        throw protocol_error("model_finish requires final model_usage");
       }
       if (event.finish_reason === "tool_call" && this.completed_tool_calls === 0) {
         throw protocol_error("tool_call finish reason requires a completed tool call");
@@ -174,13 +171,16 @@ function validate_usage(
   if (!usage || typeof usage !== "object") throw protocol_error("model_usage.usage must be an object");
   for (const field of ["input_tokens", "output_tokens", "total_tokens"] as const) {
     const value = usage[field];
-    if (!Number.isSafeInteger(value) || value < 0) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
       throw protocol_error(`model_usage.usage.${field} must be a non-negative integer`);
     }
   }
-  if (usage.total_tokens !== usage.input_tokens + usage.output_tokens) {
+  if (usage.total_tokens !== undefined && usage.input_tokens !== undefined && usage.output_tokens !== undefined
+    && usage.total_tokens !== usage.input_tokens + usage.output_tokens) {
     throw protocol_error("model_usage.usage.total_tokens must equal input_tokens + output_tokens");
   }
+  if (usage.input_tokens !== undefined && usage.cached_input_tokens !== undefined && usage.cached_input_tokens > usage.input_tokens
+    || usage.output_tokens !== undefined && usage.reasoning_tokens !== undefined && usage.reasoning_tokens > usage.output_tokens) throw protocol_error("usage subset exceeds total");
   for (const field of [
     "cached_input_tokens",
     "cache_write_tokens",
@@ -220,4 +220,13 @@ function require_json_value(value: unknown, field: string): void {
 /** 创建稳定的模型流协议错误。 */
 function protocol_error(message: string): Error {
   return new Error(`Invalid Downcity model stream: ${message}`);
+}
+
+/** 校验可持久化、带明确协议来源的续接数据。 */
+export function validate_provider_metadata(value: unknown): asserts value is import("./ModelContent.js").ModelProviderMetadata {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw protocol_error("provider_metadata must be an object");
+  const metadata = value as Record<string, unknown>;
+  if (Object.keys(metadata).some((key) => key !== "protocol" && key !== "value")
+    || !["openai_chat_completions", "openai_responses", "anthropic_messages"].includes(String(metadata.protocol))) throw protocol_error("provider_metadata protocol is invalid");
+  require_json_value(metadata.value, "provider_metadata.value");
 }

@@ -73,7 +73,7 @@ test("Provider Adapter returns malformed tool arguments as a failed tool input",
 
   const finish = events.find((event) => event.type === "tool_call_finish")
   assert.deepEqual(finish.input, {})
-  assert.match(finish.input_error, /invalid JSON.*Unterminated/i)
+  assert.match(finish.input_error, /invalid JSON tool input/i)
   assert.equal(events.at(-1).type, "model_finish")
 })
 
@@ -174,7 +174,7 @@ test("Provider Adapter forwards cancellation to the upstream request", async () 
   assert.equal(upstream_signal.reason, controller.signal.reason)
 })
 
-test("Provider Adapter reports missing usage as a model_error terminal event", async () => {
+test("Provider Adapter preserves successful completion without inventing usage", async () => {
   const encoder = new TextEncoder()
   const original_console_info = console.info
   const diagnostics_logs = []
@@ -201,11 +201,11 @@ test("Provider Adapter reports missing usage as a model_error terminal event", a
   } finally {
     console.info = original_console_info
   }
-  assert.equal(events.at(-1).type, "model_error")
-  assert.match(events.at(-1).error.message, /did not return usage/)
-  const diagnostics = diagnostics_logs.find(([name, data]) => name === "model_stream.upstream" && data.phase === "error")?.[1]
+  assert.equal(events.at(-1).type, "model_finish")
+  assert.equal(events.some((event) => event.type === "model_usage"), false)
+  const diagnostics = diagnostics_logs.find(([name, data]) => name === "model_stream.upstream" && data.phase === "done")?.[1]
   assert.equal(diagnostics.model_id, "local-model")
-  assert.equal(diagnostics.error_code, "provider_error")
+  assert.equal(diagnostics.error_code, undefined)
   assert.equal(diagnostics.finish_reason, "stop")
   assert.equal(typeof diagnostics.done_at_ms, "number")
   assert.equal(Object.hasOwn(diagnostics, "response_events"), false)

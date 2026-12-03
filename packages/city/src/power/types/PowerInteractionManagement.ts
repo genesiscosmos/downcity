@@ -17,7 +17,7 @@ export interface PowerInteractionIdentity {
   thread_id?: string;
 }
 
-/** City 观测过的 Telegram Bot 私聊。 */
+/** Connector 经 City 认证后由 Messenger 记录的 Telegram Bot 私聊。 */
 export interface PowerInteractionRecipient extends PowerInteractionIdentity {
   /** 复用 Messenger Access 已观测的稳定主体 ID。 */
   principal_id: string;
@@ -59,8 +59,22 @@ export interface PowerInteractionPresentation {
   can_approve: boolean;
 }
 
+/** Messenger 持有的通道管理事实源；City 在同一授权链内做最终校验。 */
+export interface PowerInteractionManagementAuthority {
+  /** 等待已接纳写入后读取当前授权与验证位置。 */
+  snapshot(): Promise<PowerInteractionManagementSnapshot>;
+  /** 原子排序撤权与响应；回调中不能递归读取 snapshot。 */
+  with_management<T>(operation: (snapshot: PowerInteractionManagementSnapshot) => Promise<T>): Promise<T>;
+  /** 接收 City 已认证的私聊位置；不会隐式授予管理权限。 */
+  observe_recipient(recipient: PowerInteractionRecipient): Promise<void>;
+  /** 追加不含回答正文的响应审计，失败必须传播给提交方。 */
+  audit_response(record: import("./Json.js").PowerJsonValue): Promise<void>;
+}
+
 /** 受信 Messenger 生命周期使用的宿主入口；没有授权写入能力。 */
 export interface PowerInteractionManagementHost {
+  /** 仅 Messenger 生命周期登记领域事实源；释放时必须撤销。 */
+  register_interaction_management(authority: PowerInteractionManagementAuthority): () => void;
   /** 记录平台认证身份并签发短生命周期对象能力；来源问答只允许精确绑定的公开问题。 */
   create_interaction_actor(input: {
     /** 复用 Messenger Access 已观测的稳定 Principal ID。 */
@@ -70,7 +84,7 @@ export interface PowerInteractionManagementHost {
     /** 已经由可信桥接校验唯一来源发送者的原请求，仅用于普通公开问答。 */
     source?: { /** 原请求所属 Agent。 */ agent_id: string; /** 原请求完整引用。 */ reference: PowerInteractionReference };
   }): Promise<PowerInteractionActor>;
-  /** 读取宿主持有的当前管理授权，读取不会创建管理权限。 */
+  /** 读取 Messenger 持有的当前管理授权，读取不会创建管理权限。 */
   interaction_management_snapshot(): Promise<PowerInteractionManagementSnapshot>;
   /** 检查当前管理范围与 canonical 请求，生成完整审批展示；无接收人时仅提供宿主提示。 */
   present_agent_interaction(input: {

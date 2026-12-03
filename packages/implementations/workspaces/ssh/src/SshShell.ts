@@ -21,7 +21,7 @@ export class SshShell implements WorkspaceShell {
     private readonly sessions = new Map<string, SshProcessSession>();
     constructor(private readonly connection: SshConnection, private readonly files: SshFileSystem) {
         this.tools = {
-            shell_exec: define_agent_tool({ description: "Execute on the SSH host as the connected user, without local Sandbox isolation. Local host execution is unavailable.", input_schema: command_schema, execute: async (input, context) => {
+            shell_exec: define_agent_tool({ description: "Execute on the SSH host as the connected user, without local Sandbox isolation. Local host execution is unavailable.", input_schema: command_schema, result_budget: "content", execute: async (input, context) => {
                     context.abort_signal?.throwIfAborted();
                     const parsed = command_schema.parse(input);
                     const session = await this.start(parsed, "exec", context);
@@ -45,7 +45,7 @@ export class SshShell implements WorkspaceShell {
                         this.sessions.delete(session.id);
                     }
                 } }),
-            shell_session: define_agent_tool({ description: "Manage SSH remote interactive processes; closing the channel terminates its supervised process group.", input_schema: session_schema, execute: async (input, context) => {
+            shell_session: define_agent_tool<z.infer<typeof session_schema>>({ description: "Manage SSH remote interactive processes; closing the channel terminates its supervised process group.", input_schema: session_schema, result_budget: (input) => ["start", "send", "read"].includes(input?.action) ? "content" : "default", execute: async (input, context) => {
                     context.abort_signal?.throwIfAborted();
                     const parsed = session_schema.parse(input);
                     if (parsed.action === "list")

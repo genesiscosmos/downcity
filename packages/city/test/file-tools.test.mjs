@@ -92,7 +92,7 @@ test("write creates parents and read paginates text with a stable hash", async (
     range: { type: "lines", limit: 2 },
   });
   assert.equal(first_page.success, true);
-  assert.equal(first_page.content, "first\nsecond");
+  assert.equal(first_page.content, "first\nsecond\n");
   assert.equal(first_page.total_lines, 4);
   assert.equal(first_page.start_line, 0);
   assert.equal(first_page.end_line, 1);
@@ -105,7 +105,7 @@ test("write creates parents and read paginates text with a stable hash", async (
     range: { type: "lines", offset: first_page.next_offset, limit: 2 },
   });
   assert.equal(second_page.success, true);
-  assert.equal(second_page.content, "third\nfourth");
+  assert.equal(second_page.content, "third\nfourth\n");
   assert.equal(second_page.truncated, false);
 });
 
@@ -303,7 +303,7 @@ test("edit preserves UTF-16LE encoding and BOM", async (t) => {
   });
   assert.equal(read_result.success, true);
   assert.equal(read_result.encoding, "utf-16le");
-  assert.equal(read_result.content, "hello");
+  assert.equal(read_result.content, "hello\n");
 
   const edit_result = await execute_tool(fixture.tools, "edit", {
     file_path: "utf16.txt",
@@ -375,7 +375,7 @@ test("文件工具把沙箱内路径映射回项目根，越界路径仍被拒�
     file_path: "/workspace/src/main.ts",
   });
   assert.equal(read_result.success, true);
-  assert.equal(read_result.content, "sandbox value");
+  assert.equal(read_result.content, "sandbox value\n");
   // 返回的仍是宿主侧真实路径，模型不会看到 guest 路径。
   assert.equal(read_result.file_path, await fs.realpath(path.join(fixture.root_path, "src", "main.ts")));
 

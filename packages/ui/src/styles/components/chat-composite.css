@@ -4,10 +4,9 @@
  * Model fields only paint color here so the owning control keeps its compact dimensions.
  */
 @layer components {
-  .dc-message-foreground { color: var(--chat-foreground); }
-  .dc-message-muted { color: var(--chat-muted-foreground); }
-  .dc-message-agent-bubble { background: var(--chat-message-background); }
-  .dc-message-user-bubble { background: var(--chat-user-message-background); }
+  .dc-message-foreground { color: var(--surface-foreground); }
+  .dc-message-muted { color: var(--surface-muted-foreground); }
+  .dc-message-agent-bubble, .dc-message-user-bubble { background: var(--surface-background); color: var(--surface-foreground); }
   .dc-message-collapse { color: var(--button-ghost-foreground, var(--surface-action-foreground)); background: transparent; outline: none; }
   .dc-message-collapse:hover { background: var(--button-ghost-hover-background, var(--surface-action-hover)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
   .dc-message-collapse:active { background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }

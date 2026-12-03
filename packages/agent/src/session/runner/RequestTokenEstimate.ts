@@ -5,7 +5,7 @@
  * 跨请求只缓存不可变的序列化字符串，采用有界 LRU；对象缓存仅存在于一次同步计量中，
  * 因而消息、工具 schema 原地修改和重试 call 都会重新读取，不依赖对象不可变约定。
  */
-import type { ModelCall, ModelContent, ModelMessage, ModelToolResultPart } from "@downcity/type";
+import type { ModelCall, ModelContent, ModelMessage, ModelToolResultPart, SessionContextSourceEstimate } from "@downcity/type";
 import { estimate_image_tokens, read_image_dimensions, image_header_bytes, type ImageDimensions } from "@downcity/type/workspace";
 import type { RequestTokenEstimate } from "@/types/model/RequestTokenEstimate.js";
 
@@ -156,6 +156,57 @@ export class RequestTokenMeasurement {
       request_bytes, fixed_tokens: fixed_counter.tokens() + system_count * 16 };
   }
 
+  /**
+   * 最终语义输入按互斥来源累计，沿用同一字符计数器及图片尺寸规则。
+   * 消息结构与固定消息预算归 other；采样设置和输出上限不是输入来源。
+   * 工具结果只检查协议允许的 content 层，业务 JSON 内的 file/type 字段不算媒体。
+   */
+  estimate_sources(call: ModelCall): SessionContextSourceEstimate {
+    const counters = {
+      system: new JsonTokenCounter(), tool_definitions: new JsonTokenCounter(),
+      conversation: new JsonTokenCounter(), tool_calls: new JsonTokenCounter(),
+      tool_results: new JsonTokenCounter(), attachments: new JsonTokenCounter(), other: new JsonTokenCounter(),
+    };
+    const media = { image_estimated_tokens: 0, image_count: 0, media_encoded_bytes: 0 };
+    counters.other.add('{"messages":[]}');
+    if (call.messages.length > 1) counters.other.add(",".repeat(call.messages.length - 1));
+    for (const message of call.messages) {
+      counters.other.add(JSON.stringify({ ...message, content: [] }));
+      if (message.content.length > 1) counters.other.add(",".repeat(message.content.length - 1));
+      for (const part of message.content) {
+        if (part.type === "file") {
+          counters.attachments.add(JSON.stringify(project_media(part, media)));
+        } else if (part.type === "tool_result") {
+          counters.tool_results.add(JSON.stringify({ ...part, content: [] }));
+          if (part.content.length > 1) counters.tool_results.add(",".repeat(part.content.length - 1));
+          for (const item of part.content) {
+            if (item.type === "file") counters.attachments.add(JSON.stringify(project_media(item, media)));
+            else counters.tool_results.add(JSON.stringify(item));
+          }
+        } else if (part.type === "tool_call") {
+          counters.tool_calls.add(JSON.stringify(part));
+        } else {
+          counters[message.role === "system" ? "system" : "conversation"].add(JSON.stringify(part));
+        }
+      }
+    }
+    if (call.tools !== undefined) {
+      counters.other.add(',"tools":[]');
+      if (call.tools.length > 1) counters.other.add(",".repeat(call.tools.length - 1));
+      for (const tool of call.tools) counters.tool_definitions.add(JSON.stringify(tool));
+    }
+    // 输出 schema 会进入模型约束；不把温度、seed、max_output_tokens 等配置 JSON 视为输入。
+    if (call.response_format?.type === "json_schema") counters.other.add(JSON.stringify(call.response_format));
+    const values = {
+      system: counters.system.tokens(), tool_definitions: counters.tool_definitions.tokens(),
+      conversation: counters.conversation.tokens(), tool_calls: counters.tool_calls.tokens(),
+      tool_results: counters.tool_results.tokens(), attachments: counters.attachments.tokens() + media.image_estimated_tokens,
+      other: counters.other.tokens() + call.messages.length * 16,
+    };
+    return { method: "request_token_estimate", ...values,
+      total_tokens: Object.values(values).reduce((total, value) => total + value, 0) };
+  }
+
   /** 最大输入项定位复用请求阶段的消息 JSON 与图片识别结果。 */
   estimate_message(message: ModelMessage): number {
     const measured = this.read_message(message);
@@ -168,6 +219,11 @@ export class RequestTokenMeasurement {
 /** 最终调用的预算计量；不将启发式 token 数作为 Provider usage。 */
 export function estimate_request_tokens(call: ModelCall): RequestTokenEstimate {
   return new RequestTokenMeasurement().measure_call(call).token_estimate;
+}
+
+/** 请求发送前冻结来源估算；只归因实际 ModelCall，不读取当前配置或磁盘附件。 */
+export function estimate_request_sources(call: ModelCall): SessionContextSourceEstimate {
+  return new RequestTokenMeasurement().estimate_sources(call);
 }
 
 /** 最大输入项定位使用与完整请求相同的图片投影和估算。 */

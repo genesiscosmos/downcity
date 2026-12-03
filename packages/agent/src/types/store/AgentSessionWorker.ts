@@ -109,6 +109,15 @@ export type AgentSessionReadCommand = {
 
 /** 在单写连接中执行的短事务命令。 */
 export type AgentSessionWriteCommand = {
+  /** 从权威完成日志提交 Session 排序时间。 */
+  command: "finish_turn";
+  /** 原事务幂等标识。 */
+  operation_id: string;
+  /** 永久 Session UUID，删除后不恢复。 */
+  session_id: string;
+  /** 已持久化 Turn 结束时间戳毫秒。 */
+  finished_at: number;
+} | {
   /** 共享 Agent DB 的通用变量短事务。 */
   command: "variable_mutate";
   /** 已编码 JSON 与 operation receipt 身份。 */

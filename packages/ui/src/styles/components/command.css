@@ -4,7 +4,6 @@
   .dc-command-input-wrapper { border-color: var(--command-separator, var(--surface-divider)); color: var(--command-muted-foreground, var(--surface-muted-foreground)); }
   .dc-command-input { color: var(--command-foreground, var(--surface-foreground)); background: transparent; }
   .dc-command-input::placeholder { color: var(--command-muted-foreground, var(--surface-muted-foreground)); opacity: 1; }
-  .dc-command-input:focus-visible { outline: none; box-shadow: inset 0 -2px var(--command-focus-ring); }
   .dc-command-input:disabled { color: var(--command-disabled-foreground); cursor: not-allowed; }
   .dc-command-empty, .dc-command-shortcut { color: var(--command-muted-foreground, var(--surface-muted-foreground)); }
   .dc-command-group { color: var(--command-foreground, var(--surface-foreground)); }

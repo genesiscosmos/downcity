@@ -43,6 +43,8 @@ import { DeepSeekSearchProvider } from "@/web/providers/DeepSeekSearchProvider.j
 import { DeepSeekDocumentProvider } from "@/web/providers/DeepSeekDocumentProvider.js";
 import { FetchDocumentProvider } from "@/web/providers/FetchDocumentProvider.js";
 import { FirecrawlDocumentProvider } from "@/web/providers/FirecrawlDocumentProvider.js";
+import { ContextDevSearchProvider } from "@/web/providers/ContextDevSearchProvider.js";
+import { ContextDevDocumentProvider } from "@/web/providers/ContextDevDocumentProvider.js";
 import { register_web_power_config_actions } from "@/web/host/WebPowerConfigActions.js";
 import { register_web_power_host_actions } from "@/web/host/WebPowerHostActions.js";
 
@@ -264,6 +266,7 @@ export class WebPower extends Power {
     const tavily_api_key = read_secret(config.tavily_api_key, context.workspace?.env.TAVILY_API_KEY);
     const exa_api_key = read_secret(config.exa_api_key, context.workspace?.env.EXA_API_KEY);
     const deepseek_api_key = read_secret(config.deepseek_api_key, context.workspace?.env.DEEPSEEK_API_KEY);
+    const context_dev_api_key = read_secret(config.context_dev_api_key, context.workspace?.env.CONTEXT_DEV_API_KEY);
     const timeout_ms = config.timeout_ms;
     if ((selected === "auto" || selected === "tavily") && tavily_api_key) {
       return new TavilySearchProvider({ api_key: tavily_api_key, timeout_ms });
@@ -273,6 +276,9 @@ export class WebPower extends Power {
     }
     if ((selected === "auto" || selected === "deepseek") && deepseek_api_key) {
       return new DeepSeekSearchProvider({ api_key: deepseek_api_key, timeout_ms });
+    }
+    if ((selected === "auto" || selected === "context_dev") && context_dev_api_key) {
+      return new ContextDevSearchProvider({ api_key: context_dev_api_key, timeout_ms });
     }
     return undefined;
   }
@@ -295,6 +301,12 @@ export class WebPower extends Power {
       const api_key = read_secret(config.deepseek_api_key, context.workspace?.env.DEEPSEEK_API_KEY);
       return api_key
         ? new DeepSeekDocumentProvider({ api_key, timeout_ms: config.timeout_ms })
+        : undefined;
+    }
+    if (selected === "context_dev") {
+      const api_key = read_secret(config.context_dev_api_key, context.workspace?.env.CONTEXT_DEV_API_KEY);
+      return api_key
+        ? new ContextDevDocumentProvider({ api_key, timeout_ms: config.timeout_ms })
         : undefined;
     }
     const api_key = read_secret(
@@ -409,6 +421,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.open]: create_action({
+      result_budget: "content",
       description: "Read a known URL with the configured document provider.",
       returns: "url, title, text, truncated",
       access: "read",
@@ -430,6 +443,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_create_session]: create_action({
+      result_budget: "content",
       description: "Create a browser session with an optional initial URL.",
       returns: "session_id, provider, url",
       access: "write",
@@ -450,6 +464,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_observe]: create_action({
+      result_budget: "content",
       description: "Observe the current browser page as text and an optional screenshot.",
       returns: "url, title, text, screenshot_path",
       access: "read",
@@ -465,6 +480,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_act]: create_action({
+      result_budget: "content",
       description: "Execute one deterministic browser action and return the resulting observation.",
       returns: "ok, action, url, observation",
       access: "write",
@@ -488,6 +504,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_semantic_act]: create_action({
+      result_budget: "content",
       description: "Execute one natural-language browser action through a semantic provider.",
       returns: "ok, instruction, url, observation",
       access: "write",
@@ -510,6 +527,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_extract]: create_action({
+      result_budget: "content",
       description: "Extract text from the page body or a CSS selector.",
       returns: "url, text, truncated, selector",
       access: "read",
@@ -526,6 +544,7 @@ export class WebPower extends Power {
     }),
 
     [WEB_POWER_ACTIONS.browser_semantic_extract]: create_action({
+      result_budget: "content",
       description: "Extract page content through a semantic provider.",
       returns: "url, text, extracted, truncated",
       access: "read",
@@ -577,10 +596,10 @@ function assert_supported_config(config: WebPowerConfig | undefined): void {
   }
   if (config?.kernel_proxy_mode && !["direct", "default"].includes(config.kernel_proxy_mode)) throw new TypeError("Invalid Kernel proxy mode");
   if (config?.kernel_proxy_mode === "default" && !config.kernel_captcha_solver) throw new TypeError("Kernel default proxy requires CAPTCHA solving to be enabled");
-  if (config?.search_provider && !["auto", "tavily", "exa", "deepseek", "disabled"].includes(config.search_provider)) {
+  if (config?.search_provider && !["auto", "tavily", "exa", "deepseek", "context_dev", "disabled"].includes(config.search_provider)) {
     throw new TypeError(`Unsupported Web search provider: ${config.search_provider}`);
   }
-  if (config?.document_provider && !["fetch", "firecrawl", "deepseek", "disabled"].includes(config.document_provider)) {
+  if (config?.document_provider && !["fetch", "firecrawl", "deepseek", "context_dev", "disabled"].includes(config.document_provider)) {
     throw new TypeError(`Unsupported Web document provider: ${config.document_provider}`);
   }
   if (config?.browser_provider && !["local", "cdp", "kernel", "disabled"].includes(config.browser_provider)) {

@@ -1,6 +1,6 @@
 /** v15→v16 显式离线入口；只在全部写者已停止并获用户授权时发布或恢复。 */
 import { parse_arguments } from "./migrate-session-sqlite-v12.mjs";
-import { load_runtime } from "./lib/session-runtime.mjs";
+import { load_runtime } from "./lib/session-v16-runtime.mjs";
 import { load_runtime as load_historical } from "./lib/session-v15-runtime.mjs";
 import * as migration from "./lib/session-v16-migration.mjs";
 import { diagnostic } from "./lib/session-v8-files.mjs";

@@ -1,10 +1,6 @@
-/** Code and image preview roles reuse the owning code/modal contracts at each theme boundary. */
+/** Code previews inherit Surface text roles at consumption; image previews keep the modal contract. */
 :where(:root), [data-theme] {
-  --preview-code-foreground: var(--code-foreground);
-  --preview-code-label: var(--muted-foreground);
   --preview-action-background: transparent;
-  --preview-action-foreground: var(--button-ghost-foreground, var(--surface-action-foreground));
-  --preview-action-hover-foreground: var(--button-ghost-state-foreground, var(--surface-action-foreground));
   --preview-action-focus-ring: var(--button-focus-ring);
   --preview-copy-error: var(--tone-danger-text);
   --preview-copy-success: var(--tone-success-text);

@@ -57,8 +57,8 @@ export interface CityLanguageModelStreamExecution {
 
 /** Downtown 完成一次模型流后用于计量与结算的标准事实。 */
 export interface ModelStreamCompletionResult {
-  /** Provider 返回的最终累计 usage。 */
-  usage: ModelUsage;
+  /** Provider 实际报告的最终累计 usage；未报告时缺省，与执行成功独立。 */
+  usage?: ModelUsage;
   /** 正常完成或失败的终态事件。 */
   terminal_event: Extract<ModelStreamEvent, { type: "model_finish" | "model_error" }>;
 }
@@ -247,11 +247,11 @@ export interface OpenAIChatToolCall {
 /** OpenAI token usage。 */
 export interface OpenAIChatUsage {
   /** 输入 token 总数。 */
-  prompt_tokens: number;
+  prompt_tokens?: number;
   /** 输出 token 总数。 */
-  completion_tokens: number;
+  completion_tokens?: number;
   /** 输入与输出 token 总数。 */
-  total_tokens: number;
+  total_tokens?: number;
   /** 输入 token 明细。 */
   prompt_tokens_details?: {
     /** 命中缓存的输入 token 数。 */

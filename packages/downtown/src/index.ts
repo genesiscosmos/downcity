@@ -405,3 +405,9 @@ export {
   format_usage_local_date,
   read_usage_integer,
 } from "./utils/UsageDate.js";
+
+// 标准上游协议；模型目录由调用方显式声明。
+export { CompletionsChannel } from "./service/ai/CompletionsChannel.js";
+export { ResponseChannel } from "./service/ai/ResponseChannel.js";
+export { AnthropicChannel } from "./service/ai/AnthropicChannel.js";
+export type { StandardAIChannelOptions, AnthropicChannelOptions } from "./types/StandardAIChannel.js";

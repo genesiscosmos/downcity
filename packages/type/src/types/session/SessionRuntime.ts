@@ -7,10 +7,34 @@ import type { SessionModelRetry } from "./SessionModelRetry.js";
 /** 当前执行阶段；闲置的可重试失败已完成原 Turn。 */
 export type SessionRuntimeState = "idle" | "running" | "failed" | "waiting_input";
 
+/** 最终 ModelCall 的互斥输入来源预算；不代表 Provider 分词或计费。 */
+export interface SessionContextSourceEstimate {
+  /** 使用 RequestTokenEstimate 的文本和原生图片规则。 */
+  method: "request_token_estimate";
+  /** 实际发送的系统内容，含注入的环境、记忆和 Skills。 */
+  system: number;
+  /** 本次发送的工具名称、描述和输入 schema。 */
+  tool_definitions: number;
+  /** 用户与助手的文字、摘要和保留的推理；排除单列内容。 */
+  conversation: number;
+  /** 历史工具调用名称、参数及其协议内容。 */
+  tool_calls: number;
+  /** 保留的工具返回文字、结构化数据及结果封装，排除媒体。 */
+  tool_results: number;
+  /** 实际发送的原生文件或图片，不包含磁盘上未发送的正文。 */
+  attachments: number;
+  /** 消息封装、固定消息预算及输出格式约束；不计采样或输出上限。 */
+  other: number;
+  /** 上述七类的和；构成比例只使用此分母，不按实际 input_tokens 归一。 */
+  total_tokens: number;
+}
+
 /** 最近一次已提交模型响应的实际输入用量；每个模型 step 覆盖，不累计会话计费。 */
 export interface SessionContextUsage {
   /** 唯一数据来源为本次请求的 Provider model_usage；不回退请求估算。 */
   source: "provider_usage";
+  /** 同一 request_id 的最终请求来源估算；历史记录缺失时不回填。 */
+  source_estimate?: SessionContextSourceEstimate;
   /** 同一 Session 数据库分配的提交顺序；不依赖测量时间或运行实例。 */
   commit_order: number;
   /** 实际 usage 被接受的 Unix 毫秒时间；用于说明数据属于最近已完成请求。 */

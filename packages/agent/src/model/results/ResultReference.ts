@@ -4,9 +4,9 @@
  * 分支可先验证本地复制的 Part 和保留的引用，再退回原会话；不得接受内容不同的同名 Part。
  */
 import { createHash } from "node:crypto";
-import type { ModelJsonValue, SessionAgentToolPart } from "@downcity/type";
+import { default_result_bytes, content_result_bytes, max_result_bytes, type ModelJsonValue, type SessionAgentToolPart } from "@downcity/type";
 import { project_tool_result } from "../messages/ToolResultProjection.js";
-import { DISCLOSURE_VERSION, RESULT_BYTES, result_bytes } from "./ResultDisclosure.js";
+import { DISCLOSURE_VERSION, result_bytes } from "./ResultDisclosure.js";
 import { assert_session_id } from "../../session/SessionIdentity.js";
 import type { ResultLocation, ResultSnapshot } from "@/types/model/ResultReference.js";
 
@@ -61,21 +61,27 @@ function assert_json_value(value: unknown, ancestors = new Set<object>()): void 
 
 /** Enforce the persisted v10 Tool contract without deriving or replacing its fixed view. */
 export function assert_tool_terminal(part: SessionAgentToolPart): void {
-  if (part.disclosure_version !== undefined && part.disclosure_version !== DISCLOSURE_VERSION) {
+  if (part.disclosure_version !== undefined && part.disclosure_version !== 1 && part.disclosure_version !== DISCLOSURE_VERSION) {
     throw new Error("tool_disclosure_version_unsupported");
   }
   const terminal = part.state === "completed" || part.state === "failed";
   if (!terminal) {
-    if (part.disclosure_version !== undefined || part.model_output !== undefined || part.result_ref !== undefined) {
+    if (part.disclosure_version !== undefined || part.disclosure_budget !== undefined || part.model_output !== undefined || part.result_ref !== undefined) {
       throw new Error("tool_terminal_snapshot_on_running_part");
     }
     return;
   }
-  if (part.disclosure_version !== DISCLOSURE_VERSION || part.model_output === undefined || typeof part.result_ref !== "string") {
+  if (part.disclosure_version === undefined || part.model_output === undefined || typeof part.result_ref !== "string") {
     throw new Error("tool_terminal_snapshot_required");
   }
   assert_json_value(part.model_output);
-  if (result_bytes(part.model_output) > RESULT_BYTES) throw new Error("result_disclosure_budget_exceeded");
+  // 历史首次视图沿用原格式的预算，不按当前工具配置重新生成或放宽。
+  const budget = part.disclosure_version === 1 ? default_result_bytes : part.disclosure_budget;
+  if (part.disclosure_version === 1 ? part.disclosure_budget !== undefined
+    : budget !== default_result_bytes && budget !== content_result_bytes && budget !== max_result_bytes) {
+    throw new Error("tool_disclosure_budget_invalid");
+  }
+  if (result_bytes(part.model_output) > budget!) throw new Error("result_disclosure_budget_exceeded");
   const view = part.model_output;
   if (view && typeof view === "object" && !Array.isArray(view) && view.view === "folded_result"
     && (view.result_ref !== part.result_ref || view.status !== part.state)) {

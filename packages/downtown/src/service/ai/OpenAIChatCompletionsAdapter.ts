@@ -271,7 +271,8 @@ async function collect_model_stream(stream: ReadableStream<ModelStreamEvent>): P
 
 /** 将事件状态聚合为单个 assistant ModelMessage。 */
 class ModelEventCollector {
-  private readonly content: ModelContent[] = [];
+  private readonly content = new Map<string, ModelContent>();
+  private readonly content_order = new Map<string, number>();
   private readonly text = new Map<string, string>();
   private readonly reasoning = new Map<string, string>();
   private readonly tools = new Map<string, { tool_call_id: string; tool_name: string }>();
@@ -280,16 +281,17 @@ class ModelEventCollector {
 
   /** 消费单个已校验的模型事件。 */
   accept(event: ModelStreamEvent): void {
+    if (event.type === "text_start" || event.type === "reasoning_start" || event.type === "tool_call_start") this.content_order.set(event.content_id, this.content_order.size);
     if (event.type === "text_start") this.text.set(event.content_id, "");
     else if (event.type === "text_delta") this.text.set(event.content_id, (this.text.get(event.content_id) ?? "") + event.delta);
-    else if (event.type === "text_finish") this.content.push({ type: "text", text: this.text.get(event.content_id) ?? "" });
+    else if (event.type === "text_finish") this.content.set(event.content_id, { type: "text", text: this.text.get(event.content_id) ?? "" });
     else if (event.type === "reasoning_start") this.reasoning.set(event.content_id, "");
     else if (event.type === "reasoning_delta") this.reasoning.set(event.content_id, (this.reasoning.get(event.content_id) ?? "") + event.delta);
-    else if (event.type === "reasoning_finish") this.content.push({ type: "reasoning", text: this.reasoning.get(event.content_id) ?? "", ...(event.signature ? { signature: event.signature } : {}) });
+    else if (event.type === "reasoning_finish") this.content.set(event.content_id, { type: "reasoning", text: this.reasoning.get(event.content_id) ?? "", ...(event.signature ? { signature: event.signature } : {}), ...(event.provider_metadata ? { provider_metadata: event.provider_metadata } : {}) });
     else if (event.type === "tool_call_start") this.tools.set(event.content_id, { tool_call_id: event.tool_call_id, tool_name: event.tool_name });
     else if (event.type === "tool_call_finish") {
       const tool = this.tools.get(event.content_id);
-      if (tool) this.content.push({ type: "tool_call", ...tool, input: event.input });
+      if (tool) this.content.set(event.content_id, { type: "tool_call", ...tool, input: event.input, ...(event.provider_metadata ? { provider_metadata: event.provider_metadata } : {}) });
     } else if (event.type === "model_usage") this.usage = event.usage;
     else if (event.type === "model_finish") this.finish_reason = event.finish_reason;
   }
@@ -297,7 +299,7 @@ class ModelEventCollector {
   /** 保留真实 finish 或 usage 事实；失败原因不冒充 Provider 的成功终态。 */
   result_or_undefined(fallback_reason: "error" | "cancelled" = "error"): ModelCompletionResult | undefined {
     return this.finish_reason || this.usage
-      ? { message: { role: "assistant", content: this.content }, finish_reason: this.finish_reason ?? fallback_reason, ...(this.usage ? { usage: this.usage } : {}) }
+      ? { message: { role: "assistant", content: [...this.content].sort(([left], [right]) => this.content_order.get(left)! - this.content_order.get(right)!).map(([, part]) => part) }, finish_reason: this.finish_reason ?? fallback_reason, ...(this.usage ? { usage: this.usage } : {}) }
       : undefined;
   }
 }

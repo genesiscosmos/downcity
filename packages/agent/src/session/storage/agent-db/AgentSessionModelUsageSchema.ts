@@ -17,6 +17,13 @@ CREATE TABLE session_model_usage (
   input_tokens INTEGER NOT NULL CHECK (input_tokens >= 0),
   cached_input_tokens INTEGER CHECK (cached_input_tokens >= 0 AND cached_input_tokens <= input_tokens),
   output_tokens INTEGER CHECK (output_tokens >= 0),
+  source_estimate TEXT CHECK (source_estimate IS NULL OR COALESCE(
+    json_valid(source_estimate) AND json_type(source_estimate) = 'object'
+    AND json_extract(source_estimate, '$.method') = 'request_token_estimate'
+    AND ${["system", "tool_definitions", "conversation", "tool_calls", "tool_results", "attachments", "other", "total_tokens"]
+      .map(key => `(json_type(source_estimate, '$.${key}') = 'integer' AND json_extract(source_estimate, '$.${key}') BETWEEN 0 AND 9007199254740991)`).join(" AND ")}
+    AND json_extract(source_estimate, '$.total_tokens') = ${["system", "tool_definitions", "conversation", "tool_calls", "tool_results", "attachments", "other"]
+      .map(key => `json_extract(source_estimate, '$.${key}')`).join(" + ")}, 0)),
   PRIMARY KEY (session_key, request_id),
   UNIQUE (session_key, commit_order),
   FOREIGN KEY (session_key, message_id) REFERENCES messages(session_key, message_id) ON DELETE CASCADE,

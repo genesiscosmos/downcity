@@ -1,15 +1,15 @@
 /** Preview surfaces and controls; Dialog owns image focus/closing, native pre owns code scrolling. */
 @layer components {
-  .dc-code-preview { overflow: hidden; border: 1px solid var(--preview-code-border, var(--surface-border-subtle)); border-radius: var(--ui-radius-item); background: var(--preview-code-background, var(--surface-field-background)); color: var(--preview-code-foreground); }
+  .dc-code-preview { overflow: hidden; border: 1px solid var(--preview-code-border, var(--surface-border-subtle)); border-radius: var(--ui-radius-item); background: var(--preview-code-background, var(--surface-object-background)); color: var(--preview-code-foreground, var(--surface-foreground)); }
   .dc-code-preview-header { position: relative; display: flex; height: 2.25rem; align-items: center; gap: var(--ui-spacing); padding-inline: calc(var(--ui-spacing) * 3); }
-  .dc-code-preview-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; color: var(--preview-code-label); }
+  .dc-code-preview-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; color: var(--preview-code-label, var(--surface-muted-foreground)); }
   .dc-code-preview-body { overflow-x: auto; margin: 0; padding: 0 calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 3); background: transparent; color: inherit; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-base); tab-size: 2; }
   .dc-code-preview-body code { font-family: inherit; }
-  .dc-code-preview-copy { position: absolute; inset-block: .25rem; right: .25rem; display: inline-flex; width: 1.75rem; height: 1.75rem; align-items: center; justify-content: center; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-action-background); color: var(--preview-action-foreground); cursor: pointer; opacity: 0; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-code-preview-copy { position: absolute; inset-block: .25rem; right: .25rem; display: inline-flex; width: 1.75rem; height: 1.75rem; align-items: center; justify-content: center; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-action-background); color: var(--preview-action-foreground, var(--surface-muted-foreground)); cursor: pointer; opacity: 0; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-code-preview:where(:hover, :focus-within) .dc-code-preview-copy { opacity: 1; }
   .dc-code-preview-copy:where([data-copy-state="error"], [data-copy-state="copied"]) { opacity: 1; }
-  .dc-code-preview-copy:where(:hover) { background: var(--preview-action-hover-background, var(--button-ghost-hover-background, var(--surface-action-hover))); color: var(--preview-action-hover-foreground); }
-  .dc-code-preview-copy:where(:active) { background: var(--preview-action-pressed-background, var(--button-ghost-pressed-background, var(--surface-action-pressed))); }
+  .dc-code-preview-copy:where(:hover) { background: var(--preview-action-hover-background, var(--surface-object-hover)); color: var(--preview-action-hover-foreground, var(--surface-foreground)); }
+  .dc-code-preview-copy:where(:active) { background: var(--preview-action-pressed-background, var(--surface-object-pressed)); }
   .dc-code-preview-copy:focus-visible { outline: 2px solid var(--preview-action-focus-ring); outline-offset: -2px; opacity: 1; }
   .dc-code-preview-copy:disabled { cursor: progress; }
   .dc-code-preview-copy:where([data-copy-state="error"]) { color: var(--preview-copy-error); }

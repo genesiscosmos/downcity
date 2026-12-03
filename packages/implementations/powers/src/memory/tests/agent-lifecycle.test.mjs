@@ -44,7 +44,7 @@ async function fixture(context) {
   const adapters = [];
   const storage = new MemoryStorageRouter({ agent_lifecycle: lifecycle,
     shared_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "shared") }),
-    user_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "user/memory") }),
+    user_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "powers/memory/user") }),
     create_agent_storage: (agent_id) => {
       const adapter = new MemoryAgentStorageAdapter(new FileMemoryStorageAdapter({ root_path: path.join(root, "agents", agent_id, "memory") }), lifecycle, agent_id);
       adapters.push(adapter); return adapter;
@@ -139,7 +139,7 @@ test("feedback delivery is busy until host acknowledgement; stale subscriptions 
 
 test("dream configure protects validation through ledger commit; old disabled ledger is not inherited by a new Agent", async (context) => {
   const { root, agent_path, lifecycle } = await fixture(context);
-  const store = new MemorySignalStore(path.join(root, "memory/dreaming"), lifecycle);
+  const store = new MemorySignalStore(path.join(root, "powers/memory/dreaming"), lifecycle);
   const entered = deferred(); const proceed = deferred();
   const host = { storage: { path: path.join(root, "power") }, system: { list_agents: async () => {
     entered.resolve(); await proceed.promise; return [{ agent_id: "synthetic_agent" }];

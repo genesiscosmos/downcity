@@ -3,8 +3,10 @@
  * 请求通过 stdin JSON 传递；文件路径以目录描述符逐段打开并拒绝 symlink 竞态。
  * 只依赖已安装的 Python 3.8+、POSIX 文件系统和搜索时使用的 ripgrep。
  */
+import { content_result_bytes } from "@downcity/type";
+
 export const remote_program = String.raw `
-import os, sys, json, stat, base64, hashlib, tempfile, datetime, subprocess, errno, fcntl, ctypes, shutil, codecs, signal, time
+import os, sys, json, stat, base64, hashlib, tempfile, datetime, subprocess, errno, fcntl, ctypes, shutil, codecs, signal, time, re
 request = json.load(sys.stdin)
 root = os.path.realpath(request['root'])
 operation = request['operation']
@@ -24,7 +26,7 @@ except:
     raise
 MAX_FILE = 64 * 1024 * 1024
 MAX_WRITE = 1024 * 1024
-MAX_WINDOW = 64 * 1024
+MAX_WINDOW = ${content_result_bytes}
 
 def fail(code, message):
     raise ValueError(code + ': ' + message)
@@ -146,17 +148,6 @@ def text_encoding(content):
     if content.startswith(b'\xfe\xff'): return 'utf-16be', 'utf-16-be', 2
     return 'utf-8', 'utf-8', 3 if content.startswith(b'\xef\xbb\xbf') else 0
 
-def raw_line(stream, limit, encoding):
-    if encoding == 'utf-8': return stream.readline(limit)
-    content = bytearray()
-    newline = b'\n\x00' if encoding == 'utf-16-le' else b'\x00\n'
-    while len(content) + 2 <= limit:
-        unit = stream.read(2)
-        if not unit: break
-        content.extend(unit)
-        if unit == newline: break
-    return bytes(content)
-
 def file_action():
     value = arguments['input']['file_path']
     absolute = os.path.join(root, relative(value))
@@ -180,6 +171,33 @@ def file_action():
         return result
     finally: os.close(descriptor)
 
+# 行定位只扫描原编码的 CR/LF 单元；支持跨块 CRLF，不加载整个文件。
+def locate_text_line(stream, size, encoding, bom_size, target):
+    width = 1 if encoding == 'utf-8' else 2
+    position, line, previous_cr = bom_size, 0, False
+    if not target: return position
+    while position < size:
+        stream.seek(position)
+        chunk = stream.read(MAX_WINDOW)
+        if not chunk: break
+        for index in range(0, len(chunk) - width + 1, width):
+            unit = chunk[index] if width == 1 else int.from_bytes(chunk[index:index+2], 'little' if encoding == 'utf-16-le' else 'big')
+            if previous_cr:
+                previous_cr = False
+                if unit == 10:
+                    if line == target: return position + index + width
+                    continue
+                if line == target: return position + index
+            if unit in (10, 13):
+                line += 1
+                if unit == 13: previous_cr = True
+                elif line == target: return position + index + width
+        position += len(chunk)
+    return size
+
+def count_text_lines(text):
+    return 0 if not text else text.count('\n') + (0 if text.endswith('\n') else 1)
+
 def file_action_unlocked():
     action = arguments['action']
     data = arguments['input']
@@ -201,49 +219,59 @@ def file_action_unlocked():
             except UnicodeDecodeError: binary = True
             if binary:
                 return dict(success=True, file_path=absolute, total_bytes=info.st_size, total_lines=0, start_line=0, end_line=-1, content='', truncated=False, type='binary', file_version=version)
-            stream.seek(bom_size)
             start = max(0, int(selection.get('offset', 0)))
             byte_mode = selection['type'] == 'bytes'
             limit = min(2000, max(1, int(selection.get('limit', 500))))
-            newline = b'\n' if encoding == 'utf-8' else b'\n\x00' if encoding == 'utf-16-le' else b'\x00\n'
+            width = 1 if encoding == 'utf-8' else 2
             if byte_mode:
-                if encoding != 'utf-8' and start % 2: fail('encoding_error', 'UTF-16 byte offset must be aligned')
-                stream.seek(max(start, bom_size))
+                if width == 2 and start % 2: fail('encoding_error', 'UTF-16 byte offset must be aligned')
+                start_byte = min(start, info.st_size)
             else:
-                for index in range(start):
-                    skipped = raw_line(stream, MAX_WINDOW, encoding)
-                    if not skipped: break
-                    while skipped and not skipped.endswith(newline):
-                        skipped = raw_line(stream, MAX_WINDOW, encoding)
-                        if stream.tell() > MAX_FILE: fail('file_too_large', 'Line scan exceeds 64 MiB; use byte continuation')
-                    if stream.tell() > MAX_FILE: fail('file_too_large', 'Line scan exceeds 64 MiB; use byte continuation')
-            start_byte = stream.tell()
-            output = b''
-            count = 0
-            while count < (2000 if byte_mode else limit) and len(output) < MAX_WINDOW:
-                chunk = raw_line(stream, MAX_WINDOW - len(output), encoding)
-                if not chunk: break
-                output += chunk
-                count += 1
-            # 增量解码器保留被截断的字符尾部，游标只推进已经披露的原始字节。
+                start_byte = locate_text_line(stream, info.st_size, encoding, bom_size, start)
+            stream.seek(start_byte)
+            output = stream.read(MAX_WINDOW * width + 4)
             try:
                 decoder = codecs.getincrementaldecoder(encoding)()
                 text = decoder.decode(output, final=stream.tell() >= info.st_size)
-                remaining = decoder.getstate()[0]
-                if remaining: output = output[:-len(remaining)]
-            except UnicodeDecodeError: fail('encoding_error', 'Text contains invalid encoded characters')
-            # 输出预算按 UTF-8 文本字节计算；UTF-16 的 CJK 文本不能放大到超过披露上限。
-            encoded_text = text.encode('utf-8')
-            if len(encoded_text) > MAX_WINDOW:
-                budget_decoder = codecs.getincrementaldecoder('utf-8')()
-                text = budget_decoder.decode(encoded_text[:MAX_WINDOW], final=False)
-                output = text.encode(encoding)
-            next_byte = start_byte + len(output)
-            if version != '%s:%s:%s:%s:%s' % tuple(getattr(os.fstat(stream.fileno()), key) for key in ['st_dev', 'st_ino', 'st_size', 'st_mtime_ns', 'st_ctime_ns']): fail('file_changed', 'File changed while reading')
-            truncated = next_byte < info.st_size
-            result = dict(success=True, file_path=absolute, total_bytes=info.st_size, total_lines=None if truncated or start_byte > bom_size else len(text.splitlines()), start_line=-1 if byte_mode else start, end_line=-1 if byte_mode else start + len(text.splitlines()) - 1, content=text, truncated=truncated, type='text', encoding=encoding_name, file_version=version, start_byte=start_byte)
-            if truncated: result['next_byte_offset'] = next_byte
-            if not truncated and start_byte == bom_size: result['sha256'] = hashlib.sha256(sample[:bom_size] + output).hexdigest()
+            except UnicodeDecodeError: fail('encoding_error', 'Text contains invalid encoded characters; use next_byte_offset')
+            skipped_bom = bom_size if start_byte == 0 and text.startswith('\ufeff') else 0
+            if skipped_bom: text = text[1:]
+            decoded_text = text
+            complete_source = start_byte <= bom_size and stream.tell() == info.st_size
+            normalized = text.replace('\r\n', '\n').replace('\r', '\n')
+            total_lines = count_text_lines(normalized) if complete_source else None
+            sha256 = hashlib.sha256(sample[:start_byte] + output).hexdigest() if complete_source else None
+            if not byte_mode:
+                for index, match in enumerate(re.finditer(r'\r\n|\r|\n', text), 1):
+                    if index == limit:
+                        text = text[:match.end()]
+                        break
+            def packet(end):
+                selected = text[:end]
+                # CRLF 只能规范化一次；未到 EOF 的 CR 留给下页。
+                if selected.endswith('\r') and (decoded_text[end:end+1] == '\n' or end == len(decoded_text)) and start_byte + skipped_bom + len(selected.encode(encoding)) < info.st_size:
+                    selected = selected[:-1]
+                content = selected.replace('\r\n', '\n').replace('\r', '\n')
+                next_byte = start_byte + skipped_bom + len(selected.encode(encoding))
+                truncated = next_byte < info.st_size
+                line_count = count_text_lines(content)
+                start_line = -1 if byte_mode else start
+                result = dict(success=True, file_path=absolute, total_bytes=info.st_size, total_lines=total_lines, start_line=start_line, end_line=-1 if byte_mode else start + line_count - 1, content=content, truncated=truncated, type='text', encoding=encoding_name, file_version=version, start_byte=start_byte)
+                if truncated: result['next_byte_offset'] = next_byte
+                if truncated and not byte_mode and selected.endswith('\n'): result['next_offset'] = start + line_count
+                if sha256: result['sha256'] = sha256
+                return result
+            # 与 JSON.stringify 相同的紧凑 UTF-8 JSON 大小，包含版本/路径/游标及转义。
+            def packet_bytes(result):
+                return len(json.dumps(result, ensure_ascii=False, separators=(',', ':')).encode('utf-8'))
+            low, high = 0, len(text)
+            while low < high:
+                middle = (low + high + 1) // 2
+                if packet_bytes(packet(middle)) <= MAX_WINDOW: low = middle
+                else: high = middle - 1
+            result = packet(low)
+            if packet_bytes(result) > MAX_WINDOW or (not result['content'] and result['truncated']): fail('internal_error', 'File page metadata exhausted the result budget')
+            if version != info_version(os.fstat(stream.fileno())): fail('file_changed', 'File changed while reading')
             return result
     if action == 'write':
         content = data['content'].encode('utf-8')

@@ -1,14 +1,13 @@
 /**
- * City 持有 Messenger 的显式管理授权和已验证接收位置。
- * 写授权仅经 City 的宿主 invoke 入口；生命周期仅可观测认证身份、读取授权和提交人工响应。
+ * City 持有 Connector 不可伪造对象能力和原 Session 的最终访问控制。
+ * Messenger 提供串行授权快照与审计端口；核心不拥有或持久化通道管理数据。
  * 原 Session 持有唯一请求状态；此模块不保存待处理请求或答案，审计仅保存引用与决定。
  */
-import { randomUUID } from "node:crypto";
+import { randomUUID as random_uuid } from "node:crypto";
 import { approval_presentation } from "./CityInteractionPresentation.js";
 import type { Agent, AgentInteractionReference } from "@downcity/agent";
-import type { StorageProvider } from "@downcity/type/workspace";
 import type { PowerInteractionReference, PowerInteractionResponse } from "@/power/types/PowerInteraction.js";
-import type { PowerInteractionActor, PowerInteractionIdentity, PowerInteractionManagementGrant, PowerInteractionManagementHost, PowerInteractionManagementSnapshot, PowerInteractionPresentation, PowerInteractionRecipient } from "@/power/types/PowerInteractionManagement.js";
+import type { PowerInteractionActor, PowerInteractionIdentity, PowerInteractionManagementAuthority, PowerInteractionManagementHost, PowerInteractionManagementSnapshot, PowerInteractionPresentation, PowerInteractionRecipient } from "@/power/types/PowerInteractionManagement.js";
 
 /** 不透明对象背后的平台认证事实；对象本身不可经 JSON 或模型参数重建。 */
 interface ActorRecord {
@@ -22,79 +21,48 @@ interface ActorRecord {
   source?: { /** 原主体。 */ agent_id: string; /** 完整原引用。 */ reference: PowerInteractionReference };
 }
 
-/** 宿主授权写入与响应共用提交链，撤权和提交有明确先后顺序。 */
+/** 宿主身份能力与最终响应校验；状态和提交顺序由 Messenger 持有。 */
 export class CityInteractionManagement {
-  private readonly actors = new WeakMap<PowerInteractionActor, ActorRecord>();
-  private chain: Promise<unknown> = Promise.resolve();
-  private readonly files;
+  private actors = new WeakMap<PowerInteractionActor, ActorRecord>();
+  private authority?: PowerInteractionManagementAuthority;
 
-  constructor(storage: StorageProvider, private readonly get_agent: (agent_id: string) => Agent | null | undefined) {
-    this.files = storage.open_scope(["city", "interaction-management"]).files;
+  constructor(private readonly get_agent: (agent_id: string) => Agent | null | undefined) {}
+
+  /** 仅 City 的 Messenger 生命周期入口可注册；释放后旧对象能力立即失效。 */
+  register(authority: PowerInteractionManagementAuthority): () => void {
+    if (this.authority) throw new Error("Messenger management authority is already registered");
+    this.authority = authority;
+    return () => { if (this.authority === authority) { this.authority = undefined; this.actors = new WeakMap(); } };
+  }
+
+  private require_authority(): PowerInteractionManagementAuthority {
+    if (!this.authority) throw new Error("Messenger management is unavailable");
+    return this.authority;
   }
 
   /** 生命周期只有 Messenger 可以装配此入口；模型不持有它。 */
   host(): PowerInteractionManagementHost {
     return {
+      register_interaction_management: authority => this.register(authority),
       create_interaction_actor: (input) => this.create_actor(input),
       interaction_management_snapshot: () => this.snapshot(),
       present_agent_interaction: (input) => this.present(input),
     };
   }
 
-  /** 原子读取宿主持久事实；不存在时为空，损坏时拒绝继续授权。 */
+  /** 读取 Messenger 当前持久事实；未注册或损坏时拒绝继续授权。 */
   async snapshot(): Promise<PowerInteractionManagementSnapshot> {
-    await this.chain;
-    return await this.read();
-  }
-
-  /** 只处理宿主的保留管理动作，不暴露为 Power 模型 Action。 */
-  async invoke(action_id: string, input: unknown): Promise<unknown> {
-    return await this.serial(async () => {
-      const snapshot = await this.read();
-      const source = input as Record<string, unknown> | undefined;
-      if (action_id === "interactions.grant") {
-        const recipient = snapshot.recipients.find((entry) => entry.principal_id === source?.principal_id);
-        const agent_ids = Array.isArray(source?.agent_ids) ? [...new Set(source.agent_ids)] : [];
-        if (!recipient || !agent_ids.length || agent_ids.some((id) => typeof id !== "string" || !this.get_agent(id))) {
-          throw new Error("Choose a verified Telegram private chat and existing Agents");
-        }
-        const current = snapshot.grants.find((grant) => grant.principal_id === recipient.principal_id);
-        if (current && current.issuer === recipient.issuer && current.subject_id === recipient.subject_id && current.chat_id === recipient.chat_id
-          && JSON.stringify([...current.agent_ids].sort()) === JSON.stringify([...agent_ids].sort())) return current;
-        const grant: PowerInteractionManagementGrant = { ...recipient, grant_id: randomUUID(),
-          agent_ids: agent_ids as string[], created_by: "host", created_at: new Date().toISOString() };
-        snapshot.grants = snapshot.grants.filter((entry) => entry.principal_id !== recipient.principal_id);
-        snapshot.grants.push(grant);
-        await this.save(snapshot);
-        await this.files.append_file("management-audit.jsonl", JSON.stringify({ action: "grant", ...grant }) + "\n");
-        return grant;
-      }
-      if (action_id === "interactions.revoke") {
-        snapshot.grants = snapshot.grants.filter((entry) => entry.grant_id !== source?.grant_id);
-        await this.save(snapshot);
-        await this.files.append_file("management-audit.jsonl", JSON.stringify({ action: "revoke", grant_id: source?.grant_id, created_by: "host", at: Date.now() }) + "\n");
-        return { revoked: true };
-      }
-      throw new Error("Unknown Interaction management action");
-    });
+    return await this.require_authority().snapshot();
   }
 
   /** 身份只取 Connector 的认证事件；私聊观测不会自动生成管理授权。 */
   private async create_actor(input: Parameters<PowerInteractionManagementHost["create_interaction_actor"]>[0]): Promise<PowerInteractionActor> {
     const identity = structuredClone(input.identity);
     if (!input.principal_id || !identity.issuer || !identity.subject_id || !identity.chat_id) throw new Error("Missing authenticated platform identity");
-    const actor = Object.freeze({ token: randomUUID() });
+    const actor = Object.freeze({ token: random_uuid() });
     this.actors.set(actor, { identity, principal_id: input.principal_id, source: structuredClone(input.source), expires_at: Date.now() + 5 * 60_000 });
     if (identity.channel === "telegram" && identity.chat_type === "private" && identity.chat_id === identity.subject_id && !identity.thread_id) {
-      await this.serial(async () => {
-        const snapshot = await this.read();
-        const existing = snapshot.recipients.find((entry) => entry.principal_id === input.principal_id);
-        const recipient = { ...identity, principal_id: input.principal_id };
-        if (existing && JSON.stringify(existing) === JSON.stringify(recipient)) return;
-        snapshot.recipients = snapshot.recipients.filter((entry) => entry.principal_id !== input.principal_id);
-        snapshot.recipients.push(recipient);
-        await this.save(snapshot);
-      });
+      await this.require_authority().observe_recipient({ ...identity, principal_id: input.principal_id });
     }
     return actor;
   }
@@ -120,12 +88,11 @@ export class CityInteractionManagement {
     return { text, request_snapshot: JSON.stringify(request), can_approve: true };
   }
 
-  /** 最终授权在 City 提交链内重查，原 Session 再串行验证 Turn、waiter 与准确请求快照。 */
+  /** 最终授权在 Messenger 串行链内由 City 重查，原 Session 再核验 Turn、waiter 与精确快照。 */
   async respond(input: PowerInteractionResponse): Promise<unknown> {
-    return await this.serial(async () => {
+    return await this.require_authority().with_management(async (snapshot) => {
       const actor = input.actor && this.actors.get(input.actor);
       if (!actor || actor.expires_at < Date.now()) throw new Error("Authenticated Connector actor required");
-      const snapshot = await this.read();
       const managed = this.authorized(snapshot, { ...actor.identity, principal_id: actor.principal_id }, input.agent_id)
         && snapshot.grants.some((grant) => grant.grant_id === input.management_grant_id && grant.principal_id === actor.principal_id);
       const source = actor.source?.agent_id === input.agent_id && same_reference(actor.source.reference, input.reference);
@@ -150,13 +117,13 @@ export class CityInteractionManagement {
       const audit = { agent_id: input.agent_id, reference: input.reference, principal_id: actor.principal_id,
         channel: actor.identity.channel, issuer: actor.identity.issuer, subject_id: actor.identity.subject_id,
         event_id: input.event_id, decision: input.response.type === "approval" ? (input.response.payload as { /** 人工决定。 */ decision?: string }).decision : "answered", at: Date.now() };
-      await this.files.append_file("responses.jsonl", JSON.stringify({ ...audit, result: "submitted" }) + "\n");
+      await this.require_authority().audit_response(JSON.parse(JSON.stringify({ ...audit, result: "submitted" })));
       try {
         const result = await agent.interactions.respond({ reference: input.reference, response: input.response, expected_request: input.request_snapshot });
-        await this.files.append_file("responses.jsonl", JSON.stringify({ ...audit, result: "committed" }) + "\n");
+        await this.require_authority().audit_response(JSON.parse(JSON.stringify({ ...audit, result: "committed" })));
         return result;
       } catch (error) {
-        await this.files.append_file("responses.jsonl", JSON.stringify({ ...audit, result: "unconfirmed" }) + "\n");
+        await this.require_authority().audit_response(JSON.parse(JSON.stringify({ ...audit, result: "unconfirmed" })));
         throw error;
       }
     });
@@ -166,23 +133,6 @@ export class CityInteractionManagement {
     return recipient.channel === "telegram" && recipient.chat_type === "private" && !recipient.thread_id
       && snapshot.grants.some((grant) => grant.principal_id === recipient.principal_id && grant.channel === recipient.channel
         && grant.issuer === recipient.issuer && grant.subject_id === recipient.subject_id && grant.chat_id === recipient.chat_id && grant.agent_ids.includes(agent_id));
-  }
-
-  private async read(): Promise<PowerInteractionManagementSnapshot> {
-    if (!await this.files.path_exists("management.json")) return { recipients: [], grants: [] };
-    const snapshot = JSON.parse((await this.files.read_file("management.json")).toString()) as PowerInteractionManagementSnapshot;
-    if (!Array.isArray(snapshot.recipients) || !Array.isArray(snapshot.grants)) throw new Error("Invalid Interaction management storage");
-    return snapshot;
-  }
-
-  private async save(snapshot: PowerInteractionManagementSnapshot): Promise<void> {
-    await this.files.write_file_atomically("management.json", JSON.stringify(snapshot));
-  }
-
-  private serial<T>(operation: () => Promise<T>): Promise<T> {
-    const next = this.chain.then(operation);
-    this.chain = next.catch(() => undefined);
-    return next;
   }
 }
 

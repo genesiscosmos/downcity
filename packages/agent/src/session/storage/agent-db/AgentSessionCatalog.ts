@@ -111,17 +111,29 @@ export class AgentSessionCatalog {
     const where = clauses.join(" AND ");
     return this.owner.read((database) => {
       const total = Number(database.prepare(`SELECT COUNT(*) AS total FROM sessions WHERE ${where}`).get(...parameters)?.total ?? 0);
-      const page_where = cursor ? `${where} AND (updated_at < ? OR (updated_at = ? AND session_key < ?))` : where;
-      const page_parameters = cursor ? [...parameters, cursor.updated_at, cursor.updated_at, cursor.session_key] : parameters;
+      const page_where = cursor ? `${where} AND (COALESCE(last_turn_finished_at, created_at) < ? OR (COALESCE(last_turn_finished_at, created_at) = ? AND session_key < ?))` : where;
+      const page_parameters = cursor ? [...parameters, cursor.sort_time, cursor.sort_time, cursor.session_key] : parameters;
       const rows = database.prepare(`SELECT * FROM sessions WHERE ${page_where}
-        ORDER BY updated_at DESC, session_key DESC LIMIT ?`).all(...page_parameters, limit + 1) as unknown as AgentSessionRecord[];
+        ORDER BY COALESCE(last_turn_finished_at, created_at) DESC, session_key DESC LIMIT ?`).all(...page_parameters, limit + 1) as unknown as AgentSessionRecord[];
       const has_more = rows.length > limit;
       const items = has_more ? rows.slice(0, limit) : rows;
       const last = items.at(-1);
       return {
         items, total, has_more,
-        ...(has_more && last ? { next_cursor: encode_agent_session_cursor(this.owner.metadata, filter_hash, last.updated_at, last.session_key) } : {}),
+        ...(has_more && last ? { next_cursor: encode_agent_session_cursor(this.owner.metadata, filter_hash, last.last_turn_finished_at ?? last.created_at, last.session_key) } : {}),
       };
+    });
+  }
+
+  /** 从已持久化的 Turn 完成日志投影排序时间；重复恢复不推进 revision。 */
+  finish_turn(operation_id: string, session_id: string, finished_at: number): null {
+    if (!Number.isSafeInteger(finished_at) || finished_at < 0) throw new Error("session_turn_finished_at_invalid");
+    return this.owner.write(operation_id, { command: "finish_turn", session_id, finished_at }, (database) => {
+      // 已删除的 Session 不因日志恢复而复活；归档记录仍可修复投影。
+      database.prepare(`UPDATE sessions SET last_turn_finished_at = ?, revision = revision + 1
+        WHERE session_id = ? AND (last_turn_finished_at IS NULL OR last_turn_finished_at < ?)`)
+        .run(finished_at, session_id, finished_at);
+      return null;
     });
   }
 

@@ -20,10 +20,11 @@ const file_part = object_schema({
   ] },
 }, ["type", "media_type", "source"], false);
 const json_part = object_schema({ type: { const: "json" }, value: { description: "任意 JSON 值。" } }, ["type", "value"], false);
+const provider_metadata = object_schema({ protocol: { enum: ["openai_chat_completions", "openai_responses", "anthropic_messages"] }, value: { description: "同协议续接所需的不透明 JSON 原文。" } }, ["protocol", "value"], false);
 const content_schema = { oneOf: [
   text_part, file_part,
-  object_schema({ type: { const: "reasoning" }, text: text_schema, signature: text_schema }, ["type", "text"], false),
-  object_schema({ type: { const: "tool_call" }, tool_call_id: text_schema, tool_name: text_schema, input: { description: "工具输入 JSON 值。" } }, ["type", "tool_call_id", "tool_name", "input"], false),
+  object_schema({ type: { const: "reasoning" }, text: text_schema, signature: text_schema, provider_metadata }, ["type", "text"], false),
+  object_schema({ type: { const: "tool_call" }, tool_call_id: text_schema, tool_name: text_schema, input: { description: "工具输入 JSON 值。" }, provider_metadata }, ["type", "tool_call_id", "tool_name", "input"], false),
   object_schema({
     type: { const: "tool_result" }, tool_call_id: text_schema, tool_name: text_schema,
     outcome: { enum: ["succeeded", "failed"] }, content: { type: "array", items: { oneOf: [text_part, file_part, json_part] } },

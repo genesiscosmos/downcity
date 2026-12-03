@@ -31,7 +31,7 @@ export function register_workspace_commands(program: Command): void {
     .action(async (options) => await execute_resource_command("workspace.list", options));
   resource_options(workspace.command("get <workspace_id>"))
     .action(async (id, options) => await execute_resource_command("workspace.get", options, { id }));
-  resource_options(workspace.command("update <workspace_id>").option("--name <name>").option("--if-revision <hash>"))
+  resource_options(workspace.command("update <workspace_id>").option("--name <name>").option("--manager-agent-id <agent_id>", "Default Agent for new work").option("--unset-manager", "Clear the default Agent").option("--if-revision <hash>"))
     .action(async (id, options) => await execute_resource_command("workspace.update", options, { id }));
   resource_options(workspace.command("remove <workspace_id>").option("--if-revision <hash>").option("--yes"))
     .action(async (id, options) => await execute_resource_command("workspace.remove", options, { id }));

@@ -13,6 +13,8 @@ export interface LocalWorkspaceConfig {
   source?: { /** 来源判别字段。 */ kind: "ssh"; /** 系统 OpenSSH 目标。 */ host: string };
   /** Workspace 的用户可见名称。 */
   name: string;
+  /** 项目新建会话的默认负责人；省略表示未绑定，不授予额外权限。 */
+  manager_agent_id?: string;
   /** 宿主批准的 SSH 身份使用记录；缺省表示未授权，不从进程环境自动继承。 */
   ssh?: LocalWorkspaceSshAuthorization;
   /** 首次登记时间，使用 ISO 8601 字符串。 */

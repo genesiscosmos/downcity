@@ -130,6 +130,7 @@ async function notify_turn_committed(
       .map((message) => structuredClone(message));
     const value: SessionTurnCommittedHookValue = {
       completion_id: `completion:${options.session_id}:${active_turn.turn_id}`,
+      ...(active_turn.prepared_completion?.finished_at === undefined ? {} : { finished_at: active_turn.prepared_completion.finished_at }),
 
       result: {
         text: active_turn.result?.text ?? "",

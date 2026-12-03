@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import type { RespondSessionInteractionInput, SessionAgentInteraction } from "@downcity/type";
-import type { ChatInputHost } from "./chat-input";
+import type { ChatInputHost, ChatInputSurfaceSlots } from "./chat-input";
 import type { ChatControlMessages } from "./chat-controls";
 
 /** 一条待发送消息，不包含调度策略。 */
@@ -77,9 +77,10 @@ export interface ShellListProps extends ChatControlMessages {
 }
 /** 一个会话的完整状态面板。 */
 export interface StatusPanelProps<Address = unknown> extends ChatControlMessages {
+  /** 输入正文和操作区域；输入为默认主视图，底部有内容的辅助分类可原位展开，再次点击或 Escape 返回输入。省略时显示独立浮层导航。 */ composer?: ChatInputSurfaceSlots;
   /** 当前会话的本地队列。 */ queue?: MessageQueueProps;
   /** 已解析来源的交互与响应动作。 */ interactions?: PendingInteractionAreaProps;
-  /** 每个新待处理交互出现时自动打开交互浮层；按 key 或 interaction_id 去重，同一交互刷新保留手动选择，默认关闭。 */ auto_expand_interactions?: boolean;
+  /** 每个新待处理交互出现时自动切到交互分类；按 key 或 interaction_id 去重，同一交互刷新保留手动选择，默认关闭。 */ auto_expand_interactions?: boolean;
   /** 已加载子会话与导航动作。 */ sub_sessions?: SubSessionListProps<Address>;
   /** 当前会话及所有后代的活动 Shell。 */ shells?: ShellListProps;
   /** 来源解析或详情操作错误。 */ error?: string;
@@ -92,7 +93,7 @@ export interface QueuedMessageResourcesProps {
   /** 可选宿主附件与引用渲染器。 */ host?: Pick<ChatInputHost, "render_attachment" | "render_reference">;
 }
 
-/** 分类标识；空串表示浮层关闭。 */
+/** 分类标识；空串表示输入页面，独立展示时表示浮层关闭。 */
 export type StatusTab = "queue" | "interaction" | "sub_sessions" | "shells" | "";
 /** 分类图标、名称与数量。 */
 export interface StatusPillLabelProps {

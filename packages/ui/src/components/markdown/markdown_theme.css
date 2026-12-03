@@ -1,26 +1,18 @@
 /**
- * Markdown 代码与图表的共享内容画布。宿主主题提供 code-* 最终实色，两个组件消费同一组角色。
- * 全屏根重新接入正文快照，局部 ThemeContainer 的颜色不会丢失；这里仅引用角色，不计算颜色。
+ * Markdown 的语法主题映射。画布与普通文字直接消费 Surface，语法 token 保留独立 code-* 配色。
+ * 这里只为 Shiki 声明 syntax-*，不建立第二套 Markdown 内容颜色契约。
  */
-:is(.markdown-view, .markdown-mermaid-overlay) {
-  --markdown-content-background: var(--code-background, var(--surface-subtle, var(--background, #ffffff)));
-  --markdown-content-foreground: var(--code-foreground, var(--foreground, #202020));
-  --markdown-content-muted: var(--code-comment, var(--muted-foreground, #626262));
-  --markdown-content-border: var(--code-border, var(--border, #dedede));
-  --markdown-content-hover: var(--interaction-hover, var(--muted, #eeeeee));
-  --markdown-content-active: var(--interaction-active, var(--accent, #dddddd));
-  --markdown-content-node: var(--code-node, var(--surface-emphasis, var(--muted, #eeeeee)));
-  --markdown-code-background: var(--markdown-content-background);
-  --syntax-background: var(--markdown-content-background);
-  --syntax-foreground: var(--markdown-content-foreground);
-  --syntax-token-comment: var(--markdown-content-muted);
+.markdown-view {
+  --syntax-background: var(--surface-object-background);
+  --syntax-foreground: var(--surface-foreground);
+  --syntax-token-comment: var(--code-comment, var(--surface-muted-foreground));
   --syntax-token-keyword: var(--code-keyword, var(--primary));
   --syntax-token-constant: var(--code-number, var(--foreground));
   --syntax-token-function: var(--code-function, var(--primary));
   --syntax-token-parameter: var(--code-type, var(--foreground));
   --syntax-token-string: var(--code-string, var(--foreground));
   --syntax-token-string-expression: var(--code-string, var(--foreground));
-  --syntax-token-punctuation: var(--markdown-content-foreground);
+  --syntax-token-punctuation: var(--surface-foreground);
   --syntax-token-link: var(--primary);
   --syntax-token-inserted: var(--success);
   --syntax-token-deleted: var(--destructive);

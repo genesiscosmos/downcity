@@ -84,7 +84,7 @@ export class SessionCompletions {
     try {
       await this.options.files.ensure_directory("completions");
       await this.options.files.with_file_lock(`${file_path}.lock`, async () => {
-        if (await this.options.files.path_exists(file_path)) return;
+        if (await this.options.files.path_exists(file_path)) { await this.read_record(file_path); return; }
         await this.save({
           event: structuredClone(event),
           ...normalize_session_descriptor(structuredClone(read_session_call_context(context))),
@@ -419,12 +419,22 @@ export class SessionCompletions {
     if (!record.event?.completion_id || !record.event.session_id || !record?.type || !record.deliveries) {
       throw new Error(`Invalid Session completion record: ${file_path}`);
     }
+    await this.project_finished(record);
     return record;
+  }
+
+  /** 只投影完成日志携带的时间；旧记录绝不以文件修改或消息结束时间补造。 */
+  private async project_finished(record: SessionCompletionRecord): Promise<void> {
+    const event = record.current ?? record.event;
+    if (event.finished_at === undefined) return;
+    if (!Number.isSafeInteger(event.finished_at) || event.finished_at < 0) throw new Error("session_turn_finished_at_invalid");
+    await this.options.project_finished?.(event);
   }
 
   /** 文件替换提交完整状态，崩溃时保留上次可读版本。 */
   private async save(record: SessionCompletionRecord): Promise<void> {
     await this.options.files.write_file_atomically(this.record_path(record.event.completion_id), encode_lifecycle_record(record, completion_lifecycle_header(record)));
+    await this.project_finished(record);
     this.track_pending(record);
   }
 }

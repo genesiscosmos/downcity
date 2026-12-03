@@ -41,7 +41,7 @@ async function empty_routed_fixture(context) {
   context.after(async () => await fs.rm(root, { recursive: true, force: true }));
   const storage = new MemoryStorageRouter({
     shared_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "powers/memory") }),
-    user_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "user/memory") }),
+    user_storage: new FileMemoryStorageAdapter({ root_path: path.join(root, "powers/memory/user") }),
     create_agent_storage: (agent_id) => new FileMemoryStorageAdapter({ root_path: path.join(root, "agents", agent_id, "memory") }),
   });
   const legacy_scope_probe = create_file_memory_legacy_probe(root);
@@ -144,7 +144,7 @@ test("damaged manifests, symlinks and metadata failures are never treated as emp
   storage.has_entries = original_probe;
   assert.equal(await storage.has(key), false);
   const file = path.join(root, "not-directory"); await fs.writeFile(file, "x");
-  await fs.symlink(path.join(root, "user/memory"), path.join(root, "linked-root"));
+  await fs.symlink(path.join(root, "powers/memory/user"), path.join(root, "linked-root"));
   await assert.rejects(new FileMemoryStorageAdapter({ root_path: path.join(root, "linked-root") }).initialize(), /symbolic link/);
   await assert.rejects(new FileMemoryStorageAdapter({ root_path: file }).initialize(), /directory/);
 });

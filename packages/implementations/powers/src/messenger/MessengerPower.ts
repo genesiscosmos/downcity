@@ -12,6 +12,7 @@ import type {
 import { read_messenger_accounts_config } from "./accounts/MessengerAccountConfig.js";
 import { FeishuAppRegistrationService } from "./accounts/FeishuAppRegistration.js";
 import { register_messenger_account_host_actions } from "./host/MessengerAccountHostActions.js";
+import { MessengerInteractionManagement } from "./runtime/MessengerInteractionManagement.js";
 import { MessengerRuntime } from "./runtime/MessengerRuntime.js";
 import { buildMessengerPowerSystem } from "./runtime/MessengerPowerSystem.js";
 import { create_messenger_agent_actions } from "./runtime/MessengerAgentActions.js";
@@ -56,6 +57,9 @@ export class MessengerPower extends Power {
   /** 当前 Power 唯一的长期 Messenger Runtime。 */
   private runtime?: MessengerRuntime;
 
+  /** 管理事实源的生命周期注册清理。 */
+  private release_management?: () => void;
+
   /** 扫码创建飞书应用的注册会话；生命周期与 Power 一致。 */
   private readonly feishu_registration = new FeishuAppRegistrationService();
 
@@ -83,6 +87,11 @@ export class MessengerPower extends Power {
     const config = read_messenger_accounts_config(context.config.get());
     const runtime = new MessengerRuntime(context);
     this.runtime = runtime;
+    const management = new MessengerInteractionManagement(context, runtime.agent_resources);
+    this.release_management = context.system.register_interaction_management(management);
+    for (const action_id of ["interactions.grant", "interactions.revoke"]) {
+      context.power.action({ id: action_id, run: async input => await management.invoke(action_id, input) as import("@downcity/city/power").PowerJsonValue });
+    }
     register_messenger_account_host_actions(context, () => this.require_runtime(), this.feishu_registration);
     await runtime.initialize(config.accounts);
     context.abort_signal.throwIfAborted();
@@ -94,6 +103,8 @@ export class MessengerPower extends Power {
     this.feishu_registration.dispose();
     if (runtime) await runtime.dispose();
     if (this.runtime === runtime) this.runtime = undefined;
+    this.release_management?.();
+    this.release_management = undefined;
   }
 
   /** 返回 initialize 后可用的唯一 Runtime。 */

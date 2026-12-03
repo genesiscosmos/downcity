@@ -385,26 +385,12 @@ export class AIUsageRepository {
 
 /** 将 AI Usage 数据行转换为不泄漏内部字段的用户投影。 */
 function to_recent_usage_item(row: AIRecentUsageRow): AIRecentUsageItem {
-  if (row.metering_status === "unavailable") {
-    return {
-      usage_id: row.usage_id,
-      completed_at: row.completed_at,
-      model_id: row.model_id,
-      action_id: row.action_id,
-      outcome: row.outcome,
-      metering_status: row.metering_status,
-      uncached_input_tokens: null,
-      cached_input_tokens: null,
-      input_tokens: null,
-      output_tokens: null,
-      reasoning_tokens: null,
-      total_tokens: null,
-    };
-  }
-  const uncached_input_tokens = read_usage_integer(row.uncached_input_tokens);
-  const cached_input_tokens = read_usage_integer(row.cached_input_tokens);
-  const input_tokens = uncached_input_tokens + cached_input_tokens;
-  const output_tokens = read_usage_integer(row.output_tokens);
+  // 单次调用未知计量保持 null；可用性标记与实际已观测的部分字段分别投影。
+  const token = (value: unknown): number | null => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+  const uncached_input_tokens = token(row.uncached_input_tokens);
+  const cached_input_tokens = token(row.cached_input_tokens);
+  const input_tokens = uncached_input_tokens === null ? null : uncached_input_tokens + (cached_input_tokens ?? 0);
+  const output_tokens = token(row.output_tokens);
   return {
     usage_id: row.usage_id,
     completed_at: row.completed_at,
@@ -416,8 +402,8 @@ function to_recent_usage_item(row: AIRecentUsageRow): AIRecentUsageItem {
     cached_input_tokens,
     input_tokens,
     output_tokens,
-    reasoning_tokens: Math.min(read_usage_integer(row.reasoning_tokens), output_tokens),
-    total_tokens: input_tokens + output_tokens,
+    reasoning_tokens: token(row.reasoning_tokens),
+    total_tokens: input_tokens !== null && output_tokens !== null ? input_tokens + output_tokens : null,
   };
 }
 

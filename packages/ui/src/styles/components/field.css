@@ -2,7 +2,7 @@
  * SDK text fields, field triggers and single-surface groups. Geometry consumes SDK
  * foundations; colors consume the field contract. Utility classes may adjust layout.
  * Precedence: rest → hover → focus/open → readonly → invalid/focused-invalid → disabled.
- * Keyboard focus is independent; only group roots paint a member's focus ring.
+ * 聚焦通过字段/分组背景反馈，不额外绘制焦点框。
  */
 @layer components {
   :where(.dc-field, .dc-field-group) {
@@ -85,10 +85,6 @@
   .dc-field:where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]):is(:focus, [data-popup-open], [data-state="open"])),
   .dc-field-group:where(:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid], :has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))):focus-within) {
     background: var(--field-invalid-focus, var(--surface-field-invalid-focus));
-  }
-  .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):focus-visible),
-  .dc-field-group:where(:not([aria-disabled="true"]):has(> .dc-field-member:focus-visible)) {
-    box-shadow: inset 0 0 0 1px var(--field-focus-ring, var(--surface-field-focus-ring));
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is(:disabled, [aria-disabled="true"], [data-disabled])) {
     background: var(--field-disabled-background, var(--surface-field-background));

@@ -50,6 +50,9 @@ export interface SessionStore {
   /** 清空活动 Session 的 Message 数据。 */
   clear_session_messages(session_id: string, type?: string): Promise<boolean>;
 
+  /** 将已持久化完成日志的结束时间幂等投影到目录，不加载执行器。 */
+  record_turn_finished(session_id: string, finished_at: number): Promise<void>;
+
   /** 返回活动 Session 摘要页。 */
   list_sessions(
     input: AgentListSessionsInput | undefined,

@@ -47,7 +47,7 @@ import { MemoryCoordinator } from "@/memory/application/MemoryCoordinator.js";
 import { MemoryService } from "@/memory/application/MemoryService.js";
 import { create_memory_actions } from "./application/MemoryActions.js";
 import { mark_profile_snapshot, build_profile_updates } from "@/memory/runtime/MemoryContext.js";
-import { UserRepository, LOCAL_USER_ID } from "@downcity/city/local";
+import { assert_current_data_layout, LOCAL_USER_ID } from "@downcity/city/local";
 import type { ProfileScope } from "@/memory/types/Profile.js";
 import { createHash, randomUUID } from "node:crypto";
 import { BuiltinMemoryProvider } from "@/memory/providers/MemoryRecordsProvider.js";
@@ -128,8 +128,7 @@ export class MemoryPower extends Power {
       if (this.options.provider) findings.push({ owner: "memory", status: "unknown", kind: "memory_external_provider", details: { agent_id, reason: "Injected provider may retain independent write handles" } });
       const configured = memory_configuration_agent_ids(this.host_context.config.get());
       if (configured.includes(agent_id) || this.options.execution_agent_id === agent_id) findings.push({ owner: "memory", status: "blocked", kind: "memory_execution_agent", details: { agent_id } });
-      for (const reference of await read_memory_agent_references(this.host_context.storage.path, agent_id,
-        this.platform_root_path ?? this.host_context.data_root_path)) {
+      for (const reference of await read_memory_agent_references(this.host_context.storage.path, agent_id)) {
         findings.push({ owner: "memory", status: "blocked", kind: String(reference.kind), details: reference });
       }
       return findings;
@@ -222,8 +221,8 @@ export class MemoryPower extends Power {
     context.abort_signal.throwIfAborted();
     this.host_context = context;
     const platform_root = this.platform_root_path ?? context.data_root_path;
-    const users = new UserRepository(platform_root);
-    users.get();
+    assert_current_data_layout(platform_root);
+    await context.system.read_local_user();
     this.agent_lifecycle ??= new MemoryAgentLifecycle(platform_root);
     if (this.options.provider) this.provider_instance = protect_memory_provider(this.options.provider, this.agent_lifecycle);
     this.provider_instance ??= create_memory_provider({
@@ -232,10 +231,10 @@ export class MemoryPower extends Power {
       shared_root_path: context.storage.path,
       platform_root_path: platform_root,
     });
-    context.power.action({ id: "memory.user_read", run: async () => ({ ...users.get() }) });
+    context.power.action({ id: "memory.user_read", run: async () => ({ ...await context.system.read_local_user() }) });
     context.power.action({ id: "memory.user_update", run: async (input) => {
       const { display_name } = z.object({ display_name: z.string() }).parse(input);
-      return { ...users.update({ display_name }) };
+      return { ...await context.system.update_local_user({ display_name }) };
     } });
     await this.provider.initialize();
     context.abort_signal.throwIfAborted();
@@ -244,7 +243,7 @@ export class MemoryPower extends Power {
     register_memory_management_actions(context, this.provider, execution_agent_id, this.agent_lifecycle);
     this.profile_runtime = new MemoryProfile(this.provider);
     const jobs = new MemoryJobStore(path.join(context.storage.path, "processing"), this.agent_lifecycle);
-    const signals = new MemorySignalStore(path.join(platform_root, "memory", "dreaming"), this.agent_lifecycle);
+    const signals = new MemorySignalStore(path.join(context.storage.path, "dreaming"), this.agent_lifecycle);
     const maintenance_owner_id = createHash("sha256").update(context.storage.path).digest("hex");
     this.coordinator = new MemoryCoordinator({ host: context, provider: this.provider,
       jobs,
@@ -311,6 +310,7 @@ function create_memory_provider(input: {
       "MemoryPower requires an absolute platform_root_path to locate Agent private memory",
     );
   }
+  assert_current_data_layout(platform_root_path);
   return protect_memory_provider(new BuiltinMemoryProvider({
     on_changed: input.on_changed,
     city_memory_available: true,
@@ -318,7 +318,7 @@ function create_memory_provider(input: {
     storage: new MemoryStorageRouter({
       agent_lifecycle: input.agent_lifecycle,
       shared_storage: new FileMemoryStorageAdapter({ root_path: input.shared_root_path }),
-      user_storage: new FileMemoryStorageAdapter({ root_path: path.join(platform_root_path, "user", "memory") }),
+      user_storage: new FileMemoryStorageAdapter({ root_path: path.join(input.shared_root_path, "user") }),
       create_agent_storage: (agent_id) => new MemoryAgentStorageAdapter(new FileMemoryStorageAdapter({
         root_path: get_default_file_memory_root_path({
           platform_root_path,

@@ -157,6 +157,8 @@ export interface SessionAgentReasoningPart {
   state: "streaming" | "done";
   /** Provider 用于后续模型上下文续接的可选不透明签名。 */
   reasoning_signature?: string;
+  /** 上游协议续接原文，包括 opaque/redacted reasoning；不作为可展示文本。 */
+  provider_metadata?: import("../model/ModelContent.js").ModelProviderMetadata;
 }
 
 /** Agent 工具 Part。 */
@@ -175,6 +177,8 @@ export interface SessionAgentToolPart {
   tool_name: string;
   /** 工具当前生命周期状态。 */
   state: "input-streaming" | "ready" | "waiting-user" | "running" | "completed" | "failed";
+  /** 工具 item 的上游协议续接身份与状态。 */
+  provider_metadata?: import("../model/ModelContent.js").ModelProviderMetadata;
   /** 流式接收中的参数原文。 */
   input_text?: string;
   /** 收敛后的结构化输入。 */
@@ -185,6 +189,8 @@ export interface SessionAgentToolPart {
   model_output?: JsonValue;
   /** 固定视图的披露格式版本；completed/failed 必须为支持的版本，codec/写入/投影统一校验。 */
   disclosure_version?: number;
+  /** v2 首次披露固定的完整 JSON UTF-8 预算；包含包装与转义，历史 v1 固定为 16 KiB。 */
+  disclosure_budget?: number;
   /** 完整结果的稳定引用，与调用 ID 分离；completed/failed 必需，fork 保留来源引用，不重新生成。 */
   result_ref?: string;
   /** 工具失败信息。 */

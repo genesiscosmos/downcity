@@ -50,6 +50,8 @@ export interface SessionCompletionOptions {
   is_resource_guarded?: () => boolean;
   /** Agent 自有文件端口；完成日志不进入项目文件。 */
   files: FileSystem;
+  /** 将日志中的结束时间投影到 Session 目录；必须可幂等重放，不能改用当前时间。 */
+  project_finished?: (event: SessionTurnCommittedHookValue) => Promise<void>;
   /** 读取最新注册的完成处理器；恢复不会执行旧的函数快照。 */
   get_handlers: () => readonly EffectHook[];
   /** 根据持久化身份恢复回调上下文；不能再次发起模型输入。 */

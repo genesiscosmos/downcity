@@ -79,7 +79,7 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
       <label style={{ display: "flex", flexDirection: "column", gap: ".5rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{props.configured ? "新 API Key" : "添加 API Key"}
         <Input fill type="password" value={props.value} disabled={props.disabled} on_value_change={props.set_value} placeholder={props.configured ? "留空保留原值" : "输入 API Key"} />
       </label>
-      {props.target === "deepseek_api_key" ? <span style={{ fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>搜索与网页读取共用。</span> : null}
+      {props.target === "deepseek_api_key" || props.target === "context_dev_api_key" ? <span style={{ fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>搜索与网页读取共用。</span> : null}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem" }}>
         <Link external on_click={() => props.on_open_console(props.target)}>获取 Key</Link>
         <button type="button" disabled={props.disabled} onClick={() => { props.cancel(); collapse(); }}

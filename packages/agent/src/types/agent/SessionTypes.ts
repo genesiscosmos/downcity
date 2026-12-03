@@ -209,6 +209,8 @@ export interface AgentSessionSummary extends SessionDescriptor {
   created_at?: number;
   /** 会话活动时间（ms）：初始为创建时间，仅由 User 消息创建或 Agent 消息首次终态推进。 */
   updated_at?: number;
+  /** 最近一次 Turn 成功、失败或停止的结束时间（ms）；没有可信结束记录时省略，排序回退 created_at。 */
+  last_turn_finished_at?: number;
   /** 当前 session 已落盘消息数。 */
   message_count: number;
   /** 当前 session 绑定模型的可读标签。 */

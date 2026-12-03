@@ -114,7 +114,7 @@ export class SessionAgentMessageWriter {
         location: { session_id: message.session_id, message_id: message.message_id,
           message_sequence: message.sequence, part_id: tool.part_id, type: this.type },
         state: result.succeeded ? "completed" : "failed", output: result.output,
-        disclosed: result.disclosed,
+        disclosed: result.disclosed, result_budget: result.result_budget,
         ...(!result.succeeded ? { error: read_tool_error(result.output) } : {}),
       });
       if (terminal === tool) return structuredClone(tool);
@@ -336,6 +336,7 @@ export class SessionAgentMessageWriter {
         ...(event.type === "reasoning_finish" && event.signature
           ? { reasoning_signature: event.signature }
           : {}),
+        ...(event.type === "reasoning_finish" && event.provider_metadata ? { provider_metadata: event.provider_metadata } : {}),
       });
       return;
     }
@@ -369,6 +370,7 @@ export class SessionAgentMessageWriter {
         tool_name: tool.tool_name,
         state: event.input_error ? "failed" : "ready",
         input: event.input,
+        ...(event.provider_metadata ? { provider_metadata: event.provider_metadata } : {}),
         ...(event.input_error ? { error: event.input_error } : {}),
       });
     }

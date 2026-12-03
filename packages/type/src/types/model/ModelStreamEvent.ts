@@ -7,6 +7,7 @@
 import type { ModelJsonValue } from "./ModelJson.js";
 import type { ModelError } from "./ModelError.js";
 import type { ModelUsage } from "./ModelUsage.js";
+import type { ModelProviderMetadata } from "./ModelContent.js";
 import { MODEL_PROTOCOL_VERSION } from "./ModelCall.js";
 
 /** 标准模型完成原因。 */
@@ -27,7 +28,16 @@ export type ModelStreamEvent =
   | { type: "text_finish"; content_id: string }
   | { type: "reasoning_start"; content_id: string }
   | { type: "reasoning_delta"; content_id: string; delta: string }
-  | { type: "reasoning_finish"; content_id: string; signature?: string }
+  | {
+      /** reasoning 内容的结束事件。 */
+      type: "reasoning_finish";
+      /** 对应开始事件的稳定内容 ID。 */
+      content_id: string;
+      /** 上游 thinking 签名，供后续上下文续接。 */
+      signature?: string;
+      /** 包含 opaque 数据的完整协议专属续接内容。 */
+      provider_metadata?: ModelProviderMetadata;
+    }
   | {
       type: "tool_call_start";
       content_id: string;
@@ -42,6 +52,8 @@ export type ModelStreamEvent =
       input: ModelJsonValue;
       /** 模型生成的工具输入无法解析时返回的稳定错误说明。 */
       input_error?: string;
+      /** 工具 item 的协议专属身份与状态；后续请求必须保留。 */
+      provider_metadata?: ModelProviderMetadata;
     }
   | { type: "model_usage"; usage: ModelUsage }
   | { type: "model_finish"; finish_reason: ModelFinishReason }

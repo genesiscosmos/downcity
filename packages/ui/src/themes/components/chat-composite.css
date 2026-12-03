@@ -10,8 +10,6 @@
   --chat-muted-foreground: var(--muted-foreground);
   --chat-subtle-foreground: var(--subtle-foreground);
   --chat-border: var(--border);
-  --chat-message-background: var(--tone-neutral-fill);
-  --chat-user-message-background: var(--theme-subtle-background);
   --chat-interaction-background: var(--surface-brand);
   --chat-composer-invalid-background: var(--control-invalid);
   --chat-composer-invalid-focus: var(--control-invalid-focus);
@@ -28,21 +26,6 @@
   --chat-model-brand-gemini: var(--palette-model-gemini);
   --chat-model-brand-deepseek: var(--palette-model-deepseek);
   --chat-model-brand-qwen: var(--palette-model-qwen);
-}
-
-/* Bubbles are painted embedded surfaces, not fields or layout wrappers.
- * Their inner objects use a separate tone so references, code and details remain visible. */
-:where(.dc-message-agent-bubble[data-surface="inset"]) {
-  --surface-background: var(--chat-message-background);
-  --surface-reference-background: var(--theme-message-reference-background);
-  --surface-reference-hover: var(--theme-message-reference-hover);
-  --surface-reference-pressed: var(--theme-message-reference-pressed);
-
-}
-:where(.dc-message-agent-bubble, .dc-message-user-bubble):where([data-surface]) {
-  --surface-object-background: var(--tone-neutral-fill-subtle);
-  --surface-object-hover: var(--tone-neutral-fill);
-  --surface-object-pressed: var(--tone-neutral-fill-strong);
 }
 
 /* Only the actual composer shell chooses its state; transparent inner layout never does.

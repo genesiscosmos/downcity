@@ -25,14 +25,16 @@ export class SessionResources {
 
   /** 创建明确类型的会话；Chat 使用 Agent 私有目录，Work 要求登记项目。 */
   async create(input: Record<string, unknown>) {
-    const agent_id = this.agent_id(input);
     const host = this.require_host();
     return await this.dependencies.coordinator.mutate(async () => {
-      const agent = host.city.agents.get(agent_id);
-      if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
       const type = this.type(input);
       require_resource_value(type !== "chat" || (input.workspace === undefined && input.workspace_path === undefined), "Chat uses the Agent private Workspace");
-      const workspace_id = type === "chat" ? get_agent_main_workspace_id(agent_id) : (await this.resolve_workspace(input)).workspace_id;
+      const config = type === "chat" ? undefined : await this.resolve_workspace(input);
+      require_resource_value(input.agent !== undefined || config?.manager_agent_id !== undefined, "Select an Agent explicitly or configure the Workspace manager before creating work");
+      const agent_id = this.agent_id({ ...input, agent: input.agent === undefined ? config?.manager_agent_id : input.agent });
+      const agent = host.city.agents.get(agent_id);
+      if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}; select an available Agent explicitly`, 3);
+      const workspace_id = config?.workspace_id ?? get_agent_main_workspace_id(agent_id);
       this.dependencies.coordinator.assert_available(agent_id, workspace_id);
       const workspace = await this.execution_workspace(agent_id, type, workspace_id);
       const session = await agent.sessions.create({ workspace, inherit_workspace: false, ...(typeof input.type === "string" ? { type: input.type as "chat" | "work" } : {}), ...(typeof input.kind === "string" ? { kind: input.kind } : {}) });

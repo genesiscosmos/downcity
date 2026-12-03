@@ -10,6 +10,6 @@ export { read_reference_payload, reference_payload, copy_chat_reference } from "
 export { local_file_reference_tag, read_local_file_reference, local_file_reference_node } from "./components/chat-input/local_file_reference";
 export type { LocalFileReference } from "./components/chat-input/local_file_reference";
 export { is_chat_reference_tag } from "./components/chat-input/session-reference";
-export type { ChatInputProps, ChatInputHost, ChatInputMember, ChatInputFile, ChatInputWorkspaceFile, ChatInputSubmitMode, ComposerAttachments, ComposerEditMode, ChatReferenceInput, ChatReferenceNodeAttributes, ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatSlashCommand } from "./types/chat-input";
+export type { ChatInputProps, ChatInputSurfaceSlots, ChatInputHost, ChatInputMember, ChatInputFile, ChatInputWorkspaceFile, ChatInputSubmitMode, ComposerAttachments, ComposerEditMode, ChatReferenceInput, ChatReferenceNodeAttributes, ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatSlashCommand } from "./types/chat-input";
 
 export type { EditorAsyncTarget } from "./components/chat-input/editor_async_target";

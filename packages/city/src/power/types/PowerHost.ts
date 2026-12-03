@@ -92,6 +92,10 @@ export interface PowerHostAgent {
 
 /** Power 可使用的宿主系统能力。 */
 export interface PowerHostSystem extends PowerInteractionHost {
+  /** 读取本机稳定身份与基础资料，不涉及登录账号和记忆正文。 */
+  read_local_user(): Promise<import("../../local/types/LocalUser.js").LocalUser>;
+  /** 由 Memory 的宿主资料设置入口更新显示名，不能替换身份。 */
+  update_local_user(input: { /** 新的显示名称。 */ display_name: string }): Promise<import("../../local/types/LocalUser.js").LocalUser>;
   /** Notification Power注册持久通知接收器；释放时撤销，避免双重存储。 */
   register_notification_receiver(receiver: import("./PowerNotification.js").PowerNotificationReceiver): () => void;
   /** 只解析明确引用的来源；结果与输入同序，不枚举 Session 集合或恢复执行器。 */

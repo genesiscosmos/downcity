@@ -4,7 +4,7 @@
  * 这些类型描述 Tool 生命周期协调器与 Recorder 之间的稳定边界。
  */
 
-import type { SessionAgentToolPart } from "@downcity/type";
+import type { SessionAgentToolPart, ToolResultBudget } from "@downcity/type";
 
 /** 当前可写 Agent Message 中的 Tool Part 定位结果。 */
 export interface SessionOpenMessageToolLocation {
@@ -36,6 +36,8 @@ export interface SessionToolExecutionResult {
   output: unknown;
   /** 可信 lookup 适配器已生成有预算的结果页；普通业务输出不得自行设置。 */
   disclosed?: boolean;
+  /** 已由工具声明确定的预算类别，与首次披露快照共同持久化。 */
+  result_budget?: ToolResultBudget;
 }
 
 /** 等待单个 canonical Tool Part 到达的异步句柄。 */

@@ -88,6 +88,8 @@ export interface SessionTurnCommittedHookValue {
   session_id: string;
   /** 当前 Turn 的稳定标识。 */
   turn_id: string;
+  /** 权威结果写前提交时的结束时间（ms）；历史无时间记录可省略，重放不能改用当前时间。 */
+  finished_at?: number;
   /** 当前 Turn 的最终提交状态。 */
   status: SessionCommittedTurnStatus;
   /** 当前 Turn 已经持久化完成的 canonical Message 快照。 */

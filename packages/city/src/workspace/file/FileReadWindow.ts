@@ -3,13 +3,14 @@
  * UTF-8 与带 BOM 的 UTF-16 在编码边界截断；行模式返回相同的字节游标供超长行继续读取。
  */
 import { open, constants, type FileHandle } from "node:fs/promises";
+import { content_result_bytes } from "@downcity/type";
 import type { ReadFileToolInput, ReadFileToolSuccess } from "@downcity/type/workspace";
 import { file_read_version } from "@downcity/type/workspace";
-import { detect_text_encoding, normalize_text_to_lf, type SupportedFileEncoding } from "./FileEncoding.js";
+import { create_file_sha256, count_text_lines, detect_file_mime_type, detect_text_encoding, normalize_text_to_lf, type SupportedFileEncoding } from "./FileEncoding.js";
 import { FileToolRuntimeError } from "./FileToolError.js";
 
-/** 每次给模型的 UTF-8 文本最多 64 KiB。 */
-export const MAX_TEXT_WINDOW_BYTES = 64 * 1024;
+/** 完整文件页的 JSON UTF-8 上限，包含元信息与转义。 */
+export const MAX_TEXT_WINDOW_BYTES = content_result_bytes;
 
 /** 与显式媒体披露使用相同的源文件版本。 */
 export { file_read_version } from "@downcity/type/workspace";
@@ -34,7 +35,8 @@ export async function read_text_window(file_path: string, input: ReadFileToolInp
       throw new FileToolRuntimeError({ error_code: "encoding_error", message: "UTF-16 range.offset must be aligned; use next_byte_offset with range.type=bytes", file_path });
     }
     abort_signal?.throwIfAborted();
-    const bytes = Buffer.alloc(MAX_TEXT_WINDOW_BYTES);
+    // UTF-16 ASCII 每个可见字符需要两个源字节；额外字符用于识别跨页编码与 CRLF。
+    const bytes = Buffer.alloc(MAX_TEXT_WINDOW_BYTES * (encoding === "utf-8" ? 1 : 2) + 4);
     const { bytesRead: bytes_read } = await file.read(bytes, 0, bytes.length, start_byte);
     let raw: string;
     try {
@@ -44,6 +46,11 @@ export async function read_text_window(file_path: string, input: ReadFileToolInp
     } catch { throw new FileToolRuntimeError({ error_code: "encoding_error", message: `Invalid ${encoding} continuation; use next_byte_offset`, file_path }); }
     const skipped_bom = start_byte === 0 && raw.startsWith("\ufeff") ? bom_bytes : 0;
     if (skipped_bom) raw = raw.slice(1);
+    const decoded_raw = raw;
+    const complete_source = start_byte <= bom_bytes && start_byte + bytes_read === metadata.size;
+    const total_lines = complete_source ? count_text_lines(normalize_text_to_lf(raw)) : null;
+    const sha256 = complete_source ? create_file_sha256(Buffer.concat([head.subarray(0, start_byte), bytes.subarray(0, bytes_read)])) : undefined;
+    const mime_type = detect_file_mime_type(file_path);
     if (range?.type !== "bytes") {
       const limit = range?.limit ?? 500;
       let count = 0;
@@ -51,32 +58,43 @@ export async function read_text_window(file_path: string, input: ReadFileToolInp
         if (++count === limit) { raw = raw.slice(0, match.index! + match[0].length); break; }
       }
     }
-    // UTF-16 的 UTF-8 表达可能比原始窗口大，二分截断且保留代理对边界。
-    if (Buffer.byteLength(raw, "utf8") > MAX_TEXT_WINDOW_BYTES) {
-      let low = 0, high = raw.length;
-      while (low < high) {
-        const middle = Math.ceil((low + high) / 2);
-        if (Buffer.byteLength(raw.slice(0, middle), "utf8") <= MAX_TEXT_WINDOW_BYTES) low = middle;
-        else high = middle - 1;
-      }
-      if (low && /[\ud800-\udbff]/u.test(raw[low - 1]!)) low--;
-      raw = raw.slice(0, low);
-    }
-    // CRLF 跨页时将 CR 留给下一页，避免规范化后产生两个换行。
-    if (raw.endsWith("\r") && start_byte + skipped_bom + (encoding === "utf-8" ? Buffer.byteLength(raw, "utf8") : raw.length * 2) < metadata.size) raw = raw.slice(0, -1);
-    const consumed_bytes = encoding === "utf-8" ? Buffer.byteLength(raw, "utf8") : raw.length * 2;
-    const next_byte_offset = start_byte + skipped_bom + consumed_bytes;
-    if (file_read_version(await file.stat()) !== file_version) throw changed_file(file_path);
-    const content = normalize_text_to_lf(raw);
-    const start_line = range?.type === "bytes" ? -1 : range?.offset ?? 0;
-    const line_count = content ? content.split("\n").length - (content.endsWith("\n") ? 1 : 0) : 0;
-    return {
-      success: true, file_path, total_bytes: metadata.size, total_lines: null,
-      start_line, end_line: start_line < 0 ? -1 : start_line + line_count - 1, content,
-      truncated: next_byte_offset < metadata.size,
-      ...(next_byte_offset < metadata.size ? { next_byte_offset } : {}),
-      start_byte, file_version, type: "text", encoding,
+    const source_bytes = (text: string): number => encoding === "utf-8" ? Buffer.byteLength(text, "utf8") : text.length * 2;
+    const safe_end = (end: number): number => {
+      if (end > 0 && end < raw.length && /[\ud800-\udbff]/u.test(raw[end - 1]!) && /[\udc00-\udfff]/u.test(raw[end]!)) end--;
+      // CR 留给下一页，CRLF 只规范化一次；EOF 的独立 CR 可以正常消费。
+      if (end > 0 && raw[end - 1] === "\r" && (decoded_raw[end] === "\n" || end === decoded_raw.length)
+        && start_byte + skipped_bom + source_bytes(raw.slice(0, end)) < metadata.size) end--;
+      return end;
     };
+    const packet = (end: number): ReadFileToolSuccess => {
+      const selected = raw.slice(0, safe_end(end));
+      const content = normalize_text_to_lf(selected);
+      const next_byte_offset = start_byte + skipped_bom + source_bytes(selected);
+      const start_line = range?.type === "bytes" ? -1 : range?.offset ?? 0;
+      const line_count = count_text_lines(content);
+      const truncated = next_byte_offset < metadata.size;
+      return {
+        success: true, file_path, total_bytes: metadata.size, total_lines,
+        start_line, end_line: start_line < 0 ? -1 : start_line + line_count - 1, content, truncated,
+        ...(truncated ? { next_byte_offset } : {}),
+        ...(truncated && start_line >= 0 && selected.endsWith("\n") ? { next_offset: start_line + line_count } : {}),
+        start_byte, file_version, type: "text", encoding,
+        ...(mime_type ? { mime_type } : {}), ...(sha256 ? { sha256 } : {}),
+      };
+    };
+    // 在最终页上二分，预算包含路径、版本、游标以及 JSON 转义，直接交付一页。
+    let low = 0, high = raw.length;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (Buffer.byteLength(JSON.stringify(packet(middle)), "utf8") <= MAX_TEXT_WINDOW_BYTES) low = middle;
+      else high = middle - 1;
+    }
+    const result = packet(low);
+    if (Buffer.byteLength(JSON.stringify(result), "utf8") > MAX_TEXT_WINDOW_BYTES || (!result.content && result.truncated)) {
+      throw new FileToolRuntimeError({ error_code: "internal_error", message: "File page metadata exhausted the result budget", file_path });
+    }
+    if (file_read_version(await file.stat()) !== file_version) throw changed_file(file_path);
+    return result;
   } finally { await file.close(); }
 }
 

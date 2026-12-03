@@ -42,11 +42,8 @@ import { write_file_atomically } from "@/workspace/file/FileAtomicWriter.js";
 import { with_file_action_lock } from "./FileActionLock.js";
 import { expected_file_version, observe_file_version } from "@downcity/type/workspace";
 import { read_file_tool_input_schema, edit_file_tool_input_schema, write_file_tool_input_schema } from "@/workspace/tool/FileToolSchemas.js";
-import { read_text_window, file_read_version, MAX_TEXT_WINDOW_BYTES } from "./FileReadWindow.js";
+import { read_text_window, file_read_version } from "./FileReadWindow.js";
 
-const DEFAULT_READ_LINES = 500;
-const MAX_READ_LINES = 2_000;
-const MAX_READ_OUTPUT_BYTES = MAX_TEXT_WINDOW_BYTES;
 const MAX_FILE_BYTES = 64 * 1024 * 1024;
 const MAX_WRITE_BYTES = 1024 * 1024;
 const MAX_EDITS = 10;
@@ -138,15 +135,6 @@ async function read_limited_file(file_path: string): Promise<Buffer> {
   return await readFile(file_path);
 }
 
-/** 把文本拆为稳定的逻辑行。 */
-function split_text_lines(content: string): string[] {
-  if (content.length === 0) return [];
-  const normalized = normalize_text_to_lf(content);
-  const lines = normalized.split("\n");
-  if (normalized.endsWith("\n")) lines.pop();
-  return lines;
-}
-
 /** 执行文件读取。 */
 async function read_file_action(
   context: FileActionContext,
@@ -203,69 +191,8 @@ async function read_file_action(
         ...(image_dimensions ? { image_width: image_dimensions.width, image_height: image_dimensions.height } : {}),
         ...(detected_mime ? { mime_type: detected_mime } : {}) };
     }
-    if (range?.type === "bytes" || metadata.size > MAX_TEXT_WINDOW_BYTES) return await read_text_window(file_path, input, context.abort_signal);
-    // 小文件也有界读取，不能依赖 stat 后文件大小保持不变。
-    const small_file = await open(file_path, constants.O_RDONLY | constants.O_NOFOLLOW);
-    let buffer: Buffer;
-    try {
-      const bytes = Buffer.alloc(MAX_TEXT_WINDOW_BYTES + 1);
-      let size = 0;
-      while (size < bytes.length) {
-        context.abort_signal?.throwIfAborted();
-        const result = await small_file.read(bytes, size, bytes.length - size, null);
-        if (!result.bytesRead) break;
-        size += result.bytesRead;
-      }
-      if (file_read_version(await small_file.stat()) !== file_version) {
-        throw new FileToolRuntimeError({ error_code: "file_changed", message: "File changed; restart reading", file_path });
-      }
-      buffer = bytes.subarray(0, size);
-    } finally { await small_file.close(); }
-    const total_bytes = buffer.byteLength;
-    const sha256 = create_file_sha256(buffer);
-    const mime_type = detect_file_mime_type(file_path);
-    const decoded = decode_text_file(buffer);
-    const lines = split_text_lines(decoded.content);
-    const total_lines = lines.length;
-    const offset = range?.offset ?? 0;
-    const limit = Math.min(
-      MAX_READ_LINES,
-      range?.type === "lines" ? range.limit ?? DEFAULT_READ_LINES : DEFAULT_READ_LINES,
-    );
-    const selected_lines: string[] = [];
-    let output_bytes = 0;
-    const requested_end = Math.min(total_lines, offset + limit);
-    for (let index = offset; index < requested_end; index += 1) {
-      const line = lines[index] ?? "";
-      const separator_bytes = selected_lines.length > 0 ? 1 : 0;
-      const line_bytes = Buffer.byteLength(line, "utf8") + separator_bytes;
-      if (selected_lines.length === 0 && line_bytes > MAX_READ_OUTPUT_BYTES) return await read_text_window(file_path, input, context.abort_signal);
-      if (output_bytes + line_bytes > MAX_READ_OUTPUT_BYTES) break;
-      selected_lines.push(line);
-      output_bytes += line_bytes;
-    }
-
-    const start_line = offset;
-    const end_line = selected_lines.length > 0
-      ? offset + selected_lines.length - 1
-      : offset - 1;
-    const truncated = end_line + 1 < total_lines;
-    return {
-      success: true,
-      file_path,
-      total_bytes,
-      total_lines,
-      start_line,
-      end_line,
-      content: selected_lines.join("\n"),
-      file_version,
-      truncated,
-      ...(truncated ? { next_offset: end_line + 1 } : {}),
-      type: "text",
-      ...(mime_type ? { mime_type } : {}),
-      encoding: decoded.encoding,
-      sha256,
-    };
+    // 所有文本共用最终 JSON 预算与原编码字节游标，避免小文件转义后再次折叠。
+    return await read_text_window(file_path, { ...input, range: { ...(range ?? { type: "lines" as const }), expected_version: file_version } }, context.abort_signal);
   } catch (error) {
     return to_file_tool_failure(error, file_path || undefined);
   }

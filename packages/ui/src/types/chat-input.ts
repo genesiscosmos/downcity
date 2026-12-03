@@ -1,5 +1,5 @@
 /** 富文本输入的可移植展示与宿主能力契约。 */
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 /** 输入栏专用按钮；显式尺寸与主操作意图不依赖通用按钮默认值。 */
 export interface ChatInputButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -130,8 +130,30 @@ export interface ComposerEditMode {
   cancel(): void;
 }
 
+/** 输入实际外壳的语义与几何属性；组合方在唯一绘制容器上应用，不额外嵌套一层输入背景。 */
+export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> {
+  /** 草稿编辑事务标记，供共享主题选择编辑态；普通输入省略。 */
+  "data-composer-mode"?: "edit";
+  /** 标准完整输入建立 subtle 表面；组合方可按实际页面选择已有 Surface。 */
+  "data-surface"?: "subtle";
+}
+
+/** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */
+export interface ChatInputSurfaceSlots {
+  /** 应用到实际外壳的语义、尺寸和编辑态；组合方可用稳定 ThemeContainer 承载完整局部主题。 */
+  container_props: ChatInputContainerProps;
+  /** 编辑器正文、候选与错误；必须持续挂载以保留草稿、选区和附件。 */
+  content: ReactNode;
+  /** 附件入口和宿主工具；组合方决定当前页面是否显示。 */
+  toolbar: ReactNode;
+  /** 展开入口、宿主状态和发送操作；仅在输入页面显示。 */
+  submit: ReactNode;
+}
+
 /** 富文本编辑器需要的文档、交互与可组合界面。 */
 export interface ChatInputProps {
+  /** 组合实际外壳、正文和底部操作；须应用 container_props 并持续挂载正文。省略时使用标准输入布局。 */
+  render_surface?(slots: ChatInputSurfaceSlots): ReactNode;
   /** 可选宿主展示、翻译与事件绑定；省略时使用 SDK 默认界面。 */
   host?: ChatInputHost;
   /** 单个上传文件的字节上限，默认 20 MiB。 */
@@ -162,7 +184,7 @@ export interface ChatInputProps {
   editor_key: string;
   /** 当前结构化草稿，外部变更会同步到编辑器。 */
   draft_content: JSONContent;
-  /** 普通草稿与编辑事务的实例隔离键，切换时先保存旧实例未同步的内容。 */
+  /** 普通草稿与编辑事务的文档隔离键；切换时保存待同步内容、撤销旧异步写入并恢复目标文档，保留输入外壳。 */
   draft_scope?: string;
   /** 替换发送入口的编辑确认模式；不改变输入所属会话和侧栏标签标识。 */
   edit_mode?: ComposerEditMode;

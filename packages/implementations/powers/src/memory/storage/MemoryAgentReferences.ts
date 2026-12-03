@@ -6,7 +6,7 @@ import type { MemoryDreamLedger } from "../types/MemoryDream.js";
 import type { MemoryResultSubscription } from "../types/MemoryDelivery.js";
 
 /** Job 计算、提交以及尚未确认反馈都保护其执行/来源/接收 Agent。 */
-export async function read_memory_agent_references(storage_path: string, agent_id: string, platform_root_path?: string): Promise<Record<string, unknown>[]> {
+export async function read_memory_agent_references(storage_path: string, agent_id: string): Promise<Record<string, unknown>[]> {
   const references: Record<string, unknown>[] = [];
   const jobs = await read_records<MemoryJob>(path.join(storage_path, "processing", "records-v2", "jobs"));
   const by_id = new Map(jobs.map(job => [job.job_id, job]));
@@ -25,7 +25,7 @@ export async function read_memory_agent_references(storage_path: string, agent_i
       references.push({ kind: "memory_delivery", subscription_id: subscription.subscription_id, job_id: subscription.job_id });
     }
   }
-  if (platform_root_path) for (const ledger of await read_records<MemoryDreamLedger>(path.join(platform_root_path, "memory", "dreaming", "records-v2", "scopes"))) {
+  for (const ledger of await read_records<MemoryDreamLedger>(path.join(storage_path, "dreaming", "records-v2", "scopes"))) {
     if (!ledger.scope?.agent_id || !Array.isArray(ledger.batches)) throw new Error("Invalid Memory dream reference");
     if (ledger.scope.agent_id !== agent_id) continue;
     const pending_batches = ledger.batches.filter(batch => ["planned", "queued"].includes(batch.status));

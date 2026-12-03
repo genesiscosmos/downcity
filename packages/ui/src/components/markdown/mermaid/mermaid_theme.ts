@@ -15,10 +15,10 @@ const overlay_theme_tokens = [
   "--ring", "--ring-focus", "--interaction-hover", "--surface-subtle", "--surface-emphasis",
   "--disabled-foreground", "--markdown-font-family", "--font-mono",
   "--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--chart-6", "--chart-7", "--chart-8",
-  "--code-background", "--code-foreground", "--code-border", "--code-comment", "--surface-brand", "--interaction-active",
-  "--markdown-content-background", "--markdown-content-foreground", "--markdown-content-muted",
-  "--markdown-content-border", "--markdown-content-node", "--markdown-content-hover", "--markdown-content-active",
-  "--diagram-background", "--diagram-border", "--diagram-node", "--diagram-node-border", "--diagram-line",
+  "--surface-background", "--surface-foreground", "--surface-muted-foreground",
+  "--surface-object-background", "--surface-object-hover", "--surface-object-pressed",
+  "--surface-border", "--surface-border-subtle", "--surface-brand",
+  "--diagram-node", "--diagram-node-border", "--diagram-line",
 ];
 
 /** 从正文画布读取计算值；局部 ThemeContainer 的令牌不再依赖 body 继承。 */

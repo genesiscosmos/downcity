@@ -9,6 +9,13 @@ import type { LocalDatabase } from "@/local/database/LocalDatabase.js";
 /** 初始化当前版本的本地产品表。 */
 export function ensure_local_schema(database: LocalDatabase): void {
   database.execute_script(`
+    CREATE TABLE IF NOT EXISTS local_user (
+      user_id TEXT PRIMARY KEY NOT NULL CHECK (user_id = 'local'),
+      display_name TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS city_tokens (
       token_id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,

@@ -53,6 +53,14 @@ export interface ModelFileBase64Source {
   data: string;
 }
 
+/** 上游协议的续接数据；内容不作展示解释，也不能跨协议重放。 */
+export interface ModelProviderMetadata {
+  /** 产生数据的标准上游协议，决定哪个 codec 可以解释或重放。 */
+  protocol: "openai_chat_completions" | "openai_responses" | "anthropic_messages";
+  /** 完整 reasoning item/block 或必要的工具 item 身份字段；只允许 JSON 数据。 */
+  value: ModelJsonValue;
+}
+
 /** 模型推理内容。 */
 export interface ModelReasoningContent {
   /** 内容判别字段。 */
@@ -61,6 +69,8 @@ export interface ModelReasoningContent {
   text: string;
   /** Provider 用于后续上下文续接的可选不透明签名。 */
   signature?: string;
+  /** 协议专属续接原文；opaque reasoning 的 text 可以为空字符串。 */
+  provider_metadata?: ModelProviderMetadata;
 }
 
 /** assistant 发起的工具调用。 */
@@ -73,6 +83,8 @@ export interface ModelToolCallContent {
   tool_name: string;
   /** 已完成 JSON 解析的工具输入。 */
   input: ModelJsonValue;
+  /** 工具 item 的协议专属身份与状态，用于后续工具结果续接。 */
+  provider_metadata?: ModelProviderMetadata;
 }
 
 /** 工具执行后返回给模型的结果。 */

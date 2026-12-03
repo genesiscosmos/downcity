@@ -1,7 +1,7 @@
 /*
  * MarkdownView 的代码、表格、图片与公式；宽内容只在自身区域滚动。
- * 背景角色允许宿主容器局部覆盖，未提供时使用 SDK 自有默认值。
- * 表面直接消费主题角色实色；排版、代码画布及 Shiki 高亮规则由本模块保持独立。
+ * 在实际消费节点读取继承的 Surface 角色，局部覆盖无需重建颜色上下文。
+ * 内部对象使用 object 背景；排版、代码画布及 Shiki 高亮保持独立。
  */
 .markdown-view code:not(pre code) {
   display: inline;
@@ -9,7 +9,7 @@
   padding: 0.1em 0.3em;
   border-radius: 4px;
   color: inherit;
-  background: var(--markdown-inline-code-background, var(--surface-field-background)) !important;
+  background: var(--surface-object-background) !important;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 0.875em;
   overflow-wrap: anywhere;
@@ -25,9 +25,9 @@
   margin: var(--markdown-block-gap) 0 !important;
   padding: 0 !important;
   overflow: hidden;
-  border: 1px solid var(--markdown-content-border) !important;
+  border: 1px solid var(--surface-border-subtle) !important;
   border-radius: 8px !important;
-  background: var(--markdown-content-background) !important;
+  background: var(--surface-object-background) !important;
   box-shadow: none;
 }
 .markdown-view [data-streamdown="code-block-header"] {
@@ -45,7 +45,7 @@
   min-width: 0;
   margin: 0 !important;
   overflow: hidden;
-  color: var(--markdown-content-muted);
+  color: var(--surface-muted-foreground);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.6875rem;
   line-height: 1;
@@ -65,13 +65,13 @@
   padding: 0;
   border: 0 !important;
   border-radius: 4px;
-  color: var(--markdown-content-muted) !important;
+  color: var(--surface-muted-foreground) !important;
   background: transparent;
   cursor: pointer;
 }
 .markdown-view [data-streamdown="code-block-copy-button"] svg { width: 0.875rem; height: 0.875rem; }
-.markdown-view [data-streamdown="code-block-copy-button"]:hover { color: var(--markdown-content-foreground) !important; background: var(--markdown-content-hover); }
-.markdown-view [data-streamdown="code-block-copy-button"]:active { background: var(--markdown-content-active); }
+.markdown-view [data-streamdown="code-block-copy-button"]:hover { color: var(--surface-foreground) !important; background: var(--surface-object-hover); }
+.markdown-view [data-streamdown="code-block-copy-button"]:active { background: var(--surface-object-pressed); }
 .markdown-view [data-streamdown="code-block-copy-button"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .markdown-view [data-streamdown="code-block-copy-button"]:disabled { cursor: not-allowed; opacity: 0.5; }
 
@@ -82,7 +82,7 @@
   padding: 0.375rem 0.75rem 0.75rem !important;
   border: 0 !important;
   border-radius: 0 !important;
-  color: var(--markdown-content-foreground) !important;
+  color: var(--surface-foreground) !important;
   background: transparent !important;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 0.875em !important;
@@ -114,7 +114,7 @@
   max-width: 100%;
   margin: var(--markdown-block-gap) 0 !important;
   overflow: hidden;
-  border: 1px solid var(--border-subtle, var(--border));
+  border: 1px solid var(--surface-border-subtle);
   border-radius: 8px;
   background: transparent;
 }
@@ -147,13 +147,13 @@
   font-size: inherit;
 }
 .markdown-view [data-streamdown="table-header-cell"] {
-  color: var(--markdown-text) !important;
-  background: var(--markdown-table-header-background, var(--surface-field-background)) !important;
+  color: var(--surface-foreground) !important;
+  background: var(--surface-object-background) !important;
   font-weight: 500 !important;
   white-space: nowrap;
 }
-.markdown-view [data-streamdown="table-cell"] { border-top: 1px solid var(--border-subtle, var(--border)) !important; }
-.markdown-view [data-streamdown="table-row"]:hover > [data-streamdown="table-cell"] { background: var(--interaction-hover, var(--muted)) !important; }
+.markdown-view [data-streamdown="table-cell"] { border-top: 1px solid var(--surface-border-subtle) !important; }
+.markdown-view [data-streamdown="table-row"]:hover > [data-streamdown="table-cell"] { background: var(--surface-object-hover) !important; }
 .markdown-view :where(img) { display: block; max-width: 100%; height: auto; margin: var(--markdown-block-gap) 0; }
 .markdown-view :where(.katex) { color: inherit; }
 .markdown-view :where(.katex-display) {
@@ -171,7 +171,7 @@
   max-height: 24em;
   padding: 0.75em 1em !important;
   overflow: auto;
-  color: var(--markdown-text);
+  color: var(--surface-foreground);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 0.875em;
   line-height: 1.6;

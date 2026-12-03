@@ -6,7 +6,7 @@ import type { LocalWorkspaceConfig } from "../types/LocalConfig.js";
 import type { ResourceDependencies } from "./types.js";
 import { count_workspace_sessions, read_session_agent_references } from "./SessionReferences.js";
 import { assert_resource_revision, resource_revision } from "./ResourceCoordinator.js";
-import { require_resource_value, require_workspace_id, ResourceError, is_missing_file } from "./ResourceError.js";
+import { require_agent_id, require_resource_value, require_workspace_id, ResourceError, is_missing_file } from "./ResourceError.js";
 
 /** SSH 登记中的显式安装选择和主机确认。 */
 interface WorkspaceRegistrationOptions {
@@ -120,15 +120,24 @@ export class WorkspaceResources {
     finally { this.initializing_hosts.delete(host); }
   }
 
-  /** 名称不参与 Shell/Workspace 身份，无需重建运行实例。 */
-  async update(workspace_id: string, name: string, if_revision?: string) {
+  /** 项目配置只影响之后的默认选择，不重建实例或迁移会话。 */
+  async update(workspace_id: string, input: {
+    /** 新名称；省略时保留。 */ name?: string;
+    /** 默认负责人；null 清除绑定，省略时保留。 */ manager_agent_id?: string | null;
+  }, if_revision?: string) {
     require_workspace_id(workspace_id);
-    require_resource_value(typeof name === "string" && name.trim(), "name must not be empty");
+    require_resource_value(input.name !== undefined || input.manager_agent_id !== undefined, "name or manager_agent_id is required");
+    if (input.name !== undefined) require_resource_value(typeof input.name === "string" && input.name.trim(), "name must not be empty");
+    if (input.manager_agent_id !== undefined && input.manager_agent_id !== null) require_agent_id(input.manager_agent_id);
     return await this.dependencies.coordinator.mutate(async () => {
       const current = this.require_registered(workspace_id);
       assert_resource_revision(current, if_revision);
-      const changed = current.name !== name.trim();
-      const config = changed ? this.dependencies.workspaces!.update_name(workspace_id, name) : current;
+      if (input.manager_agent_id && !this.dependencies.agents.get(input.manager_agent_id)) {
+        throw new ResourceError("resource_not_found", `Agent not found: ${input.manager_agent_id}`, 3);
+      }
+      const changed = (input.name !== undefined && current.name !== input.name.trim())
+        || (input.manager_agent_id !== undefined && (current.manager_agent_id ?? null) !== input.manager_agent_id);
+      const config = changed ? this.dependencies.workspaces!.update(workspace_id, input) : current;
       if (changed) this.dependencies.host?.invalidate({ kind: "workspace", id: workspace_id, operation: "updated", revision: resource_revision(config) });
       return { workspace: await this.project(workspace_id, config), changed, revision: resource_revision(config) };
     });
@@ -191,6 +200,6 @@ export class WorkspaceResources {
       try { path_state = (await fs.stat(workspace_path)).isDirectory() ? "available" : "inaccessible"; }
       catch (error) { path_state = is_missing_file(error) ? "missing" : "inaccessible"; }
     }
-    return { source: config?.source ?? { kind: "local" }, workspace_id, name: config?.name ?? workspace_id, workspace_path, registered: !!config, internal: workspace_id.startsWith("agent-main:"), path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
+    return { source: config?.source ?? { kind: "local" }, workspace_id, name: config?.name ?? workspace_id, manager_agent_id: config?.manager_agent_id ?? null, workspace_path, registered: !!config, internal: workspace_id.startsWith("agent-main:"), path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
   }
 }

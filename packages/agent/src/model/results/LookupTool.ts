@@ -10,7 +10,8 @@ const lookup_tools = new WeakSet<BoundAgentTool>();
 /** 构造每 Step 独立的只读模型工具。 */
 export function create_lookup_tool(read: ResultLookup): BoundAgentTool {
   const tool: BoundAgentTool = {
-    description: "Read an immutable saved tool result without executing it again. Omit cursor to start at the beginning; otherwise pass next_cursor unchanged. Default 100 lines, maximum 200; the complete page is byte-bounded and long lines may be split. References grant no additional session permissions.",
+    result_budget: "content",
+    description: "Read an immutable saved tool result without executing it again. Omit cursor to start at the beginning; otherwise pass next_cursor unchanged. Default 100 lines, maximum 200; the complete JSON page is bounded to 32 KiB and long lines may be split. References grant no additional session permissions.",
     input_schema: { type: "object", properties: {
       result_ref: { type: "string", description: "Stable result_ref returned by a tool result." },
       cursor: { type: "string", description: "Opaque next_cursor from the same result." },

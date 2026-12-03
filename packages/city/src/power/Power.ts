@@ -117,6 +117,9 @@ export abstract class Power implements PowerDefinition {
     return define_agent_tool<PowerToolInput>({
       description: this.describe_tool(),
       input_schema: power_tool_input_schema,
+      // 预算由注册的 Action 决定，模型输入仅选择动作，业务结果不能声明豁免。
+      result_budget: (input) => input && typeof input.action === "string"
+        ? this.actions[input.action]?.result_budget ?? "default" : "default",
       execute: async (input: PowerToolInput, call_context: ToolCallContext) =>
         await this.invoke_tool(host, call_context, input),
     });

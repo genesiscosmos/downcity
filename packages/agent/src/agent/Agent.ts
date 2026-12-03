@@ -686,6 +686,9 @@ export class Agent {
       acquire_resource: () => this.acquire_background_write(true),
       is_resource_guarded: () => this.background_resource_guards > 0 || Boolean(this.dispose_promise),
       files: this.resolve_storage().files,
+      project_finished: async (event) => {
+        if (event.finished_at !== undefined) await this.resolve_storage().sessions.record_turn_finished(event.session_id, event.finished_at);
+      },
       get_handlers: () => this.resolve_raw_hooks().effect[SESSION_HOOK_POINTS.turn_committed] ?? [],
       restore_context: async (record) => {
         const session = await this.restore_work_session(record.event.session_id, record.type);

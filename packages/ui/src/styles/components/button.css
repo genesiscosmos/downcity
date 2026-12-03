@@ -1,7 +1,7 @@
 /**
  * Shared Button painting for SDK, Desktop adapters and StatusPanel.
  * Variants bind theme roles; geometry stays in the owning primitive. State precedence is
- * rest → hover/open/selected → active → disabled. Focus always remains independently visible.
+ * rest → hover/open/selected → active → disabled. 焦点框由共享 foundations 策略统一关闭。
  */
 @import "../interaction-motion.css";
 

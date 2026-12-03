@@ -11,6 +11,8 @@ export { KernelBrowserProvider } from "./web/providers/KernelBrowserProvider.js"
 export type { KernelBrowserProviderOptions } from "./web/types/KernelBrowserProvider.js";
 export { TavilySearchProvider } from "./web/providers/TavilySearchProvider.js";
 export { ExaSearchProvider } from "./web/providers/ExaSearchProvider.js";
+export { ContextDevSearchProvider } from "./web/providers/ContextDevSearchProvider.js";
+export { ContextDevDocumentProvider } from "./web/providers/ContextDevDocumentProvider.js";
 export { DeepSeekSearchProvider } from "./web/providers/DeepSeekSearchProvider.js";
 export { DeepSeekDocumentProvider } from "./web/providers/DeepSeekDocumentProvider.js";
 export { FetchDocumentProvider } from "./web/providers/FetchDocumentProvider.js";
@@ -62,6 +64,7 @@ export type {
 } from "./web/types/WebPowerConfig.js";
 export type { PlaywrightBrowserProviderOptions } from "./web/types/PlaywrightBrowserProvider.js";
 export type {
+  ContextDevProviderOptions,
   DeepSeekProviderOptions,
   ExaSearchProviderOptions,
   FetchDocumentProviderOptions,

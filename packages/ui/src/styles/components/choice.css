@@ -66,15 +66,6 @@
   --choice-current-background: var(--choice-disabled-checked-background);
   --choice-current-border: var(--choice-disabled-checked-background);
 }
-:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:focus-visible), .dc-slider-thumb:has(> input:focus-visible), .dc-slider-native:has(> input:focus-visible) {
-  outline: 2px solid var(--choice-focus-ring);
-  outline-offset: 2px;
-}
-:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is([aria-invalid="true"], [data-invalid]):focus-visible),
-.dc-slider:where([aria-invalid="true"], [data-invalid]) .dc-slider-thumb:has(> input:focus-visible),
-.dc-slider-native:where([aria-invalid="true"]):has(> input:focus-visible) {
-  outline-color: var(--choice-invalid-focus-ring);
-}
 .dc-choice-indicator { display: grid; place-content: center; color: currentColor; }
 .dc-choice-indicator > svg { width: 0.875rem; height: 0.875rem; }
 .dc-checkbox [data-slot="checkbox-mixed"] { display: none; }

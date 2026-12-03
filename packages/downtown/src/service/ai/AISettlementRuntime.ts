@@ -290,10 +290,10 @@ export class AISettlementRuntime {
       upstream_model: metering?.upstream_model ?? ctx.variant?.upstream_model ?? null,
       metering_status: settled ? "settled" : "unavailable",
       outcome,
-      uncached_input_tokens: settled ? read_optional_usage_integer(metering?.input_tokens) : null,
-      cached_input_tokens: settled ? read_optional_usage_integer(metering?.cached_tokens) : null,
-      output_tokens: settled ? read_optional_usage_integer(metering?.output_tokens) : null,
-      reasoning_tokens: settled ? read_optional_usage_integer(metering?.reasoning_tokens) : null,
+      uncached_input_tokens: read_optional_usage_integer(metering?.input_tokens),
+      cached_input_tokens: read_optional_usage_integer(metering?.cached_tokens),
+      output_tokens: read_optional_usage_integer(metering?.output_tokens),
+      reasoning_tokens: read_optional_usage_integer(metering?.reasoning_tokens),
       image_count: settled ? read_optional_usage_integer(metering?.image_count) : null,
       video_seconds: settled ? read_optional_usage_integer(metering?.video_seconds) : null,
       audio_seconds: settled ? read_optional_usage_integer(metering?.audio_seconds) : null,
@@ -370,15 +370,11 @@ export class AISettlementRuntime {
 
 /** 判断当前 Metering 是否包含可信的最终技术用量。 */
 function has_final_metering(metering: Context["metering"]): boolean {
-  return Boolean(metering && [
-    metering.input_tokens,
-    metering.cached_tokens,
-    metering.output_tokens,
-    metering.reasoning_tokens,
+  return Boolean(metering && (metering.input_tokens !== undefined && metering.output_tokens !== undefined || [
     metering.image_count,
     metering.video_seconds,
     metering.audio_seconds,
-  ].some((value) => value !== undefined));
+  ].some((value) => value !== undefined)));
 }
 
 /** 读取可选非负安全整数；缺失或非法值保持 null。 */

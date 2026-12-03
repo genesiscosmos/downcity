@@ -1,4 +1,7 @@
-/** Compact/default/large control geometry. Theme palettes do not redefine these inputs. */
+/**
+ * SDK 与 Desktop 共用的控件尺寸和聚焦外观，所有独立控件样式入口均加载本模块。
+ * 主题不重定义尺寸；焦点顺序、键盘事件、输入光标和文字选择仍由控件管理。
+ */
 :where(:root) {
   --ui-control-height-compact: 1.5rem;
   --ui-control-padding-x-compact: .375rem;
@@ -16,4 +19,18 @@
   --ui-switch-height: 1.25rem;
   --ui-switch-thumb-size: 1rem;
   --ui-slider-track-height: .625rem;
+}
+
+@layer base {
+  /*
+   * 统一关闭默认/自定义 outline 和 Tailwind 专用 ring，避免在各控件重复覆盖。
+   * important 保证组件层、工具类与未分层样式遵守相同策略。
+   * 保留普通 box-shadow、边框和状态背景；自定义焦点阴影在共享皮肤中移除。
+   */
+  :where(:focus, :focus-visible) {
+    outline: none !important;
+    --tw-ring-shadow: 0 0 #0000 !important;
+    --tw-ring-offset-shadow: 0 0 #0000 !important;
+    --tw-inset-ring-shadow: 0 0 #0000 !important;
+  }
 }

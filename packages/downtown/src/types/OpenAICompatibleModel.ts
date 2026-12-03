@@ -12,7 +12,9 @@ export interface OpenAICompatibleModelAdapterOptions {
   api_key: string;
   /** 可选附加 HTTP 请求头；不能覆盖 Authorization。 */
   headers?: Readonly<Record<string, string>>;
-  /** 可选 fetch 实现，主要用于边界测试与自定义网络运行时。 */
+  /** 仅显式允许数值回环 HTTP，内置实现要求 Node 直连。 */
+  allow_loopback_http?: boolean;
+  /** 可选可信宿主 fetch；实际目的地、代理和重定向约束由注入方负责。 */
   fetch?: typeof globalThis.fetch;
 }
 

@@ -71,16 +71,22 @@ export class WorkspaceRepository {
     return config;
   }
 
-  /** 更新 Workspace 自身的用户可见信息。 */
-  update_name(workspace_id_input: string, name_input: string): LocalWorkspaceConfig {
+  /** 原子更新 Workspace 名称与默认负责人，不改变资源或 Session 归属。 */
+  update(workspace_id_input: string, input: {
+    /** 新展示名称；省略时保留。 */ name?: string;
+    /** 默认负责人；null 清除，省略时保留。 */ manager_agent_id?: string | null;
+  }): LocalWorkspaceConfig {
     const current = this.get(workspace_id_input);
     if (!current) throw new Error(`Workspace not found: ${workspace_id_input}`);
-    const name = String(name_input || "").trim();
+    const name = input.name === undefined ? current.name : input.name.trim();
     if (!name) throw new Error("name is required");
     const updated_at = new Date().toISOString();
+    const { manager_agent_id: previous_manager, ...rest } = current;
+    const manager_agent_id = input.manager_agent_id === undefined ? previous_manager : input.manager_agent_id;
     const config: LocalWorkspaceConfig = {
-      ...current,
+      ...rest,
       name,
+      ...(manager_agent_id ? { manager_agent_id } : {}),
       updated_at,
     };
     this.database.prepare(`
@@ -149,6 +155,7 @@ export class WorkspaceRepository {
       workspace_path: raw.source ? normalize_remote_root(String(raw.workspace_path)) : path.resolve(row.workspace_path),
       ...(raw.source ? { source: { kind: "ssh" as const, host: normalize_ssh_host((raw.source as { host: string }).host) } } : {}),
       name: String(raw.name || "").trim() || path.basename(row.workspace_path),
+      ...(typeof raw.manager_agent_id === "string" && raw.manager_agent_id ? { manager_agent_id: raw.manager_agent_id } : {}),
       ...(raw.ssh === undefined ? {} : { ssh: parse_workspace_ssh_authorization(raw.ssh) }),
       created_at: String(raw.created_at || row.created_at),
       updated_at: String(raw.updated_at || row.updated_at),

@@ -10,6 +10,7 @@ import { AgentRepository } from "../repositories/AgentRepository.js";
 import { WorkspaceRepository } from "../repositories/WorkspaceRepository.js";
 import { GroupRepository } from "../repositories/GroupRepository.js";
 import { CityTokenRepository } from "../repositories/CityTokenRepository.js";
+import { assert_current_data_layout } from "../runtime/LocalDataLayout.js";
 import { ResourceError } from "./ResourceError.js";
 
 /** 管理用仓储组合；不包含会创建目录或注册运行能力的 Provider。 */
@@ -26,6 +27,7 @@ export class ResourceStore {
   readonly tokens: CityTokenRepository | null;
 
   constructor(root_path: string, writable: boolean, immutable: boolean) {
+    assert_current_data_layout(root_path);
     const filename = path.join(root_path, "downcity.db");
     this.database = writable || fs.existsSync(filename) ? new LocalDatabase({ filename, read_only: !writable, immutable: !writable && immutable }) : null;
     this.agents = new AgentRepository(root_path);

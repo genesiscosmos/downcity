@@ -4,6 +4,8 @@
  * 导出跨 package 的稳定协议与共享模型流期限，业务执行和恢复由各 SDK 负责。
  */
 
+export { default_result_bytes, content_result_bytes, max_result_bytes, tool_result_bytes, type ToolResultBudget, type ToolResultBudgetSelector } from "./types/model/ToolResultBudget.js";
+
 export { normalize_agent_role } from "./AgentIdentity.js";
 
 export type { SessionContextUsage, SessionContextUsageState, SessionRuntimeSnapshot, SessionRuntimeState } from "./types/session/SessionRuntime.js";
@@ -39,6 +41,7 @@ export type { CityRuntime, PowerSurface } from "./types/city/CityRuntime.js";
 export {
   MODEL_PROTOCOL_VERSION,
   ModelStreamValidator,
+  validate_provider_metadata,
   read_model_context_window,
   read_model_label,
   read_model_error,
@@ -47,6 +50,7 @@ export type {
   ModelCall,
   ModelClient,
   ModelContent,
+  ModelProviderMetadata,
   ModelError,
   ModelErrorCode,
   ModelFileBase64Source,

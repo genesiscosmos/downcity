@@ -90,6 +90,7 @@ export class AgentSessionStorage implements SessionStorage {
     return { v: 2, session_id: row.session_id, agent_id: this.options.agent_id,
       ...normalize_session_descriptor(decode_session_record(row)), timezone: row.timezone,
       created_at: row.created_at, updated_at: row.updated_at, message_count: row.message_count,
+      ...(row.last_turn_finished_at === null ? {} : { last_turn_finished_at: row.last_turn_finished_at }),
       ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}), ...(row.title ? { title: row.title } : {}),
       ...(row.model_label ? { model_label: row.model_label } : {}), ...(row.preview_text ? { preview_text: row.preview_text } : {}),
       ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) as SessionExecutionProfileReference } : {}),

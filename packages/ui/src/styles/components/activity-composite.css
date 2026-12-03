@@ -117,6 +117,25 @@ button.status-panel-item:focus-visible {
     opacity: 1;
   }
 }
+/** Work 辅助页使用整个深色 Surface，导航由 ghost Button 绘制，数量保持配对状态。
+ * 只限定原位输入区域，独立浮层和通用导航保持自身契约。
+ */
+/* ThemeContainer 本身绘制 base；在这个唯一实际外壳上读取所选 Composer／Surface 背景。 */
+.chat-composer[data-composer-view] { background-color: var(--chat-composer-surface-background); }
+.chat-composer[data-composer-view="status"] { color: var(--surface-foreground); }
+.chat-status-composer [data-status-option] { --status-panel-count-background: var(--surface-count-background); }
+.chat-status-composer [data-status-option]:where([aria-pressed="true"]) {
+  --status-panel-count-background: var(--surface-item-count-selected);
+}
+@media (hover: hover) {
+  .chat-status-composer [data-status-option]:where(:hover) { --status-panel-count-background: var(--status-panel-count-hover); }
+}
+.chat-status-composer [data-status-option]:where(:active) { --status-panel-count-background: var(--status-panel-count-pressed); }
+/* 宿主全局禁用 outline；在本分类按钮内用同一焦点角色绘制内环，避免滚动裁剪。 */
+.chat-status-composer [data-status-option]:where(:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--button-focus-ring);
+}
+
 .status-panel-count { background: var(--status-panel-count-background, var(--surface-count-background)); color: var(--status-panel-count-foreground); }
 .status-panel-error { color: var(--status-panel-error-foreground); }
 .status-panel-running-icon,
@@ -136,7 +155,6 @@ button.status-panel-item:focus-visible {
 .interaction-error { color: var(--interaction-error-foreground); }
 .interaction-command > summary:focus-visible { outline: none; background: var(--interaction-command-focus-background, var(--menu-item-active-background, var(--surface-field-focus))); }
 .interaction-card[data-presentation="input"] .interaction-command { background: var(--interaction-command-background, var(--surface-container-background, var(--surface-background))); }
-.interaction-card[data-presentation="input"] :is(.question-text-input, .interaction-note-input):focus-visible { box-shadow: 0 0 0 2px var(--field-focus-ring, var(--surface-field-focus-ring)); }
 .interaction-choice { accent-color: var(--interaction-choice-accent); }
 /* Both presentations share native :disabled matching, including fieldset disabling.
  * Disabled options retain their checked state without label hover/press feedback.
@@ -146,4 +164,3 @@ button.status-panel-item:focus-visible {
 .question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--surface-item-selected-hover); }
 .question-option:not(:has(input:disabled)):active { background: var(--surface-item-pressed); }
 .question-option:has(input:checked):not(:has(input:disabled)):active { background: var(--surface-item-selected-pressed); }
-.question-option:has(input:focus-visible) { outline: 2px solid var(--surface-focus-ring); outline-offset: -2px; }

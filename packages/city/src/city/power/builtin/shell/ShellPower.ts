@@ -258,6 +258,8 @@ function create_shell_action(input: {
     description: input.description,
     returns: input.returns,
     access: input.access,
+    // 输出正文与会话日志使用内容预算，列表和停止回执保持普通预算。
+    result_budget: ["exec", "session_start", "session_send", "session_read"].includes(input.action) ? "content" : "default",
     input_schema: {
       zod: input.args_schema,
       ...(json_schema ? { json_schema } : {}),

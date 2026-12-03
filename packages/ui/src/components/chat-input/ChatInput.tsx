@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { Selection } from "@tiptap/pm/state";
+import { EditorState, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { TbArrowUp, TbLoader2, TbPaperclip, TbPhoto, TbPlus, TbSquare } from "./input-icons";
 import { InputButton as Button, InputMenu as DropdownMenu, InputMenuContent as DropdownMenuContent, InputMenuItem as DropdownMenuItem, InputMenuTrigger as DropdownMenuTrigger } from "./input-controls";
@@ -11,7 +11,7 @@ import { ComposerMentionMenu } from "./ComposerMentionMenu";
 import type { ChatInputSubmitMode } from "../../types/chat-input";
 import type { ChatSlashCommand } from "../../types/chat-input";
 import type { ChatInputMember, ChatInputWorkspaceFile } from "../../types/chat-input";
-import type { ChatInputProps } from "../../types/chat-input";
+import type { ChatInputProps, ChatInputSurfaceSlots } from "../../types/chat-input";
 import { create_chat_composer_extensions } from "./chatComposerExtensions";
 import { ChatSlashMenu } from "./ChatSlashMenu";
 import { is_chat_composer_empty, is_chat_composer_node_empty } from "./chatComposerCodec";
@@ -81,6 +81,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const pending_draft_sync_ref = useRef<PendingDraftSync | undefined>(undefined);
   const locally_published_draft_ref = useRef<JSONContent | undefined>(undefined);
   const loaded_editor_key_ref = useRef(props.editor_key);
+  const loaded_draft_scope_ref = useRef(props.draft_scope);
   /** 当前草稿的异步写入权限；layout cleanup 先撤销权限，再发布待保存草稿。 */
   const async_target_controller_ref = useRef<AbortController | undefined>(undefined);
   const applied_focus_request_ref = useRef(0);
@@ -527,14 +528,22 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
 
   useEffect(() => {
     if (!editor) return;
-    if (!should_restore_editor_draft(loaded_editor_key_ref.current, props.editor_key, props.draft_content, locally_published_draft_ref.current)) return;
+    if (loaded_draft_scope_ref.current === props.draft_scope
+      && !should_restore_editor_draft(loaded_editor_key_ref.current, props.editor_key, props.draft_content, locally_published_draft_ref.current)) return;
     renew_async_target();
     discard_pending_draft();
     syncing_ref.current = true;
     try {
       editor.commands.setContent(props.draft_content);
+      // 文档事务切换保留外壳，但撤销历史和插件临时状态必须隔离，不能撤销到另一份草稿。
+      if (loaded_draft_scope_ref.current !== props.draft_scope) {
+        editor.view.updateState(EditorState.create({
+          schema: editor.schema, doc: editor.state.doc, selection: editor.state.selection, plugins: editor.state.plugins,
+        }));
+      }
     } finally { syncing_ref.current = false; }
     loaded_editor_key_ref.current = props.editor_key;
+    loaded_draft_scope_ref.current = props.draft_scope;
     locally_published_draft_ref.current = undefined;
     set_input_empty(is_chat_composer_empty(props.draft_content));
     set_slash_query(undefined);
@@ -542,7 +551,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     set_member_query(undefined);
     set_attachment_error("");
     update_queries(editor);
-  }, [discard_pending_draft, editor, props.draft_content, props.editor_key, renew_async_target, update_queries]);
+  }, [discard_pending_draft, editor, props.draft_content, props.editor_key, props.draft_scope, renew_async_target, update_queries]);
 
   /** 新建页、目录加载及展开面板交接后，缺少负责人时立即提供 Agent 候选。 */
   useEffect(() => {
@@ -565,7 +574,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       unregister_draft_sync?.();
       flush_pending_draft();
     };
-  }, [flush_pending_draft, props.editor_key, host.register_draft_sync]);
+  }, [flush_pending_draft, props.editor_key, props.draft_scope, host.register_draft_sync]);
 
   /** 新建对话后把键盘焦点交给输入框；序号变化保证每次请求只聚焦一次。 */
   useEffect(() => {
@@ -687,7 +696,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     if (editor && editor.isEditable === Boolean(props.read_only)) editor.setEditable(!props.read_only);
   }, [editor, props.read_only]);
 
-  return (<div role={props.edit_mode ? "group" : undefined} aria-label={props.edit_mode?.aria_label} data-composer-mode={props.edit_mode ? "edit" : undefined} data-surface={props.compact ? undefined : "subtle"} className={`desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`}>
+  const content = <>
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     {attachment_error ? <div className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
@@ -696,8 +705,8 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     <div className="chat-composer-editor min-h-20 max-h-60 w-full overflow-y-auto px-2 py-1">
       <EditorContent editor={editor} className="chat-composer-content" />
     </div>
-    <div className="chat-composer-actions flex items-center justify-between gap-2 px-2 pb-1">
-      <div className="chat-composer-toolbar flex min-w-0 items-center gap-1">
+  </>;
+  const toolbar = <div className="chat-composer-toolbar flex min-w-0 items-center gap-1">
         {props.attachments && !props.compact ? <>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button size="icon" className="rounded-item" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
@@ -708,8 +717,8 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         </DropdownMenu>
         </> : null}
         {!props.compact || props.task_inline ? props.toolbar : null}
-      </div>
-      <div className="chat-composer-submit flex shrink-0 items-center gap-1">
+      </div>;
+  const submit = <div className="chat-composer-submit flex shrink-0 items-center gap-1">
         {/*
           展开/收起入口的显示时机由场景决定（见 `expand_visibility`）。
           判空用编辑器自己的 `input_empty` 而不是草稿快照：草稿写入 store 有 300ms 防抖，
@@ -722,9 +731,20 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
         </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
-      </div>
-    </div>
-  </div>);
+      </div>;
+  const slots: ChatInputSurfaceSlots = { content, toolbar, submit, container_props: {
+    role: props.edit_mode ? "group" : undefined,
+    "aria-label": props.edit_mode?.aria_label,
+    "data-composer-mode": props.edit_mode ? "edit" : undefined,
+    "data-surface": props.compact ? undefined : "subtle",
+    className: `desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`,
+  } };
+  // 组合方直接拥有实际外壳；正文始终在同一 React 位置，切换表面不会重建编辑器。
+  if (props.render_surface) return props.render_surface(slots);
+  return <div {...slots.container_props}>
+    {content}
+    <div className="chat-composer-actions flex items-center justify-between gap-2 px-2 pb-1">{toolbar}{submit}</div>
+  </div>;
 });
 
 /**
@@ -759,5 +779,6 @@ function read_file_as_data_url(file: File): Promise<string> {
 
 /** 可复用富文本输入；宿主只持有草稿、提交与外部能力。 */
 export function ChatInput(props: ChatInputProps) {
-  return <ChatInputHostProvider host={props.host}><ChatInputEditor key={props.draft_scope ?? "draft"} {...props} /></ChatInputHostProvider>;
+  // 编辑事务切换只替换文档并撤销旧异步权限，不重建承载状态分类与表单的输入外壳。
+  return <ChatInputHostProvider host={props.host}><ChatInputEditor {...props} /></ChatInputHostProvider>;
 }

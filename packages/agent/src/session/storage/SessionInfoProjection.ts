@@ -31,6 +31,7 @@ export function build_session_info(input: SessionInfoProjectionInput): AgentSess
     ...(typeof input.metadata.updated_at === "number"
       ? { updated_at: input.metadata.updated_at }
       : {}),
+    ...(input.metadata.last_turn_finished_at === undefined ? {} : { last_turn_finished_at: input.metadata.last_turn_finished_at }),
     ...(input.metadata.model_label ? { model_label: input.metadata.model_label } : {}),
     ...normalize_session_descriptor(input.metadata),
     ...(input.metadata.workspace_id ? { workspace_id: input.metadata.workspace_id } : {}),

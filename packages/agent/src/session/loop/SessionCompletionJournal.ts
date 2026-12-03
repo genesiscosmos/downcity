@@ -26,6 +26,7 @@ export async function prepare_session_completion(
   const stopped = active_turn.turn_context?.lifecycle.abort_signal.aborted === true;
   const event: SessionTurnCommittedHookValue = {
     completion_id: `completion:${options.session_id}:${active_turn.turn_id}`,
+    finished_at: Date.now(),
 
     session_id: options.session_id,
     turn_id: active_turn.turn_id,
@@ -45,7 +46,7 @@ export async function prepare_session_completion(
       turn_id: active_turn.turn_id,
       abort_signal: active_turn.turn_context?.lifecycle.abort_signal ?? new AbortController().signal,
     }));
-    active_turn.prepared_completion = event;
+    active_turn.prepared_completion = await options.completions.read(options.session_id, active_turn.turn_id) ?? event;
   } catch (error) {
     throw new CompletionPersistenceError(error);
   }

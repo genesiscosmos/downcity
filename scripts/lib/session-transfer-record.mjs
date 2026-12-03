@@ -64,7 +64,7 @@ export function validate_record(record, agent_id, runtime) {
 export function validate_protocol_record(record, agent_id, runtime) {
   if (runtime.AGENT_SESSION_SCHEMA_VERSION < 13) return validate_historical_record(record, agent_id, runtime);
   // 显式离线转换允许冻结 v13 校验；当前导入入口仍先经 assert_transfer_runtime 门禁。
-  if (![13, 14, 15, 16].includes(runtime.AGENT_SESSION_SCHEMA_VERSION)) fail("transfer_runtime_version_mismatch");
+  if (![13, 14, 15, 16, 17, 18].includes(runtime.AGENT_SESSION_SCHEMA_VERSION)) fail("transfer_runtime_version_mismatch");
   const tables = runtime.AGENT_SESSION_SCHEMA_VERSION >= 15 ? record_tables : record_tables.filter(table => table !== "session_model_usage");
   const fields = ["metadata", "configuration", ...tables].sort().join(",");
   if (!record || Object.keys(record).sort().join(",") !== fields

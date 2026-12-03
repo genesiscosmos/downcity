@@ -35,8 +35,8 @@ export const DEFAULT_PROVIDER = { search: "auto", document: "fetch", browser: "l
 
 /** 当前可配置的真实 Provider。 */
 export const PROVIDER_OPTIONS: Record<WebProviderCapability, readonly WebProviderOption[]> = {
-  search: [{ value: "auto", label: "自动选择" }, { value: "tavily", label: "Tavily", credential: "tavily_api_key" }, { value: "exa", label: "Exa", credential: "exa_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }],
-  document: [{ value: "fetch", label: "Fetch" }, { value: "firecrawl", label: "Firecrawl", credential: "firecrawl_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }],
+  search: [{ value: "auto", label: "自动选择" }, { value: "tavily", label: "Tavily", credential: "tavily_api_key" }, { value: "exa", label: "Exa", credential: "exa_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }, { value: "context_dev", label: "Context.dev", credential: "context_dev_api_key" }],
+  document: [{ value: "fetch", label: "Fetch" }, { value: "firecrawl", label: "Firecrawl", credential: "firecrawl_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }, { value: "context_dev", label: "Context.dev", credential: "context_dev_api_key" }],
   browser: [{ value: "local", label: "Local Chrome" }, { value: "cdp", label: "Remote CDP" }, { value: "kernel", label: "Kernel", credential: "kernel_api_key" }],
 };
 

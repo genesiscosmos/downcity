@@ -18,6 +18,7 @@ export function project_agent_session_record(agent_id: string, row: AgentSession
   return { id: row.session_id,
     ...normalize_session_descriptor(decode_session_record(row)), message_count: row.message_count,
     created_at: row.created_at, updated_at: row.updated_at,
+    ...(row.last_turn_finished_at === null ? {} : { last_turn_finished_at: row.last_turn_finished_at }),
     ...(row.title ? { title: row.title } : {}), ...(row.preview_text ? { preview_text: row.preview_text } : {}),
     ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}), ...(row.model_label ? { model_label: row.model_label } : {}),
   };

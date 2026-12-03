@@ -14,6 +14,7 @@ export {
 } from "./ModelMetadata.js";
 export type {
   ModelContent,
+  ModelProviderMetadata,
   ModelFileBase64Source,
   ModelFileContent,
   ModelFileSource,
@@ -38,6 +39,6 @@ export type {
   ModelStreamEnvelope,
   ModelStreamEvent,
 } from "./ModelStreamEvent.js";
-export { ModelStreamValidator } from "./ModelStreamValidator.js";
+export { ModelStreamValidator, validate_provider_metadata } from "./ModelStreamValidator.js";
 export type { ModelTool, ModelToolChoice } from "./ModelTool.js";
 export type { ModelUsage } from "./ModelUsage.js";

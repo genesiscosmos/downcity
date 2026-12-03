@@ -24,11 +24,10 @@
   --markdown-tight-gap: 0.25em;
   --markdown-block-gap: 1em;
   --markdown-heading-gap-before: 1.6em;
-  --markdown-text: var(--foreground);
   display: flow-root;
   min-width: 0;
   max-width: 100%;
-  color: var(--markdown-text);
+  color: var(--surface-foreground);
   font-family: var(--markdown-font-family);
   font-size: var(--markdown-text-size, 0.875rem);
 
@@ -46,7 +45,7 @@
 
 .markdown-view :where(h1, h2, h3, h4, h5, h6) {
   margin: var(--markdown-heading-gap-before) 0 0.55em;
-  color: var(--foreground);
+  color: var(--surface-foreground);
   font-family: inherit;
   font-weight: 500;
   line-height: 1.45;
@@ -57,7 +56,7 @@
 .markdown-view :where(h3) { font-size: 1.133333em; }
 .markdown-view :where(h4) { font-size: 1.066667em; }
 .markdown-view :where(h5) { font-size: 1em; }
-.markdown-view :where(h6) { font-size: 0.933333em; color: var(--muted-foreground); }
+.markdown-view :where(h6) { font-size: 0.933333em; color: var(--surface-muted-foreground); }
 .markdown-view > h1:first-child { margin-bottom: 1.5rem; }
 .markdown-view :where(h1, h2, h3, h4, h5, h6) + p { margin-top: 0; }
 .markdown-view :where(strong, b), .markdown-view [data-streamdown="strong"] { color: inherit; font-weight: 500; }
@@ -78,7 +77,7 @@
   line-height: inherit;
 }
 .markdown-view :where(li)::marker {
-  color: var(--muted-foreground);
+  color: var(--surface-muted-foreground);
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
 }
@@ -92,7 +91,7 @@
   width: 0.875em;
   height: 0.875em;
   margin: 0 0.4em 0 -1.3em;
-  accent-color: var(--foreground);
+  accent-color: var(--surface-foreground);
   vertical-align: baseline;
 }
 .markdown-view :where(.task-list-item > p:first-of-type) { display: inline; }
@@ -101,8 +100,8 @@
   margin: 1.4em 0;
   padding: 0 0 0 1rem;
   border: 0;
-  border-left: 2px solid var(--border);
-  color: inherit;
+  border-left: 2px solid var(--surface-border);
+  color: var(--surface-muted-foreground);
   background: transparent;
   font-family: inherit;
   font-size: inherit;
@@ -123,10 +122,10 @@
 }
 .markdown-view :where(a:hover) { text-decoration-color: currentColor; }
 /* 行悬停属于交互表面，链接使用正文色维持可读性，品牌色留在静态阅读表面。 */
-.markdown-view [data-streamdown="table-row"]:where(:hover) :where(a) { color: var(--foreground); }
+.markdown-view [data-streamdown="table-row"]:where(:hover) :where(a) { color: var(--surface-foreground); }
 .markdown-view :where(a:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .markdown-view :where(ins) { text-decoration: underline; text-underline-offset: 0.14em; }
-.markdown-view :where(hr) { margin: 1.4em 0; border: 0; border-top: 1px solid var(--border); }
+.markdown-view :where(hr) { margin: 1.4em 0; border: 0; border-top: 1px solid var(--surface-border); }
 
 /* 在内容元素规则之后归零边缘，避免列表、代码或图表在宿主留白上再次叠加。 */
 .markdown-view > :first-child { margin-top: 0 !important; }

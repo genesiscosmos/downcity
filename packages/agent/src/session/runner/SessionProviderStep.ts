@@ -5,6 +5,7 @@
  * 失败草稿从当前输出撤掉；完整响应落盘后才能执行工具，工具阶段异常不重试模型。
  */
 import { model_input_digest } from "./SessionModelInput.js";
+import { estimate_request_sources } from "./RequestTokenEstimate.js";
 import { ModelContextAdvanced } from "./ContextRetry.js";
 import type { Logger } from "@/utils/logger/Logger.js";
 import { read_model_error, type ModelUsage } from "@downcity/type";
@@ -49,6 +50,8 @@ export async function execute_session_provider_step(input: {
   if (step_input.call && model_input_digest(call.tools) !== model_input_digest(build_model_step_call([], [], step_input.tools).tools)) {
     throw new Error("Original tool definitions changed");
   }
+  // 与最终语义请求一起冻结；自动重试只更换 attempt_id，不读取尚未发送的新输入。
+  const source_estimate = estimate_request_sources(call);
   const step_id = step_input.retry_step_id ?? generate_id();
   // 在请求前冻结模型身份和容量，后续改模或压缩不得将旧 usage 配上新容量。
   const model_id = step_input.model.id;
@@ -87,14 +90,14 @@ export async function execute_session_provider_step(input: {
               if (event.type === "model_usage") { actual_usage = { ...event.usage }; measured_at = Date.now(); }
             },
             response_context_usage: () => {
-              if (!actual_usage || !Number.isSafeInteger(actual_usage.input_tokens) || actual_usage.input_tokens < 0) return;
-              return { source: "provider_usage", measured_at,
+              if (!actual_usage || typeof actual_usage.input_tokens !== "number" || !Number.isSafeInteger(actual_usage.input_tokens) || actual_usage.input_tokens < 0) return;
+              return { source: "provider_usage", measured_at, source_estimate: { ...source_estimate },
                 turn_id: turn_context.session.turn_id, step_id, request_id: attempt_id,
                 model_id, ...(model_name ? { model_name } : {}), context_window, input_tokens: actual_usage.input_tokens,
                 ...(Number.isSafeInteger(actual_usage.cached_input_tokens) && actual_usage.cached_input_tokens! >= 0
                   && actual_usage.cached_input_tokens! <= actual_usage.input_tokens
                   ? { cached_input_tokens: actual_usage.cached_input_tokens } : {}),
-                ...(Number.isSafeInteger(actual_usage.output_tokens) && actual_usage.output_tokens >= 0
+                ...(typeof actual_usage.output_tokens === "number" && Number.isSafeInteger(actual_usage.output_tokens) && actual_usage.output_tokens >= 0
                   ? { output_tokens: actual_usage.output_tokens } : {}),
               };
             },

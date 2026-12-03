@@ -30,12 +30,12 @@ export function storage_digest(value: unknown): string {
 export function encode_agent_session_cursor(
   metadata: AgentSessionDatabaseMetadata,
   filter_hash: string,
-  updated_at: number,
+  sort_time: number,
   session_key: number,
 ): string {
   const payload: AgentSessionCursorPayload = {
     version: AGENT_SESSION_SCHEMA_VERSION, agent_id: metadata.agent_id,
-    generation: metadata.generation, filter_hash, updated_at, session_key,
+    generation: metadata.generation, filter_hash, sort_time, session_key,
   };
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
   const signature = create_hmac("sha256", metadata.cursor_secret).update(body).digest("base64url");
@@ -59,7 +59,7 @@ export function decode_agent_session_cursor(
   catch { throw invalid(); }
   if (!payload || payload.version !== AGENT_SESSION_SCHEMA_VERSION || payload.agent_id !== metadata.agent_id
     || payload.generation !== metadata.generation || payload.filter_hash !== filter_hash
-    || !Number.isSafeInteger(payload.updated_at) || payload.updated_at < 0
+    || !Number.isSafeInteger(payload.sort_time) || payload.sort_time < 0
     || !Number.isSafeInteger(payload.session_key) || payload.session_key <= 0) throw invalid();
   return payload;
 }

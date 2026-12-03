@@ -21,7 +21,7 @@ export interface WebSecretDraft {
 /** 页面的一份完整草稿，数值使用字符串以保留空值和非法输入。 */
 export interface WebSettingsDraft {
   /** 三项能力的开关及 Provider 选择。 */ capabilities: Record<WebProviderCapability, WebCapabilityDraft>;
-  /** 服务商独立凭据；DeepSeek 被搜索与网页读取共同引用。 */ secrets: Record<WebSecretKey, WebSecretDraft>;
+  /** 服务商独立凭据；DeepSeek 与 Context.dev 分别被搜索与网页读取共同引用。 */ secrets: Record<WebSecretKey, WebSecretDraft>;
   /** Kernel 新会话是否使用无头镜像。 */ kernel_headless: boolean;
   /** Kernel 是否自动处理验证码。 */ kernel_captcha_solver: boolean;
   /** Kernel 网页网络出口。 */ kernel_proxy_mode: "direct" | "default";
@@ -38,6 +38,7 @@ export const web_credentials = [
   { key: "exa_api_key", label: "Exa API Key", configured: "exa_api_key_configured" },
   { key: "deepseek_api_key", label: "DeepSeek API Key", configured: "deepseek_api_key_configured" },
   { key: "firecrawl_api_key", label: "Firecrawl API Key", configured: "firecrawl_api_key_configured" },
+  { key: "context_dev_api_key", label: "Context.dev API Key", configured: "context_dev_api_key_configured" },
   { key: "kernel_api_key", label: "Kernel API Key", configured: "kernel_api_key_configured" },
 ] as const;
 
@@ -47,17 +48,17 @@ export function create_web_draft(config: WebConfigView): WebSettingsDraft {
     provider: config[PROVIDER_FIELD[key]] === "disabled" ? DEFAULT_PROVIDER[key] : config[PROVIDER_FIELD[key]] });
   return {
     capabilities: { search: capability("search"), document: capability("document"), browser: capability("browser") },
-    secrets: { tavily_api_key: { value: "", clear: false }, exa_api_key: { value: "", clear: false }, deepseek_api_key: { value: "", clear: false }, firecrawl_api_key: { value: "", clear: false }, kernel_api_key: { value: "", clear: false } },
+    secrets: { tavily_api_key: { value: "", clear: false }, exa_api_key: { value: "", clear: false }, deepseek_api_key: { value: "", clear: false }, firecrawl_api_key: { value: "", clear: false }, context_dev_api_key: { value: "", clear: false }, kernel_api_key: { value: "", clear: false } },
     kernel_headless: config.kernel_headless, kernel_captcha_solver: config.kernel_captcha_solver, kernel_proxy_mode: config.kernel_proxy_mode,
     cdp_url: config.cdp_url, browser_executable_path: config.browser_executable_path, default_url: config.default_url,
     timeout_ms: String(config.timeout_ms), max_observation_chars: String(config.max_observation_chars),
   };
 }
 
-/** 每类所有凭据集中出现，DeepSeek 在两个页面引用同一草稿和保存值。 */
+/** 每类所有凭据集中出现，DeepSeek 与 Context.dev 分别在两个页面引用同一草稿和保存值。 */
 export function web_capability_credentials(category: WebSettingsCategory): readonly WebSecretKey[] {
-  return category === "search" ? ["tavily_api_key", "exa_api_key", "deepseek_api_key"]
-    : category === "document" ? ["firecrawl_api_key", "deepseek_api_key"] : category === "browser" ? ["kernel_api_key"] : [];
+  return category === "search" ? ["tavily_api_key", "exa_api_key", "deepseek_api_key", "context_dev_api_key"]
+    : category === "document" ? ["firecrawl_api_key", "deepseek_api_key", "context_dev_api_key"] : category === "browser" ? ["kernel_api_key"] : [];
 }
 
 /** 当前分类拥有的普通输入字段；Provider 与秘密输入单独处理。 */

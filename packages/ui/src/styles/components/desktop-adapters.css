@@ -14,7 +14,6 @@
     background: var(--pill-action-pressed-background, var(--button-ghost-pressed-background, var(--surface-action-pressed)));
     color: var(--pill-action-state-foreground);
   }
-  .dc-pill-action-button:where(:focus-visible) { box-shadow: 0 0 0 2px var(--pill-action-focus-ring); }
   @media (hover: hover) {
     .dc-pill-action-button:where(:active:not(:hover):not(:focus-visible)) { background: transparent; color: var(--pill-action-button-foreground); }
   }

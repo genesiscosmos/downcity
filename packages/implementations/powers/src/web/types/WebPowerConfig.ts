@@ -28,6 +28,8 @@ export interface WebConfigView extends PowerJsonObject {
   deepseek_api_key_configured: boolean;
   /** Firecrawl Key 是否已保存。 */
   firecrawl_api_key_configured: boolean;
+  /** Context.dev Search / Scrape 共用 Key 是否已保存；不包含明文。 */
+  context_dev_api_key_configured: boolean;
   /** Kernel Key 是否已保存；不包含明文。 */
   kernel_api_key_configured: boolean;
   /** Kernel 是否使用无头浏览器；默认 true。 */
@@ -77,6 +79,10 @@ export interface WebConfigPatch {
   firecrawl_api_key?: string;
   /** 是否删除 Firecrawl Key。 */
   clear_firecrawl_api_key?: boolean;
+  /** 新 Context.dev Search / Scrape 共用 Key；空字符串表示保留已有 Key。 */
+  context_dev_api_key?: string;
+  /** 是否删除 Context.dev Search / Scrape 共用 Key。 */
+  clear_context_dev_api_key?: boolean;
   /** 新 Kernel Key；空字符串表示保留已有 Key。 */
   kernel_api_key?: string;
   /** 是否删除 Kernel Key。 */
@@ -124,5 +130,6 @@ export type WebCredentialTarget =
   | "exa_api_key"
   | "deepseek_api_key"
   | "firecrawl_api_key"
+  | "context_dev_api_key"
   | "kernel_api_key"
   | "cdp_url";

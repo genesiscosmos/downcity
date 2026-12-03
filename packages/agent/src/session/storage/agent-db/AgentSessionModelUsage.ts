@@ -4,11 +4,11 @@
  */
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import type { DatabaseSync } from "node:sqlite";
-import type { SessionContextUsage, SessionContextUsageState, SessionMessage } from "@downcity/type";
+import type { SessionContextSourceEstimate, SessionContextUsage, SessionContextUsageState, SessionMessage } from "@downcity/type";
 import type { AgentSessionDatabase } from "./AgentSessionDatabase.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 
-/** 原子响应事务内调用；不接受估算或跨 Turn/Step 的计量。 */
+/** 原子响应事务内调用；实际计量与可选来源估算共享请求身份。 */
 export function commit_session_model_usage(database: DatabaseSync, session_key: number, message: SessionMessage,
   usage: Omit<SessionContextUsage, "commit_order">, commit_order: number, retained_boundary?: number): void {
   if (message.role !== "agent" || usage.source !== "provider_usage" || message.turn_id !== usage.turn_id) {
@@ -27,12 +27,14 @@ export function commit_session_model_usage(database: DatabaseSync, session_key: 
     || usage.context_window !== null && (!safe_token(usage.context_window) || usage.context_window === 0)) {
     throw new Error("session_model_usage_invalid");
   }
+  if (usage.source_estimate !== undefined) validate_source_estimate(usage.source_estimate);
   database.prepare(`INSERT INTO session_model_usage(session_key, message_id, turn_id, step_id, request_id,
     commit_order, response_end_sequence, response_part_id, measured_at, model_id, model_name,
-    context_window, input_tokens, cached_input_tokens, output_tokens) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    context_window, input_tokens, cached_input_tokens, output_tokens, source_estimate) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
     .run(session_key, message.message_id, usage.turn_id, usage.step_id, usage.request_id, commit_order,
       boundary?.sequence ?? 0, boundary?.part_id ?? null, usage.measured_at, usage.model_id, usage.model_name ?? null,
-      usage.context_window, usage.input_tokens, usage.cached_input_tokens ?? null, usage.output_tokens ?? null);
+      usage.context_window, usage.input_tokens, usage.cached_input_tokens ?? null, usage.output_tokens ?? null,
+      usage.source_estimate === undefined ? null : JSON.stringify(usage.source_estimate));
 }
 
 /** 不同派发操作重送同一请求时仅接受完全相同的已提交快照，拒绝重绑定或覆盖。 */
@@ -78,12 +80,28 @@ export function read_session_context_usage(owner: AgentSessionDatabase, session_
   });
 }
 
+/** 估算只能是有限、非负安全整数，且合计必须来自互斥七类。 */
+function validate_source_estimate(value: unknown): asserts value is SessionContextSourceEstimate {
+  if (!value || typeof value !== "object") throw new Error("session_model_source_estimate_invalid");
+  const estimate = value as Record<string, unknown>;
+  const keys = ["system", "tool_definitions", "conversation", "tool_calls", "tool_results", "attachments", "other"];
+  const values = keys.map(key => estimate[key]);
+  if (estimate.method !== "request_token_estimate"
+    || [...values, estimate.total_tokens].some(token => !Number.isSafeInteger(token) || Number(token) < 0)
+    || values.reduce<number>((total, token) => total + Number(token), 0) !== estimate.total_tokens) {
+    throw new Error("session_model_source_estimate_invalid");
+  }
+}
+
 /** SQL 映射为公开请求事实，不暴露内部外键。 */
 function decode_usage(row: Record<string, unknown>): SessionContextUsage {
+  const source_estimate = row.source_estimate == null ? undefined : JSON.parse(String(row.source_estimate));
+  if (source_estimate !== undefined) validate_source_estimate(source_estimate);
   return { source: "provider_usage", commit_order: Number(row.commit_order), measured_at: Number(row.measured_at),
     turn_id: String(row.turn_id), step_id: String(row.step_id), request_id: String(row.request_id),
     model_id: String(row.model_id), ...(row.model_name === null ? {} : { model_name: String(row.model_name) }),
     context_window: row.context_window === null ? null : Number(row.context_window), input_tokens: Number(row.input_tokens),
     ...(row.cached_input_tokens === null ? {} : { cached_input_tokens: Number(row.cached_input_tokens) }),
-    ...(row.output_tokens === null ? {} : { output_tokens: Number(row.output_tokens) }) };
+    ...(row.output_tokens === null ? {} : { output_tokens: Number(row.output_tokens) }),
+    ...(source_estimate === undefined ? {} : { source_estimate }) };
 }

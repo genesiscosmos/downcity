@@ -26,6 +26,7 @@ export function agent_session_operation_hash(operation: AgentSessionWriteCommand
     case "archive_prepare": return storage_digest({ command: "archive_prepare", ...operation.input, type: normalize_session_type(operation.input.type) });
     case "ensure_creation": return storage_digest({ command: "ensure_creation", input: { ...operation.input, ...normalize_session_descriptor(operation.input) } });
     case "create": return storage_digest({ command: "create", input: { ...operation.input, ...normalize_session_descriptor(operation.input) } });
+    case "finish_turn": return storage_digest({ command: "finish_turn", session_id: operation.session_id, finished_at: operation.finished_at });
     case "archive": return storage_digest({ command: "archive", address: operation.address, archived_at: operation.archived_at });
     case "remove": return storage_digest({ command: "remove", address: operation.address });
     default: return storage_digest({ command: operation.command, ...operation.input });

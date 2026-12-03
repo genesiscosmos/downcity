@@ -30,6 +30,12 @@ export interface DeepSeekProviderOptions extends WebHttpProviderOptions {
   readonly api_key: string;
 }
 
+/** Context.dev 搜索与文档 Provider 共用的构造参数。 */
+export interface ContextDevProviderOptions extends WebHttpProviderOptions {
+  /** Context.dev API Key；Search 与 Scrape 使用同一 Bearer 凭据，不进入 Action 返回值。 */
+  readonly api_key: string;
+}
+
 /** Firecrawl 文档 Provider 构造参数。 */
 export interface FirecrawlDocumentProviderOptions extends WebHttpProviderOptions {
   /** Firecrawl API Key。 */

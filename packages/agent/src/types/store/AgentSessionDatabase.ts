@@ -46,6 +46,8 @@ export interface AgentSessionRecord {
   revision: number;
   /** 记录创建时间戳毫秒。 */
   created_at: number;
+  /** 最近一次权威 Turn 结束时间戳毫秒；尚无带时间的完成记录为 null。 */
+  last_turn_finished_at: number | null;
   /** 最近持久化变化时间戳毫秒。 */
   updated_at: number;
 }
@@ -143,8 +145,8 @@ export interface AgentSessionCursorPayload {
   generation: string;
   /** 完整归一化过滤条件的摘要。 */
   filter_hash: string;
-  /** 上页最后一条的更新时间戳毫秒。 */
-  updated_at: number;
+  /** 上页最后一条的 Turn 结束时间；无结束记录时为创建时间，单位毫秒。 */
+  sort_time: number;
   /** 上页最后一条的内部排序键。 */
   session_key: number;
 }

@@ -1,9 +1,9 @@
-/** 状态面板、交互表单与待处理区几何；分类触发 Popover，复用共享胶囊样式和 activity-composite 绘制。 */
+/** 状态面板、交互表单与待处理区几何；支持独立浮层和输入区域底部 Tab，复用共享导航与 activity-composite 绘制。 */
 @import "./pill-switcher.css";
 @import "./styles/components/activity-composite.css";
 /**
  * StatusPanel 内容条目的共享几何与反馈。
- * Popover 负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
+ * 浮层或输入外壳负责整体圆角与裁剪，条目使用 8px item 令牌、6px 外侧留白和 2px 行间距。
  * Queue 与子会话共用行规则；交互表单仅对选项应用同一规则，不增加卡片外框。
  */
 /* 分类胶囊复用共享颜色反馈；activity-composite 绑定最近 Surface 的组合角色。 */
@@ -268,5 +268,11 @@
 /* 队列内容由 SDK 统一读取阅读字号，摘要仅相对父内容缩放一次，资源保持父级大小。 */
 .status-panel-item .chat-text-size-content { font-size: var(--chat-text-size, var(--ui-font-size-base)); }
 .status-panel-item .chat-queued-message-text { font-size: 0.875em; }
+
+/* 原位分类只由页面负责滚动，避免列表和表单再生成一层嵌套滚动条。 */
+.chat-status-composer :is(.status-panel-list, .pending-interaction-content) {
+  max-height: none;
+  overflow: visible;
+}
 
 /* 操作按钮的尺寸与焦点由 StatusPanelButton 统一声明，此处仅负责内容布局。 */

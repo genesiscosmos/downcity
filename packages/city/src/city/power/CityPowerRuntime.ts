@@ -10,6 +10,8 @@
  * - 不存在 execution lease：Power 被移除时正在执行的调用按各自实现收口。
  */
 
+import { access_local_user } from "./CityLocalUser.js";
+import { assert_current_data_layout } from "../../local/runtime/LocalDataLayout.js";
 import { create_power_town } from "@/power/core/PowerTown.js";
 import type { Hono } from "hono";
 import type { Agent, Group, Logger } from "@downcity/agent";
@@ -85,11 +87,12 @@ export class CityPowerRuntime implements PowerRuntimeHost {
   /** 当前生效的能力产物；Power 集合变化时原子替换。 */
   private surface: PowerSurface = Object.freeze({ tools: {}, hooks: EMPTY_TOOL_HOOK_SET });
 
-  /** 管理授权归 City 所有，Power 生命周期与模型参数都不能写入。 */
+  /** 核心身份能力与最终请求验证；通道授权及持久化由 Messenger 持有。 */
   private readonly interaction_management: CityInteractionManagement;
 
   constructor(private readonly options: CityPowerRuntimeOptions) {
-    this.interaction_management = new CityInteractionManagement(options.storage, (agent_id) => options.runtime_access.get_agent(agent_id));
+    assert_current_data_layout(options.storage.root_path);
+    this.interaction_management = new CityInteractionManagement( (agent_id) => options.runtime_access.get_agent(agent_id));
     this.lifecycle = new CityPowerLifecycle({
       runtime: options,
       registry: this.registry,
@@ -386,9 +389,6 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     const power_id = normalize_id(power_id_input, "power_id");
     const action_id = normalize_id(action_id_input, "action_id");
     return await this.with_record_execution(power_id, async (record) => {
-      if (power_id === "messenger" && ["interactions.grant", "interactions.revoke"].includes(action_id)) {
-        return normalize_json_value(await this.interaction_management.invoke(action_id, input) as PowerJsonValue, `${power_id}/${action_id} result`);
-      }
       const action = record.host_actions.get(action_id);
       if (!action) throw new Error(`Power host action not found: ${power_id}/${action_id}`);
       return normalize_json_value(await action.run(input), `${power_id}/${action_id} result`);
@@ -480,7 +480,18 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       logger,
       notifications,
       system: Object.freeze({
+        read_local_user: async () => access_local_user(options.storage.root_path),
+        update_local_user: async (input) => {
+          if (power_id !== "memory") throw new Error("Local user updates are Memory management-only");
+          return access_local_user(options.storage.root_path, input);
+        },
         ...create_power_session_host(power_id, this.options.runtime_access, this.execution_profiles),
+        register_interaction_management: (authority) => {
+          if (power_id !== "messenger") throw new Error("Interaction management is Messenger-only");
+          const release = this.interaction_management.register(authority);
+          abort_signal.addEventListener("abort", release, { once: true });
+          return () => { abort_signal.removeEventListener("abort", release); release(); };
+        },
         create_interaction_actor: async (input) => {
           if (power_id !== "messenger") throw new Error("Connector actor capability is Messenger-only");
           return await this.interaction_management.host().create_interaction_actor(input);

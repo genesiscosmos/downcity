@@ -58,7 +58,7 @@ digest 从显式选定的有界 Session 材料提炼指定 kind，revise 绑定�
 
 ## 5. 模块与提交边界
 
-`@downcity/powers/memory` 是公开聚合入口。内部依赖直接指向 `MemoryProtocol`、`MemoryTransaction`、`MemoryRecordStore`、`MemoryAgreementProjection`、`MemoryRecordTools`、`MemoryManagementActions` 与 `MemoryRecordsProvider`。范围枚举完整实际前缀，Workspace 仍映射到 `workspaces/<hex>` 物理目录；`city_memory_available` 控制执行期 Workspace 共享存储能力，scope 仅有 User、Agent、Workspace。
+`@downcity/powers/memory` 是公开聚合入口。内部依赖直接指向 `MemoryProtocol`、`MemoryTransaction`、`MemoryRecordStore`、`MemoryAgreementProjection`、`MemoryRecordTools`、`MemoryManagementActions` 与 `MemoryRecordsProvider`。范围枚举完整实际前缀，User 路由到 `powers/memory/user/`，Agent 路由到 `agents/<id>/memory/`，Workspace 路由到 `powers/memory/workspaces/<hex>/`，后台信号账本位于 `powers/memory/dreaming/`；`city_memory_available` 控制执行期 Workspace 共享存储能力，scope 仅有 User、Agent、Workspace。
 
 | 边界 | 职责 |
 | --- | --- |
@@ -105,3 +105,6 @@ Profile、列表摘要和搜索分片是可重建视图，不能作为写入旁�
 Memory Job 固定模型和计费绑定，切换服务账户不会改变已有请求或静默改换重试账户。来源读取有预算，可能缺较早记录或不可读工具结果；整理器不能补造实验。模型仍可能漏记、漏查或误判支持程度，结构验证不构成质量百分比保证。
 
 实现方案见 [Memory 对象与动作设计](../../docs/design/memory-records-and-actions.md)，公开参数和使用方式见 [Memory README](../packages/implementations/powers/readmes/memory.readme.md)。
+
+
+本机身份及 display_name/created_at/updated_at 由 City UserRepository 持有，保存在 downcity.db 的 local_user；MemoryPower 仅通过宿主基础资料端口读取及更新展示名，不自行构造身份仓储。数据归属门禁在 CLI、Desktop、City、Memory 与离线引用检查入口执行；显式 scripts/migrate-data-layout.mjs 持 root lease、保留字节清单与数据库备份，运行时不做布局兼容。

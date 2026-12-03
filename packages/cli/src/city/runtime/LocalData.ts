@@ -6,6 +6,7 @@
  */
 
 import {
+  assert_current_data_layout,
   get_local_database_path,
   LocalDatabase,
   ExtensionPlatform,
@@ -46,6 +47,7 @@ export interface CliLocalData {
 /** 显式创建 CLI 本地数据依赖。 */
 export function create_cli_local_data(root_path_input?: string): CliLocalData {
   const root_path = resolve_local_root_path(root_path_input);
+  assert_current_data_layout(root_path);
   const database = new LocalDatabase({ filename: get_local_database_path(root_path) });
   ensure_local_schema(database);
   const settings = new LocalSettingRepository(database);

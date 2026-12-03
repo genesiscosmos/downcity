@@ -58,8 +58,8 @@ export function create_file_memory_legacy_probe(platform_root_path: string): Mem
       keys = [`${owner}/PROFILE.md`, `${owner}/powers/memory`];
     } else if (scope.type === "user") {
       if (scope.id !== LOCAL_USER_ID) throw new Error("Invalid local User scope");
-      await platform.has("user/memory");
-      keys = ["user/PROFILE.md", "user/powers/memory"];
+      await platform.has("powers/memory/user");
+      keys = ["user/memory", "user/PROFILE.md", "user/powers/memory"];
     } else if (scope.type === "workspace" && scope.id) {
       const owner = `workspaces/${encodeURIComponent(scope.id)}`;
       keys = [`${owner}/memory`, `${owner}/powers/memory`];

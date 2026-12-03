@@ -4,12 +4,12 @@
  * 游标绑定引用、格式版本与位置的摘要用于拒绝损坏/错配；授权由 canonical 读取边界负责。
  */
 import { createHash } from "node:crypto";
-import type { ModelJsonValue } from "@downcity/type";
+import { default_result_bytes, content_result_bytes, max_result_bytes, type ModelJsonValue } from "@downcity/type";
 
-/** 模型可见工具结果完整载荷的字节上限。 */
-export const RESULT_BYTES = 16_384;
-/** 持久化披露格式版本，变更格式必须增加版本。 */
-export const DISCLOSURE_VERSION = 1;
+/** 普通工具预算；历史 v1 快照固定使用此上限。 */
+export const RESULT_BYTES = default_result_bytes;
+/** 持久化披露格式版本；v2 将实际预算与首次视图一起固定。 */
+export const DISCLOSURE_VERSION = 2;
 
 /** 将 JSON 值转换为版本固定的稳定阅读文本。 */
 export function result_text(value: ModelJsonValue): string {
@@ -42,9 +42,9 @@ function decode_cursor(result_ref: string, cursor: string | undefined, text: str
 }
 
 /** 在预算单调增长的前缀中查找最大 Unicode 码点边界。 */
-function fit_prefix(text: string, fits: (prefix: string) => boolean): string {
+function fit_prefix(text: string, budget: number, fits: (prefix: string) => boolean): string {
   let low = 0;
-  let high = Math.min(text.length, RESULT_BYTES);
+  let high = Math.min(text.length, budget);
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
     let end = middle;
@@ -57,8 +57,9 @@ function fit_prefix(text: string, fits: (prefix: string) => boolean): string {
 }
 
 /** 小结果保持业务结构，大结果生成头尾预览；调用者必须先持久化后发布。 */
-export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed"): ModelJsonValue {
-  if (result_bytes(value) <= RESULT_BYTES) return value;
+export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed", budget = default_result_bytes): ModelJsonValue {
+  if (!Number.isSafeInteger(budget) || budget < default_result_bytes || budget > max_result_bytes) throw new Error("result_budget_invalid");
+  if (result_bytes(value) <= budget) return value;
   const text = result_text(value);
   let total_characters = 0;
   let total_lines = text === "" ? 0 : 1;
@@ -67,7 +68,7 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
     if (character === "\n") total_lines += 1;
   }
   const total_bytes = Buffer.byteLength(text);
-  const tail_characters = Array.from(text.slice(-RESULT_BYTES)).slice(-1500);
+  const tail_characters = Array.from(text.slice(-budget)).slice(-1500);
   const tail_source = tail_characters.reverse().join("");
   const make_packet = (head: string, tail: string): ModelJsonValue => {
     const omitted_characters = total_characters - Array.from(head).length - Array.from(tail).length;
@@ -78,8 +79,8 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
   };
   // 控制尾部占完整预算约四分之一，给头部与元信息留出确定空间。
   const reverse_text = (item: string): string => Array.from(item).reverse().join("");
-  const tail = reverse_text(fit_prefix(tail_source, (item) => result_bytes(make_packet("", reverse_text(item))) <= 4500));
-  let head = fit_prefix(text, (item) => result_bytes(make_packet(item, tail)) <= RESULT_BYTES);
+  const tail = reverse_text(fit_prefix(tail_source, budget, (item) => result_bytes(make_packet("", reverse_text(item))) <= Math.floor(budget / 4)));
+  let head = fit_prefix(text, budget, (item) => result_bytes(make_packet(item, tail)) <= budget);
   const line_end = head.lastIndexOf("\n");
   if (line_end >= head.length / 2) head = head.slice(0, line_end + 1);
   return make_packet(head, tail);
@@ -100,7 +101,7 @@ export function read_result_page(value: ModelJsonValue, result_ref: string, curs
     return { view: "result_page", result_ref, format: typeof value === "string" ? "text" : "json_text", text: body,
       next_cursor: next === text.length ? null : encode_cursor(result_ref, next), eof: next === text.length };
   };
-  let body = fit_prefix(text.slice(start, end), (item) => result_bytes(packet(item)) <= RESULT_BYTES);
+  let body = fit_prefix(text.slice(start, end), content_result_bytes, (item) => result_bytes(packet(item)) <= content_result_bytes);
   if (start + body.length < end) {
     const newline = body.lastIndexOf("\n");
     if (newline >= 0) body = body.slice(0, newline + 1);

@@ -269,6 +269,7 @@ export function create_shell_tools(runner: ShellToolRunner): ShellToolSet {
     description:
       "Execute a short non-interactive shell command and wait for completion. Prefer shell_session for long-running or interactive commands.",
     input_schema: shell_exec_input_schema,
+    result_budget: "content",
     execute: async (
       {
         cmd,
@@ -319,6 +320,7 @@ export function create_shell_tools(runner: ShellToolRunner): ShellToolSet {
     description:
       "Operate an interactive PTY shell session. Use action=start for long-running or interactive commands, send for stdin, read for latest output, list for sessions, and stop to close.",
     input_schema: shell_session_input_schema,
+    result_budget: (input) => ["start", "send", "read"].includes(input?.action) ? "content" : "default",
     execute: async (
       input: ShellSessionInput,
       options: ToolCallContext,

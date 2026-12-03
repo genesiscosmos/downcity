@@ -49,6 +49,19 @@
   --navigation-selected-foreground: var(--surface-item-selected-foreground);
   --navigation-focus-ring: var(--surface-focus-ring);
 }
+/** Work 辅助页的整个主题外壳使用深色 base 配方。
+ * ThemeContainer 在同一节点重绑当前主题的全部组件角色与 Portal；
+ * 这里只让 Composer 绘制已选择的实际 Surface，不应用输入态的 hover/focus 底色。
+ */
+.chat-composer[data-composer-view="status"] {
+  --chat-composer-surface-background: var(--surface-background);
+}
+/* 分类是表面内的轻操作；共享 ghost Button 读取最近 Surface 的完整选中配方。 */
+.chat-status-composer [data-status-option] {
+  --status-panel-count-hover: var(--theme-status-count-hover);
+  --status-panel-count-pressed: var(--theme-status-count-pressed);
+}
+
 .status-panel-queue-item {
   --surface-action-hover: var(--surface-item-action-hover);
   --surface-action-pressed: var(--surface-item-action-pressed);

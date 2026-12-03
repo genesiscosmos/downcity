@@ -39,7 +39,7 @@ async function start(context, use_builtin_routing = false) {
     config: { get: () => ({}), set: async () => {}, path: "" },
     power: { action: (action) => actions.set(action.id, action), config_action() {} },
     logger: { log: async () => {}, debug() {}, warn() {}, error() {}, info() {} },
-    system: { register_execution_profile: () => () => {}, list_agents: async () => [{ agent_id: "synthetic_agent", name: "Synthetic" }],
+    system: { read_local_user: async () => ({ user_id: "local", display_name: "", created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z" }), register_execution_profile: () => () => {}, list_agents: async () => [{ agent_id: "synthetic_agent", name: "Synthetic" }],
       list_workspaces: async () => [{ workspace_id: "project", name: "Project" }] } };
   const power = new MemoryPower({ ...(use_builtin_routing ? {} : { provider }), platform_root_path: root });
   await power.initialize(host); context.after(async () => await power.dispose());
@@ -104,7 +104,7 @@ test("default builtin composition protects an external User Profile while a new 
   assert.equal((await provider.transactions.read_version({ access, scope: "agent" })).scope_version, "0");
   const hook = power.hooks.pipeline["session.system_context"][0];
   await assert.rejects(hook({ context: { agent: { id: access.agent_id }, workspace: { id: access.workspace_id }, session: { kind: "chat" } }, value: { blocks: [], system_blocks: [] } }), /Memory context unavailable/);
-  await assert.rejects(fs.stat(path.join(root, "user/memory/runtime/records/current.json")), { code: "ENOENT" });
+  await assert.rejects(fs.stat(path.join(root, "host/user/runtime/records/current.json")), { code: "ENOENT" });
 });
 
 test("full projection exceeds old truncation limits, deletion explicitly retires frozen ID/version", async (context) => {

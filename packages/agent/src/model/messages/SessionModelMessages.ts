@@ -155,10 +155,11 @@ async function convert_assistant_message(
         if (part.text.trim()) content.push({ type: "text", text: part.text });
         break;
       case "reasoning":
-        if (!options.summary && part.text.trim()) {
+        if (!options.summary && (part.text.trim() || part.provider_metadata)) {
           content.push({
             type: "reasoning",
             text: part.text,
+            ...(part.provider_metadata ? { provider_metadata: part.provider_metadata } : {}),
             ...(part.reasoning_signature
               ? { signature: part.reasoning_signature }
               : {}),
@@ -200,6 +201,7 @@ function append_tool_content(
     tool_call_id: part.tool_call_id,
     tool_name: part.tool_name,
     input: project_published_tool_input(part.input, published_summary),
+    ...(part.provider_metadata ? { provider_metadata: part.provider_metadata } : {}),
   });
   if (part.state !== "completed" && part.state !== "failed") return;
   tool_results.push({

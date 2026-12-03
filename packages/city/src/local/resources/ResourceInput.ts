@@ -17,6 +17,11 @@ export function validate_resource_input(method: string, input: Record<string, un
   }
   if (input.if_incarnation !== undefined) require_resource_value(typeof input.if_incarnation === "string" && input.if_incarnation.length > 0, "if_incarnation must be an inspected Agent identity");
   if (method.startsWith("workspace.") && !["workspace.list", "workspace.register"].includes(method)) require_workspace_id(input.id, method === "workspace.get");
+  if (method === "workspace.update") {
+    require_resource_value(!(input.manager_agent_id !== undefined && input.unset_manager), "manager_agent_id and unset_manager are mutually exclusive");
+    require_resource_value(input.unset_manager === undefined || typeof input.unset_manager === "boolean", "unset_manager must be a boolean");
+    if (input.manager_agent_id !== undefined && input.manager_agent_id !== null) require_agent_id(input.manager_agent_id);
+  }
   if (method === "workspace.register") {
     if (input.source !== undefined) {
       const source = input.source as Record<string, unknown> | null;
@@ -26,7 +31,7 @@ export function validate_resource_input(method: string, input: Record<string, un
     require_resource_value(input.initialize_dependencies !== true || input.source !== undefined, "Dependency initialization requires an SSH Workspace");
   }
   if (method.startsWith("session.")) {
-    require_agent_id(input.agent);
+    if (method !== "session.create" || input.type === "chat" || input.agent !== undefined) require_agent_id(input.agent);
     require_resource_value(input.type === undefined || input.type === "work" || input.type === "chat", "type must be chat or work");
     if (!["session.list", "session.create"].includes(method)) require_resource_value(typeof input.session_id === "string" && input.session_id.trim() && input.session_id.trim() === input.session_id, "A complete Session ID is required");
     if (method === "session.send") require_resource_value(typeof input.message === "string" && input.message.trim(), "message must not be empty");

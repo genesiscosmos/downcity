@@ -1,6 +1,7 @@
 /** Messenger 自己提供持久化 Agent 绑定/路由引用；不装配连接器、不迁移或创建数据库。 */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { read_interaction_management } from "./MessengerInteractionManagementStore.js";
 import { LocalDatabase } from "@downcity/city/local";
 import { get_messenger_store_path } from "./MessengerStore.js";
 import { read_messenger_accounts_config } from "../accounts/MessengerAccountConfig.js";
@@ -9,6 +10,9 @@ import type { PowerJsonObject } from "@downcity/city/power";
 /** 只读取账号和可靠路由标识，不读取消息正文与凭据字段。 */
 export async function read_messenger_agent_references(storage_path: string, config: PowerJsonObject, agent_id: string, immutable = false): Promise<Record<string, unknown>[]> {
   const references: Record<string, unknown>[] = [];
+  for (const grant of (await read_interaction_management(storage_path)).grants) {
+    if (grant.agent_ids.includes(agent_id)) references.push({ kind: "messenger_interaction_grant", grant_id: grant.grant_id });
+  }
   for (const account of read_messenger_accounts_config(config).accounts) {
     if (account.agent_id === agent_id) references.push({ kind: "messenger_account", account_id: account.account_id });
     else if (!account.agent_id) references.push({ kind: "messenger_dynamic_target", account_id: account.account_id });

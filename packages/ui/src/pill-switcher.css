@@ -46,10 +46,6 @@
     transition: color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
 
-  .pill-switcher [data-pill-option]:where(:focus-visible) {
-    box-shadow: 0 0 0 2px var(--navigation-focus-ring);
-  }
-
   .pill-switcher [data-pill-option]::before {
     content: "";
     position: absolute;

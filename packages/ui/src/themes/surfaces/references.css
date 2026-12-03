@@ -16,9 +16,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
@@ -37,9 +34,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="graph"] {
@@ -58,9 +52,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="graph"][data-mode="dark"], [data-theme="graph"].dark {
@@ -79,9 +70,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="mono"] {
@@ -100,9 +88,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="mono"][data-mode="dark"], [data-theme="mono"].dark {
@@ -121,9 +106,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 :where(:root), [data-theme="neutral"] {
@@ -142,9 +124,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 :where(:root).dark, [data-theme="neutral"][data-mode="dark"], [data-theme="neutral"].dark {
@@ -163,9 +142,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="zinc"] {
@@ -184,9 +160,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="zinc"][data-mode="dark"], [data-theme="zinc"].dark {
@@ -205,9 +178,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="slate"] {
@@ -226,9 +196,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="slate"][data-mode="dark"], [data-theme="slate"].dark {
@@ -247,9 +214,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="stone"] {
@@ -268,9 +232,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="stone"][data-mode="dark"], [data-theme="stone"].dark {
@@ -289,9 +250,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }
 
 [data-theme="blue"] {
@@ -310,9 +268,6 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
   --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-  --theme-message-reference-background: var(--palette-foundation-dedede);
-  --theme-message-reference-hover: var(--palette-foundation-d6d6d6);
-  --theme-message-reference-pressed: var(--palette-foundation-d0d0d0);
 }
 
 [data-theme="blue"][data-mode="dark"], [data-theme="blue"].dark {
@@ -331,7 +286,4 @@
   --theme-surface-inset-reference-background: var(--palette-foundation-141414);
   --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-  --theme-message-reference-background: var(--palette-foundation-2a2a2a);
-  --theme-message-reference-hover: var(--palette-foundation-242424);
-  --theme-message-reference-pressed: var(--palette-foundation-1f1f1f);
 }

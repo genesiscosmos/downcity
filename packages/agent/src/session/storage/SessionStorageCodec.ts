@@ -4,6 +4,7 @@
  * Message envelope 与 Part 分表保存；公开领域对象仍保持 Message 聚合拥有 parts[]。
  */
 
+import { validate_provider_metadata } from "@downcity/type";
 import { validate_session_view_content } from "@downcity/type";
 import { assert_tool_terminal, parse_result_ref } from "@/model/results/ResultReference.js";
 import { decode_session_input_part } from "./SessionInputCodec.js";
@@ -215,6 +216,7 @@ function decode_session_part(
         text: read_string(content, "text", row),
         state: read_enum(content, "state", ["streaming", "done"], row),
         ...optional_string(content, "reasoning_signature", row),
+        ...decode_provider_metadata(content),
       };
     case "tool": {
       const part = {
@@ -229,10 +231,12 @@ function decode_session_part(
           row,
         ),
         ...optional_string(content, "input_text", row),
+        ...decode_provider_metadata(content),
         ...optional_json(content, "input"),
         ...optional_json(content, "output"),
         ...optional_json(content, "model_output"),
         ...optional_number(content, "disclosure_version", row),
+        ...optional_number(content, "disclosure_budget", row),
         ...optional_string(content, "result_ref", row),
         ...optional_string(content, "error", row),
         ...optional_string(content, "title", row),
@@ -568,4 +572,11 @@ function decode_current_error(row: SessionMessageRow): Extract<SessionAgentMessa
     step_id: null, type: "error", content: JSON.stringify(value), created_at: row.created_at, updated_at: row.updated_at }, "agent");
   if (part.type !== "error") throw new Error("Invalid current Message error");
   return part;
+}
+
+/** canonical续接原文随Part JSON存储；加载时使用公共校验规则。 */
+function decode_provider_metadata(content: Record<string, unknown>): { provider_metadata?: import("@downcity/type").ModelProviderMetadata } {
+  if (content.provider_metadata === undefined) return {};
+  validate_provider_metadata(content.provider_metadata);
+  return { provider_metadata: content.provider_metadata };
 }

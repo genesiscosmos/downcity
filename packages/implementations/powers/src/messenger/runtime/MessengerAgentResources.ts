@@ -40,6 +40,14 @@ export class MessengerAgentResources implements AgentResourceOwner {
     if (this.closed_agents.has(agent_id)) throw new Error("resource_busy: Messenger Agent resources are guarded");
   }
 
+  /** 多目标授权提交持有全部目标准入，避免删除检查之后新增授权。 */
+  async with_agents<T>(agent_ids: readonly string[], operation: () => Promise<T>): Promise<T> {
+    const unique_ids = [...new Set(agent_ids)];
+    const enter = async (index: number): Promise<T> => index === unique_ids.length
+      ? await operation() : await this.with_agent(unique_ids[index]!, async () => await enter(index + 1));
+    return await enter(0);
+  }
+
   /** 先持本地占用，再从宿主核实目标存在；占用持续到路由真正写入。 */
   async with_agent<T>(agent_id: string, operation: () => Promise<T>): Promise<T> {
     this.assert_available(agent_id);

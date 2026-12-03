@@ -72,7 +72,7 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
           const secret = provider.credential;
           if (!secret) return <WebProviderRow key={`${category}:${provider.value}`} value={provider.value} label={provider.label} group_name={provider_group}
             selected={capability.provider === provider.value} disabled={locked} on_select={select} components={ui.components}
-            description={provider.value === "auto" && capability.provider === "auto" ? "按 Tavily、Exa、DeepSeek 顺序选择已配置的服务商。" : undefined} />;
+            description={provider.value === "auto" && capability.provider === "auto" ? "按 Tavily、Exa、DeepSeek、Context.dev 顺序选择已配置的服务商。" : undefined} />;
           const field = web_credentials.find((item) => item.key === secret)!;
           return <WebSecretRow key={`${category}:${provider.value}`} label={provider.label} provider_value={provider.value} group_name={provider_group}
             selected={capability.provider === provider.value} select={select} configured={snapshot.config[field.configured]} value={draft.secrets[secret].value} cleared={draft.secrets[secret].clear} disabled={locked}

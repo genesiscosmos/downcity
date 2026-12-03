@@ -140,9 +140,4 @@
   --interaction-active: var(--surface-field-focus);
   --divider: var(--surface-divider);
   --border-subtle: var(--surface-border-subtle);
-  --code-background: var(--surface-field-background);
-  --code-border: var(--surface-border-subtle);
-  --diagram-background: var(--surface-field-background);
-  --diagram-border: var(--surface-border-subtle);
-  --markdown-inline-code-background: var(--surface-field-background);
 }

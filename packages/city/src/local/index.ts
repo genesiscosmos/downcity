@@ -11,6 +11,7 @@ export { normalize_town_url } from "./runtime/TownConnectionMigration.js";
 export type { TownConnection, TownAccount, TownAccountInput, TownCredentials, TownConnectionInput, TownConnectionListOptions } from "./types/TownConnection.js";
 export { UserSessionRepository, UserSessionExpiredError } from "./repositories/UserSessionRepository.js";
 export type { StoredUserSession } from "./types/UserSession.js";
+export { assert_current_data_layout } from "./runtime/LocalDataLayout.js";
 export { UserRepository, LOCAL_USER_ID } from "./repositories/UserRepository.js";
 export type { LocalUser } from "./repositories/UserRepository.js";
 

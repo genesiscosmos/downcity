@@ -184,7 +184,7 @@ test("Downtown rejects invalid transitions before terminal and treats a valid te
     })
     await execution.response.text()
     // 合法终态是执行边界：不为检查其后事件等待无界 EOF，不覆盖已确认终态。
-    const has_valid_terminal = events.length === 4
+    const has_valid_terminal = events.some((event) => event.type === "model_finish")
     assert.equal((await execution.completion).outcome, has_valid_terminal ? "succeeded" : "failed")
   }
 })

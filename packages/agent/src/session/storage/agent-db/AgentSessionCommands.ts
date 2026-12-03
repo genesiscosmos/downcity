@@ -16,7 +16,7 @@ import { read_agent_session_lifecycle } from "./AgentSessionLifecycle.js";
 
 /** Writer 命令集合用于 Reader 防线，不能依赖 TypeScript 在运行时阻止写入。 */
 export function is_agent_session_write_command(operation: AgentSessionReadCommand | AgentSessionWriteCommand): boolean {
-  return ["ensure_creation", "variable_mutate", "create", "archive", "remove", "append", "update", "truncate", "configure", "checkpoint_insert", "archive_prepare", "archive_node"].includes(operation.command);
+  return ["finish_turn", "ensure_creation", "variable_mutate", "create", "archive", "remove", "append", "update", "truncate", "configure", "checkpoint_insert", "archive_prepare", "archive_node"].includes(operation.command);
 }
 
 /** 分发单个语义命令；所有数据库工作同步结束后返回。 */
@@ -78,6 +78,7 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
     case "has_attachment": return messages.has_attachment(operation.session_id, operation.file_path);
     case "receipt": return owner.receipt(operation.operation_id);
     case "create": return catalog.create(operation.operation_id, operation.input);
+    case "finish_turn": return catalog.finish_turn(operation.operation_id, operation.session_id, operation.finished_at);
     case "archive": return catalog.archive(operation.operation_id, operation.address, operation.archived_at);
     case "remove": return catalog.remove(operation.operation_id, operation.address);
     case "append": return messages.append(operation.input);

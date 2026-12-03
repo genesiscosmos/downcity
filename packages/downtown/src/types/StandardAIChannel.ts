@@ -1,0 +1,24 @@
+/** 三标准语言 Channel 的显式连接参数；不负责模型发现、配置或秘密存储。 */
+import type { AIChannelOptions, AIChannelStreamInput } from "./AI.js";
+
+/** 三协议共用的宿主连接选项。 */
+export interface StandardAIChannelOptions extends AIChannelOptions {
+  /** 完整 API root，保留网关前缀，不追加版本；缺省使用相应协议的官方 /v1 root。 */
+  base_url?: string;
+  /** 字符串密钥或每次请求仅调用一次的解析函数；可通过 input.env 读取服务端环境。 */
+  api_key: string | ((input: AIChannelStreamInput) => string | Promise<string>);
+  /** 静态附加请求头；认证、Host、连接和内容 framing 头由 transport 独占。 */
+  headers?: Readonly<Record<string, string>>;
+  /** 仅允许原样 127.0.0.1 / [::1] 的明文 HTTP；默认关闭，内置实现须有 Node 直连保障。 */
+  allow_loopback_http?: boolean;
+  /** 可信宿主提供的网络实现；宿主承担实际目的地、代理、重定向及取消约束。 */
+  fetch?: typeof globalThis.fetch;
+}
+
+/** Anthropic Messages 独有的认证和 API 版本选项。 */
+export interface AnthropicChannelOptions extends StandardAIChannelOptions {
+  /** 默认 api_key 使用 x-api-key；bearer 显式使用 Authorization，不自动切换。 */
+  auth_mode?: "api_key" | "bearer";
+  /** anthropic-version 请求头的固定值，默认 2023-06-01。 */
+  api_version?: string;
+}

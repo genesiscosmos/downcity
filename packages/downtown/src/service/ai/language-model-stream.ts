@@ -8,6 +8,7 @@ import {
   MODEL_PROTOCOL_VERSION,
   read_model_error,
   ModelStreamValidator,
+  validate_provider_metadata,
   type ModelCall,
   type ModelContent,
   type ModelError,
@@ -134,8 +135,8 @@ export function create_city_language_model_stream(
   /** 按唯一终态结算；只有实际收到的 usage 才进入 result。 */
   function settle_terminal(): void {
     if (!terminal_event || completed) return;
-    const result = final_usage ? { usage: final_usage, terminal_event } : undefined;
-    if (terminal_event.type === "model_finish" && result) {
+    const result = { ...(final_usage ? { usage: final_usage } : {}), terminal_event };
+    if (terminal_event.type === "model_finish") {
       const error = create_model_finish_error(terminal_event.finish_reason, final_usage);
       complete(error
         ? error.code === "cancelled"
@@ -275,10 +276,13 @@ function validate_content(content: ModelContent, field: string): void {
   if (content.type === "text" || content.type === "reasoning") {
     assert_only_fields(
       content,
-      content.type === "reasoning" ? ["type", "text", "signature"] : ["type", "text"],
+      content.type === "reasoning" ? ["type", "text", "signature", "provider_metadata"] : ["type", "text"],
       field,
     );
-    read_required_string(content.text, `${field}.text`);
+    if (content.type === "reasoning" && content.provider_metadata !== undefined) {
+      if (typeof content.text !== "string") throw create_protocol_error(`${field}.text must be a string`);
+      validate_provider_metadata(content.provider_metadata);
+    } else read_required_string(content.text, `${field}.text`);
     if (content.type === "reasoning" && content.signature !== undefined) {
       read_required_string(content.signature, `${field}.signature`);
     }
@@ -317,10 +321,11 @@ function validate_content(content: ModelContent, field: string): void {
     throw create_protocol_error(`${field}.source.type is invalid`);
   }
   if (content.type === "tool_call") {
-    assert_only_fields(content, ["type", "tool_call_id", "tool_name", "input"], field);
+    assert_only_fields(content, ["type", "tool_call_id", "tool_name", "input", "provider_metadata"], field);
     read_required_string(content.tool_call_id, `${field}.tool_call_id`);
     read_required_string(content.tool_name, `${field}.tool_name`);
     validate_json_value(content.input, `${field}.input`);
+    if (content.provider_metadata !== undefined) validate_provider_metadata(content.provider_metadata);
     return;
   }
   if (content.type === "tool_result") {

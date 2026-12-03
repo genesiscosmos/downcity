@@ -14,6 +14,7 @@ import type {
   SessionAgentContent,
   SessionModelUserContent,
   ToolHookSet,
+  ToolResultBudget,
 } from "@downcity/type";
 import type { PowerContext } from "./PowerContext.js";
 import type { PowerJsonObject, PowerJsonValue } from "./Json.js";
@@ -137,6 +138,8 @@ export interface PowerAction<TInput extends PowerJsonValue = PowerJsonValue, TRe
    *   不静默放行，也不生成无人响应的 pending Interaction。
    */
   readonly approval?: boolean | "always";
+  /** 模型可见结果预算类别；正文/日志动作声明 content，省略为普通工具预算。 */
+  readonly result_budget?: ToolResultBudget;
   /** Action 输入 schema。 */
   readonly input_schema?: PowerActionInputSchema<TInput>;
   /** Action 示例。 */

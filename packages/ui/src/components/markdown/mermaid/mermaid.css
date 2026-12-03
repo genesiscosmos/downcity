@@ -1,6 +1,6 @@
 /*
  * MarkdownView 图表样式。正文规则限定在 .markdown-view；body Portal 以
- * .markdown-mermaid-overlay 为独立根，从真实正文画布继承主题快照。
+ * .markdown-mermaid-overlay 为独立根，显式携带真实正文画布的主题快照。
  * 按钮、图标、焦点及字体都有明确声明，不依赖宿主全局样式或 Tailwind 扫描。
  * 块间距使用阅读组件提供的 --markdown-block-gap。
  */
@@ -35,14 +35,14 @@
   scrollbar-width: thin;
 }
 
-/* 两种根共享映射；每个令牌都有独立回退，嵌入宿主无需提供 desktop globals。 */
+/* 两种根共享 Surface 画布；图表节点、连线与色阶继续使用独立的图表语义。 */
 :is(.markdown-view, .markdown-mermaid-overlay) {
-  --markdown-mermaid-background: var(--diagram-background, var(--markdown-content-background));
-  --markdown-mermaid-foreground: var(--markdown-content-foreground);
-  --markdown-mermaid-muted: var(--markdown-content-muted);
-  --markdown-mermaid-border: var(--diagram-node-border, var(--markdown-content-border));
-  --markdown-mermaid-subtle-border: var(--diagram-border, var(--markdown-content-border));
-  --markdown-mermaid-node: var(--diagram-node, var(--markdown-content-node));
+  --markdown-mermaid-background: var(--surface-object-background);
+  --markdown-mermaid-foreground: var(--surface-foreground);
+  --markdown-mermaid-muted: var(--surface-muted-foreground);
+  --markdown-mermaid-border: var(--diagram-node-border, var(--surface-border-subtle));
+  --markdown-mermaid-subtle-border: var(--surface-border-subtle);
+  --markdown-mermaid-node: var(--diagram-node, var(--surface-object-hover));
   --markdown-mermaid-line: var(--diagram-line, var(--markdown-mermaid-muted));
   --markdown-mermaid-primary: var(--primary, #171717);
   --markdown-mermaid-error: var(--destructive, #dc2626);
@@ -55,7 +55,7 @@
   --pele-muted: var(--markdown-mermaid-muted);
   --pele-line: var(--markdown-mermaid-line);
   --pele-surface: var(--markdown-mermaid-node);
-  --pele-surface-alt: var(--surface-brand, var(--markdown-content-node));
+  --pele-surface-alt: var(--surface-brand, var(--markdown-mermaid-node));
   --pele-border: var(--markdown-mermaid-border);
   --pele-accent: var(--markdown-mermaid-primary);
   --pele-error: var(--markdown-mermaid-error);
@@ -169,7 +169,7 @@
   padding: 0.7em 0.8em;
   border: 1px solid var(--markdown-mermaid-subtle-border);
   border-radius: 0.5em;
-  background: var(--markdown-content-background);
+  background: var(--surface-object-background);
   color: var(--markdown-mermaid-foreground);
   font-family: var(--markdown-mermaid-mono);
   font-size: 0.9em;
@@ -214,12 +214,12 @@
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:hover {
-  background: var(--markdown-content-hover);
+  background: var(--surface-object-hover);
   color: var(--markdown-mermaid-foreground);
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:active {
-  background: var(--markdown-content-active);
+  background: var(--surface-object-pressed);
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:focus-visible {
@@ -236,7 +236,7 @@
   width: 2rem;
   height: 2rem;
   border: 1px solid var(--markdown-mermaid-border);
-  background: var(--markdown-content-node);
+  background: var(--surface-object-hover);
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 
