@@ -6,7 +6,7 @@
 
 export { normalize_agent_role } from "./AgentIdentity.js";
 
-export type { SessionRuntimeSnapshot, SessionRuntimeState } from "./types/session/SessionRuntime.js";
+export type { SessionContextUsage, SessionContextUsageState, SessionRuntimeSnapshot, SessionRuntimeState } from "./types/session/SessionRuntime.js";
 export type { SessionPromptActor } from "./types/session/SessionPromptActor.js";
 
 export {

@@ -97,7 +97,7 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
     ...(shell_count ? [{ value: "shells" as const, label: <StatusPillLabel icon={<TbTerminal2 />} label={translate("status_panel.shells")} count={shell_count} /> }] : []),
   ];
   return <section ref={container_ref} className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
-    <div className="chat-status-surface max-w-full overflow-hidden rounded-surface" style={{
+    <div data-surface="panel" className="chat-status-surface max-w-full overflow-hidden rounded-surface" style={{
       width: active_tab ? available_width || "100%" : pill_width ? Math.min(pill_width, available_width || pill_width) : "max-content",
       borderRadius: "1rem",
       transition: reduce_motion ? "none" : "width 0.18s ease-out",

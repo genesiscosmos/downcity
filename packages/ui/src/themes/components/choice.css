@@ -1,5 +1,5 @@
 /** Choice controls own paired state colors independently of their host surface. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --choice-background: var(--tone-neutral-fill-subtle);
   --choice-hover-background: var(--tone-neutral-fill);
   --choice-pressed-background: var(--tone-neutral-fill-pressed);

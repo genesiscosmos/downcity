@@ -1,6 +1,6 @@
 /** Preview surfaces and controls; Dialog owns image focus/closing, native pre owns code scrolling. */
 @layer components {
-  .dc-code-preview { overflow: hidden; border: 1px solid var(--preview-code-border); border-radius: var(--ui-radius-item); background: var(--preview-code-background); color: var(--preview-code-foreground); }
+  .dc-code-preview { overflow: hidden; border: 1px solid var(--preview-code-border, var(--surface-border-subtle)); border-radius: var(--ui-radius-item); background: var(--preview-code-background, var(--surface-field-background)); color: var(--preview-code-foreground); }
   .dc-code-preview-header { position: relative; display: flex; height: 2.25rem; align-items: center; gap: var(--ui-spacing); padding-inline: calc(var(--ui-spacing) * 3); }
   .dc-code-preview-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; color: var(--preview-code-label); }
   .dc-code-preview-body { overflow-x: auto; margin: 0; padding: 0 calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 3); background: transparent; color: inherit; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-base); tab-size: 2; }
@@ -8,8 +8,8 @@
   .dc-code-preview-copy { position: absolute; inset-block: .25rem; right: .25rem; display: inline-flex; width: 1.75rem; height: 1.75rem; align-items: center; justify-content: center; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-action-background); color: var(--preview-action-foreground); cursor: pointer; opacity: 0; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-code-preview:where(:hover, :focus-within) .dc-code-preview-copy { opacity: 1; }
   .dc-code-preview-copy:where([data-copy-state="error"], [data-copy-state="copied"]) { opacity: 1; }
-  .dc-code-preview-copy:where(:hover) { background: var(--preview-action-hover-background); color: var(--preview-action-hover-foreground); }
-  .dc-code-preview-copy:where(:active) { background: var(--preview-action-pressed-background); }
+  .dc-code-preview-copy:where(:hover) { background: var(--preview-action-hover-background, var(--button-ghost-hover-background, var(--surface-action-hover))); color: var(--preview-action-hover-foreground); }
+  .dc-code-preview-copy:where(:active) { background: var(--preview-action-pressed-background, var(--button-ghost-pressed-background, var(--surface-action-pressed))); }
   .dc-code-preview-copy:focus-visible { outline: 2px solid var(--preview-action-focus-ring); outline-offset: -2px; opacity: 1; }
   .dc-code-preview-copy:disabled { cursor: progress; }
   .dc-code-preview-copy:where([data-copy-state="error"]) { color: var(--preview-copy-error); }
@@ -19,8 +19,8 @@
   .dc-image-preview-viewport { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; pointer-events: none; }
   .dc-image-preview-popup { display: flex; max-width: 90vw; max-height: 90vh; align-items: center; justify-content: center; pointer-events: auto; outline: none; }
   .dc-image-preview-image { display: block; max-width: 90vw; max-height: 90vh; object-fit: contain; user-select: none; }
-  .dc-image-preview-close { position: fixed; top: 1rem; right: 1rem; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-image-action-background); color: var(--preview-image-action-foreground); cursor: pointer; pointer-events: auto; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
-  .dc-image-preview-close:hover { background: var(--preview-image-action-hover-background); }
+  .dc-image-preview-close { position: fixed; top: 1rem; right: 1rem; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-image-action-background, var(--modal-background, var(--surface-background))); color: var(--preview-image-action-foreground); cursor: pointer; pointer-events: auto; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-image-preview-close:hover { background: var(--preview-image-action-hover-background, var(--modal-close-hover-background, var(--surface-field-background))); }
   .dc-image-preview-close:focus-visible { outline: 2px solid var(--preview-image-action-focus-ring); outline-offset: 2px; }
   .dc-image-preview-close svg { width: 1.25rem; height: 1.25rem; }
   @media (prefers-reduced-motion: reduce) { .dc-code-preview-copy, .dc-image-preview-close { transition: none; } }

@@ -2,10 +2,10 @@
 @layer components {
   .dc-type-text { color: var(--typography-foreground); }
   .dc-type-muted { color: var(--typography-muted-foreground); }
-  .dc-type-border { border-color: var(--typography-border); }
+  .dc-type-border { border-color: var(--typography-border, var(--surface-divider)); }
   .dc-type-list::marker, .dc-type-list > li::marker { color: var(--typography-muted-foreground); }
-  .dc-type-code { background: var(--typography-code-background); color: var(--typography-code-foreground); }
-  .dc-type-link { color: var(--typography-link-foreground); text-decoration-color: var(--typography-border); }
+  .dc-type-code { background: var(--typography-code-background, var(--surface-field-background)); color: var(--typography-code-foreground); }
+  .dc-type-link { color: var(--typography-link-foreground); text-decoration-color: var(--typography-border, var(--surface-divider)); }
   .dc-type-link:where(:hover, :active) { color: var(--typography-link-hover-foreground); text-decoration-color: currentColor; }
   .dc-type-link:focus-visible { outline: 2px solid var(--typography-focus-ring); outline-offset: 2px; }
   .dc-annotation { background: var(--annotation-background); border-color: var(--annotation-border); color: var(--annotation-foreground); }

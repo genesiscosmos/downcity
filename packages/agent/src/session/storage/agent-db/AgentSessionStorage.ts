@@ -113,6 +113,11 @@ export class AgentSessionStorage implements SessionStorage {
   async read_instruction(): Promise<string | null> { return (await this.configuration()).system_snapshot; }
   async write_instruction(instruction: string): Promise<void> { await this.configure({ system_snapshot: instruction }); }
 
+  /** 持久事实读取不依赖 Session 执行现场。 */
+  async read_context_usage(): ReturnType<SessionStorage["read_context_usage"]> {
+    await this.initialize();
+    return await this.options.lease.read({ command: "context_usage", session_id: this.session_id });
+  }
   async list_messages(): Promise<SessionMessage[]> {
     const items: SessionMessage[] = [];
     let before_sequence: number | undefined;
@@ -168,6 +173,7 @@ export class AgentSessionStorage implements SessionStorage {
     await this.options.lease.write(this.session_id, { command: "update", input: {
       operation_id: random_uuid(), session_id: this.session_id, message: input.message,
       changed_parts: input.changed_parts as SessionMessage["parts"], expected_revision: input.expected_revision,
+      context_usage: input.context_usage,
     } }, { assert_dispatchable: input.assert_receivable });
   }
   async list_message_page(input?: { before_sequence?: number; limit?: number }): Promise<SessionMessage[]> {

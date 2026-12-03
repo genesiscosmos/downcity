@@ -1,8 +1,8 @@
 /** chip rendering consumes SDK-owned component roles; no palette values or layout ownership. */
 @layer components {
-  .dc-chip { background-color: var(--chip-background); color: var(--chip-foreground); }
-  .dc-chip:where(button, a, [role="button"]):hover { background-color: var(--chip-hover-background); color: var(--chip-hover-foreground); }
-  .dc-chip:where([data-selected="true"], [aria-pressed="true"]) { background-color: var(--chip-selected-background); color: var(--chip-selected-foreground); }
+  .dc-chip { background-color: var(--chip-background, var(--surface-object-background)); color: var(--chip-foreground); }
+  .dc-chip:where(button, a, [role="button"]):hover { background-color: var(--chip-hover-background, var(--surface-object-hover)); color: var(--chip-hover-foreground); }
+  .dc-chip:where([data-selected="true"], [aria-pressed="true"]) { background-color: var(--chip-selected-background, var(--surface-object-hover)); color: var(--chip-selected-foreground); }
   .dc-chip [data-chip-remove] { color: var(--chip-remove-foreground); }
-  .dc-chip [data-chip-remove]:hover { background-color: var(--chip-remove-hover-background); }
+  .dc-chip [data-chip-remove]:hover { background-color: var(--chip-remove-hover-background, var(--surface-object-pressed)); }
 }

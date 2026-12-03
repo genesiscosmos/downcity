@@ -24,7 +24,7 @@ function image_preview({ open, onOpenChange: on_open_change, src, alt = "", clas
       <DialogPrimitive.Portal container={theme_container}>
         <DialogPrimitive.Backdrop data-slot="image-preview-backdrop" className="dc-image-preview-backdrop" />
         <DialogPrimitive.Viewport data-slot="image-preview" className={cn("dc-image-preview-viewport", class_name)}>
-          <DialogPrimitive.Popup data-slot="image-preview-popup" aria-label={alt || "Image preview"} aria-describedby={undefined} initialFocus={close_ref} className="dc-image-preview-popup">
+          <DialogPrimitive.Popup data-surface="popover" data-slot="image-preview-popup" aria-label={alt || "Image preview"} aria-describedby={undefined} initialFocus={close_ref} className="dc-image-preview-popup">
             <DialogPrimitive.Close ref={close_ref} aria-label="Close image preview" className="dc-image-preview-close"><XIcon /></DialogPrimitive.Close>
             <img src={src} alt={alt} draggable={false} className="dc-image-preview-image" />
           </DialogPrimitive.Popup>

@@ -1,20 +1,14 @@
 /** Select popup roles stay separate from field/trigger roles and inherit local themes. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --select-popup-background: var(--context-background);
+:where(:root), [data-theme] {
   --select-popup-foreground: var(--tone-neutral-text-strong);
-  --select-popup-border: var(--context-surface-border);
   --select-item-background: transparent;
   --select-item-foreground: var(--tone-neutral-text-strong);
-  --select-item-highlighted-background: var(--context-control-background);
   --select-item-highlighted-foreground: var(--tone-neutral-text-strong);
-  --select-item-selected-background: var(--context-control-hover);
   --select-item-selected-foreground: var(--tone-neutral-text-strong);
-  --select-item-selected-highlighted-background: var(--context-control-pressed);
   --select-item-selected-highlighted-foreground: var(--tone-neutral-text-strong);
   --select-item-disabled-background: transparent;
   --select-item-disabled-foreground: var(--tone-neutral-solid);
   --select-description-foreground: var(--tone-neutral-text);
   --select-group-foreground: var(--tone-neutral-text);
-  --select-separator-background: var(--divider);
   --select-scroll-foreground: var(--tone-neutral-text);
 }

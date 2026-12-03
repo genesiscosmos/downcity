@@ -29,7 +29,7 @@ interface ComposerMentionMenuProps {
 export function ComposerMentionMenu(props: ComposerMentionMenuProps) {
   const translate = use_chat_input_host().translate;
   const row_class_name = (index: number) => `dc-menu-item gap-2 rounded-chip ${index === props.selected_index ? "dc-menu-item-selected" : ""}`;
-  return <div className="dc-menu-surface chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 p-1">
+  return <div data-surface="popover" className="dc-menu-surface chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 p-1">
     <div ref={props.menu_ref} role="listbox" aria-label={translate("composer.mention_candidates")} className="dc-menu-scroll max-h-64 p-0">
     {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-[var(--menu-label-foreground)]">{translate("composer.no_mention_match")}</p> : null}
     {props.agents.map((agent, index) => <button key={agent.agent_id} type="button" role="option" aria-selected={index === props.selected_index} onMouseEnter={() => props.set_index(index)} className={row_class_name(index)} onMouseDown={event => event.preventDefault()} onClick={() => props.select_agent(agent)}>

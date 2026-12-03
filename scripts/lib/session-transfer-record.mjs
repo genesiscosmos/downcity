@@ -7,7 +7,7 @@ import { randomUUID as random_uuid, randomBytes as random_bytes } from "node:cry
 import { DatabaseSync } from "node:sqlite";
 import { digest, fail, check_integrity } from "./session-v7-database.mjs";
 
-export const record_tables = ["messages", "message_parts", "composer_checkpoints"];
+export const record_tables = ["messages", "message_parts", "composer_checkpoints", "session_model_usage"];
 export { uuid_pattern } from "./session-v9-identities.mjs";
 import { uuid_pattern } from "./session-v9-identities.mjs";
 
@@ -19,7 +19,8 @@ export function read_record(database, session_id) {
   const { session_key, ...metadata } = row;
   const { session_key: _key, ...configuration } = database.prepare("SELECT * FROM session_configuration WHERE session_key=?").get(session_key);
   const record = { metadata, configuration };
-  for (const table of record_tables) record[table] = database.prepare(`SELECT * FROM ${table} WHERE session_key=? ORDER BY ${table === "messages" ? "sequence" : table === "message_parts" ? "message_id,sequence" : "namespace,through_message_sequence,through_part_sequence"}`)
+  const tables = record_tables.filter(table => table !== "session_model_usage" || database.prepare("SELECT 1 FROM sqlite_schema WHERE name = ? AND type = 'table'").get(table));
+  for (const table of tables) record[table] = database.prepare(`SELECT * FROM ${table} WHERE session_key=? ORDER BY ${table === "messages" ? "sequence" : table === "message_parts" ? "message_id,sequence" : table === "session_model_usage" ? "commit_order" : "namespace,through_message_sequence,through_part_sequence"}`)
     .all(session_key).map(({ session_key: _session_key, ...item }) => item);
   return record;
 }
@@ -47,6 +48,7 @@ export function insert_record(database, record) {
   for (const row of record.message_parts) insert(database, "message_parts", { ...row, session_key });
   for (const row of record.messages) if (row.stable_part_sequence) database.prepare("UPDATE messages SET stable_part_sequence=? WHERE session_key=? AND message_id=?").run(row.stable_part_sequence, session_key, row.message_id);
   for (const row of record.composer_checkpoints) insert(database, "composer_checkpoints", { ...row, session_key });
+  for (const row of record.session_model_usage ?? []) insert(database, "session_model_usage", { ...row, session_key });
   return session_key;
 }
 
@@ -60,9 +62,11 @@ export function validate_record(record, agent_id, runtime) {
 export function validate_protocol_record(record, agent_id, runtime) {
   if (runtime.AGENT_SESSION_SCHEMA_VERSION < 13) return validate_historical_record(record, agent_id, runtime);
   // 显式离线转换允许冻结 v13 校验；当前导入入口仍先经 assert_transfer_runtime 门禁。
-  if (![13, 14].includes(runtime.AGENT_SESSION_SCHEMA_VERSION)) fail("transfer_runtime_version_mismatch");
-  if (!record || Object.keys(record).sort().join(",") !== "composer_checkpoints,configuration,message_parts,messages,metadata"
-    || !uuid_pattern.test(record.metadata?.session_id ?? "") || !record_tables.every(table => Array.isArray(record[table]))) fail("transfer_record_invalid");
+  if (![13, 14, 15].includes(runtime.AGENT_SESSION_SCHEMA_VERSION)) fail("transfer_runtime_version_mismatch");
+  const tables = runtime.AGENT_SESSION_SCHEMA_VERSION >= 15 ? record_tables : record_tables.filter(table => table !== "session_model_usage");
+  const fields = ["metadata", "configuration", ...tables].sort().join(",");
+  if (!record || Object.keys(record).sort().join(",") !== fields
+    || !uuid_pattern.test(record.metadata?.session_id ?? "") || !tables.every(table => Array.isArray(record[table]))) fail("transfer_record_invalid");
   if (record.metadata.message_count !== record.messages.length) fail("transfer_count_invalid");
   const relations = JSON.parse(record.metadata.relations);
   if (!relations || typeof relations !== "object" || Array.isArray(relations)

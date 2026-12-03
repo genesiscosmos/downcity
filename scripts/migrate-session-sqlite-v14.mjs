@@ -18,7 +18,7 @@ try {
   const input = parse_arguments(process.argv.slice(2));
   if (input.help) console.log(help);
   else {
-    const runtime = await load_runtime(true);
+    const runtime = await load_runtime(true, "historical-v14");
     const historical = await load_historical();
     const { mode, root_path, batch_path } = input;
     const result = mode === "preflight" ? (batch_path ? migration.plan_batch(root_path, batch_path, runtime, historical) : migration.preflight(root_path, runtime, historical))

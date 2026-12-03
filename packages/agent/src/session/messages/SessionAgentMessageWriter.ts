@@ -130,11 +130,12 @@ export class SessionAgentMessageWriter {
    *
    * 最终快照不能创建、删除或重排模型 Part；不一致意味着事件链不完整。
    */
-  async finish_step(parts: SessionAgentMessagePart[]): Promise<void> {
+  async finish_step(parts: SessionAgentMessagePart[], context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">): Promise<void> {
     await this.enqueue_write(async () => {
       if (!this.step_active) {
         throw new Error("Assistant canonical step is not active");
       }
+      if (context_usage && context_usage.step_id !== this.current_step_id) throw new Error("session_model_usage_step_conflict");
       const current = this.current_message();
       const current_parts = current.parts.filter((part) =>
         this.current_step_part_ids.has(part.part_id)
@@ -156,6 +157,7 @@ export class SessionAgentMessageWriter {
       await this.state.commit_step(
         this.message_id,
         current.parts.map((part) => merged_parts.get(part.part_id) ?? part),
+        context_usage,
       );
       this.reset_step_state();
     });

@@ -15,7 +15,7 @@ import { convert_database } from "./lib/session-agent-variables-conversion.mjs";
 import { fingerprint_file, schema_descriptor } from "./lib/session-v9-database.mjs";
 import { file_hash, save_json } from "./lib/session-v8-files.mjs";
 
-const runtime = await load_runtime(true);
+const runtime = await load_runtime(true, "historical-v14");
 const historical = await load_v13();
 const old_schema = historical.AGENT_SESSION_SCHEMA_SQL.replace("  approval_mode TEXT",
   "  model_binding TEXT CHECK (model_binding IS NULL OR (json_valid(model_binding) AND json_type(model_binding) = 'object')),\n  approval_mode TEXT");

@@ -9,32 +9,32 @@
   --button-hover-background: var(--button-primary-hover-background);
   --button-pressed-background: var(--button-primary-pressed-background);
   --button-open-background: var(--button-primary-hover-background);
-  --button-state-foreground: var(--button-primary-foreground);
+  --button-state-foreground: var(--button-primary-state-foreground);
 }
 .dc-button:where([data-variant="default"]) {
-  --button-background: var(--button-default-background);
-  --button-foreground: var(--button-default-foreground);
-  --button-hover-background: var(--button-default-hover-background);
-  --button-pressed-background: var(--button-default-pressed-background);
-  --button-open-background: var(--button-default-open-background);
-  --button-state-foreground: var(--button-default-foreground);
+  --button-background: var(--button-default-background, var(--surface-filled-background));
+  --button-foreground: var(--button-default-foreground, var(--surface-filled-foreground));
+  --button-hover-background: var(--button-default-hover-background, var(--surface-filled-hover));
+  --button-pressed-background: var(--button-default-pressed-background, var(--surface-filled-pressed));
+  --button-open-background: var(--button-default-open-background, var(--surface-filled-hover));
+  --button-state-foreground: var(--button-default-foreground, var(--surface-filled-foreground));
 }
 .dc-button:where([data-variant="ghost"]) {
   --button-background: transparent;
-  --button-foreground: var(--button-ghost-foreground);
-  --button-hover-background: var(--button-ghost-hover-background);
-  --button-pressed-background: var(--button-ghost-pressed-background);
-  --button-open-background: var(--button-ghost-open-background);
-  --button-state-foreground: var(--button-ghost-state-foreground);
+  --button-foreground: var(--button-ghost-foreground, var(--surface-action-foreground));
+  --button-hover-background: var(--button-ghost-hover-background, var(--surface-action-hover));
+  --button-pressed-background: var(--button-ghost-pressed-background, var(--surface-action-pressed));
+  --button-open-background: var(--button-ghost-open-background, var(--surface-action-hover));
+  --button-state-foreground: var(--button-ghost-state-foreground, var(--surface-action-foreground));
 }
 .dc-button:where([data-variant="outline"]) {
   --button-background: transparent;
-  --button-foreground: var(--button-outline-foreground);
-  --button-hover-background: var(--button-outline-hover-background);
-  --button-pressed-background: var(--button-outline-pressed-background);
-  --button-open-background: var(--button-outline-open-background);
-  --button-state-foreground: var(--button-outline-foreground);
-  --button-outline-color: var(--button-outline-border);
+  --button-foreground: var(--button-outline-foreground, var(--surface-action-foreground));
+  --button-hover-background: var(--button-outline-hover-background, var(--surface-action-hover));
+  --button-pressed-background: var(--button-outline-pressed-background, var(--surface-action-pressed));
+  --button-open-background: var(--button-outline-open-background, var(--surface-action-hover));
+  --button-state-foreground: var(--button-outline-foreground, var(--surface-action-foreground));
+  --button-outline-color: var(--button-outline-border, var(--surface-border));
 }
 .dc-button:where([data-variant="destructive"]) {
   --button-background: var(--button-danger-subtle-background);
@@ -50,7 +50,7 @@
   --button-hover-background: var(--button-danger-hover-background);
   --button-pressed-background: var(--button-danger-pressed-background);
   --button-open-background: var(--button-danger-hover-background);
-  --button-state-foreground: var(--button-danger-foreground);
+  --button-state-foreground: var(--button-danger-state-foreground);
 }
 .dc-button:where([data-variant="link"]) {
   --button-background: transparent;

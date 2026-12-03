@@ -66,6 +66,10 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
         ...(has_more && start_sequence !== undefined ? { next_before_sequence: start_sequence } : {}),
       };
     },
+    read_context_usage: async () => {
+      await assert_record();
+      return await lease.read({ command: "context_usage", session_id: row.session_id });
+    },
     interactions: async () => {
       await assert_record();
       const messages = await lease.read<SessionMessage[]>({ command: "recoverable", session_id: row.session_id });

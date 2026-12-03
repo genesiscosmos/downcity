@@ -10,6 +10,7 @@ import { AgentSessionMessages } from "./AgentSessionMessages.js";
 import { AgentSessionText } from "./AgentSessionText.js";
 import { AgentSessionConfiguration } from "./AgentSessionConfiguration.js";
 import { read_agent_variable, mutate_agent_variable } from "./AgentVariables.js";
+import { read_session_context_usage } from "./AgentSessionModelUsage.js";
 import { read_session_input_versions } from "./AgentSessionInputVersions.js";
 import { read_agent_session_lifecycle } from "./AgentSessionLifecycle.js";
 
@@ -66,6 +67,7 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
     case "record": return catalog.by_session_id(operation.session_id);
     case "configuration": return catalog.configuration(operation.session_id);
     case "recoverable": return messages.recoverable(operation.session_id);
+    case "context_usage": return read_session_context_usage(owner, operation.session_id);
     case "input_versions": return read_session_input_versions(owner, operation.session_id);
     case "text": return new AgentSessionText(owner).read(operation.session_id, operation.input);
     case "text_page": return new AgentSessionText(owner).page(operation.session_id, operation.input);

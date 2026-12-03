@@ -45,6 +45,7 @@ function popover_content({
       >
         <PopoverPrimitive.Popup
           data-slot="popover-content"
+          data-surface="popover"
           className={(state) => cn(
             "dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,

@@ -53,6 +53,7 @@ function context_menu_content({
       >
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
+          data-surface="popover"
           className={(state) => cn(
             "dc-menu-surface dc-floating-motion",
             typeof className === "function" ? className(state) : className,

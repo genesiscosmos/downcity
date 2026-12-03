@@ -32,16 +32,16 @@
   outline: 2px solid var(--activity-focus-ring);
   outline-offset: 2px;
 }
-.activity-tool-pill { background: var(--activity-count-background); }
+.activity-tool-pill { background: var(--activity-count-background, var(--count-background, var(--surface-object-background))); }
 .activity-tool-count { color: var(--activity-count-foreground); }
 .activity-tool-diff-stat { background: var(--activity-diff-background); }
 .activity-diff-added { color: var(--activity-diff-added-foreground); }
 .activity-diff-removed { color: var(--activity-diff-removed-foreground); }
-.activity-tool-group-body { border-left-color: var(--activity-group-border); }
+.activity-tool-group-body { border-left-color: var(--activity-group-border, var(--surface-divider)); }
 .activity-tool-input-caret { background: var(--activity-caret-background); }
 .activity-detail-panel {
-  border-color: var(--activity-detail-border);
-  background: var(--activity-detail-background);
+  border-color: var(--activity-detail-border, var(--surface-border-subtle));
+  background: var(--activity-detail-background, var(--surface-container-background, var(--surface-background)));
 }
 .activity-tool-edit-diff .activity-tool-diff-line.is-removal {
   border-left-color: var(--activity-diff-removed-marker);
@@ -55,9 +55,9 @@
 }
 
 /* Copy remains a native button and shares the ghost-button interaction contract. */
-.activity-error-copy { color: var(--button-ghost-foreground); }
-.activity-error-copy:hover { color: var(--button-ghost-state-foreground); background: var(--button-ghost-hover-background); }
-.activity-error-copy:active { color: var(--button-ghost-state-foreground); background: var(--button-ghost-pressed-background); }
+.activity-error-copy { color: var(--button-ghost-foreground, var(--surface-action-foreground)); }
+.activity-error-copy:hover { color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); background: var(--button-ghost-hover-background, var(--surface-action-hover)); }
+.activity-error-copy:active { color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); }
 .activity-error-copy:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: 2px; }
 .activity-error-copy:disabled { color: var(--button-disabled-foreground); }
 .activity-error-status[data-copy-state="copied"] { color: var(--activity-state-succeeded-foreground); }
@@ -72,14 +72,14 @@
 .status-panel-queue-icon { color: var(--status-panel-muted-foreground); }
 .status-panel-source,
 .status-panel-queue-placeholder { color: var(--status-panel-subtle-foreground); }
-.status-panel-item:hover { background: var(--status-panel-item-hover-background); }
-.status-panel-item[aria-current="true"] { background: var(--status-panel-item-selected-background); color: var(--status-panel-item-selected-foreground); }
+.status-panel-item:hover { background: var(--status-panel-item-hover-background, var(--surface-field-background)); }
+.status-panel-item[aria-current="true"] { background: var(--status-panel-item-selected-background, var(--surface-field-hover)); color: var(--status-panel-item-selected-foreground); }
 .status-panel-item:focus-visible {
   outline: 2px solid var(--status-panel-item-focus-ring);
   outline-offset: -2px;
-  background: var(--status-panel-item-hover-background);
+  background: var(--status-panel-item-hover-background, var(--surface-field-background));
 }
-.status-panel-count { background: var(--status-panel-count-background); color: var(--status-panel-count-foreground); }
+.status-panel-count { background: var(--status-panel-count-background, var(--count-background, var(--surface-object-background))); color: var(--status-panel-count-foreground); }
 .status-panel-error { color: var(--status-panel-error-foreground); }
 .status-panel-running-icon,
 .status-panel-shell-state { color: var(--status-running-foreground); }
@@ -96,13 +96,13 @@
 .interaction-card[data-interaction-status="resolved"] .interaction-card-meta { color: var(--status-completed-foreground); }
 .interaction-card[data-interaction-status="failed"] .interaction-card-meta,
 .interaction-error { color: var(--interaction-error-foreground); }
-.interaction-command > summary:focus-visible { outline: none; background: var(--interaction-command-focus-background); }
-.interaction-card[data-presentation="input"] .interaction-command { background: var(--interaction-command-background); }
-.interaction-card[data-presentation="input"] :is(.question-text-input, .interaction-note-input):focus-visible { box-shadow: 0 0 0 2px var(--field-focus-ring); }
+.interaction-command > summary:focus-visible { outline: none; background: var(--interaction-command-focus-background, var(--menu-item-active-background, var(--surface-field-focus))); }
+.interaction-card[data-presentation="input"] .interaction-command { background: var(--interaction-command-background, var(--surface-container-background, var(--surface-background))); }
+.interaction-card[data-presentation="input"] :is(.question-text-input, .interaction-note-input):focus-visible { box-shadow: 0 0 0 2px var(--field-focus-ring, var(--surface-field-focus-ring)); }
 .interaction-choice { accent-color: var(--interaction-choice-accent); }
-.question-option:hover { background: var(--interaction-choice-hover-background); }
-.question-option:has(input:checked) { background: var(--interaction-choice-selected-background); }
+.question-option:hover { background: var(--interaction-choice-hover-background, var(--menu-item-hover-background, var(--surface-field-background))); }
+.question-option:has(input:checked) { background: var(--interaction-choice-selected-background, var(--menu-item-selected-background, var(--surface-field-hover))); }
 .question-option:has(input:focus-visible) { outline: 2px solid var(--interaction-choice-focus-ring); outline-offset: -2px; }
-.interaction-card[data-presentation="input"] .question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--interaction-choice-active-background); }
+.interaction-card[data-presentation="input"] .question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--interaction-choice-active-background, var(--menu-item-active-background, var(--surface-field-focus))); }
 .interaction-card[data-presentation="input"] .question-option:has(input:disabled):hover { background: none; }
-.interaction-card[data-presentation="input"] .question-option:has(input:disabled:checked):hover { background: var(--interaction-choice-selected-background); }
+.interaction-card[data-presentation="input"] .question-option:has(input:disabled:checked):hover { background: var(--interaction-choice-selected-background, var(--menu-item-selected-background, var(--surface-field-hover))); }

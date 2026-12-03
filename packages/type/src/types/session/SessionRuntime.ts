@@ -11,6 +11,8 @@ export type SessionRuntimeState = "idle" | "running" | "failed" | "waiting_input
 export interface SessionContextUsage {
   /** 唯一数据来源为本次请求的 Provider model_usage；不回退请求估算。 */
   source: "provider_usage";
+  /** 同一 Session 数据库分配的提交顺序；不依赖测量时间或运行实例。 */
+  commit_order: number;
   /** 实际 usage 被接受的 Unix 毫秒时间；用于说明数据属于最近已完成请求。 */
   measured_at: number;
   /** 请求所属 Turn；保留身份以区分之后的输入、取消和恢复。 */
@@ -33,6 +35,14 @@ export interface SessionContextUsage {
   context_window: number | null;
 }
 
+/** 持久用量投影；空值只有携带更新 revision 时才代表显式失效。 */
+export interface SessionContextUsageState {
+  /** 数据库 Session revision；包含截断和清空，跨运行实例保持单调。 */
+  revision: number;
+  /** 保留响应中最近的实际用量；没有可靠事实时为 null。 */
+  usage: SessionContextUsage | null;
+}
+
 /** 快照、实时 Mutation 与宿主消费者共用的最小运行视图。 */
 export interface SessionRuntimeSnapshot {
   /** 同一 Session 进程现场的单调版本；实例变化后重新建立顺序。 */
@@ -50,8 +60,10 @@ export interface SessionRuntimeSnapshot {
   active_turn_id?: string;
   /** 当前连续回复已开始模型请求的 canonical Message；消费新输入或 Turn 结束后清除。 */
   reply_message_id?: string;
-  /** 当前进程最近一次实际输入用量；未收到实际 usage 或现场释放后缺省，不能当作零。 */
+  /** 最近一次已提交响应的实际输入用量；缺省本身不表示删除持久事实。 */
   context_usage?: SessionContextUsage;
+  /** 持久用量投影的 Session revision；显式清空同样携带版本。 */
+  context_usage_revision?: number;
   /** 当前进程可操作的模型失败锚点；历史错误不提供此能力。 */
   model_retry?: SessionModelRetry;
   /** 当前无法确认持久化的故障；这是只读运行态，不代表错误或原结果已保存。 */

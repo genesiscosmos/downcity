@@ -148,6 +148,7 @@ export class SessionAgentMessageState {
   async commit_step(
     message_id: string,
     parts: SessionAgentMessagePart[],
+    context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">,
   ): Promise<void> {
     await this.enqueue_write(message_id, async () => {
       const current = this.require_writable_agent(message_id);
@@ -160,7 +161,7 @@ export class SessionAgentMessageState {
       ) {
         throw new Error(`Agent step changed canonical Part identity: ${message_id}`);
       }
-      await this.persist_snapshot(message_id, parts, { advance_stable_prefix: true });
+      await this.persist_snapshot(message_id, parts, { advance_stable_prefix: true, context_usage });
     });
   }
 
@@ -457,6 +458,8 @@ export class SessionAgentMessageState {
       publish_mutation?: boolean;
       /** 新输入落盘前的接收校验；不用于已经接收的工具事实。 */
       assert_receivable?: () => void;
+      /** 仅完整成功模型响应携带，随 canonical 快照原子提交。 */
+      context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">;
       /** 完整 Step 或 Input 提交时推进不可变 Part 水位。 */
       advance_stable_prefix?: boolean;
     },
@@ -490,6 +493,7 @@ export class SessionAgentMessageState {
       message,
       expected_revision: persisted.revision,
       changed_parts,
+      context_usage: options?.context_usage,
       assert_receivable: options?.assert_receivable,
     });
     // 只有收口快照持久化成功才释放 writer；失败时保留 held 与运行投影供重试。

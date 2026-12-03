@@ -68,14 +68,16 @@ function SettingSection({
   );
 }
 
-function SettingGroup({ children, className }: DowncitySettingGroupProps) {
+function SettingGroup({ children, className, ...props }: DowncitySettingGroupProps) {
   return (
     <div
       data-slot="setting-group"
+      data-surface="card"
       className={cn(
         "dc-setting-group",
         className,
       )}
+      {...props}
     >
       {children}
     </div>

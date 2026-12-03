@@ -8,9 +8,9 @@
   .dc-message-muted { color: var(--chat-muted-foreground); }
   .dc-message-agent-bubble { background: var(--chat-message-background); }
   .dc-message-user-bubble { background: var(--chat-user-message-background); }
-  .dc-message-collapse { color: var(--button-ghost-foreground); background: transparent; outline: none; }
-  .dc-message-collapse:hover { background: var(--button-ghost-hover-background); color: var(--button-ghost-state-foreground); }
-  .dc-message-collapse:active { background: var(--button-ghost-pressed-background); color: var(--button-ghost-state-foreground); }
+  .dc-message-collapse { color: var(--button-ghost-foreground, var(--surface-action-foreground)); background: transparent; outline: none; }
+  .dc-message-collapse:hover { background: var(--button-ghost-hover-background, var(--surface-action-hover)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
+  .dc-message-collapse:active { background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
   .dc-message-collapse:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: -2px; }
   /* Composer owns its state fill without adding a persistent decorative outline. */
   .chat-composer {
@@ -27,18 +27,18 @@
   .dc-chat-error-surface { background: var(--chat-error-background); }
   .dc-chat-error-text { color: var(--chat-error-foreground); }
   .dc-chat-muted-text { color: var(--chat-muted-foreground); }
-  .dc-chat-avatar { background: var(--chat-reference-background); color: var(--chat-reference-foreground); }
+  .dc-chat-avatar { background: var(--chat-reference-background, var(--surface-object-background)); color: var(--chat-reference-foreground); }
   .dc-chat-model-tag { background: var(--tag-neutral-subtle-background); color: var(--tag-neutral-subtle-foreground); }
-  .dc-chat-model-detail { background: var(--chat-detail-background); }
-  .dc-chat-model-field { background: var(--field-background); color: var(--field-foreground); }
-  .dc-chat-model-field:where(:hover) { background: var(--field-hover); }
-  .dc-chat-model-field:where(:focus-within, [data-popup-open]) { background: var(--field-focus); }
-  .dc-chat-model-field:where(:focus-visible) { outline: 2px solid var(--field-focus-ring); outline-offset: 2px; }
-  .dc-chat-model-field:where([aria-invalid="true"]) { background: var(--field-invalid); }
-  .dc-chat-model-field:where([aria-invalid="true"]:focus-within) { background: var(--field-invalid-focus); }
+  .dc-chat-model-detail { background: var(--chat-detail-background, var(--surface-object-background)); }
+  .dc-chat-model-field { background: var(--field-background, var(--surface-field-background)); color: var(--field-foreground, var(--surface-field-foreground)); }
+  .dc-chat-model-field:where(:hover) { background: var(--field-hover, var(--surface-field-hover)); }
+  .dc-chat-model-field:where(:focus-within, [data-popup-open]) { background: var(--field-focus, var(--surface-field-focus)); }
+  .dc-chat-model-field:where(:focus-visible) { outline: 2px solid var(--field-focus-ring, var(--surface-field-focus-ring)); outline-offset: 2px; }
+  .dc-chat-model-field:where([aria-invalid="true"]) { background: var(--field-invalid, var(--surface-field-invalid)); }
+  .dc-chat-model-field:where([aria-invalid="true"]:focus-within) { background: var(--field-invalid-focus, var(--surface-field-invalid-focus)); }
   .dc-chat-model-field:where(:disabled, [aria-disabled="true"], [data-disabled]) {
-    background: var(--field-disabled-background);
-    color: var(--field-disabled-foreground);
+    background: var(--field-disabled-background, var(--surface-field-background));
+    color: var(--field-disabled-foreground, var(--surface-muted-foreground));
     outline: none;
   }
   .dc-chat-model-gemini { color: var(--chat-model-brand-gemini); }

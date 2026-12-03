@@ -16,6 +16,7 @@ import { decode_session_message, encode_session_message_row, encode_session_part
   type SessionMessageRow, type SessionMessagePartRow } from "../SessionStorageCodec.js";
 import { resolve_session_message_preview } from "../SessionMessagePreview.js";
 import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import { commit_session_model_usage, copy_session_model_usage, is_committed_usage_replay } from "./AgentSessionModelUsage.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import { validate_agent_db_message, validate_agent_db_update } from "./AgentSessionMessageValidation.js";
 
@@ -48,6 +49,7 @@ export class AgentSessionMessages {
       if (row.stable_part_sequence) database.prepare("UPDATE messages SET stable_part_sequence = ? WHERE session_key = ? AND message_id = ?")
         .run(row.stable_part_sequence, record.session_key, row.message_id);
       this.update_projection(database, record, message, 1);
+      copy_session_model_usage(database, record.session_key, message);
       return { message_id: message.message_id, sequence, revision: message.revision };
     }, input.session_id);
   }
@@ -58,6 +60,9 @@ export class AgentSessionMessages {
       const record = this.writable_record(input.session_id);
       const current = this.message_unsafe(database, record, input.message.message_id);
       if (!current) throw new Error("session_message_not_found");
+      if (input.context_usage && is_committed_usage_replay(database, record.session_key, current, input.message, input.context_usage)) {
+        return { message_id: current.message_id, sequence: current.sequence, revision: current.revision };
+      }
       validate_agent_db_message(input.message, record.session_id);
       validate_agent_db_update(current, input);
       const watermark = current.role === "agent" ? current.stable_part_sequence : 0;
@@ -79,6 +84,7 @@ export class AgentSessionMessages {
           record.session_key, row.message_id, input.expected_revision);
       if (result.changes !== 1) throw new Error("session_message_revision_conflict");
       this.update_projection(database, record, input.message, 0, current);
+      if (input.context_usage) commit_session_model_usage(database, record.session_key, input.message, input.context_usage, record.revision + 1);
       return { message_id: row.message_id, sequence: row.sequence, revision: row.revision };
     }, input.session_id);
   }

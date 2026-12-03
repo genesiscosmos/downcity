@@ -9,7 +9,7 @@
   padding: 0.1em 0.3em;
   border-radius: 4px;
   color: inherit;
-  background: var(--markdown-inline-code-background, var(--surface-subtle)) !important;
+  background: var(--markdown-inline-code-background, var(--surface-field-background)) !important;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
   font-size: 0.875em;
   overflow-wrap: anywhere;
@@ -148,7 +148,7 @@
 }
 .markdown-view [data-streamdown="table-header-cell"] {
   color: var(--markdown-text) !important;
-  background: var(--markdown-table-header-background, var(--surface-subtle)) !important;
+  background: var(--markdown-table-header-background, var(--surface-field-background)) !important;
   font-weight: 500 !important;
   white-space: nowrap;
 }

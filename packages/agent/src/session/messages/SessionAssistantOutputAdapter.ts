@@ -82,8 +82,8 @@ export class SessionAssistantOutputAdapter implements SessionAssistantOutput {
   }
 
   /** 使用模型聚合出的 canonical Parts 校验当前 Step。 */
-  async finish_step(parts: SessionAgentMessagePart[]): Promise<void> {
-    await (await this.ensure_writer()).finish_step(parts);
+  async finish_step(parts: SessionAgentMessagePart[], context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">): Promise<void> {
+    await (await this.ensure_writer()).finish_step(parts, context_usage);
   }
 
   /** 清理异常结束的 Step 作用域。 */

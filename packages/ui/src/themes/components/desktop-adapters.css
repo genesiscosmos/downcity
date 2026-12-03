@@ -1,12 +1,9 @@
 /** Shared pill-action color roles for selection quotes and queue controls; geometry stays with the host. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --pill-action-background: var(--popover);
   --pill-action-foreground: var(--popover-foreground);
-  --pill-action-border: var(--border-subtle);
-  --pill-action-button-foreground: var(--button-ghost-foreground);
-  --pill-action-hover-background: var(--button-ghost-hover-background);
-  --pill-action-pressed-background: var(--button-ghost-pressed-background);
-  --pill-action-state-foreground: var(--button-ghost-state-foreground);
+  --pill-action-button-foreground: var(--button-ghost-foreground, var(--surface-action-foreground));
+  --pill-action-state-foreground: var(--button-ghost-state-foreground, var(--surface-action-foreground));
   --pill-action-disabled-foreground: var(--button-disabled-foreground);
   --pill-action-focus-ring: var(--button-focus-ring);
 }

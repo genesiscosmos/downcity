@@ -19,6 +19,7 @@ function DrawerContent({ className, children, ...props }: Primitive.Popup.Props)
       <Primitive.Viewport className="dc-modal-viewport dc-drawer-viewport">
         <Primitive.Popup
           data-slot="drawer-content"
+          data-surface="popover"
           className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-drawer", typeof className === "function" ? className(modal_state) : className)}
           {...props}
         >

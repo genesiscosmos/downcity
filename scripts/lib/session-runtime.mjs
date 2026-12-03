@@ -19,7 +19,7 @@ const city_source = path.join(public_root, "packages/city/src/");
 
 /** Import only pure runtime modules, with source-local aliases and TS transformation. */
 export async function load_runtime(agent_database = true, protocol = "current", filesystem = false) {
-  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
+  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
   const historical_version = protocol === "current" ? undefined : Number(protocol.slice("historical-v".length));
   // City 的错误类使用 TS 参数属性；由已安装编译器转换，避免依赖 Node 的实验转换模式。
   const typescript = agent_database ? create_require(path.join(city_source, "offline.cjs"))("typescript") : undefined;
@@ -55,7 +55,7 @@ export async function load_runtime(agent_database = true, protocol = "current", 
   });
   try {
     const load = relative => import(path_to_file_url(path.join(agent_source, relative)).href);
-    const frozen_version = historical_version === 13 ? 13 : 12;
+    const frozen_version = historical_version >= 13 ? historical_version : 12;
     const frozen = name => import(new URL(`../fixtures/session-v${frozen_version}/${name}.mjs`, import.meta.url));
     const modules = await Promise.all([
       historical_version
@@ -78,7 +78,7 @@ export async function load_runtime(agent_database = true, protocol = "current", 
         : historical_version ? frozen("result-disclosure") : load("model/results/ResultDisclosure.ts"),
       import(path_to_file_url(path.join(city_source, "local/resources/RootLease.ts")).href),
       historical_version ? import(new URL(`../fixtures/session-v${historical_version}/readiness.mjs`, import.meta.url)) : import(path_to_file_url(path.join(city_source, "local/resources/SessionStorageReadiness.ts")).href),
-      historical_version ? frozen(historical_version === 13 ? "descriptor" : "origin") : import(path_to_file_url(path.join(type_source, "types/session/SessionDescriptor.ts")).href),
+      historical_version ? frozen(historical_version >= 13 ? "descriptor" : "origin") : import(path_to_file_url(path.join(type_source, "types/session/SessionDescriptor.ts")).href),
       import(path_to_file_url(path.join(type_source, "types/workspace/AttachmentPolicy.ts")).href),
     ]));
     if (filesystem) modules.push(await import(path_to_file_url(path.join(city_source, "workspace/LocalFileSystem.ts")).href));

@@ -33,8 +33,8 @@
     min-width: 0;
     border: 0;
     border-radius: var(--ui-radius-control);
-    background: var(--field-background);
-    color: var(--field-foreground);
+    background: var(--field-background, var(--surface-field-background));
+    color: var(--field-foreground, var(--surface-field-foreground));
     font-family: inherit;
     font-size: var(--dc-field-font-size);
     line-height: var(--dc-field-line-height);
@@ -64,39 +64,39 @@
   .dc-field-trigger svg { flex-shrink: 0; width: 0.875rem; height: 0.875rem; }
   .dc-field-addon { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; color: var(--muted-foreground); }
   .dc-field-addon:where([data-align="inline-end"]) { order: 1; }
-  .dc-field::placeholder { color: var(--field-placeholder); opacity: 1; }
+  .dc-field::placeholder { color: var(--field-placeholder, var(--surface-field-placeholder)); opacity: 1; }
 
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):hover) {
-    background: var(--field-hover);
+    background: var(--field-hover, var(--surface-field-hover));
   }
   .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):is(:focus, [data-popup-open], [data-state="open"])),
   .dc-field-group:where(:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
-    background: var(--field-focus);
+    background: var(--field-focus, var(--surface-field-focus));
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([readonly], [aria-readonly="true"])) {
-    background: var(--field-readonly-background);
-    color: var(--field-readonly-foreground);
+    background: var(--field-readonly-background, var(--surface-field-background));
+    color: var(--field-readonly-foreground, var(--surface-field-foreground));
     cursor: text;
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid])),
   .dc-field-group:where(:has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))) {
-    background: var(--field-invalid);
+    background: var(--field-invalid, var(--surface-field-invalid));
   }
   .dc-field:where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]):is(:focus, [data-popup-open], [data-state="open"])),
   .dc-field-group:where(:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid], :has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))):focus-within) {
-    background: var(--field-invalid-focus);
+    background: var(--field-invalid-focus, var(--surface-field-invalid-focus));
   }
   .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):focus-visible),
   .dc-field-group:where(:not([aria-disabled="true"]):has(> .dc-field-member:focus-visible)) {
-    box-shadow: inset 0 0 0 1px var(--field-focus-ring);
+    box-shadow: inset 0 0 0 1px var(--field-focus-ring, var(--surface-field-focus-ring));
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is(:disabled, [aria-disabled="true"], [data-disabled])) {
-    background: var(--field-disabled-background);
-    color: var(--field-disabled-foreground);
+    background: var(--field-disabled-background, var(--surface-field-background));
+    color: var(--field-disabled-foreground, var(--surface-muted-foreground));
     cursor: not-allowed;
   }
   .dc-field:where(:disabled, [aria-disabled="true"], [data-disabled])::placeholder,
-  .dc-field-group:where([aria-disabled="true"]) > .dc-field-member::placeholder { color: var(--field-disabled-placeholder); }
+  .dc-field-group:where([aria-disabled="true"]) > .dc-field-member::placeholder { color: var(--field-disabled-placeholder, var(--surface-muted-foreground)); }
 
   /* Direct members inherit group typography, never another background or focus ring. */
   .dc-field-group > .dc-field-member {
@@ -116,7 +116,7 @@
     font-size: inherit;
     line-height: inherit;
   }
-  .dc-field-group > .dc-field-member:where(:disabled) { color: var(--field-disabled-foreground); cursor: not-allowed; }
+  .dc-field-group > .dc-field-member:where(:disabled) { color: var(--field-disabled-foreground, var(--surface-muted-foreground)); cursor: not-allowed; }
   .dc-field-group > .dc-field-member:where([readonly]) { cursor: text; }
   .dc-field-group:where([data-multiline]) {
     height: auto;

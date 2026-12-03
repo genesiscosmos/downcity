@@ -598,6 +598,12 @@ export class SessionMessages {
     return await this.store.read_input_versions();
   }
 
+  /** 读取持久计量投影；不从累计账单或派生上下文推断。 */
+  async read_context_usage(): Promise<import("@downcity/type").SessionContextUsageState> {
+    await this.ensure_initialized();
+    return await this.store.read_context_usage();
+  }
+
   /** 读取当前 Session 的存储统计。 */
   async storage_stats(): Promise<SessionMessageStorageStats> {
     await this.ensure_initialized();

@@ -4,7 +4,7 @@ import { Accordion as Primitive } from "@base-ui/react/accordion";
 import { ChevronDownIcon } from "lucide-react";
 import { cn } from "../lib/utils";
 function Accordion({ className, ...props }: Primitive.Root.Props) {
-  return <Primitive.Root data-slot="accordion" className={(control_state) => cn("dc-accordion", typeof className === "function" ? className(control_state) : className)} {...props} />;
+  return <Primitive.Root data-surface="card" data-slot="accordion" className={(control_state) => cn("dc-accordion", typeof className === "function" ? className(control_state) : className)} {...props} />;
 }
 
 function AccordionItem({ className, ...props }: Primitive.Item.Props) {

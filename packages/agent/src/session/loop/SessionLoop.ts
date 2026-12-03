@@ -182,7 +182,7 @@ export class SessionLoop {
         is_context_limit: is_provider_context_limit_error,
         advance_context: options.advance_context,
         retry_control: this.model_retry,
-        record_context_usage: usage => this.execution.record_context_usage(usage),
+        record_context_usage: async () => this.execution.record_context_usage(await this.messages.read_context_usage()),
       });
   }
   /** 覆盖占用、等待执行和收口阶段，供归档边界同步校验。 */

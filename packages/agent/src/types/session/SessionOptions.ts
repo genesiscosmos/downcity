@@ -35,6 +35,9 @@ export interface AgentManagedSession extends AgentSession {
    */
   get_runtime_port(): SessionPort;
 
+  /** 集合清理历史后，从存储重新读取并发布权威用量及清空版本。 */
+  refresh_context_usage(): Promise<void>;
+
   /** 取消并释放当前 Session 的标题后台任务。 */
   dispose_title_generation?(): void;
 

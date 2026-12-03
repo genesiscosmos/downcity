@@ -54,10 +54,6 @@
   --control-track: var(--palette-foundation-e3e1e0);
   --subtle-foreground: var(--palette-foundation-8c8681);
   --text-placeholder: var(--palette-foundation-66605c);
-  --field-background: var(--palette-foundation-ededec);
-  --field-hover: var(--palette-foundation-e9e9e8);
-  --field-focus: var(--palette-foundation-e5e5e4);
-  --field-placeholder: var(--palette-foundation-66605c);
   --field-popover-background: var(--palette-foundation-f2f2f2);
   --field-popover-hover: var(--palette-foundation-eeeeed);
   --field-popover-focus: var(--palette-foundation-eae9e9);
@@ -79,8 +75,6 @@
   --overlay: var(--palette-foundation-rgb-0-0-0-0-72);
   --control-invalid: var(--palette-foundation-f4e1e0);
   --control-invalid-focus: var(--palette-foundation-f1d4d3);
-  --field-invalid: var(--palette-foundation-f4e1e0);
-  --field-invalid-focus: var(--palette-foundation-f1d4d3);
   --field-popover-invalid: var(--palette-foundation-f4e1e0);
   --field-popover-invalid-focus: var(--palette-foundation-f1d4d3);
   --chart-1-fill: var(--palette-foundation-edf4fa);
@@ -177,10 +171,6 @@
   --control-track: var(--palette-foundation-35322f);
   --subtle-foreground: var(--palette-foundation-938d8a);
   --text-placeholder: var(--palette-foundation-b1aba8);
-  --field-background: var(--palette-foundation-2e2b29);
-  --field-hover: var(--palette-foundation-322f2e);
-  --field-focus: var(--palette-foundation-363432);
-  --field-placeholder: var(--palette-foundation-b1aba8);
   --field-popover-background: var(--palette-foundation-343130);
   --field-popover-hover: var(--palette-foundation-383433);
   --field-popover-focus: var(--palette-foundation-3c3837);
@@ -202,8 +192,6 @@
   --overlay: var(--palette-foundation-rgb-0-0-0-0-72);
   --control-invalid: var(--palette-foundation-362422);
   --control-invalid-focus: var(--palette-foundation-442927);
-  --field-invalid: var(--palette-foundation-362422);
-  --field-invalid-focus: var(--palette-foundation-442927);
   --field-popover-invalid: var(--palette-foundation-362422);
   --field-popover-invalid-focus: var(--palette-foundation-442927);
   --chart-1-fill: var(--palette-foundation-313841);

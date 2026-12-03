@@ -7,7 +7,7 @@
 import { model_input_digest } from "./SessionModelInput.js";
 import { ModelContextAdvanced } from "./ContextRetry.js";
 import type { Logger } from "@/utils/logger/Logger.js";
-import { read_model_error, type ModelUsage, type SessionContextUsage } from "@downcity/type";
+import { read_model_error, type ModelUsage } from "@downcity/type";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
 import { execute_model_request } from "@/model/ModelRequestRunner.js";
 import { run_model_step } from "@/model/ModelStepRunner.js";
@@ -32,7 +32,7 @@ export async function execute_session_provider_step(input: {
   /** Session 所有的闲置请求缓存；自定义执行器可以省略。 */
   retry_control?: SessionModelRetryControl;
   /** 完整响应提交后发布本次实际输入；不等待工具完成，也不从估算回填。 */
-  record_context_usage?: (usage: SessionContextUsage) => void;
+  record_context_usage?: () => Promise<void>;
   /** 请求阶段诊断，保持原执行器日志能力。 */
   logger?: Logger;
   /** 识别上下文超限，避免套用普通自动请求重试。 */
@@ -73,6 +73,7 @@ export async function execute_session_provider_step(input: {
         let response_committed = false;
         // 每个尝试独立接收协议校验后的 usage，失败尝试不能泄漏到下一次重试。
         let actual_usage: ModelUsage | undefined;
+        let measured_at = 0;
         await output?.begin_step(step_id);
         try {
           const result = await run_model_step({
@@ -83,13 +84,11 @@ export async function execute_session_provider_step(input: {
               invocation_id: attempt_id, model_id: step_input.model.id, ...diagnostic,
             }),
             on_event: event => {
-              if (event.type === "model_usage") actual_usage = { ...event.usage };
+              if (event.type === "model_usage") { actual_usage = { ...event.usage }; measured_at = Date.now(); }
             },
-            on_response_committed: async () => {
-              response_committed = true;
-              if (signal.aborted || model_signal.aborted || !actual_usage
-                || !Number.isSafeInteger(actual_usage.input_tokens) || actual_usage.input_tokens < 0) return;
-              input.record_context_usage?.({ source: "provider_usage", measured_at: Date.now(),
+            response_context_usage: () => {
+              if (!actual_usage || !Number.isSafeInteger(actual_usage.input_tokens) || actual_usage.input_tokens < 0) return;
+              return { source: "provider_usage", measured_at,
                 turn_id: turn_context.session.turn_id, step_id, request_id: attempt_id,
                 model_id, ...(model_name ? { model_name } : {}), context_window, input_tokens: actual_usage.input_tokens,
                 ...(Number.isSafeInteger(actual_usage.cached_input_tokens) && actual_usage.cached_input_tokens! >= 0
@@ -97,7 +96,11 @@ export async function execute_session_provider_step(input: {
                   ? { cached_input_tokens: actual_usage.cached_input_tokens } : {}),
                 ...(Number.isSafeInteger(actual_usage.output_tokens) && actual_usage.output_tokens >= 0
                   ? { output_tokens: actual_usage.output_tokens } : {}),
-              });
+              };
+            },
+            on_response_committed: async () => {
+              response_committed = true;
+              await input.record_context_usage?.();
             },
           });
           return result;

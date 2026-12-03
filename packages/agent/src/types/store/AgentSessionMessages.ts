@@ -25,6 +25,8 @@ export interface AgentSessionUpdateMessage {
   message: SessionMessage;
   /** 更新前的已知 revision，防止并发覆盖。 */
   expected_revision: number;
+  /** 完整成功模型响应的实际计量候选，必须与响应原子提交。 */
+  context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">;
   /** 明确发生变化的 Part，避免逐 token 重写全部历史 Parts。 */
   changed_parts: SessionMessage["parts"];
 }

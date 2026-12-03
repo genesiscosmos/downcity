@@ -26,6 +26,8 @@ export interface SessionMessageUpdate {
   message: SessionMessage;
   /** 调用方读取快照时的 revision，用于拒绝并发覆盖。 */
   expected_revision: number;
+  /** 本次完整模型响应的实际计量；与消息在同一事务提交，顺序由数据库分配。 */
+  context_usage?: Omit<import("@downcity/type").SessionContextUsage, "commit_order">;
   /** 本次新增或内容发生变化的 Part；每项必须属于 message，稳定前缀只能携带未变化的同值 Part。 */
   changed_parts: Array<SessionUserMessagePart | SessionAgentMessagePart>;
 }
@@ -74,6 +76,8 @@ export interface SessionStorage extends SessionDescriptor {
   /** 原子写入显式 system snapshot。 */
   write_instruction(instruction: string): Promise<void>;
 
+  /** 定向读取最近实际计量与包含清空操作的持久版本，不恢复执行器。 */
+  read_context_usage(): Promise<import("@downcity/type").SessionContextUsageState>;
   /** 读取全部 canonical Message 聚合。 */
   list_messages(): Promise<SessionMessage[]>;
   /** 在存储拥有者侧读取输入内容版本、附件引用和交互状态，不返回历史正文。 */

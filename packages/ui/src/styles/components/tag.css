@@ -1,11 +1,11 @@
 /** tag rendering consumes SDK-owned component roles; no palette values or layout ownership. */
 .dc-tag:where([data-tone="neutral"]) {
-  --tag-background: var(--tag-neutral-background);
+  --tag-background: var(--tag-neutral-background, var(--surface-object-background));
   --tag-foreground: var(--tag-neutral-foreground);
   --tag-border: var(--tag-neutral-border);
-  --tag-hover-background: var(--tag-neutral-hover-background);
+  --tag-hover-background: var(--tag-neutral-hover-background, var(--surface-object-hover));
   --tag-hover-foreground: var(--tag-neutral-hover-foreground);
-  --tag-pressed-background: var(--tag-neutral-pressed-background);
+  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--surface-object-pressed));
   --tag-pressed-foreground: var(--tag-neutral-pressed-foreground);
 }
 .dc-tag:where([data-tone="neutral"][data-emphasis="subtle"]) {

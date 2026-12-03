@@ -1,7 +1,7 @@
 /** Cmdk-owned filtering and keyboard state; SDK only paints its exposed attributes. */
 @layer components {
   .dc-command { background: var(--command-background); color: var(--command-foreground); border-color: var(--command-border); }
-  .dc-command-input-wrapper { border-color: var(--command-separator); color: var(--command-muted-foreground); }
+  .dc-command-input-wrapper { border-color: var(--command-separator, var(--surface-divider)); color: var(--command-muted-foreground); }
   .dc-command-input { color: var(--command-foreground); background: transparent; }
   .dc-command-input::placeholder { color: var(--command-muted-foreground); opacity: 1; }
   .dc-command-input:focus-visible { outline: none; box-shadow: inset 0 -2px var(--command-focus-ring); }
@@ -15,6 +15,6 @@
   .dc-command-item:where(:focus-visible) { outline: 2px solid var(--command-focus-ring); outline-offset: -2px; }
   .dc-command-item svg { color: currentColor; }
   .dc-command-item:where([data-selected="true"]) .dc-command-shortcut { color: inherit; }
-  .dc-command-separator { background: var(--command-separator); }
+  .dc-command-separator { background: var(--command-separator, var(--surface-divider)); }
   @media (prefers-reduced-motion: reduce) { .dc-command-item { transition: none; } }
 }

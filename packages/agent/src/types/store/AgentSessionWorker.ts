@@ -62,7 +62,7 @@ export type AgentSessionReadCommand = {
   address: AgentSessionAddress;
 } | {
   /** 按稳定记录读取 metadata、配置、非终态消息或轻量输入版本。 */
-  command: "record" | "configuration" | "recoverable" | "input_versions";
+  command: "record" | "configuration" | "recoverable" | "input_versions" | "context_usage";
   /** 已确认的永久会话 UUID。 */
   session_id: string;
 } | {

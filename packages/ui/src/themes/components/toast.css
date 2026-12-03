@@ -2,7 +2,7 @@
  * 通知颜色契约。默认与 loading 使用中性色，状态通知分别消费对应 tone。
  * 仅声明变量，Sonner 的实际 slot 绘制由 styles/components/toast.css 负责。
  */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --toast-background: var(--popover);
   --toast-foreground: var(--foreground);
   --toast-border: var(--tone-neutral-border);

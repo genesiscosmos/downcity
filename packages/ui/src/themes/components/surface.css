@@ -1,19 +1,10 @@
 /** Content containers and rows share roles without adding decorative boundaries. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --surface-container-background: var(--context-background);
+:where(:root), [data-theme] {
   --surface-container-foreground: var(--foreground);
   --surface-row-foreground: var(--foreground);
   --surface-muted-foreground: var(--muted-foreground);
   --surface-subtle-foreground: var(--tone-neutral-solid);
-  --surface-row-hover-background: var(--context-control-background);
-  --surface-row-pressed-background: var(--context-control-pressed);
-  --surface-row-selected-background: var(--context-control-hover);
-  --surface-row-selected-hover-background: var(--context-control-pressed);
-  --surface-row-selected-pressed-background: var(--context-control-pressed);
   --surface-row-selected-foreground: var(--selection-foreground);
-  --surface-divider: var(--divider);
-  --surface-media-background: var(--context-control-background);
-  --surface-media-border: var(--context-surface-border);
   --surface-focus-ring: var(--tone-neutral-solid);
   --surface-disabled-foreground: var(--tone-neutral-solid);
 }

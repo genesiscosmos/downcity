@@ -26,7 +26,7 @@ export const InputMenuTrigger = Menu.Trigger;
 export function InputMenuContent({ children }: Pick<Menu.Popup.Props, "children">) {
   const theme_container = use_theme_portal_container();
   return <Menu.Portal container={theme_container}><Menu.Positioner side="top" sideOffset={4} align="start" className="z-50 outline-none">
-    <Menu.Popup className="dc-menu-surface chat-input-menu-surface min-w-52 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-[side=top]:slide-in-from-bottom-1 duration-150">
+    <Menu.Popup data-surface="popover" className="dc-menu-surface chat-input-menu-surface min-w-52 data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-[side=top]:slide-in-from-bottom-1 duration-150">
       <div role="presentation" className="dc-menu-scroll">{children}</div>
     </Menu.Popup>
   </Menu.Positioner></Menu.Portal>;

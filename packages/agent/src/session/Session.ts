@@ -250,6 +250,7 @@ export class Session implements AgentSession {
           this.state.initialize(),
         ]);
         this.effective_approval_mode = this.state.get_approval_mode();
+        this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
       })();
     }
     const initialize_promise = this.initialize_promise;
@@ -262,6 +263,11 @@ export class Session implements AgentSession {
       throw error;
     }
     return this;
+  }
+
+  /** 宿主清理历史后发布数据库权威计量；不恢复执行器或模型请求。 */
+  async refresh_context_usage(): Promise<void> {
+    this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
   }
 
   /**
@@ -635,6 +641,7 @@ export class Session implements AgentSession {
     forked.effective_approval_mode = approval_mode;
     const relocated_messages = await relocate_fork_message_files(fork_messages, this.store.attachments, forked.store.attachments);
     await forked.session_messages.import_messages(relocated_messages);
+    forked.session_loop.execution.record_context_usage(await forked.store.read_context_usage());
     await forked.session_messages.persist_action({
       action_id: `history-fork:${forked.id}:${Date.now()}:${nanoid(8)}`,
       action_type: "history-fork",
@@ -668,6 +675,7 @@ export class Session implements AgentSession {
       if (retained.length === messages.length) return this;
       this.dispose_title_generation();
       await this.session_messages.truncate_messages(retained.at(-1)?.sequence ?? 0);
+      this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
       return this;
     } finally {
       this.replacing_history = false;

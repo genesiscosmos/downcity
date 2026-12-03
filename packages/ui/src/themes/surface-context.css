@@ -1,171 +1,161 @@
-/**
- * Finite surface vocabulary. Catalog values resolve at the theme boundary; actual surfaces
- * choose a row locally. Layout depth never changes colors. Component contracts are rebound
- * on the same explicit boundaries so CSS var() values cannot freeze at a distant ancestor.
- */
-:where(:root), [data-theme] {
-  --context-page-background: var(--background);
-  --context-page-control: var(--field-page-background, var(--palette-neutral-4));
-  --context-page-hover: var(--field-page-hover, var(--palette-neutral-5));
-  --context-page-pressed: var(--field-page-focus, var(--palette-neutral-6));
-  /* One theme-owned fill shared by Sidebar, BayBar, StatusPanel, composer and User bubbles. */
-  --context-panel-background: var(--theme-panel-background);
-  --context-panel-control: var(--field-panel-background, var(--palette-neutral-4));
-  --context-panel-hover: var(--field-panel-hover, var(--palette-neutral-5));
-  --context-panel-pressed: var(--field-panel-focus, var(--palette-neutral-6));
-  --context-card-background: var(--card);
-  --context-card-control: var(--field-card-background, var(--palette-neutral-3));
-  --context-card-hover: var(--field-card-hover, var(--palette-neutral-4));
-  --context-card-pressed: var(--field-card-focus, var(--palette-neutral-5));
-  --context-popover-background: var(--popover);
-  --context-popover-control: var(--field-popover-background, var(--palette-neutral-3));
-  --context-popover-hover: var(--field-popover-hover, var(--palette-neutral-4));
-  --context-popover-pressed: var(--field-popover-focus, var(--palette-neutral-5));
-  --context-embedded-background: var(--palette-neutral-2);
-  --context-embedded-control: var(--context-card-control);
-  --context-embedded-hover: var(--context-card-hover);
-  --context-embedded-pressed: var(--context-card-pressed);
-  /* Neutral actions have a depth contract separate from text fields and object fills. */
-  --theme-button-page-hover: var(--palette-neutral-5);
-  --theme-button-page-pressed: var(--palette-neutral-6);
-  --theme-button-card-hover: var(--palette-neutral-5);
-  --theme-button-card-pressed: var(--palette-neutral-6);
-  --theme-button-popover-hover: var(--palette-neutral-5);
-  --theme-button-popover-pressed: var(--palette-neutral-6);
-  --theme-button-embedded-hover: var(--palette-neutral-5);
-  --theme-button-embedded-pressed: var(--palette-neutral-6);
-  --theme-button-panel-hover: var(--palette-neutral-5);
-  --theme-button-panel-pressed: var(--palette-neutral-6);
-  --theme-button-filled-hover: var(--palette-neutral-6);
-  --theme-button-filled-pressed: var(--palette-neutral-7);
-  --context-surface-border: var(--border);
-  --context-page-divider: var(--page-divider, var(--tone-neutral-fill-subtle));
-  --context-panel-divider: var(--panel-divider, var(--tone-neutral-fill-subtle));
-  --context-card-divider: var(--card-divider, var(--tone-neutral-fill-subtle));
-  --context-popover-divider: var(--popover-divider, var(--tone-neutral-fill-subtle));
-  --context-page-border-subtle: var(--page-border-subtle, var(--tone-neutral-fill-subtle));
-  --context-panel-border-subtle: var(--panel-border-subtle, var(--tone-neutral-fill-subtle));
-  --context-card-border-subtle: var(--card-border-subtle, var(--tone-neutral-fill-subtle));
-  --context-popover-border-subtle: var(--popover-border-subtle, var(--tone-neutral-fill-subtle));
+/** Actual painted roots select complete recipes. Layout wrappers inherit. */
+:where(:root, [data-theme]:not([data-surface]), [data-surface="page"]) {
+  --surface-kind: page;
+  --surface-background: var(--theme-surface-page-background);
+  --surface-foreground: var(--theme-surface-page-foreground);
+  --surface-muted-foreground: var(--theme-surface-page-muted-foreground);
+  --surface-field-background: var(--theme-surface-page-control);
+  --surface-field-hover: var(--theme-surface-page-hover);
+  --surface-field-focus: var(--theme-surface-page-pressed);
+  --surface-field-foreground: var(--foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--theme-button-page-hover);
+  --surface-action-pressed: var(--theme-button-page-pressed);
+  --surface-action-foreground: var(--theme-surface-page-action-foreground);
+  --surface-filled-background: var(--theme-surface-page-filled-background);
+  --surface-filled-hover: var(--theme-surface-page-filled-hover);
+  --surface-filled-pressed: var(--theme-surface-page-filled-pressed);
+  --surface-filled-foreground: var(--theme-surface-page-filled-foreground);
+  --surface-object-background: var(--theme-surface-page-object-background);
+  --surface-object-hover: var(--theme-surface-page-object-hover);
+  --surface-object-pressed: var(--theme-surface-page-object-pressed);
+  --surface-raised-background: var(--theme-surface-card-background);
+  --surface-divider: var(--theme-surface-page-divider);
+  --surface-border-subtle: var(--theme-surface-page-border-subtle);
+  --surface-border: var(--theme-surface-border);
 }
 
-/* Dark neutral actions deepen their actual surface while keeping light text readable. */
-:is(:root, [data-theme]):is(.dark, [data-mode="dark"]) {
-  --theme-button-page-hover: var(--palette-foundation-0a0a0a);
-  --theme-button-page-pressed: var(--palette-foundation-000000);
-  --theme-button-card-hover: var(--palette-foundation-0d0d0d);
-  --theme-button-card-pressed: var(--palette-foundation-0a0a0a);
-  --theme-button-popover-hover: var(--palette-foundation-0d0d0d);
-  --theme-button-popover-pressed: var(--palette-foundation-0a0a0a);
-  --theme-button-embedded-hover: var(--palette-foundation-111111);
-  --theme-button-embedded-pressed: var(--palette-foundation-0a0a0a);
-  --theme-button-panel-hover: var(--palette-foundation-191919);
-  --theme-button-panel-pressed: var(--palette-foundation-111111);
-  --theme-button-filled-hover: var(--palette-foundation-0a0a0a);
-  --theme-button-filled-pressed: var(--palette-foundation-000000);
-}
-/* The darkest page preset has no intermediate existing palette step below its base. */
-[data-theme="neutral"]:is(.dark, [data-mode="dark"]) {
-  --theme-button-page-hover: var(--palette-foundation-000000);
-  --theme-button-filled-hover: var(--palette-foundation-000000);
-}
-
-/* Dark presets with identical card/panel fills use the existing page tone for cards. */
-:is([data-theme="zinc"], [data-theme="slate"], [data-theme="stone"]):is(.dark, [data-mode="dark"]) {
-  --context-card-background: var(--background);
-}
-
-:where(:root, [data-theme], .dc-theme-container, [data-surface-context="page"]) {
-  --context-owner: page;
-  --context-button-hover: var(--theme-button-page-hover);
-  --context-button-pressed: var(--theme-button-page-pressed);
-  --context-divider: var(--context-page-divider);
-  --context-border-subtle: var(--context-page-border-subtle);
-  --context-background: var(--context-page-background);
-  --context-control-background: var(--context-page-control);
-  --context-control-hover: var(--context-page-hover);
-  --context-control-pressed: var(--context-page-pressed);
-  --context-raised-background: var(--context-card-background);
-  --context-object-background: var(--palette-neutral-4);
-  --context-object-hover: var(--palette-neutral-5);
-  --context-object-pressed: var(--palette-neutral-6);
-}
-:where(.dc-card, .dc-setting-group, .desktop-setting-group, [data-surface-context="card"]) {
-  --context-owner: card;
-  --context-button-hover: var(--theme-button-card-hover);
-  --context-button-pressed: var(--theme-button-card-pressed);
-  --context-divider: var(--context-card-divider);
-  --context-border-subtle: var(--context-card-border-subtle);
-  --context-background: var(--context-card-background);
-  --context-control-background: var(--context-card-control);
-  --context-control-hover: var(--context-card-hover);
-  --context-control-pressed: var(--context-card-pressed);
-  --context-raised-background: var(--context-embedded-background);
-  --context-object-background: var(--palette-neutral-4);
-  --context-object-hover: var(--palette-neutral-5);
-  --context-object-pressed: var(--palette-neutral-6);
-}
-:where(.chat-status-surface, [data-surface-context="embedded"]) {
-  --context-owner: embedded;
-  --context-button-hover: var(--theme-button-embedded-hover);
-  --context-button-pressed: var(--theme-button-embedded-pressed);
-  --context-divider: var(--context-card-divider);
-  --context-border-subtle: var(--context-card-border-subtle);
-  --context-background: var(--context-embedded-background);
-  --context-control-background: var(--context-embedded-control);
-  --context-control-hover: var(--context-embedded-hover);
-  --context-control-pressed: var(--context-embedded-pressed);
-  --context-raised-background: var(--context-card-background);
-  --context-object-background: var(--palette-neutral-4);
-  --context-object-hover: var(--palette-neutral-5);
-  --context-object-pressed: var(--palette-neutral-6);
-}
-:where(.dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface,
-  .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup,
-  .desktop-command-palette, [data-surface-context="popover"]) {
-  --context-owner: popover;
-  --context-button-hover: var(--theme-button-popover-hover);
-  --context-button-pressed: var(--theme-button-popover-pressed);
-  --context-divider: var(--context-popover-divider);
-  --context-border-subtle: var(--context-popover-border-subtle);
-  --context-background: var(--context-popover-background);
-  --context-control-background: var(--context-popover-control);
-  --context-control-hover: var(--context-popover-hover);
-  --context-control-pressed: var(--context-popover-pressed);
-  --context-raised-background: var(--context-card-background);
-  --context-object-background: var(--palette-neutral-4);
-  --context-object-hover: var(--palette-neutral-5);
-  --context-object-pressed: var(--palette-neutral-6);
-}
-:where([data-surface-context="sidebar"], [data-surface-context="baybar"]) {
-  --context-owner: panel;
-  --context-button-hover: var(--theme-button-panel-hover);
-  --context-button-pressed: var(--theme-button-panel-pressed);
-  --context-divider: var(--context-panel-divider);
-  --context-border-subtle: var(--context-panel-border-subtle);
-  --context-background: var(--context-panel-background);
-  --context-control-background: var(--context-panel-control);
-  --context-control-hover: var(--context-panel-hover);
-  --context-control-pressed: var(--context-panel-pressed);
-  --context-raised-background: var(--context-card-background);
-  --context-object-background: var(--palette-neutral-5);
-  --context-object-hover: var(--palette-neutral-6);
-  --context-object-pressed: var(--palette-neutral-7);
+:where([data-surface="panel"]) {
+  --surface-kind: panel;
+  --surface-background: var(--theme-surface-panel-background);
+  --surface-foreground: var(--theme-surface-panel-foreground);
+  --surface-muted-foreground: var(--theme-surface-panel-muted-foreground);
+  --surface-field-background: var(--theme-surface-panel-control);
+  --surface-field-hover: var(--theme-surface-panel-hover);
+  --surface-field-focus: var(--theme-surface-panel-pressed);
+  --surface-field-foreground: var(--foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--theme-button-panel-hover);
+  --surface-action-pressed: var(--theme-button-panel-pressed);
+  --surface-action-foreground: var(--theme-surface-panel-action-foreground);
+  --surface-filled-background: var(--theme-surface-panel-filled-background);
+  --surface-filled-hover: var(--theme-surface-panel-filled-hover);
+  --surface-filled-pressed: var(--theme-surface-panel-filled-pressed);
+  --surface-filled-foreground: var(--theme-surface-panel-filled-foreground);
+  --surface-object-background: var(--theme-surface-panel-object-background);
+  --surface-object-hover: var(--theme-surface-panel-object-hover);
+  --surface-object-pressed: var(--theme-surface-panel-object-pressed);
+  --surface-raised-background: var(--theme-surface-card-background);
+  --surface-divider: var(--theme-surface-panel-divider);
+  --surface-border-subtle: var(--theme-surface-panel-border-subtle);
+  --surface-border: var(--theme-surface-border);
 }
 
-/* Compatibility names for existing scene CSS are rebound at the real surface itself.
- * These are aliases to the chosen context, not another palette or a depth counter. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --surface-subtle: var(--context-control-background);
-  --surface-emphasis: var(--context-control-hover);
-  --interaction-hover: var(--context-control-background);
-  --interaction-selected: var(--context-control-hover);
-  --interaction-active: var(--context-control-pressed);
-  --divider: var(--context-divider);
-  --border-subtle: var(--context-border-subtle);
-  --code-background: var(--context-control-background);
-  --code-border: var(--context-border-subtle);
-  --diagram-background: var(--context-control-background);
-  --diagram-border: var(--context-border-subtle);
-  --markdown-inline-code-background: var(--context-control-background);
+:where([data-surface="card"]) {
+  --surface-kind: card;
+  --surface-background: var(--theme-surface-card-background);
+  --surface-foreground: var(--theme-surface-card-foreground);
+  --surface-muted-foreground: var(--theme-surface-card-muted-foreground);
+  --surface-field-background: var(--theme-surface-card-control);
+  --surface-field-hover: var(--theme-surface-card-hover);
+  --surface-field-focus: var(--theme-surface-card-pressed);
+  --surface-field-foreground: var(--foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--theme-button-card-hover);
+  --surface-action-pressed: var(--theme-button-card-pressed);
+  --surface-action-foreground: var(--theme-surface-card-action-foreground);
+  --surface-filled-background: var(--theme-surface-card-filled-background);
+  --surface-filled-hover: var(--theme-surface-card-filled-hover);
+  --surface-filled-pressed: var(--theme-surface-card-filled-pressed);
+  --surface-filled-foreground: var(--theme-surface-card-filled-foreground);
+  --surface-object-background: var(--theme-surface-card-object-background);
+  --surface-object-hover: var(--theme-surface-card-object-hover);
+  --surface-object-pressed: var(--theme-surface-card-object-pressed);
+  --surface-raised-background: var(--theme-surface-embedded-background);
+  --surface-divider: var(--theme-surface-card-divider);
+  --surface-border-subtle: var(--theme-surface-card-border-subtle);
+  --surface-border: var(--theme-surface-border);
+}
+
+:where([data-surface="popover"]) {
+  --surface-kind: popover;
+  --surface-background: var(--theme-surface-popover-background);
+  --surface-foreground: var(--theme-surface-popover-foreground);
+  --surface-muted-foreground: var(--theme-surface-popover-muted-foreground);
+  --surface-field-background: var(--theme-surface-popover-control);
+  --surface-field-hover: var(--theme-surface-popover-hover);
+  --surface-field-focus: var(--theme-surface-popover-pressed);
+  --surface-field-foreground: var(--foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--theme-button-popover-hover);
+  --surface-action-pressed: var(--theme-button-popover-pressed);
+  --surface-action-foreground: var(--theme-surface-popover-action-foreground);
+  --surface-filled-background: var(--theme-surface-popover-filled-background);
+  --surface-filled-hover: var(--theme-surface-popover-filled-hover);
+  --surface-filled-pressed: var(--theme-surface-popover-filled-pressed);
+  --surface-filled-foreground: var(--theme-surface-popover-filled-foreground);
+  --surface-object-background: var(--theme-surface-popover-object-background);
+  --surface-object-hover: var(--theme-surface-popover-object-hover);
+  --surface-object-pressed: var(--theme-surface-popover-object-pressed);
+  --surface-raised-background: var(--theme-surface-card-background);
+  --surface-divider: var(--theme-surface-popover-divider);
+  --surface-border-subtle: var(--theme-surface-popover-border-subtle);
+  --surface-border: var(--theme-surface-border);
+}
+
+:where([data-surface="embedded"]) {
+  --surface-kind: embedded;
+  --surface-background: var(--theme-surface-embedded-background);
+  --surface-foreground: var(--theme-surface-embedded-foreground);
+  --surface-muted-foreground: var(--theme-surface-embedded-muted-foreground);
+  --surface-field-background: var(--theme-surface-embedded-control);
+  --surface-field-hover: var(--theme-surface-embedded-hover);
+  --surface-field-focus: var(--theme-surface-embedded-pressed);
+  --surface-field-foreground: var(--foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--theme-button-embedded-hover);
+  --surface-action-pressed: var(--theme-button-embedded-pressed);
+  --surface-action-foreground: var(--theme-surface-embedded-action-foreground);
+  --surface-filled-background: var(--theme-surface-embedded-filled-background);
+  --surface-filled-hover: var(--theme-surface-embedded-filled-hover);
+  --surface-filled-pressed: var(--theme-surface-embedded-filled-pressed);
+  --surface-filled-foreground: var(--theme-surface-embedded-filled-foreground);
+  --surface-object-background: var(--theme-surface-embedded-object-background);
+  --surface-object-hover: var(--theme-surface-embedded-object-hover);
+  --surface-object-pressed: var(--theme-surface-embedded-object-pressed);
+  --surface-raised-background: var(--theme-surface-card-background);
+  --surface-divider: var(--theme-surface-card-divider);
+  --surface-border-subtle: var(--theme-surface-card-border-subtle);
+  --surface-border: var(--theme-surface-border);
+}
+
+/* Content vocabulary resolves at this one explicit boundary. */
+:where(:root, [data-theme]:not([data-surface]), [data-surface]) {
+  --surface-subtle: var(--surface-field-background);
+  --surface-emphasis: var(--surface-field-hover);
+  --interaction-hover: var(--surface-field-background);
+  --interaction-selected: var(--surface-field-hover);
+  --interaction-active: var(--surface-field-focus);
+  --divider: var(--surface-divider);
+  --border-subtle: var(--surface-border-subtle);
+  --code-background: var(--surface-field-background);
+  --code-border: var(--surface-border-subtle);
+  --diagram-background: var(--surface-field-background);
+  --diagram-border: var(--surface-border-subtle);
+  --markdown-inline-code-background: var(--surface-field-background);
 }

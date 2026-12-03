@@ -74,7 +74,7 @@ export interface SessionExecutorOptions {
   retry_control?: SessionModelRetryControl;
 
   /** 发布最近一次请求的 Provider 实际输入用量；不累计跨请求计费。 */
-  record_context_usage?: (usage: import("@downcity/type").SessionContextUsage) => void;
+  record_context_usage?: () => Promise<void>;
 
   /** 判断模型调用错误是否属于 Provider 上下文超限。 */
   is_context_limit: (error: unknown) => boolean;

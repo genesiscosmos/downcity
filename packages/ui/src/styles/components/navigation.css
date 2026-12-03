@@ -13,10 +13,10 @@
     gap: var(--ui-spacing);
     color: var(--navigation-foreground);
   }
-  .dc-tabs-list-default { padding: var(--ui-spacing); border-radius: var(--ui-radius-item); background: var(--navigation-background); }
-  .dc-tabs-list-line { border-bottom: 1px solid var(--navigation-divider); }
+  .dc-tabs-list-default { padding: var(--ui-spacing); border-radius: var(--ui-radius-item); background: var(--navigation-background, var(--surface-object-background)); }
+  .dc-tabs-list-line { border-bottom: 1px solid var(--navigation-divider, var(--surface-divider)); }
   .dc-tabs-list:where([data-orientation="vertical"]) { height: fit-content; flex-direction: column; }
-  .dc-tabs-list-line:where([data-orientation="vertical"]) { border-bottom: 0; border-inline-end: 1px solid var(--navigation-divider); }
+  .dc-tabs-list-line:where([data-orientation="vertical"]) { border-bottom: 0; border-inline-end: 1px solid var(--navigation-divider, var(--surface-divider)); }
   .dc-tabs-trigger {
     position: relative;
     display: inline-flex;
@@ -38,11 +38,11 @@
   }
   .dc-tabs-trigger:where([data-orientation="vertical"]) { width: 100%; justify-content: flex-start; }
   .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { color: var(--navigation-selected-foreground); }
-  .dc-tabs-list-default .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { background: var(--navigation-tab-background); }
-  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background); color: var(--navigation-hover-foreground); }
-  .dc-tabs-list-default .dc-tabs-trigger:where(:is([data-active], [aria-selected="true"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-tab-background); }
+  .dc-tabs-list-default .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { background: var(--navigation-tab-background, var(--surface-raised-background)); }
+  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background, var(--surface-field-hover)); color: var(--navigation-hover-foreground); }
+  .dc-tabs-list-default .dc-tabs-trigger:where(:is([data-active], [aria-selected="true"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-tab-background, var(--surface-raised-background)); }
   .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active),
-  .dc-tabs-list-default .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background); }
+  .dc-tabs-list-default .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background, var(--surface-field-focus)); }
   .dc-tabs-list-line .dc-tabs-trigger { border-radius: 0; }
   .dc-tabs-list-line .dc-tabs-trigger::after {
     content: "";
@@ -69,7 +69,7 @@
     padding: var(--ui-spacing);
     border: 0;
     border-radius: 999px;
-    background: var(--navigation-background);
+    background: var(--navigation-background, var(--surface-object-background));
     color: var(--navigation-foreground);
     font-size: var(--ui-font-size-xs);
     line-height: var(--ui-line-height-xs);
@@ -83,25 +83,25 @@
   .dc-toggle-active-layer { display: flex; height: 100%; align-items: center; justify-content: center; gap: calc(var(--ui-spacing) * 1.5); padding-inline: var(--toggle-padding); border-radius: inherit; background: transparent; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-toggle:where([data-icon-only="true"]) .dc-toggle-active-layer { width: 100%; padding: 0; }
   .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { color: var(--navigation-hover-foreground); }
-  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-hover-background); }
+  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-hover-background, var(--surface-field-hover)); }
   .dc-toggle:where([aria-pressed="true"], [data-pressed], [data-state="on"]) { color: var(--navigation-selected-foreground); }
-  .dc-toggle:where([aria-pressed="true"], [data-pressed], [data-state="on"]) .dc-toggle-active-layer { background: var(--navigation-selected-background); }
-  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-selected-hover-background); }
-  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-pressed-background); }
-  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-selected-pressed-background); }
-  .dc-toggle-group { position: relative; isolation: isolate; display: flex; width: fit-content; align-items: center; padding: var(--ui-spacing); border-radius: 999px; background: var(--navigation-background); }
+  .dc-toggle:where([aria-pressed="true"], [data-pressed], [data-state="on"]) .dc-toggle-active-layer { background: var(--navigation-selected-background, var(--surface-object-hover)); }
+  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-active-layer { background: var(--navigation-selected-hover-background, var(--surface-object-pressed)); }
+  .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-pressed-background, var(--surface-field-focus)); }
+  .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-active-layer { background: var(--navigation-selected-pressed-background, var(--surface-object-pressed)); }
+  .dc-toggle-group { position: relative; isolation: isolate; display: flex; width: fit-content; align-items: center; padding: var(--ui-spacing); border-radius: 999px; background: var(--navigation-background, var(--surface-object-background)); }
   .dc-toggle-group:where([data-orientation="vertical"]) { flex-direction: column; align-items: stretch; }
-  .dc-toggle-group-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--navigation-selected-background); opacity: 0; transition: width var(--ui-duration-normal) var(--ui-ease-out), height var(--ui-duration-normal) var(--ui-ease-out), transform var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-normal) var(--ui-ease-out), background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+  .dc-toggle-group-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; border-radius: 999px; background: var(--navigation-selected-background, var(--surface-object-hover)); opacity: 0; transition: width var(--ui-duration-normal) var(--ui-ease-out), height var(--ui-duration-normal) var(--ui-ease-out), transform var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-normal) var(--ui-ease-out), background-color var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-toggle-group-item { --toggle-height: 1.75rem; position: relative; z-index: 1; flex-shrink: 0; min-width: 2.25rem; padding: 0 calc(var(--ui-spacing) * 2); background: transparent; }
   .dc-toggle-group-item.dc-toggle-size-sm { --toggle-height: 1.5rem; min-width: 2rem; padding-inline: calc(var(--ui-spacing) * 1.5); }
   .dc-toggle-group-item.dc-toggle-size-lg { --toggle-height: 2rem; min-width: 2.5rem; padding-inline: calc(var(--ui-spacing) * 2.5); }
   .dc-toggle-group-item.dc-toggle:where([data-icon-only="true"]) { width: var(--toggle-height); padding: 0; }
-  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background); }
-  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background); }
+  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background, var(--surface-field-hover)); }
+  .dc-toggle-group-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background, var(--surface-field-focus)); }
   /* The selected item stays transparent: only the shared indicator paints selection. */
   .dc-toggle-group-item:where([aria-pressed="true"], [data-pressed], [data-state="on"]) { background: transparent; }
-  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-group-indicator { background: var(--navigation-selected-hover-background); }
-  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-group-indicator { background: var(--navigation-selected-pressed-background); }
+  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) .dc-toggle-group-indicator { background: var(--navigation-selected-hover-background, var(--surface-object-pressed)); }
+  .dc-toggle-group:has(.dc-toggle-group-item[aria-pressed="true"]:not(:disabled, [data-disabled], [aria-disabled="true"]):active) .dc-toggle-group-indicator { background: var(--navigation-selected-pressed-background, var(--surface-object-pressed)); }
   :is(.dc-tabs-trigger, .dc-toggle):where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground); cursor: not-allowed; }
   .dc-tabs-list-default .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) { background: var(--navigation-disabled-background); }
   .dc-tabs-list-line .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"])::after { background: var(--navigation-disabled-foreground); }

@@ -18,6 +18,7 @@ function Card({
   return (
     <div
       data-slot="card"
+      data-surface="card"
       data-size={size}
       className={cn(
         "group/card dc-card",

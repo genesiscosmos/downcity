@@ -1,0 +1,60 @@
+/** Theme-owned surface catalog; palette variables own literal colors. */
+:where(:root), [data-theme] {
+  --theme-surface-page-background: var(--background);
+  --theme-surface-page-control: var(--field-page-background, var(--palette-neutral-4));
+  --theme-surface-page-hover: var(--field-page-hover, var(--palette-neutral-5));
+  --theme-surface-page-pressed: var(--field-page-focus, var(--palette-neutral-6));
+  /* One theme-owned fill shared by Sidebar, BayBar, StatusPanel, composer and User bubbles. */
+  --theme-surface-panel-background: var(--theme-panel-background);
+  --theme-surface-panel-control: var(--field-panel-background, var(--palette-neutral-4));
+  --theme-surface-panel-hover: var(--field-panel-hover, var(--palette-neutral-5));
+  --theme-surface-panel-pressed: var(--field-panel-focus, var(--palette-neutral-6));
+  --theme-surface-card-background: var(--card);
+  --theme-surface-card-control: var(--field-card-background, var(--palette-neutral-3));
+  --theme-surface-card-hover: var(--field-card-hover, var(--palette-neutral-4));
+  --theme-surface-card-pressed: var(--field-card-focus, var(--palette-neutral-5));
+  --theme-surface-popover-background: var(--popover);
+  --theme-surface-popover-control: var(--field-popover-background, var(--palette-neutral-3));
+  --theme-surface-popover-hover: var(--field-popover-hover, var(--palette-neutral-4));
+  --theme-surface-popover-pressed: var(--field-popover-focus, var(--palette-neutral-5));
+  --theme-surface-embedded-background: var(--palette-neutral-2);
+  --theme-surface-embedded-control: var(--theme-surface-card-control);
+  --theme-surface-embedded-hover: var(--theme-surface-card-hover);
+  --theme-surface-embedded-pressed: var(--theme-surface-card-pressed);
+  --theme-surface-border: var(--border);
+  --theme-surface-page-divider: var(--page-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-panel-divider: var(--panel-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-card-divider: var(--card-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-popover-divider: var(--popover-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-page-border-subtle: var(--page-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-panel-border-subtle: var(--panel-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-card-border-subtle: var(--card-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-popover-border-subtle: var(--popover-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-page-foreground: var(--foreground);
+  --theme-surface-page-muted-foreground: var(--muted-foreground);
+  --theme-surface-page-action-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-page-filled-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-panel-foreground: var(--foreground);
+  --theme-surface-panel-muted-foreground: var(--muted-foreground);
+  --theme-surface-panel-action-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-panel-filled-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-card-foreground: var(--foreground);
+  --theme-surface-card-muted-foreground: var(--muted-foreground);
+  --theme-surface-card-action-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-card-filled-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-popover-foreground: var(--foreground);
+  --theme-surface-popover-muted-foreground: var(--muted-foreground);
+  --theme-surface-popover-action-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-popover-filled-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-embedded-foreground: var(--foreground);
+  --theme-surface-embedded-muted-foreground: var(--muted-foreground);
+  --theme-surface-embedded-action-foreground: var(--tone-neutral-text-strong);
+  --theme-surface-embedded-filled-foreground: var(--tone-neutral-text-strong);
+
+}
+
+/* Dark presets with identical card/panel fills use the existing page tone for cards. */
+:is([data-theme="zinc"], [data-theme="slate"], [data-theme="stone"]):is(.dark, [data-mode="dark"]) {
+  --theme-surface-card-background: var(--background);
+}
+

@@ -1,8 +1,6 @@
 /** Shared count color contract, rebound on every theme boundary. Geometry remains in existing components. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --count-background: var(--tone-neutral-fill-strong);
+:where(:root), [data-theme] {
   --count-foreground: var(--tone-neutral-text-strong);
   --count-unread-background: var(--tone-info-solid);
   --count-unread-foreground: var(--tone-info-solid-foreground);
-  --count-hover-background: var(--tone-neutral-fill-pressed);
 }

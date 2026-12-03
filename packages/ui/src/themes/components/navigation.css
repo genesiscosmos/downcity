@@ -1,17 +1,9 @@
 /** Navigation color roles. Geometry and state selectors belong to SDK styles. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --navigation-background: var(--context-object-background);
+:where(:root), [data-theme] {
   --navigation-foreground: var(--muted-foreground);
-  --navigation-hover-background: var(--context-control-hover);
   --navigation-hover-foreground: var(--foreground);
-  --navigation-pressed-background: var(--context-control-pressed);
-  --navigation-selected-background: var(--context-object-hover);
-  --navigation-selected-hover-background: var(--context-object-pressed);
-  --navigation-selected-pressed-background: var(--context-object-pressed);
   --navigation-selected-foreground: var(--selection-foreground);
-  --navigation-tab-background: var(--context-raised-background);
   --navigation-indicator: var(--foreground);
-  --navigation-divider: var(--divider);
   --navigation-focus-ring: var(--tone-neutral-solid);
   --navigation-disabled-foreground: var(--tone-neutral-solid);
   --navigation-disabled-background: var(--tone-neutral-fill-subtle);

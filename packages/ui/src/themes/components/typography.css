@@ -1,9 +1,7 @@
 /** Readable content roles; annotations select matching semantic families, independent of page surfaces. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --typography-foreground: var(--foreground);
   --typography-muted-foreground: var(--muted-foreground);
-  --typography-border: var(--divider);
-  --typography-code-background: var(--code-background);
   --typography-code-foreground: var(--code-foreground);
   --typography-link-foreground: var(--tone-brand-text);
   --typography-link-hover-foreground: var(--tone-brand-text-strong);

@@ -1,12 +1,7 @@
 /** Shared chip color contract, rebound on every theme boundary. Geometry remains in existing components. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
-  --chip-background: var(--context-object-background);
+:where(:root), [data-theme] {
   --chip-foreground: var(--tone-neutral-text);
-  --chip-border: var(--context-surface-border);
-  --chip-hover-background: var(--context-object-hover);
   --chip-hover-foreground: var(--tone-neutral-text-strong);
-  --chip-selected-background: var(--context-object-hover);
   --chip-selected-foreground: var(--tone-neutral-text-strong);
   --chip-remove-foreground: var(--tone-neutral-icon);
-  --chip-remove-hover-background: var(--context-object-pressed);
 }

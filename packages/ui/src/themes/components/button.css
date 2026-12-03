@@ -2,31 +2,18 @@
  * Complete common Button color contract. Themes own all semantic choices; SDK rendering
  * and Desktop adapters consume the same rest, hover, pressed, open, focus and disabled roles.
  */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --button-primary-background: var(--tone-neutral-action);
   --button-primary-hover-background: var(--tone-neutral-action-hover);
   --button-primary-pressed-background: var(--tone-neutral-action-pressed);
+  --button-primary-state-foreground: var(--tone-neutral-action-foreground);
   --button-primary-foreground: var(--tone-neutral-action-foreground);
-  --button-default-background: var(--context-object-background);
-  --button-default-hover-background: var(--theme-button-filled-hover);
-  --button-default-pressed-background: var(--theme-button-filled-pressed);
-  --button-default-open-background: var(--theme-button-filled-hover);
-  --button-default-foreground: var(--tone-neutral-text-strong);
-  --button-ghost-foreground: var(--tone-neutral-text);
-  --button-ghost-state-foreground: var(--tone-neutral-text-strong);
-  --button-ghost-hover-background: var(--context-button-hover);
-  --button-ghost-pressed-background: var(--context-button-pressed);
-  --button-ghost-open-background: var(--context-button-hover);
-  --button-outline-border: var(--context-surface-border);
-  --button-outline-foreground: var(--tone-neutral-text-strong);
-  --button-outline-hover-background: var(--context-button-hover);
-  --button-outline-pressed-background: var(--context-button-pressed);
-  --button-outline-open-background: var(--context-button-hover);
   --button-brand-background: var(--tone-brand-solid);
   --button-brand-foreground: var(--tone-brand-solid-foreground);
   --button-danger-background: var(--tone-danger-solid);
   --button-danger-hover-background: var(--tone-danger-solid-hover);
   --button-danger-pressed-background: var(--tone-danger-text);
+  --button-danger-state-foreground: var(--tone-danger-solid-foreground);
   --button-danger-foreground: var(--tone-danger-solid-foreground);
   --button-danger-subtle-background: var(--tone-danger-fill-subtle);
   --button-danger-subtle-hover-background: var(--tone-danger-fill);
@@ -39,4 +26,18 @@
   --button-disabled-background: var(--tone-neutral-fill-subtle);
   --button-disabled-foreground: var(--tone-neutral-solid);
   --button-disabled-border: var(--tone-neutral-border);
+}
+
+/* Semantic actions also deepen in dark mode, pairing a light foreground with the state fill.
+ * Choice controls keep their own checked-state semantics; only Button roles are changed. */
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --button-primary-hover-background: var(--palette-foundation-000000);
+  --button-primary-pressed-background: var(--palette-foundation-000000);
+  --button-primary-state-foreground: var(--palette-foreground-light);
+  --button-danger-hover-background: var(--palette-danger-action-dark-hover);
+  --button-danger-pressed-background: var(--palette-danger-action-dark-pressed);
+  --button-danger-state-foreground: var(--palette-foreground-light);
+  --button-danger-subtle-hover-background: var(--palette-danger-action-dark-hover);
+  --button-danger-subtle-pressed-background: var(--palette-danger-action-dark-pressed);
+  --button-danger-subtle-state-foreground: var(--tone-danger-text-strong);
 }

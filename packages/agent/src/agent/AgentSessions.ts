@@ -653,6 +653,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       resolved_session_id,
       resolved_category,
     );
+    if (existed) await cached?.refresh_context_usage();
     this.delete_cached_session(cache_key);
     return existed;
   }

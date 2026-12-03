@@ -1,7 +1,6 @@
 /** Shared tag color contract, rebound on every theme boundary. Geometry remains in existing components. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --tag-focus-ring: var(--tone-neutral-solid);
-  --tag-neutral-background: var(--tone-neutral-fill);
   --tag-neutral-foreground: var(--tone-neutral-text);
   --tag-neutral-border: var(--tone-neutral-border);
   --tag-neutral-subtle-background: var(--tone-neutral-fill-subtle);
@@ -9,9 +8,7 @@
   --tag-neutral-outline-background: var(--tone-neutral-background);
   --tag-neutral-outline-foreground: var(--tone-neutral-text);
   --tag-neutral-outline-border: var(--tone-neutral-border-strong);
-  --tag-neutral-hover-background: var(--tone-neutral-fill-strong);
   --tag-neutral-hover-foreground: var(--tone-neutral-text-strong);
-  --tag-neutral-pressed-background: var(--tone-neutral-fill-pressed);
   --tag-neutral-pressed-foreground: var(--tone-neutral-text-strong);
   --tag-neutral-strong-background: var(--tone-neutral-fill-strong);
   --tag-neutral-strong-foreground: var(--tone-neutral-text-strong);
@@ -103,11 +100,11 @@
   --tag-danger-solid-background: var(--tone-danger-solid);
   --tag-danger-solid-foreground: var(--tone-danger-solid-foreground);
   --tag-danger-solid-hover-background: var(--tone-danger-solid-hover);
-  --tag-background: var(--tag-neutral-background);
+  --tag-background: var(--tag-neutral-background, var(--surface-object-background));
   --tag-foreground: var(--tag-neutral-foreground);
   --tag-border: var(--tag-neutral-border);
-  --tag-hover-background: var(--tag-neutral-hover-background);
+  --tag-hover-background: var(--tag-neutral-hover-background, var(--surface-object-hover));
   --tag-hover-foreground: var(--tag-neutral-hover-foreground);
-  --tag-pressed-background: var(--tag-neutral-pressed-background);
+  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--surface-object-pressed));
   --tag-pressed-foreground: var(--tag-neutral-pressed-foreground);
 }

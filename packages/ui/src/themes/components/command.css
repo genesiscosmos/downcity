@@ -1,5 +1,5 @@
 /** Command search shares semantic families with menus while retaining its own contract. */
-:is(:root, [data-theme], .dc-theme-container, [data-surface-context], .dc-card, .dc-setting-group, .desktop-setting-group, .chat-status-surface, .dc-menu-surface, .dc-popover, .dc-hover-card, .dc-select-popup, .dc-modal-surface, .desktop-dialog-popup, .desktop-popover-popup, .desktop-menu-surface, .desktop-select-popup, .desktop-command-palette) {
+:where(:root), [data-theme] {
   --command-background: var(--popover);
   --command-foreground: var(--foreground);
   --command-border: var(--border);
@@ -8,5 +8,4 @@
   --command-item-highlighted-foreground: var(--selection-foreground);
   --command-disabled-foreground: var(--disabled-foreground);
   --command-focus-ring: var(--ring-focus);
-  --command-separator: var(--divider);
 }

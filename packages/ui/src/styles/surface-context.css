@@ -3,5 +3,5 @@
  * Surface fills and spacing express grouping; wrappers inherit their nearest real surface.
  */
 @layer components {
-  [data-surface-context] { background-color: var(--context-background); color: var(--foreground); }
+  [data-surface] { background-color: var(--surface-background); color: var(--foreground); }
 }

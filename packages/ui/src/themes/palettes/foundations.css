@@ -495,3 +495,9 @@
   --palette-model-qwen: #6f69f7;
   --palette-chat-shadow: rgb(0 0 0 / 0.10);
 }
+
+/** Deep danger action fills retain a red hue below the darkest standard page. */
+:where(:root), [data-theme] {
+  --palette-danger-action-dark-hover: #100506;
+  --palette-danger-action-dark-pressed: #080203;
+}

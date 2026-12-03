@@ -15,6 +15,8 @@ export interface SessionReadView {
   archived: boolean;
   /** 独立读取该记录的持久化配置，不恢复执行器。 */
   configuration(): Promise<import("./SessionReadConfiguration.js").SessionReadConfiguration>;
+  /** 定向读取此精确记录的实际计量及持久版本，不创建执行器。 */
+  read_context_usage(): Promise<import("@downcity/type").SessionContextUsageState>;
   /** 按 canonical sequence 分页读取消息，不受上下文压缩影响。 */
   messages(input?: ListSessionMessagesInput): Promise<SessionMessagePage>;
   /** 读取尚未处理的持久化交互，仅提供信息，不授予答复权限。 */
