@@ -55,6 +55,7 @@ export async function handle_sdk_session_rpc_request(params: {
     case "sdk.sessions.archived.messages":
     case "sdk.sessions.archived.configuration":
     case "sdk.sessions.archived.interactions":
+    case "sdk.sessions.archived.context_usage":
     case "sdk.sessions.archived.remove": {
       const session_id = request.params.session_id;
       if (!/^[0-9a-f-]{36}$/iu.test(session_id)) throw new Error("session_validation_error");
@@ -66,6 +67,7 @@ export async function handle_sdk_session_rpc_request(params: {
       const data = request.method === "sdk.sessions.archived.messages" ? await view.messages(request.params.input)
         : request.method === "sdk.sessions.archived.configuration" ? await view.configuration()
         : request.method === "sdk.sessions.archived.interactions" ? await view.interactions()
+        : request.method === "sdk.sessions.archived.context_usage" ? await view.read_context_usage()
         : { session_id: view.session_id, metadata: view.metadata, archived: true };
       write_success(request.id, { data });
       return true;

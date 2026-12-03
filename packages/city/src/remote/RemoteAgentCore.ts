@@ -75,6 +75,7 @@ class RemoteAgentSessions implements AgentSessions<RemoteAgentSession> {
     return { ...snapshot,
       messages: async input => { this.assert_open(); return await this.transport.archived_messages(session_id, input); },
       configuration: async () => { this.assert_open(); return await this.transport.archived_configuration(session_id); },
+      read_context_usage: async () => { this.assert_open(); return await this.transport.archived_context_usage(session_id); },
       interactions: async () => { this.assert_open(); return await this.transport.archived_interactions(session_id); },
     };
   }

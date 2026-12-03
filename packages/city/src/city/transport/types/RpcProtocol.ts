@@ -42,7 +42,7 @@ type RpcRequestPayload =
   | {
       /** 请求关联UUID。 */ id: string;
       /** 绑定Agent内精确归档读取/删除，不创建可执行actor。 */
-      method: "sdk.sessions.archived.get" | "sdk.sessions.archived.messages" | "sdk.sessions.archived.configuration" | "sdk.sessions.archived.interactions" | "sdk.sessions.archived.remove";
+      method: "sdk.sessions.archived.get" | "sdk.sessions.archived.messages" | "sdk.sessions.archived.configuration" | "sdk.sessions.archived.interactions" | "sdk.sessions.archived.context_usage" | "sdk.sessions.archived.remove";
       /** 仅有稳定记录身份，无可覆盖的Agent目标。 */
       params: {
         /** 精确归档记录UUID。 */ session_id: string;

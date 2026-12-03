@@ -39,6 +39,7 @@ const AGENT_SCOPED_READ_METHODS: ReadonlySet<string> = new Set([
   "sdk.sessions.archived.messages",
   "sdk.sessions.archived.configuration",
   "sdk.sessions.archived.interactions",
+  "sdk.sessions.archived.context_usage",
   "sdk.sessions.archived.remove",
   "sdk.interactions.list",
   "sdk.interactions.subscribe",

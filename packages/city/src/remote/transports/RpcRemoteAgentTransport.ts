@@ -164,6 +164,10 @@ export class RpcRemoteAgentTransport implements RemoteAgentTransport {
   async archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration> {
     return await this.client.archived_request("configuration", session_id);
   }
+  /** 从 RPC 读取归档记录的持久实际计量，不获取可执行 Session。 */
+  async archived_context_usage(session_id: string): Promise<import("@downcity/type").SessionContextUsageState> {
+    return await this.client.archived_request("context_usage", session_id);
+  }
   async archived_interactions(session_id: string): Promise<SessionInteractionRequest[]> {
     return await this.client.archived_request("interactions", session_id);
   }

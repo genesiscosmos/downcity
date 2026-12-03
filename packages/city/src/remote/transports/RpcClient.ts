@@ -151,7 +151,7 @@ export class RpcClient {
   }
 
   /** 精确归档请求仅发送记录UUID，不能覆盖端点Agent或取得actor。 */
-  async archived_request<T>(action: "get" | "messages" | "configuration" | "interactions" | "remove", session_id: string, input?: ListSessionMessagesInput): Promise<T> {
+  async archived_request<T>(action: "get" | "messages" | "configuration" | "context_usage" | "interactions" | "remove", session_id: string, input?: ListSessionMessagesInput): Promise<T> {
     const response = await this.request<{ /** 固定动作的序列化结果。 */ data: T }>({
       method: `sdk.sessions.archived.${action}`, params: { session_id, ...(input ? { input } : {}) },
     });

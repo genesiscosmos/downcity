@@ -393,6 +393,10 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   async archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration> {
     return await this.archived_read(session_id, "/configuration");
   }
+  /** 通过已有精确归档权限边界读取实际计量与版本。 */
+  async archived_context_usage(session_id: string): Promise<import("@downcity/type").SessionContextUsageState> {
+    return await this.archived_read(session_id, "/context-usage");
+  }
   async archived_interactions(session_id: string): Promise<SessionInteractionRequest[]> {
     return await this.archived_read(session_id, "/interactions");
   }

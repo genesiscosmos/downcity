@@ -117,6 +117,8 @@ export type RemoteAgentTransport = RemoteSessionTransport & import("@/types/remo
   archived_messages(session_id: string, input?: ListSessionMessagesInput): Promise<SessionMessagePage>;
   /** 独立读取该UUID的持久化配置。 */
   archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration>;
+  /** 读取该 UUID 的持久实际计量和版本，不恢复归档 Session 或执行器。 */
+  archived_context_usage(session_id: string): Promise<import("@downcity/type").SessionContextUsageState>;
   /** 读取该UUID的pending信息，不授予响应权限。 */
   archived_interactions(session_id: string): Promise<SessionInteractionRequest[]>;
   /** 删除精确归档记录，执行端仍执行宿主权限校验。 */
