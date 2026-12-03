@@ -11,7 +11,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { chmod, open, rename, unlink } from "node:fs/promises";
 
-/** 将字节内容安全写入目标文件。 */
+import { file_read_version } from "@downcity/type/workspace";
+
+/** 将字节内容安全写入目标文件并返回已提交描述符的版本。 */
 export async function write_file_atomically(params: {
   /** 已通过路径策略校验的目标绝对路径。 */
   file_path: string;
@@ -21,16 +23,18 @@ export async function write_file_atomically(params: {
   overwrite: boolean;
   /** 覆盖时需要保留的原文件权限位。 */
   mode?: number;
-}): Promise<void> {
+  /** 临时文件落盘后、rename 前复核源文件；失败时保留原文件。 */
+  before_commit?: () => Promise<void>;
+}): Promise<string> {
   if (!params.overwrite) {
     const file_handle = await open(params.file_path, "wx", params.mode ?? 0o666);
     try {
       await file_handle.writeFile(params.content);
       await file_handle.sync();
+      return file_read_version(await file_handle.stat());
     } finally {
       await file_handle.close();
     }
-    return;
   }
 
   const directory_path = path.dirname(params.file_path);
@@ -45,14 +49,14 @@ export async function write_file_atomically(params: {
     try {
       await file_handle.writeFile(params.content);
       await file_handle.sync();
+      if (typeof params.mode === "number") await chmod(temporary_path, params.mode);
+      await params.before_commit?.();
+      await rename(temporary_path, params.file_path);
+      temporary_exists = false;
+      return file_read_version(await file_handle.stat());
     } finally {
       await file_handle.close();
     }
-    if (typeof params.mode === "number") {
-      await chmod(temporary_path, params.mode);
-    }
-    await rename(temporary_path, params.file_path);
-    temporary_exists = false;
   } finally {
     if (temporary_exists) {
       await unlink(temporary_path).catch(() => undefined);

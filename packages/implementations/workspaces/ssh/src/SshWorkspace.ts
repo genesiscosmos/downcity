@@ -16,8 +16,8 @@ import type { SshRequestOptions, SshWorkspaceOptions, SshValidation } from "./ty
 const range_schema = z.discriminatedUnion("type", [z.strictObject({ type: z.literal("lines"), offset: z.number().int().nonnegative().optional(), limit: z.number().int().min(1).max(2000).optional(), expected_version: z.string().optional() }), z.strictObject({ type: z.literal("bytes"), offset: z.number().int().nonnegative(), expected_version: z.string().optional() })]);
 const file_schemas = {
     read: z.strictObject({ file_path: z.string().min(1), range: range_schema.optional() }),
-    write: z.strictObject({ file_path: z.string().min(1), content: z.string().max(1024 * 1024), overwrite: z.boolean().optional() }),
-    edit: z.strictObject({ file_path: z.string().min(1), edits: z.array(z.strictObject({ old_text: z.string().min(1).max(10000), new_text: z.string().max(50000) })).min(1).max(10), expected_sha256: z.string().regex(/^[a-fA-F0-9]{64}$/u).optional() }),
+    write: z.strictObject({ file_path: z.string().min(1), content: z.string().max(1024 * 1024), overwrite: z.boolean().optional(), expected_version: z.string().min(1).optional() }),
+    edit: z.strictObject({ file_path: z.string().min(1), edits: z.array(z.strictObject({ old_text: z.string().min(1).max(10000), new_text: z.string().max(50000) })).min(1).max(10), expected_version: z.string().min(1).optional() }),
 };
 const search_schemas = {
     grep: z.strictObject({ query: z.string().min(1), path: z.string().optional(), glob: z.array(z.string()).max(20).optional(), case_sensitive: z.boolean().optional(), literal: z.boolean().optional(), max_results: z.number().int().min(1).max(2000).optional() }),
@@ -48,7 +48,7 @@ export class SshWorkspace implements WorkspaceRuntime {
         this.shell = new SshShell(this.connection, this.files);
         this.tools = {};
         for (const action of ["read", "write", "edit"] as const) {
-            this.tools[action] = define_agent_tool({ description: `${action} a file on the SSH Workspace. Remote files are rooted; text reads return at most 64 KiB.`, input_schema: file_schemas[action], execute: async (input, context) => {
+            this.tools[action] = define_agent_tool({ description: `${action} a file on the SSH Workspace. Remote files are rooted; text reads return at most 64 KiB. Read before editing or replacing an existing file. This Session tracks successful project read/edit/write versions automatically; expected_version optionally checks the latest file_version. On file_changed read again and review the current content. overwrite=true cannot bypass conflicts. Group related edits and run dependent calls sequentially.`, input_schema: file_schemas[action], execute: async (input, context) => {
                     const parsed = file_schemas[action].parse(input);
                     if (action === "read") {
                         const attachment = await context.read_attachment?.(parsed as ReadFileToolInput);
@@ -57,7 +57,7 @@ export class SshWorkspace implements WorkspaceRuntime {
                     }
                     await this.ready();
                     const effects: ToolEffect[] = [];
-                    const result = await this.files.run_file_action({ action, input: parsed } as FileToolActionRequest, { on_file_mutation: (mutation) => { effects.push(create_workspace_file_mutation_effect(mutation)); } }, context.abort_signal);
+                    const result = await this.files.run_file_action({ action, input: parsed } as FileToolActionRequest, { on_file_mutation: (mutation) => { effects.push(create_workspace_file_mutation_effect(mutation)); } }, context.abort_signal, context.observed_file_versions);
                     if (action === "read" && result.success && "type" in result && result.type === "binary")
                         return await read_ssh_media(this.files, result, context);
                     return { output: result, effects, messages: [] };

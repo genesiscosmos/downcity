@@ -26,7 +26,7 @@
   --activity-diff-removed-marker: var(--diff-removed-marker);
   --activity-caret-background: var(--field-foreground);
 
-  --status-panel-background: var(--context-background);
+  --status-panel-background: var(--theme-panel-background);
   --status-panel-foreground: var(--surface-row-foreground);
   --status-panel-muted-foreground: var(--surface-muted-foreground);
   --status-panel-subtle-foreground: var(--surface-subtle-foreground);
@@ -48,4 +48,9 @@
   --interaction-choice-accent: var(--field-foreground);
   --interaction-command-background: var(--surface-container-background);
   --interaction-command-focus-background: var(--menu-item-active-background);
+}
+
+/* The painted StatusPanel owns its scene fill without changing generic embedded surfaces. */
+:where(.chat-status-surface) {
+  --context-background: var(--status-panel-background);
 }

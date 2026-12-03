@@ -1,9 +1,7 @@
 /**
- * Paint explicit product surfaces without changing layout. Repeated Card roles use an inset
- * boundary to remain visible without inventing an unbounded depth/color ladder. Native layout
- * wrappers inherit the nearest role and never paint an extra surface.
+ * Paint explicit product surfaces without adding decorative edges or changing layout.
+ * Surface fills and spacing express grouping; wrappers inherit their nearest real surface.
  */
 @layer components {
   [data-surface-context] { background-color: var(--context-background); color: var(--foreground); }
-  :is(.dc-card, .dc-setting-group, .chat-status-surface, [data-surface-context="embedded"]) { box-shadow: inset 0 0 0 1px var(--context-surface-border); }
 }

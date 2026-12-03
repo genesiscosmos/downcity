@@ -10,7 +10,7 @@
 import { constants, lstat, mkdir, open, readFile } from "node:fs/promises";
 import path from "node:path";
 import { read_image_dimensions, image_header_bytes, type ImageDimensions } from "@downcity/type/workspace";
-import type { WorkspaceSandboxMount } from "@downcity/type/shell";
+import type { FileActionContext } from "@/types/workspace/FileAction.js";
 import type {
   EditFileToolInput,
   EditFileToolResult,
@@ -39,7 +39,9 @@ import {
   normalize_text_to_lf,
 } from "@/workspace/file/FileEncoding.js";
 import { write_file_atomically } from "@/workspace/file/FileAtomicWriter.js";
-import { read_file_tool_input_schema } from "@/workspace/tool/FileToolSchemas.js";
+import { with_file_action_lock } from "./FileActionLock.js";
+import { expected_file_version, observe_file_version } from "@downcity/type/workspace";
+import { read_file_tool_input_schema, edit_file_tool_input_schema, write_file_tool_input_schema } from "@/workspace/tool/FileToolSchemas.js";
 import { read_text_window, file_read_version, MAX_TEXT_WINDOW_BYTES } from "./FileReadWindow.js";
 
 const DEFAULT_READ_LINES = 500;
@@ -114,6 +116,15 @@ async function file_exists(file_path: string): Promise<boolean> {
   }
 }
 
+/** 删除也视为版本变化；只把不存在映射为空，权限等错误仍原样失败。 */
+async function current_file_version(file_path: string): Promise<string | undefined> {
+  try { return file_read_version(await lstat(file_path)); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 /** 在内存读取前限制单文件大小。 */
 async function read_limited_file(file_path: string): Promise<Buffer> {
   const metadata = await lstat(file_path);
@@ -134,18 +145,6 @@ function split_text_lines(content: string): string[] {
   const lines = normalized.split("\n");
   if (normalized.endsWith("\n")) lines.pop();
   return lines;
-}
-
-/** 文件 action 共用的项目上下文。 */
-interface FileActionContext {
-  /** Shell 当前绑定的项目根目录。 */
-  readonly root_path: string;
-  /** 当前隔离环境已成立的挂载，用于翻译沙箱内绝对路径。 */
-  readonly mounts?: readonly WorkspaceSandboxMount[];
-  /** 成功提交的修改观察者。 */
-  readonly mutation_observer?: WorkspaceFileMutationObserver;
-  /** 当前工具读取取消信号，在读取块边界检查。 */
-  readonly abort_signal?: AbortSignal;
 }
 
 /** 执行文件读取。 */
@@ -303,14 +302,21 @@ async function write_file_action(
         file_path,
       });
     }
+    const previous_version = existed ? file_read_version(await lstat(file_path)) : undefined;
+    if (existed && (!input.expected_version || input.expected_version !== previous_version)) throw changed_file(file_path);
+    if (!existed && input.expected_version) throw changed_file(file_path);
     const before = existed
       ? await capture_existing_file_state(file_path)
       : missing_file_state();
     const mode = existed ? (await lstat(file_path)).mode & 0o7777 : undefined;
     await mkdir(path.dirname(file_path), { recursive: true });
-    await write_file_atomically({
+    const file_version = await write_file_atomically({
       file_path,
       content,
+      before_commit: async () => {
+        context.abort_signal?.throwIfAborted();
+        if (previous_version !== await current_file_version(file_path)) throw changed_file(file_path);
+      },
       overwrite: existed,
       ...(typeof mode === "number" ? { mode } : {}),
     });
@@ -323,6 +329,7 @@ async function write_file_action(
     return {
       success: true,
       file_path,
+      file_version,
       bytes_written: content.byteLength,
       lines_written: count_text_lines(normalized_content),
       overwritten: existed,
@@ -406,7 +413,10 @@ async function edit_file_action(
       }
     }
 
+    const previous_version = file_read_version(await lstat(file_path));
+    if (!input.expected_version || input.expected_version !== previous_version) throw changed_file(file_path);
     const buffer = await read_limited_file(file_path);
+    if (await current_file_version(file_path) !== previous_version) throw changed_file(file_path);
     if (is_binary_file(buffer)) {
       throw new FileToolRuntimeError({
         error_code: "binary_file",
@@ -415,15 +425,6 @@ async function edit_file_action(
       });
     }
     const previous_sha256 = create_file_sha256(buffer);
-    const expected_sha256 = String(input.expected_sha256 || "").trim().toLowerCase();
-    if (expected_sha256 && expected_sha256 !== previous_sha256) {
-      throw new FileToolRuntimeError({
-        error_code: "file_changed",
-        message: `File changed since it was read: ${file_path}`,
-        file_path,
-      });
-    }
-
     const decoded = decode_text_file(buffer);
     const original_content = decoded.content;
     const eol = detect_text_eol(original_content);
@@ -497,9 +498,13 @@ async function edit_file_action(
       });
     }
     const mode = (await lstat(file_path)).mode & 0o7777;
-    await write_file_atomically({
+    const file_version = await write_file_atomically({
       file_path,
       content: next_buffer,
+      before_commit: async () => {
+        context.abort_signal?.throwIfAborted();
+        if (await current_file_version(file_path) !== previous_version) throw changed_file(file_path);
+      },
       overwrite: true,
       mode,
     });
@@ -512,6 +517,7 @@ async function edit_file_action(
     return {
       success: true,
       file_path,
+      file_version,
       applied: matches.length,
       details: matches.map((item) => item.detail),
       new_total_lines: count_text_lines(next_content),
@@ -523,23 +529,50 @@ async function edit_file_action(
   }
 }
 
-/** 执行一个文件 action。 */
-export async function run_file_action(
-  context: FileActionContext,
-  request: FileToolActionRequest,
-): Promise<FileToolActionResult> {
-  switch (request.action) {
-    case "read":
-      return await read_file_action(context, request.input);
-    case "write":
-      return await write_file_action(context, request.input);
-    case "edit":
-      return await edit_file_action(context, request.input);
-    default:
-      return {
-        success: false,
-        error_code: "internal_error",
-        message: `Unknown file action: ${String((request as { action?: unknown }).action)}`,
-      };
-  }
+/** 版本冲突始终要求重新读取，不能通过覆盖写入绕过。 */
+function changed_file(file_path: string): FileToolRuntimeError {
+  return new FileToolRuntimeError({ error_code: "file_changed", file_path,
+    message: "File version is missing or changed. Read this file again, review its current content, then retry the edit with the latest version. Do not overwrite to bypass this conflict." });
+}
+
+/** 同路径工具读写在同一锁中完成，并只登记本次实际返回的版本。 */
+export async function run_file_action(context: FileActionContext, request: FileToolActionRequest): Promise<FileToolActionResult> {
+  let file_path = request.input.file_path;
+  try {
+    const schema = request.action === "read" ? read_file_tool_input_schema : request.action === "write" ? write_file_tool_input_schema : edit_file_tool_input_schema;
+    const parsed = schema.safeParse(request.input);
+    if (!parsed.success) throw new FileToolRuntimeError({ error_code: "invalid_path", message: parsed.error.message });
+    const resolved = await resolve_file_tool_path({ root_path: context.root_path, file_path,
+      allow_missing: request.action === "write", mounts: context.mounts });
+    file_path = resolved.file_path;
+    return await with_file_action_lock(file_path, async () => {
+      const key = `local:${file_path}`;
+      try {
+        // 排队期间路径可能发生变化，再次验证边界与锁身份。
+        const current = await resolve_file_tool_path({ root_path: context.root_path, file_path: request.input.file_path,
+          allow_missing: request.action === "write", mounts: context.mounts });
+        if (current.file_path !== file_path) throw changed_file(file_path);
+        context.abort_signal?.throwIfAborted();
+        let result: FileToolActionResult;
+        if (request.action === "read") result = await read_file_action(context, request.input);
+        else {
+          const expected_version = expected_file_version(context.observed_versions, key, request.input.expected_version);
+          if (request.input.expected_version && !expected_version) throw changed_file(file_path);
+          result = request.action === "write"
+            ? await write_file_action(context, { ...request.input, expected_version })
+            : await edit_file_action(context, { ...request.input, expected_version });
+        }
+        if (!result.success && result.error_code === "file_changed") context.observed_versions?.delete(key);
+        if (result.success && result.file_version) {
+          if (result.file_path !== file_path) throw changed_file(file_path);
+          if (await current_file_version(file_path) !== result.file_version) throw changed_file(file_path);
+          observe_file_version(context.observed_versions, key, result.file_version);
+        }
+        return result;
+      } catch (error) {
+        if (error instanceof FileToolRuntimeError && error.error_code === "file_changed") context.observed_versions?.delete(key);
+        throw error;
+      }
+    }, context.abort_signal);
+  } catch (error) { return to_file_tool_failure(error, file_path); }
 }

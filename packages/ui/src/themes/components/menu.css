@@ -14,7 +14,7 @@
   --menu-item-disabled-foreground: var(--tone-neutral-solid);
   --menu-label-foreground: var(--muted-foreground);
   --menu-shortcut-foreground: var(--subtle-foreground, var(--muted-foreground));
-  --menu-separator-background: var(--context-surface-border);
+  --menu-separator-background: var(--divider);
   --menu-danger-foreground: var(--tone-danger-text);
   --menu-danger-hover-background: var(--tone-danger-fill-subtle);
   --menu-danger-hover-foreground: var(--tone-danger-text-strong);

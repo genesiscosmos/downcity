@@ -11,7 +11,7 @@
   --navigation-selected-foreground: var(--selection-foreground);
   --navigation-tab-background: var(--context-raised-background);
   --navigation-indicator: var(--foreground);
-  --navigation-divider: var(--context-surface-border);
+  --navigation-divider: var(--divider);
   --navigation-focus-ring: var(--tone-neutral-solid);
   --navigation-disabled-foreground: var(--tone-neutral-solid);
   --navigation-disabled-background: var(--tone-neutral-fill-subtle);

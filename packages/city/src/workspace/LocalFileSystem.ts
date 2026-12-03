@@ -262,9 +262,11 @@ export class LocalFileSystem implements FileSystem {
     request: FileToolActionRequest,
     observer?: WorkspaceFileMutationObserver,
     abort_signal?: AbortSignal,
+    observed_versions?: Map<string, string>,
   ): Promise<FileToolActionResult> {
     return await run_file_action({
       root_path: this.root_path,
+      observed_versions,
       ...(this.mounts() ? { mounts: this.mounts() } : {}),
       ...(observer ? { mutation_observer: observer } : {}),
       ...(abort_signal ? { abort_signal } : {}),

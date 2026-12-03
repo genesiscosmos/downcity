@@ -11,7 +11,7 @@
   --surface-row-selected-hover-background: var(--context-control-pressed);
   --surface-row-selected-pressed-background: var(--context-control-pressed);
   --surface-row-selected-foreground: var(--selection-foreground);
-  --surface-divider: var(--context-surface-border);
+  --surface-divider: var(--divider);
   --surface-media-background: var(--context-control-background);
   --surface-media-border: var(--context-surface-border);
   --surface-focus-ring: var(--tone-neutral-solid);

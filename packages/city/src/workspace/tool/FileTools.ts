@@ -31,7 +31,7 @@ import {
 export function create_file_tools(runner: FileToolRunner): FileToolSet {
   const read = define_agent_tool<ReadFileToolInput, WorkspaceToolActionResult<ReadFileToolResult>>({
     description:
-      "Read a project file or an attachment owned by this Session. Attachments always include a path reference. Small static PNG/JPEG/WebP images may already be included; call read when content_delivery is reference_only or other content is needed. Images and PDFs up to 2 MiB are explicitly attached to the next model step. For images, PDFs, and the default first text read, pass only file_path. Optional text range must choose one mode: {type:'lines',offset:0,limit:100} or {type:'bytes',offset:<next_byte_offset>,expected_version:<file_version>}. Do not invent versions. Text output is bounded to 64 KiB and 500 lines by default. Other binary files return metadata only and may require conversion tools.",
+      "Read a project file or an attachment owned by this Session. Attachments always include a path reference. Small static PNG/JPEG/WebP images may already be included; call read when content_delivery is reference_only or other content is needed. Images and PDFs up to 2 MiB are explicitly attached to the next model step. For images, PDFs, and the default first text read, pass only file_path. Optional text range must choose one mode: {type:'lines',offset:0,limit:100} or {type:'bytes',offset:<next_byte_offset>,expected_version:<file_version>}. Do not invent versions. Text output is bounded to 64 KiB and 500 lines by default. Other binary files return metadata only and may require conversion tools. Successful project reads update this Session’s tracked version for edits; attachment reads do not.",
     input_schema: read_file_tool_input_schema,
     execute: async (
       input: ReadFileToolInput,
@@ -42,7 +42,7 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
       const output = await context.read_attachment?.(input) ?? await runner.run_file_action({
         action: "read",
         input,
-      }, undefined, context.abort_signal) as ReadFileToolResult;
+      }, undefined, context.abort_signal, context.observed_file_versions) as ReadFileToolResult;
       context.abort_signal?.throwIfAborted();
       const messages: WorkspaceToolActionResult<ReadFileToolResult>["messages"] = [];
       if (
@@ -85,10 +85,11 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
 
   const write = define_agent_tool<WriteFileToolInput, WorkspaceToolActionResult<WriteFileToolResult>>({
     description:
-      "Create a new UTF-8 text file or atomically replace an existing file when overwrite=true. Parent directories are created automatically. Emit file_path before content. Use edit for changes to existing files. Keep each call small enough to finish generating; organize long documents by section and save large SVG illustrations as separate files.",
+      "Create a new UTF-8 text file or atomically replace an existing file when overwrite=true. Parent directories are created automatically. Emit file_path before content. Use edit for changes to existing files. Replacing an existing file also checks this Session’s latest observed version; overwrite=true does not bypass file_changed. Read again and review current content after a conflict. Keep each call small enough to finish generating; organize long documents by section and save large SVG illustrations as separate files.",
     input_schema: write_file_tool_input_schema,
     execute: async (
       input: WriteFileToolInput,
+      context,
     ): Promise<WorkspaceToolActionResult<WriteFileToolResult>> => {
       const effects: ToolEffect[] = [];
       const output = await runner.run_file_action({
@@ -98,17 +99,18 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
         on_file_mutation: (mutation) => {
           effects.push(create_workspace_file_mutation_effect(mutation));
         },
-      }) as WriteFileToolResult;
+      }, context.abort_signal, context.observed_file_versions) as WriteFileToolResult;
       return { output, messages: [], effects };
     },
   });
 
   const edit = define_agent_tool<EditFileToolInput, WorkspaceToolActionResult<EditFileToolResult>>({
     description:
-      "Atomically edit one text file using exact replacements. Every edits[].old_text must match exactly once in the original file, and edit regions must not overlap. Combine related changes to one file in a single call. Pass edits as a JSON array, never a JSON-encoded string. If validation fails, correct the original edit input instead of rewriting the entire file. Keep large changes scoped to sections.",
+      "Atomically edit one text file using exact replacements. Every edits[].old_text must match exactly once in the original file, and edit regions must not overlap. Combine related changes to one file in a single call. Pass edits as a JSON array, never a JSON-encoded string. If validation fails, correct the original edit input instead of rewriting the entire file. Keep large changes scoped to sections. Read first. The runtime tracks the latest successful project read/edit/write version in this Session, so sequential edits can omit expected_version. When supplied, expected_version must match the latest observation. On file_changed, read again and re-evaluate your edits; never use overwrite to bypass conflicts. Combine related edits; perform dependent calls in order.",
     input_schema: edit_file_tool_input_schema,
     execute: async (
       input: EditFileToolInput,
+      context,
     ): Promise<WorkspaceToolActionResult<EditFileToolResult>> => {
       const effects: ToolEffect[] = [];
       const output = await runner.run_file_action({
@@ -118,7 +120,7 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
         on_file_mutation: (mutation) => {
           effects.push(create_workspace_file_mutation_effect(mutation));
         },
-      }) as EditFileToolResult;
+      }, context.abort_signal, context.observed_file_versions) as EditFileToolResult;
       return { output, messages: [], effects };
     },
   });

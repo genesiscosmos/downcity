@@ -74,6 +74,8 @@ export interface WriteFileToolInput {
   content: string;
   /** 文件存在时是否允许覆盖，默认不允许。 */
   overwrite?: boolean;
+  /** 最近读取或成功修改返回的版本；覆盖已有文件时须有显式或 Session 观察版本。 */
+  expected_version?: string;
 }
 
 /** 单项精确文本编辑。 */
@@ -90,8 +92,8 @@ export interface EditFileToolInput {
   file_path: string;
   /** 一次原子应用的精确文本编辑列表。 */
   edits: FileEditOperation[];
-  /** 可选的读取时 SHA-256；文件变化后拒绝编辑。 */
-  expected_sha256?: string;
+  /** 最近读取或成功修改返回的版本；省略时使用当前 Session 的观察版本。 */
+  expected_version?: string;
 }
 
 /** 文件工具统一失败结果。 */
@@ -132,8 +134,8 @@ export interface ReadFileToolSuccess {
   next_byte_offset?: number;
   /** 本次披露文本开始的原始字节位置，分段读取时提供。 */
   start_byte?: number;
-  /** 源文件的稳定元信息版本，续读时通过 expected_version 校验。 */
-  file_version?: string;
+  /** 源文件的稳定元信息版本，可用于续读、编辑与覆盖的 expected_version 校验。 */
+  file_version: string;
   /** 当前文件被识别为文本、图片还是其他二进制文件。 */
   type: "text" | "image" | "binary";
   /** 当前文件的 MIME 类型。 */
@@ -162,6 +164,8 @@ export interface WriteFileToolSuccess {
   overwritten: boolean;
   /** 写入完成后的 ISO 时间戳。 */
   timestamp: string;
+  /** 本次成功提交的文件版本，可直接作为下一次修改的前置条件。 */
+  file_version: string;
   /** 写入后文件内容的 SHA-256。 */
   sha256: string;
 }
@@ -190,6 +194,8 @@ export interface EditFileToolSuccess {
   details: FileEditDetail[];
   /** 编辑后文件的总行数。 */
   new_total_lines: number;
+  /** 本次成功提交的文件版本，可直接作为下一次修改的前置条件。 */
+  file_version: string;
   /** 编辑前文件内容的 SHA-256。 */
   previous_sha256: string;
   /** 编辑后文件内容的 SHA-256。 */
@@ -243,6 +249,8 @@ export interface FileToolRunner {
     observer?: WorkspaceFileMutationObserver,
     /** 工具调用取消信号；读取前及文本扫描的块边界检查。 */
     abort_signal?: AbortSignal,
+    /** 当前 Session 持有的有界观察版本；不持久化，恢复后重新读取。 */
+    observed_versions?: Map<string, string>,
   ): Promise<FileToolActionResult>;
 }
 

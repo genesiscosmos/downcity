@@ -1,10 +1,29 @@
 /** SSH rooted 文件能力；所有文件字节和路径均留在远端处理，RPC 无自动重试。 */
 import path from "node:path";
+import { expected_file_version, observe_file_version } from "@downcity/type/workspace";
+
+/** 只保留活动事务的队列；同进程跨 Workspace 排序，完成后删除。 */
+const file_action_queues = new Map<string, Promise<void>>();
 import type { FileSystem, WorkspaceDirectoryEntry, FileToolActionRequest, FileToolActionResult, SearchToolActionRequest, SearchToolActionResult, WorkspaceFileMutationObserver } from "@downcity/type/workspace";
 import type { SshConnection } from "./SshConnection.js";
 import { ssh_runtime_command } from "./SshInitialization.js";
 import { remote_program } from "./RemoteProgram.js";
 import type { SshRequestOptions, SshFileMetadata, SshRpcResponse } from "./types/Ssh.js";
+/** 工具事务队列独立于 SDK 的 with_file_lock，避免嵌套使用同名锁造成自等待。 */
+async function with_file_action_queue<T>(key: string, action: () => Promise<T>): Promise<T> {
+    const previous = file_action_queues.get(key) ?? Promise.resolve();
+    let release = () => {};
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const queued = previous.then(() => pending);
+    file_action_queues.set(key, queued);
+    await previous;
+    try { return await action(); }
+    finally {
+        release();
+        if (file_action_queues.get(key) === queued) file_action_queues.delete(key);
+    }
+}
+
 /** 具有远端错误码的文件失败。 */
 export class SshFileError extends Error {
     constructor(readonly code: string, message: string) { super(message); }
@@ -91,16 +110,30 @@ export class SshFileSystem implements FileSystem {
                 this.locks.delete(key);
         }
     }
-    async run_file_action(request: FileToolActionRequest, observer?: WorkspaceFileMutationObserver, abort_signal?: AbortSignal): Promise<FileToolActionResult> {
+    async run_file_action(request: FileToolActionRequest, observer?: WorkspaceFileMutationObserver, abort_signal?: AbortSignal, observed_versions?: Map<string, string>): Promise<FileToolActionResult> {
         try {
-            const result = await this.rpc<FileToolActionResult>("file_action", { ...request, input: { ...request.input, file_path: this.resolve_path(request.input.file_path) } }, { signal: abort_signal, mutation: request.action !== "read" });
-            if (result.success && request.action !== "read" && "sha256" in result) {
+            const canonical_path = await this.rpc<string>("canonical_path", { path: this.resolve_path(request.input.file_path) }, { signal: abort_signal });
+            const key = `ssh:${this.connection.host}:${canonical_path}`;
+            return await with_file_action_queue(key, async () => {
                 try {
-                    observer?.on_file_mutation({ file_path: result.file_path, before: { exists: request.action === "edit" || ("overwritten" in result && result.overwritten), ...("previous_sha256" in result ? { sha256: result.previous_sha256 } : {}) }, after: { exists: true, sha256: result.sha256, ...(request.action === "write" ? { content: request.input.content } : {}) } });
+                    abort_signal?.throwIfAborted();
+                    const expected_version = request.action === "read" ? undefined : expected_file_version(observed_versions, key, request.input.expected_version);
+                    if (request.action !== "read" && request.input.expected_version && !expected_version) throw new SshFileError("file_changed", "Read this file again and review its content before retrying; do not overwrite to bypass a conflict.");
+                    const result = await this.rpc<FileToolActionResult>("file_action", { ...request, input: { ...request.input, file_path: canonical_path, ...(request.action !== "read" ? { expected_version } : {}) } }, { signal: abort_signal, mutation: request.action !== "read" });
+                    if (result.success && result.file_path !== canonical_path) throw new SshFileError("file_changed", "File path changed during access; read it again before retrying.");
+                    if (result.success && result.file_version) observe_file_version(observed_versions, key, result.file_version);
+                    if (result.success && request.action !== "read" && "sha256" in result) {
+                        try {
+                            observer?.on_file_mutation({ file_path: result.file_path, before: { exists: request.action === "edit" || ("overwritten" in result && result.overwritten), ...("previous_sha256" in result ? { sha256: result.previous_sha256 } : {}) }, after: { exists: true, sha256: result.sha256, ...(request.action === "write" ? { content: request.input.content } : {}) } });
+                        }
+                        catch { /* 已提交，不以观察失败回滚真实结果。 */ }
+                    }
+                    return result;
+                } catch (error) {
+                    if (error instanceof SshFileError && error.code === "file_changed") observed_versions?.delete(key);
+                    throw error;
                 }
-                catch { /* 已提交，不以观察失败回滚真实结果。 */ }
-            }
-            return result;
+            });
         }
         catch (error) {
             if (!(error instanceof SshFileError))

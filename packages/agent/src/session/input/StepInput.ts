@@ -33,6 +33,8 @@ import { resolve_model_client } from "@/model/DeferredModelClient.js";
 
 /** 当前 Session 的每步模型输入装配者。 */
 export class StepInput {
+  /** 当前 Session 的瞬时文件观察状态；随输入组件释放，恢复时为空。 */
+  private readonly observed_file_versions = new Map<string, string>();
   private readonly options: StepInputOptions;
   private effective_instruction_blocks: AgentSessionSystemBlock[];
   /** 当前目录对应的环境变量快照；由目录实例提供。 */
@@ -607,6 +609,7 @@ export class StepInput {
       session_id: this.options.session_id,
       ...session_call_context(read_session_call_context(this.options)),
       ...(workspace ? { workspace } : {}),
+      observed_file_versions: this.observed_file_versions,
       read_attachment: async (input: import("@downcity/type/workspace").ReadFileToolInput) => {
         site.abort_signal?.throwIfAborted();
         const attachments = this.options.store.attachments;

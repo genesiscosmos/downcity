@@ -30,12 +30,13 @@ export const read_file_tool_input_schema = z.strictObject({
 });
 
 /** write 工具输入 schema。 */
-export const write_file_tool_input_schema = z.object({
+export const write_file_tool_input_schema = z.strictObject({
   file_path: z
     .string()
     .min(1)
     .describe("Project-relative or absolute file path. A sandbox-internal path such as /workspace/a.ts is mapped back to the project root. Paths outside the project root are rejected."),
   content: z.string().describe("Complete UTF-8 text content to write. Emit file_path first. Keep calls bounded; prefer section edits for existing documents and separate files for large SVG illustrations."),
+  expected_version: z.string().min(1).optional().describe("Version for replacing an existing file; defaults to this Session’s latest observed version. overwrite=true does not bypass conflicts. Read again after file_changed."),
   overwrite: z
     .boolean()
     .optional()
@@ -57,7 +58,7 @@ export const file_edit_operation_schema = z.object({
 });
 
 /** edit 工具输入 schema。 */
-export const edit_file_tool_input_schema = z.object({
+export const edit_file_tool_input_schema = z.strictObject({
   file_path: z
     .string()
     .min(1)
@@ -67,9 +68,5 @@ export const edit_file_tool_input_schema = z.object({
     .min(1)
     .max(10)
     .describe("One to ten non-overlapping exact replacements applied atomically. Must be a JSON array of objects, not a JSON-encoded string. Correct validation errors in this input instead of switching to a full-file rewrite."),
-  expected_sha256: z
-    .string()
-    .regex(/^[a-fA-F0-9]{64}$/)
-    .optional()
-    .describe("Optional SHA-256 returned by read. The edit is rejected if the file changed."),
+  expected_version: z.string().min(1).optional().describe("Optional file_version from the latest successful read/edit/write. Omit to use this Session’s tracked version. Read first; on file_changed read again and re-evaluate the edits."),
 });

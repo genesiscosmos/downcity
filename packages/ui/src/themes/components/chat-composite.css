@@ -12,13 +12,11 @@
   --chat-border: var(--border);
   --chat-subtle-border: var(--border-subtle);
   --chat-message-background: var(--tone-neutral-fill);
-  --chat-user-message-background: var(--tone-neutral-fill-strong);
-  --chat-message-border: var(--context-surface-border);
+  --chat-user-message-background: var(--theme-panel-background);
   --chat-detail-background: var(--context-object-background);
   --chat-inline-code-background: var(--context-object-background);
   --chat-interaction-background: var(--surface-brand);
   --chat-prompt-background: var(--context-object-background);
-  --chat-composer-border: var(--context-surface-border);
   --chat-composer-invalid-background: var(--control-invalid);
   --chat-composer-invalid-focus: var(--control-invalid-focus);
   --chat-error-background: var(--tag-danger-subtle-background);
@@ -80,5 +78,7 @@
   --chat-composer-surface-background: var(--chat-composer-invalid-focus);
 }
 :where(.chat-composer[data-surface-context="embedded"]) {
+  --context-button-hover: var(--theme-button-panel-hover);
+  --context-button-pressed: var(--theme-button-panel-pressed);
   --context-background: var(--chat-composer-surface-background);
 }

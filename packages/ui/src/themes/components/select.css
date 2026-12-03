@@ -15,6 +15,6 @@
   --select-item-disabled-foreground: var(--tone-neutral-solid);
   --select-description-foreground: var(--tone-neutral-text);
   --select-group-foreground: var(--tone-neutral-text);
-  --select-separator-background: var(--context-surface-border);
+  --select-separator-background: var(--divider);
   --select-scroll-foreground: var(--tone-neutral-text);
 }

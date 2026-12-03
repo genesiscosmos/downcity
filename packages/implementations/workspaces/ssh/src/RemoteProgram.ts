@@ -4,7 +4,7 @@
  * 只依赖已安装的 Python 3.8+、POSIX 文件系统和搜索时使用的 ripgrep。
  */
 export const remote_program = String.raw `
-import os, sys, json, stat, base64, hashlib, tempfile, datetime, subprocess, errno, fcntl, ctypes, shutil, codecs, signal
+import os, sys, json, stat, base64, hashlib, tempfile, datetime, subprocess, errno, fcntl, ctypes, shutil, codecs, signal, time
 request = json.load(sys.stdin)
 root = os.path.realpath(request['root'])
 operation = request['operation']
@@ -77,7 +77,18 @@ def read_bytes(value):
         if len(content) > MAX_FILE: fail('file_too_large', 'File exceeds 64 MiB')
         return content
 
-def write_atomic(value, content, overwrite=True, expected=None):
+def info_version(info):
+    return '%s:%s:%s:%s:%s' % (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+def current_version(value):
+    try:
+        with open_file(value) as stream: return info_version(os.fstat(stream.fileno()))
+    except FileNotFoundError: return None
+
+def changed_file():
+    fail('file_changed', 'Read this file again, review its content, then retry with the latest version. Do not overwrite to bypass a conflict.')
+
+def write_atomic(value, content, overwrite=True, expected=None, expected_version=None):
     descriptor, name = parent(value, True)
     if name == '.': fail('invalid_path', 'Cannot replace Workspace root')
     temporary_name = '.downcity-' + os.urandom(16).hex()
@@ -100,15 +111,21 @@ def write_atomic(value, content, overwrite=True, expected=None):
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
-        if overwrite:
-            os.rename(temporary_name, name, src_dir_fd=descriptor, dst_dir_fd=descriptor)
-        else:
-            os.link(temporary_name, name, src_dir_fd=descriptor, dst_dir_fd=descriptor, follow_symlinks=False)
-            os.unlink(temporary_name, dir_fd=descriptor)
+            if exists: os.fchmod(stream.fileno(), mode)
+            # 临时文件落盘后、提交前复核；外部编辑器不遵循工具锁，仍不构成 OS CAS。
+            if expected_version and current_version(value) != expected_version: changed_file()
+            if expected == 'missing' and current_version(value) is not None: changed_file()
+            if expected not in [None, 'missing'] and hashlib.sha256(read_bytes(value)).hexdigest() != expected: changed_file()
+            if overwrite:
+                os.rename(temporary_name, name, src_dir_fd=descriptor, dst_dir_fd=descriptor)
+            else:
+                os.link(temporary_name, name, src_dir_fd=descriptor, dst_dir_fd=descriptor, follow_symlinks=False)
+                os.unlink(temporary_name, dir_fd=descriptor)
+            committed_version = info_version(os.fstat(stream.fileno()))
         try: os.fsync(descriptor)
         except OSError as error:
             if error.errno != errno.EINVAL: raise
-        return exists
+        return exists, committed_version
     finally:
         try: os.unlink(temporary_name, dir_fd=descriptor)
         except FileNotFoundError: pass
@@ -141,8 +158,34 @@ def raw_line(stream, limit, encoding):
     return bytes(content)
 
 def file_action():
+    value = arguments['input']['file_path']
+    absolute = os.path.join(root, relative(value))
+    lock_root = os.path.join(tempfile.gettempdir(), 'downcity-file-actions-' + str(os.getuid()))
+    os.makedirs(lock_root, mode=0o700, exist_ok=True)
+    lock_path = os.path.join(lock_root, hashlib.sha256(absolute.encode('utf-8')).hexdigest() + '.flock')
+    # 固定 inode 的 flock，进程退出自动释放；锁文件不能 unlink，避免出现两把锁。
+    descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    try:
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline: fail('internal_error', 'Remote file tool lock timed out')
+                time.sleep(0.02)
+        if os.path.join(root, relative(value)) != absolute: changed_file()
+        result = file_action_unlocked()
+        if result.get('file_version') != current_version(value): changed_file()
+        return result
+    finally: os.close(descriptor)
+
+def file_action_unlocked():
     action = arguments['action']
     data = arguments['input']
+    allowed = {'read': {'file_path', 'range'}, 'write': {'file_path', 'content', 'overwrite', 'expected_version'}, 'edit': {'file_path', 'edits', 'expected_version'}}
+    if action not in allowed or set(data) - allowed[action]: fail('invalid_path', 'Invalid file action input fields')
+    if data.get('expected_version') is not None and (not isinstance(data['expected_version'], str) or not data['expected_version']): fail('invalid_path', 'expected_version must be a non-empty file_version')
     value = data['file_path']
     absolute = os.path.join(root, relative(value))
     if action == 'read':
@@ -205,11 +248,17 @@ def file_action():
     if action == 'write':
         content = data['content'].encode('utf-8')
         if len(content) > MAX_WRITE: fail('content_too_large', 'Write exceeds 1 MiB')
-        overwritten = write_atomic(value, content, data.get('overwrite', False))
-        return dict(success=True, file_path=absolute, bytes_written=len(content), lines_written=len(data['content'].splitlines()), overwritten=overwritten, timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(), sha256=hashlib.sha256(content).hexdigest())
+        previous_version = current_version(value)
+        if previous_version is not None and not data.get('overwrite', False): fail('file_exists', 'File already exists; use overwrite=true')
+        if previous_version is not None and (not data.get('expected_version') or data['expected_version'] != previous_version): changed_file()
+        if previous_version is None and data.get('expected_version'): changed_file()
+        overwritten, committed_version = write_atomic(value, content, data.get('overwrite', False), None if previous_version else 'missing', previous_version)
+        return dict(success=True, file_path=absolute, bytes_written=len(content), lines_written=len(data['content'].splitlines()), overwritten=overwritten, timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(), file_version=committed_version, sha256=hashlib.sha256(content).hexdigest())
+    previous_version = current_version(value)
+    if not data.get('expected_version') or data['expected_version'] != previous_version: changed_file()
     original = read_bytes(value)
+    if current_version(value) != previous_version: changed_file()
     previous_sha = hashlib.sha256(original).hexdigest()
-    if data.get('expected_sha256') and data['expected_sha256'] != previous_sha: fail('file_changed', 'SHA256 does not match')
     _, encoding, bom_size = text_encoding(original)
     if encoding == 'utf-8' and b'\x00' in original: fail('binary_file', 'Cannot edit binary content')
     text = original[bom_size:].decode(encoding)
@@ -235,8 +284,8 @@ def file_action():
     for begin, end, new in reversed(regions): text = text[:begin] + new + text[end:]
     content = original[:bom_size] + text.encode(encoding)
     if len(content) > MAX_FILE: fail('content_too_large', 'Edited file exceeds 64 MiB')
-    write_atomic(value, content, True, previous_sha)
-    return dict(success=True, file_path=absolute, applied=len(edits), details=details, new_total_lines=len(text.splitlines()), previous_sha256=previous_sha, sha256=hashlib.sha256(content).hexdigest())
+    _, committed_version = write_atomic(value, content, True, previous_sha, previous_version)
+    return dict(success=True, file_path=absolute, applied=len(edits), details=details, new_total_lines=len(text.splitlines()), file_version=committed_version, previous_sha256=previous_sha, sha256=hashlib.sha256(content).hexdigest())
 
 def search_action():
     action, data = arguments['action'], arguments['input']
@@ -342,6 +391,7 @@ def dispatch():
         if shutil.which('rg') is None: fail('rg_unavailable', 'SSH Workspace needs ripgrep (rg); run SSH Workspace dependency initialization')
         if not os.access(root, os.R_OK | os.X_OK): fail('permission_denied', 'Remote directory is not readable')
         return dict(root_path=root, platform=sys.platform, env={key: os.environ[key] for key in ['HOME', 'PATH', 'SHELL', 'LANG', 'USER', 'TMPDIR'] if key in os.environ})
+    if operation == 'canonical_path': return os.path.join(root, relative(value))
     if operation == 'file_action': return file_action()
     if operation == 'search_action': return search_action()
     if operation == 'media':

@@ -40,6 +40,8 @@ export interface ToolCallContext extends SessionCallContext {
   readonly session_id: string;
   /** 当前 Session 绑定的 Workspace 实例；未绑定 Workspace 时为空。 */
   readonly workspace?: WorkspaceRuntime;
+  /** 当前 Session 执行输入组件拥有的文件观察版本；不持久化、不跨 Session 共享，附件不登记。 */
+  readonly observed_file_versions?: Map<string, string>;
   /** 仅尝试读取当前 Session 登记且持有的附件；非附件返回 null，不授予写权限。 */
   readonly read_attachment?: (input: ReadFileToolInput) => Promise<ReadFileToolResult | null>;
   /** 为当前 Step 的显式媒体分别预留字节与估算 token；并行调用共享计数，existing_bytes 是已保留上下文媒体大小。 */

@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - 所有相对路径基于 Shell 的项目根目录解析。
  * - 沙箱内绝对路径（如 `/workspace/a.ts`）先按已成立挂载翻译为宿主路径，再参与边界判定。
- * - 词法路径和真实路径都必须位于项目根目录内。
+ * - 使用真实路径校验项目边界，允许 /tmp 与 /private/tmp 等目录别名。
  * - 最终目标不允许是符号链接，避免原子替换时产生歧义或逃逸。
  * - 词法边界与 city tool 的 `sandbox.explain_path` 共用 PathAccessRule。
  */
@@ -82,14 +82,7 @@ async function resolve_project_tool_path(params: {
       ? translated_path
       : path.join(root_path, translated_path),
   );
-  if (!is_path_inside_root(root_path, file_path)) {
-    throw new FileToolRuntimeError({
-      error_code: "sandbox_denied",
-      message: `File path escapes project root: ${raw_file_path}`,
-      file_path,
-    });
-  }
-
+  let canonical_path = file_path;
   try {
     const metadata = await lstat(file_path);
     if (metadata.isSymbolicLink()) {
@@ -107,6 +100,7 @@ async function resolve_project_tool_path(params: {
       });
     }
     const file_real_path = await realpath(file_path);
+    canonical_path = file_real_path;
     if (!is_path_inside_root(root_real_path, file_real_path)) {
       throw new FileToolRuntimeError({
         error_code: "sandbox_denied",
@@ -125,6 +119,7 @@ async function resolve_project_tool_path(params: {
     }
     const ancestor_path = await resolve_existing_ancestor(file_path);
     const ancestor_real_path = await realpath(ancestor_path);
+    canonical_path = path.join(ancestor_real_path, path.relative(ancestor_path, file_path));
     if (!is_path_inside_root(root_real_path, ancestor_real_path)) {
       throw new FileToolRuntimeError({
         error_code: "sandbox_denied",
@@ -134,7 +129,7 @@ async function resolve_project_tool_path(params: {
     }
   }
 
-  return { file_path, root_path };
+  return { file_path: canonical_path, root_path };
 }
 
 /** 解析并校验一个项目内文件路径。 */
