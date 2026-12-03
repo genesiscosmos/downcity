@@ -1,6 +1,11 @@
 {
   "name": "@downcity/sandbox-native",
-  "version": "1.5.6",
+  "version": "1.5.7",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/implementations/sandboxes/native"
+  },
   "type": "module",
   "description": "Downcity native OS sandbox provider using seatbelt on macOS and bubblewrap on Linux",
   "main": "./bin/index.js",

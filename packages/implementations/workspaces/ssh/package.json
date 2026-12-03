@@ -1,6 +1,11 @@
 {
   "name": "@downcity/workspace-ssh",
-  "version": "0.1.0",
+  "version": "0.1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/implementations/workspaces/ssh"
+  },
   "type": "module",
   "description": "System OpenSSH Workspace adapter for Downcity",
   "main": "./bin/index.js",

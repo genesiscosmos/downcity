@@ -1,6 +1,11 @@
 {
   "name": "@downcity/icons",
   "version": "0.1.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/icons"
+  },
   "description": "Downcity 原创参数化 SVG 图标。",
   "type": "module",
   "license": "MIT",

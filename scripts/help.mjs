@@ -110,13 +110,17 @@ const HELP_ITEMS = [
   {
     name: "release:test",
     summary: "验证 package graph、版本、workspace 改写和发布器不变量。",
-    detail: "该命令也是 Release Integrity CI 的统一入口，不会执行实际发布。",
+    detail: "由 npm 发布 workflow 在产物准备前执行，不会上传 package。",
+  },
+  {
+    name: "packages:prepare",
+    summary: "构建、类型检查并审计全部 public packages。",
+    detail: "使用 -- --output-dir <空目录> 保存真实 tarball 与 release.json；从 manifest 解析完整依赖顺序，不升级版本、不全局安装、不发布。",
   },
   {
     name: "packages:publish",
-    summary: "交互式发布 Downcity public packages。",
-    detail:
-      "从仓库 .env 读取 NPM_TOKEN，支持全部或指定 package，按独立版本执行 patch build、tarball 审计、pnpm 拓扑发布与 Registry 校验；不会自动 commit 或 push。",
+    summary: "通过 GitHub Actions Trusted Publishing 发布审计产物。",
+    detail: "仅供 main 上手动触发的 publish-packages.yml 使用；-- --artifacts-dir <目录> 指定产物，OIDC 发布并核验版本、latest、依赖、完整性和 provenance。配置见 docs/npm-publishing.md。",
   },
 
 ];

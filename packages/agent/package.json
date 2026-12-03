@@ -1,6 +1,11 @@
 {
   "name": "@downcity/agent",
-  "version": "1.5.39",
+  "version": "1.5.40",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/agent"
+  },
   "type": "module",
   "description": "Downcity 单 Agent SDK 与执行运行时",
   "main": "./bin/index.js",

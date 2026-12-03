@@ -1,6 +1,11 @@
 {
   "name": "@downcity/database-postgresql",
-  "version": "1.5.5",
+  "version": "1.5.6",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/implementations/databases/postgresql"
+  },
   "description": "Downcity Downtown Database adapter for PostgreSQL via postgres-js.",
   "type": "module",
   "main": "./bin/index.js",

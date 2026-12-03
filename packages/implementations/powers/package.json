@@ -1,6 +1,11 @@
 {
   "name": "@downcity/powers",
-  "version": "1.5.29",
+  "version": "1.5.30",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/genesiscosmos/downcity.git",
+    "directory": "packages/implementations/powers"
+  },
   "type": "module",
   "description": "Downcity 内建 power 集合包",
   "files": [

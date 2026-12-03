@@ -22,6 +22,7 @@
     "dev:powers": "pnpm -C packages/implementations/powers dev",
     "dev:ui-sdk": "pnpm -C packages/ui dev",
     "dev:ui-template": "pnpm -C templates/ui dev",
+    "packages:prepare": "node ./scripts/prepare-packages.mjs",
     "packages:publish": "node ./scripts/publish-packages.mjs",
     "release:check": "node ./scripts/check-release-lockfile.mjs && pnpm release:test",
     "release:lockfile": "node ./scripts/check-release-lockfile.mjs --update",

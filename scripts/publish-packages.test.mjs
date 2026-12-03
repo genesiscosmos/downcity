@@ -1,200 +1,143 @@
 /**
- * @file 本地 package 发布计划测试。
+ * @file Release boundary regressions: manifest topology, immutable artifacts, OIDC and Registry conflicts.
+ * Tests never request an OIDC token or write to npm.
  */
-
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
+import { resolve_publish_layers } from "./package-graph.mjs";
+import { assert_oidc_environment, build_publish_plan, read_package_manifest, repository_url } from "./release/plan.mjs";
+import { audit_tarball, find_workspace_dependencies, validate_artifacts } from "./release/artifacts.mjs";
+import { assert_existing_version_matches, preflight_publish_plan, read_registry_manifest, verify_publish_plan } from "./release/registry.mjs";
 
-import { resolve_publish_layers } from "../.github/scripts/resolve-publish-matrix.mjs";
-import {
-  assert_existing_version_matches,
-  build_publish_plan,
-  create_publish_auth,
-  find_workspace_dependencies,
-  read_publish_token,
-  resolve_scoped_selection,
-  verify_publish_plan,
-} from "./publish-packages.mjs";
+const example_item = { name: "@downcity/example", path: "packages/example", version: "1.2.3", integrity: "sha512-same", manifest: {} };
 
-const downtown_extension_manifests = [
-  "packages/implementations/services/package.json",
-  "packages/implementations/databases/d1/package.json",
-  "packages/implementations/databases/postgresql/package.json",
-  "packages/implementations/databases/sqlite/package.json",
-];
+/** Return representative public metadata without invoking the Registry. */
+function registry_fixture(item = example_item) {
+  return { ...item.manifest, name: item.name, version: item.version, dist: { integrity: item.integrity, attestations: { provenance: {} } } };
+}
 
-/** 读取用于守护运行时所有权边界的 package manifest。 */
-function read_manifest(manifest_path) {
-  return JSON.parse(readFileSync(manifest_path, "utf8"));
+/** Supply non-secret fixture context; this only exercises validation, never a publishing process. */
+function oidc_fixture() {
+  return {
+    GITHUB_ACTIONS: "true", GITHUB_REPOSITORY: "genesiscosmos/downcity", GITHUB_REF: "refs/heads/main",
+    GITHUB_EVENT_NAME: "workflow_dispatch", RUNNER_ENVIRONMENT: "github-hosted",
+    GITHUB_WORKFLOW_REF: "genesiscosmos/downcity/.github/workflows/publish-packages.yml@refs/heads/main",
+    GITHUB_SHA: "fixture-commit", GITHUB_RUN_ID: "1", ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/oidc", ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
+  };
 }
 
 test("Downtown 扩展包只声明宿主持有的 peer 运行时", () => {
-  for (const manifest_path of downtown_extension_manifests) {
-    const manifest = read_manifest(manifest_path);
-    assert.equal(
-      manifest.dependencies?.["@downcity/downtown"],
-      undefined,
-      `${manifest.name} 不得拥有 Downtown 运行时`,
-    );
-    assert.equal(
-      manifest.peerDependencies?.["@downcity/downtown"],
-      "workspace:^",
-      `${manifest.name} 必须声明 Downtown 兼容范围`,
-    );
-    assert.equal(
-      manifest.devDependencies?.["@downcity/downtown"],
-      "workspace:*",
-      `${manifest.name} 必须使用 workspace Downtown 完成本地构建`,
-    );
+  for (const package_path of ["packages/implementations/services", "packages/implementations/databases/d1", "packages/implementations/databases/postgresql", "packages/implementations/databases/sqlite"]) {
+    const manifest = read_package_manifest(package_path);
+    assert.equal(manifest.dependencies?.["@downcity/downtown"], undefined);
+    assert.equal(manifest.peerDependencies?.["@downcity/downtown"], "workspace:^");
+    assert.equal(manifest.devDependencies?.["@downcity/downtown"], "workspace:*");
   }
 });
 
 test("发布 manifest 会识别全部依赖字段中的 workspace 协议", () => {
-  assert.deepEqual(
-    find_workspace_dependencies({
-      dependencies: { "@downcity/type": "workspace:*" },
-      optionalDependencies: { "@downcity/optional": "workspace:^" },
-      peerDependencies: { "@downcity/peer": "^1.0.0" },
-      devDependencies: { "@downcity/dev": "workspace:~" },
-    }),
-    [
-      "dependencies.@downcity/type=workspace:*",
-      "optionalDependencies.@downcity/optional=workspace:^",
-      "devDependencies.@downcity/dev=workspace:~",
-    ],
-  );
+  assert.deepEqual(find_workspace_dependencies({
+    dependencies: { "@downcity/type": "workspace:*" }, optionalDependencies: { "@downcity/optional": "workspace:^" },
+    peerDependencies: { "@downcity/peer": "^1.0.0" }, devDependencies: { "@downcity/dev": "workspace:~" },
+  }), ["dependencies.@downcity/type=workspace:*", "optionalDependencies.@downcity/optional=workspace:^", "devDependencies.@downcity/dev=workspace:~"]);
 });
 
-test("发布认证只读取 .env 中的 NPM_TOKEN", () => {
-  const fixture_path = new URL("./fixtures/publish.env", import.meta.url);
-  const previous_secret = process.env.IGNORED_SECRET;
-  assert.equal(read_publish_token(fixture_path), "test_token_value");
-  assert.equal(process.env.IGNORED_SECRET, previous_secret);
-});
-
-test("临时 npm 配置限制文件权限并在生命周期结束后清理", () => {
-  const auth = create_publish_auth("test_token_value");
-  const config_path = auth.env.NPM_CONFIG_USERCONFIG;
-  try {
-    assert.match(config_path, /downcity-npm-publish-/);
-    assert.equal(statSync(config_path).mode & 0o777, 0o600);
-  } finally {
-    auth.dispose();
+test("发布只接受指定 main workflow 的 hosted OIDC 且拒绝 token 后备", () => {
+  assert_oidc_environment(oidc_fixture());
+  for (const overrides of [{ GITHUB_ACTIONS: "false" }, { GITHUB_REF: "refs/heads/feature" }, { RUNNER_ENVIRONMENT: "self-hosted" }, { GITHUB_WORKFLOW_REF: "other/workflow" }, { ACTIONS_ID_TOKEN_REQUEST_TOKEN: "" }, { NPM_TOKEN: "fixture" }, { NODE_AUTH_TOKEN: "fixture" }]) {
+    assert.throws(() => assert_oidc_environment({ ...oidc_fixture(), ...overrides }));
   }
-  assert.equal(existsSync(config_path), false);
 });
 
-test("指定 package 会自动补齐 scoped 运行时依赖并保持拓扑顺序", () => {
-  const graph = resolve_publish_layers(process.cwd());
-  const selected = resolve_scoped_selection(graph, ["@downcity/powers"]);
-  const plan = build_publish_plan(graph, selected, false);
-
-  assert.deepEqual(plan.map((item) => item.name), [
-    "@downcity/type",
-    "@downcity/agent",
-    "@downcity/downtown",
-    "@downcity/workspace-ssh",
-    "@downcity/city",
-    "@downcity/powers",
-  ]);
+test("下载的 tarball 必须与审计清单匹配且不能夹带额外文件", () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "downcity-artifact-test-"));
+  try {
+    const source_dir = path.join(directory, "package");
+    mkdirSync(source_dir);
+    const manifest = { name: example_item.name, version: example_item.version, main: "index.js", repository: { type: "git", url: repository_url, directory: example_item.path } };
+    writeFileSync(path.join(source_dir, "package.json"), JSON.stringify(manifest));
+    writeFileSync(path.join(source_dir, "index.js"), "export const value = 1;\n");
+    const tarball = "example.tgz";
+    execFileSync("tar", ["-czf", path.join(directory, tarball), "package"], { cwd: directory });
+    rmSync(source_dir, { recursive: true });
+    const audit = audit_tarball(path.join(directory, tarball), example_item, [example_item]);
+    const release = { packages: [{ ...example_item, tarball, ...audit }] };
+    writeFileSync(path.join(directory, "release.json"), JSON.stringify(release));
+    validate_artifacts(release, directory);
+    writeFileSync(path.join(directory, "extra.txt"), "unexpected");
+    assert.throws(() => validate_artifacts(release, directory), /Unexpected or missing/);
+    rmSync(path.join(directory, "extra.txt"));
+    appendFileSync(path.join(directory, tarball), "tampered");
+    assert.throws(() => validate_artifacts(release, directory));
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-test("CLI 发布计划包含 scoped 依赖和 CLI 本身", () => {
-  const graph = resolve_publish_layers(process.cwd());
-  const targets = ["@downcity/agent"];
-  const selected = resolve_scoped_selection(graph, targets);
-  const plan = build_publish_plan(graph, selected, true);
-
-  assert.equal(plan.at(-1).name, "downcity");
-  assert.ok(plan.some((item) => item.name === "@downcity/city"));
-  assert.ok(plan.some((item) => item.name === "@downcity/type"));
-  assert.ok(plan.some((item) => item.name === "@downcity/powers"));
+test("完整发布图包含独立 Icons 与 SSH 且所有依赖先于使用者", () => {
+  const plan = build_publish_plan();
+  assert.ok(plan.some((item) => item.name === "@downcity/icons"));
+  assert.ok(plan.some((item) => item.name === "@downcity/workspace-ssh"));
+  const positions = new Map(plan.map((item, index) => [item.name, index]));
+  for (const item of plan) {
+    const manifest = read_package_manifest(item.path);
+    for (const name of ["dependencies", "optionalDependencies", "peerDependencies"].flatMap((field_name) => Object.keys(manifest[field_name] ?? {}))) {
+      if (positions.has(name)) assert.ok(positions.get(name) < positions.get(item.name));
+    }
+  }
 });
 
-test("全部 public packages 发布计划以 CLI 收尾", () => {
-  const graph = resolve_publish_layers(process.cwd());
-  const targets = graph.layers.flat().map((item) => item.name);
-  const selected = resolve_scoped_selection(graph, targets);
-  const plan = build_publish_plan(graph, selected, true);
+test("上传前整批检查首次建包和已存在版本冲突", async () => {
+  await assert.rejects(preflight_publish_plan([example_item], async () => null), /Bootstrap npm packages/);
+  await assert.rejects(preflight_publish_plan([example_item], async (name, version) => version ? registry_fixture() : { "dist-tags": { latest: "1.2.2" } }), /existing version is not latest/);
+  assert.deepEqual(await preflight_publish_plan([example_item], async (name, version) => version ? registry_fixture() : { "dist-tags": { latest: "1.2.3" } }), new Set([example_item.name]));
+  await assert.rejects(preflight_publish_plan([example_item], async (name, version) => version ? { ...registry_fixture(), dist: { integrity: "sha512-other" } } : { "dist-tags": { latest: "1.2.2" } }), /tarball differs/);
+  await assert.rejects(preflight_publish_plan([example_item], async (name, version) => version ? null : { "dist-tags": { latest: "1.2.4" } }), /latest backwards/);
+  await assert.rejects(read_registry_manifest(example_item.name, example_item.version, async () => ({ status: 503, ok: false })), /HTTP 503/);
+  assert.equal(await read_registry_manifest(example_item.name, example_item.version, async () => ({ status: 404, ok: false })), null);
+});
 
+test("全部 public packages 发布计划以 CLI 收尾并保留源版本", () => {
+  const graph = resolve_publish_layers(process.cwd());
+  const plan = build_publish_plan();
   assert.equal(plan.length, graph.package_count + 1);
   assert.equal(plan.at(-1).name, "downcity");
+  for (const item of plan) assert.equal(item.version, read_package_manifest(item.path).version);
 });
 
-test("Registry 校验会等待目标版本和 latest 同时可见", async () => {
-  const plan = [{ name: "@downcity/example", version: "1.2.3" }];
+test("Registry 校验等待版本 latest 和 provenance 同时可见", async () => {
   let reads = 0;
-
-  await verify_publish_plan(plan, {}, {
-    attempts: 2,
-    interval_ms: 0,
-    read_state: async () => {
+  await verify_publish_plan([example_item], {
+    attempts: 2, interval_ms: 0,
+    read_manifest: async (name, version) => {
+      if (version === "latest") return { version: example_item.version };
       reads += 1;
-      if (reads === 1) return { latest: "", version: "" };
-      return { latest: "1.2.3", version: "1.2.3" };
-    },
-    wait: async () => {},
+      return reads === 1 ? null : registry_fixture();
+    }, wait: async () => {},
   });
-
   assert.equal(reads, 2);
 });
 
-test("Registry 校验拒绝 latest 与目标版本不一致", async () => {
-  const plan = [{ name: "@downcity/example", version: "1.2.3" }];
-
-  await assert.rejects(
-    verify_publish_plan(plan, {}, {
-      attempts: 1,
-      interval_ms: 0,
-      read_state: async () => ({ latest: "1.2.2", version: "1.2.3" }),
-      wait: async () => {},
-    }),
-    /未在等待时间内完成 Registry 校验/,
-  );
+test("Registry 校验拒绝 latest 或 provenance 不符合预期", async () => {
+  for (const read_manifest of [
+    async (name, version) => version === "latest" ? { version: "1.2.2" } : registry_fixture(),
+    async (name, version) => version === "latest" ? { version: "1.2.3" } : { ...registry_fixture(), dist: { integrity: example_item.integrity } },
+  ]) {
+    await assert.rejects(verify_publish_plan([example_item], { attempts: 1, read_manifest }), /Registry verification timed out/);
+  }
 });
 
-test("Registry 校验拒绝已发布 manifest 中的 workspace 协议", async () => {
-  const plan = [{ name: "@downcity/example", version: "1.2.3" }];
-
-  await assert.rejects(
-    verify_publish_plan(plan, {}, {
-      attempts: 1,
-      interval_ms: 0,
-      read_state: async () => ({
-        latest: "1.2.3",
-        version: "1.2.3",
-        manifest: {
-          dependencies: { "@downcity/type": "workspace:*" },
-        },
-      }),
-      wait: async () => {},
-    }),
-    /发布内容仍包含 workspace 依赖/,
-  );
+test("Registry 校验拒绝依赖清单被改变", async () => {
+  await assert.rejects(verify_publish_plan([example_item], {
+    attempts: 1,
+    read_manifest: async (name, version) => version === "latest" ? { version: "1.2.3" } : { ...registry_fixture(), dependencies: { "@downcity/type": "workspace:*" } },
+  }), /Registry dependencies mismatch/);
 });
 
 test("已发布版本只有在 tarball integrity 一致时才允许跳过", () => {
-  const item = { name: "@downcity/example", version: "1.2.3" };
-  assert.equal(
-    assert_existing_version_matches(item, {}, {
-      read_integrity: () => "sha512-same",
-      verify_tarball: () => ({ integrity: "sha512-same" }),
-    }),
-    true,
-  );
-  assert.equal(
-    assert_existing_version_matches(item, {}, {
-      read_integrity: () => "",
-      verify_tarball: () => assert.fail("未发布版本不应生成比较 tarball"),
-    }),
-    false,
-  );
-  assert.throws(
-    () => assert_existing_version_matches(item, {}, {
-      read_integrity: () => "sha512-registry",
-      verify_tarball: () => ({ integrity: "sha512-local" }),
-    }),
-    /当前 tarball 内容不同；请先 bump 版本/,
-  );
+  assert.equal(assert_existing_version_matches(example_item, registry_fixture()), true);
+  assert.equal(assert_existing_version_matches(example_item, null), false);
+  assert.throws(() => assert_existing_version_matches(example_item, { ...registry_fixture(), dist: { integrity: "sha512-other" } }), /tarball differs/);
 });
