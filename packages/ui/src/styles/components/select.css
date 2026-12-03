@@ -5,7 +5,7 @@
 @import "../interaction-motion.css";
 
 @layer components {
-.dc-select-trigger { min-width: 9rem; cursor: pointer; }
+.dc-select-trigger { min-width: 9rem; cursor: pointer; user-select: none; }
 .dc-select-trigger:where([data-placeholder]) { color: var(--field-placeholder, var(--surface-field-placeholder)); }
 .dc-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-select-value:where([data-placeholder]) { color: var(--field-placeholder, var(--surface-field-placeholder)); }

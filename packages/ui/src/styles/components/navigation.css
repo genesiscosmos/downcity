@@ -5,6 +5,8 @@
 @import "../interaction-motion.css";
 
 @layer components {
+  /* 只禁选操作标签，Tab 面板中的正文仍可复制。 */
+  .dc-tabs-trigger, .dc-toggle { user-select: none; }
   .dc-tabs { display: flex; gap: calc(var(--ui-spacing) * 2); }
   .dc-tabs:where([data-orientation="horizontal"]) { flex-direction: column; }
   .dc-tabs-list {

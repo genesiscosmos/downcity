@@ -50,7 +50,7 @@
     padding-block: 0;
   }
   .dc-field-input,
-  .dc-field-textarea { width: 100%; }
+  .dc-field-textarea { width: 100%; user-select: text; }
   .dc-field-textarea {
     display: block;
     min-height: 6rem;
@@ -60,7 +60,7 @@
   }
   .dc-field-trigger,
   .dc-field-group { display: inline-flex; align-items: center; gap: 0.5rem; }
-  .dc-field-trigger { justify-content: space-between; text-align: start; cursor: pointer; }
+  .dc-field-trigger { justify-content: space-between; text-align: start; cursor: pointer; user-select: none; }
   .dc-field-trigger svg { flex-shrink: 0; width: 0.875rem; height: 0.875rem; }
   .dc-field-addon { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; color: var(--muted-foreground); }
   .dc-field-addon:where([data-align="inline-end"]) { order: 1; }

@@ -65,6 +65,9 @@
   .dc-accordion-content { height: var(--accordion-panel-height); overflow: hidden; color: var(--surface-muted-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-base); transition: height var(--ui-duration-normal) var(--ui-ease-standard), opacity var(--ui-duration-normal) var(--ui-ease-standard); }
   .dc-accordion-content-inner { padding: 0 calc(var(--ui-spacing) * 4) calc(var(--ui-spacing) * 3); }
   .dc-accordion-content:where([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+  /* 仅操作行禁选；普通 Item、设置说明和折叠正文保留文字选择。 */
+  .dc-accordion-trigger, .dc-setting-disclosure,
+  :is(.dc-item, .dc-surface-row):where(button, a, [role="button"], [role="tab"], [role="option"], [role="menuitem"]) { user-select: none; }
   /* Shared paint-only row contract also serves Desktop's existing menu/settings geometry. */
   :is(.dc-item, .dc-surface-row, .dc-accordion-trigger, .dc-setting-disclosure) { outline: none; }
   :is(.dc-item, .dc-surface-row, .dc-accordion-trigger) { color: var(--surface-row-foreground, var(--surface-item-foreground)); }

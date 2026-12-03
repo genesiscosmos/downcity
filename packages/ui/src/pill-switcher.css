@@ -40,6 +40,7 @@
 
   /* 按钮不创建层叠上下文，让本地 hover 位于胶囊下、标签位于胶囊上。 */
   .pill-switcher [data-pill-option] {
+    user-select: none;
     background-color: transparent;
     color: var(--navigation-foreground);
     transition: color var(--ui-duration-feedback-out) var(--ui-ease-out);

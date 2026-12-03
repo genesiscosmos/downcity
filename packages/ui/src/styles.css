@@ -316,58 +316,6 @@
   background: var(--text-selection-background);
 }
 
-/* 原子操作与状态标签不参与正文文字选择。 */
-:where(
-  [data-slot="button"],
-  [data-slot="button-group"],
-  [data-slot="badge"],
-  [data-slot="toggle"],
-  [data-slot="toggle-group-item"],
-  [data-slot="spinner"],
-  [data-slot="kbd"],
-  [data-slot="kbd-group"],
-  [data-slot="input-group-addon"],
-  [data-slot="accordion-trigger"],
-  [data-slot="alert-dialog-trigger"],
-  [data-slot="alert-dialog-close"],
-  [data-slot="dialog-trigger"],
-  [data-slot="dialog-close"],
-  [data-slot="drawer-trigger"],
-  [data-slot="drawer-close"],
-  [data-slot="sheet-trigger"],
-  [data-slot="sheet-close"],
-  [data-slot="popover-trigger"],
-  [data-slot="hover-card-trigger"],
-  [data-slot="tooltip-trigger"],
-  [data-slot="dropdown-menu-trigger"],
-  [data-slot="context-menu-trigger"],
-  [data-slot="select-trigger"],
-  [data-slot="tabs-trigger"],
-  [data-slot="pagination-link"],
-  [data-slot="pagination-ellipsis"],
-  [data-slot="checkbox"],
-  [data-slot="radio-group-item"],
-  [data-slot="switch"],
-  [data-slot="dropdown-menu-item"],
-  [data-slot="dropdown-menu-checkbox-item"],
-  [data-slot="dropdown-menu-radio-item"],
-  [data-slot="dropdown-menu-sub-trigger"],
-  [data-slot="dropdown-menu-label"],
-  [data-slot="dropdown-menu-shortcut"],
-  [data-slot="context-menu-item"],
-  [data-slot="context-menu-checkbox-item"],
-  [data-slot="context-menu-radio-item"],
-  [data-slot="context-menu-sub-trigger"],
-  [data-slot="context-menu-label"],
-  [data-slot="context-menu-shortcut"],
-  [data-slot="command-item"],
-  [data-slot="command-shortcut"],
-  [data-slot="menu-label"],
-  [data-slot="tooltip-content"]
-) {
-  user-select: none;
-}
-
 @layer base {
   * {
     @apply border-border outline-ring-focus;

@@ -26,6 +26,7 @@
   background: var(--choice-current-background);
   color: var(--choice-current-foreground);
   cursor: pointer;
+  user-select: none;
   outline: none;
   transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard);
 }
