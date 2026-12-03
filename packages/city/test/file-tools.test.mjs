@@ -383,7 +383,7 @@ test("文件工具把沙箱内路径映射回项目根，越界路径仍被拒�
     pattern: "**/*.ts",
     path: "/workspace/src",
   });
-  assert.equal(search_result.success, true);
+  assert.equal(search_result.success, true, JSON.stringify(search_result));
   assert.deepEqual(search_result.files, ["src/main.ts"]);
 
   // 沙箱根之外的绝对路径不属于任何挂载，不得被翻译成项目内路径。

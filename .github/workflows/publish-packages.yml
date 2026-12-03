@@ -31,6 +31,11 @@ jobs:
           cache: false
       - name: Pin publishing CLI
         run: npm install --global npm@12.2.3 --ignore-scripts
+      - name: Install file-search runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ripgrep
+          rg --version
       - name: Install standalone workspace
         run: pnpm install --frozen-lockfile
       - name: Check release tools and lockfile
