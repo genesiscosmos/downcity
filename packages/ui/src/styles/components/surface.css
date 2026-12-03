@@ -5,7 +5,7 @@
 @import "../interaction-motion.css";
 
 @layer components {
-  .dc-card { display: flex; flex-direction: column; gap: calc(var(--ui-spacing) * 3); overflow: hidden; border-radius: var(--ui-radius-surface); background: var(--surface-container-background, var(--surface-background)); color: var(--surface-container-foreground); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
+  .dc-card { display: flex; flex-direction: column; gap: calc(var(--ui-spacing) * 3); overflow: hidden; border-radius: var(--ui-radius-surface); background: var(--surface-container-background, var(--surface-background)); color: var(--surface-container-foreground, var(--surface-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
   .dc-card:where([data-size="sm"]) { gap: calc(var(--ui-spacing) * 2); }
   .dc-card-header { display: grid; grid-auto-rows: min-content; align-items: start; gap: var(--ui-spacing); padding: calc(var(--ui-spacing) * 4) calc(var(--ui-spacing) * 4) 0; }
   .dc-card-header:has([data-slot="card-action"]) { grid-template-columns: 1fr auto; }

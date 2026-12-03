@@ -5,10 +5,10 @@
  *
  * 关键说明（中文）
  * - 一个容器统一拥有整棵组件树的主题 variant 与明暗 mode。
- * - Portal 自动挂载到主题容器内部，浮层无需单独同步主题。
+ * - Portal 自动挂载到主题容器内部保留主题；局部 Surface 仍沿实际 DOM 挂载点继承。
  */
 
-import { createContext, useContext, useMemo, useRef } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 
 import type {
   DowncityThemeContainerProps,
@@ -31,14 +31,15 @@ function ThemeContainer({
   variant = "neutral",
   ...props
 }: DowncityThemeContainerProps) {
-  const portal_container = useRef<HTMLDivElement>(null);
-  const theme_value = useMemo(() => ({ portal_container }), []);
+  // 显式 null 让 Base UI 等待容器；节点就绪后更新上下文，避免初始打开的浮层回退 body。
+  const [portal_container, set_portal_container] = useState<HTMLDivElement | null>(null);
+  const theme_value = useMemo(() => ({ portal_container }), [portal_container]);
 
   return (
     <theme_context.Provider value={theme_value}>
       <div
         data-slot="theme-container"
-        data-surface="page"
+        data-surface="base"
         data-theme={variant}
         data-mode={mode}
         className={cn("dc-theme-container", mode === "dark" && "dark", className)}
@@ -46,7 +47,7 @@ function ThemeContainer({
       >
         {children}
         <div
-          ref={portal_container}
+          ref={set_portal_container}
           data-slot="theme-portal-container"
           className="contents"
         />

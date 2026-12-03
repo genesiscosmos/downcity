@@ -70,7 +70,7 @@ function SelectContent({
       >
         <SelectPrimitive.Popup
           data-slot="select-content"
-          data-surface="popover"
+          data-surface="floating"
           className={(control_state) => cn(
             "dc-select-popup",
             typeof className === "function" ? className(control_state) : className,

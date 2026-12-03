@@ -19,7 +19,7 @@ function AlertDialogContent({ className, children, ...props }: Primitive.Popup.P
       <Primitive.Viewport className="dc-modal-viewport">
         <Primitive.Popup
           data-slot="alert-dialog-content"
-          data-surface="popover"
+          data-surface="floating"
           className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-alert-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
           {...props}
         >

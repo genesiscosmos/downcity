@@ -130,9 +130,9 @@
   --color-field-hover: var(--surface-field-hover);
   --color-field-focus: var(--surface-field-focus);
   --color-field-placeholder: var(--surface-field-placeholder);
-  --color-field-popover-background: var(--field-popover-background);
-  --color-field-popover-hover: var(--field-popover-hover);
-  --color-field-popover-focus: var(--field-popover-focus);
+  --color-field-floating-background: var(--field-floating-background);
+  --color-field-floating-hover: var(--field-floating-hover);
+  --color-field-floating-focus: var(--field-floating-focus);
   --color-scrollbar-thumb: var(--scrollbar-thumb);
   --color-scrollbar-thumb-hover: var(--scrollbar-thumb-hover);
   --color-scrollbar-thumb-active: var(--scrollbar-thumb-active);
@@ -141,8 +141,8 @@
   --color-control-invalid-focus: var(--control-invalid-focus);
   --color-field-invalid: var(--surface-field-invalid);
   --color-field-invalid-focus: var(--surface-field-invalid-focus);
-  --color-field-popover-invalid: var(--field-popover-invalid);
-  --color-field-popover-invalid-focus: var(--field-popover-invalid-focus);
+  --color-field-floating-invalid: var(--field-floating-invalid);
+  --color-field-floating-invalid-focus: var(--field-floating-invalid-focus);
   --color-composer-background: var(--composer-background);
   --color-composer-hover: var(--composer-hover);
   --color-composer-focus: var(--composer-focus);

@@ -61,7 +61,7 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
-        data-surface="popover"
+        data-surface="floating"
         data-side={side}
         className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-sheet", typeof className === "function" ? className(modal_state) : className)}
         {...props}

@@ -1,0 +1,148 @@
+/**
+ * Surface 的唯一消费契约：内置名称选择视觉基元，同一角色映射只声明一次。
+ * 自定义名称不命中默认绑定，可仅覆盖部分 --surface-*；其余沿实际 DOM 祖先继承。
+ * 所有默认绑定使用零权重 :where，应用 class 或 attribute 规则可直接覆盖。
+ */
+:where(:root, [data-surface="base"]) {
+  --surface-background: var(--theme-surface-base-background);
+  --surface-object-background: var(--theme-surface-base-object-background);
+  --surface-object-hover: var(--theme-surface-base-object-hover);
+  --surface-object-pressed: var(--theme-surface-base-object-pressed);
+  --surface-selected-hover: var(--theme-surface-base-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-base-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-base-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-base-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-base-reference-background);
+  --surface-reference-hover: var(--theme-surface-base-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-base-reference-pressed);
+  --surface-divider: var(--theme-surface-base-divider);
+  --surface-border-subtle: var(--theme-surface-base-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where([data-surface="subtle"]) {
+  --surface-background: var(--theme-surface-subtle-background);
+  --surface-object-background: var(--theme-surface-subtle-object-background);
+  --surface-object-hover: var(--theme-surface-subtle-object-hover);
+  --surface-object-pressed: var(--theme-surface-subtle-object-pressed);
+  --surface-selected-hover: var(--theme-surface-subtle-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-subtle-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-subtle-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-subtle-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-subtle-reference-background);
+  --surface-reference-hover: var(--theme-surface-subtle-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-subtle-reference-pressed);
+  --surface-divider: var(--theme-surface-subtle-divider);
+  --surface-border-subtle: var(--theme-surface-subtle-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where([data-surface="raised"]) {
+  --surface-background: var(--theme-surface-raised-background);
+  --surface-object-background: var(--theme-surface-raised-object-background);
+  --surface-object-hover: var(--theme-surface-raised-object-hover);
+  --surface-object-pressed: var(--theme-surface-raised-object-pressed);
+  --surface-selected-hover: var(--theme-surface-raised-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-raised-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-raised-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-raised-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-raised-reference-background);
+  --surface-reference-hover: var(--theme-surface-raised-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-raised-reference-pressed);
+  --surface-divider: var(--theme-surface-raised-divider);
+  --surface-border-subtle: var(--theme-surface-raised-border-subtle);
+  --surface-raised-background: var(--theme-surface-inset-background);
+}
+
+:where([data-surface="floating"]) {
+  --surface-background: var(--theme-surface-floating-background);
+  --surface-object-background: var(--theme-surface-floating-object-background);
+  --surface-object-hover: var(--theme-surface-floating-object-hover);
+  --surface-object-pressed: var(--theme-surface-floating-object-pressed);
+  --surface-selected-hover: var(--theme-surface-floating-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-floating-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-floating-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-floating-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-floating-reference-background);
+  --surface-reference-hover: var(--theme-surface-floating-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-floating-reference-pressed);
+  --surface-divider: var(--theme-surface-floating-divider);
+  --surface-border-subtle: var(--theme-surface-floating-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where([data-surface="inset"]) {
+  --surface-background: var(--theme-surface-inset-background);
+  --surface-object-background: var(--theme-surface-inset-object-background);
+  --surface-object-hover: var(--theme-surface-inset-object-hover);
+  --surface-object-pressed: var(--theme-surface-inset-object-pressed);
+  --surface-selected-hover: var(--theme-surface-inset-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-inset-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-inset-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-inset-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-inset-reference-background);
+  --surface-reference-hover: var(--theme-surface-inset-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-inset-reference-pressed);
+  --surface-divider: var(--theme-surface-inset-divider);
+  --surface-border-subtle: var(--theme-surface-inset-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where(:root, [data-surface="base"], [data-surface="subtle"], [data-surface="raised"], [data-surface="floating"], [data-surface="inset"]) {
+  --surface-foreground: var(--foreground);
+  --surface-muted-foreground: var(--muted-foreground);
+  --surface-border: var(--border);
+  --surface-navigation-background: var(--surface-object-background);
+  --surface-navigation-selected: var(--surface-object-pressed);
+  --surface-navigation-hover: var(--surface-selected-hover);
+  --surface-navigation-pressed: var(--surface-selected-pressed);
+  --surface-action-selected: var(--surface-object-pressed);
+  --surface-action-selected-hover: var(--surface-selected-hover);
+  --surface-action-selected-pressed: var(--surface-selected-pressed);
+  --surface-item-hover: var(--surface-object-hover);
+  --surface-item-selected: var(--surface-object-pressed);
+  --surface-item-selected-hover: var(--surface-selected-hover);
+  --surface-item-pressed: var(--surface-object-pressed);
+  --surface-item-selected-pressed: var(--surface-selected-pressed);
+  --surface-item-foreground: var(--surface-foreground);
+  --surface-item-selected-foreground: var(--surface-foreground);
+  --surface-item-count-rest: var(--surface-object-background);
+  --surface-item-count-hover: var(--surface-object-pressed);
+  --surface-item-count-selected: var(--surface-nested-action-hover);
+  --surface-item-count-pressed: var(--surface-nested-action-pressed);
+  --surface-item-action-hover: var(--surface-selected-hover);
+  --surface-item-action-pressed: var(--surface-selected-pressed);
+  --surface-item-selected-action-hover: var(--surface-nested-action-hover);
+  --surface-item-selected-action-pressed: var(--surface-nested-action-pressed);
+  --surface-count-background: var(--surface-object-background);
+  --surface-field-background: var(--surface-object-background);
+  --surface-field-hover: var(--surface-object-hover);
+  --surface-field-focus: var(--surface-object-pressed);
+  --surface-field-foreground: var(--surface-foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-hover: var(--surface-object-hover);
+  --surface-action-pressed: var(--surface-object-pressed);
+  --surface-action-foreground: var(--tone-neutral-text-strong);
+  --surface-filled-background: var(--surface-object-background);
+  --surface-filled-hover: var(--surface-object-hover);
+  --surface-filled-pressed: var(--surface-object-pressed);
+  --surface-filled-foreground: var(--tone-neutral-text-strong);
+}
+
+:where(:root, [data-surface]) {
+  --surface-subtle: var(--surface-field-background);
+  --surface-emphasis: var(--surface-field-hover);
+  --interaction-hover: var(--surface-field-background);
+  --interaction-selected: var(--surface-field-hover);
+  --interaction-active: var(--surface-field-focus);
+  --divider: var(--surface-divider);
+  --border-subtle: var(--surface-border-subtle);
+  --code-background: var(--surface-field-background);
+  --code-border: var(--surface-border-subtle);
+  --diagram-background: var(--surface-field-background);
+  --diagram-border: var(--surface-border-subtle);
+  --markdown-inline-code-background: var(--surface-field-background);
+}

@@ -3,10 +3,7 @@
  * 主题只声明角色变量；布局、绘制和交互状态由 styles/components/modal.css 拥有。
  */
 :where(:root), [data-theme] {
-  --modal-foreground: var(--foreground);
   --modal-scrim: var(--scrim-strong);
-  --modal-title-foreground: var(--foreground);
-  --modal-description-foreground: var(--tone-neutral-text);
   --modal-icon-background: var(--tone-neutral-fill-subtle);
   --modal-icon-foreground: var(--tone-neutral-icon);
   --modal-danger-icon-background: var(--tone-danger-fill-subtle);

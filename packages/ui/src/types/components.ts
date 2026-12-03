@@ -138,8 +138,8 @@ export interface DowncityThemeContainerProps
 
 /** 主题内部上下文，仅供组件 Portal 继承唯一主题容器。 */
 export interface DowncityThemeContextValue {
-  /** 当前主题容器拥有的 Portal 挂载节点引用。 */
-  portal_container: React.RefObject<HTMLDivElement | null>;
+  /** 当前主题容器拥有的实际挂载节点；null 表示等待该节点就绪，禁止回退到 body。 */
+  portal_container: HTMLDivElement | null;
 }
 
 /**

@@ -1,9 +1,5 @@
 /** Nonmodal floating color roles; geometry and state drawing live in styles/components/floating.css. */
 :where(:root), [data-theme] {
-  --popover-background: var(--popover);
-  --popover-text: var(--popover-foreground);
-  --hover-card-background: var(--popover);
-  --hover-card-foreground: var(--popover-foreground);
   --tooltip-background: var(--foreground);
   --tooltip-foreground: var(--background);
 }

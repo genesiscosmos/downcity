@@ -177,7 +177,7 @@ function ModelPreview({ model }: ModelDetailsProps) {
   const container = use_theme_portal_container();
   return <PreviewCard.Portal container={container}>
     <PreviewCard.Positioner side="right" align="start" sideOffset={8} collisionPadding={12} className="z-[60] outline-none">
-      <PreviewCard.Popup data-surface="popover" className={cn("w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border outline-none", model_preview_class_name)}>
+      <PreviewCard.Popup data-surface="floating" className={cn("w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border outline-none", model_preview_class_name)}>
         <ModelDetails model={model} />
       </PreviewCard.Popup>
     </PreviewCard.Positioner>

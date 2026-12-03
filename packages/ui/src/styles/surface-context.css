@@ -1,7 +1,0 @@
-/**
- * Paint explicit product surfaces without adding decorative edges or changing layout.
- * Surface fills and spacing express grouping; wrappers inherit their nearest real surface.
- */
-@layer components {
-  [data-surface] { background-color: var(--surface-background); color: var(--foreground); }
-}

@@ -22,7 +22,7 @@ function Command({
   return (
     <CommandPrimitive
       data-slot="command"
-      data-surface="popover"
+      data-surface="floating"
       className={cn(
         "flex h-full w-full flex-col overflow-hidden dc-command rounded-surface border",
         className,

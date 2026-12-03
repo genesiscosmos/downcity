@@ -1,7 +1,5 @@
 /** Content containers and rows share roles without adding decorative boundaries. */
 :where(:root), [data-theme] {
-  --surface-container-foreground: var(--foreground);
-  --surface-muted-foreground: var(--muted-foreground);
   --surface-subtle-foreground: var(--tone-neutral-solid);
   --surface-focus-ring: var(--tone-neutral-solid);
   --surface-disabled-foreground: var(--tone-neutral-solid);

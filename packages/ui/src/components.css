@@ -36,7 +36,7 @@
 
 @import "./styles/components/desktop-adapters.css";
 
-@import "./styles/surface-context.css";
+@import "./styles/surface.css";
 
 @layer base {
   /* SDK 组合组件与宿主原生操作控件共用语义边界，正文容器不禁选。 */

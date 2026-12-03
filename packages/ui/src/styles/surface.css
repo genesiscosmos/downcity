@@ -1,0 +1,4 @@
+/** 显式 Surface 根只绘制当前背景和前景；布局与组件几何由各自模块负责。 */
+@layer components {
+  :where([data-surface]) { background-color: var(--surface-background); color: var(--surface-foreground); }
+}

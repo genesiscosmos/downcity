@@ -54,9 +54,9 @@
   --control-track: var(--palette-foundation-e3e1e0);
   --subtle-foreground: var(--palette-foundation-8c8681);
   --text-placeholder: var(--palette-foundation-66605c);
-  --field-popover-background: var(--palette-foundation-f2f2f2);
-  --field-popover-hover: var(--palette-foundation-eeeeed);
-  --field-popover-focus: var(--palette-foundation-eae9e9);
+  --field-floating-background: var(--palette-foundation-f2f2f2);
+  --field-floating-hover: var(--palette-foundation-eeeeed);
+  --field-floating-focus: var(--palette-foundation-eae9e9);
   --primary-hover: var(--palette-foundation-3e3a39);
   --primary-active: var(--palette-foundation-4f4b4a);
   --primary-hover-foreground: var(--palette-foundation-rgb-250-250-249);
@@ -75,8 +75,8 @@
   --overlay: var(--palette-foundation-rgb-0-0-0-0-72);
   --control-invalid: var(--palette-foundation-f4e1e0);
   --control-invalid-focus: var(--palette-foundation-f1d4d3);
-  --field-popover-invalid: var(--palette-foundation-f4e1e0);
-  --field-popover-invalid-focus: var(--palette-foundation-f1d4d3);
+  --field-floating-invalid: var(--palette-foundation-f4e1e0);
+  --field-floating-invalid-focus: var(--palette-foundation-f1d4d3);
   --chart-1-fill: var(--palette-foundation-edf4fa);
   --chart-2-fill: var(--palette-foundation-e3ebf9);
   --chart-3-fill: var(--palette-foundation-e0e8f8);
@@ -85,8 +85,8 @@
   --chart-6: var(--palette-foundation-0f766e);
   --chart-7: var(--palette-foundation-a855f7);
   --chart-8: var(--palette-foundation-d97706);
-  --theme-panel-background: var(--muted);
-  --composer-background: var(--theme-panel-background);
+  --theme-subtle-background: var(--muted);
+  --composer-background: var(--theme-subtle-background);
   --composer-hover: var(--palette-foundation-f2f2f2);
   --composer-focus: var(--palette-foundation-f1f1f1);
   --ring-focus: var(--palette-foundation-rgb-168-162-158);
@@ -105,7 +105,7 @@
   --scrollbar-active: var(--palette-foundation-a7a29f);
   --composer-foreground: var(--palette-foundation-rgb-41-37-36);
   --composer-placeholder: var(--palette-foundation-66605c);
-  --composer-edit-background: var(--theme-panel-background);
+  --composer-edit-background: var(--theme-subtle-background);
   --composer-edit-hover: var(--composer-hover);
   --composer-edit-focus: var(--composer-focus);
   --heatmap-level-0: var(--palette-foundation-f2f1f0);
@@ -171,9 +171,9 @@
   --control-track: var(--palette-foundation-35322f);
   --subtle-foreground: var(--palette-foundation-938d8a);
   --text-placeholder: var(--palette-foundation-b1aba8);
-  --field-popover-background: var(--palette-foundation-343130);
-  --field-popover-hover: var(--palette-foundation-383433);
-  --field-popover-focus: var(--palette-foundation-3c3837);
+  --field-floating-background: var(--palette-foundation-343130);
+  --field-floating-hover: var(--palette-foundation-383433);
+  --field-floating-focus: var(--palette-foundation-3c3837);
   --primary-hover: var(--palette-foundation-d3d1d0);
   --primary-active: var(--palette-foundation-c2c0bf);
   --primary-hover-foreground: var(--palette-foundation-rgb-41-37-36);
@@ -192,8 +192,8 @@
   --overlay: var(--palette-foundation-rgb-0-0-0-0-72);
   --control-invalid: var(--palette-foundation-362422);
   --control-invalid-focus: var(--palette-foundation-442927);
-  --field-popover-invalid: var(--palette-foundation-362422);
-  --field-popover-invalid-focus: var(--palette-foundation-442927);
+  --field-floating-invalid: var(--palette-foundation-362422);
+  --field-floating-invalid-focus: var(--palette-foundation-442927);
   --chart-1-fill: var(--palette-foundation-313841);
   --chart-2-fill: var(--palette-foundation-212c3f);
   --chart-3-fill: var(--palette-foundation-1e263e);
@@ -202,8 +202,8 @@
   --chart-6: var(--palette-foundation-5eead4);
   --chart-7: var(--palette-foundation-d8b4fe);
   --chart-8: var(--palette-foundation-fcd34d);
-  --theme-panel-background: var(--muted);
-  --composer-background: var(--theme-panel-background);
+  --theme-subtle-background: var(--muted);
+  --composer-background: var(--theme-subtle-background);
   --composer-hover: var(--palette-foundation-2a2725);
   --composer-focus: var(--palette-foundation-2c2927);
   --ring-focus: var(--palette-foundation-rgb-120-113-108);
@@ -222,7 +222,7 @@
   --scrollbar-active: var(--palette-foundation-76716d);
   --composer-foreground: var(--palette-foundation-rgb-231-229-228);
   --composer-placeholder: var(--palette-foundation-b1aba8);
-  --composer-edit-background: var(--theme-panel-background);
+  --composer-edit-background: var(--theme-subtle-background);
   --composer-edit-hover: var(--composer-hover);
   --composer-edit-focus: var(--composer-focus);
   --heatmap-level-0: var(--palette-foundation-2c2927);

@@ -62,7 +62,7 @@ function StatusPanelContent<Address>({ queue, interactions, auto_expand_interact
       onOpenChange={(open, details) => {
         set_selected_tab(open ? options.find((option) => `${panel_id}-${option.value}` === details.trigger?.id)?.value ?? "" : "");
       }}>
-      <div data-surface="panel" role="group" aria-label={translate("status_panel.label")}
+      <div data-surface="subtle" role="group" aria-label={translate("status_panel.label")}
         className="chat-status-surface pill-switcher status-panel-tabs relative isolate inline-flex h-auto min-h-8 w-fit max-w-full flex-wrap items-center rounded-full p-1"
         onKeyDown={(event) => {
           const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;

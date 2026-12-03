@@ -1,13 +1,7 @@
 /** Menu color contract shared by SDK primitives and Desktop adapters; drawing lives in styles. */
 :where(:root), [data-theme] {
-  --menu-foreground: var(--popover-foreground);
-  --menu-item-foreground: var(--foreground);
-  --menu-item-hover-foreground: var(--foreground);
-  --menu-item-selected-foreground: var(--foreground);
-  --menu-item-active-foreground: var(--foreground);
   --menu-item-focus-ring: var(--tone-neutral-border-strong);
   --menu-item-disabled-foreground: var(--tone-neutral-solid);
-  --menu-label-foreground: var(--muted-foreground);
   --menu-shortcut-foreground: var(--subtle-foreground, var(--muted-foreground));
   --menu-danger-foreground: var(--tone-danger-text);
   --menu-danger-hover-background: var(--tone-danger-fill-subtle);
@@ -20,12 +14,8 @@
 }
 
 .dc-menu-item:where([data-variant="destructive"], [data-tone="danger"]) {
-  --menu-item-foreground: var(--menu-danger-foreground);
   --menu-item-hover-background: var(--menu-danger-hover-background);
-  --menu-item-hover-foreground: var(--menu-danger-hover-foreground);
   --menu-item-selected-background: var(--menu-danger-selected-background);
-  --menu-item-selected-foreground: var(--menu-danger-selected-foreground);
   --menu-item-active-background: var(--menu-danger-active-background);
-  --menu-item-active-foreground: var(--menu-danger-active-foreground);
   --menu-item-focus-ring: var(--menu-danger-focus-ring);
 }

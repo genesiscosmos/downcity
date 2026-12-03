@@ -22,7 +22,7 @@
   --activity-diff-removed-marker: var(--diff-removed-marker);
   --activity-caret-background: var(--field-foreground, var(--surface-field-foreground));
 
-  --status-panel-background: var(--theme-panel-background);
+  --status-panel-background: var(--theme-subtle-background);
   --status-panel-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
   --status-panel-muted-foreground: var(--surface-muted-foreground);
   --status-panel-subtle-foreground: var(--surface-subtle-foreground);

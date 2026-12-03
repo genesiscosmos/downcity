@@ -58,7 +58,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
-        data-surface="popover"
+        data-surface="floating"
         className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >

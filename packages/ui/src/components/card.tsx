@@ -3,6 +3,7 @@
  *
  * 关键说明（中文）
  * - 作为信息块容器使用，统一头部、正文、尾部的结构约束。
+ * - 默认继承所在 Surface；需要独立表面时在现有根传 data-surface。
  * - 使用 `data-slot` 让宿主应用在不改结构的前提下继续扩展样式。
  */
 
@@ -18,7 +19,6 @@ function Card({
   return (
     <div
       data-slot="card"
-      data-surface="card"
       data-size={size}
       className={cn(
         "group/card dc-card",

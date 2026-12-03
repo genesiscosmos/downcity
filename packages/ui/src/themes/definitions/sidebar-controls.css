@@ -13,7 +13,7 @@
   --theme-sidebar-count-pressed: var(--palette-foundation-d1d1d1);
   --theme-sidebar-action-rest-hover: var(--palette-foundation-d9d9d9);
   --theme-sidebar-action-rest-pressed: var(--palette-foundation-d5d5d5);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-cdcdcd);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-cdcdcd);
   --theme-sidebar-action-selected-pressed: var(--palette-foundation-c9c9c9);
 }
 
@@ -29,9 +29,9 @@
   --theme-sidebar-count-selected: var(--palette-foundation-171717);
   --theme-sidebar-count-pressed: var(--palette-foundation-151515);
   --theme-sidebar-action-rest-hover: var(--palette-control-1b1b1b);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-181818);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-181818);
   --theme-sidebar-action-selected-hover: var(--palette-control-131313);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-101010);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-101010);
 }
 
 [data-theme="graph"] {
@@ -47,7 +47,7 @@
   --theme-sidebar-count-pressed: var(--palette-foundation-d1d1d1);
   --theme-sidebar-action-rest-hover: var(--palette-foundation-d9d9d9);
   --theme-sidebar-action-rest-pressed: var(--palette-foundation-d5d5d5);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-cdcdcd);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-cdcdcd);
   --theme-sidebar-action-selected-pressed: var(--palette-foundation-c9c9c9);
 }
 
@@ -63,9 +63,9 @@
   --theme-sidebar-count-selected: var(--palette-foundation-171717);
   --theme-sidebar-count-pressed: var(--palette-foundation-151515);
   --theme-sidebar-action-rest-hover: var(--palette-control-1b1b1b);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-181818);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-181818);
   --theme-sidebar-action-selected-hover: var(--palette-control-131313);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-101010);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-101010);
 }
 
 [data-theme="mono"] {
@@ -82,24 +82,24 @@
   --theme-sidebar-action-rest-hover: var(--palette-foundation-dadada);
   --theme-sidebar-action-rest-pressed: var(--palette-foundation-d6d6d6);
   --theme-sidebar-action-selected-hover: var(--palette-foundation-cecece);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-cacaca);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-cacaca);
 }
 
 [data-theme="mono"][data-mode="dark"], [data-theme="mono"].dark {
   --theme-sidebar-pill-track: var(--palette-control-1a1a1a);
   --theme-sidebar-pill-selected: var(--palette-control-0e0e0e);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-101010);
+  --theme-sidebar-pill-hover: var(--palette-subtle-101010);
   --theme-sidebar-pill-pressed: var(--palette-control-0e0e0e);
   --theme-sidebar-item-selected: var(--palette-foundation-161616);
   --theme-sidebar-item-pressed: var(--palette-foundation-141414);
   --theme-sidebar-count-rest: var(--palette-foundation-1c1c1c);
   --theme-sidebar-count-hover: var(--palette-foundation-171717);
-  --theme-sidebar-count-selected: var(--palette-sidebar-101010);
+  --theme-sidebar-count-selected: var(--palette-subtle-101010);
   --theme-sidebar-count-pressed: var(--palette-control-0e0e0e);
   --theme-sidebar-action-rest-hover: var(--palette-foundation-141414);
   --theme-sidebar-action-rest-pressed: var(--palette-foreground-dark);
   --theme-sidebar-action-selected-hover: var(--palette-foundation-0c0c0c);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-090909);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-090909);
 }
 
 :where(:root), [data-theme="neutral"] {
@@ -125,149 +125,149 @@
   --theme-sidebar-pill-hover: var(--palette-foundation-141414);
   --theme-sidebar-pill-pressed: var(--palette-foundation-121212);
   --theme-sidebar-item-selected: var(--palette-control-1a1a1a);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-181818);
+  --theme-sidebar-item-pressed: var(--palette-subtle-181818);
   --theme-sidebar-count-rest: var(--palette-foundation-202020);
   --theme-sidebar-count-hover: var(--palette-control-1b1b1b);
   --theme-sidebar-count-selected: var(--palette-foundation-141414);
   --theme-sidebar-count-pressed: var(--palette-foundation-121212);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-181818);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-181818);
   --theme-sidebar-action-rest-pressed: var(--palette-foundation-151515);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-101010);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-101010);
   --theme-sidebar-action-selected-pressed: var(--palette-foundation-0d0d0d);
 }
 
 [data-theme="zinc"] {
-  --theme-sidebar-pill-track: var(--palette-sidebar-e6e6e7);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-d3d3d4);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-d6d6d7);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-d3d3d4);
-  --theme-sidebar-item-selected: var(--palette-sidebar-e1e1e2);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-dfdfe0);
+  --theme-sidebar-pill-track: var(--palette-subtle-e6e6e7);
+  --theme-sidebar-pill-selected: var(--palette-subtle-d3d3d4);
+  --theme-sidebar-pill-hover: var(--palette-subtle-d6d6d7);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-d3d3d4);
+  --theme-sidebar-item-selected: var(--palette-subtle-e1e1e2);
+  --theme-sidebar-item-pressed: var(--palette-subtle-dfdfe0);
   --theme-sidebar-count-rest: var(--palette-control-eaeaeb);
-  --theme-sidebar-count-hover: var(--palette-sidebar-e3e3e4);
-  --theme-sidebar-count-selected: var(--palette-sidebar-d7d7d8);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-d5d5d6);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-ddddde);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-d9d9da);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-d1d1d2);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-cdcdce);
+  --theme-sidebar-count-hover: var(--palette-subtle-e3e3e4);
+  --theme-sidebar-count-selected: var(--palette-subtle-d7d7d8);
+  --theme-sidebar-count-pressed: var(--palette-subtle-d5d5d6);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-ddddde);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-d9d9da);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-d1d1d2);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-cdcdce);
 }
 
 [data-theme="zinc"][data-mode="dark"], [data-theme="zinc"].dark {
-  --theme-sidebar-pill-track: var(--palette-sidebar-1f1f22);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-131316);
+  --theme-sidebar-pill-track: var(--palette-subtle-1f1f22);
+  --theme-sidebar-pill-selected: var(--palette-subtle-131316);
   --theme-sidebar-pill-hover: var(--palette-control-151518);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-131316);
-  --theme-sidebar-item-selected: var(--palette-sidebar-1b1b1e);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-19191c);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-131316);
+  --theme-sidebar-item-selected: var(--palette-subtle-1b1b1e);
+  --theme-sidebar-item-pressed: var(--palette-subtle-19191c);
   --theme-sidebar-count-rest: var(--palette-control-212124);
   --theme-sidebar-count-hover: var(--palette-control-1c1c1f);
   --theme-sidebar-count-selected: var(--palette-control-151518);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-131316);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-19191c);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-161619);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-111114);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-0e0e11);
+  --theme-sidebar-count-pressed: var(--palette-subtle-131316);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-19191c);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-161619);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-111114);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-0e0e11);
 }
 
 [data-theme="slate"] {
-  --theme-sidebar-pill-track: var(--palette-sidebar-e3e7eb);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-d0d4d8);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-d3d7db);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-d0d4d8);
-  --theme-sidebar-item-selected: var(--palette-sidebar-dee2e6);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-dce0e4);
+  --theme-sidebar-pill-track: var(--palette-subtle-e3e7eb);
+  --theme-sidebar-pill-selected: var(--palette-subtle-d0d4d8);
+  --theme-sidebar-pill-hover: var(--palette-subtle-d3d7db);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-d0d4d8);
+  --theme-sidebar-item-selected: var(--palette-subtle-dee2e6);
+  --theme-sidebar-item-pressed: var(--palette-subtle-dce0e4);
   --theme-sidebar-count-rest: var(--palette-control-e7ebef);
-  --theme-sidebar-count-hover: var(--palette-sidebar-e0e4e8);
-  --theme-sidebar-count-selected: var(--palette-sidebar-d4d8dc);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-d2d6da);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-dadee2);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-d6dade);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-ced2d6);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-caced2);
+  --theme-sidebar-count-hover: var(--palette-subtle-e0e4e8);
+  --theme-sidebar-count-selected: var(--palette-subtle-d4d8dc);
+  --theme-sidebar-count-pressed: var(--palette-subtle-d2d6da);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-dadee2);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-d6dade);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-ced2d6);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-caced2);
 }
 
 [data-theme="slate"][data-mode="dark"], [data-theme="slate"].dark {
-  --theme-sidebar-pill-track: var(--palette-sidebar-162133);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-0a1527);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-0c1729);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-0a1527);
-  --theme-sidebar-item-selected: var(--palette-sidebar-121d2f);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-101b2d);
+  --theme-sidebar-pill-track: var(--palette-subtle-162133);
+  --theme-sidebar-pill-selected: var(--palette-subtle-0a1527);
+  --theme-sidebar-pill-hover: var(--palette-subtle-0c1729);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-0a1527);
+  --theme-sidebar-item-selected: var(--palette-subtle-121d2f);
+  --theme-sidebar-item-pressed: var(--palette-subtle-101b2d);
   --theme-sidebar-count-rest: var(--palette-control-182335);
   --theme-sidebar-count-hover: var(--palette-control-131e30);
-  --theme-sidebar-count-selected: var(--palette-sidebar-0c1729);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-0a1527);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-101b2d);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-0d182a);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-081325);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-051022);
+  --theme-sidebar-count-selected: var(--palette-subtle-0c1729);
+  --theme-sidebar-count-pressed: var(--palette-subtle-0a1527);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-101b2d);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-0d182a);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-081325);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-051022);
 }
 
 [data-theme="stone"] {
   --theme-sidebar-pill-track: var(--palette-foundation-e7e7e6);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-d4d4d3);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-d7d7d6);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-d4d4d3);
-  --theme-sidebar-item-selected: var(--palette-sidebar-e2e2e1);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-e0e0df);
+  --theme-sidebar-pill-selected: var(--palette-subtle-d4d4d3);
+  --theme-sidebar-pill-hover: var(--palette-subtle-d7d7d6);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-d4d4d3);
+  --theme-sidebar-item-selected: var(--palette-subtle-e2e2e1);
+  --theme-sidebar-item-pressed: var(--palette-subtle-e0e0df);
   --theme-sidebar-count-rest: var(--palette-foundation-ebebea);
-  --theme-sidebar-count-hover: var(--palette-sidebar-e4e4e3);
-  --theme-sidebar-count-selected: var(--palette-sidebar-d8d8d7);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-d6d6d5);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-dededd);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-dadad9);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-d2d2d1);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-cececd);
+  --theme-sidebar-count-hover: var(--palette-subtle-e4e4e3);
+  --theme-sidebar-count-selected: var(--palette-subtle-d8d8d7);
+  --theme-sidebar-count-pressed: var(--palette-subtle-d6d6d5);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-dededd);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-dadad9);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-d2d2d1);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-cececd);
 }
 
 [data-theme="stone"][data-mode="dark"], [data-theme="stone"].dark {
-  --theme-sidebar-pill-track: var(--palette-sidebar-211d1c);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-151110);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-171312);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-151110);
-  --theme-sidebar-item-selected: var(--palette-sidebar-1d1918);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-1b1716);
+  --theme-sidebar-pill-track: var(--palette-subtle-211d1c);
+  --theme-sidebar-pill-selected: var(--palette-subtle-151110);
+  --theme-sidebar-pill-hover: var(--palette-subtle-171312);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-151110);
+  --theme-sidebar-item-selected: var(--palette-subtle-1d1918);
+  --theme-sidebar-item-pressed: var(--palette-subtle-1b1716);
   --theme-sidebar-count-rest: var(--palette-control-231f1e);
   --theme-sidebar-count-hover: var(--palette-control-1e1a19);
-  --theme-sidebar-count-selected: var(--palette-sidebar-171312);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-151110);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-1b1716);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-181413);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-130f0e);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-100c0b);
+  --theme-sidebar-count-selected: var(--palette-subtle-171312);
+  --theme-sidebar-count-pressed: var(--palette-subtle-151110);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-1b1716);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-181413);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-130f0e);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-100c0b);
 }
 
 [data-theme="blue"] {
-  --theme-sidebar-pill-track: var(--palette-sidebar-e1e8f1);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-ced5de);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-d1d8e1);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-ced5de);
-  --theme-sidebar-item-selected: var(--palette-sidebar-dce3ec);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-dae1ea);
+  --theme-sidebar-pill-track: var(--palette-subtle-e1e8f1);
+  --theme-sidebar-pill-selected: var(--palette-subtle-ced5de);
+  --theme-sidebar-pill-hover: var(--palette-subtle-d1d8e1);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-ced5de);
+  --theme-sidebar-item-selected: var(--palette-subtle-dce3ec);
+  --theme-sidebar-item-pressed: var(--palette-subtle-dae1ea);
   --theme-sidebar-count-rest: var(--palette-control-e5ecf5);
-  --theme-sidebar-count-hover: var(--palette-sidebar-dee5ee);
-  --theme-sidebar-count-selected: var(--palette-sidebar-d2d9e2);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-d0d7e0);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-d8dfe8);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-d4dbe4);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-ccd3dc);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-c8cfd8);
+  --theme-sidebar-count-hover: var(--palette-subtle-dee5ee);
+  --theme-sidebar-count-selected: var(--palette-subtle-d2d9e2);
+  --theme-sidebar-count-pressed: var(--palette-subtle-d0d7e0);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-d8dfe8);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-d4dbe4);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-ccd3dc);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-c8cfd8);
 }
 
 [data-theme="blue"][data-mode="dark"], [data-theme="blue"].dark {
-  --theme-sidebar-pill-track: var(--palette-sidebar-163282);
-  --theme-sidebar-pill-selected: var(--palette-sidebar-0a2676);
-  --theme-sidebar-pill-hover: var(--palette-sidebar-0c2878);
-  --theme-sidebar-pill-pressed: var(--palette-sidebar-0a2676);
-  --theme-sidebar-item-selected: var(--palette-sidebar-122e7e);
-  --theme-sidebar-item-pressed: var(--palette-sidebar-102c7c);
+  --theme-sidebar-pill-track: var(--palette-subtle-163282);
+  --theme-sidebar-pill-selected: var(--palette-subtle-0a2676);
+  --theme-sidebar-pill-hover: var(--palette-subtle-0c2878);
+  --theme-sidebar-pill-pressed: var(--palette-subtle-0a2676);
+  --theme-sidebar-item-selected: var(--palette-subtle-122e7e);
+  --theme-sidebar-item-pressed: var(--palette-subtle-102c7c);
   --theme-sidebar-count-rest: var(--palette-control-183484);
   --theme-sidebar-count-hover: var(--palette-control-132f7f);
-  --theme-sidebar-count-selected: var(--palette-sidebar-0c2878);
-  --theme-sidebar-count-pressed: var(--palette-sidebar-0a2676);
-  --theme-sidebar-action-rest-hover: var(--palette-sidebar-102c7c);
-  --theme-sidebar-action-rest-pressed: var(--palette-sidebar-0d2979);
-  --theme-sidebar-action-selected-hover: var(--palette-sidebar-082474);
-  --theme-sidebar-action-selected-pressed: var(--palette-sidebar-052171);
+  --theme-sidebar-count-selected: var(--palette-subtle-0c2878);
+  --theme-sidebar-count-pressed: var(--palette-subtle-0a2676);
+  --theme-sidebar-action-rest-hover: var(--palette-subtle-102c7c);
+  --theme-sidebar-action-rest-pressed: var(--palette-subtle-0d2979);
+  --theme-sidebar-action-selected-hover: var(--palette-subtle-082474);
+  --theme-sidebar-action-selected-pressed: var(--palette-subtle-052171);
 }

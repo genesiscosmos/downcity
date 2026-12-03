@@ -72,7 +72,6 @@ function SettingGroup({ children, className, ...props }: DowncitySettingGroupPro
   return (
     <div
       data-slot="setting-group"
-      data-surface="card"
       className={cn(
         "dc-setting-group",
         className,

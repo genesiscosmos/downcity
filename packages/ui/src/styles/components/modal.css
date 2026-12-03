@@ -20,7 +20,7 @@
   border: 1px solid var(--modal-border, var(--surface-border));
   border-radius: var(--ui-radius-surface);
   background: var(--modal-background, var(--surface-background));
-  color: var(--modal-foreground);
+  color: var(--modal-foreground, var(--surface-foreground));
   outline: none;
 }
 .dc-modal-popup {
@@ -55,9 +55,9 @@
 .dc-modal-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: flex-end; gap: .5rem; padding: 1rem; }
 .dc-alert-dialog-header { display: flex; flex-direction: column; gap: .25rem; }
 .dc-alert-dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
-.dc-modal-title { color: var(--modal-title-foreground); }
+.dc-modal-title { color: var(--modal-title-foreground, var(--surface-foreground)); }
 .dc-modal-heading { margin: 0; font-size: var(--ui-font-size-base); line-height: var(--ui-line-height-base); font-weight: 500; }
-.dc-modal-description { color: var(--modal-description-foreground); }
+.dc-modal-description { color: var(--modal-description-foreground, var(--surface-muted-foreground)); }
 .dc-modal-copy { margin: 0; font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
 .dc-modal-icon { background: var(--modal-icon-background); color: var(--modal-icon-foreground); }
 .dc-modal-icon:where([data-tone="danger"]) { background: var(--modal-danger-icon-background); color: var(--modal-danger-icon-foreground); }

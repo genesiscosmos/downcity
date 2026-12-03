@@ -18,14 +18,10 @@
 @import "./definitions/mono.css";
 @import "./definitions/desktop-roles.css";
 @import "./semantic.css";
-@import "./surfaces.css";
-@import "./definitions/control-states.css";
-@import "./definitions/item-states.css";
-@import "./definitions/reference-states.css";
+@import "./surfaces/index.css";
 @import "./definitions/composer-controls.css";
 @import "./definitions/status-states.css";
 @import "./definitions/sidebar-controls.css";
-@import "./surface-context.css";
 @import "./components/tag.css";
 @import "./components/count.css";
 @import "./components/chip.css";

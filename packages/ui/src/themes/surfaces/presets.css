@@ -1,0 +1,23 @@
+/** 视觉表面的主题基元。状态实色来自 states/references，组件只消费 roles 绑定的 --surface-*。 */
+:where(:root, [data-theme]) {
+  --theme-surface-base-background: var(--background);
+  --theme-surface-base-divider: var(--base-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-base-border-subtle: var(--base-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-subtle-background: var(--theme-subtle-background);
+  --theme-surface-subtle-divider: var(--subtle-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-subtle-border-subtle: var(--subtle-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-raised-background: var(--card);
+  --theme-surface-raised-divider: var(--raised-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-raised-border-subtle: var(--raised-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-floating-background: var(--popover);
+  --theme-surface-floating-divider: var(--floating-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-floating-border-subtle: var(--floating-border-subtle, var(--tone-neutral-fill-subtle));
+  --theme-surface-inset-background: var(--palette-neutral-2);
+  --theme-surface-inset-divider: var(--raised-divider, var(--tone-neutral-fill-subtle));
+  --theme-surface-inset-border-subtle: var(--raised-border-subtle, var(--tone-neutral-fill-subtle));
+}
+
+/** 保留这些深色主题中内容表面与浮起表面的明暗差异。 */
+:where([data-theme="zinc"], [data-theme="slate"], [data-theme="stone"]):where(.dark, [data-mode="dark"]) {
+  --theme-surface-raised-background: var(--background);
+}

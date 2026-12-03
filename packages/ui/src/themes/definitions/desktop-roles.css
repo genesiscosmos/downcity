@@ -1,10 +1,10 @@
 /** Shared public roles for Downcity, Graph and Mono, available in Desktop and standalone ThemeContainer. */
 :is([data-theme="downcity"], [data-theme="graph"], [data-theme="mono"]) {
-  --surface-subtle: var(--page-subtle);
-  --surface-emphasis: var(--page-emphasis);
-  --interaction-hover: var(--page-hover);
-  --interaction-selected: var(--page-selected);
-  --interaction-active: var(--page-active);
+  --surface-subtle: var(--base-subtle);
+  --surface-emphasis: var(--base-emphasis);
+  --interaction-hover: var(--base-hover);
+  --interaction-selected: var(--base-selected);
+  --interaction-active: var(--base-active);
   --background: var(--theme-bg);
   --foreground: var(--theme-fg);
   --card: var(--theme-surface);

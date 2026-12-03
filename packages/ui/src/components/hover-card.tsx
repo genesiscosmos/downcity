@@ -23,7 +23,7 @@ function hover_card_content({
   return (
     <Primitive.Portal container={theme_container}>
       <Primitive.Positioner align={align} side={side} sideOffset={sideOffset} className="z-50 outline-none">
-        <Primitive.Popup data-slot="hover-card-content" data-surface="popover" className={(state) => cn("dc-hover-card dc-floating-motion", typeof className === "function" ? className(state) : className)} {...props} />
+        <Primitive.Popup data-slot="hover-card-content" data-surface="floating" className={(state) => cn("dc-hover-card dc-floating-motion", typeof className === "function" ? className(state) : className)} {...props} />
       </Primitive.Positioner>
     </Primitive.Portal>
   );

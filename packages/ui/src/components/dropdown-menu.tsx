@@ -56,7 +56,7 @@ function dropdown_menu_content({
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          data-surface="popover"
+          data-surface="floating"
           className={(state) => cn(
             "dc-menu-surface dc-floating-motion",
             typeof className === "function" ? className(state) : className,
