@@ -1,6 +1,6 @@
 # @downcity/icons
 
-已补齐 **Navbar 10个入口＋更多/新增两个操作符号**：message、workspace、inbox（通知）、task、skill、messenger、memory、web、mail、settings；more/plus为合理单色例外。沿用用户认可的**一条连续主轮廓＋一块内嵌色面**，彩色线重1.25，不加文字线、白亮线、渐变或阴影。文件夹/搜索/文件等前五图保留。HTML首屏展示完整Navbar、14/16/24/32px和复用Desktop控件的排列样例，点击只选择，不连接真实业务。生产导航未替换，新增图形仍待审美验收。[规范v1](./docs/design-spec-v1.md)顶部记录当前方向。
+已补齐 **Navbar 10个入口＋更多/新增两个操作符号**：message、workspace、inbox（通知）、task、skill、messenger、memory、web、mail、settings；more/plus为合理单色例外。沿用用户认可的**一条连续主轮廓＋一块内嵌色面**，彩色线重1.25，不加文字线、白亮线、渐变或阴影。文件夹/搜索/文件等前五图保留。HTML首屏展示完整Navbar、14/16/24/32px和复用公共 UI 控件的排列样例，点击只选择，不连接真实业务。生产导航未替换，新增图形仍待审美验收。[规范v1](./docs/design-spec-v1.md)顶部记录当前方向。
 
 ```tsx
 import { FolderIcon, SearchIcon, MessageIcon } from '@downcity/icons/react';
@@ -87,16 +87,17 @@ get_static_svg(folder_definition, {
 
 ## 构建与验收
 
-在已经配置好现有 workspace 工具链的环境：
+在公开仓库根目录使用 Node.js 24.22.3+ 和 pnpm 10.34.9，先安装锁定依赖，再构建图标包与独立预览：
 
 ```sh
-pnpm --filter @downcity/icons typecheck
+pnpm install --frozen-lockfile
 pnpm --filter @downcity/icons build
+pnpm --filter @downcity/icons typecheck
 pnpm --filter @downcity/icons test
 pnpm --filter @downcity/icons preview:build
 ```
 
-独立预览生成于 `.preview/index.html`，脚本与样式内嵌为单文件，可以直接双击打开；不需要 HTTP 服务或放宽浏览器文件访问策略。预览使用真实 Desktop Button 和共享 UI Button 源码、已有四套主题，图标本身通过编译后的 package exports 导入；`@` alias 仅供原 Desktop 控件解析已有 utils，不指向 icons。
+独立预览生成于 `packages/icons/.preview/index.html`，脚本与样式内嵌为单文件，可以直接双击打开；不需要 HTTP 服务或放宽浏览器文件访问策略。预览直接使用公开仓库中 `@downcity/ui` 的 Button、Item、DropdownMenu 源码及共享主题样式，Tailwind 由本包声明的开发依赖编译，图标通过编译后的 package exports 导入。预览构建和类型检查只需公开仓库及其锁定依赖。
 
 `tests/browser_check.mjs` 可配合已安装的 playwright-core 与 Chrome 运行（不下载）：
 
@@ -105,8 +106,6 @@ PLAYWRIGHT_MODULE=file:///absolute/path/to/playwright-core/index.mjs node tests/
 ```
 
 浏览器检查和截图写入工作区 `reports/icons-evidence/`，本轮使用 `workspace-hex-` 前缀，不覆盖旧证据。无需浏览器的测试通过 `test` 运行。此包不引入第三方动画库，也不包含 Desktop 业务数据。
-
-当前工作区尚未执行依赖安装/lockfile 更新；本轮仅用现有依赖的本地链接验证。干净环境需由维护者批准后按既有 workspace 安装流程接入。新包尚未发布，也未执行发布版本 bump 或全量迁移。
 
 ## 上一轮整组设计记录（历史，三图当前修订优先）
 
@@ -125,6 +124,6 @@ const local_motion = { ...default_motion, duration: icon_tokens.motion.interacti
 
 HTML首屏是12个72px真实UI Button、32px图标，点击一次播放，再点从头重播。全部标点击播放，Loader演示一周后停止；reduced-motion切换静止与50%动作帧，不冒充业务成功。
 
-次级区保留24px整组、12/14/16/20/24px、真实Desktop/UI控件、三物体共时时间轴、五帧和token说明。结构/源码/高级草稿按需展开，核心纯入口直接生成图层与JSON，源码构建时同源读取。部件隐藏/展开、曲线、时长、力度、track编辑仍可用，File折角和页顶也有动作。草稿仅本地未落盘；reduced-motion、hidden、切图、重置、卸载均清理RAF。
+次级区保留24px整组、12/14/16/20/24px、真实公共 UI 控件、三物体共时时间轴、五帧和token说明。结构/源码/高级草稿按需展开，核心纯入口直接生成图层与JSON，源码构建时同源读取。部件隐藏/展开、曲线、时长、力度、track编辑仍可用，File折角和页顶也有动作。草稿仅本地未落盘；reduced-motion、hidden、切图、重置、卸载均清理RAF。
 
 MIT。品牌、用户资源、图表与系统应用图标不在此包的原创替换范围。当前样例不是用户视觉验收通过的声明。

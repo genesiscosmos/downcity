@@ -287,6 +287,9 @@ importers:
 
   packages/icons:
     devDependencies:
+      '@tailwindcss/node':
+        specifier: ^4.3.0
+        version: 4.3.3
       '@types/react':
         specifier: ^19.2.15
         version: 19.3.0
@@ -302,6 +305,9 @@ importers:
       react-dom:
         specifier: ^19.2.6
         version: 19.3.0(react@19.3.0)
+      tailwindcss:
+        specifier: ^4.3.0
+        version: 4.3.3
       tsup:
         specifier: ^8.5.1
         version: 8.5.1(jiti@2.7.0)(postcss@8.5.29)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
