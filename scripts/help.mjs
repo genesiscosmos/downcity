@@ -90,7 +90,7 @@ const HELP_ITEMS = [
     name: "cli:patch:build",
     summary: "只对 downcity 执行 patch bump + build。",
     detail:
-      "等价于 `npm run patch:build -- --cli`，按 manifest 依赖图构建 CLI 运行时依赖，再由 CLI build 装配 UI/Fedman 静态资源并全局安装命令。",
+      "等价于 `npm run patch:build -- --cli`，按 manifest 依赖图构建 CLI 运行时依赖，再由 CLI build 装配 UI 静态资源并全局安装命令。",
   },
   {
     name: "all:patch:build",

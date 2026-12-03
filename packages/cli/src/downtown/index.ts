@@ -29,8 +29,6 @@ import { run_downtown_clean, type DowntownCleanOptions } from "@/downtown/deploy
 import { open_downtown_server_workspace } from "@/downtown/server/DowntownServerWorkspace.js";
 import { CliError } from "@/shared/CliError.js";
 import { helpText, langOptionText, resolveCliLocale, setCliLocale, t } from "@/shared/CliLocale.js";
-import { run_downtown_web } from "@/downtown/web/DowntownWebCommand.js";
-import type { DowntownWebOptions } from "@/downtown/types/DowntownWeb.js";
 import type { DowntownQueryCommandOptions } from "@/downtown/types/DowntownQuery.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -111,44 +109,6 @@ export async function run_downtown_cli(): Promise<void> {
       await manage_downtown_server(command.optsWithGlobals<DowntownTargetOptions>());
     }));
 
-
-  program
-    .command("web")
-    .description(t({
-      zh: "选择本次 Downtown 并启动本地 Web 管理 UI",
-      en: "select a Downtown and start its local Web admin UI",
-    }))
-    .option("--host <host>", t({ zh: "本地监听地址（仅 loopback）", en: "local listen host (loopback only)" }), "127.0.0.1")
-    .option("--port <port>", t({ zh: "本地监听端口", en: "local listen port" }), "43128")
-    .option("--no-open", t({ zh: "不自动打开浏览器", en: "do not open the browser automatically" }))
-    .option("--id <id>", "Downtown ID (exact match)")
-    .option("--name <name>", "Downtown name (exact match)")
-    .helpOption("--help", helpText())
-    .action(createVersionBanner(packageJson.version, async (options: Omit<DowntownWebOptions, "port"> & {
-      /** Commander 接收的本地 Web UI 端口字符串，校验后转换为整数。 */
-      port: string;
-    }) => {
-      const port = Number(options.port);
-      if (!Number.isInteger(port) || port < 0 || port > 65535) {
-        throw new CliError({ title: "--port 必须是 0 到 65535 之间的整数。" });
-      }
-      try {
-        await run_downtown_web({
-          host: options.host.trim(),
-          port,
-          open: options.open,
-          id: options.id,
-          name: options.name,
-        });
-      } catch (error) {
-        if (error instanceof CliError) throw error;
-        throw new CliError({
-          title: "无法启动 Downtown Web UI。",
-          note: error instanceof Error ? error.message : String(error),
-          fix: "确认当前 Downtown 与本地监听端口可用。",
-        });
-      }
-    }));
 
   server_program
     .command("add")

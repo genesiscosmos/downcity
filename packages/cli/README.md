@@ -13,7 +13,7 @@ downcity -v
 
 - `city` 是本机 Agent 宿主。CLI 通过数据库 Adapter 和 Repository 读取配置，显式创建 Agent，再由 City 按 ID 统一转发 HTTP/RPC。
 - `downtown` 是 Downtown Server Manager；TUI 用于注册和管理 Server，项目命令读取当前目录的 `downtown.toml`，项目配置只支持 TOML，不兼容 JSON 配置。Local Node.js 和 Cloudflare Workers 都通过 `downtown deploy` 部署。
-- `downtown web --id fed_x` 在 `127.0.0.1:43128` 启动本次指定 Downtown 的本地 Web 管理 UI；管理员登录后的 Session 只保留在 CLI 本地 BFF 内存中。
+- `downtown manage --id fed_x` 打开目标 Downtown 的终端管理工作区；缺少有效管理员 Session 时，输入管理员 ID 和密码登录。`downtown query` 可向所选实例发送 HTTP 请求，并自动携带本地 registry 中已保存的管理员 Session Token。
 
 ```bash
 downtown create --path ./my-fed
@@ -25,7 +25,7 @@ downtown
 
 `downtown create` 和 `downtown deploy` 的 `--path` 默认是 `.`；指定其他目录时使用 `--path <path>`，不接受位置路径参数，例如 `downtown deploy --path ./my-fed`。
 
-Downtown 没有全局 active/default Downtown，也不保存 `active_server_url`。`stop`、`restart`、`clean`、`backup`、`restore`、`status`、`logs`、`query`、`web`、`server`、`manage` 与 `server manage` 使用互斥的 `--id <id>` 或 `--name <name>`，ID 和名称均精确匹配。省略选择参数时，TTY 显示列表，选择只用于本次操作；非交互环境缺少参数时报错。名称重名时，TTY 继续选择，非 TTY 报错。列表没有表示全局当前连接的星标。`downtown manage --id fed_x` 直接进入目标管理工作区，不接受 action 位置参数；`downtown server manage --id fed_x` 也支持同样的选择规则。
+Downtown 没有全局 active/default Downtown，也不保存 `active_server_url`。`stop`、`restart`、`clean`、`backup`、`restore`、`status`、`logs`、`query`、`server`、`manage` 与 `server manage` 使用互斥的 `--id <id>` 或 `--name <name>`，ID 和名称均精确匹配。省略选择参数时，TTY 显示列表，选择只用于本次操作；非交互环境缺少参数时报错。名称重名时，TTY 继续选择，非 TTY 报错。列表没有表示全局当前连接的星标。`downtown manage --id fed_x` 直接进入目标管理工作区，不接受 action 位置参数；`downtown server manage --id fed_x` 也支持同样的选择规则。
 
 ```bash
 downtown status --id fed_x
@@ -37,7 +37,6 @@ downtown clean --name my-fed --yes
 downtown query GET /health --name my-fed
 downtown manage --id fed_x
 downtown server manage --id fed_x
-downtown web --id fed_x --no-open
 ```
 
 `status` 可查询任意已保存连接，分别展示 registry record、系统 manager 事实与 `/health` 实时探测；本地实例另展示发布历史。登记状态、保存的策略和发布结果都不证明服务已停止或某个 release 正在运行。本地 release 只有在 manager 核对实例身份，且健康响应为 `ok: true`、`fed_id`、`release_id`、`instance_id` 全部匹配时才显示 ready；HTTP 200 本身不足以确认身份。manager 检查异常显示 `unknown`，需要人工检查系统服务与健康端点。
