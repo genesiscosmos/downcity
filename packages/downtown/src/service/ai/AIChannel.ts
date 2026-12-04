@@ -47,6 +47,9 @@ export abstract class AIChannel {
   /** 子类实现的标准 Downcity 模型流入口。 */
   protected stream?(input: AIChannelStreamInput): Promise<AIChannelStreamResult>;
 
+  /** 可选连接准备，仅解析凭据，返回本操作固定连接的执行函数。 */
+  protected prepare_stream?(input: AIChannelStreamInput): Promise<(input: AIChannelStreamInput) => Promise<AIChannelStreamResult>>;
+
   /** 模型成功完成后生成账单草稿。 */
   protected bill(_input: AIBillInput): AICharge | undefined {
     return undefined;
@@ -108,6 +111,12 @@ export abstract class AIChannel {
       env: this.env,
       runtime: {
         ...(stream ? { stream } : {}),
+        ...(this.prepare_stream ? {
+          prepare_stream: async (ctx: Context, call: AIChannelStreamInput["call"]): Promise<AIModelStream> => {
+            const prepared = await this.prepare_stream!(this.build_stream_input(ctx, call, channel_model, model_provider_options));
+            return (execution_ctx, execution_call) => prepared(this.build_stream_input(execution_ctx, execution_call, channel_model, model_provider_options));
+          },
+        } : {}),
         actions,
       },
       bill: spec.bill ?? this.bill.bind(this),

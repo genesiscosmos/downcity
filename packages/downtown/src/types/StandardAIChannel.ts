@@ -5,7 +5,8 @@ import type { AIChannelOptions, AIChannelStreamInput } from "./AI.js";
 export interface StandardAIChannelOptions extends AIChannelOptions {
   /** 完整 API root，保留网关前缀，不追加版本；缺省使用相应协议的官方 /v1 root。 */
   base_url?: string;
-  /** 字符串密钥或每次请求仅调用一次的解析函数；可通过 input.env 读取服务端环境。 */
+  /** 字符串密钥或每次操作每候选仅调用一次的解析函数；通过 input.env 读取声明环境快照。
+   * 运行更新时宿主应按代次构造新 Channel/回调；SDK 无法冻结回调捕获的外部可变存储。 */
   api_key: string | ((input: AIChannelStreamInput) => string | Promise<string>);
   /** 静态附加请求头；认证、Host、连接和内容 framing 头由 transport 独占。 */
   headers?: Readonly<Record<string, string>>;

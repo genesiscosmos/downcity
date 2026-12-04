@@ -170,6 +170,8 @@ export interface AIModelActions {
 
 /** AIService 执行模型所需的内部运行时。 */
 export interface AIModelRuntime {
+  /** 操作准备阶段解析该代连接凭据，返回本次调用固定的流入口；不得发送上游请求。 */
+  prepare_stream?: (ctx: Context, call: ModelCall) => Promise<AIModelStream>;
   /** 可选的标准语言模型流入口。 */
   stream?: AIModelStream;
   /** 图片、视频、TTS、ASR 等 action。 */

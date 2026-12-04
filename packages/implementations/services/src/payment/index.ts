@@ -7,6 +7,7 @@
  * - 各 provider 工厂位于 providers/ 目录下
  */
 
+export type { PaymentServiceRenew } from "./types/Renew.js";
 export { PaymentService } from "./service.js";
 export type { PaymentCardPlan, PaymentEntitlement, PaymentFulfillmentContext } from "./types/Wallet.js";
 export type {

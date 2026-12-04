@@ -22,6 +22,7 @@ import { httpError } from "../../utils/helpers.js";
 import type { ActionFn } from "../action.js";
 import { pgAsyncJobs, sqliteAsyncJobs } from "../async-job/schema.js";
 import type { ServiceDatabaseSchemas } from "../installable-service.js";
+import { MODEL_PROTOCOL_VERSION } from "@downcity/type";
 import type { CityModelDescriptor, CityModelType, ModelCall } from "@downcity/type";
 import type {
   AIChannelStreamResult,
@@ -41,7 +42,9 @@ import {
   attach_resolved_reasoning,
   resolve_model_reasoning,
 } from "./reasoning.js";
-import { AIModelRegistry } from "./model-registry.js";
+import { AIModelRegistry, copy_model_definition } from "./model-registry.js";
+import { prepare_operation_models, read_operation_routing } from "./operation-models.js";
+import type { AIServiceRenew } from "../../types/ServiceRenew.js";
 import {
   project_model_call_for_execution,
   resolve_text_routing_plan,
@@ -104,18 +107,20 @@ function is_language_model_stream_result(value: unknown): value is AIChannelStre
 }
 
 
-export class AIService extends Service {
+export class AIService extends Service<AIServiceRenew> {
   /** 按 Downtown 数据库方言声明持久化表，由核心在初始化前选择。 */
   override readonly database_schemas: ServiceDatabaseSchemas;
   /** 模型注册表 */
-  private readonly models = new AIModelRegistry();
+  private models = new AIModelRegistry();
+  private readonly operation_models = new WeakMap<Context, AIModelRegistry>();
+  private readonly operation_policies = new WeakMap<Context, AIModelStreamPolicy>();
 
   /** AI 计量与可靠结算运行时。 */
   private readonly settlement_runtime: AISettlementRuntime;
   /** AI 图片异步任务运行时。 */
   private readonly image_runtime: AIImageJobRuntime;
   /** 所有语言模型入口共享的事件层期限。 */
-  private readonly model_stream_policy: AIModelStreamPolicy;
+  private model_stream_policy: AIModelStreamPolicy;
   /** 可选模型中转控制与执行层。 */
   readonly relay?: RelayRuntime;
 
@@ -146,12 +151,12 @@ export class AIService extends Service {
         },
       },
     };
-    if (options.relay) this.relay = new RelayRuntime(this);
+    if (options.relay) this.relay = new RelayRuntime(this, (operation) => this.serialize_update(operation));
     this.settlement_runtime = new AISettlementRuntime({ credits: options.credits });
     this.image_runtime = new AIImageJobRuntime({
       image_max_pending_duration_ms: options.image_max_pending_duration_ms,
-      resolve_action: (query, env) => this.resolve(query, env),
-      resolve_model: (model_id) => this.models.get(model_id),
+      resolve_action: (query, env, ctx) => this.resolve_bound(query, env, ctx),
+      resolve_model: (model_id, ctx) => this.models_for(ctx).get(model_id),
       attach_resolved_model: (ctx, model, mode) => this.attachResolvedModel(ctx, model, mode),
     }, this.settlement_runtime);
 
@@ -193,11 +198,11 @@ export class AIService extends Service {
 
     // 模型列表走同一路径，根据身份决定可见范围。
     this.action("models", async (ctx) => {
-      const items = AIService.listModels(this, { env: ctx.env, identity: ctx.identity?.kind ?? "guest" });
+      const items = this.list_operation_models(ctx, ctx.env, ctx.identity?.kind ?? "guest");
       if (!this.relay) return { items };
-      const descriptors = AIService.listModels(this, { env: () => "configured", identity: "user" });
+      const descriptors = this.list_operation_models(ctx, () => "configured", "user");
       const relay_items = await this.relay.list_models(ctx, descriptors);
-      const native_items = ctx.locals.relay_principal ? [] : items.filter((item) => !this.models.get(item.id)?.runtime.stream);
+      const native_items = ctx.locals.relay_principal ? [] : items.filter((item) => !this.models_for(ctx).get(item.id)?.runtime.stream);
       return { items: [...relay_items, ...native_items] };
     }, { method: "GET", auth: ["user", "admin"], documentation: this.action_documentation("models") });
   }
@@ -248,12 +253,13 @@ export class AIService extends Service {
   // ========== 模型注册 ==========
 
   use(...inputs: (AIModelDefinition | AIModelDefinition[])[]): this {
+    this.require_registration_open();
     this.models.register(...inputs);
     return this;
   }
 
   listModels(): AIModelDefinition[] {
-    return this.models.list();
+    return this.models.list().map(copy_model_definition);
   }
 
   hasAction(): boolean {
@@ -280,14 +286,14 @@ export class AIService extends Service {
       await this.relay.initialize({
         database,
         table: <T extends Record<string, unknown>>(name: string) => this.require_service_table<T>(name),
-        models: this.models.list(),
-      });
+      }, () => this.models.list());
     }
     await this.settlement_runtime.initialize({
       database,
       usage_records: this.require_service_table<AIUsageRecord>("usage_records"),
       settlement_jobs: this.require_service_table<AISettlementJobRecord>("settlement_jobs"),
     });
+    this.models.validate_references();
   }
 
   /** 周期恢复持久化结算任务；不在启动和数据库准备阶段扣费。 */
@@ -310,16 +316,80 @@ export class AIService extends Service {
     return await this.settlement_runtime.aggregate_admin_usage(input);
   }
 
+  /** 在调用时隔离声明数据；函数仍借用该代引用，目录不含运行函数。 */
+  protected override copy_renew_config(next: AIServiceRenew): AIServiceRenew {
+    this.require_initialized();
+    const captured = super.copy_renew_config(next) as AIServiceRenew;
+    if (!Array.isArray(captured.models)) throw new TypeError("models must be the complete model array");
+    const copied: AIServiceRenew = { ...captured, models: captured.models.map(copy_model_definition) };
+    if (copied.model_stream !== undefined) copied.model_stream = structuredClone(copied.model_stream);
+    if (copied.catalog !== undefined) copied.catalog = structuredClone(copied.catalog);
+    return copied;
+  }
+
+  /** 先准备下一代完整全集。Relay CAS 确认与内存发布之间没有 await。 */
+  protected override async on_renew(next: AIServiceRenew): Promise<() => void> {
+    if (!next || typeof next !== "object" || Object.keys(next).some((key) => !["models", "model_stream", "catalog", "expected_revision"].includes(key))) {
+      throw new TypeError("AI renew accepts only models, model_stream, catalog and expected_revision");
+    }
+    if (!Array.isArray(next.models)) throw new TypeError("models must be the complete model array");
+    if ((next.catalog !== undefined) !== (next.expected_revision !== undefined)) throw new TypeError("catalog and expected_revision must be provided together");
+    if (next.catalog !== undefined && !this.relay) throw new TypeError("Relay is a startup resource and is not enabled");
+    const models = new AIModelRegistry();
+    models.register(next.models);
+    models.validate_references();
+    const policy = resolve_model_stream_policy(next.model_stream);
+    const publish = () => { this.models = models; this.model_stream_policy = policy; };
+    if (this.relay) {
+      await this.relay.renew(models.list(), next.catalog, next.expected_revision, publish);
+      return () => {};
+    }
+    return publish;
+  }
+
+  /** FIFO 仅覆盖短准备，之后 hook、上游流、账单不持更新队列。 */
+  protected override on_bind_operation(ctx: Context): Promise<void> {
+    return this.serialize_update(async () => {
+      const models = this.models;
+      const policy = this.model_stream_policy;
+      const uses_catalog = this.relay && ["stream", "chat/completions", "models", "relay/metadata", "relay/health", "video", "tts", "asr", "decision", "image/create", IMAGE_FETCH_ACTION].includes(ctx.action?.id ?? "");
+      const snapshot = uses_catalog ? await this.relay!.read_snapshot() : undefined;
+      const bound = await prepare_operation_models(ctx, models, snapshot);
+      this.operation_models.set(ctx, bound);
+      this.operation_policies.set(ctx, policy);
+      if (snapshot) this.relay!.bind_operation(ctx, bound.list(), snapshot);
+    });
+  }
+
+  private models_for(ctx: Context): AIModelRegistry { return this.operation_models.get(ctx) ?? this.models; }
+
   // ========== 模型匹配 ==========
 
   resolve(query: { model?: string; mode?: string }, env?: EnvReader): { model?: AIModelDefinition; action: ActionFn } {
+    const initial = this.resolve_bound(query, env);
+    return { model: initial.model ? copy_model_definition(initial.model) : undefined, action: async (ctx) => {
+      // 长期持有 resolve 结果不能绕过删除、禁用或新配置；新调用使用新的操作对象。
+      const execution_ctx: Context = { ...ctx, locals: { ...ctx.locals },
+        action: { id: query.mode === LANGUAGE_MODEL_MODE ? "stream" : (query.mode ?? "text") },
+        input: query.mode === LANGUAGE_MODEL_MODE ? { protocol_version: MODEL_PROTOCOL_VERSION, model_id: query.model, call: ctx.input.call } : ctx.input,
+      };
+      await this._bind_operation(execution_ctx);
+      const current = this.relay && query.mode === LANGUAGE_MODEL_MODE
+        ? await this.resolve_relay_model(execution_ctx, query.model)
+        : this.resolve_bound(query, execution_ctx.env, execution_ctx);
+      return current.action(execution_ctx);
+    } };
+  }
+
+  private resolve_bound(query: { model?: string; mode?: string }, env?: EnvReader, ctx?: Context): { model?: AIModelDefinition; action: ActionFn } {
     const { model: modelId, mode } = query;
+    const models = ctx ? this.models_for(ctx) : this.models;
 
     if (!modelId) throw httpError(422, "model is required");
 
-    const model = this.models.get(modelId);
+    const model = models.get(modelId);
     if (!model) throw httpError(422, `Unknown model: ${modelId}`);
-    if (env && this.models.get_missing_env(model, env).length > 0) {
+    if (env && models.get_missing_env(model, env).length > 0) {
       throw httpError(422, `No available model: ${modelId}`);
     }
     const action = this.getAction(model, mode);
@@ -400,10 +470,10 @@ export class AIService extends Service {
     call: ModelCall,
     mode: string,
   ): AIResolvedRoutingPlan {
-    return resolve_text_routing_plan(resolved, call, mode, {
-      resolve_model: (input) => this.models.get(input),
+    return read_operation_routing(ctx) ?? resolve_text_routing_plan(resolved, call, mode, {
+      resolve_model: (input) => this.models_for(ctx).get(input),
       resolve_action: (model, target_mode) => this.getAction(model, target_mode),
-      is_available: (model) => this.models.get_missing_env(model, ctx.env).length === 0,
+      is_available: (model) => this.models_for(ctx).get_missing_env(model, ctx.env).length === 0,
     });
   }
 
@@ -411,7 +481,7 @@ export class AIService extends Service {
 
   private async handleModality(modality: Modality, ctx: Context): Promise<unknown | Response> {
     const decision_request = this.prepare_modality_input(modality, ctx);
-    const resolved = this.resolve({ model: this.normalizeModelId(ctx.input.model), mode: modality }, ctx.env);
+    const resolved = this.resolve_bound({ model: this.normalizeModelId(ctx.input.model), mode: modality }, ctx.env, ctx);
     this.attachResolvedModel(ctx, resolved.model, modality);
     const started_at = Date.now();
     this.settlement_runtime.ensure_usage_id(ctx);
@@ -468,7 +538,7 @@ export class AIService extends Service {
     };
     const initial_resolved = this.relay
       ? await this.resolve_relay_model(ctx, request.model_id)
-      : this.resolve({ model: request.model_id, mode: LANGUAGE_MODEL_MODE }, ctx.env);
+      : this.resolve_bound({ model: request.model_id, mode: LANGUAGE_MODEL_MODE }, ctx.env, ctx);
     const routing = this.relay ? { resolved: initial_resolved } : this.plan_text_execution(initial_resolved, ctx, call, LANGUAGE_MODEL_MODE);
     const resolved = routing.resolved;
     if (resolved.model) {
@@ -482,7 +552,7 @@ export class AIService extends Service {
 
     let output: unknown;
     try {
-      output = await execute_model_stream(ctx, () => Promise.resolve(resolved.action(ctx)), this.model_stream_policy);
+      output = await execute_model_stream(ctx, () => Promise.resolve(resolved.action(ctx)), this.operation_policies.get(ctx) ?? this.model_stream_policy);
     } catch (error) {
       await this.settlement_runtime.settle_execution({
         ctx,
@@ -548,7 +618,7 @@ export class AIService extends Service {
       };
       const initial_resolved = this.relay
         ? await this.resolve_relay_model(ctx, model_id)
-        : this.resolve({ model: model_id, mode: LANGUAGE_MODEL_MODE }, ctx.env);
+        : this.resolve_bound({ model: model_id, mode: LANGUAGE_MODEL_MODE }, ctx.env, ctx);
       const routing = this.relay ? { resolved: initial_resolved } : this.plan_text_execution(initial_resolved, ctx, call, LANGUAGE_MODEL_MODE);
       const resolved = routing.resolved;
       execution_model = resolved.model;
@@ -563,7 +633,7 @@ export class AIService extends Service {
       const started_at = Date.now();
       this.settlement_runtime.ensure_usage_id(ctx);
 
-      const output = await execute_model_stream(ctx, () => Promise.resolve(resolved.action(ctx)), this.model_stream_policy);
+      const output = await execute_model_stream(ctx, () => Promise.resolve(resolved.action(ctx)), this.operation_policies.get(ctx) ?? this.model_stream_policy);
       if (!is_language_model_stream_result(output)) {
         throw httpError(500, "AIChannel stream did not return a Downcity model stream result");
       }
@@ -639,6 +709,13 @@ export class AIService extends Service {
         ...(routing?.fallback_media_type ? { fallback_media_type: routing.fallback_media_type } : {}),
       },
     };
+  }
+
+  private list_operation_models(ctx: Context, env: EnvReader, identity: "guest" | "user" | "admin"): CityModelDescriptor[] {
+    return this.models_for(ctx).list_public({ env, identity,
+      get_modalities: (model) => this.getModelModalities(model),
+      get_model_type: (model) => this.getModelType(model),
+    });
   }
 
   // ========== 模型列表 ==========

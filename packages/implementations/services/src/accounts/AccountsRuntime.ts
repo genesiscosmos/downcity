@@ -40,6 +40,7 @@ import type {
   AccountsRuntimeOptions,
 } from "./types/AccountsRuntime.js";
 import { readErrorMessage } from "./utils.js";
+import type { AccountsServiceRenew } from "./types/Renew.js";
 import { accounts_database_schemas } from "./database-schemas.js";
 
 /** 本机登录使用的稳定用户 ID。 */
@@ -62,11 +63,20 @@ export class AccountsRuntime {
   private readonly store: AccountsStore;
 
   /** 发起证明、Provider 浏览器绑定及授权码交换边界。 */
-  readonly flow: LoginFlow;
+  get flow(): LoginFlow { return this.login_flow(this.read_policy()); }
+
+  /** 路由进入时固定策略；直接方法调用在方法参数求值时固定。 */
+  read_policy(operation?: object): AccountsServiceRenew {
+    return this.options.read_policy?.(operation) ?? this.options.service_options;
+  }
+
+  /** LoginFlow 只包装持久化事实，不持有连接或需要重跑的初始化。 */
+  login_flow(policy: AccountsServiceRenew): LoginFlow {
+    return new LoginFlow(this.options.database, policy.trusted_web_callbacks);
+  }
 
   constructor(private readonly options: AccountsRuntimeOptions) {
     this.store = new AccountsStore(options.database);
-    this.flow = new LoginFlow(options.database, options.service_options.trusted_web_callbacks);
   }
 
   /** 幂等准备数据库：作废旧登录状态，并确保 Provider 身份唯一索引存在。 */
@@ -152,8 +162,8 @@ export class AccountsRuntime {
   }
 
   /** 读取 User Token 的配置有效期。 */
-  read_token_ttl(): string | undefined {
-    return this.options.service_options.token_ttl;
+  read_token_ttl(policy = this.read_policy()): string | undefined {
+    return policy.token_ttl;
   }
 
   /** Select a configured provider before allocating any login flow. */
@@ -162,12 +172,13 @@ export class AccountsRuntime {
   }
 
   /** 浏览器入口先绑定当前浏览器，再跳转 Provider。 */
-  async authorize_oauth(login_id: string, request: Request): Promise<Response> {
-    const row = await this.flow.read(login_id);
+  async authorize_oauth(login_id: string, request: Request, policy = this.read_policy()): Promise<Response> {
+    const flow = this.login_flow(policy);
+    const row = await flow.read(login_id);
     const provider = readOAuthProviderId(row.provider);
     const config = provider ? this.get_enabled_oauth_provider_config(provider) : undefined;
     if (!config) return oauthErrorResponse("OAuth provider is not enabled");
-    return await this.flow.authorize(login_id, request,
+    return await flow.authorize(login_id, request,
       (state) => buildOAuthAuthorizeURL(config, this.get_oauth_callback_url(), state));
   }
 
@@ -175,6 +186,7 @@ export class AccountsRuntime {
   async create_email_login_token(
     ctx: ServiceInstallContext,
     input: { email?: unknown; password?: unknown },
+    policy = this.read_policy(),
   ): Promise<
     { provider: "email"; user_token: string; user_id?: string; email?: string }
     | { error: string; status: number }
@@ -224,7 +236,7 @@ export class AccountsRuntime {
       }
       const user_token = await ctx.createUserToken({
         user_id,
-        ttl: this.options.service_options.token_ttl,
+        ttl: policy.token_ttl,
       });
       return {
         provider: "email",
@@ -238,9 +250,9 @@ export class AccountsRuntime {
   }
 
   /** Sign a local token only after the route has validated the explicit local login policy. */
-  async local_login_token(ctx: ServiceInstallContext): Promise<string> {
+  async local_login_token(ctx: ServiceInstallContext, policy = this.read_policy()): Promise<string> {
     if (!this.is_local_login_enabled()) throw new Error("local login is disabled");
-    return (await this.create_local_login_token(ctx)).user_token;
+    return (await this.create_local_login_token(ctx, policy)).user_token;
   }
 
   /** 注册 Email 账号并触发验证邮件。 */
@@ -327,7 +339,8 @@ export class AccountsRuntime {
   }
 
   /** 处理 OAuth Provider 回调并完成登录 state。 */
-  async handle_oauth_callback(request: Request): Promise<Response> {
+  async handle_oauth_callback(request: Request, policy = this.read_policy()): Promise<Response> {
+    const flow = this.login_flow(policy);
     const url = new URL(request.url);
     const error = url.searchParams.get("error");
     const state = url.searchParams.get("state") ?? "";
@@ -337,7 +350,7 @@ export class AccountsRuntime {
     try {
       if (!state || !code || url.searchParams.getAll("state").length !== 1
         || url.searchParams.getAll("code").length !== 1) throw new Error("Single OAuth state and code required");
-      const entry = await this.flow.callback(state, request);
+      const entry = await flow.callback(state, request);
       const provider = readOAuthProviderId(String(entry.provider));
       if (!provider) throw new Error("Invalid OAuth provider");
       const profile = await resolveOAuthProfile(
@@ -347,27 +360,28 @@ export class AccountsRuntime {
         this.get_oauth_callback_url(),
       );
       const user_id = await this.store.ensure_oauth_user(profile, request);
-      return await this.flow.oauth_callback(entry, user_id);
+      return await flow.oauth_callback(entry, user_id);
     } catch (caught) {
       return oauthErrorResponse(readErrorMessage(caught));
     }
   }
 
   /** OAuth 必须通过产品回调授权码与 PKCE 校验，才签发 Token 并进入一次性交换。 */
-  async exchange_login(row: LoginFlowRow, input: AccountsLoginExchangeRequest) {
+  async exchange_login(row: LoginFlowRow, input: AccountsLoginExchangeRequest, policy = this.read_policy()) {
+    const flow = this.login_flow(policy);
     if (!/^[A-Za-z0-9_-]{20,128}$/.test(String(input.exchange_id ?? ""))) throw httpError(400, "random exchange_id required (20-128 URL-safe characters)");
     const oauth = row.provider !== "email" && row.provider !== "local";
-    if (oauth && await this.flow.begin_oauth_exchange(row, String(input.authorization_code ?? ""), String(input.code_verifier ?? ""), input.exchange_id)) {
+    if (oauth && await flow.begin_oauth_exchange(row, String(input.authorization_code ?? ""), String(input.code_verifier ?? ""), input.exchange_id)) {
       try {
         if (!row.user_id) throw new Error("authenticated identity missing");
-        const result = await this.create_user_token(row.user_id);
-        await this.flow.ready(row.login_id, "issuing", result.user_token);
+        const result = await this.create_user_token(row.user_id, policy);
+        await flow.ready(row.login_id, "issuing", result.user_token);
       } catch (reason) {
-        await this.flow.retry_oauth_exchange(row.login_id, input.exchange_id);
+        await flow.retry_oauth_exchange(row.login_id, input.exchange_id);
         throw reason;
       }
     }
-    const result = await this.flow.exchange(row, String(input.exchange_id ?? ""));
+    const result = await flow.exchange(row, String(input.exchange_id ?? ""));
     // 网站由 BFF Cookie 持有独立登录；设备登录交付可续期会话。
     if (row.client_type === "web") return result;
     const credentials = await this.install_context.create_user_session(result.user_token, `${input.login_secret}:${input.exchange_id}`);
@@ -398,21 +412,23 @@ export class AccountsRuntime {
   /** 为 OAuth 流程签发 User Token。 */
   private async create_user_token(
     user_id: string,
+    policy = this.read_policy(),
   ): Promise<{ user_token: string }> {
     const ctx = this.install_context;
     return await ctx.createUserToken({
       user_id,
-      ttl: this.options.service_options.token_ttl,
+      ttl: policy.token_ttl,
     });
   }
 
   /** 创建 Local User Token。 */
   private async create_local_login_token(
     ctx: ServiceInstallContext,
+    policy = this.read_policy(),
   ): Promise<{ provider: "local"; user_token: string; user_id: string }> {
     const user_token = await ctx.createUserToken({
       user_id: LOCAL_USER_ID,
-      ttl: this.options.service_options.token_ttl,
+      ttl: policy.token_ttl,
     });
     return {
       provider: "local",

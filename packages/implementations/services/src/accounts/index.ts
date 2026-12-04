@@ -7,7 +7,10 @@
  */
 
 import { InstallableService } from "@downcity/downtown";
-import type { EnvRequirement, ServiceInstallContext, ServiceAvailability } from "@downcity/downtown";
+import type { EnvRequirement, ServiceInstallContext, ServiceAvailability, Context } from "@downcity/downtown";
+import type { AccountsServiceRenew } from "./types/Renew.js";
+export type { AccountsServiceRenew } from "./types/Renew.js";
+import { validate_accounts_policy } from "./renew.js";
 import { accounts_documentation } from "./documentation.js";
 import { AccountsRuntime } from "./AccountsRuntime.js";
 import { accounts_database_schemas } from "./database-schemas.js";
@@ -35,13 +38,14 @@ const accounts_env: EnvRequirement[] = [
 export type { AccountsServiceOptions, AccountsUsageRegistration } from "./types.js";
 
 /** Accounts 服务的 Downtown 组合根。 */
-export class AccountsService extends InstallableService {
+export class AccountsService extends InstallableService<AccountsServiceRenew> {
   readonly id = "accounts";
   readonly name = "Accounts";
   readonly version = "0.4.0";
   readonly database_schemas = accounts_database_schemas;
 
   /** 已归一化的登录 Provider。 */
+  private policy: AccountsServiceRenew;
   private readonly providers: AccountsProvider[];
   /** 依赖注入后按需创建、生命周期跟随 Service 的登录运行时。 */
   private runtime?: AccountsRuntime;
@@ -60,6 +64,8 @@ export class AccountsService extends InstallableService {
       requirements: ["Prepared Accounts schema and Downtown signing/authentication runtime", "BETTER_AUTH_SECRET", "Explicit login providers or local_login", "OAuth web callbacks must exactly match trusted_web_callbacks; CLI/Desktop require loopback callback and S256 PKCE"],
       availability: () => this.read_local_availability(),
     });
+    this.options = Object.freeze({ ...options, providers: [...providers] });
+    this.policy = validate_accounts_policy({ token_ttl: options.token_ttl, trusted_web_callbacks: options.trusted_web_callbacks });
     this.providers = providers;
     this.instruction = ({ actions }) => [
       "提供 Downcity 的统一账号服务容器，具体登录方式由 email / phone / OAuth 等 provider 决定。",
@@ -159,10 +165,22 @@ export class AccountsService extends InstallableService {
     }
   }
 
+  /** 入队前复制回调白名单，隔离宿主随后对数组和策略对象的修改。 */
+  protected override copy_renew_config(next: AccountsServiceRenew): AccountsServiceRenew { return validate_accounts_policy(next); }
+
+  /** 完整替换安全策略，不重建 better-auth 或路由。 */
+  protected override on_renew(next: AccountsServiceRenew): () => void {
+    const policy = validate_accounts_policy(next);
+    return () => { this.policy = policy; };
+  }
+
+  protected override on_bind_operation(ctx: Context): void { this.operation_config(ctx, this.policy); }
+
   /** 依赖注入后按需创建运行时，允许数据库准备和维护先于路由安装执行。 */
   private require_runtime(): AccountsRuntime {
     this.runtime ??= new AccountsRuntime({
       service_options: this.options,
+      read_policy: (operation) => operation ? this.operation_config(operation, this.policy) : this.policy,
       providers: this.providers,
       database: this.require_service_database(),
       read_install_context: () => {

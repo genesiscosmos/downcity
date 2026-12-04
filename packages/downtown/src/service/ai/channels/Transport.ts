@@ -43,6 +43,24 @@ export function validate_connection(options: StandardAIChannelOptions, default_u
   return { ...options, base_url: url.href.replace(/\/+$/u, ""), headers: Object.freeze(headers) };
 }
 
+/** 在操作准备阶段固定凭据；有界解析且不发送上游请求，避免更新队列被无限占用。 */
+export async function prepare_connection(input: AIChannelStreamInput, options: StandardAIChannelOptions): Promise<StandardAIChannelOptions> {
+  input.abort_signal?.throwIfAborted();
+  const signal = AbortSignal.any([AbortSignal.timeout(10_000), ...(input.abort_signal ? [input.abort_signal] : [])]);
+  let on_abort: (() => void) | undefined;
+  try {
+    const cancelled = new Promise<never>((_, reject) => {
+      on_abort = () => reject(new Error("Channel credential resolution cancelled or timed out"));
+      signal.addEventListener("abort", on_abort, { once: true });
+    });
+    const resolved = typeof options.api_key === "function" ? options.api_key({ ...input, abort_signal: signal }) : options.api_key;
+    const api_key = await Promise.race([Promise.resolve(resolved), cancelled]);
+    if (typeof api_key !== "string" || !api_key.trim() || /[\r\n\0]/u.test(api_key)) throw new Error("Invalid credential");
+    return { ...options, api_key };
+  } catch { throw new Error("Channel credential resolution failed, cancelled or timed out"); }
+  finally { if (on_abort) signal.removeEventListener("abort", on_abort); }
+}
+
 /** 发送一次上游调用；没有重试、协议猜测或认证降级。 */
 export async function stream_standard_request(
   input: AIChannelStreamInput,

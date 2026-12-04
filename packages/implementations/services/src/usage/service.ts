@@ -5,7 +5,8 @@
  * 的账务消费，合并为当前 Downtown 用户的每日用量响应。
  */
 
-import { InstallableService, httpError, type ServiceInstallContext } from "@downcity/downtown";
+import { InstallableService, httpError, type ServiceInstallContext, type Context } from "@downcity/downtown";
+import { assert_renew_fields } from "../shared/renew.js";
 import { CREDITS_PER_USD } from "../types/Amount.js";
 import { usage_documentation } from "./documentation.js";
 import { merge_daily_usage } from "./aggregation.js";
@@ -23,12 +24,12 @@ import {
 } from "./validation.js";
 
 /** 当前用户 Credits 与 AI 技术用量聚合服务。 */
-export class UsageService extends InstallableService {
+export class UsageService extends InstallableService<UsageServiceOptions> {
   readonly id = "usage";
   readonly name = "Usage";
   readonly version = "0.4.0";
 
-  constructor(private readonly options: UsageServiceOptions) {
+  constructor(private options: UsageServiceOptions) {
     super(undefined, {
       description: "Read-only aggregation of independently recorded Credits charges, AI technical usage and account registrations.",
       requirements: ["ai_usage_reader with daily, recent and admin reads", "credits_usage_reader with daily and admin charges", "account_usage_reader with registrations", "User Token or Admin Session as declared by each action"],
@@ -49,6 +50,7 @@ export class UsageService extends InstallableService {
     if (!options?.ai_usage_reader || !options?.credits_usage_reader || !options?.account_usage_reader) {
       throw new TypeError("UsageService requires ai_usage_reader, credits_usage_reader and account_usage_reader");
     }
+    this.options = validate_readers(options);
     this.instruction = [
       "聚合当前用户的已入账 Credits 消费与 AI 技术用量。",
       "Credits 与 AI Usage 是独立事实，不能互相反推。",
@@ -62,6 +64,14 @@ export class UsageService extends InstallableService {
     ].join("\n");
   }
 
+  /** 整组三 Reader 完整替换，形状验证后同步发布。 */
+  protected override on_renew(next: UsageServiceOptions): () => void {
+    const readers = validate_readers(next);
+    return () => { this.options = readers; };
+  }
+
+  protected override on_bind_operation(ctx: Context): void { this.operation_config(ctx, this.options); }
+
   install(ctx: ServiceInstallContext): void {
     ctx.route({
       method: "GET",
@@ -69,6 +79,7 @@ export class UsageService extends InstallableService {
       documentation: usage_documentation["/me"],
       auth: ["user"],
       handler: async (request_ctx) => {
+        const readers = this.operation_config(request_ctx.operation, this.options);
         const user_id = request_ctx.user?.user_id;
         if (!user_id) throw httpError(401, "Unauthorized");
         const url = new URL(request_ctx.request.url);
@@ -79,9 +90,9 @@ export class UsageService extends InstallableService {
           timezone: url.searchParams.get("timezone"),
         });
         const [ai, credits] = await Promise.all([
-          this.options.ai_usage_reader.aggregate_user_daily_usage(query)
+          readers.ai_usage_reader.aggregate_user_daily_usage(query)
             .catch(() => { throw httpError(500, "AI_USAGE_QUERY_FAILED: AI usage query failed"); }),
-          this.options.credits_usage_reader.aggregate_user_daily_charges(query)
+          readers.credits_usage_reader.aggregate_user_daily_charges(query)
             .catch(() => { throw httpError(500, "CREDITS_USAGE_QUERY_FAILED: Credits usage query failed"); }),
         ]);
         try {
@@ -105,6 +116,7 @@ export class UsageService extends InstallableService {
       documentation: usage_documentation["/me/recent"],
       auth: ["user"],
       handler: async (request_ctx) => {
+        const readers = this.operation_config(request_ctx.operation, this.options);
         const user_id = request_ctx.user?.user_id;
         if (!user_id) throw httpError(401, "Unauthorized");
         const url = new URL(request_ctx.request.url);
@@ -113,7 +125,7 @@ export class UsageService extends InstallableService {
           limit: url.searchParams.get("limit"),
           cursor: url.searchParams.get("cursor"),
         });
-        const result = await this.options.ai_usage_reader.list_user_recent_usage(query)
+        const result = await readers.ai_usage_reader.list_user_recent_usage(query)
           .catch(() => { throw httpError(500, "RECENT_AI_USAGE_QUERY_FAILED: recent AI usage query failed"); });
         const last_item = result.items.at(-1);
         if (result.has_more && !last_item) {
@@ -134,12 +146,13 @@ export class UsageService extends InstallableService {
       documentation: usage_documentation["/admin/overview"],
       auth: ["admin"],
       handler: async (request_ctx) => {
+        const readers = this.operation_config(request_ctx.operation, this.options);
         const query = read_admin_query(request_ctx.request.url);
         const activity_query = { ...query, from: minimum_date(query.from, shift_date(query.to, -29)) };
         const [ai, activity_ai, credits] = await Promise.all([
-          this.options.ai_usage_reader.aggregate_admin_usage(query),
-          this.options.ai_usage_reader.aggregate_admin_usage(activity_query),
-          this.options.credits_usage_reader.aggregate_admin_charges(query),
+          readers.ai_usage_reader.aggregate_admin_usage(query),
+          readers.ai_usage_reader.aggregate_admin_usage(activity_query),
+          readers.credits_usage_reader.aggregate_admin_charges(query),
         ]).catch(() => { throw httpError(500, "ADMIN_USAGE_QUERY_FAILED: admin usage query failed"); });
         return request_ctx.jsonResponse(build_admin_usage_overview({ ...query, ai, activity_ai, credits }));
       },
@@ -151,10 +164,11 @@ export class UsageService extends InstallableService {
       documentation: usage_documentation["/admin/users"],
       auth: ["admin"],
       handler: async (request_ctx) => {
+        const readers = this.operation_config(request_ctx.operation, this.options);
         const query = read_admin_query(request_ctx.request.url);
         const [ai, credits] = await Promise.all([
-          this.options.ai_usage_reader.aggregate_admin_usage(query),
-          this.options.credits_usage_reader.aggregate_admin_charges(query),
+          readers.ai_usage_reader.aggregate_admin_usage(query),
+          readers.credits_usage_reader.aggregate_admin_charges(query),
         ]).catch(() => { throw httpError(500, "ADMIN_USAGE_QUERY_FAILED: admin usage query failed"); });
         return request_ctx.jsonResponse(build_admin_usage_users({ ...query, ai, credits }));
       },
@@ -166,10 +180,11 @@ export class UsageService extends InstallableService {
       documentation: usage_documentation["/admin/retention"],
       auth: ["admin"],
       handler: async (request_ctx) => {
+        const readers = this.operation_config(request_ctx.operation, this.options);
         const query = read_admin_query(request_ctx.request.url);
         const [ai, accounts] = await Promise.all([
-          this.options.ai_usage_reader.aggregate_admin_usage(query),
-          this.options.account_usage_reader.list_usage_account_registrations(),
+          readers.ai_usage_reader.aggregate_admin_usage(query),
+          readers.account_usage_reader.list_usage_account_registrations(),
         ]).catch(() => { throw httpError(500, "ADMIN_RETENTION_QUERY_FAILED: admin retention query failed"); });
         return request_ctx.jsonResponse(build_admin_usage_retention({ ...query, ai, accounts }));
       },
@@ -194,4 +209,19 @@ function shift_date(date: string, offset_days: number): string {
 
 function minimum_date(left: string, right: string): string {
   return left < right ? left : right;
+}
+
+/** Reader 借用稳定引用，拒绝缺失方法及未知配置。 */
+function validate_readers(next: UsageServiceOptions): UsageServiceOptions {
+  assert_renew_fields(next, ["ai_usage_reader", "credits_usage_reader", "account_usage_reader"]);
+  const shapes = {
+    ai_usage_reader: ["aggregate_user_daily_usage", "list_user_recent_usage", "aggregate_admin_usage"],
+    credits_usage_reader: ["aggregate_user_daily_charges", "aggregate_admin_charges"],
+    account_usage_reader: ["list_usage_account_registrations"],
+  };
+  for (const [key, methods] of Object.entries(shapes)) {
+    const reader = next[key as keyof UsageServiceOptions] as unknown as Record<string, unknown>;
+    if (!reader || methods.some((method) => typeof reader[method] !== "function")) throw new TypeError(`Invalid ${key}`);
+  }
+  return Object.freeze({ ...next });
 }

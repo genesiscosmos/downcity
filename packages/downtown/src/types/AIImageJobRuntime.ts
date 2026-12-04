@@ -25,9 +25,10 @@ export interface AIImageJobRuntimeOptions {
   resolve_action: (
     query: { model?: string; mode?: string },
     env?: (key: string) => string | undefined,
+    ctx?: Context,
   ) => AIImageResolvedAction;
   /** 根据稳定模型 ID 读取已注册模型。 */
-  resolve_model: (model_id: string) => AIModelDefinition | undefined;
+  resolve_model: (model_id: string, ctx: Context) => AIModelDefinition | undefined;
   /** 将图片任务最终模型与运行模式投影到当前 Action Context。 */
   attach_resolved_model: (
     ctx: Context,

@@ -68,11 +68,11 @@ const PAYMENT_CHECKOUT_CREATION_LEASE_MS = 5 * 60 * 1000;
  */
 interface PaymentServiceLike {
   /** 宿主明确公布的充值策略，未声明为 null。 */
-  get_topup_policy?(): { /** 结算币种。 */ currency: string; /** 最低minor金额。 */ minimum_minor: number } | null | undefined;
+  get_topup_policy?(operation?: object): { /** 结算币种。 */ currency: string; /** 最低minor金额。 */ minimum_minor: number } | null | undefined;
   /** 服务端解析套餐冻结权益。 */
   resolve_plan?(plan_id: string, current?: PaymentRecord): Promise<PaymentEntitlement>;
   /** 根据自由充值金额解析服务端 Credits 快照。 */
-  resolve_topup(input: PaymentTopupResolutionInput): Promise<{ credits: number }>;
+  resolve_topup(input: PaymentTopupResolutionInput, operation?: object): Promise<{ credits: number }>;
   /** 通知接入方处理已确认支付订单。 */
   on_paid(record: PaymentRecord): Promise<void>;
   /** 获取已挂载的 provider 列表。 */
@@ -97,7 +97,7 @@ export function installPaymentRoutes(service: PaymentServiceLike, ctx: ServiceIn
     handler(requestCtx) {
       return requestCtx.jsonResponse({
         items: providers.map((provider) => ({ ...provider.method(ctx), supports_card_purchase: provider.supports_card_purchase === true })),
-        topup: service.get_topup_policy?.() ?? null,
+        topup: service.get_topup_policy?.(requestCtx.operation) ?? null,
       });
     },
   });
@@ -130,7 +130,7 @@ export function installPaymentRoutes(service: PaymentServiceLike, ctx: ServiceIn
       if (current_payment && read_entitlement(current_payment).kind !== entitlement.kind) throw new TypeError("payment intent differs");
       const amount_minor = entitlement.plan?.amount_minor ?? read_positive_integer(body.topup_amount_minor, "topup_amount_minor");
       if (entitlement.plan && entitlement.plan.currency !== method.currency.toLowerCase()) throw new TypeError("plan currency does not match payment method");
-      const credits = current_payment?.credits ?? entitlement.plan?.credits ?? read_positive_integer((await service.resolve_topup({ user_id, provider: provider.id, currency: method.currency, topup_amount_minor: amount_minor })).credits, "resolved credits");
+      const credits = current_payment?.credits ?? entitlement.plan?.credits ?? read_positive_integer((await service.resolve_topup({ user_id, provider: provider.id, currency: method.currency, topup_amount_minor: amount_minor }, requestCtx.operation)).credits, "resolved credits");
       const reservation = await claim_checkout_creation({
         payments,
         payment_id,

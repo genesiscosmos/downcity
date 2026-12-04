@@ -107,6 +107,7 @@ export function register_accounts_routes(
     documentation: accounts_documentation["/tokens/issue"],
     auth: ["admin"],
     handler: async (request_ctx) => {
+      const policy = runtime.read_policy(request_ctx.operation);
       const body = await request_ctx.json<{
         user_id?: string;
         metadata?: Record<string, unknown>;
@@ -117,7 +118,7 @@ export function register_accounts_routes(
       return request_ctx.jsonResponse(await ctx.createUserToken({
         user_id,
         metadata: body.metadata,
-        ttl: body.ttl ?? runtime.read_token_ttl(),
+        ttl: body.ttl ?? runtime.read_token_ttl(policy),
       }));
     },
   });

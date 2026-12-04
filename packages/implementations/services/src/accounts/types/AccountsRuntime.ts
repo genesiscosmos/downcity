@@ -5,12 +5,15 @@
  */
 
 import type { ServiceDatabaseContext, ServiceInstallContext } from "@downcity/downtown";
+import type { AccountsServiceRenew } from "./Renew.js";
 import type { AccountsProvider, AccountsServiceOptions } from "../types.js";
 
 /** Accounts 登录运行时构造参数。 */
 export interface AccountsRuntimeOptions {
   /** AccountsService 的用户配置。 */
   service_options: AccountsServiceOptions;
+  /** 捕获同一操作的策略；原生入口不传操作对象时读取当前代。 */
+  read_policy?: (operation?: object) => AccountsServiceRenew;
   /** 已归一化的登录 Provider。 */
   providers: AccountsProvider[];
   /** 当前 Service 可访问的受限数据库。 */

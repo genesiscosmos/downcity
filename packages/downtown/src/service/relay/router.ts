@@ -17,6 +17,7 @@ import type { RelayInitialization } from "../../types/Relay.js";
 import { httpError } from "../../utils/helpers.js";
 import { stream_openai_compatible_model } from "../ai/OpenAICompatibleModelAdapter.js";
 import { read_resolved_reasoning } from "../ai/reasoning.js";
+import { is_operation_candidate_available } from "../ai/operation-models.js";
 
 /** 优先读取合并信号的中止原因，保留 HTTP 截止状态并区分 provider 超时与客户端取消。 */
 function read_abort_status(ctx: Context): number | undefined {
@@ -109,7 +110,8 @@ export class RelayRouter {
       if (!channel?.enabled) return false;
       if (channel.adapter === "openai_chat_completions") return Boolean(ctx.env(channel.credential_env!));
       const runtime = this.dependencies.models.find((entry) => entry.id === item.runtime_model_id);
-      return Boolean(runtime?.runtime.stream && Object.keys(runtime.env ?? {}).every((key) => ctx.env(key)));
+      return Boolean(runtime?.runtime.stream && is_operation_candidate_available(ctx, runtime.id)
+        && Object.keys(runtime.env ?? {}).every((key) => ctx.env(key)));
     });
     // 日志写入和共享健康读取相互独立，并行完成后才调用上游。
     const [, health] = await Promise.all([

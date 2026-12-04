@@ -7,7 +7,10 @@
  * - 所有 provider 共用 `/v1/payment/*` 路由和统一 payments/events 表。
  */
 
-import { InstallableService, type EnvRequirement, type ServiceInstallContext, type ServiceAvailability } from "@downcity/downtown";
+import { InstallableService, type EnvRequirement, type ServiceInstallContext, type ServiceAvailability, type Context } from "@downcity/downtown";
+import { assert_renew_fields } from "../shared/renew.js";
+import type { PaymentServiceRenew } from "./types/Renew.js";
+export type { PaymentServiceRenew } from "./types/Renew.js";
 import { payment_documentation } from "./documentation.js";
 import { payment_database_schemas } from "./database-schemas.js";
 import { mergeEnvRequirements, normalizeProviders } from "./helpers.js";
@@ -38,7 +41,7 @@ const paymentEnv: EnvRequirement[] = [
 /**
  * 统一 Payment 服务。
  */
-export class PaymentService extends InstallableService {
+export class PaymentService extends InstallableService<PaymentServiceRenew> {
   readonly id = "payment";
   readonly name = "Payment";
   readonly version = "0.2.0";
@@ -48,6 +51,7 @@ export class PaymentService extends InstallableService {
   /** 数据库支撑的事件执行器，由定期恢复和 Queue 共同唤醒。 */
   inbox!: PaymentInbox;
   private readonly options: PaymentServiceOptions;
+  private policy: PaymentServiceRenew;
   private readonly providers: PaymentProvider[];
 
   constructor(options: PaymentServiceOptions) {
@@ -60,7 +64,8 @@ export class PaymentService extends InstallableService {
       requirements: ["Prepared Payment schema", "Provider checkout credentials and webhook verification keys", "Host resolve_topup and idempotent on_paid callbacks", "Downtown durable queue adapter and periodic recover_events invocation", "Public HTTP(S) callback/redirect origin"],
       availability: () => this.read_local_availability(),
     });
-    this.options = options;
+    this.options = { ...options };
+    this.policy = validate_payment_policy({ resolve_topup: options.resolve_topup, topup_policy: options.topup_policy });
     this.providers = providers;
     this.instruction = [
       "统一支付服务。Stripe、Creem、Dodo、Waffo 都作为 provider 挂载。",
@@ -74,6 +79,17 @@ export class PaymentService extends InstallableService {
       "paid 与 fulfilled 分开；用户通过 orders/me 查看，orders/retry 仅重试本人已确认 paid 的订单；回跳页面不能确认入账。",
     ].join("\n");
   }
+
+  /** 入队时复制充值策略数据，resolver 保持该代函数引用。 */
+  protected override copy_renew_config(next: PaymentServiceRenew): PaymentServiceRenew { return validate_payment_policy(next); }
+
+  /** 仅替换定价策略，不改变 Provider 或已持久化订单快照。 */
+  protected override on_renew(next: PaymentServiceRenew): () => void {
+    const policy = validate_payment_policy(next);
+    return () => { this.policy = policy; };
+  }
+
+  protected override on_bind_operation(ctx: Context): void { this.operation_config(ctx, this.policy); }
 
   install(ctx: ServiceInstallContext): void {
     const documentation = Object.fromEntries(Object.entries(payment_documentation).map(([path, entry]) => [path, {
@@ -136,7 +152,7 @@ export class PaymentService extends InstallableService {
   /** 检查本地安装、宿主回调、队列 adapter 与 Provider 同步配置，不调用支付网络。 */
   private read_local_availability(): ServiceAvailability {
     if (!this.wallet || !this.inbox || !this._database || !this._authenticator) return { status: "unavailable", reason: "Payment database, wallet, inbox or authentication runtime is not installed." };
-    if (typeof this.options.resolve_topup !== "function" || typeof this.options.on_paid !== "function") return { status: "partial", reason: "Payment host pricing or fulfillment callback is missing." };
+    if (typeof this.policy.resolve_topup !== "function" || typeof this.options.on_paid !== "function") return { status: "partial", reason: "Payment host pricing or fulfillment callback is missing." };
     if (!this._queue?.is_available()) return { status: "partial", reason: "Read routes are installed; checkout and event dispatch require a durable queue adapter." };
     try {
       const enabled_count = this.providers.filter(provider => provider.method({ env: key => this._env?.get(key) }).enabled).length;
@@ -175,13 +191,15 @@ export class PaymentService extends InstallableService {
   }
 
   /** 公布宿主已配置的充值规则，不在网站根据主机名推测。 */
-  get_topup_policy(): PaymentServiceOptions["topup_policy"] | null {
-    return this.options.topup_policy ? { ...this.options.topup_policy } : null;
+  get_topup_policy(operation?: object): PaymentServiceOptions["topup_policy"] | null {
+    const policy = operation ? this.operation_config(operation, this.policy) : this.policy;
+    return policy.topup_policy ? { ...policy.topup_policy } : null;
   }
 
   /** 使用 Downtown 服务端策略把自由充值金额结算为 Credits。 */
-  async resolve_topup(input: PaymentTopupResolutionInput): Promise<PaymentTopupResolution> {
-    return await this.options.resolve_topup(input);
+  async resolve_topup(input: PaymentTopupResolutionInput, operation?: object): Promise<PaymentTopupResolution> {
+    const policy = operation ? this.operation_config(operation, this.policy) : this.policy;
+    return await policy.resolve_topup(input);
   }
 
   /**
@@ -190,4 +208,17 @@ export class PaymentService extends InstallableService {
   getProviders(): PaymentProvider[] {
     return this.providers;
   }
+}
+
+/** 策略数据复制、函数借用；拒绝启动字段和无效金额。 */
+function validate_payment_policy(next: PaymentServiceRenew): PaymentServiceRenew {
+  assert_renew_fields(next, ["topup_policy", "resolve_topup"]);
+  if (typeof next.resolve_topup !== "function") throw new TypeError("resolve_topup is required");
+  const policy = next.topup_policy;
+  if (policy !== undefined) {
+    if (!policy || typeof policy !== "object" || Array.isArray(policy)) throw new TypeError("Invalid topup_policy");
+    assert_renew_fields(policy, ["currency", "minimum_minor"]);
+    if (!/^[a-z]{3}$/.test(policy.currency) || !Number.isSafeInteger(policy.minimum_minor) || policy.minimum_minor <= 0) throw new TypeError("Invalid topup_policy");
+  }
+  return Object.freeze({ resolve_topup: next.resolve_topup, ...(policy ? { topup_policy: Object.freeze({ ...policy }) } : {}) });
 }

@@ -264,3 +264,13 @@ export interface RelayUpstreamFailure {
   /** 从 Retry-After 解析的等待毫秒数。 */
   retry_after_ms?: number;
 }
+
+/** 单次操作已经固定的模型、目录与路由器；仅用于本进程执行，不持久化函数。 */
+export interface RelayOperation {
+  /** 同一配置代次且已准备连接凭据的模型全集。 */
+  models: AIModelDefinition[];
+  /** 从数据库新读并按该模型全集校验的目录和 CAS 版本。 */
+  snapshot: RelayCatalogSnapshot;
+  /** 只引用本次模型全集的执行路由器。 */
+  router: import("../service/relay/router.js").RelayRouter;
+}

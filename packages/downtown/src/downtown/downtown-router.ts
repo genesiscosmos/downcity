@@ -299,6 +299,7 @@ export function build_downtown_router(params: {
             ctx.user = identity.user;
           }
 
+          await service._bind_operation(ctx);
           for (const hook of global_service_hooks(services)) {
             ctx.abort_signal?.throwIfAborted();
             await hook.runBefore(ctx);

@@ -145,6 +145,8 @@ export interface ServiceNativeRouteConfig {
 }
 
 export interface ServiceRouteContext {
+  /** 当前 Action 的操作标识，供服务绑定整次调用的配置快照。 */
+  readonly operation: Context;
   /** 可选 City 来源，仅作归因，不授予访问权限。 */
   city_id?: string;
   /** 本次 HTTP 请求的服务端关联 ID；非 HTTP 调用时可能未提供。 */
@@ -186,7 +188,7 @@ function resolve_route_auth(
 // InstallableService 基类
 // ===========================================================================
 
-export abstract class InstallableService extends Service {
+export abstract class InstallableService<TNext = never> extends Service<TNext> {
   readonly schema?: Record<string, any>;
   /**
    * 服务级全局 hook。
@@ -233,6 +235,7 @@ export abstract class InstallableService extends Service {
       return self.action(action_id, async (svc_ctx: Context) => {
         const request = svc_ctx.request ?? new Request("http://local");
         return await config.handler({
+          operation: svc_ctx,
           request_id: svc_ctx.request_id,
           city_id: svc_ctx.city_id,
           user: svc_ctx.user,
@@ -309,7 +312,7 @@ export abstract class InstallableService extends Service {
  *
  * 该函数仅供 Downtown 内部生命周期编排使用，不从 package 公共入口导出。
  */
-export function install_service(service: InstallableService, database: Database): void {
+export function install_service<TNext>(service: InstallableService<TNext>, database: Database): void {
   service[INSTALL_SERVICE](database);
 }
 

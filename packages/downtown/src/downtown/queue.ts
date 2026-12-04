@@ -172,6 +172,7 @@ export async function runServiceAction(
   ctx: Context,
 ): Promise<unknown> {
   try {
+    await service._bind_operation(ctx);
     for (const hook of globalServiceHooks(services)) {
       await hook.runBefore(ctx);
     }

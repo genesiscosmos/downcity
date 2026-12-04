@@ -18,7 +18,7 @@ import { UserSessionStore } from "./auth/user-session-store.js";
 import { UserTokenRevocationStore } from "./auth/user-token-revocation-store.js";
 import type { UserTokenRevocationRecord } from "./auth/user-token-schema.js";
 import { randomSecret } from "../utils/helpers.js";
-import { initialize_service, prepare_service_database, type Service } from "../service/service.js";
+import { begin_service_initialization, finish_service_initialization, initialize_service, prepare_service_database, type Service } from "../service/service.js";
 import { measure_startup } from "./startup-timing.js";
 import type { DowntownStartupTiming } from "./types.js";
 import {
@@ -65,6 +65,7 @@ export async function initialize_downtown(params: {
   on_startup_timing?: (event: DowntownStartupTiming) => void;
 }): Promise<DowntownInitState> {
   const { runtime, services } = params;
+  for (const service of services) begin_service_initialization(service);
   const { database, env, builtinTables } = runtime;
   const { table_map, service_databases } = collect_database_tables(runtime, services);
   if (params.prepare_database) {
@@ -162,6 +163,7 @@ export async function initialize_downtown(params: {
     await env.upsert({ key: "DOWNCITY_DATABASE_PREPARATION_VERSION", value: "1" });
   }
 
+  for (const service of services) finish_service_initialization(service);
   return {
     database,
     table_map,
@@ -172,6 +174,7 @@ export async function initialize_downtown(params: {
 
 /** 只创建迁移目标表，不生成任何身份、密钥或配置，也不执行业务数据修复。 */
 export async function prepare_downtown_schema(runtime: Runtime, services: Service[]): Promise<void> {
+  for (const service of services) begin_service_initialization(service);
   const { table_map, service_databases } = collect_database_tables(runtime, services);
   await prepare_tables(runtime.database, table_map, service_databases);
 }

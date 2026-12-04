@@ -148,6 +148,7 @@ export type {
   InstructionCapable,
 } from "./service/instruction.js";
 
+export type { AIServiceRenew } from "./types/ServiceRenew.js";
 export { AIService } from "./service/ai/ai-service.js";
 export { AIChannel } from "./service/ai/AIChannel.js";
 export {

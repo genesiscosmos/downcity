@@ -11,15 +11,17 @@ export function register_login_routes(runtime: AccountsRuntime, ctx: ServiceInst
     method: "POST", path: "/login/start", public: true,
     documentation: accounts_documentation["/login/start"],
     handler: async (request_ctx) => {
+      const policy = runtime.read_policy(request_ctx.operation);
+      const flow = runtime.login_flow(policy);
       const body = await request_ctx.json<AccountsLoginStartRequest>();
       const provider_id = String(body.provider ?? "");
       const provider = runtime.login_provider(provider_id);
       if (!provider) throw httpError(400, "login provider is not enabled");
-      const { cookie, ...proof } = await runtime.flow.start(provider_id, body.client_type, request_ctx.request, body);
+      const { cookie, ...proof } = await flow.start(provider_id, body.client_type, request_ctx.request, body);
       const headers = new Headers({ "cache-control": "no-store" });
       if (cookie) headers.set("set-cookie", cookie);
       if (provider_id === "local") {
-        await runtime.flow.ready(proof.login_id, "created", await runtime.local_login_token(ctx));
+        await flow.ready(proof.login_id, "created", await runtime.local_login_token(ctx, policy));
         return Response.json({ ...proof, provider: provider_id, status: "done" }, { headers });
       }
       if (provider_id === "email") {
@@ -33,19 +35,21 @@ export function register_login_routes(runtime: AccountsRuntime, ctx: ServiceInst
     method: "POST", path: "/login/continue", public: true,
     documentation: accounts_documentation["/login/continue"],
     handler: async (request_ctx) => {
+      const policy = runtime.read_policy(request_ctx.operation);
+      const flow = runtime.login_flow(policy);
       const body = await request_ctx.json<AccountsLoginContinueRequest>();
-      const row = await runtime.flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
+      const row = await flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
       if (row.provider !== "email") throw httpError(400, "this provider does not accept input");
-      if (!await runtime.flow.advance(row.login_id, "created", "verifying")) throw httpError(409, "login already in progress");
+      if (!await flow.advance(row.login_id, "created", "verifying")) throw httpError(409, "login already in progress");
       const input = toRecord(body.input);
       const result = await runtime.create_email_login_token(ctx, {
         email: input?.email, password: input?.password,
-      });
+      }, policy);
       if ("error" in result) {
-        await runtime.flow.advance(row.login_id, "verifying", "created");
+        await flow.advance(row.login_id, "verifying", "created");
         return Response.json({ error: result.error }, { status: result.status, headers: { "cache-control": "no-store" } });
       }
-      await runtime.flow.ready(row.login_id, "verifying", result.user_token);
+      await flow.ready(row.login_id, "verifying", result.user_token);
       return Response.json({ status: "done", login_id: row.login_id, provider: row.provider }, { headers: { "cache-control": "no-store" } });
     },
   });
@@ -53,8 +57,10 @@ export function register_login_routes(runtime: AccountsRuntime, ctx: ServiceInst
     method: "POST", path: "/login/result", public: true,
     documentation: accounts_documentation["/login/result"],
     handler: async (request_ctx) => {
+      const policy = runtime.read_policy(request_ctx.operation);
+      const flow = runtime.login_flow(policy);
       const body = await request_ctx.json<AccountsLoginContinueRequest>();
-      const row = await runtime.flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
+      const row = await flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
       return Response.json({ status: row.phase === "exchanged" || (row.phase === "done" && !row.redirect_uri) ? "done" : "pending",
         login_id: row.login_id, provider: row.provider }, { headers: { "cache-control": "no-store" } });
     },
@@ -63,9 +69,11 @@ export function register_login_routes(runtime: AccountsRuntime, ctx: ServiceInst
     method: "POST", path: "/login/exchange", public: true,
     documentation: accounts_documentation["/login/exchange"],
     handler: async (request_ctx) => {
+      const policy = runtime.read_policy(request_ctx.operation);
+      const flow = runtime.login_flow(policy);
       const body = await request_ctx.json<AccountsLoginExchangeRequest>();
-      const row = await runtime.flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
-      return Response.json(await runtime.exchange_login(row, body), { headers: { "cache-control": "no-store" } });
+      const row = await flow.claim(String(body.login_id ?? ""), String(body.login_secret ?? ""), request_ctx.request);
+      return Response.json(await runtime.exchange_login(row, body, policy), { headers: { "cache-control": "no-store" } });
     },
   });
   ctx.route({ method: "GET", path: "/oauth/authorize", public: true, documentation: accounts_documentation["/oauth/authorize"], handler: {

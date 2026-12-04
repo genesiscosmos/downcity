@@ -32,6 +32,8 @@ import type { ApiDocumentation, ServiceDiscoveryOptions } from "../types/Service
 const SERVICE_INITIALIZE = Symbol("downcity.service.initialize");
 const SERVICE_PREPARE_DATABASE = Symbol("downcity.service.prepare_database");
 const SERVICE_MAINTENANCE = Symbol("downcity.service.maintenance");
+const SERVICE_BEGIN_INITIALIZATION = Symbol("downcity.service.begin_initialization");
+const SERVICE_FINISH_INITIALIZATION = Symbol("downcity.service.finish_initialization");
 
 // ===========================================================================
 // 鉴权级别
@@ -203,7 +205,84 @@ export function normalizeRouteAuth(auth?: RouteAuth): RouteAuth {
 // Service
 // ===========================================================================
 
-export class Service {
+export class Service<TNext = never> {
+  /** 同一实例的更新和短准备操作按调用顺序提交；失败不阻断后项。 */
+  private update_tail: Promise<unknown> = Promise.resolve();
+  /** 每个操作仅绑定一次，包括直接 Action.run 调用。 */
+  private readonly operation_bindings = new WeakMap<Context, Promise<void>>();
+  /** 子类配置快照；借用函数与资源引用，不冻结宿主对象。 */
+  private readonly operation_configs = new WeakMap<object, unknown>();
+
+  /** 从框架开始装配到全部 Service 完成初始化之间不接受运行更新。 */
+  private initialization_state: "new" | "starting" | "ready" = "new";
+
+  /** 完整替换可更新配置；调用时隔离提交意图，FIFO 只负责后续准备和发布。 */
+  renew(next_config: TNext): Promise<void> {
+    let captured: TNext;
+    try {
+      if (this.initialization_state === "starting") throw new Error(`Service ${this.id} initialization is in progress`);
+      captured = this.copy_renew_config(next_config) as TNext;
+    } catch (error) { return Promise.reject(error); }
+    return this.serialize_update(async () => {
+      if (this.initialization_state === "starting") throw new Error(`Service ${this.id} initialization is in progress`);
+      const publish = await this.on_renew(captured);
+      publish();
+    });
+  }
+
+  /** 默认隔离配置外层；子类按其配置类型复制嵌套数据，函数和资源保持借用引用。
+   * 内部返回值擦除类型，避免不同更新类型影响 Service 容器的可赋值性；公开 renew 仍由 TNext 限定。
+   */
+  protected copy_renew_config(next_config: TNext): unknown {
+    if (!next_config || typeof next_config !== "object" || Array.isArray(next_config)) throw new TypeError("renew requires a configuration object");
+    return { ...next_config };
+  }
+
+  /** 仅在宿主开始初始化前允许声明启动配置。 */
+  protected require_registration_open(): void {
+    if (this.initialization_state !== "new") throw new Error(`Service ${this.id} startup-only registration is closed; use renew after ready`);
+  }
+
+  /** 需要运行资源的服务可明确拒绝启动前 renew。 */
+  protected require_initialized(): void {
+    if (this.initialization_state !== "ready") throw new Error(`Service ${this.id} renew requires Downtown.ready() to complete`);
+  }
+
+  [SERVICE_BEGIN_INITIALIZATION](): void { this.initialization_state = "starting"; }
+  [SERVICE_FINISH_INITIALIZATION](): void { this.initialization_state = "ready"; }
+
+  /** 子类先校验并准备全部状态，返回不含 await 的发布函数。默认不支持更新。 */
+  protected on_renew(_next_config: TNext): Promise<() => void> | (() => void) {
+    throw new Error(`Service ${this.id} does not support renew`);
+  }
+
+  /** 与本实例配置提交共用 FIFO，供有联合持久化提交的子类协调使用。 */
+  protected serialize_update<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.update_tail.then(operation);
+    this.update_tail = result.catch(() => {});
+    return result;
+  }
+
+  /** 在操作进入异步 hook 前捕获配置；native 与直接业务入口须明确使用自己的边界。 */
+  protected on_bind_operation(_ctx: Context): Promise<void> | void {}
+
+  /** 按操作对象捕获一次不可变配置；长期 Reader 等资源仍保留原对象引用。 */
+  protected operation_config<T>(ctx: object, current: T): T {
+    if (!this.operation_configs.has(ctx)) this.operation_configs.set(ctx, current);
+    return this.operation_configs.get(ctx) as T;
+  }
+
+  /** 框架内部入口，重复进入同一操作不会重新绑定。 */
+  _bind_operation(ctx: Context): Promise<void> {
+    let binding = this.operation_bindings.get(ctx);
+    if (!binding) {
+      try { binding = Promise.resolve(this.on_bind_operation(ctx)); }
+      catch (error) { binding = Promise.reject(error); }
+      this.operation_bindings.set(ctx, binding);
+    }
+    return binding;
+  }
+
   readonly id: string;
   readonly name: string;
   /** Service 级 hook，该 Service 下所有 Action 共享 */
@@ -325,7 +404,11 @@ export class Service {
     if (this.actionMap.has(id)) {
       throw new Error(`Duplicate action: ${this.id}.${id}`);
     }
-    const action = new Action(id, fn, opts?.documentation);
+    const action = new Action(id, async (ctx) => {
+      ctx.action ??= { id };
+      await this._bind_operation(ctx);
+      return fn(ctx);
+    }, opts?.documentation);
     this.actionMap.set(id, {
       action,
       method: opts?.method ?? "POST",
@@ -399,11 +482,13 @@ export class Service {
   }
 }
 
-/**
- * 执行 Service 自定义初始化。
- *
- * 该函数仅供 Downtown 内部生命周期编排使用，不从 package 公共入口导出。
- */
+/** 在首次异步数据库准备前关闭启动注册；仅供 Downtown 内部使用。 */
+export function begin_service_initialization(service: Service): void { service[SERVICE_BEGIN_INITIALIZATION](); }
+
+/** 全部服务初始化成功后开放运行更新；失败保持关闭，不恢复可修改的启动状态。 */
+export function finish_service_initialization(service: Service): void { service[SERVICE_FINISH_INITIALIZATION](); }
+
+/** 执行 Service 自定义初始化；仅供 Downtown 内部生命周期编排使用，不从公共入口导出。 */
 export async function initialize_service(service: Service): Promise<void> {
   await service[SERVICE_INITIALIZE]();
 }

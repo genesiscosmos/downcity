@@ -21,17 +21,19 @@ import { pg_relay_index_ddl } from "./schema.pg.js";
 import type { RelayAdminMetadata, RelayAdminHealth } from "../../types/RelayAdmin.js";
 import type { ApiDocumentation, ServiceAvailability } from "../../types/ServiceDiscovery.js";
 import { relay_documentation } from "./documentation.js";
+import type { RelayCatalog, RelayCatalogSnapshot, RelayOperation } from "../../types/Relay.js";
 
 /** 可选中转功能，生命周期由 AIService 管理。 */
 export class RelayRuntime {
-  private dependencies?: RelayInitialization;
+  private dependencies?: Omit<RelayInitialization, "models">;
   private catalog_store?: RelayCatalogStore;
   private key_store?: RelayKeyStore;
-  private router?: RelayRouter;
+  private read_models: () => AIModelDefinition[] = () => [];
+  private readonly operations = new WeakMap<Context, RelayOperation>();
   /** 仅在目录加载成功后置位，避免部分初始化被公开为 ready。 */
   private initialized = false;
 
-  constructor(service: Service) {
+  constructor(service: Service<any>, private readonly serialize: <T>(operation: () => Promise<T>) => Promise<T>) {
     service.action("keys/create", async (ctx) => {
       return await this.keys().create(this.user_id(ctx), ctx.input);
     }, { auth: ["user"], documentation: this.documentation("keys/create") });
@@ -44,17 +46,22 @@ export class RelayRuntime {
     service.action("keys/revoke", async (ctx) => await this.keys().update(this.user_id(ctx), {
       key_id: ctx.input.key_id, status: "revoked",
     }), { auth: ["user"], documentation: this.documentation("keys/revoke") });
-    service.action("relay/catalog", async () => structuredClone(await this.catalog().read(true)), {
+    service.action("relay/catalog", async () => this.serialize(async () => {
+      const row = await this.catalog().read_row();
+      return { catalog: JSON.parse(row.catalog_json), revision: row.revision };
+    }), {
       method: "GET", auth: ["admin"], documentation: this.documentation("relay/catalog"),
     });
-    service.action("relay/metadata", (): RelayAdminMetadata => ({
+    service.action("relay/metadata", (ctx): RelayAdminMetadata => ({
       adapters: ["registered", "openai_chat_completions"],
-      templates: this.dependencies!.models.filter((model) => model.runtime.stream).map((model) => ({
+      templates: (this.operations.get(ctx)?.models ?? this.read_models()).filter((model) => model.runtime.stream).map((model) => ({
         id: model.id, name: model.name, channel_id: model.channel_id, upstream_model: model.upstream_model,
       })),
     }), { method: "GET", auth: ["admin"], documentation: this.documentation("relay/metadata") });
-    service.action("relay/health", async (): Promise<RelayAdminHealth> => {
-      const { catalog } = await this.catalog().read();
+    service.action("relay/health", async (ctx): Promise<RelayAdminHealth> => {
+      const operation = this.operations.get(ctx);
+      if (!operation) throw new Error("Relay operation is not bound");
+      const { catalog } = operation.snapshot;
       const checked_at = Date.now();
       const rows = await query_service_database<RelayHealthRecord>(this.dependencies!.database, {
         sql: "SELECT deployment_id, cooldown_until FROM service_ai_relay_health", params: [],
@@ -68,7 +75,7 @@ export class RelayRuntime {
         cooling: (cooldowns.get(deployment.id) ?? 0) > checked_at,
       })) };
     }, { method: "GET", auth: ["admin"], documentation: this.documentation("relay/health") });
-    service.action("relay/configure", async (ctx) => await this.catalog().replace(ctx.input.catalog, ctx.input.revision), {
+    service.action("relay/configure", async (ctx) => await this.serialize(() => this.catalog().replace(ctx.input.catalog, ctx.input.revision)), {
       auth: ["admin"], documentation: this.documentation("relay/configure"),
     });
     service.action("relay/requests", async (ctx) => await this.list_requests(ctx, this.user_id(ctx)), {
@@ -100,7 +107,7 @@ export class RelayRuntime {
     }
     const database_bound = typeof this.dependencies?.database?.query === "function";
     const resources_bound = action_id.startsWith("keys/") ? Boolean(this.key_store)
-      : action_id === "relay/metadata" ? Array.isArray(this.dependencies?.models)
+      : action_id === "relay/metadata" ? typeof this.read_models === "function"
       : action_id === "relay/catalog" || action_id === "relay/configure" ? Boolean(this.catalog_store)
       : action_id === "relay/health" ? Boolean(this.catalog_store) && database_bound
       : database_bound;
@@ -124,16 +131,16 @@ export class RelayRuntime {
         await query_service_database(database, { sql, params: [] });
       }
     }
-    await new RelayCatalogStore(catalog_table, models).prepare_database();
+    await new RelayCatalogStore(catalog_table, () => models).prepare_database();
   }
 
   /** 绑定运行时存储并加载目录，不执行结构 DDL。 */
-  async initialize(dependencies: RelayInitialization): Promise<void> {
+  async initialize(dependencies: Omit<RelayInitialization, "models">, read_models: () => AIModelDefinition[]): Promise<void> {
     this.initialized = false;
     this.dependencies = dependencies;
-    this.catalog_store = new RelayCatalogStore(dependencies.table("relay_catalog"), dependencies.models);
+    this.read_models = read_models;
+    this.catalog_store = new RelayCatalogStore(dependencies.table("relay_catalog"), read_models);
     this.key_store = new RelayKeyStore(dependencies.table("relay_keys"), dependencies.database);
-    this.router = new RelayRouter(dependencies);
     await this.catalog_store.initialize();
     this.initialized = true;
   }
@@ -157,16 +164,33 @@ export class RelayRuntime {
     if (principal) await this.keys().check_spend(principal);
   }
 
+  /** 由 AI 操作准备在同一 FIFO 内读取。 */
+  read_snapshot(): Promise<RelayCatalogSnapshot> { return this.catalog().read(); }
+
+  /** 联合更新先验证完整目录，再 CAS，确认后同步发布新模型。 */
+  async renew(models: AIModelDefinition[], catalog: RelayCatalog | undefined, expected_revision: number | undefined, publish: () => void): Promise<void> {
+    const current = catalog === undefined ? await this.catalog().read() : undefined;
+    await this.catalog().commit(catalog ?? current!.catalog, expected_revision ?? current!.revision, models, publish);
+  }
+
+  /** 同一次操作持有旧目录与旧模型，流执行不持有提交队列。 */
+  bind_operation(ctx: Context, models: AIModelDefinition[], snapshot: RelayCatalogSnapshot): void {
+    const router = new RelayRouter({ ...this.dependencies!, models });
+    this.operations.set(ctx, { models, snapshot, router });
+  }
+
   async resolve(ctx: Context, model_id: string): Promise<AIModelDefinition> {
-    if (!this.router) throw new Error("Relay runtime is not initialized");
-    const { catalog, revision } = await this.catalog().read();
-    ctx.locals.relay_catalog_revision = revision;
-    return this.router.resolve(ctx, model_id, catalog);
+    const operation = this.operations.get(ctx);
+    if (!operation) throw new Error("Relay operation is not bound");
+    ctx.locals.relay_catalog_revision = operation.snapshot.revision;
+    return operation.router.resolve(ctx, model_id, operation.snapshot.catalog);
   }
 
   /** Models 只列出当前主体获准且至少有一个可配置部署的入口。 */
   async list_models(ctx: Context, descriptors: CityModelDescriptor[]): Promise<CityModelDescriptor[]> {
-    const { catalog } = await this.catalog().read();
+    const operation = this.operations.get(ctx);
+    if (!operation) throw new Error("Relay operation is not bound");
+    const { catalog } = operation.snapshot;
     const principal = ctx.locals.relay_principal as RelayPrincipal | undefined;
     const descriptor_map = new Map(descriptors.map((item) => [item.id, item]));
     const result: CityModelDescriptor[] = [];
@@ -185,7 +209,7 @@ export class RelayRuntime {
         const channel = catalog.channels.find((item) => item.id === deployment.channel_id && item.enabled);
         if (!channel) return false;
         if (channel.adapter === "openai_chat_completions") return Boolean(ctx.env(channel.credential_env!));
-        const runtime = this.dependencies!.models.find((item) => item.id === deployment.runtime_model_id);
+        const runtime = operation.models.find((item) => item.id === deployment.runtime_model_id);
         return Boolean(runtime && Object.keys(runtime.env ?? {}).every((key) => ctx.env(key)));
       });
       if (available) result.push({ ...descriptor, id: entry.id, modalities: ["stream"] });

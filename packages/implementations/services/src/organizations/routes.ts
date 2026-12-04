@@ -58,7 +58,7 @@ export function register_organization_routes(
     handler: async (request) => {
       const identity = require_service_user_identity(request);
       return request.jsonResponse(await service.create(
-        identity.user_id, await request.json<OrganizationCreateInput>(),
+        identity.user_id, await request.json<OrganizationCreateInput>(), request.operation,
       ));
     },
   });
@@ -162,7 +162,7 @@ export function register_organization_routes(
     handler: async (request) => {
       const identity = require_service_user_identity(request);
       return request.jsonResponse(await service.transfer_owner(
-        identity.user_id, await request.json<OrganizationOwnerTransferInput>(),
+        identity.user_id, await request.json<OrganizationOwnerTransferInput>(), request.operation,
       ));
     },
   });

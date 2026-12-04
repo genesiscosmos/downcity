@@ -1,12 +1,11 @@
 /**
- * 中转目录校验与缓存。
- * 目录以单行版本化 JSON 原子替换，调用侧共享并发加载 Promise，缓存五秒。
- * 更新使用 revision 乐观锁，其他实例最迟在缓存到期后读取新配置；Key 撤销
- * 不使用此缓存。启动仅在配置不存在时导入已注册语言模型。
+ * 中转目录校验与 CAS 提交。
+ * 每次操作绑定从数据库新读目录，使用同一代模型验证。AIService FIFO 协调
+ * 模型与目录，提交结果未知时拒绝新绑定。仅部署准备首次导入目录；更新不 seed。
  */
 import { z } from "zod";
 import type { AIModelDefinition } from "../../types/AI.js";
-import type { RelayCatalog, RelayCatalogRecord, RelayCatalogCache, RelayCatalogSnapshot, RelayCatalogUpdated } from "../../types/Relay.js";
+import type { RelayCatalog, RelayCatalogRecord, RelayCatalogSnapshot, RelayCatalogUpdated } from "../../types/Relay.js";
 import type { CityTableApi } from "../../store/table-api.js";
 import { httpError } from "../../utils/helpers.js";
 
@@ -109,17 +108,17 @@ function seed_catalog(models: AIModelDefinition[]): RelayCatalog {
 
 /** 实例内配置缓存，数据库始终是配置事实源。 */
 export class RelayCatalogStore {
-  private cached?: RelayCatalogCache;
-  private loading?: Promise<RelayCatalogSnapshot>;
+  /** CAS 返回未知时暂停绑定；只有宿主携完整模型/目录重新 CAS 成功才解除。 */
+  private uncertain = false;
 
   constructor(
     private readonly table: CityTableApi<RelayCatalogRecord>,
-    private readonly models: AIModelDefinition[],
+    private readonly models: () => AIModelDefinition[],
   ) {}
 
   /** 仅在部署准备阶段幂等写入默认目录，保留已配置的目录和版本。 */
   async prepare_database(): Promise<void> {
-    const catalog = validate_relay_catalog(seed_catalog(this.models), this.models);
+    const catalog = validate_relay_catalog(seed_catalog(this.models()), this.models());
     await this.table.insert_if_absent({ id: "catalog", revision: 1, catalog_json: JSON.stringify(catalog) });
   }
 
@@ -128,42 +127,45 @@ export class RelayCatalogStore {
     await this.read();
   }
 
-  /** 合并同一实例内的并发缓存未命中；不将可变目录直接交给外部调用方。 */
-  async read(fresh = false): Promise<RelayCatalogSnapshot> {
-    if (fresh) {
-      await this.loading;
-      this.cached = undefined;
+  /** 每次绑定从数据库取新目录；不复用旧代缓存或 loading Promise。 */
+  async read(_fresh = false): Promise<RelayCatalogSnapshot> {
+    if (this.uncertain) throw httpError(503, "Relay commit outcome is unknown; host must reconcile with renew({ models, catalog, expected_revision })");
+    const row = await this.read_row();
+    return { catalog: validate_relay_catalog(JSON.parse(row.catalog_json), this.models()), revision: row.revision };
+  }
+
+  /** 只读持久化事实，不自动重发更新。
+   * 调用方须先确认上一数据库命令已实际终结；本实例 FIFO 等待 update Promise 结束，
+   * 自定义适配器若提前超时返回，宿主必须另行确认服务端终结，单次 read_row 不能证明这一点。
+   */
+  async read_row(): Promise<RelayCatalogRecord> {
+    const row = (await this.table.select({ id: "catalog" }))[0];
+    if (!row) throw new Error("Relay catalog is not prepared; run Downtown.prepare_database() before serving requests");
+    return row;
+  }
+
+  /** 调用方必须在 AIService 的 FIFO 中准备；CAS 确认后同步发布内存。 */
+  async commit(input: unknown, revision: unknown, models: AIModelDefinition[], publish: () => void): Promise<RelayCatalogUpdated> {
+    if (!Number.isSafeInteger(revision) || Number(revision) < 1 || Number(revision) >= Number.MAX_SAFE_INTEGER) throw httpError(422, "Valid catalog revision is required");
+    const catalog = validate_relay_catalog(input, models);
+    const receipt = { revision: Number(revision) + 1 };
+    const values = { revision: receipt.revision, catalog_json: JSON.stringify(catalog) };
+    let changed: number;
+    try {
+      changed = await this.table.update({ where: { id: "catalog", revision: Number(revision) }, values });
+    } catch {
+      this.uncertain = true;
+      throw httpError(503, "Relay commit outcome is unknown; inspect persisted catalog and reconcile explicitly");
     }
-    if (this.cached && this.cached.expires_at > Date.now()) {
-      return { catalog: this.cached.catalog, revision: this.cached.revision };
-    }
-    if (!this.loading) {
-      this.loading = this.load().finally(() => { this.loading = undefined; });
-    }
-    return await this.loading;
+    if (!changed) throw httpError(409, "Relay configuration changed; reload before saving");
+    publish();
+    this.uncertain = false;
+    return receipt;
   }
 
   async replace(input: unknown, revision: unknown): Promise<RelayCatalogUpdated> {
-    if (!Number.isSafeInteger(revision) || Number(revision) < 1) throw httpError(422, "revision is required");
-    const catalog = validate_relay_catalog(input, this.models);
-    const changed = await this.table.update({
-      where: { id: "catalog", revision: Number(revision) },
-      values: { revision: Number(revision) + 1, catalog_json: JSON.stringify(catalog) },
-    });
-    if (!changed) throw httpError(409, "Relay configuration changed; reload before saving");
-    // 等待旧的读取结束后失效，避免旧 Promise 回写覆盖新配置。
-    await this.loading;
-    this.cached = undefined;
-    return { revision: Number(revision) + 1 };
-  }
-
-  private async load(): Promise<RelayCatalogSnapshot> {
-    const row = (await this.table.select({ id: "catalog" }))[0];
-    if (!row) throw new Error("Relay catalog is not prepared; run Downtown.prepare_database() before serving requests");
-    this.cached = {
-      catalog: validate_relay_catalog(JSON.parse(row.catalog_json), this.models),
-      revision: row.revision, expires_at: Date.now() + 5000,
-    };
-    return { catalog: this.cached.catalog, revision: this.cached.revision };
+    // 不允许目录管理绕过未知提交的宿主核对。
+    await this.read();
+    return this.commit(input, revision, this.models(), () => {});
   }
 }

@@ -64,6 +64,7 @@ export class LoginFlow {
     const result = await this.database.query({ sql: `SELECT * FROM ${LOGIN_FLOW_TABLE} WHERE login_id = ?`, params: [login_id] });
     const row = result.rows[0] as LoginFlowRow | undefined;
     if (!row) throw httpError(404, "login expired or invalid");
+    this.require_current_callback(row);
     return row;
   }
 
@@ -77,6 +78,7 @@ export class LoginFlow {
       this.require_same_origin(request);
       await this.require_browser(row, request);
     }
+    this.require_current_callback(row);
     return row;
   }
 
@@ -133,13 +135,16 @@ export class LoginFlow {
     const result = await this.database.query({ sql: `SELECT * FROM ${LOGIN_FLOW_TABLE} WHERE oauth_state = ? AND phase = 'authorizing'`, params: [state] });
     const row = result.rows[0] as LoginFlowRow | undefined;
     if (!row) throw httpError(400, "invalid OAuth state");
+    this.require_current_callback(row);
     await this.require_browser(row, request);
     if (!await this.advance(row.login_id, "authorizing", "authenticating")) throw httpError(409, "OAuth state already consumed");
+    this.require_current_callback(row);
     return row;
   }
 
   /** 浏览器将一次性授权码交付原产品回调；状态查询不暴露授权码或 Token。 */
   async oauth_callback(row: LoginFlowRow, user_id: string): Promise<Response> {
+    this.require_current_callback(row);
     const authorization_code = randomToken(32);
     const result = await this.database.query({
       sql: `UPDATE ${LOGIN_FLOW_TABLE} SET phase = 'callback_ready', user_id = ?, authorization_code_hash = ?, oauth_state = ? WHERE login_id = ? AND phase = 'authenticating' AND expires_at > ? RETURNING login_id`,
@@ -154,6 +159,7 @@ export class LoginFlow {
 
   /** 授权码与 PKCE 均匹配才允许签发；已完成流程只能进入原 exchange_id 的幂等交换。 */
   async begin_oauth_exchange(row: LoginFlowRow, authorization_code: string, code_verifier: string, exchange_id: string): Promise<boolean> {
+    this.require_current_callback(row);
     if (!authorization_code || await digest_secret(authorization_code) !== row.authorization_code_hash
       || await oauth_code_challenge(code_verifier) !== row.code_challenge) throw httpError(403, "invalid OAuth login proof");
     const exchange_hash = await digest_secret(exchange_id);
@@ -173,6 +179,14 @@ export class LoginFlow {
       sql: `UPDATE ${LOGIN_FLOW_TABLE} SET phase = 'callback_ready' WHERE login_id = ? AND phase = 'issuing' AND exchange_hash = ?`,
       params: [login_id, await digest_secret(exchange_id)],
     });
+  }
+
+  /** 持久化 OAuth 流程在新请求中按当前安全策略校验，不能保留已撤销的回调权限。 */
+  private require_current_callback(row: LoginFlowRow): void {
+    if (!row.redirect_uri) return;
+    oauth_login_parameters({ client_type: row.client_type as AccountsLoginStartRequest["client_type"],
+      redirect_uri: row.redirect_uri, state: row.callback_state,
+      code_challenge: row.code_challenge, code_challenge_method: "S256" }, this.trusted_web_callbacks);
   }
 
   /** Require a same-origin browser mutation; non-browser clients never use cookie-only proofs. */

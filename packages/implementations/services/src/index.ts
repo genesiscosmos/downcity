@@ -18,6 +18,8 @@ export {
   oauthAccountsProvider,
   wechatAccountsProvider,
 } from "./accounts/index.js";
+export type { AccountsServiceRenew } from "./accounts/types/Renew.js";
+export type { PaymentServiceRenew } from "./payment/types/Renew.js";
 export type { AccountsServiceOptions, AccountsUsageRegistration } from "./accounts/index.js";
 export type {
   AccountsAuthFlow,

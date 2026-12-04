@@ -82,7 +82,7 @@ export class AIImageJobRuntime {
     const resolved = this.options.resolve_action({
       model: normalize_model_id(ctx.input.model),
       mode: "image_create",
-    }, ctx.env);
+    }, ctx.env, ctx);
     this.options.attach_resolved_model(ctx, resolved.model, "image/create");
     const started_at = Date.now();
     this.settlement_runtime.ensure_usage_id(ctx);
@@ -153,7 +153,7 @@ export class AIImageJobRuntime {
 
       const model_id = job.model_id ?? readOptionalString(ctx.input.model);
       if (!model_id) throw httpError(422, "Image job is missing model_id");
-      const model = this.options.resolve_model(model_id);
+      const model = this.options.resolve_model(model_id, ctx);
       if (!model?.runtime.actions.image_fetch) {
         throw httpError(422, `No image_fetch action for model: ${model_id}`);
       }

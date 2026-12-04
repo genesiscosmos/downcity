@@ -11,8 +11,10 @@ import {
   InstallableService,
   httpError,
   type ServiceInstallContext,
+  type Context,
   type ServiceTransactionContext,
 } from "@downcity/downtown";
+import { assert_renew_fields } from "../shared/renew.js";
 import { organization_database_schemas } from "./schema/index.js";
 import {
   new_join_request_id,
@@ -51,13 +53,13 @@ import type {
 } from "./types/index.js";
 
 /** Organizations Service 实例。 */
-export class OrganizationsService extends InstallableService {
+export class OrganizationsService extends InstallableService<OrganizationsServiceOptions> {
   readonly id = "organizations";
   readonly name = "Organizations";
   readonly version = "2.0.0";
   readonly database_schemas = organization_database_schemas;
 
-  private readonly max_organizations_per_user: number;
+  private max_organizations_per_user: number;
   private repository?: OrganizationRepository;
   private transaction_runner?: <TResult>(
     handler: (context: ServiceTransactionContext) => Promise<TResult>,
@@ -88,6 +90,16 @@ export class OrganizationsService extends InstallableService {
     ].join("\n");
   }
 
+  /** 更新额度只影响新操作，保留已有组织与归属。 */
+  protected override on_renew(next: OrganizationsServiceOptions): () => void {
+    assert_renew_fields(next, ["max_organizations_per_user"]);
+    if (!Number.isSafeInteger(next.max_organizations_per_user) || next.max_organizations_per_user <= 0) throw new TypeError("max_organizations_per_user must be a positive safe integer");
+    const limit = next.max_organizations_per_user;
+    return () => { this.max_organizations_per_user = limit; };
+  }
+
+  protected override on_bind_operation(ctx: Context): void { this.operation_config(ctx, this.max_organizations_per_user); }
+
   /** 安装数据访问能力与 HTTP Action。 */
   install(context: ServiceInstallContext): void {
     const source: OrganizationTableSource = {
@@ -99,13 +111,14 @@ export class OrganizationsService extends InstallableService {
   }
 
   /** 创建 Organization 并让当前用户成为唯一 Owner。 */
-  async create(user_id: string, input: OrganizationCreateInput) {
+  async create(user_id: string, input: OrganizationCreateInput, operation?: object) {
+    const limit = operation ? this.operation_config(operation, this.max_organizations_per_user) : this.max_organizations_per_user;
     const name = read_organization_name(input.name);
     const join_policy = read_join_policy(input.join_policy);
     return await this.with_owner_slot_retry(async () => this.transaction(async (repository) => {
       const now = new Date().toISOString();
       const organization_id = new_organization_id();
-      const slot = await this.reserve_owner_slot(repository, user_id, organization_id, now);
+      const slot = await this.reserve_owner_slot(repository, user_id, organization_id, now, limit);
       const organization: OrganizationRecord = {
         organization_id,
         name,
@@ -131,7 +144,7 @@ export class OrganizationsService extends InstallableService {
       await repository.insert_owner_slot(slot);
       await repository.insert_membership(membership);
       return { organization, membership };
-    }));
+    }), limit);
   }
 
   /** 列出用户仍有 active Membership 的 Organization。 */
@@ -274,7 +287,8 @@ export class OrganizationsService extends InstallableService {
   }
 
   /** 原子转移唯一 Owner 和额度槽位。 */
-  async transfer_owner(user_id: string, input: OrganizationOwnerTransferInput) {
+  async transfer_owner(user_id: string, input: OrganizationOwnerTransferInput, operation?: object) {
+    const limit = operation ? this.operation_config(operation, this.max_organizations_per_user) : this.max_organizations_per_user;
     const organization_id = read_organization_id(input.organization_id);
     const membership_id = read_membership_id(input.membership_id);
     return await this.with_owner_slot_retry(async () => this.transaction(async (repository) => {
@@ -289,7 +303,7 @@ export class OrganizationsService extends InstallableService {
       }
       if (target.role === "owner") return { previous_owner: current_owner, owner: target };
       const now = new Date().toISOString();
-      const slot = await this.create_owner_slot(repository, target.user_id, organization_id, now);
+      const slot = await this.create_owner_slot(repository, target.user_id, organization_id, now, limit);
       await repository.delete_owner_slot(organization_id);
       await repository.insert_owner_slot(slot);
       await repository.update_membership(current_owner.membership_id, { role: "admin", updated_at: now });
@@ -298,7 +312,7 @@ export class OrganizationsService extends InstallableService {
         previous_owner: { ...current_owner, role: "admin" as const, updated_at: now },
         owner: { ...target, role: "owner" as const, updated_at: now },
       };
-    }));
+    }), limit);
   }
 
   /** 用户主动申请加入 Organization。 */
@@ -418,8 +432,9 @@ export class OrganizationsService extends InstallableService {
     user_id: string,
     organization_id: string,
     created_at: string,
+    limit: number,
   ): Promise<OrganizationOwnerSlotRecord> {
-    return await this.create_owner_slot(repository, user_id, organization_id, created_at);
+    return await this.create_owner_slot(repository, user_id, organization_id, created_at, limit);
   }
 
   private async create_owner_slot(
@@ -427,9 +442,11 @@ export class OrganizationsService extends InstallableService {
     user_id: string,
     organization_id: string,
     created_at: string,
+    limit: number,
   ): Promise<OrganizationOwnerSlotRecord> {
     const used = new Set((await repository.list_owner_slots(user_id)).map((item) => item.slot));
-    for (let slot = 1; slot <= this.max_organizations_per_user; slot += 1) {
+    if (used.size >= limit) throw httpError(409, "ORGANIZATION_LIMIT_REACHED");
+    for (let slot = 1; slot <= limit; slot += 1) {
       if (!used.has(slot)) return { user_id, slot, organization_id, created_at };
     }
     throw httpError(409, "ORGANIZATION_LIMIT_REACHED");
@@ -439,8 +456,8 @@ export class OrganizationsService extends InstallableService {
    * PostgreSQL 并发命令可能同时选择同一空槽位；唯一约束裁决后重跑完整事务，
    * 让下一次读取选择剩余槽位或返回明确的额度错误。
    */
-  private async with_owner_slot_retry<TResult>(handler: () => Promise<TResult>): Promise<TResult> {
-    const max_attempts = this.max_organizations_per_user + 1;
+  private async with_owner_slot_retry<TResult>(handler: () => Promise<TResult>, limit: number): Promise<TResult> {
+    const max_attempts = limit + 1;
     for (let attempt = 1; attempt <= max_attempts; attempt += 1) {
       try {
         return await handler();
