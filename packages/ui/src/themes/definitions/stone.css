@@ -27,8 +27,8 @@
   --code-background: var(--surface-subtle);
   --code-foreground: var(--foreground);
   --code-border: var(--border);
-  --code-comment: var(--muted-foreground);
-  --code-keyword: var(--palette-foundation-rgb-215-58-73);
+  --code-comment: var(--palette-foundation-69625d);
+  --code-keyword: var(--palette-red-10);
   --code-string: var(--palette-foundation-rgb-3-47-98);
   --code-number: var(--palette-foundation-rgb-0-92-197);
   --code-function: var(--palette-foundation-rgb-111-66-193);
@@ -145,7 +145,7 @@
   --code-foreground: var(--foreground);
   --code-border: var(--border);
   --code-comment: var(--muted-foreground);
-  --code-keyword: var(--palette-foundation-rgb-198-120-221);
+  --code-keyword: var(--palette-foundation-cf89e3);
   --code-string: var(--palette-foundation-rgb-152-195-121);
   --code-number: var(--palette-foundation-rgb-209-154-102);
   --code-function: var(--palette-foundation-rgb-97-175-239);

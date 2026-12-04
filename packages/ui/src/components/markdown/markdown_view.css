@@ -113,16 +113,14 @@
 .markdown-view :where(blockquote > :last-child) { margin-bottom: 0; }
 
 .markdown-view :where(a) {
-  color: var(--theme-link, var(--primary));
+  color: inherit;
   font-weight: 400;
   text-decoration: underline;
   text-decoration-color: currentColor;
   text-underline-offset: 0.18em;
   overflow-wrap: anywhere;
 }
-.markdown-view :where(a:hover) { text-decoration-color: currentColor; }
-/* 行悬停属于交互表面，链接使用正文色维持可读性，品牌色留在静态阅读表面。 */
-.markdown-view [data-streamdown="table-row"]:where(:hover) :where(a) { color: var(--surface-foreground); }
+.markdown-view :where(a:hover) { text-decoration-thickness: 2px; }
 .markdown-view :where(a:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .markdown-view :where(ins) { text-decoration: underline; text-underline-offset: 0.14em; }
 .markdown-view :where(hr) { margin: 1.4em 0; border: 0; border-top: 1px solid var(--surface-border); }

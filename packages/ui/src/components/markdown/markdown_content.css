@@ -114,7 +114,7 @@
   max-width: 100%;
   margin: var(--markdown-block-gap) 0 !important;
   overflow: hidden;
-  border: 1px solid var(--surface-border-subtle);
+  border: 1px solid var(--surface-border);
   border-radius: 8px;
   background: transparent;
 }
@@ -148,12 +148,14 @@
 }
 .markdown-view [data-streamdown="table-header-cell"] {
   color: var(--surface-foreground) !important;
-  background: var(--surface-object-background) !important;
+  /* 表头仅轻微区分宿主，避免沿用代码画布的较强填充。 */
+  background: color-mix(in srgb, var(--surface-background) 60%, var(--surface-object-background)) !important;
   font-weight: 500 !important;
   white-space: nowrap;
 }
-.markdown-view [data-streamdown="table-cell"] { border-top: 1px solid var(--surface-border-subtle) !important; }
-.markdown-view [data-streamdown="table-row"]:hover > [data-streamdown="table-cell"] { background: var(--surface-object-hover) !important; }
+.markdown-view [data-streamdown="table-cell"] { border-top: 1px solid var(--surface-border) !important; }
+/* 行悬停保留轻提示，强度低于表头填充。 */
+.markdown-view [data-streamdown="table-row"]:hover > [data-streamdown="table-cell"] { background: color-mix(in srgb, var(--surface-background) 80%, var(--surface-object-hover)) !important; }
 .markdown-view :where(img) { display: block; max-width: 100%; height: auto; margin: var(--markdown-block-gap) 0; }
 .markdown-view :where(.katex) { color: inherit; }
 .markdown-view :where(.katex-display) {

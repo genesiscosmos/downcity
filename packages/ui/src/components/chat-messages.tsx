@@ -52,7 +52,7 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
       {header_action ? <div className="ml-auto shrink-0">{header_action}</div> : null}
     </header> : null}
     {has_content || (!compact && status) || actions || error ? <div className={layout.agent_message_body_class_name}>
-      {has_content || (!compact && status) ? <div data-surface={compact ? undefined : "inset"} className={cn(compact ? layout.agent_message_work_content_class_name : layout.agent_message_bubble_class_name, !compact && "flex flex-col gap-2")}>
+      {has_content || (!compact && status) ? <div data-surface={compact ? undefined : "subtle"} className={cn(compact ? layout.agent_message_work_content_class_name : layout.agent_message_bubble_class_name, !compact && "flex flex-col gap-2")}>
         {!compact && status ? <div className={layout.agent_message_status_class_name}>{status}</div> : null}
         {has_content ? children ?? <div className={layout.agent_message_content_class_name}>{message?.parts?.length ? render_message_parts(message.parts, on_respond_interaction, render_interaction, busy) : <MarkdownView text={text} mode={busy ? "streaming" : "static"} layout="embedded" />}</div> : null}
       </div> : null}

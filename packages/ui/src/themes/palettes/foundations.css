@@ -1,5 +1,16 @@
-/** Existing theme foundations, centralized without changing their resolved surface colors. */
+/** Shared foundation swatches. Theme roles select text, syntax and container colors here. */
 :root {
+  /* Syntax swatches paired with shared object canvases; themes retain their hue families. */
+  --palette-foundation-476295: #476295;
+  --palette-foundation-53637a: #53637a;
+  --palette-foundation-63636c: #63636c;
+  --palette-foundation-646464: #646464;
+  --palette-foundation-69625d: #69625d;
+  --palette-foundation-a2cfff: #a2cfff;
+  --palette-foundation-b8d9a0: #b8d9a0;
+  --palette-foundation-cf89e3: #cf89e3;
+  --palette-foundation-e6bf99: #e6bf99;
+  --palette-foundation-e8c0f5: #e8c0f5;
   --palette-foreground-light: #ffffff;
   --palette-foreground-dark: #111111;
   --palette-foundation-0a0a0a: #0a0a0a;

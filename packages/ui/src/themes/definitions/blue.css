@@ -27,8 +27,8 @@
   --code-background: var(--surface-subtle);
   --code-foreground: var(--foreground);
   --code-border: var(--border);
-  --code-comment: var(--muted-foreground);
-  --code-keyword: var(--palette-foundation-rgb-215-58-73);
+  --code-comment: var(--palette-foundation-476295);
+  --code-keyword: var(--palette-red-10);
   --code-string: var(--palette-foundation-rgb-3-47-98);
   --code-number: var(--palette-foundation-rgb-0-92-197);
   --code-function: var(--palette-foundation-rgb-111-66-193);
@@ -145,10 +145,10 @@
   --code-foreground: var(--foreground);
   --code-border: var(--border);
   --code-comment: var(--muted-foreground);
-  --code-keyword: var(--palette-foundation-rgb-198-120-221);
-  --code-string: var(--palette-foundation-rgb-152-195-121);
-  --code-number: var(--palette-foundation-rgb-209-154-102);
-  --code-function: var(--palette-foundation-rgb-97-175-239);
+  --code-keyword: var(--palette-foundation-e8c0f5);
+  --code-string: var(--palette-foundation-b8d9a0);
+  --code-number: var(--palette-foundation-e6bf99);
+  --code-function: var(--palette-foundation-a2cfff);
   --code-type: var(--palette-foundation-rgb-229-192-123);
   --theme-preview-neutral: var(--palette-foundation-rgb-82-82-82);
   --theme-preview-zinc: var(--palette-foundation-rgb-63-63-70);
@@ -171,6 +171,8 @@
   --control-track: var(--palette-foundation-273650);
   --subtle-foreground: var(--palette-foundation-7fabdd);
   --text-placeholder: var(--palette-foundation-9ecbfd);
+  /* Pair small field hints with the blue object focus fill. */
+  --field-placeholder: var(--palette-foundation-rgb-191-219-254);
   --field-floating-background: var(--palette-foundation-294591);
   --field-floating-hover: var(--palette-foundation-2d4893);
   --field-floating-focus: var(--palette-foundation-314c96);

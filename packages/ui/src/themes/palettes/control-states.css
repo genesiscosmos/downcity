@@ -1,5 +1,27 @@
 /** Fixed control-state palette authored for subtle local depth; only this palette owns new literals. */
 :where(:root), [data-theme] {
+  /* Shared depth / syntax swatches; theme recipes own their roles. */
+  --palette-control-41495c: #41495c;
+  --palette-control-495786: #495786;
+  --palette-control-4a4a4d: #4a4a4d;
+  --palette-control-4e4b49: #4e4b49;
+  --palette-control-505b6d: #505b6d;
+  --palette-control-506cbc: #506cbc;
+  --palette-control-545454: #545454;
+  --palette-control-59595c: #59595c;
+  --palette-control-5b5756: #5b5756;
+  --palette-control-5b5b5b: #5b5b5b;
+  --palette-control-adb4bd: #adb4bd;
+  --palette-control-afafaf: #afafaf;
+  --palette-control-afb3b7: #afb3b7;
+  --palette-control-b2b2b3: #b2b2b3;
+  --palette-control-b3b3b2: #b3b3b2;
+  --palette-control-b3b3b3: #b3b3b3;
+  --palette-control-b5b5b5: #b5b5b5;
+  --palette-control-b6b8ba: #b6b8ba;
+  --palette-control-b6b8bd: #b6b8bd;
+  --palette-control-b8b8b7: #b8b8b7;
+  --palette-control-b9b9b9: #b9b9b9;
   --palette-control-040404: #040404;
   --palette-control-070707: #070707;
   --palette-control-091124: #091124;
