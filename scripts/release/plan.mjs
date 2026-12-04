@@ -29,6 +29,24 @@ export function build_publish_plan(root_path = workspace_root) {
   return [...graph.layers.flat(), { name: cli.name, path: cli_path, version: cli.version }];
 }
 
+/** 显式包名按依赖拓扑筛选；空输入发布全部，拒绝拼写错误、重复和空项。 */
+export function select_publish_packages(plan, selection = "") {
+  assert.equal(typeof selection, "string", "Release package selection must be a string");
+  if (!selection.trim()) return plan;
+  const names = selection.split(",").map((name) => name.trim());
+  assert.ok(names.every(Boolean), "Release package selection contains an empty name");
+  assert.equal(new Set(names).size, names.length, "Release package selection contains duplicates");
+  for (const name of names) assert.ok(plan.some((item) => item.name === name), `Unknown release package: ${name}`);
+  return plan.filter((item) => names.includes(item.name));
+}
+
+/** 将产物中的发布范围绑定到 workflow 输入；不能在 publish 阶段扩大范围。 */
+export function assert_publish_selection(release, selection = "") {
+  const selected = select_publish_packages(release.packages, selection);
+  assert.deepEqual(release.publish_packages, selected.map((item) => item.name), "Artifact publication scope differs from workflow input");
+  return selected;
+}
+
 /** Return immutable source identity and whether the release inputs differ from that commit. */
 export function read_source_identity(root_path = workspace_root) {
   const source_sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root_path, encoding: "utf8" }).trim();
@@ -67,4 +85,5 @@ export function assert_release_identity(release, env = process.env, root_path = 
   assert.equal(source.source_sha, release.source_sha);
   assert.equal(source.source_dirty, false, "Publishing source must be clean");
   assert.deepEqual(release.packages.map(({ name, path: package_path, version }) => ({ name, path: package_path, version })), build_publish_plan(root_path), "Artifact plan differs from source manifests");
+  assert_publish_selection(release, env.NPM_RELEASE_PACKAGES ?? "");
 }

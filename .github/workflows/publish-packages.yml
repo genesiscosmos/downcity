@@ -3,6 +3,16 @@ name: Publish npm packages
 
 on:
   workflow_dispatch:
+    inputs:
+      packages:
+        description: 'Comma-separated exact npm package names; leave empty for all'
+        type: string
+        required: false
+        default: ''
+
+# 输入只作为数据传入；prepare 记录范围，publish 重新校验同一输入。
+env:
+  NPM_RELEASE_PACKAGES: ${{ inputs.packages }}
 
 permissions:
   contents: read

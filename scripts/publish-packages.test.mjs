@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { resolve_publish_layers } from "./package-graph.mjs";
-import { assert_oidc_environment, build_publish_plan, read_package_manifest, repository_url } from "./release/plan.mjs";
+import { assert_oidc_environment, assert_publish_selection, build_publish_plan, read_package_manifest, repository_url, select_publish_packages } from "./release/plan.mjs";
 import { audit_tarball, find_workspace_dependencies, validate_artifacts } from "./release/artifacts.mjs";
-import { assert_existing_version_matches, preflight_publish_plan, read_registry_manifest, verify_publish_plan } from "./release/registry.mjs";
+import { assert_existing_version_matches, preflight_existing_dependencies, preflight_publish_plan, read_registry_manifest, verify_publish_plan, verify_runtime_dependencies } from "./release/registry.mjs";
 
 const example_item = { name: "@downcity/example", path: "packages/example", version: "1.2.3", integrity: "sha512-same", manifest: {} };
 
@@ -29,6 +29,39 @@ function oidc_fixture() {
     GITHUB_SHA: "fixture-commit", GITHUB_RUN_ID: "1", ACTIONS_ID_TOKEN_REQUEST_URL: "https://example.invalid/oidc", ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
   };
 }
+
+test("显式发布范围保持拓扑，拒绝空项、重复、未知及扩大产物范围", () => {
+  const plan = [{ name: "@downcity/type" }, { name: "@downcity/downtown" }, { name: "@downcity/services" }];
+  const selection = "@downcity/services, @downcity/downtown";
+  const selected = [plan[1], plan[2]];
+  assert.deepEqual(select_publish_packages(plan), plan);
+  assert.deepEqual(select_publish_packages(plan, selection), selected);
+  for (const invalid of ["@downcity/nope", "@downcity/type,", ",", "@downcity/type,@downcity/type", "all", "$(echo unsafe)"]) {
+    assert.throws(() => select_publish_packages(plan, invalid));
+  }
+  const release = { packages: plan, publish_packages: selected.map((item) => item.name) };
+  assert.deepEqual(assert_publish_selection(release, selection), selected);
+  assert.throws(() => assert_publish_selection(release, ""), /scope differs/);
+  assert.throws(() => assert_publish_selection({ ...release, publish_packages: [plan[1].name] }, selection), /scope differs/);
+});
+
+test("局部发布在上传前拒绝缺失范围外依赖，但不比对其重建 hash", async () => {
+  const dependency = { ...example_item, name: "@downcity/type" };
+  const selected = { ...example_item, manifest: { dependencies: { [dependency.name]: "^1.2.3" } } };
+  const plan = [dependency, selected];
+  await assert.rejects(preflight_existing_dependencies([selected], plan, async () => null), /Include unpublished dependency/);
+  await assert.rejects(preflight_existing_dependencies([selected], plan, async () => ({ name: dependency.name, version: "1.2.2" })), /1.2.2/);
+  await assert.rejects(preflight_existing_dependencies([selected], plan, async () => registry_fixture(dependency)), /no artifact/);
+  const reads = [];
+  await preflight_existing_dependencies([selected], plan, async (name, version) => {
+    reads.push([name, version]);
+    return { ...registry_fixture(dependency), dist: { integrity: "sha512-registry-build", tarball: "https://example.invalid/type.tgz" } };
+  });
+  assert.deepEqual(reads, [[dependency.name, dependency.version]]);
+  await preflight_existing_dependencies(plan, plan, async () => { throw new Error("Selected dependencies must not require existing versions"); });
+  // 未选依赖已在 preflight 确认；上传中只等待本批选中依赖的精确字节。
+  await verify_runtime_dependencies(selected, [selected]);
+});
 
 test("Downtown 扩展包只声明宿主持有的 peer 运行时", () => {
   for (const package_path of ["packages/implementations/services", "packages/implementations/databases/d1", "packages/implementations/databases/postgresql", "packages/implementations/databases/sqlite"]) {

@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build_publish_plan, read_package_manifest, read_source_identity, repository_name, workspace_root } from "./release/plan.mjs";
+import { build_publish_plan, read_package_manifest, read_source_identity, repository_name, select_publish_packages, workspace_root } from "./release/plan.mjs";
 import { pack_package, validate_artifacts } from "./release/artifacts.mjs";
 
 /** Prepare all packages in manifest order, checking types before any tarball becomes publishable. */
@@ -17,6 +17,8 @@ export function prepare_packages(output_dir) {
   const source = read_source_identity();
   if (process.env.GITHUB_ACTIONS === "true") assert.equal(source.source_dirty, false, "CI release source must be clean");
   const plan = build_publish_plan();
+  const selected = select_publish_packages(plan, process.env.NPM_RELEASE_PACKAGES ?? "");
+  console.log(`PUBLICATION SCOPE: ${selected.map((item) => item.name).join(", ")}`);
   for (const item of plan) {
     const manifest = read_package_manifest(item.path);
     assert.match(item.version, /^\d+\.\d+\.\d+$/, "latest releases require stable package versions");
@@ -32,6 +34,7 @@ export function prepare_packages(output_dir) {
     ...source,
     github_run_id: process.env.GITHUB_RUN_ID ?? null,
     prepared_at: new Date().toISOString(),
+    publish_packages: selected.map((item) => item.name),
     packages: [],
   };
   for (const item of plan) {

@@ -94,10 +94,29 @@ export async function verify_publish_plan(plan, options = {}) {
   throw new Error(`Registry verification timed out; inspect existing uploads before retrying: ${pending.map((item) => `${item.name}@${item.version}`).join(", ")}`);
 }
 
-/** Wait for this artifact's internal runtime dependencies before exposing a dependent release. */
+/** 上传前确认范围外的内部运行依赖已存在；它们使用 Registry 产物，不与本轮重建字节比较。 */
+export async function preflight_existing_dependencies(selected, plan, read_manifest = read_registry_manifest) {
+  const selected_names = new Set(selected.map((item) => item.name));
+  const dependency_names = new Set(selected.flatMap((item) => runtime_dependency_names(item)));
+  const dependencies = plan.filter((item) => dependency_names.has(item.name) && !selected_names.has(item.name));
+  await Promise.all(dependencies.map(async (item) => {
+    const remote = await read_manifest(item.name, item.version);
+    assert.ok(remote, `Include unpublished dependency in release scope: ${item.name}@${item.version}`);
+    assert.equal(remote.name, item.name);
+    assert.equal(remote.version, item.version);
+    assert.ok(remote.dist?.integrity && remote.dist?.tarball, `Registry dependency has no artifact: ${item.name}@${item.version}`);
+  }));
+}
+
+/** 读取产物的直接内部运行依赖名称，不把开发依赖作为上传顺序。 */
+function runtime_dependency_names(item) {
+  return ["dependencies", "optionalDependencies", "peerDependencies"]
+    .flatMap((field_name) => Object.keys(item.manifest[field_name] ?? {}));
+}
+
+/** Wait for this artifact's selected internal runtime dependencies before exposing a dependent release. */
 export async function verify_runtime_dependencies(item, plan) {
-  const names = new Set(["dependencies", "optionalDependencies", "peerDependencies"]
-    .flatMap((field_name) => Object.keys(item.manifest[field_name] ?? {})));
+  const names = new Set(runtime_dependency_names(item));
   const dependencies = plan.filter((entry) => names.has(entry.name));
   await verify_publish_plan(dependencies, { require_latest: false, require_provenance: false });
 }

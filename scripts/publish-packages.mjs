@@ -8,9 +8,9 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assert_oidc_environment, assert_release_identity, workspace_root } from "./release/plan.mjs";
+import { assert_oidc_environment, assert_publish_selection, assert_release_identity, workspace_root } from "./release/plan.mjs";
 import { validate_artifacts } from "./release/artifacts.mjs";
-import { preflight_publish_plan, verify_publish_plan, verify_runtime_dependencies } from "./release/registry.mjs";
+import { preflight_existing_dependencies, preflight_publish_plan, verify_publish_plan, verify_runtime_dependencies } from "./release/registry.mjs";
 
 /** Upload a fully prepared bundle and persist partial outcomes before each irreversible request. */
 export async function publish_packages(artifacts_dir) {
@@ -19,8 +19,9 @@ export async function publish_packages(artifacts_dir) {
   const release = JSON.parse(readFileSync(path.join(artifacts_dir, "release.json"), "utf8"));
   assert_release_identity(release);
   validate_artifacts(release, artifacts_dir);
+  const selected = assert_publish_selection(release, process.env.NPM_RELEASE_PACKAGES ?? "");
   const temporary = mkdtempSync(path.join(tmpdir(), "downcity-oidc-publish-"));
-  const results = { source_sha: release.source_sha, status: "preflight", packages: [] };
+  const results = { source_sha: release.source_sha, publish_packages: release.publish_packages, status: "preflight", packages: [] };
   const result_path = path.join(process.env.RUNNER_TEMP ?? tmpdir(), "npm-publish-results.json");
   const save_results = () => writeFileSync(result_path, JSON.stringify(results, null, 2) + "\n");
   save_results();
@@ -39,15 +40,16 @@ export async function publish_packages(artifacts_dir) {
       NPM_CONFIG_GLOBALCONFIG: global_config,
       NPM_CONFIG_CACHE: path.join(temporary, "cache"),
     };
-    const existing_names = await preflight_publish_plan(release.packages);
+    const existing_names = await preflight_publish_plan(selected);
+    await preflight_existing_dependencies(selected, release.packages);
     results.status = "publishing";
     save_results();
-    for (const item of release.packages) {
+    for (const item of selected) {
       const record = { name: item.name, version: item.version, integrity: item.integrity, status: existing_names.has(item.name) ? "existing-identical" : "waiting-dependencies" };
       results.packages.push(record);
       save_results();
       if (existing_names.has(item.name)) continue;
-      await verify_runtime_dependencies(item, release.packages);
+      await verify_runtime_dependencies(item, selected);
       record.status = "uploading";
       save_results();
       console.log(`PUBLISH ${item.name}@${item.version}`);
@@ -57,7 +59,7 @@ export async function publish_packages(artifacts_dir) {
       record.status = "uploaded-awaiting-registry";
       save_results();
     }
-    await verify_publish_plan(release.packages);
+    await verify_publish_plan(selected);
     for (const record of results.packages) record.status = "verified";
     results.status = "verified";
     console.log(`Verified ${results.packages.length} npm versions, latest tags, dependencies, hashes and provenance records`);

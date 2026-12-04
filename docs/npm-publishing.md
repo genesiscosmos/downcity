@@ -1,6 +1,6 @@
 # Publishing Downcity packages to npm
 
-Downcity publishes packages from `genesiscosmos/downcity` through `.github/workflows/publish-packages.yml` using npm Trusted Publishing and GitHub Actions OIDC. Maintainers manually trigger the workflow on `main`. The workflow discovers publishable package manifests dynamically (currently 16 packages) and publishes their committed versions in dependency order, with CLI last.
+Downcity publishes packages from `genesiscosmos/downcity` through `.github/workflows/publish-packages.yml` using npm Trusted Publishing and GitHub Actions OIDC. Maintainers manually trigger the workflow on `main`. The workflow discovers publishable package manifests dynamically (currently 16 packages), builds and audits the complete graph, and publishes the selected committed versions in dependency order, with CLI last when selected.
 
 ## One-time GitHub and npm setup
 
@@ -70,16 +70,24 @@ After building, prepare audited artifacts locally without publishing:
 pnpm packages:prepare -- --output-dir ./release-artifacts
 ```
 
+For a scoped release, pass the comma-separated exact npm names as data through `NPM_RELEASE_PACKAGES`:
+
+```bash
+NPM_RELEASE_PACKAGES='@downcity/downtown,@downcity/services' pnpm packages:prepare -- --output-dir ./release-artifacts
+```
+
+An empty selection means all packages. Unknown names, duplicate names, and empty list entries are rejected. Preparation always builds, typechecks and audits every package; `release.json` records `publish_packages` in dependency order alongside the complete audited bundle.
+
 Inspect the tarballs, release manifest, and SHA-512 checksums. Audit covers package identity and version, rewritten workspace dependencies, internal dependency versions, entry files, excluded private files, repository metadata, and integrity. All publishable packages must pass audit before publication. Local preparation checks the release artifacts; actual OIDC authorization is verified by a GitHub workflow publication.
 
 ## Run the release workflow
 
-Once the reviewed versions, lockfile, and release implementation are committed to `main`, open GitHub Actions in `genesiscosmos/downcity`, select the workflow defined by `publish-packages.yml`, and run it on `main`. Merging alone does not publish packages. Workflow concurrency prevents overlapping runs of this release workflow.
+Once the reviewed versions, lockfile, and release implementation are committed to `main`, open GitHub Actions in `genesiscosmos/downcity`, select the workflow defined by `publish-packages.yml`, and run it on `main`. Merging alone does not publish packages. Workflow concurrency prevents overlapping runs of this release workflow. Set the optional `packages` input to comma-separated exact npm names, such as `@downcity/downtown,@downcity/services`, to publish only those packages. Leave it empty to publish all packages. The input passes through an environment variable and must match the scope recorded during preparation.
 
 The two jobs use the same release artifacts:
 
 1. `prepare` installs dependencies using the frozen lockfile, runs `release:check`, builds the complete discovered package graph, typechecks each package, and audits every tarball. It uploads the audited tarballs, release manifest, and SHA-512 checksums as workflow artifacts.
-2. `publish` uses environment `npm`, waits for `prepare` and any environment approval, downloads the artifacts, verifies their integrity, and runs Registry preflight for every package before any upload. It then publishes the same audited tarballs in dependency order, with CLI last. Only this job receives `id-token: write`.
+2. `publish` uses environment `npm`, waits for `prepare` and any environment approval, downloads the artifacts, verifies their integrity, and runs Registry conflict preflight for every selected package before any upload. Unselected internal runtime dependencies must already exist at the exact committed version; their Registry artifacts remain in use and are not compared against local rebuilds. Include an unpublished dependency explicitly in the selection. It then publishes only the selected audited tarballs in dependency order, with CLI last when selected. Only this job receives `id-token: write`.
 
 The publishing entry point is restricted to the GitHub OIDC environment:
 
