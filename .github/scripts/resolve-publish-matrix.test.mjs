@@ -18,7 +18,7 @@ test("当前 workspace 被解析为四个稳定发布层", () => {
   const graph = resolve_publish_layers(workspace_root);
 
   assert.deepEqual(graph.layers.map((layer) => layer.map((item) => item.name)), [
-    ["@downcity/icons", "@downcity/type"],
+    ["@downcity/type"],
     [
       "@downcity/agent",
       "@downcity/downtown",
@@ -33,6 +33,7 @@ test("当前 workspace 被解析为四个稳定发布层", () => {
       "@downcity/database-d1",
       "@downcity/database-postgresql",
       "@downcity/database-sqlite",
+      "@downcity/icons",
       "@downcity/services",
     ],
     ["@downcity/powers"],
@@ -44,9 +45,9 @@ test("当前 workspace 被解析为四个稳定发布层", () => {
   assert.equal(outputs.has_layer_3, "true");
   assert.equal(outputs.has_layer_4, "false");
   assert.equal(outputs.has_layer_2, "true");
-  assert.equal(JSON.parse(outputs.layer_0_matrix).include.length, 2);
+  assert.equal(JSON.parse(outputs.layer_0_matrix).include.length, 1);
   assert.equal(JSON.parse(outputs.layer_1_matrix).include.length, 7);
-  assert.equal(JSON.parse(outputs.layer_2_matrix).include.length, 5);
+  assert.equal(JSON.parse(outputs.layer_2_matrix).include.length, 6);
   assert.equal(JSON.parse(outputs.layer_3_matrix).include.length, 1);
   assert.equal(JSON.parse(outputs.layer_4_matrix).include.length, 0);
 });
