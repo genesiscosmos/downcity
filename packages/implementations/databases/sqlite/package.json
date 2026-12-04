@@ -1,6 +1,6 @@
 {
   "name": "@downcity/database-sqlite",
-  "version": "1.5.7",
+  "version": "1.5.8",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
