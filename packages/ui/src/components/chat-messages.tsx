@@ -10,7 +10,7 @@ import { cn } from "../lib/utils";
 import * as layout from "../lib/message-layout";
 import type { AgentMessageProps, UserMessageProps } from "../types/chat-message";
 
-/** Chat 使用左侧气泡，运行状态位于气泡内部顶部，身份与操作位于气泡外。 */
+/** Chat 使用左侧气泡；名称与头像分别控制，32px 头像在连续回复组尾底部显示。 */
 export function AgentChatMessage(props: AgentMessageProps) {
   return <AgentMessageFrame {...props} surface="chat" />;
 }
@@ -21,7 +21,7 @@ export function AgentWorkMessage(props: AgentMessageProps) {
 }
 
 /** 两种表面共用内容与动作行为，布局由显式入口决定。 */
-function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent" }, children, show_identity = true, continues_previous = false, continues_next = false, surface, created_at = typeof message?.created_at === "number" ? message.created_at : undefined, avatar, timestamp, identity_action, identity_title, identity_label, suffix, header_action, actions, status, footer, busy = message?.is_streaming ?? false, row_ref, semantic = "message", on_respond_interaction, render_interaction, retry_message, can_retry = false }: AgentMessageProps & { /** 由 Chat 或 Work 入口指定的展示表面。 */ surface: "chat" | "work" }) {
+function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent" }, children, show_identity = true, continues_previous = false, continues_next = false, show_avatar = !continues_next, surface, created_at = typeof message?.created_at === "number" ? message.created_at : undefined, avatar, timestamp, identity_action, identity_title, identity_label, suffix, header_action, actions, status, footer, busy = message?.is_streaming ?? false, row_ref, semantic = "message", on_respond_interaction, render_interaction, retry_message, can_retry = false }: AgentMessageProps & { /** 由 Chat 或 Work 入口指定的展示表面。 */ surface: "chat" | "work" }) {
   const compact = surface === "work";
   const [copied, set_copied] = useState(false);
   const [pending, set_pending] = useState(false);
@@ -43,7 +43,7 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
   const identity = <span className={layout.agent_identity_name_class_name}>{name}</span>;
   const identity_button_class_name = "rounded-control outline-none focus-visible:ring-2 focus-visible:ring-[var(--chat-focus-ring)] max-w-full transition-opacity hover:opacity-75";
   const avatar_column = compact ? null : <div className={layout.agent_message_avatar_column_class_name}>
-    {show_identity ? identity_action ? <button type="button" onClick={identity_action} title={identity_title} aria-label={identity_label ?? identity_title ?? name} className={identity_button_class_name}>{identity_avatar}</button> : identity_avatar : null}
+    {show_avatar ? identity_action ? <button type="button" onClick={identity_action} title={identity_title} aria-label={identity_label ?? identity_title ?? name} className={identity_button_class_name}>{identity_avatar}</button> : identity_avatar : null}
   </div>;
   const content = <div className={cn(layout.agent_message_stack_class_name, compact && "gap-1")}>
     {show_identity && !compact ? <header className={layout.agent_message_identity_header_class_name}>
@@ -52,7 +52,7 @@ function AgentMessageFrame({ message, agent = { agent_id: "agent", name: "Agent"
       {header_action ? <div className="ml-auto shrink-0">{header_action}</div> : null}
     </header> : null}
     {has_content || (!compact && status) || actions || error ? <div className={layout.agent_message_body_class_name}>
-      {has_content || (!compact && status) ? <div data-surface={compact ? undefined : "subtle"} className={cn(compact ? layout.agent_message_work_content_class_name : layout.agent_message_bubble_class_name, !compact && "flex flex-col gap-2")}>
+      {has_content || (!compact && status) ? <div data-surface={compact ? undefined : "subtle"} title={!compact && !show_identity && created_at ? new Date(created_at).toLocaleString() : undefined} className={cn(compact ? layout.agent_message_work_content_class_name : layout.agent_message_bubble_class_name, !compact && "flex flex-col gap-2")}>
         {!compact && status ? <div className={layout.agent_message_status_class_name}>{status}</div> : null}
         {has_content ? children ?? <div className={layout.agent_message_content_class_name}>{message?.parts?.length ? render_message_parts(message.parts, on_respond_interaction, render_interaction, busy) : <MarkdownView text={text} mode={busy ? "streaming" : "static"} layout="embedded" />}</div> : null}
       </div> : null}

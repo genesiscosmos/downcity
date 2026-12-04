@@ -203,6 +203,6 @@ npm run build
 
 ## ChatInput 的负责人和正文提及
 
-宿主通过 `toolbar` 管理唯一负责人，使用独立状态保存选择。`members` 与 `stable_mentions` 为正文插入带稳定 `agent_id` 的 `agentMention`；`read_agent_mention_ids(document)` 读取这些身份，canonical 投影保留可见名称和 `agent_mention` 身份上下文。提及只表达正文含义，不触发负责人切换或 Session 创建。切换负责人或 Workspace 时，保持 `editor_key` 稳定以保留正文、附件、引用和编辑位置。
+宿主通过 `toolbar` 管理唯一负责人，使用独立状态保存选择。`members` 与 `stable_mentions` 为正文插入带稳定 `agent_id` 的 `agentMention`；`read_agent_mention_ids(document)` 读取这些身份，canonical 投影保留可见名称和包含稳定身份、展示名及可选头像快照的 `agent_mention` 上下文。`UserMessageContent` 在原位置恢复头像与名称胶囊，不重复名称或显示移除按钮，重新加载历史消息时沿用相同显示。宿主通过 `render_agent_avatar(agent, class_name)` 接入现有头像组件。提及只表达正文含义，不触发负责人切换或 Session 创建。切换负责人或 Workspace 时，保持 `editor_key` 稳定以保留正文、附件、引用和编辑位置。
 
 首次发送需要选负责人时，使用 `clear_on_submit="success"`，在宿主 `send_message` 回调中等待选择弹窗。确认后继续当前提交；取消或校验失败时 reject，编辑器保留输入和光标。无可用 Agent 时由宿主提供准确空态。

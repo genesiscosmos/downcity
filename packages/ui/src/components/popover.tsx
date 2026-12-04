@@ -5,6 +5,7 @@
  *
  * 关键说明（中文）
  * - 用于承载轻量说明、操作补充和上下文提示。
+ * - 外壳零 padding；自定义内容显式标记 dc-container-section，滚动分区再加 dc-container-scroll。
  * - Portal 沿实际挂载节点继承，不继承触发者的局部 Surface；Popup 默认 floating，可用 DOM props 覆盖。
  * - 默认浮层风格与 DropdownMenu 保持一致，降低产品内视觉断裂。
  */
@@ -52,7 +53,7 @@ function popover_content({
           data-slot="popover-content"
           data-surface="floating"
           className={(state) => cn(
-            "dc-popover dc-floating-motion",
+            "dc-container dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,
           )}
           {...props}

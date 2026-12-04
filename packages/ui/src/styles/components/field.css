@@ -36,6 +36,7 @@
     background: var(--field-background, var(--surface-field-background));
     color: var(--field-foreground, var(--surface-field-foreground));
     font-family: inherit;
+    font-weight: normal;
     font-size: var(--dc-field-font-size);
     line-height: var(--dc-field-line-height);
     outline: none;
@@ -49,8 +50,12 @@
     padding-inline: var(--dc-field-padding-x);
     padding-block: 0;
   }
+  /* Fields fill their layout by default; compact inline widths are explicit at the call site. */
   .dc-field-input,
-  .dc-field-textarea { width: 100%; user-select: text; }
+  .dc-field-textarea,
+  .dc-field-group { width: 100%; }
+  .dc-field-input,
+  .dc-field-textarea { user-select: text; }
   .dc-field-textarea {
     display: block;
     min-height: 6rem;

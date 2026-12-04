@@ -58,12 +58,12 @@ function dropdown_menu_content({
           data-slot="dropdown-menu-content"
           data-surface="floating"
           className={(state) => cn(
-            "dc-menu-surface dc-floating-motion",
+            "dc-container dc-menu-surface dc-floating-motion",
             typeof className === "function" ? className(state) : className,
           )}
           {...props}
         >
-          <div role="presentation" className={cn("dc-menu-scroll", scroll_class_name)}>{children}</div>
+          <div role="presentation" className={cn("dc-container-section dc-container-scroll dc-menu-scroll", scroll_class_name)}>{children}</div>
         </MenuPrimitive.Popup>
       </MenuPrimitive.Positioner>
     </DropdownMenuPortal>

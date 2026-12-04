@@ -19,7 +19,7 @@ function interaction_key(item: PendingInteractionItem): string {
 }
 
 /** 由调用方按完整会话标识设置 key，避免会话之间复用表单状态。 */
-function PendingInteractionAreaContent({ items, respond }: PendingInteractionAreaProps) {
+function PendingInteractionAreaContent({ items, respond, hide_header_title }: PendingInteractionAreaProps) {
   const translate_chat = use_translation("chat");
   const [selected_id, set_selected_id] = useState("");
   const pending = items.filter((item) => item.part.status === "pending");
@@ -33,7 +33,7 @@ function PendingInteractionAreaContent({ items, respond }: PendingInteractionAre
   };
   const active_label = active_item.label;
   return <section className="pending-interaction-area" aria-label={translate_chat("activity.input_required")}>
-    <StatusPanelHeader title={translate_chat("status_panel.interaction")}
+    <StatusPanelHeader title={translate_chat("status_panel.interaction")} hide_title={hide_header_title}
       source={active_label ? active_item.open_details
         ? <button type="button" className="pending-interaction-label block max-w-full text-left hover:underline" title={translate_chat("attachment.show_details")} onClick={active_item.open_details}>{active_label}</button>
         : <span title={active_label}>{active_label}</span> : undefined}

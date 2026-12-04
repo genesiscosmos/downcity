@@ -3,14 +3,13 @@ import { same_model } from "@downcity/type";
 /** 表单模型与可选推理选择器，复用聊天菜单的目录、子菜单与档位列表；宿主持有并保存选择。 */
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
-import { Button } from "../button";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { cn } from "../../lib/utils";
 import { ControlMessagesProvider, use_control_translation } from "../../lib/control-messages";
 import type { ModelSelectorProps } from "../../types/model-controls";
 import { LLMModelIcon } from "./LLMModelIcon";
 import { ModelOptions, ReasoningOptions, SelectorSubmenu } from "./ChatModelSelector";
-import { model_field_surface_class_name, model_field_trigger_variants, model_popover_class_name } from "./model-control-styles";
+import { model_popover_class_name } from "./model-control-styles";
 
 /** 浮层只持有开合状态，当前选择由宿主提供。 */
 function ModelSelectorContent({ selected_model, reasoning_effort, models, loading = false, empty_text, trigger_label, on_select_model,
@@ -29,14 +28,14 @@ function ModelSelectorContent({ selected_model, reasoning_effort, models, loadin
   }} />;
 
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<Button variant="ghost" size="default" data-popup-open={open || undefined} className={cn(model_field_surface_class_name, model_field_trigger_variants({ control_size }), "max-w-48 flex-none justify-start whitespace-nowrap", class_name)}
+    <PopoverTrigger render={<button type="button" data-control-size={control_size} data-popup-open={open || undefined} className={cn("dc-field dc-field-trigger max-w-48 flex-none justify-start whitespace-nowrap", class_name)}
       title={accessible_label} aria-label={accessible_label} disabled={loading && !selected_model}>
       {loading ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <LLMModelIcon model_id={selected_model?.id ?? ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {selected_effort ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}
-    </Button>} />
-    <PopoverContent align={align} side={side} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-80 max-w-[calc(100vw-1rem)] flex-col", reasoning_efforts?.length && "p-1")}>
-      {reasoning_efforts?.length ? <>
+    </button>} />
+    <PopoverContent align={align} side={side} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-80 max-w-[calc(100vw-1rem)] flex-col")}>
+      {reasoning_efforts?.length ? <div className="dc-container-section dc-container-scroll">
         <SelectorSubmenu label={translate("model.model")} value={current_model?.name || selected_model?.id || translate("model.select")}>
           {model_options}
         </SelectorSubmenu>
@@ -46,7 +45,7 @@ function ModelSelectorContent({ selected_model, reasoning_effort, models, loadin
             await on_select_reasoning_effort?.(effort);
           }} />
         </SelectorSubmenu>
-      </> : model_options}
+      </div> : model_options}
     </PopoverContent>
   </Popover>;
 }

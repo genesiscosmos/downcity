@@ -23,17 +23,17 @@ export type { MessageIdentity } from "../types/chat-message";
 // Agent 消息
 // ---------------------------------------------------------------------------
 
-/** Agent 消息根容器：完整消息列宽度，上下各留 16px 区分相邻发言。 */
-export const agent_message_root_class_name = "group group/agent-message is-agent w-full py-4";
+/** Agent 消息根容器：上下各留 8px 区分发言组，连续回复单独收紧为 4px。 */
+export const agent_message_root_class_name = "group group/agent-message is-agent w-full py-2";
 
-/** Chat 左列固定为 36px 头像，右列以 8px 间距收纳名称、状态、正文与操作；省略身份时仍保留左列。 */
-export const agent_message_chat_class_name = "grid grid-cols-[2.25rem_minmax(0,1fr)] items-start gap-x-2";
+/** Chat 左列固定为 32px 头像，右列间距 8px；隐藏头像的连续消息仍保留正文左缘。 */
+export const agent_message_chat_class_name = "grid grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-2";
 
 /** Work 使用全宽纵向文稿，不预留头像列。 */
 export const agent_message_work_class_name = "flex flex-col py-2";
 
-/** 头像独立成列，始终与当前消息顶部对齐。 */
-export const agent_message_avatar_column_class_name = "flex size-9 items-center justify-center";
+/** 32px 头像独立成列，在回复组尾与消息底部对齐。 */
+export const agent_message_avatar_column_class_name = "flex size-8 self-end items-center justify-center";
 
 /** 连续回复的后续消息仅留 4px 上间距，仍保留独立 article 与操作边界。 */
 export const agent_message_continuation_class_name = "pt-1";
@@ -75,8 +75,8 @@ export const agent_message_actions_class_name = "message-action-toolbar pointer-
 /** 名称身份操作使用正文行高，头像独立使用左列，避免额外留白推低气泡。 */
 export const agent_identity_row_class_name = "flex min-w-0 items-center gap-2";
 
-/** 消息署名头像为 36px，圆形轮廓由 AgentAvatar 统一提供，不叠加外圈或背景。 */
-export const agent_identity_avatar_class_name = "size-9";
+/** 消息头像为 32px，圆形轮廓由 AgentAvatar 统一提供，不叠加外圈或背景。 */
+export const agent_identity_avatar_class_name = "size-8";
 
 /** 名称使用 13px 常规字重与次要文字灰色，弱化署名并保留可读性。 */
 export const agent_identity_name_class_name = "min-w-0 truncate text-sm font-normal dc-message-muted";
@@ -93,8 +93,8 @@ export const agent_identity_name_class_name = "min-w-0 truncate text-sm font-nor
  */
 export const agent_message_body_class_name = "flex min-w-0 w-full flex-col gap-1 text-base dc-message-foreground";
 
-/** Chat 正文使用左对齐浅底气泡；短内容收缩，长内容不超过右列或 42rem。 */
-export const agent_message_bubble_class_name = "mr-auto w-fit min-w-0 max-w-[min(100%,42rem)] dc-message-agent-bubble rounded-message px-3.5 py-2.5 dc-message-foreground";
+/** Chat 浅底气泡使用 16px 圆角与朝向头像的 5px 左下角；短文收缩，长文上限 42rem。 */
+export const agent_message_bubble_class_name = "mr-auto w-fit min-w-0 max-w-[min(100%,42rem)] dc-message-agent-bubble rounded-2xl rounded-bl-[5px] px-3.5 py-2.5 dc-message-foreground";
 
 /** Work 正文占满消息列，使用文稿布局并保留内部活动与正文的原始顺序。 */
 export const agent_message_work_content_class_name = "min-w-0 w-full dc-message-foreground";
@@ -128,7 +128,7 @@ export const agent_message_footer_class_name = "agent-message-footer flex h-6 mi
 // ---------------------------------------------------------------------------
 
 /** 用户消息根容器：整行占满、内容靠右。 */
-export const user_message_root_class_name = "group is-user flex w-full items-end justify-end gap-2 py-4";
+export const user_message_root_class_name = "group is-user flex w-full items-end justify-end gap-2 py-2";
 
 /**
  * 气泡与元信息行的纵向堆叠。
@@ -144,11 +144,11 @@ export const user_message_stack_max_class_name = "max-w-[min(80%,42rem)]";
 export const user_message_stack_expanded_class_name = "max-w-[42rem]";
 
 /**
- * 用户气泡：略深的中性底色、紧凑内边距，四角统一使用消息圆角令牌。
+ * 用户气泡：略深的中性底色，16px 圆角与朝向发送侧的 5px 右下角。
  * 左右 14px、上下 8px 内边距，配合正文行高形成均衡留白与紧凑高度。
- * 单行与多行均保持四角相同的 1.25rem 半径。
+ * 单行与多行保持相同轮廓。
  */
-export const user_message_bubble_class_name = "ml-auto w-fit max-w-full overflow-hidden dc-message-user-bubble rounded-message px-3.5 py-2 dc-message-foreground";
+export const user_message_bubble_class_name = "ml-auto w-fit max-w-full overflow-hidden dc-message-user-bubble rounded-2xl rounded-br-[5px] px-3.5 py-2 dc-message-foreground";
 
 /** 就地编辑时的容器：不要气泡外观，编辑器自带边框与背景。 */
 export const user_message_editor_class_name = "ml-auto flex w-full max-w-full flex-col overflow-visible dc-message-foreground";

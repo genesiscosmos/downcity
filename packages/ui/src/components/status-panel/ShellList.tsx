@@ -6,10 +6,10 @@ import type { ShellListProps } from "../../types/status-panel";
 import { StatusPanelHeader } from "./StatusPanelHeader";
 
 /** 进程事实由宿主更新；列表不解析工具消息，也不执行命令。 */
-function ShellListContent({ items, on_select }: ShellListProps) {
+function ShellListContent({ items, on_select, hide_header_title }: ShellListProps) {
   const translate = use_translation("chat");
   return <div className="status-panel-list-area flex flex-col gap-0.5">
-    <StatusPanelHeader title={translate("status_panel.shells")} />
+    <StatusPanelHeader title={translate("status_panel.shells")} hide_title={hide_header_title} />
     <div className="status-panel-list">
       {items.map(item => {
         const content = <>

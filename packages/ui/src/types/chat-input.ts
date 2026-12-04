@@ -10,6 +10,8 @@ import type { JSONContent } from "@tiptap/core";
 import type { JsonValue } from "./chat-document";
 /** 提交意图由宿主 Session 决定排队策略。 */
 export type ChatInputSubmitMode = "send" | "queue" | "steer";
+/** 宿主确认接收后调用；编辑器在同一界面提交中清空输入并执行消息发布。 */
+export type ChatInputSubmitHandoff = (commit: () => void) => void;
 /** 编辑器只读取成员身份，不持有 Agent 运行实例。 */
 export interface ChatInputMember {
   /** 稳定成员标识。 */ agent_id: string;
@@ -140,11 +142,15 @@ export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> 
 
 /** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */
 export interface ChatInputSurfaceSlots {
+  /** 正文可见后恢复本编辑器焦点及当前选区，不移动光标或滚动页面；组合方在切回输入的提交后调用。 */
+  focus_input: () => void;
   /** 应用到实际外壳的语义、尺寸和编辑态；组合方可用稳定 ThemeContainer 承载完整局部主题。 */
   container_props: ChatInputContainerProps;
   /** 编辑器正文、候选与错误；必须持续挂载以保留草稿、选区和附件。 */
   content: ReactNode;
-  /** 附件入口和宿主工具；组合方决定当前页面是否显示。 */
+  /** 添加附件的独立 28×28 图标入口；输入页显示，组合方以同尺寸固定槽位替换返回按钮，保持图标中线。紧凑或无附件能力时为空。 */
+  add_content: ReactNode;
+  /** 输入专属的宿主工具，不含附件入口；组合方应持续挂载，仅在输入页面显示。 */
   toolbar: ReactNode;
   /** 展开入口、宿主状态和发送操作；仅在输入页面显示。 */
   submit: ReactNode;
@@ -162,7 +168,7 @@ export interface ChatInputProps {
   read_only?: boolean;
   /** 场景尚未满足提交条件；按钮与键盘提交共用此状态，不阻止继续编辑。 */
   submit_disabled?: boolean;
-  /** 默认提交时清空；false 保留原文；success 等待提交成功后清空，失败保留原文与光标。 */
+  /** 默认提交时清空；false 保留原文；success 提交期间锁定原文，接收成功后清空，失败保留原文与光标。 */
   clear_on_submit?: boolean | "success";
   /** 是否提供聊天斜杠命令，默认开启；独立文本生成入口可关闭。 */
   slash_commands_enabled?: boolean;
@@ -204,8 +210,8 @@ export interface ChatInputProps {
   spellcheck_enabled: boolean;
   /** 保存当前输入文档。 */
   update_draft(input: JSONContent): void;
-  /** 按常规策略提交，或在 steer 模式下绕过队列立即提交。 */
-  send_message(input: JSONContent, mode?: ChatInputSubmitMode): Promise<void>;
+  /** 按提交策略发送；后端持久化成功后用 handoff 发布消息，Promise 不等待 Agent 回复。 */
+  send_message(input: JSONContent, mode?: ChatInputSubmitMode, handoff?: ChatInputSubmitHandoff): Promise<void>;
   /** 停止执行；草稿场景不提供此能力。 */
   stop_session?(): Promise<void>;
   /** 工作区附件能力；不支持附件的场景不提供。 */

@@ -275,4 +275,47 @@
   overflow: visible;
 }
 
+/** 底栏始终占据同一行；固定添加/返回和发送操作，只有分类列表横向滚动。
+ * 各页按自身内容决定 80–240px 高度，超长页面独立滚动；隐藏页不参与尺寸计算。
+ * 编辑器与表单通过 hidden/inert 持续挂载，不记录其他页高度。
+ * 页签沿用共享轮廓，在顶部连接正文，弧线绘制由 activity-composite 统一负责。
+ */
+.chat-composer.chat-status-shell { padding: 0; gap: 0; }
+.chat-status-composer { container: chat-status / inline-size; border: 1px solid; border-radius: var(--radius-card, 12px); }
+.chat-status-body { display: flex; min-width: 0; flex-direction: column; padding-block: 4px; border-radius: calc(var(--radius-card, 12px) - 1px) calc(var(--radius-card, 12px) - 1px) 0 0; }
+.chat-status-body > :is([data-composer-input], [data-composer-page]) { min-width: 0; min-height: 80px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.chat-status-body > [hidden] { display: none; }
+.chat-status-composer > .chat-composer-actions { --status-control-size: 28px; --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5); --status-toolbar-inset: calc(var(--spacing, 0.25rem) * 1.5); --status-tab-curve: 10px; position: relative; display: flex; min-width: 0; flex: none; align-items: flex-start; gap: 0; border: 0; padding: var(--status-toolbar-inset); }
+.chat-status-composer > .chat-composer-actions::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none; }
+/* 两种入口共享固定正方形，包装层不创建 inline baseline 或额外行高。 */
+.chat-status-input-action { position: relative; z-index: 2; display: flex; width: var(--status-control-size); min-width: var(--status-control-size); height: var(--status-control-size); flex: 0 0 var(--status-control-size); line-height: 0; }
+.chat-status-input-action > div:not([hidden]) { display: flex; width: 100%; height: 100%; }
+.chat-status-input-action .dc-button { box-sizing: border-box; width: var(--status-control-size); min-width: var(--status-control-size); height: var(--status-control-size); min-height: var(--status-control-size); flex: 0 0 var(--status-control-size); padding: 0; }
+.chat-status-navigation { position: relative; z-index: 1; display: flex; min-width: 0; height: var(--status-control-size); flex: 1; align-items: center; gap: var(--spacing, 0.25rem); margin-left: calc(var(--status-tab-feedback-inset) + 1px - var(--status-tab-curve)); }
+.chat-status-options { display: flex; min-width: 0; height: 100%; flex: 1; gap: 0; }
+.chat-status-tab-list { display: flex; min-width: 0; height: calc(100% + var(--status-toolbar-inset)); margin-top: calc(-1 * var(--status-toolbar-inset)); padding-top: var(--status-toolbar-inset); flex: 1; align-items: start; gap: 0; padding-inline: calc(var(--status-tab-curve) - 1px) calc(var(--status-tab-curve) + 1px); scroll-padding-inline: var(--status-tab-curve); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.chat-status-tab-list::-webkit-scrollbar { display: none; }
+.chat-status-tab.dc-button { position: relative; isolation: isolate; height: var(--status-control-size); flex: none; border-width: 0; padding: 0 8px; scroll-margin-inline: 10px; border-radius: var(--radius-item, 8px); }
+/* 状态底色内缩，hitbox 与标签不动；避免邻项 hover 圆角和选中项外伸弧争用同一边缘。 */
+.chat-status-tab::before { content: ""; position: absolute; inset: var(--status-tab-feedback-inset); border-radius: calc(var(--radius-item, 8px) - var(--status-tab-feedback-inset)); pointer-events: none; }
+/* 滚动区保留弧线空间，导航抵消多余占位；入口至首项的可见间距与相邻内缩底色一致。 */
+/* 标签留在按钮行；独立连接片向上跨过顶部留白，在自身底部 U 形闭合。 */
+.chat-status-tab-shape { display: none; position: absolute; inset: calc(var(--status-tab-curve) - var(--status-toolbar-inset)) 0 0; border-width: 0 1px 1px; border-style: solid; border-radius: 0 0 var(--radius-item, 8px) var(--radius-item, 8px); pointer-events: none; }
+.chat-status-tab-shape::before, .chat-status-tab-shape::after { content: ""; position: absolute; top: calc(-1 * var(--status-tab-curve)); width: var(--status-tab-curve); height: var(--status-tab-curve); }
+.chat-status-tab-shape::before { right: 100%; }
+.chat-status-tab-shape::after { left: 100%; }
+.chat-status-tab-label { position: relative; z-index: 1; display: flex; align-items: center; line-height: 16px; }
+.chat-status-tab-label > span { display: flex; align-items: center; }
+.chat-status-tab.dc-button[aria-pressed="true"] { z-index: 2; border-width: 0; border-radius: 0 0 var(--radius-item, 8px) var(--radius-item, 8px); }
+.chat-status-tab[aria-pressed="true"] .chat-status-tab-shape { display: block; }
+.chat-status-queue-action, .chat-status-input-submit { display: flex; height: var(--status-control-size); flex: none; align-items: center; margin-left: var(--spacing, 0.25rem); }
+.chat-status-input-tools { display: flex; height: var(--status-control-size); min-width: 0; align-items: center; margin-inline: var(--spacing, 0.25rem); }
+.chat-status-input-submit { margin-left: auto; }
+/* 窄 composer 为页签完整轮廓让出空间；按钮仍有完整可访问名称和提示。 */
+@container chat-status (max-width: 340px) {
+  .chat-status-queue-action .status-queue-pause-label { display: none; }
+  .chat-status-queue-action .dc-button { width: 24px; padding-inline: 0; gap: 0; }
+}
+.chat-status-navigation[hidden], .chat-status-input-tools[hidden], .chat-status-input-submit[hidden] { display: none; }
+
 /* 操作按钮的尺寸与焦点由 StatusPanelButton 统一声明，此处仅负责内容布局。 */

@@ -7,6 +7,7 @@
  */
 
 import { nanoid } from "nanoid";
+import { createHash } from "node:crypto";
 import type { Agent } from "@/agent/Agent.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { GroupMessage } from "@/types/group/Group.js";
@@ -165,19 +166,41 @@ export class GroupSession implements GroupSessionContract {
     this.assert_available();
     const text = String(input?.query || "").trim();
     if (!text) throw new Error("group_session.prompt requires a non-empty query");
-    const turn_id = `group-turn-${nanoid(12)}`;
+    const turn_id = input.request_id
+      ? `group-request:${createHash("sha256").update(this.id).update("\u0000").update(input.request_id).digest("hex")}`
+      : `group-turn-${nanoid(12)}`;
+    const existing = this.messages_by_id.find(message => message.sender_type === "user" && message.turn_id === turn_id);
+    if (existing) {
+      if (existing.text !== text) throw new Error("group_request_input_mismatch");
+      return { turn_id, success: true, message_count: this.messages_by_id.length };
+    }
     // 必须在首个 await 前记录到达时状态；等决策开始时，上一轮可能已经结束。
     const requires_idle_response = !this.member_round_active && this.busy_member_ids.size === 0 && this.interaction_sessions.size === 0;
     this.input_revision += 1;
     this.dispatch_runtime.supersede();
-    await this.run_state_mutation(async () => {
-      const message = await this.append_message({ sender_type: "user", sender_id: "user", text, turn_id });
-      this.pending_message_ids.add(message.id);
-      if (requires_idle_response) this.idle_response_message_ids.add(message.id);
-      await this.persist_dispatch_checkpoint();
-    });
-    this.request_dispatch();
-    this.schedule_title_generation();
+    let accepted = false;
+    try {
+      await this.run_state_mutation(async () => {
+        // 并发重试也在写入串行边界内复核；已接收的请求不再次调度。
+        const duplicate = this.messages_by_id.find(message => message.sender_type === "user" && message.turn_id === turn_id);
+        if (duplicate) {
+          if (duplicate.text !== text) throw new Error("group_request_input_mismatch");
+          accepted = true;
+          return;
+        }
+        const message = await this.append_message({ sender_type: "user", sender_id: "user", text, turn_id });
+        accepted = true;
+        this.pending_message_ids.add(message.id);
+        if (requires_idle_response) this.idle_response_message_ids.add(message.id);
+        await this.persist_dispatch_checkpoint();
+      });
+      this.request_dispatch();
+      this.schedule_title_generation();
+    } catch (reason) {
+      if (!accepted) throw reason;
+      // 已落盘输入不可撤销；后续检查点或调度失败属于执行失败，不能诱导用户重复提交。
+      this.publish_status(turn_id, "failed");
+    }
     return { turn_id, success: true, message_count: this.messages_by_id.length };
   }
 
@@ -634,7 +657,7 @@ export class GroupSession implements GroupSessionContract {
       if (!this.store) throw new Error(`GroupSession "${this.id}" is not initialized`);
       await this.store.append_message(message);
       this.messages_by_id.push(message);
-      for (const subscriber of this.subscribers) void subscriber({ type: "message", message });
+      this.publish_event({ type: "message", message });
       return message;
     };
     const task = this.message_append_chain.then(append, append);
@@ -707,7 +730,11 @@ export class GroupSession implements GroupSessionContract {
   }
 
   private publish_event(event: Parameters<GroupEventSubscriber>[0]): void {
-    for (const subscriber of this.subscribers) void subscriber(event);
+    for (const subscriber of this.subscribers) {
+      // 观察者失败不改变已经持久化的消息或调度结果。
+      try { void Promise.resolve(subscriber(event)).catch(() => undefined); }
+      catch { /* 同步观察者同样不能撤销 canonical 写入。 */ }
+    }
   }
 
   private assert_available(): void {

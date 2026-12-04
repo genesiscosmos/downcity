@@ -13,7 +13,8 @@ export interface AgentMessageProps {
   /** 规范化消息；独立运行状态行可以省略。 */ message?: DowncityChatMessage;
   /** 身份数据；默认展示 Agent。 */ agent?: MessageIdentity;
   /** 覆盖默认正文，用于宿主的业务 Part renderer。 */ children?: ReactNode;
-  /** 是否展示身份；连续回复承接行通常关闭。 */ show_identity?: boolean;
+  /** 是否展示名称与身份信息行；单聊可隐藏，群聊通常在回复组首显示。 */ show_identity?: boolean;
+  /** 是否展示头像；缺省在连续回复组尾显示，独立于名称行开关。 */ show_avatar?: boolean;
   /** 是否承接上一条同 Turn 消息。 */ continues_previous?: boolean;
   /** 是否仍有后续同 Turn 消息。 */ continues_next?: boolean;
   /** 创建时间，毫秒时间戳。 */ created_at?: number;

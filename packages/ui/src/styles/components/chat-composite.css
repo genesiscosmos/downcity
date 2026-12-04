@@ -1,7 +1,7 @@
 /**
  * Chat composition painting. Existing components retain geometry, refs and runtime state.
  * Editor candidates use dc-menu surfaces; message/error/reference surfaces stay semantic.
- * Model fields only paint color here so the owning control keeps its compact dimensions.
+ * Text fields and model field triggers consume the shared dc-field contract.
  */
 @layer components {
   .dc-message-foreground { color: var(--surface-foreground); }
@@ -11,7 +11,7 @@
   .dc-message-collapse:hover { background: var(--button-ghost-hover-background, var(--surface-action-hover)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
   .dc-message-collapse:active { background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
   .dc-message-collapse:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: -2px; }
-  /* Composer owns its state fill without adding a persistent decorative outline. */
+  /* Composer states use surface fills; no persistent outline is added. */
   .chat-composer {
     border: 0;
     background: var(--chat-composer-surface-background);
@@ -29,17 +29,6 @@
   .dc-chat-avatar { background: var(--chat-reference-background, var(--surface-reference-background)); color: var(--chat-reference-foreground); }
   .dc-chat-model-tag { background: var(--tag-neutral-subtle-background); color: var(--tag-neutral-subtle-foreground); }
   .dc-chat-model-detail { background: var(--chat-detail-background, var(--surface-object-background)); }
-  .dc-chat-model-field { background: var(--field-background, var(--surface-field-background)); color: var(--field-foreground, var(--surface-field-foreground)); }
-  .dc-chat-model-field:where(:hover) { background: var(--field-hover, var(--surface-field-hover)); }
-  .dc-chat-model-field:where(:focus-within, [data-popup-open]) { background: var(--field-focus, var(--surface-field-focus)); }
-  .dc-chat-model-field:where(:focus-visible) { outline: 2px solid var(--field-focus-ring, var(--surface-field-focus-ring)); outline-offset: 2px; }
-  .dc-chat-model-field:where([aria-invalid="true"]) { background: var(--field-invalid, var(--surface-field-invalid)); }
-  .dc-chat-model-field:where([aria-invalid="true"]:focus-within) { background: var(--field-invalid-focus, var(--surface-field-invalid-focus)); }
-  .dc-chat-model-field:where(:disabled, [aria-disabled="true"], [data-disabled]) {
-    background: var(--field-disabled-background, var(--surface-field-background));
-    color: var(--field-disabled-foreground, var(--surface-muted-foreground));
-    outline: none;
-  }
   .dc-chat-model-gemini { color: var(--chat-model-brand-gemini); }
   .dc-chat-model-deepseek { color: var(--chat-model-brand-deepseek); }
   .dc-chat-model-qwen { color: var(--chat-model-brand-qwen); }

@@ -2,7 +2,8 @@
  * Downcity Card 组件组。
  *
  * 关键说明（中文）
- * - 作为信息块容器使用，统一头部、正文、尾部的结构约束。
+ * - 零 padding 外壳；头部、正文、尾部各自使用相同的完整分区留白。
+ * - 默认按内容展开；约束根高度并给正文 dc-container-scroll 时仅正文滚动。
  * - 默认继承所在 Surface；需要独立表面时在现有根传 data-surface。
  * - 使用 `data-slot` 让宿主应用在不改结构的前提下继续扩展样式。
  */
@@ -21,7 +22,7 @@ function Card({
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card dc-card",
+        "group/card dc-container dc-card",
         className,
       )}
       {...props}
@@ -34,7 +35,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "group/card-header dc-card-header",
+        "group/card-header dc-container-section dc-card-header",
         className,
       )}
       {...props}
@@ -83,7 +84,7 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-content"
       className={cn(
-        "dc-card-content",
+        "dc-container-section dc-card-content",
         className,
       )}
       {...props}
@@ -96,7 +97,7 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-footer"
       className={cn(
-        "dc-card-footer",
+        "dc-container-section dc-card-footer",
         className,
       )}
       {...props}

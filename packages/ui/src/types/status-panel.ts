@@ -13,6 +13,8 @@ export interface QueuedChatMessage {
 }
 /** 队列展示与宿主动作。 */
 export interface MessageQueueProps extends ChatControlMessages {
+  /** 分类页签已表达名称时隐藏重复标题，整队操作继续显示。 */ hide_header_title?: boolean;
+  /** 宿主导航栏已承载整队操作时隐藏列表中的操作；默认保留独立队列的暂停入口。 */ hide_header_actions?: boolean;
   /** 按发送顺序排列的队列。 */ queued_messages: readonly QueuedChatMessage[];
   /** 是否暂停自动发送。 */ queue_paused: boolean;
   /** 正在输入区编辑的条目标识；存在时锁定队列操作。 */ editing_message_id?: string;
@@ -32,6 +34,7 @@ export interface PendingInteractionItem {
 }
 /** 独立待处理区的输入。 */
 export interface PendingInteractionAreaProps extends ChatControlMessages {
+  /** 分类页签已表达名称时隐藏重复标题，来源和翻页操作继续显示。 */ hide_header_title?: boolean;
   /** 当前范围内的交互，终态自动过滤。 */ items: readonly PendingInteractionItem[];
   /** 完整来源随提交传回，私密问题标记交给宿主选择安全 transport。 */ respond(input: RespondSessionInteractionInput, private_question: boolean, item: PendingInteractionItem): Promise<void>;
 }
@@ -47,12 +50,14 @@ export interface SubSessionItem<Address = unknown> {
 }
 /** 子会话列表及宿主导航。 */
 export interface SubSessionListProps<Address = unknown> extends ChatControlMessages {
+  /** 分类页签已表达名称时隐藏独立标题行。 */ hide_header_title?: boolean;
   /** 父节点优先排列的已加载后代。 */ items: readonly SubSessionItem<Address>[];
   /** 打开选中地址；失败会在列表中显示。 */ on_select(address: Address): Promise<void>;
   /** 宿主按条目的完整身份渲染执行者头像；显示在标题左侧，状态图标位于行右侧，建议使用 16px 尺寸并提供执行者名称。 */ render_avatar?(item: SubSessionItem<Address>): ReactNode;
 }
 /** 分类共用的紧凑标题行。 */
 export interface StatusPanelHeaderProps {
+  /** 已在页签表达分类时隐藏标题；没有来源或操作时整个标题行不占空间。 */ hide_title?: boolean;
   /** 本地化分类标题。 */ title: string;
   /** 可选来源与详情入口。 */ source?: ReactNode;
   /** 分类整体动作。 */ actions?: ReactNode;
@@ -70,14 +75,22 @@ export interface StatusPanelShellItem {
 }
 /** 活动 Shell 列表与本地化文案。 */
 export interface ShellListProps extends ChatControlMessages {
+  /** 分类页签已表达名称时隐藏独立标题行。 */ hide_header_title?: boolean;
   /** 当前 Session 及所有后代拥有的活动 Shell，顺序由宿主确定。 */
   items: readonly StatusPanelShellItem[];
   /** 打开指定稳定身份的只读输出；提供时每行成为可访问按钮，宿主负责查看页面和进程归属校验。 */
   on_select?(key: string): void;
 }
+/** 宿主提供的输入区分类页；SDK 只维护导航和页面生命周期，不读取页面业务数据。 */
+export interface StatusComposerPage {
+  /** 当前面板内稳定且非空的唯一标识；input、queue、interaction、sub_sessions、shells 为保留值，冲突项忽略，重复标识保留首项。 */ id: string;
+  /** 分类按钮的可读名称及可选装饰图标；不要嵌套按钮或其他交互控件，提示可用 title 提供。 */ label: ReactNode;
+  /** 持续挂载的正文；仅激活时参与布局、键盘和读屏访问，自然高度为 80–240px，超出后滚动。 */ content: ReactNode;
+}
 /** 一个会话的完整状态面板。 */
 export interface StatusPanelProps<Address = unknown> extends ChatControlMessages {
-  /** 输入正文和操作区域；输入为默认主视图，底部有内容的辅助分类可原位展开，再次点击或 Escape 返回输入。省略时显示独立浮层导航。 */ composer?: ChatInputSurfaceSlots;
+  /** 持续挂载的编辑器与底部工具栏区域；添加/返回原位替换，分类常驻，返回与 Escape 恢复所属编辑器选区。队列激活时在分类右侧显示暂停。省略时显示独立浮层导航。 */ composer?: ChatInputSurfaceSlots;
+  /** 按数组顺序排列于内置分类之前、固定添加/返回按钮之后的宿主页面；仅与 composer 组合时生效，移除当前页会回到输入并恢复编辑器焦点。 */ composer_pages?: readonly StatusComposerPage[];
   /** 当前会话的本地队列。 */ queue?: MessageQueueProps;
   /** 已解析来源的交互与响应动作。 */ interactions?: PendingInteractionAreaProps;
   /** 每个新待处理交互出现时自动切到交互分类；按 key 或 interaction_id 去重，同一交互刷新保留手动选择，默认关闭。 */ auto_expand_interactions?: boolean;

@@ -1,5 +1,6 @@
 /** canonical 消息内容的通用展示块；领域投影可注入 Power 与附件，SDK 拥有正文顺序与交互反馈。 */
 import type { ChatRecoveryProps } from "./chat-recovery";
+import type { ChatInputMember } from "./chat-input";
 import type { ReactNode } from "react";
 import type { SessionAgentActionPart, SessionAgentDataPart, SessionAgentErrorPart, SessionAgentFilePart, SessionAgentInputPart, SessionAgentViewPart, SessionAgentReasoningPart, SessionAgentTextPart, SessionAgentToolPart, SessionTurnFileDiffData, SessionUserMessagePart } from "@downcity/type";
 import type { DowncityChatPanelProps } from "./chat";
@@ -41,4 +42,5 @@ export interface UserMessageContentProps {
   /** 原位有序的正文、引用与附件。 */ parts: readonly SessionUserMessagePart[];
   /** 宿主文件预览；省略时显示文件链接。 */ render_file?(part: Extract<SessionUserMessagePart, { type: "file" }>): ReactNode;
   /** 宿主引用预览；省略时显示可展开快照。 */ render_reference?(part: Extract<SessionUserMessagePart, { type: "context" }>): ReactNode;
+  /** 提及胶囊中的宿主头像；名称与稳定身份仍由 SDK 按原位置展示。 */ render_agent_avatar?(agent: ChatInputMember, class_name: string): ReactNode;
 }

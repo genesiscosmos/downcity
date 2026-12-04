@@ -3,6 +3,8 @@
  * scroll boundaries and motion; shared Button, Input and Menu own their controls.
  */
 .activity-tool-row,
+.activity-header,
+.activity-tool-identity,
 .activity-tool-icon,
 .activity-tool-state,
 .activity-tool-target,
@@ -12,19 +14,12 @@
 .activity-readable-fact,
 .activity-readable-answer,
 .activity-error-actions { color: var(--activity-muted-foreground); }
-.activity-tool-identity,
-.activity-header,
-.activity-tool-console { color: var(--activity-foreground); }
+.activity-tool-console { color: var(--surface-foreground); }
 
-/* Only the lifecycle slot carries status color; identity and body stay readable. */
-.activity-tool-row.is-running { --activity-state-foreground: var(--activity-state-running-foreground); }
-.activity-tool-row.is-waiting { --activity-state-foreground: var(--activity-state-waiting-foreground); }
-.activity-tool-row.is-complete { --activity-state-foreground: var(--activity-state-completed-foreground); }
-.activity-tool-row.is-succeeded { --activity-state-foreground: var(--activity-state-succeeded-foreground); }
-.activity-tool-row.is-failed { --activity-state-foreground: var(--activity-state-failed-foreground); }
-.activity-tool-row > .activity-header .activity-tool-state { color: var(--activity-state-foreground, var(--activity-muted-foreground)); }
-.activity-tool-summary:hover :is(.activity-tool-icon, .activity-tool-chevron) { color: var(--activity-foreground); }
-.activity-tool-summary:hover .activity-tool-state { color: var(--activity-state-foreground, var(--activity-foreground)); }
+/* Lifecycle remains legible through text/icons; hover adds only neutral emphasis. */
+.activity-header:hover :is(.activity-tool-icon, .activity-tool-state, .activity-tool-identity, .activity-tool-target, .activity-tool-chevron) {
+  color: var(--surface-muted-foreground);
+}
 .activity-tool-summary:focus-visible,
 .activity-header:focus-visible,
 .activity-input-file:focus-visible,
@@ -37,11 +32,32 @@
 .activity-tool-diff-stat { background: var(--activity-diff-background); }
 .activity-diff-added { color: var(--activity-diff-added-foreground); }
 .activity-diff-removed { color: var(--activity-diff-removed-foreground); }
-.activity-tool-group-body { border-left-color: var(--activity-group-border, var(--surface-divider)); }
+.activity-tool-group-body { border-left-color: var(--activity-group-border, color-mix(in srgb, var(--surface-divider) 50%, transparent)); }
 .activity-tool-input-caret { background: var(--activity-caret-background); }
+/* Capture the host canvas and object before rebinding the existing content node.
+ * Code/fields reuse the host canvas inside the object fill, preserving syntax
+ * contrast and custom Surface colors without selecting a named preset.
+ */
 .activity-detail-panel {
-  border-color: var(--activity-detail-border, var(--surface-border-subtle));
-  background: var(--activity-detail-background, var(--surface-container-background, var(--surface-background)));
+  --activity-detail-background: var(--surface-object-background);
+  --activity-detail-canvas-background: var(--surface-background);
+  --activity-detail-muted-foreground: var(--surface-muted-foreground);
+  border-color: var(--activity-detail-border, color-mix(in srgb, var(--surface-divider) 35%, transparent));
+  background: var(--activity-detail-background);
+  color: var(--surface-foreground);
+}
+.activity-detail-content {
+  /* 详情有独立画布层次，代码保留重新绑定后的完整对象填充。 */
+  --markdown-code-object-weight: 100%;
+  --surface-background: var(--activity-detail-background);
+  --surface-object-background: var(--activity-detail-canvas-background);
+  --surface-muted-foreground: color-mix(in srgb, var(--activity-detail-muted-foreground) 80%, var(--surface-foreground));
+  --surface-field-background: var(--surface-object-background);
+  --surface-field-foreground: var(--surface-foreground);
+  --activity-muted-foreground: var(--surface-muted-foreground);
+  --interaction-foreground: var(--surface-foreground);
+  --interaction-muted-foreground: var(--surface-muted-foreground);
+  color: var(--surface-foreground);
 }
 .activity-tool-edit-diff .activity-tool-diff-line.is-removal {
   border-left-color: var(--activity-diff-removed-marker);
@@ -117,11 +133,35 @@ button.status-panel-item:focus-visible {
     opacity: 1;
   }
 }
-/** Work 辅助页使用整个深色 Surface，导航由 ghost Button 绘制，数量保持配对状态。
+/** Work 辅助页使用同主题内容 Surface，导航由 ghost Button 绘制，数量保持配对状态。
  * 只限定原位输入区域，独立浮层和通用导航保持自身契约。
  */
-/* ThemeContainer 本身绘制 base；在这个唯一实际外壳上读取所选 Composer／Surface 背景。 */
-.chat-composer[data-composer-view] { background-color: var(--chat-composer-surface-background); }
+/* 外壳透明露出宿主，实际内容面板与选中页签共同绘制同一 Surface。 */
+.chat-composer.chat-status-shell[data-composer-view] { background-color: transparent; }
+.chat-status-composer { background-color: var(--chat-composer-surface-background); }
+.chat-status-body[data-surface="raised"],
+.chat-status-tab-shape { background-color: var(--surface-background); color: var(--surface-foreground); }
+.chat-status-tab-shape { box-shadow: 0 calc(-1 * var(--status-tab-curve)) 0 var(--surface-background); }
+.chat-status-shell[data-composer-view="status"] .chat-composer-actions::before { background-color: var(--surface-border); }
+/* Button 只拥有交互与前景；内缩底色和 active 轮廓由各自绘制层承担。 */
+.chat-status-tab.dc-button { background-color: transparent; }
+.chat-status-tab:not([aria-pressed="true"])::before { background-color: transparent; }
+.chat-status-tab:not([aria-pressed="true"]):where(:hover, :focus-visible):not(:disabled, [data-disabled])::before { background-color: var(--button-hover-background); }
+.chat-status-tab:not([aria-pressed="true"]):where(:active):not(:disabled, [data-disabled])::before { background-color: var(--button-pressed-background); }
+.chat-status-tab[aria-pressed="true"] {
+  --button-selected-background: transparent;
+  --button-selected-hover-background: transparent;
+  --button-selected-pressed-background: transparent;
+  color: var(--surface-foreground);
+}
+/* raised 正文和 Tab 的内轮廓独立于 composer 外框。 */
+.chat-status-composer, .chat-status-tab-shape { border-color: var(--surface-border); }
+.chat-status-tab-shape::before {
+  background: radial-gradient(circle at bottom left, transparent 9px, var(--surface-border) 9px, var(--surface-border) 10px, var(--surface-background) 10px);
+}
+.chat-status-tab-shape::after {
+  background: radial-gradient(circle at bottom right, transparent 9px, var(--surface-border) 9px, var(--surface-border) 10px, var(--surface-background) 10px);
+}
 .chat-composer[data-composer-view="status"] { color: var(--surface-foreground); }
 .chat-status-composer [data-status-option] { --status-panel-count-background: var(--surface-count-background); }
 .chat-status-composer [data-status-option]:where([aria-pressed="true"]) {
@@ -131,9 +171,10 @@ button.status-panel-item:focus-visible {
   .chat-status-composer [data-status-option]:where(:hover) { --status-panel-count-background: var(--status-panel-count-hover); }
 }
 .chat-status-composer [data-status-option]:where(:active) { --status-panel-count-background: var(--status-panel-count-pressed); }
-/* 宿主全局禁用 outline；在本分类按钮内用同一焦点角色绘制内环，避免滚动裁剪。 */
-.chat-status-composer [data-status-option]:where(:focus-visible) {
-  box-shadow: inset 0 0 0 2px var(--button-focus-ring);
+/* 底部工具栏不绘制焦点环；保留原生焦点、键盘导航与选中轮廓。 */
+.chat-status-composer > .chat-composer-actions :focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .status-panel-count { background: var(--status-panel-count-background, var(--surface-count-background)); color: var(--status-panel-count-foreground); }

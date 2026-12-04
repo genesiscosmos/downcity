@@ -1,8 +1,11 @@
 /*
  * MarkdownView 的代码、表格、图片与公式；宽内容只在自身区域滚动。
  * 在实际消费节点读取继承的 Surface 角色，局部覆盖无需重建颜色上下文。
- * 内部对象使用 object 背景；排版、代码画布及 Shiki 高亮保持独立。
+ * 默认画布的代码填充减弱，显式 Surface 保留 object 层次；Shiki 高亮独立。
  */
+/* 只继承混合权重，在代码节点现算颜色，保证局部 Surface 覆盖仍然有效。 */
+:where(:root, [data-surface="base"]) { --markdown-code-object-weight: 60%; }
+:where([data-surface]:not([data-surface="base"])) { --markdown-code-object-weight: 100%; }
 .markdown-view code:not(pre code) {
   display: inline;
   max-width: 100%;
@@ -27,7 +30,7 @@
   overflow: hidden;
   border: 1px solid var(--surface-border-subtle) !important;
   border-radius: 8px !important;
-  background: var(--surface-object-background) !important;
+  background: color-mix(in srgb, var(--surface-object-background) var(--markdown-code-object-weight, 60%), var(--surface-background)) !important;
   box-shadow: none;
 }
 .markdown-view [data-streamdown="code-block-header"] {
@@ -67,13 +70,19 @@
   border-radius: 4px;
   color: var(--surface-muted-foreground) !important;
   background: transparent;
+  opacity: var(--markdown-code-copy-opacity, 0);
   cursor: pointer;
+}
+/* 保留按钮的布局和 Tab 顺序；焦点进入代码块时同样显示。 */
+.markdown-view [data-streamdown="code-block"]:is(:hover, :focus-within) { --markdown-code-copy-opacity: 1; }
+@media (hover: none) {
+  .markdown-view [data-streamdown="code-block"] { --markdown-code-copy-opacity: 1; }
 }
 .markdown-view [data-streamdown="code-block-copy-button"] svg { width: 0.875rem; height: 0.875rem; }
 .markdown-view [data-streamdown="code-block-copy-button"]:hover { color: var(--surface-foreground) !important; background: var(--surface-object-hover); }
 .markdown-view [data-streamdown="code-block-copy-button"]:active { background: var(--surface-object-pressed); }
 .markdown-view [data-streamdown="code-block-copy-button"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.markdown-view [data-streamdown="code-block-copy-button"]:disabled { cursor: not-allowed; opacity: 0.5; }
+.markdown-view [data-streamdown="code-block-copy-button"]:disabled { cursor: not-allowed; opacity: calc(var(--markdown-code-copy-opacity, 0) * 0.5); }
 
 .markdown-view [data-streamdown="code-block-body"] {
   max-width: 100%;

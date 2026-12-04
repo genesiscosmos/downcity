@@ -1,4 +1,5 @@
 /** Nonmodal popup skins; shared short fade-in and immediate exit preserve Base UI lifecycle semantics. */
+@import "../container.css";
 @layer components {
   .dc-popover, .dc-hover-card {
     z-index: 50;
@@ -10,7 +11,7 @@
     color: var(--popover-text, var(--surface-foreground));
     outline: none;
   }
-  .dc-popover { padding: var(--ui-spacing); }
+  .dc-popover { --section_padding: var(--ui-spacing); }
   .dc-hover-card {
     padding: calc(var(--ui-spacing) * 3);
     border-color: var(--hover-card-border, var(--surface-divider));
@@ -19,9 +20,6 @@
     font-size: var(--ui-font-size-sm);
     line-height: var(--ui-line-height-sm);
   }
-  /* Desktop already pads its content children; keep this geometry contract intact. */
-  .dc-popover-desktop { padding: 0; }
-  .dc-popover-desktop > div { padding: var(--ui-spacing); }
   .dc-tooltip {
     z-index: 50;
     position: relative;

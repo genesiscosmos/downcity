@@ -12,8 +12,10 @@
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@downcity/ui";
 
 export function Example() {
-  return <Popover><PopoverTrigger render={<Button />}>Filters</PopoverTrigger><PopoverContent>Filter controls</PopoverContent></Popover>;
+  return <Popover><PopoverTrigger render={<Button />}>Filters</PopoverTrigger><PopoverContent><section className="dc-container-section">Filter controls</section></PopoverContent></Popover>;
 }
 ```
+
+`PopoverContent` 是零 padding 外壳，内容显式使用 `dc-container-section`。同一浮层的分区共用根上的 `--section_padding`，默认读取 `--ui-spacing`。需要内部滚动时，约束浮层高度并在对应分区添加 `dc-container-scroll`；搜索框和底部操作可以放在同级固定分区。
 
 阻断式任务使用 `Dialog`。

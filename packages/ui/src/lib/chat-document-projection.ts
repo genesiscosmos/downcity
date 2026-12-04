@@ -25,13 +25,13 @@ class ChatComposerProjectionWriter {
   private readonly parts: ChatComposerPart[] = [];
   /** 当前原子节点之前尚未提交的 Markdown。 */
   private pending_text = "";
-  /** 当前 Markdown 是否包含真实文本，而不只是列表 marker 或块间距。 */
-  private pending_has_content = false;
+  /** 整份文档是否包含真实文本，纯空白或结构标记不能单独成为消息。 */
+  private has_content = false;
 
   /** 追加来自 Tiptap 文本节点的用户内容。 */
   append_content(text: string): void {
     this.pending_text += text;
-    if (text) this.pending_has_content = true;
+    if (text.trim()) this.has_content = true;
   }
 
   /** 追加只负责表达结构的 Markdown 片段。 */
@@ -42,23 +42,22 @@ class ChatComposerProjectionWriter {
   /** 在原始位置提交一个引用、附件或结构化数据。 */
   append_atom(part: ChatComposerContextPart | ChatComposerFilePart | ChatComposerDataPart): void {
     this.flush_text();
+    this.has_content = true;
     this.parts.push(part);
   }
 
   /** 完成投影并返回原始顺序的内容。 */
   finish(): ChatComposerPart[] {
     this.flush_text();
-    return this.parts;
+    return this.has_content ? this.parts : [];
   }
 
   /** 提交一个非空 Markdown 正文 part。 */
   private flush_text(): void {
-    const text = this.pending_text.trim();
-    const has_content = this.pending_has_content;
+    const text = this.pending_text;
     this.pending_text = "";
-    this.pending_has_content = false;
-    // 原子节点位于空列表项开头时，不能把孤立的列表 marker 当成用户正文。
-    if (!text || !has_content) return;
+    // 空格、换行及列表 marker 属于完整 Markdown；原子节点边界不能裁剪它们。
+    if (!text) return;
     this.parts.push({ type: "text", text });
   }
 }
@@ -75,7 +74,9 @@ export function project_chat_composer(document: JSONContent, options: ChatCompos
 
 /** 按 Markdown 块边界序列化一组顶层节点。 */
 function write_blocks(nodes: JSONContent[], writer: ChatComposerProjectionWriter, options: ChatComposerProjectionOptions): void {
-  nodes.forEach((node, index) => {
+  // 不显示的空代码块也不产生块间距；真实空段落仍保留其换行语义。
+  const visible_nodes = nodes.filter(node => node.type !== "codeBlock" || node.content?.some(child => child.text?.trim()));
+  visible_nodes.forEach((node, index) => {
     if (index > 0) writer.append_structure("\n\n");
     write_block(node, writer, options);
   });
@@ -120,7 +121,8 @@ function write_inline_nodes(nodes: JSONContent[], writer: ChatComposerProjection
       if (!agent_id) throw new Error("Agent mention requires a stable identity");
       const name = String(node.attrs?.name || agent_id);
       writer.append_content(`@${escape_markdown_text(name)}`);
-      writer.append_atom({ type: "context", tag: "agent_mention", context: JSON.stringify({ agent_id, name }) });
+      const avatar_url = typeof node.attrs?.avatar_url === "string" ? node.attrs.avatar_url : "";
+      writer.append_atom({ type: "context", tag: "agent_mention", context: JSON.stringify({ agent_id, name, ...(avatar_url ? { avatar_url } : {}) }) });
       return;
     }
     if (node.type === "hardBreak") {
@@ -215,7 +217,7 @@ function serialize_marked_text(node: JSONContent): string {
 }
 
 /** 转义会让普通输入被 Markdown 重新解释的字符与行首结构。 */
-function escape_markdown_text(text: string): string {
+export function escape_markdown_text(text: string): string {
   return text
     .replace(/&(?=(?:#\d+|#x[\da-f]+|[a-z][\da-z]+);)/gi, "&amp;")
     .replace(/([\\`*_[\]{}<>~|$])/g, "\\$1")

@@ -78,6 +78,7 @@ const messages: Record<string, string> = {
   "chat:conversation.new": "New conversation",
   "chat:status_panel.label": "Conversation status",
   "chat:status_panel.input": "Input",
+  "chat:status_panel.return_to_input": "Return to input",
   "chat:status_panel.queue": "Queue",
   "chat:status_panel.interaction": "Interaction",
   "chat:status_panel.sessions": "Sessions",

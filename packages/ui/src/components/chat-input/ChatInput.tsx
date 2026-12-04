@@ -2,6 +2,8 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
+import { flushSync } from "react-dom";
+import { begin_submission_lock, use_submission_lock } from "./submission_lock";
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -87,7 +89,8 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const applied_focus_request_ref = useRef(0);
   const props_ref = useRef(props);
   props_ref.current = props;
-  const [submitting, set_submitting] = useState(false);
+  const submitting = use_submission_lock(props.editor_key, props.draft_scope);
+  const input_locked = submitting && props.clear_on_submit === "success";
   const [input_empty, set_input_empty] = useState(() => is_chat_composer_empty(props.draft_content));
   const [attachment_error, set_attachment_error] = useState("");
   const [slash_query, set_slash_query] = useState<ComposerQuery>();
@@ -184,7 +187,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const select_group_member = useCallback((member: ChatInputMember) => {
     const current_editor = editor_ref.current;
     const query = member_query_ref.current;
-    if (!current_editor || !query) return;
+    if (!current_editor?.isEditable || !query) return;
     if (props_ref.current.stable_mentions) {
       current_editor.chain().focus().deleteRange({ from: query.from, to: query.to }).insertContent([{ type: "agentMention", attrs: { agent_id: member.agent_id, name: member.name, avatar_url: member.avatar_url || "" } }, { type: "text", text: " " }]).run();
       flush_pending_draft();
@@ -231,7 +234,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   async function insert_files(files: ArrayLike<File>) {
     if (!props_ref.current.attachments) return;
     const target = capture_async_target();
-    if (!target) return;
+    if (!target?.editor.isEditable) return;
     const selected_files = Array.from(files);
     const too_large = selected_files.find((file) => file.size > (props_ref.current.max_attachment_bytes ?? 20 * 1024 * 1024));
     if (too_large) return set_attachment_error(translate_chat("composer.file_too_large", { name: too_large.name }));
@@ -283,9 +286,12 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     const target = capture_async_target();
     if (!target) return;
     const focus_owner = document.activeElement;
+    const release_submission = begin_submission_lock(submitted_props.editor_key, submitted_props.draft_scope);
+    if (!release_submission) return;
     submission_target_ref.current = target;
-    set_submitting(true);
     submitting_ref.current = true;
+    if (submitted_props.clear_on_submit === "success") target.editor.setEditable(false, false);
+    set_attachment_error("");
     try {
       // 发送前校验需要保留原输入；先保存尚未防抖落盘的内容。
       if (submitted_props.clear_on_submit === "success") flush_pending_draft();
@@ -294,14 +300,22 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         // 草稿生成保留完整原文；交给所属场景呈现错误，不清空或依赖防抖回灌。
         await submitted_props.send_message(input, mode).catch(() => undefined);
       } else if (submitted_props.task_inline || submitted_props.clear_on_submit === "success") {
-        // 成功后只清空本次提交的原文；等待期间继续编辑的内容必须保留。
+        // 后端持久化后，同一次绘制交接编辑器与时间线；宿主未使用回调时沿用 Promise 成功契约。
+        let handed_off = false;
+        const handoff = (commit: () => void) => {
+          if (handed_off) return;
+          handed_off = true;
+          flushSync(() => {
+            if (target_is_current(target) && target.editor.state.doc === submitted_document) clear_editor_after_submit(target.editor);
+            commit();
+            release_submission();
+          });
+        };
         try {
-          await submitted_props.send_message(input, mode);
-          if (target_is_current(target) && target.editor.state.doc === submitted_document) {
-            clear_editor_after_submit(target.editor);
-          }
-        } catch {
-          // 宿主负责展示校验或业务错误，编辑器保留输入和光标。
+          await submitted_props.send_message(input, mode, handoff);
+          if (!handed_off) handoff(() => undefined);
+        } catch (error) {
+          if (!handed_off && target_is_current(target)) set_attachment_error(String(error));
         }
       } else {
         clear_editor_after_submit(target.editor);
@@ -329,8 +343,9 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       if (submission_target_ref.current === target) {
         submission_target_ref.current = undefined;
         submitting_ref.current = false;
-        set_submitting(false);
+        if (target_is_current(target)) target.editor.setEditable(!props_ref.current.read_only, false);
       }
+      release_submission();
     }
   }, [capture_async_target, clear_editor_after_submit, discard_pending_draft, flush_pending_draft, renew_async_target, target_is_current, update_queries]);
 
@@ -346,7 +361,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         blur: () => { plain_paste_ref.current = false; return false; },
       },
       handlePaste: (view, event) => {
-        if (props_ref.current.read_only) return true;
+        if (!editor_ref.current?.isEditable) return true;
         if (props_ref.current.text_only) {
           const clipboard = event.clipboardData;
           if (clipboard?.files.length || /<(img|video|audio|iframe)\b|data-downcity-reference/i.test(clipboard?.getData("text/html") ?? "")) {
@@ -430,7 +445,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         return true;
       },
       handleDrop: (_view, event) => {
-        if (props_ref.current.read_only) return true;
+        if (!editor_ref.current?.isEditable) return true;
         if (props_ref.current.text_only) { event.preventDefault(); set_attachment_error(translate_chat("composer.drop_unavailable")); return true; }
         const files = event.dataTransfer?.files;
         if (!files?.length || !props_ref.current.attachments) return false;
@@ -441,7 +456,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       handleKeyDown: (view, event) => {
         plain_paste_ref.current = !event.isComposing && !view.composing && event.keyCode !== 229
           && (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === "v";
-        if (props_ref.current.read_only) return false;
+        if (!editor_ref.current?.isEditable) return false;
         // IME 确认输入不应选择候选或提交任务。
         if (event.isComposing || view.composing || event.keyCode === 229) return false;
         if (member_query_ref.current && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -526,7 +541,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
    */
   const queues_submission = Boolean(props.can_queue) && (busy || Boolean(props.has_pending_queue));
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!editor) return;
     if (loaded_draft_scope_ref.current === props.draft_scope
       && !should_restore_editor_draft(loaded_editor_key_ref.current, props.editor_key, props.draft_content, locally_published_draft_ref.current)) return;
@@ -563,7 +578,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     const controller = new AbortController();
     async_target_controller_ref.current = controller;
     const unregister_draft_sync = host.register_draft_sync?.(props.editor_key, flush_pending_draft);
-    set_submitting(false);
     return () => {
       // 旧会话的请求仍可完成，但不能占用或释放新会话的提交锁。
       submission_target_ref.current = undefined;
@@ -597,7 +611,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
 
   useEffect(() => host.subscribe_reference?.((reference) => {
     const current_editor = editor_ref.current;
-    if (!current_editor || props_ref.current.read_only || props_ref.current.text_only) return;
+    if (!current_editor?.isEditable || props_ref.current.text_only) return;
     const file_location = reference.relative_path
       ? `${reference.relative_path}${reference.line_start ? `:${reference.line_start}${reference.line_end && reference.line_end !== reference.line_start ? `-${reference.line_end}` : ""}` : ""}`
       : undefined;
@@ -623,7 +637,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   useEffect(() => host.subscribe_mention?.((agent) => {
     if (!props_ref.current.members) return;
     const current_editor = editor_ref.current;
-    if (!current_editor || props_ref.current.read_only) return;
+    if (!current_editor?.isEditable) return;
     if (props_ref.current.stable_mentions) {
       if (!props_ref.current.members?.some(member => member.agent_id === agent.agent_id)) return;
       current_editor.chain().focus("end").insertContent([{ type: "agentMention", attrs: { agent_id: agent.agent_id, name: agent.name, avatar_url: agent.avatar_url || "" } }, { type: "text", text: " " }]).run();
@@ -668,7 +682,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     const attachments = props_ref.current.attachments;
     const query = file_query_ref.current;
     const target = capture_async_target();
-    if (!attachments || !target || !query) return;
+    if (!attachments || !target?.editor.isEditable || !query) return;
     target.editor.chain().focus().deleteRange({ from: query.from, to: query.to }).run();
     set_file_query(undefined);
     set_member_query(undefined);
@@ -693,8 +707,8 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   }, [slash_query]);
 
   useLayoutEffect(() => {
-    if (editor && editor.isEditable === Boolean(props.read_only)) editor.setEditable(!props.read_only);
-  }, [editor, props.read_only]);
+    if (editor) editor.setEditable(!props.read_only && !input_locked, false);
+  }, [editor, props.read_only, input_locked]);
 
   const content = <>
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
@@ -706,16 +720,14 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       <EditorContent editor={editor} className="chat-composer-content" />
     </div>
   </>;
-  const toolbar = <div className="chat-composer-toolbar flex min-w-0 items-center gap-1">
-        {props.attachments && !props.compact ? <>
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon" className="rounded-item" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
+  const add_content = props.attachments && !props.compact ? <DropdownMenu>
+          <DropdownMenuTrigger render={<Button size="icon" className="rounded-item" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting || props.read_only} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem onClick={() => file_input_ref.current?.click()}><TbPaperclip className="size-4" /><span>{translate_chat("composer.attach_file")}</span></DropdownMenuItem>
             <DropdownMenuItem onClick={() => image_input_ref.current?.click()}><TbPhoto className="size-4" /><span>{translate_chat("composer.attach_image")}</span></DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
-        </> : null}
+        </DropdownMenu> : null;
+  const toolbar = <div inert={input_locked || props.read_only} className="chat-composer-toolbar flex min-w-0 items-center gap-1">
         {!props.compact || props.task_inline ? props.toolbar : null}
       </div>;
   const submit = <div className="chat-composer-submit flex shrink-0 items-center gap-1">
@@ -732,10 +744,13 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
         </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>;
-  const slots: ChatInputSurfaceSlots = { content, toolbar, submit, container_props: {
+  const slots: ChatInputSurfaceSlots = { content, add_content, toolbar, submit,
+    focus_input: () => { if (editor && !editor.isDestroyed) editor.commands.focus(undefined, { scrollIntoView: false }); },
+    container_props: {
     role: props.edit_mode ? "group" : undefined,
     "aria-label": props.edit_mode?.aria_label,
     "data-composer-mode": props.edit_mode ? "edit" : undefined,
+    "aria-busy": submitting,
     "data-surface": props.compact ? undefined : "subtle",
     className: `desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`,
   } };
@@ -743,7 +758,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   if (props.render_surface) return props.render_surface(slots);
   return <div {...slots.container_props}>
     {content}
-    <div className="chat-composer-actions flex items-center justify-between gap-2 px-2 pb-1">{toolbar}{submit}</div>
+    <div className="chat-composer-actions flex items-center justify-between gap-2 px-2 pb-1"><div className="flex min-w-0 items-center gap-1">{add_content}{toolbar}</div>{submit}</div>
   </div>;
 });
 

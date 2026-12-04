@@ -10,7 +10,7 @@ import type { KeyboardEvent } from "react";
 import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectGroup, SelectItem } from "../select";
-import { chat_model_trigger_class_name, model_field_surface_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
+import { chat_model_trigger_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
 import { Button } from "../button";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
@@ -38,13 +38,15 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
 
   return <Popover open={open} onOpenChange={set_open}>
     <PopoverTrigger render={<Button variant="ghost" size="default" data-popup-open={open || undefined} className={cn(chat_model_trigger_class_name, "max-w-64 flex-none justify-start whitespace-nowrap")} title={trigger_accessible_label} aria-label={trigger_accessible_label} disabled={props.models_loading && !selected_model}>{props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}<span className="min-w-0 flex-1 truncate">{trigger_label}</span>{selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}</Button>} />
-    <PopoverContent side="top" align="start" sideOffset={4} className={cn(model_popover_class_name, "w-64 max-w-[calc(100vw-1rem)] p-1")}>
+    <PopoverContent side="top" align="start" sideOffset={4} className={cn(model_popover_class_name, "w-64 max-w-[calc(100vw-1rem)]")}>
+      <div className="dc-container-section dc-container-scroll">
       <SelectorSubmenu label={translate("model.model")} value={current_model?.name || selected_model?.id || translate("model.select")}>
         <ModelOptions models={text_models} selected_model={selected_model} loading={props.models_loading} on_select={props.set_model} favorite_models={props.favorite_models} recent_models={props.recent_models} />
       </SelectorSubmenu>
       {props.set_reasoning_effort && current_model?.reasoning?.efforts.length ? <SelectorSubmenu label={translate("model.reasoning")} value={selected_effort?.name || common_translate("state.automatic")}>
         <ReasoningOptions efforts={current_model.reasoning.efforts} selected_effort={props.configuration?.reasoning_effort} on_select={props.set_reasoning_effort} />
       </SelectorSubmenu> : null}
+      </div>
     </PopoverContent>
   </Popover>;
 }
@@ -123,26 +125,28 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
     }
   };
 
-  if (loading && models.length === 0 && !selected_model) return <div className="flex min-h-20 items-center justify-center gap-2 text-xs text-[var(--chat-muted-foreground)]"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
+  if (loading && models.length === 0 && !selected_model) return <div className="dc-container-section flex min-h-20 items-center justify-center gap-2 text-xs text-[var(--chat-muted-foreground)]"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
 
-  return <div className="flex min-h-0 flex-1 flex-col">
-    {source_options.length ? <div className="mx-1 mb-1"><Select items={source_options} value={effective_source} onValueChange={(value) => { if (value) { set_source_filter(value); set_query(""); set_browse_all(false); } }}><SelectTrigger size="sm" className="w-full" aria-label={translate("model.source")}><SelectValue placeholder={translate("model.source")} /></SelectTrigger><SelectContent><SelectGroup>{source_options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent></Select></div> : null}
-    <div className="shrink-0 p-1">
-      <InputGroup className={cn(model_field_surface_class_name, "h-8 min-h-0 w-full gap-2 px-2.5 text-xs leading-5")}>
+  return <>
+    <div className="dc-container-section space-y-1">
+    {source_options.length ? <div><Select items={source_options} value={effective_source} onValueChange={(value) => { if (value) { set_source_filter(value); set_query(""); set_browse_all(false); } }}><SelectTrigger size="sm" className="w-full" aria-label={translate("model.source")}><SelectValue placeholder={translate("model.source")} /></SelectTrigger><SelectContent><SelectGroup>{source_options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent></Select></div> : null}
+    <div>
+      <InputGroup>
         <TbSearch className="size-3.5 shrink-0 text-[var(--chat-muted-foreground)]" aria-hidden="true" />
-        <InputGroupInput className="h-full p-0 text-xs leading-5 placeholder:text-[var(--field-placeholder,var(--text-placeholder,var(--muted-foreground)))] placeholder:opacity-100" ref={input_ref} disabled={!effective_source} value={query} aria-label={translate("model.search_placeholder")} placeholder={translate("model.search_placeholder")} spellCheck={false} onChange={(event) => set_query(event.target.value)} onKeyDown={handle_key_down} />
+        <InputGroupInput ref={input_ref} disabled={!effective_source} value={query} aria-label={translate("model.search_placeholder")} placeholder={translate("model.search_placeholder")} spellCheck={false} onChange={(event) => set_query(event.target.value)} onKeyDown={handle_key_down} />
       </InputGroup>
     </div>
 
-    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="break-all p-2 text-xs text-[var(--chat-muted-foreground)]">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
-    {!effective_source ? <p className="p-4 text-center text-xs text-[var(--chat-muted-foreground)]">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="p-4 text-center text-xs text-[var(--chat-muted-foreground)]">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <div ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
+    </div>
+    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="dc-container-section break-all text-xs text-[var(--chat-muted-foreground)]">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
+    {!effective_source ? <p className="dc-container-section text-center text-xs text-[var(--chat-muted-foreground)]">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="dc-container-section text-center text-xs text-[var(--chat-muted-foreground)]">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <div ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
       const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
       const current = items.indexOf(document.activeElement as HTMLButtonElement);
       if (current < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       event.preventDefault();
       const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (current + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items[next]?.focus();
-    }} className={cn("dc-menu-scroll min-h-0 max-h-none flex-1", variant === "field" && "space-y-0.5 pb-0.5")} >
+    }} className={cn("dc-container-section dc-container-scroll", variant === "field" && "space-y-0.5")} >
       {filtered_models.map((model) => {
         const active = same_model(model.model, selected_model);
         return <div key={JSON.stringify(model.model)}>
@@ -156,8 +160,8 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
         </PreviewCard.Root></div>;
       })}
     </div>}
-    {has_shortlist ? <button type="button" disabled={!effective_source} className="dc-menu-item shrink-0 rounded-control px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button> : null}
-  </div>;
+    {has_shortlist ? <div className="dc-container-section"><button type="button" disabled={!effective_source} className="dc-menu-item rounded-control px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button></div> : null}
+  </>;
 }
 
 /** 以带标签的结构化来源键区分 Downtown 与直接客户端，允许原始 ID 包含任意前缀。 */
@@ -221,14 +225,14 @@ function ModelDetail({ label, value }: ModelDetailProps) {
 
 /** 推理强度列表；留白放在滚动内容内，滚动条与模型目录保持相同对齐。 */
 export function ReasoningOptions({ efforts, selected_effort, on_select }: ReasoningOptionsProps) {
-  return <div className="dc-menu-scroll min-h-0 max-h-none flex-1 p-0"><div className="p-1">{efforts.map((effort) => {
+  return <div className="dc-container-section dc-container-scroll">{efforts.map((effort) => {
     const active = effort.id === selected_effort;
     return <button key={effort.id} type="button" aria-pressed={active} onClick={() => void on_select(effort.id)} className={cn(model_menu_item_class_name, active && model_menu_selected_class_name)}>
       <span className="min-w-0 flex-1 truncate">{effort.name}</span>
       {effort.description ? <span className="sr-only">{effort.description}</span> : null}
       {active ? <TbCheck className="ml-auto text-current" /> : null}
     </button>;
-  })}</div></div>;
+  })}</div>;
 }
 
 /** 聊天菜单与表单共用目录、搜索和选中逻辑。 */

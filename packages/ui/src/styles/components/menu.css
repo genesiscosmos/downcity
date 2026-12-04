@@ -4,9 +4,11 @@
  * Checked checkbox/radio items use their indicator, independently of navigation selection.
  */
 @import "../interaction-motion.css";
+@import "../container.css";
 
 @layer components {
   .dc-menu-surface {
+    --section_padding: var(--ui-spacing);
     z-index: 50;
     min-width: 12rem;
     overflow: hidden;
@@ -18,9 +20,6 @@
   }
   .dc-menu-scroll {
     max-height: min(20rem, var(--available-height, 20rem));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: var(--ui-spacing);
   }
   .dc-menu-group { display: flex; flex-direction: column; }
   .dc-menu-item {
@@ -70,7 +69,7 @@
   .dc-menu-item:where(:focus-visible) { outline: 1px solid var(--menu-item-focus-ring); outline-offset: -1px; }
   .dc-menu-label { padding: calc(var(--ui-spacing) * 2); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
   .dc-menu-label:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
-  .dc-menu-separator { height: 1px; margin: var(--ui-spacing) calc(var(--ui-spacing) * -1); background: var(--menu-separator-background, var(--surface-divider)); }
+  .dc-menu-separator { height: 1px; margin: var(--ui-spacing) calc(var(--section_padding, var(--ui-spacing)) * -1); background: var(--menu-separator-background, var(--surface-divider)); }
   .dc-menu-sub-arrow { color: inherit; }
   .dc-menu-shortcut { margin-left: auto; flex-shrink: 0; color: var(--menu-shortcut-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); letter-spacing: .1em; }
   .dc-menu-item:where(:hover, :focus-visible, [data-highlighted], [data-selected="true"], .dc-menu-item-selected, [data-popup-open], [data-open]) .dc-menu-shortcut { color: inherit; }

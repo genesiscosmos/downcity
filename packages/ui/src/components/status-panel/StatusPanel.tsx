@@ -1,32 +1,36 @@
 "use client";
 /**
- * 状态分类可独立通过 Popover 展示，也可组合编辑器正文和操作区，在原输入位置通过底部 Tab 切换。
+ * 状态分类可独立通过 Popover 展示，也可组合编辑器正文和操作区，在原输入位置通过底部工具栏页签切换。
  * 选择属于当前会话；每个新待处理交互可自动打开一次，分类清空后回到输入。
- * 辅助页由整个外壳建立当前主题的深色 base 表面，输入页恢复宿主的 subtle 表面。
- * 编辑器与交互表单持续挂载，隐藏页面退出焦点与辅助技术访问。
+ * 辅助页保留宿主明暗模式，以相连的底部页签和 raised 内容面板表达状态，输入页使用 subtle 表面。
+ * 编辑器、交互表单和宿主分类页持续挂载，隐藏页面退出焦点与辅助技术访问。
  * 会话或交互身份变化时释放临时输入；这里只保存已提交身份，不保存答案或私密值。
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { TbHierarchy2, TbListDetails, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
+import { useId, useLayoutEffect, useRef, useState } from "react";
+import { TbArrowLeft, TbHierarchy2, TbListDetails, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Button } from "../button";
 import { ThemeContainer } from "../theme-container";
 import { use_composer_theme } from "./use_composer_theme";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
-import type { StatusPanelProps, StatusTab, StatusPillLabelProps } from "../../types/status-panel";
+import type { StatusPanelProps, StatusPillLabelProps } from "../../types/status-panel";
 import { PendingInteractionArea } from "./PendingInteractionArea";
 import { MessageQueue } from "./MessageQueue";
+import { QueuePauseButton } from "./QueuePauseButton";
 import { ShellList } from "./ShellList";
 import { SubSessionList } from "./SubSessionList";
 
 /** 统一分类计数、折叠、切换与内容生命周期，避免两类状态各自占用外层布局。 */
-function StatusPanelContent<Address>({ composer, queue, interactions, auto_expand_interactions = false, sub_sessions, shells, error }: StatusPanelProps<Address>) {
+function StatusPanelContent<Address>({ composer, composer_pages, queue, interactions, auto_expand_interactions = false, sub_sessions, shells, error }: StatusPanelProps<Address>) {
   const translate = use_translation("chat");
   const panel_id = useId();
   const navigation_ref = useRef<HTMLDivElement>(null);
   const composer_ref = useRef<HTMLDivElement>(null);
+  const input_action_ref = useRef<HTMLDivElement>(null);
   const host_theme = use_composer_theme(composer_ref, Boolean(composer));
-  const [selected_tab, set_selected_tab] = useState<StatusTab>("");
+  const [selected_tab, set_selected_tab] = useState("");
+  const [input_focus_request, request_input_focus] = useState(0);
+  const handled_input_focus = useRef(0);
   const seen_interaction_keys = useRef(new Set<string>());
   const [submitted_keys, set_submitted_keys] = useState<ReadonlySet<string>>(() => new Set());
   const pending = interactions?.items.filter((item) => item.part.status === "pending"
@@ -51,28 +55,61 @@ function StatusPanelContent<Address>({ composer, queue, interactions, auto_expan
   const active_shells = shells?.items.filter(item => item.status === "starting" || item.status === "running") ?? [];
   const shell_count = active_shells.length;
   const counts = { queue: queue_count, interaction: interaction_count, sub_sessions: sub_session_count, shells: shell_count };
-  const active_tab = selected_tab && counts[selected_tab] > 0 ? selected_tab : "";
-  useEffect(() => {
-    if (selected_tab && !active_tab) set_selected_tab("");
-  }, [active_tab, selected_tab]);
+  // 宿主页仅进入组合输入区；保留标识和重复项不能覆盖内置分类或彼此。
+  const used_ids = new Set(["", "input", ...Object.keys(counts)]);
+  const host_pages = composer ? (composer_pages ?? []).filter(page => {
+    if (!page.id.trim() || used_ids.has(page.id)) return false;
+    used_ids.add(page.id);
+    return true;
+  }) : [];
+  const available_tabs = new Set([
+    ...Object.entries(counts).filter(([, count]) => count > 0).map(([id]) => id),
+    ...host_pages.map(page => page.id),
+  ]);
+  const active_tab = available_tabs.has(selected_tab) ? selected_tab : "";
+  const has_content = available_tabs.size > 0;
+  // 返回按钮激活后，在 hidden/inert 已解除时恢复所属编辑器选区。
+  // 分类方向键仅移动焦点，不发起编辑器聚焦。
+  useLayoutEffect(() => {
+    if (active_tab || !composer || input_focus_request === handled_input_focus.current) return;
+    handled_input_focus.current = input_focus_request;
+    composer.focus_input();
+  }, [active_tab, composer, input_focus_request]);
+  useLayoutEffect(() => {
+    if (!selected_tab || active_tab) return;
+    set_selected_tab("");
+    // 集合清空时浏览器可能已把焦点移至 body；明确恢复所属输入，不依赖旧 activeElement。
+    if (composer) request_input_focus(current => current + 1);
+  }, [active_tab, selected_tab, Boolean(composer)]);
   // 自动展开也要露出滚动区内的当前入口，只调整横向位置，不移动输入区或页面。
   useLayoutEffect(() => {
     const navigation = navigation_ref.current;
     if (!composer || !navigation) return;
-    const trigger = navigation.querySelector<HTMLButtonElement>(`[data-status-option="${active_tab || selected_tab}"]`)
-      ?? navigation.querySelector<HTMLButtonElement>("[data-status-option]");
-    if (!trigger) return;
-    // 自动切换不能让焦点留在已隐藏的编辑器或表单里，保留文档选区并聚焦当前入口。
+    const trigger = active_tab
+      ? Array.from(navigation.querySelectorAll<HTMLButtonElement>("[data-status-option]")).find(button => button.dataset.statusOption === active_tab)
+      : input_action_ref.current?.querySelector<HTMLButtonElement>("button:not([hidden])");
+    // 自动切换不能让焦点留在隐藏页；没有附件入口的宿主直接恢复所属编辑器。
     const focused = document.activeElement;
-    if (focused instanceof HTMLElement && composer_ref.current?.contains(focused) && focused.closest("[hidden]")) trigger.focus();
-    const viewport = navigation.getBoundingClientRect();
+    if (focused instanceof HTMLElement && composer_ref.current?.contains(focused) && focused.closest("[hidden], [inert]")) {
+      if (trigger) trigger.focus({ preventScroll: true });
+      else if (!active_tab) composer.focus_input();
+    }
+    if (!trigger) return;
+    const scroller = trigger.closest<HTMLElement>(".chat-status-tab-list");
+    if (!scroller) return;
+    const viewport = scroller.getBoundingClientRect();
     const button = trigger.getBoundingClientRect();
-    if (button.left < viewport.left) navigation.scrollLeft += button.left - viewport.left;
-    else if (button.right > viewport.right) navigation.scrollLeft += button.right - viewport.right;
-  }, [active_tab, Boolean(composer)]);
-  const has_content = Object.values(counts).some((count) => count > 0);
+    // 与键盘 scrollIntoView 共用 CSS 的弧线留白，让页签及两侧轮廓一起进入视口。
+    const style = getComputedStyle(trigger);
+    const left = button.left - (parseFloat(style.scrollMarginInlineStart) || 0)
+      - (parseFloat(getComputedStyle(scroller).scrollPaddingInlineStart) || 0);
+    const right = button.right + (parseFloat(style.scrollMarginInlineEnd) || 0);
+    if (left < viewport.left) scroller.scrollLeft += left - viewport.left;
+    else if (right > viewport.right) scroller.scrollLeft += right - viewport.right;
+  }, [active_tab, Boolean(composer), has_content]);
   if (!has_content && !composer) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
+    ...host_pages.map(page => ({ value: page.id, label: page.label })),
     ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbListDetails />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
     ...(interaction_count ? [{ value: "interaction" as const, label: <StatusPillLabel icon={<TbMessageQuestion />} label={translate("status_panel.interaction")} count={interaction_count} /> }] : []),
     ...(sub_session_count ? [{ value: "sub_sessions" as const, label: <StatusPillLabel icon={has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />} label={translate("status_panel.sessions")} count={sub_session_count} /> }] : []),
@@ -80,60 +117,80 @@ function StatusPanelContent<Address>({ composer, queue, interactions, auto_expan
   ];
   // 两种展示方式共享内容与提交状态；切换分类只隐藏页面，不卸载其中的表单。
   const pages = [
-    { value: "queue", content: queue ? <MessageQueue {...queue} edit_queued_message={(id) => {
+    { value: "queue", content: queue ? <MessageQueue {...queue} hide_header_title={Boolean(composer)} hide_header_actions={Boolean(composer)} edit_queued_message={(id) => {
       queue.edit_queued_message(id);
       set_selected_tab("");
     }} /> : null },
-    { value: "interaction", content: interactions ? <PendingInteractionArea items={pending} respond={async (input, private_question, item) => {
+    { value: "interaction", content: interactions ? <PendingInteractionArea hide_header_title={Boolean(composer)} items={pending} respond={async (input, private_question, item) => {
       await interactions.respond(input, private_question, item);
       set_submitted_keys((current) => new Set([...current, item.key ?? item.part.interaction_id]));
     }} /> : null },
-    { value: "shells", content: shells ? <ShellList {...shells} items={active_shells} on_select={shells.on_select ? (key) => {
+    { value: "shells", content: shells ? <ShellList {...shells} hide_header_title={Boolean(composer)} items={active_shells} on_select={shells.on_select ? (key) => {
       shells.on_select?.(key);
       set_selected_tab("");
     } : undefined} /> : null },
-    { value: "sub_sessions", content: sub_sessions ? <SubSessionList {...sub_sessions} /> : null },
+    { value: "sub_sessions", content: sub_sessions ? <SubSessionList {...sub_sessions} hide_header_title={Boolean(composer)} /> : null },
+    ...host_pages.map(page => ({ value: page.id, content: page.content })),
   ];
   const error_message = error ? <p role="alert" className="status-panel-error px-3 pb-2 text-2xs">{error}</p> : null;
   if (composer) return <ThemeContainer {...composer.container_props}
-    variant={host_theme.variant} mode={active_tab ? "dark" : host_theme.mode}
-    data-surface={active_tab ? "base" : "subtle"} data-composer-view={active_tab ? "status" : "input"}>
-    <section ref={composer_ref} className="chat-status-panel chat-status-composer flex min-w-0 flex-col gap-2"
-    onKeyDown={(event) => {
-      if (event.key !== "Escape" || !active_tab || event.defaultPrevented) return;
-      event.preventDefault();
-      set_selected_tab("");
-      navigation_ref.current?.querySelector<HTMLButtonElement>(`[data-status-option="${active_tab}"]`)?.focus();
-    }}>
-    <div hidden={!!active_tab} inert={!!active_tab} data-composer-input className="min-w-0">{composer.content}</div>
-    {pages.map((page) => <div key={page.value} id={`${panel_id}-${page.value}-content`} role="region"
-      aria-labelledby={`${panel_id}-${page.value}`} data-composer-page
-      hidden={active_tab !== page.value} inert={active_tab !== page.value}
-      className="min-h-20 max-h-60 min-w-0 overflow-y-auto overscroll-contain">{page.content}</div>)}
-    {error_message}
-    <div className="chat-composer-actions flex min-w-0 flex-none items-center gap-1 px-2 pb-1">
-      <div ref={navigation_ref} role="group" aria-label={translate("status_panel.label")}
-        className="flex h-6 min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        onKeyDown={(event) => {
-          const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-          if (!direction && event.key !== "Home" && event.key !== "End") return;
-          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-status-option]"));
-          const current_index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-          if (current_index < 0) return;
-          event.preventDefault();
-          const next_index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current_index + direction + buttons.length) % buttons.length;
-          buttons[next_index].focus();
-          buttons[next_index].scrollIntoView({ block: "nearest", inline: "nearest" });
-        }}>
-        {options.map((option) => <Button key={option.value} id={`${panel_id}-${option.value}`} variant="ghost" size="xs"
-          data-status-option={option.value} aria-pressed={active_tab === option.value}
-          aria-controls={`${panel_id}-${option.value}-content`}
-          onClick={() => set_selected_tab(current => current === option.value ? "" : option.value)}
-          className="rounded-item px-2 text-2xs">{option.label}</Button>)}
+    className={`${composer.container_props.className} chat-status-shell`}
+    variant={host_theme.variant} mode={host_theme.mode}
+    data-surface="subtle" data-composer-view={active_tab ? "status" : "input"}>
+    <section ref={composer_ref} className="chat-status-panel chat-status-composer flex min-w-0 flex-col"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !active_tab || event.defaultPrevented) return;
+        event.preventDefault();
+        set_selected_tab("");
+        // Escape 与返回按钮使用同一聚焦协议，在页面解除 inert 后恢复编辑器。
+        request_input_focus(current => current + 1);
+      }}>
+      <div data-composer-body data-surface={active_tab ? "raised" : undefined} className="chat-status-body">
+        <div id={`${panel_id}-input-content`} hidden={!!active_tab} inert={!!active_tab} data-composer-input>{composer.content}</div>
+        {pages.map((page) => <div key={page.value} id={`${panel_id}-${encodeURIComponent(page.value)}-content`} role="region"
+          aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page
+          data-composer-host-page={host_pages.some(host_page => host_page.id === page.value) || undefined}
+          hidden={active_tab !== page.value} inert={active_tab !== page.value}>{page.content}</div>)}
       </div>
-      <div hidden={!!active_tab} inert={!!active_tab} className="shrink-0">{composer.toolbar}</div>
-      <div hidden={!!active_tab} inert={!!active_tab} className="shrink-0">{composer.submit}</div>
-    </div>
+      {error_message}
+      <div className="chat-composer-actions" data-composer-toolbar>
+        <div ref={input_action_ref} className="chat-status-input-action">
+          <div hidden={!!active_tab} inert={!!active_tab}>{composer.add_content}</div>
+          {active_tab && <Button variant="ghost" size="icon" className="rounded-item" data-composer-return
+            aria-controls={`${panel_id}-input-content`}
+            aria-label={translate("status_panel.return_to_input")} title={translate("status_panel.return_to_input")}
+            onClick={() => { set_selected_tab(""); request_input_focus(current => current + 1); }}>
+            <TbArrowLeft aria-hidden="true" />
+          </Button>}
+        </div>
+        <div ref={navigation_ref} hidden={!has_content} className="chat-status-navigation">
+        <div role="group" aria-label={translate("status_panel.label")}
+          className="chat-status-options"
+          onKeyDown={(event) => {
+            const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+            if (!direction && event.key !== "Home" && event.key !== "End") return;
+            const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-status-option]"));
+            const current_index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+            if (current_index < 0) return;
+            event.preventDefault();
+            const next_index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current_index + direction + buttons.length) % buttons.length;
+            buttons[next_index].focus({ preventScroll: true });
+            buttons[next_index].scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}>
+          <div className="chat-status-tab-list">
+          {options.map((option) => <Button key={option.value} id={`${panel_id}-${encodeURIComponent(option.value)}`} variant="ghost" size="xs"
+            data-status-option={option.value} aria-pressed={active_tab === option.value}
+            data-surface={active_tab === option.value ? "raised" : undefined}
+            aria-controls={`${panel_id}-${encodeURIComponent(option.value)}-content`}
+            onClick={() => set_selected_tab(current => current === option.value ? "" : option.value)}
+            className="chat-status-tab text-2xs"><span aria-hidden="true" className="chat-status-tab-shape" /><span className="chat-status-tab-label">{option.label}</span></Button>)}
+          </div>
+        </div>
+        {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} /></div>}
+      </div>
+        <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
+        <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
+      </div>
     </section>
   </ThemeContainer>;
   return <section className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
@@ -164,9 +221,11 @@ function StatusPanelContent<Address>({ composer, queue, interactions, auto_expan
       <PopoverContent id={panel_id} side="top" align="start" sideOffset={8} keepMounted
         aria-label={translate("status_panel.label")} aria-hidden={!active_tab} inert={!active_tab}
         initialFocus={(interaction_type) => interaction_type === "keyboard"}
-        className="chat-status-panel w-[32rem] max-w-[calc(100vw-1rem)] max-h-[min(70dvh,var(--available-height,100vh))] overflow-y-auto p-0">
-        {pages.map((page) => <div key={page.value} hidden={active_tab !== page.value}>{page.content}</div>)}
-        {error_message}
+        className="chat-status-panel w-[32rem] max-w-[calc(100vw-1rem)] max-h-[min(70dvh,var(--available-height,100vh))]">
+        <div className="dc-container-section dc-container-scroll">
+          {pages.map((page) => <div key={page.value} hidden={active_tab !== page.value}>{page.content}</div>)}
+          {error_message}
+        </div>
       </PopoverContent>
     </Popover>
   </section>;

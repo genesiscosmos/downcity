@@ -36,7 +36,7 @@ export { SubSessionStatusIcon } from "./components/status-panel/SubSessionStatus
 export { PillSwitcher } from "./components/pill-switcher";
 export type { ChatControlTranslate, ChatControlMessages } from "./types/chat-controls";
 export type { ModelSummary, ModelDisplayPreferences, ModelDetailsProps, ModelConfiguration, ModelPricingPoint, LLMModelIconProps, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelPricingChartProps } from "./types/model-controls";
-export type { StatusPanelShellItem, ShellListProps, StatusPanelProps, QueuedMessageResourcesProps, StatusPanelHeaderProps, MessageQueueProps, QueuedChatMessage, PendingInteractionItem, PendingInteractionAreaProps, SubSessionItem, SubSessionListProps, SubSessionStatus, SubSessionStatusIconProps } from "./types/status-panel";
+export type { StatusComposerPage, StatusPanelShellItem, ShellListProps, StatusPanelProps, QueuedMessageResourcesProps, StatusPanelHeaderProps, MessageQueueProps, QueuedChatMessage, PendingInteractionItem, PendingInteractionAreaProps, SubSessionItem, SubSessionListProps, SubSessionStatus, SubSessionStatusIconProps } from "./types/status-panel";
 export type { AgentInteractionProps, InteractionPresentation, QuestionFieldProps } from "./types/agent-interaction";
 export type { PillSwitcherOption, PillSwitcherProps } from "./types/pill-switcher";
 export { MarkdownView } from "./components/markdown/MarkdownView";

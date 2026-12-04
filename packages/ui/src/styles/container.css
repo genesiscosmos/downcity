@@ -1,0 +1,27 @@
+/**
+ * 容器分区布局：外壳裁切圆角，显式分区拥有留白，滚动与留白位于同一层。
+ * 根节点设置 --section_padding；普通分区按内容展开，滚动分区仅在高度受限时收缩。
+ * 各组件样式独立引入，使完整样式与按需入口遵循相同规则。
+ */
+@layer components {
+  .dc-container {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+  .dc-container-section {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: var(--section_padding, var(--ui-spacing));
+  }
+  .dc-container-section.dc-container-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

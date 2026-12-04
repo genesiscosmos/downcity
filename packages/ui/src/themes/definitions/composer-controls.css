@@ -24,53 +24,9 @@
   --theme-composer-focus-control-selected-pressed: var(--palette-foundation-191919);
 }
 
-[data-theme="graph"] {
-  --theme-composer-normal-control-hover: var(--palette-foundation-e4e4e4);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-dedede);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-dadada);
-  --theme-composer-hover-control-hover: var(--palette-foundation-e2e2e2);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-dcdcdc);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-d8d8d8);
-  --theme-composer-focus-control-hover: var(--palette-foundation-e0e0e0);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-dadada);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-d6d6d6);
-}
 
-[data-theme="graph"][data-mode="dark"], [data-theme="graph"].dark {
-  --theme-composer-normal-control-hover: var(--palette-control-212121);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-191919);
-  --theme-composer-hover-control-hover: var(--palette-control-212121);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-191919);
-  --theme-composer-focus-control-hover: var(--palette-control-212121);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-191919);
-}
 
-[data-theme="mono"] {
-  --theme-composer-normal-control-hover: var(--palette-foundation-e5e5e5);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-dfdfdf);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-dbdbdb);
-  --theme-composer-hover-control-hover: var(--palette-foundation-e3e3e3);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-dddddd);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-d9d9d9);
-  --theme-composer-focus-control-hover: var(--palette-foundation-e1e1e1);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-dbdbdb);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-d7d7d7);
-}
 
-[data-theme="mono"][data-mode="dark"], [data-theme="mono"].dark {
-  --theme-composer-normal-control-hover: var(--palette-control-1a1a1a);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-161616);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-121212);
-  --theme-composer-hover-control-hover: var(--palette-control-1a1a1a);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-161616);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-121212);
-  --theme-composer-focus-control-hover: var(--palette-control-1a1a1a);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-161616);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-121212);
-}
 
 :where(:root), [data-theme="neutral"] {
   --theme-composer-normal-control-hover: var(--palette-foundation-e9e9e9);

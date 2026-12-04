@@ -188,7 +188,8 @@
   flex-direction: column;
   margin: 0.1rem 0 0 0.47rem;
   padding: 0.08rem 0 0.1rem 0.92rem;
-  border-left: 1px solid;
+  border-left-width: 1px;
+  border-left-style: solid;
 }
 
 .activity-tool-diff-line {

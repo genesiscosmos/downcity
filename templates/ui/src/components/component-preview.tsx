@@ -643,7 +643,7 @@ function render_component_example(
     case "popover":
       return (
         <PreviewCanvas compact>
-          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 p-4"><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></PopoverContent></Popover></div>
+          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 [--section_padding:calc(var(--ui-spacing)*4)]"><section className="dc-container-section"><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></section></PopoverContent></Popover></div>
         </PreviewCanvas>
       );
     case "dialog":

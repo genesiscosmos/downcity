@@ -1,4 +1,6 @@
 /** 无 React 运行时的文档转换入口，供服务端与 Electron Main 和编辑器共享序列化规则。 */
+export { compose_inline_markdown, split_inline_markdown } from "./lib/inline-markdown";
+export type { InlineMarkdown } from "./lib/inline-markdown";
 export { project_chat_composer } from "./lib/chat-document-projection";
 export { chat_composer_code_fence_line, parse_fenced_paste, read_chat_composer_code_fence, read_chat_composer_code_language, serialize_chat_composer_code_block } from "./lib/chat-document-code-fence";
 export type { ChatComposerTextPart, ChatComposerContextPart, ChatComposerFilePart, ChatComposerDataPart, ChatComposerPart, ChatComposerProjectionOptions } from "./types/chat-document";
@@ -10,6 +12,6 @@ export { read_reference_payload, reference_payload, copy_chat_reference } from "
 export { local_file_reference_tag, read_local_file_reference, local_file_reference_node } from "./components/chat-input/local_file_reference";
 export type { LocalFileReference } from "./components/chat-input/local_file_reference";
 export { is_chat_reference_tag } from "./components/chat-input/session-reference";
-export type { ChatInputProps, ChatInputSurfaceSlots, ChatInputHost, ChatInputMember, ChatInputFile, ChatInputWorkspaceFile, ChatInputSubmitMode, ComposerAttachments, ComposerEditMode, ChatReferenceInput, ChatReferenceNodeAttributes, ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatSlashCommand } from "./types/chat-input";
+export type { ChatInputProps, ChatInputSurfaceSlots, ChatInputHost, ChatInputMember, ChatInputFile, ChatInputWorkspaceFile, ChatInputSubmitMode, ChatInputSubmitHandoff, ComposerAttachments, ComposerEditMode, ChatReferenceInput, ChatReferenceNodeAttributes, ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatSlashCommand } from "./types/chat-input";
 
 export type { EditorAsyncTarget } from "./components/chat-input/editor_async_target";

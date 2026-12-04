@@ -36,77 +36,9 @@
   --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
 }
 
-[data-theme="graph"] {
-  --theme-surface-base-reference-background: var(--palette-control-f3f3f3);
-  --theme-surface-base-reference-hover: var(--palette-foundation-ebebeb);
-  --theme-surface-base-reference-pressed: var(--palette-foundation-e5e5e5);
-  --theme-surface-subtle-reference-background: var(--palette-foundation-e8e8e8);
-  --theme-surface-subtle-reference-hover: var(--palette-foundation-e0e0e0);
-  --theme-surface-subtle-reference-pressed: var(--palette-foundation-dadada);
-  --theme-surface-raised-reference-background: var(--palette-control-f7f7f7);
-  --theme-surface-raised-reference-hover: var(--palette-foundation-efefef);
-  --theme-surface-raised-reference-pressed: var(--palette-foundation-e9e9e9);
-  --theme-surface-floating-reference-background: var(--palette-control-f7f7f7);
-  --theme-surface-floating-reference-hover: var(--palette-foundation-efefef);
-  --theme-surface-floating-reference-pressed: var(--palette-foundation-e9e9e9);
-  --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
-  --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
-  --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-}
 
-[data-theme="graph"][data-mode="dark"], [data-theme="graph"].dark {
-  --theme-surface-base-reference-background: var(--palette-foundation-121212);
-  --theme-surface-base-reference-hover: var(--palette-control-0e0e0e);
-  --theme-surface-base-reference-pressed: var(--palette-foundation-0b0b0b);
-  --theme-surface-subtle-reference-background: var(--palette-foundation-242424);
-  --theme-surface-subtle-reference-hover: var(--palette-foundation-202020);
-  --theme-surface-subtle-reference-pressed: var(--palette-foundation-1d1d1d);
-  --theme-surface-raised-reference-background: var(--palette-control-1b1b1b);
-  --theme-surface-raised-reference-hover: var(--palette-foundation-171717);
-  --theme-surface-raised-reference-pressed: var(--palette-foundation-141414);
-  --theme-surface-floating-reference-background: var(--palette-control-1b1b1b);
-  --theme-surface-floating-reference-hover: var(--palette-foundation-171717);
-  --theme-surface-floating-reference-pressed: var(--palette-foundation-141414);
-  --theme-surface-inset-reference-background: var(--palette-foundation-141414);
-  --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
-  --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-}
 
-[data-theme="mono"] {
-  --theme-surface-base-reference-background: var(--palette-control-f7f7f7);
-  --theme-surface-base-reference-hover: var(--palette-foundation-efefef);
-  --theme-surface-base-reference-pressed: var(--palette-foundation-e9e9e9);
-  --theme-surface-subtle-reference-background: var(--palette-foundation-e9e9e9);
-  --theme-surface-subtle-reference-hover: var(--palette-foundation-e1e1e1);
-  --theme-surface-subtle-reference-pressed: var(--palette-foundation-dbdbdb);
-  --theme-surface-raised-reference-background: var(--palette-foundation-f2f2f2);
-  --theme-surface-raised-reference-hover: var(--palette-foundation-eaeaea);
-  --theme-surface-raised-reference-pressed: var(--palette-foundation-e4e4e4);
-  --theme-surface-floating-reference-background: var(--palette-foundation-f2f2f2);
-  --theme-surface-floating-reference-hover: var(--palette-foundation-eaeaea);
-  --theme-surface-floating-reference-pressed: var(--palette-foundation-e4e4e4);
-  --theme-surface-inset-reference-background: var(--palette-foundation-efefef);
-  --theme-surface-inset-reference-hover: var(--palette-foundation-e7e7e7);
-  --theme-surface-inset-reference-pressed: var(--palette-foundation-e1e1e1);
-}
 
-[data-theme="mono"][data-mode="dark"], [data-theme="mono"].dark {
-  --theme-surface-base-reference-background: var(--palette-control-080808);
-  --theme-surface-base-reference-hover: var(--palette-control-040404);
-  --theme-surface-base-reference-pressed: var(--palette-control-010101);
-  --theme-surface-subtle-reference-background: var(--palette-foundation-1d1d1d);
-  --theme-surface-subtle-reference-hover: var(--palette-foundation-191919);
-  --theme-surface-subtle-reference-pressed: var(--palette-foundation-161616);
-  --theme-surface-raised-reference-background: var(--palette-foundation-121212);
-  --theme-surface-raised-reference-hover: var(--palette-control-0e0e0e);
-  --theme-surface-raised-reference-pressed: var(--palette-foundation-0b0b0b);
-  --theme-surface-floating-reference-background: var(--palette-foundation-121212);
-  --theme-surface-floating-reference-hover: var(--palette-control-0e0e0e);
-  --theme-surface-floating-reference-pressed: var(--palette-foundation-0b0b0b);
-  --theme-surface-inset-reference-background: var(--palette-foundation-141414);
-  --theme-surface-inset-reference-hover: var(--palette-subtle-101010);
-  --theme-surface-inset-reference-pressed: var(--palette-foundation-0d0d0d);
-}
 
 :where(:root), [data-theme="neutral"] {
   --theme-surface-base-reference-background: var(--palette-control-f7f7f7);

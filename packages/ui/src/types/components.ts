@@ -122,7 +122,8 @@ export type DowncityThemeVariant =
   | "blue"
   | "downcity"
   | "graph"
-  | "mono";
+  | "mono"
+  | "bauhaus";
 
 /** ThemeContainer 支持的明暗模式。 */
 export type DowncityThemeMode = "light" | "dark";

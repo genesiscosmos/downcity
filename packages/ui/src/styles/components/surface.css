@@ -3,19 +3,18 @@
  * rows own interaction and sibling boundaries. Desktop adapters keep their geometry.
  */
 @import "../interaction-motion.css";
+@import "../container.css";
 
 @layer components {
-  .dc-card { display: flex; flex-direction: column; gap: calc(var(--ui-spacing) * 3); overflow: hidden; border-radius: var(--ui-radius-surface); background: var(--surface-container-background, var(--surface-background)); color: var(--surface-container-foreground, var(--surface-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
-  .dc-card:where([data-size="sm"]) { gap: calc(var(--ui-spacing) * 2); }
-  .dc-card-header { display: grid; grid-auto-rows: min-content; align-items: start; gap: var(--ui-spacing); padding: calc(var(--ui-spacing) * 4) calc(var(--ui-spacing) * 4) 0; }
+  .dc-card { --section_padding: calc(var(--ui-spacing) * 4); border-radius: var(--ui-radius-surface); background: var(--surface-container-background, var(--surface-background)); color: var(--surface-container-foreground, var(--surface-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }
+  .dc-card:where([data-size="sm"]) { --section_padding: calc(var(--ui-spacing) * 2); }
+  .dc-card-header { display: grid; grid-auto-rows: min-content; align-items: start; gap: var(--ui-spacing); }
   .dc-card-header:has([data-slot="card-action"]) { grid-template-columns: 1fr auto; }
   .dc-card-header:has([data-slot="card-description"]) { grid-template-rows: auto auto; }
-  .dc-card-header:where(.border-b) { padding-bottom: calc(var(--ui-spacing) * 3); }
   .dc-card-title { color: var(--surface-row-foreground, var(--surface-item-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); font-weight: 500; }
   .dc-card-description { color: var(--surface-muted-foreground); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-lg); }
   .dc-card-action { grid-column-start: 2; grid-row: 1 / span 2; align-self: start; justify-self: end; }
-  .dc-card-content { padding: 0 calc(var(--ui-spacing) * 4) calc(var(--ui-spacing) * 4); }
-  .dc-card-footer { display: flex; align-items: center; border-top: 1px solid var(--surface-divider); padding: calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 4); }
+  .dc-card-footer { display: flex; align-items: center; border-top: 1px solid var(--surface-divider); }
   .dc-item { display: flex; min-width: 0; align-items: center; gap: calc(var(--ui-spacing) * 3); border-radius: var(--ui-radius-surface); text-align: left; }
   .dc-item-size-default { min-height: 3.5rem; padding: calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 3.5); }
   .dc-item-size-sm { min-height: 2.5rem; padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3); }

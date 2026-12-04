@@ -1,14 +1,9 @@
 /**
  * Activity and StatusPanel scene roles. Theme boundaries rebind shared primitive
  * contracts; layout, drawing and motion remain in component styles.
- * Completion reports information, while explicit success keeps its success role.
+ * Activity headers use neutral Surface text; body feedback retains semantic roles.
  */
 :where(:root), [data-theme] {
-  --activity-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
-  --activity-muted-foreground: var(--surface-muted-foreground);
-  --activity-state-running-foreground: var(--status-running-foreground);
-  --activity-state-waiting-foreground: var(--status-waiting-foreground);
-  --activity-state-completed-foreground: var(--status-completed-foreground);
   --activity-state-succeeded-foreground: var(--status-succeeded-foreground);
   --activity-state-failed-foreground: var(--status-failed-foreground);
   --activity-focus-ring: var(--button-focus-ring);
@@ -35,6 +30,16 @@
   --interaction-choice-accent: var(--field-foreground, var(--surface-field-foreground));
 }
 
+/* Resolve secondary text where Activity is rendered, including custom Surface hosts. */
+.activity, .activity-tool-row, .activity-header, .activity-detail-panel {
+  --activity-muted-foreground: var(--surface-muted-foreground);
+}
+
+/* Summary text recedes toward its host; expanded detail keeps its own readable text. */
+.activity-header {
+  --activity-muted-foreground: color-mix(in srgb, var(--surface-muted-foreground) 85%, var(--surface-background));
+}
+
 /* Local composition bindings resolve at the panel, including nested Surface overrides.
  * Popover category triggers retain shared pill colors and native press/move-out behavior.
  */
@@ -49,13 +54,7 @@
   --navigation-selected-foreground: var(--surface-item-selected-foreground);
   --navigation-focus-ring: var(--surface-focus-ring);
 }
-/** Work 辅助页的整个主题外壳使用深色 base 配方。
- * ThemeContainer 在同一节点重绑当前主题的全部组件角色与 Portal；
- * 这里只让 Composer 绘制已选择的实际 Surface，不应用输入态的 hover/focus 底色。
- */
-.chat-composer[data-composer-view="status"] {
-  --chat-composer-surface-background: var(--surface-background);
-}
+/** 辅助页只在正文与选中 Tab 选择 raised；工具栏继续使用输入外壳的状态底色。 */
 /* 分类是表面内的轻操作；共享 ghost Button 读取最近 Surface 的完整选中配方。 */
 .chat-status-composer [data-status-option] {
   --status-panel-count-hover: var(--theme-status-count-hover);

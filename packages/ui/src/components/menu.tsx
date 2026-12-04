@@ -15,8 +15,8 @@ function menu_surface({ className, scroll_class_name, children, ...props }: Reac
   /** Inner scroll region classes, including any content height limit. */
   scroll_class_name?: string;
 }) {
-  return <div data-surface="floating" className={cn("dc-menu-surface", className)} {...props}>
-    <div role="presentation" className={cn("dc-menu-scroll", scroll_class_name)}>{children}</div>
+  return <div data-surface="floating" className={cn("dc-container dc-menu-surface", className)} {...props}>
+    <div role="presentation" className={cn("dc-container-section dc-container-scroll dc-menu-scroll", scroll_class_name)}>{children}</div>
   </div>;
 }
 

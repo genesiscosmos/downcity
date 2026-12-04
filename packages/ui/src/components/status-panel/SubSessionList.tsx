@@ -7,11 +7,11 @@ import type { SubSessionListProps } from "../../types/status-panel";
 import { StatusPanelHeader } from "./StatusPanelHeader";
 
 /** 列表在分类切换时保留挂载，错误仅属于本次导航，不影响会话内容。 */
-function SubSessionListContent<Address>({ items, on_select, render_avatar }: SubSessionListProps<Address>) {
+function SubSessionListContent<Address>({ items, on_select, render_avatar, hide_header_title }: SubSessionListProps<Address>) {
   const translate = use_translation("chat");
   const [error, set_error] = useState("");
   return <div className="status-panel-list-area flex flex-col gap-0.5">
-    <StatusPanelHeader title={translate("status_panel.sessions")} />
+    <StatusPanelHeader title={translate("status_panel.sessions")} hide_title={hide_header_title} />
     <div className="status-panel-list">
       {items.map((item) => {
         const title = item.title || translate("conversation.new");

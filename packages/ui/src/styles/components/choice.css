@@ -36,10 +36,10 @@
   --choice-current-background: var(--choice-checked-background);
   --choice-current-border: var(--choice-checked-background);
 }
-:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible)) {
   --choice-current-background: var(--choice-hover-background);
 }
-:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
+:is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible)) {
   --choice-current-background: var(--choice-checked-hover-background);
   --choice-current-border: var(--choice-checked-hover-background);
 }
@@ -101,7 +101,7 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
   border-radius: 999px;
 }
 .dc-switch:where(:not([data-checked], [data-disabled], :disabled)) { --choice-current-background: var(--switch-track-background); }
-.dc-switch:where(:not([data-checked], [data-disabled], :disabled):hover) { --choice-current-background: var(--switch-track-hover-background); }
+.dc-switch:where(:not([data-checked], [data-disabled], :disabled):is(:hover, :focus-visible)) { --choice-current-background: var(--switch-track-hover-background); }
 .dc-switch:where(:not([data-checked], [data-disabled], :disabled):active) { --choice-current-background: var(--switch-track-pressed-background); }
 .dc-switch:where(:is([aria-invalid="true"], [data-invalid]):not([data-checked], [data-disabled], :disabled)) { --choice-current-background: var(--choice-invalid-background); }
 .dc-switch:where(:is([aria-invalid="true"], [data-invalid]):not([data-disabled], :disabled)) { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
@@ -128,7 +128,7 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-slider-native:where(:not(:has(> input:disabled))):hover .dc-slider-track { background: var(--slider-track-hover-background); }
 .dc-slider:where(:not([data-disabled])):has(.dc-slider-thumb > input:focus-visible, .dc-slider-thumb-active) .dc-slider-fill,
 .dc-slider-native:where(:not(:has(> input:disabled))):has(> input:focus-visible, > input:active) .dc-slider-fill { background: var(--slider-active-fill-background); }
-.dc-slider-thumb:where(:has(> input:focus-visible), .dc-slider-thumb-active) { background: var(--slider-thumb-background); box-shadow: inset 0 0 0 1px var(--slider-thumb-foreground); }
+.dc-slider-thumb:where(:has(> input:focus-visible), .dc-slider-thumb-active) { background: var(--slider-thumb-background); }
 .dc-slider:where([data-invalid], [aria-invalid="true"]) .dc-slider-track,
 .dc-slider-native:where([aria-invalid="true"]) .dc-slider-track { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
 .dc-slider:where([data-disabled]) .dc-slider-track,
@@ -141,7 +141,7 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-slider-native > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
 .dc-slider-native > input:disabled { cursor: not-allowed; }
 .dc-slider-native-thumb { position: absolute; top: 50%; width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%; background: transparent; }
-.dc-slider-native:has(> input:focus-visible, > input:not(:disabled):active) .dc-slider-native-thumb { background: var(--slider-thumb-background); box-shadow: inset 0 0 0 1px var(--slider-thumb-foreground); }
+.dc-slider-native:has(> input:focus-visible, > input:not(:disabled):active) .dc-slider-native-thumb { background: var(--slider-thumb-background); }
 [dir="rtl"] .dc-slider-native-thumb { transform: translate(50%, -50%); }
 .dc-slider:where([data-orientation="vertical"]) { width: var(--ui-switch-height); height: 12rem; }
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-control { justify-content: center; }

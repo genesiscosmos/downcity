@@ -6,7 +6,7 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
 import type { DowncityThemeMode, DowncityThemeVariant } from "../../types/components";
 
-const theme_variants: readonly string[] = ["downcity", "graph", "mono", "neutral", "zinc", "slate", "stone", "blue"];
+const theme_variants: readonly string[] = ["downcity", "graph", "mono", "bauhaus", "neutral", "zinc", "slate", "stone", "blue"];
 
 /** 调用方的稳定内容节点位于局部主题根内部；从主题根的父级开始解析，避免读到自己。 */
 export function use_composer_theme(content_ref: RefObject<HTMLElement | null>, enabled: boolean) {

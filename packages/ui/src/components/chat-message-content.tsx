@@ -1,6 +1,6 @@
 /** 消息内容的共享展示：canonical 顺序、流式 Markdown、错误重试与用户引用均由 SDK 持有。 */
-import { Fragment } from "react";
-import { File } from "lucide-react";
+import { Fragment, type ReactNode } from "react";
+import { File, MessageSquare } from "lucide-react";
 import { is_messenger_runtime_context_tag } from "@downcity/type";
 import { MarkdownView } from "./markdown/MarkdownView";
 import { AgentText } from "./markdown/AgentText";
@@ -8,7 +8,11 @@ import { SessionErrorRecovery } from "./session-error-recovery";
 import { render_message_parts } from "./chat-parts";
 import { is_chat_reference_tag } from "./chat-input/session-reference";
 import { session_message_to_chat_message } from "../lib/session-message";
-import { cn } from "../lib/utils";
+import { compose_inline_markdown } from "../lib/inline-markdown";
+import { read_user_message_mention } from "../lib/user-message-mentions";
+import { AgentMentionBadge } from "./chat-input/AgentMentionBadge";
+import { MarkdownInlineContext } from "./markdown/markdown_inline_content";
+import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { agent_message_actions_group_class_name, agent_message_content_class_name } from "../lib/message-layout";
 import type { AgentMessageBlock, AgentMessageContentProps, UserMessageContentProps } from "../types/chat-blocks";
 
@@ -42,16 +46,19 @@ function block_key(block: AgentMessageBlock): string {
 }
 
 /** 用户正文的默认内容已完整可用，宿主只替换受权限约束的文件与引用预览。 */
-export function UserMessageContent({ message_id, parts, render_file, render_reference }: UserMessageContentProps) {
-  return <div className="user-message-content downcity-writing-text chat-text-size-content" data-chat-selectable-message data-chat-message-id={message_id} data-chat-message-role="user">{parts.map(part => {
-    if (part.type === "text") return part.text ? <div key={part.part_id} className={cn("user-message-text-part", is_inline_text(part.text) && "is-inline")}><MarkdownView layout="embedded" text={part.text} mode="static" /></div> : null;
-    if (part.type === "context" && is_messenger_runtime_context_tag(part.tag)) return null;
-    if (part.type === "context" && is_chat_reference_tag(part.tag)) return <Fragment key={part.part_id}>{render_reference?.(part) ?? <details className="inline-block"><summary className="dc-chat-muted-text text-xs">{part.tag}</summary><pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs">{part.context}</pre></details>}</Fragment>;
-    if (part.type === "file") return <Fragment key={part.part_id}>{render_file?.(part) ?? <a className="inline-flex items-center gap-1 text-xs" href={part.url} target="_blank" rel="noreferrer"><File className="size-3.5" />{part.filename || "File"}</a>}</Fragment>;
-    return null;
-  })}</div>;
-}
-/** 普通短文本可与相邻附件保持同一行。 */
-function is_inline_text(text: string): boolean {
-  return !/(?:^|\n)\s*(?:#{1,6}\s|[-+*]\s|\d+\.\s|>|```|~~~)|\n\s*\n/u.test(text);
+export function UserMessageContent({ message_id, parts, render_file, render_reference, render_agent_avatar }: UserMessageContentProps) {
+  const mentions = parts.map((_, index) => read_user_message_mention(parts, index));
+  const content = compose_inline_markdown<ReactNode>(parts.flatMap((part, index): (string | { /** 当前 canonical part 的展示节点。 */ atom: ReactNode })[] => {
+    if (part.type === "text") {
+      const mention = mentions[index + 1];
+      return [mention ? part.text.slice(0, -mention.text.length) : part.text];
+    }
+    const mention = mentions[index];
+    if (mention) return [{ atom: <AgentMentionBadge key={part.part_id} agent={mention.agent} render_avatar={render_agent_avatar} /> }];
+    if (part.type === "context" && is_messenger_runtime_context_tag(part.tag)) return [];
+    if (part.type === "context" && is_chat_reference_tag(part.tag)) return [{ atom: <Fragment key={part.part_id}>{render_reference?.(part) ?? <Popover><PopoverTrigger className="chat-reference-block"><span className="chat-reference-label"><MessageSquare className="chat-reference-icon" /><span className="chat-reference-title">{part.context.replace(/\s+/gu, " ").slice(0, 80) || part.tag}</span></span></PopoverTrigger><PopoverContent className="max-w-sm"><div className="dc-container-section dc-container-scroll max-h-64 whitespace-pre-wrap p-2 text-xs">{part.context}</div></PopoverContent></Popover>}</Fragment> }];
+    if (part.type === "file") return [{ atom: <Fragment key={part.part_id}>{render_file?.(part) ?? <a className="chat-reference-block" href={part.url} target="_blank" rel="noreferrer"><span className="chat-reference-label"><File className="chat-reference-icon" /><span className="chat-reference-title">{part.filename || "File"}</span></span></a>}</Fragment> }];
+    return [];
+  }));
+  return <div className="user-message-content downcity-writing-text chat-text-size-content" data-chat-selectable-message data-chat-message-id={message_id} data-chat-message-role="user"><MarkdownInlineContext.Provider value={content}><MarkdownView layout="embedded" text={content.text} mode="static" /></MarkdownInlineContext.Provider></div>;
 }

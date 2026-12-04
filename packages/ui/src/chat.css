@@ -1,7 +1,20 @@
-/** SDK 富文本输入表面、代码块与引用节点；所有宿主加载同一份规则。 */
+/** SDK 富文本输入、用户消息、代码块与引用节点；所有宿主加载同一份规则。 */
 @import "./layers.css";
 @import "./components.css";
 
+
+/* 用户正文作为完整文档排版；文字直接参与段内换行，原子节点沿同一基线放置。 */
+.user-message-content {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.user-message-inline-atom {
+  display: inline;
+  vertical-align: baseline;
+  white-space: normal;
+}
 
 /* 输入区两侧与纵向外边距共用同一尺寸，达到宽度上限后保持居中。 */
 .chat-composer {

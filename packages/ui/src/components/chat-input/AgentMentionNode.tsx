@@ -2,7 +2,7 @@
 import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { TbX } from "./input-icons";
-import { InputAvatar as AgentAvatar } from "./host";
+import { AgentMentionBadge } from "./AgentMentionBadge";
 import { use_chat_input_host } from "./host";
 
 
@@ -12,13 +12,9 @@ function AgentMentionView({ node, deleteNode, editor }: NodeViewProps) {
   const name = String(node.attrs.name || node.attrs.agent_id || "");
   const remove_label = translate("composer.remove_agent_mention");
   return <NodeViewWrapper as="span" className="inline align-baseline">
-    <span contentEditable={false} className="chat-reference-block" title={`@${name}`}>
-      <span className="chat-reference-label">
-        <AgentAvatar agent={{ agent_id: String(node.attrs.agent_id || ""), name, avatar_url: String(node.attrs.avatar_url || "") }} class_name="size-[1em] self-center" />
-        <span className="chat-reference-title">{name}</span>
-      </span>
+    <AgentMentionBadge agent={{ agent_id: String(node.attrs.agent_id || ""), name, avatar_url: String(node.attrs.avatar_url || "") }}>
       {editor.isEditable ? <button type="button" className="chat-reference-action" onClick={deleteNode} aria-label={remove_label} title={remove_label}><TbX aria-hidden="true" /></button> : null}
-    </span>
+    </AgentMentionBadge>
   </NodeViewWrapper>;
 }
 

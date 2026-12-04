@@ -1,5 +1,5 @@
-/** Shared public roles for Downcity, Graph and Mono, available in Desktop and standalone ThemeContainer. */
-:is([data-theme="downcity"], [data-theme="graph"], [data-theme="mono"]) {
+/** Shared public roles for Desktop themes, also available in standalone ThemeContainer. */
+:is([data-theme="downcity"], [data-theme="graph"], [data-theme="mono"], [data-theme="bauhaus"]) {
   --surface-subtle: var(--base-subtle);
   --surface-emphasis: var(--base-emphasis);
   --interaction-hover: var(--base-hover);

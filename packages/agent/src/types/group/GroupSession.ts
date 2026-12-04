@@ -44,6 +44,8 @@ export interface GroupPromptResult {
 export interface GroupPromptInput {
   /** 用户消息正文。 */
   readonly query: string;
+  /** 可选的业务请求身份；同一会话重试相同正文时复用，避免重复写入或调度。 */
+  readonly request_id?: string;
 }
 
 /** GroupSession 列表使用的轻量摘要，不加载消息历史。 */

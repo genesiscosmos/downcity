@@ -1,6 +1,31 @@
-/** Content containers and rows share roles without adding decorative boundaries. */
+/** Content roles share the host's text hierarchy; component boundaries follow their existing contracts. */
 :where(:root), [data-theme] {
   --surface-subtle-foreground: var(--tone-neutral-solid);
   --surface-focus-ring: var(--tone-neutral-solid);
   --surface-disabled-foreground: var(--tone-neutral-solid);
+}
+
+/**
+ * Settings groups deepen the page in light mode; dark mode keeps the raised recipe.
+ * Rebind the complete existing subtle recipe on the group so descendant role aliases
+ * resolve locally. Explicit custom Surface names and application overrides remain intact.
+ * Each theme root owns its mode, including nested ThemeContainers and system-mode sync.
+ */
+@scope (:root, [data-theme]) to ([data-theme]) {
+  :where(:scope:not(.dark, [data-mode="dark"])) :where(.dc-setting-group[data-surface="raised"]) {
+    --surface-background: var(--theme-surface-subtle-background);
+    --surface-object-background: var(--theme-surface-subtle-object-background);
+    --surface-object-hover: var(--theme-surface-subtle-object-hover);
+    --surface-object-pressed: var(--theme-surface-subtle-object-pressed);
+    --surface-selected-hover: var(--theme-surface-subtle-selected-hover);
+    --surface-selected-pressed: var(--theme-surface-subtle-selected-pressed);
+    --surface-nested-action-hover: var(--theme-surface-subtle-nested-action-hover);
+    --surface-nested-action-pressed: var(--theme-surface-subtle-nested-action-pressed);
+    --surface-reference-background: var(--theme-surface-subtle-reference-background);
+    --surface-reference-hover: var(--theme-surface-subtle-reference-hover);
+    --surface-reference-pressed: var(--theme-surface-subtle-reference-pressed);
+    --surface-divider: var(--theme-surface-subtle-divider);
+    --surface-border-subtle: var(--theme-surface-subtle-border-subtle);
+    --surface-raised-background: var(--theme-surface-raised-background);
+  }
 }

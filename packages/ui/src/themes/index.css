@@ -8,14 +8,15 @@
 @import "./palettes/red.css";
 @import "./palettes/foundations.css";
 @import "./palettes/control-states.css";
+@import "./palettes/bauhaus.css";
+@import "./palettes/graph.css";
+@import "./palettes/mono.css";
 @import "./definitions/neutral.css";
 @import "./definitions/zinc.css";
 @import "./definitions/slate.css";
 @import "./definitions/stone.css";
 @import "./definitions/blue.css";
 @import "./definitions/downcity.css";
-@import "./definitions/graph.css";
-@import "./definitions/mono.css";
 @import "./definitions/desktop-roles.css";
 @import "./semantic.css";
 @import "./surfaces/index.css";
@@ -55,3 +56,8 @@
 @import "./components/activity-composite.css";
 
 @import "./components/desktop-adapters.css";
+
+/* Complete identity recipes follow shared contracts, including dark Button states. */
+@import "./definitions/graph.css";
+@import "./definitions/mono.css";
+@import "./definitions/bauhaus.css";

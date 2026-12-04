@@ -4,25 +4,10 @@
  * 不修改全局 Button/Input/Popover，也不依赖 Desktop 选择器或宿主 CSS。
  * 字段消费宿主的局部 field 实色角色；独立使用时由 SDK 主题提供完整状态色。
  */
-import { cva } from "class-variance-authority";
-
 export const chat_model_trigger_class_name = "h-6 w-auto min-w-0 gap-1 rounded-full border-none px-1.5 text-2xs font-normal leading-4 [&_svg]:size-3.5";
 
-export const model_field_surface_class_name = "dc-chat-model-field rounded-control border-0 font-normal shadow-none transition-colors disabled:cursor-not-allowed";
-
-export const model_field_trigger_variants = cva("inline-flex min-w-0 items-center gap-2 [&_svg]:size-4 [&_svg]:shrink-0", {
-  variants: {
-    control_size: {
-      compact: "h-6 px-1.5 text-2xs leading-4",
-      default: "h-8 px-2.5 text-xs leading-5",
-      large: "h-10 px-3 text-sm leading-6",
-    },
-  },
-  defaultVariants: { control_size: "compact" },
-});
-
 // Portal 根显式选择 Surface，字段直接消费该根的共享契约。
-export const model_popover_class_name = "dc-menu-surface p-0";
+export const model_popover_class_name = "dc-menu-surface";
 export const model_preview_class_name = "dc-hover-card dc-floating-motion rounded-surface p-0";
 
 export const model_menu_item_class_name = "dc-menu-item";
