@@ -17,6 +17,8 @@ yarn.lock
 bun.lock
 # pnpm 的本地内容寻址存储：pnpm 在仓库根目录生成，不应入库
 .pnpm-store/
+# 本地验证、发布临时产物与依赖缓存
+/.tmp/
 
 .agents/
 .claude/
