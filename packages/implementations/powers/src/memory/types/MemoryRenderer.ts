@@ -10,6 +10,8 @@ export interface MemoryRecordsViewProps {
   power: PowerMainviewComponentProps["power"];
   /** 现有主题与共享组件。 */
   ui: PowerMainviewComponentProps["ui"];
+  /** 内嵌分类已由宿主页签命名，隐藏集合内重复标题。 */
+  readonly embedded?: boolean;
   /** 是否提供记录搜索；Agent 内嵌入口默认开启，主分类列表关闭。 */
   readonly searchable?: boolean;
   /** 数据归属类别。 */

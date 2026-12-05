@@ -84,11 +84,11 @@ function ApprovalCard({ part, respond, presentation, external_heading }: AgentIn
       ? <pre className="interaction-command interaction-command-standalone">{detail}</pre>
       : <details className="interaction-command"><summary aria-label={translate("chat:attachment.show_details")}><code>{detail}</code></summary><pre>{detail}</pre></details> : null}
     {presentation === "input" ? <>
-      <InteractionNote value={note} disabled={Boolean(submitting)} set_value={set_note} />
+      <InteractionNote collapsible value={note} disabled={Boolean(submitting)} set_value={set_note} />
       {submit_error ? <p role="alert" className="interaction-error">{submit_error}</p> : null}
       <footer className="interaction-card-actions interaction-approval-actions">
-        <StatusPanelButton variant="primary" size="chat-action" disabled={Boolean(submitting)} aria-busy={submitting === "approve"} onClick={() => void submit("approved")}>{submitting === "approve" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbCheck aria-hidden="true" />}{translate("chat:activity.allow")}</StatusPanelButton>
-        <StatusPanelButton size="chat-action" disabled={Boolean(submitting)} aria-busy={submitting === "deny"} onClick={() => void submit("denied")}>{submitting === "deny" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbX aria-hidden="true" />}{translate("chat:activity.deny")}</StatusPanelButton>
+        <StatusPanelButton variant="primary" size="action" disabled={Boolean(submitting)} aria-busy={submitting === "approve"} onClick={() => void submit("approved")}>{submitting === "approve" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbCheck aria-hidden="true" />}{translate("chat:activity.allow")}</StatusPanelButton>
+        <StatusPanelButton size="action" disabled={Boolean(submitting)} aria-busy={submitting === "deny"} onClick={() => void submit("denied")}>{submitting === "deny" ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : <TbX aria-hidden="true" />}{translate("chat:activity.deny")}</StatusPanelButton>
       </footer>
     </> : <>
       <Input className="approval-note-input" aria-label={translate("chat:activity.additional_note")} placeholder={translate("chat:activity.additional_note_placeholder")} disabled={Boolean(submitting)} value={note} onChange={(event) => set_note(event.target.value)} />
@@ -144,18 +144,23 @@ function QuestionCard({ part, respond, answer_placeholder, presentation, externa
   const shared_heading = presentation === "input" && external_heading?.title.trim() === question.question.trim();
   const prompt_id = shared_heading ? external_heading.title_id : `${part.interaction_id}-${question.question_id}-prompt`;
   return <form className="interaction-card question-interaction" data-presentation={presentation} aria-labelledby={prompt_id} aria-busy={submitting} onSubmit={(event) => void submit(event)}>
-    {!shared_heading || questions.length > 1 ? <header className="interaction-card-header">
+    {!shared_heading || (questions.length > 1 && presentation !== "input") ? <header className="interaction-card-header">
       {!shared_heading ? <div className="question-prompt" id={prompt_id}>{question.question}</div> : null}
-      {questions.length > 1 ? <nav className="interaction-navigation" aria-label={request.title || translate("chat:activity.input_required")}>
+      {questions.length > 1 && presentation !== "input" ? <nav className="interaction-navigation" aria-label={request.title || translate("chat:activity.input_required")}>
         <StatusPanelButton size="icon" aria-label={translate("chat:activity.previous")} disabled={submitting || current_index === 0} onClick={() => set_current_index((value) => value - 1)}><TbChevronLeft /></StatusPanelButton>
         <span className="interaction-page">{current_index + 1} / {questions.length}</span>
         <StatusPanelButton size="icon" aria-label={translate("chat:activity.next")} disabled={submitting || last} onClick={() => set_current_index((value) => value + 1)}><TbChevronRight /></StatusPanelButton>
       </nav> : null}
     </header> : null}
     <QuestionField question={question} placeholder={answer_placeholder} value={answers[question.question_id]} disabled={submitting} labelled_by={prompt_id} set_value={(value) => set_answers((current) => ({ ...current, [question.question_id]: value }))} />
-    {presentation === "input" && !private_question ? <InteractionNote value={note} disabled={submitting} set_value={set_note} /> : null}
+    {presentation === "input" && !private_question ? <InteractionNote collapsible value={note} disabled={submitting} set_value={set_note} /> : null}
     {submit_error ? <p role="alert" className="interaction-error">{submit_error}</p> : null}
     <footer className="interaction-card-actions">
+      {presentation === "input" && questions.length > 1 ? <nav className="interaction-navigation" aria-label={request.title || translate("chat:activity.input_required")}>
+        <StatusPanelButton size="icon" aria-label={translate("chat:activity.previous")} disabled={submitting || current_index === 0} onClick={() => set_current_index((value) => value - 1)}><TbChevronLeft /></StatusPanelButton>
+        <span className="interaction-page" aria-live="polite">{current_index + 1} / {questions.length}</span>
+        <StatusPanelButton size="icon" aria-label={translate("chat:activity.next")} disabled={submitting || last} onClick={() => set_current_index((value) => value + 1)}><TbChevronRight /></StatusPanelButton>
+      </nav> : null}
       {presentation !== "input" && !private_question ? <InteractionNote value={note} disabled={submitting} set_value={set_note} /> : null}
       {presentation === "input"
         ? <StatusPanelButton variant="primary" size="action" type="submit" disabled={!current_complete || submitting} aria-busy={submitting}>{submitting ? <TbLoader2 aria-hidden="true" className="animate-spin" /> : last ? <TbCheck aria-hidden="true" /> : <TbChevronRight aria-hidden="true" />}{translate(last ? "chat:activity.submit" : "chat:activity.next")}</StatusPanelButton>
@@ -181,10 +186,15 @@ export function QuestionField({ question, value, disabled, labelled_by, set_valu
   })}</fieldset>;
 }
 
-/** 可选补充说明由展示上下文决定位置；Inbox 独占一行，聊天保留原操作栏布局。 */
-function InteractionNote({ value, disabled, set_value }: InteractionNoteProps) {
+/** Inbox 补充说明按需展开，内容留在同一表单中，提交失败不会卸载输入。 */
+function InteractionNote({ value, disabled, set_value, collapsible }: InteractionNoteProps) {
   const translate = use_control_translation();
-  return <Input className="interaction-note-input" aria-label={translate("chat:activity.additional_note")} placeholder={translate("chat:activity.additional_note_placeholder")} disabled={disabled} value={value} onChange={(event) => set_value(event.target.value)} />;
+  const [expanded, set_expanded] = useState(Boolean(value));
+  const input = <Input className="interaction-note-input" aria-label={translate("chat:activity.additional_note")} placeholder={translate("chat:activity.additional_note_placeholder")} disabled={disabled} value={value} onChange={(event) => set_value(event.target.value)} />;
+  return collapsible ? <details className="interaction-note" open={expanded || Boolean(value)} onToggle={(event) => set_expanded(event.currentTarget.open)}>
+    <summary>{translate("chat:activity.additional_note")}</summary>
+    {input}
+  </details> : input;
 }
 
 /** 只读记录显示真实终态，已回答的问题按标签回显，避免重复渲染可编辑表单。 */

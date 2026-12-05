@@ -53,19 +53,18 @@ export function MemoryCollection(props: MemoryRecordsViewProps) {
       title: record ? memory_title(record) : `新增${noun}`, input: { ...routing, kind, ...(record ? { memory_id: record.memory_id } : { create: true }) } });
   };
   return <div ref={region} style={{ display: "flex", flexDirection: "column", gap: "1rem", minWidth: 0 }}>
-    <Toolbar title={<Inline><span>{props.title ?? (scope === "workspace" ? "项目知识" : scope === "agent" ? `Agent ${noun}` : kind === "agreement" ? "用户约定" : "用户知识")}</span>
-      {loaded_key === query_key && listing ? <Status>{listing.total}</Status> : null}</Inline>}
-      actions={<Inline>
-        {props.toolbar}
-        <label style={{ display: "inline-flex", alignItems: "center", gap: ".5rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>排序<Select value={sort} options={[{ value: "updated_at", label: "最近更新" }, { value: "created_at", label: "最近创建" }]}
-          on_value_change={(value) => on_collection_change?.({ sort: value, offset: 0 })} /></label>
-        <Button on_click={() => navigate()}>新增{noun}</Button>
-        <ItemMenu label="记忆列表操作" actions={[{ action_id: "refresh", label: "刷新", disabled: loading, on_select: () => set_revision((value) => value + 1) }]} />
-      </Inline>} />
-    {props.searchable !== false ? <label style={{ fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>搜索{noun}<Input value={query} placeholder={`搜索${noun}…`} on_value_change={(value) => { set_query(value); on_collection_change?.({ offset: 0 }); }} /></label> : null}
+    {!props.embedded ? <Toolbar title={<Inline><span>{props.title ?? (scope === "workspace" ? "项目知识" : scope === "agent" ? `Agent ${noun}` : kind === "agreement" ? "用户约定" : "用户知识")}</span>
+      {loaded_key === query_key && listing ? <Status>{listing.total}</Status> : null}</Inline>} /> : null}
+    <Inline fill>
+      {props.searchable !== false ? <Input fill type="search" value={query} placeholder={`搜索${noun}…`} on_value_change={(value) => { set_query(value); on_collection_change?.({ offset: 0 }); }} /> : props.toolbar ?? <span />}
+      <Select value={sort} options={[{ value: "updated_at", label: "最近更新" }, { value: "created_at", label: "最近创建" }]} on_value_change={(value) => on_collection_change?.({ sort: value, offset: 0 })} />
+      <Button on_click={() => navigate()}>新增</Button>
+      <ItemMenu label="记忆列表操作" actions={[{ action_id: "refresh", label: "刷新", disabled: loading, on_select: () => set_revision((value) => value + 1) }]} />
+    </Inline>
+    {props.searchable !== false ? props.toolbar : null}
     {error ? <Callout tone="danger">{error}</Callout> : null}
     {loading || loaded_key !== query_key ? error ? null : <LoadingState label="正在读取记忆…" />
-      : !listing?.items.length ? <EmptyState title={`还没有${noun}`} size="compact" />
+      : !listing?.items.length ? <EmptyState title={search_query ? `没有匹配的${noun}` : `还没有${noun}`} size="compact" />
       : <Group>{listing.items.map((item) => <MemoryPreviewRow key={item.memory_id} record={item}
         selected={selected === item.memory_id} on_select={() => navigate(item)} ui={ui} />)}</Group>}
     {!search_query && listing && listing.total > 30 ? <Inline>
@@ -90,7 +89,7 @@ function MemoryPreviewRow({ record, selected, on_select, ui }: {
   return <div data-memory-row="" aria-current={selected ? "true" : undefined} style={{ minWidth: 0, background: selected ? "var(--interaction-selected)" : undefined }}>
     <Row on_click={on_select}
       label={record.kind === "knowledge" ? <span title={record.title} style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{record.title}</span>
-        : <span title={content} style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere", lineHeight: 1.6 }}>{content}</span>}
+        : <span title={content} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.6 }}>{content}</span>}
       description={record.kind === "knowledge" && content && content !== record.title ? <span title={content} style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{content}</span> : undefined}
       trailing={<time title={memory_time(record.updated_at)} style={{ flexShrink: 0, fontSize: "var(--text-2xs, .6875rem)", color: "var(--muted-foreground)", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{short_time}</time>} />
   </div>;

@@ -533,7 +533,8 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     onDestroy: () => { flush_pending_draft(); editor_ref.current = null; },
   }, []);
   const can_stop = Boolean(props.stop_session) && (busy || stopping) && !props.compact && !props.task_inline && !props.edit_mode;
-  const show_stop = can_stop && input_empty;
+  /** 发送与停止共用入口；停止期间保留加载状态，不随继续输入切换。 */
+  const show_stop = can_stop && (stopping || input_empty);
   const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="rounded-item" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare />}</Button> : null;
   /**
    * 本次提交是否会落到待发送队列。
@@ -745,7 +746,6 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         */}
         {input_empty && props.expand_visibility !== "always" ? null : props.expand}
         {!props.compact || props.task_inline ? props.submit_toolbar : null}
-        {can_stop && !show_stop ? stop_button : null}
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>

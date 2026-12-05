@@ -66,7 +66,7 @@
     background: var(--menu-item-active-background, var(--surface-field-focus));
     color: var(--menu-item-active-foreground, var(--surface-foreground));
   }
-  .dc-menu-item:where(:focus-visible) { outline: 1px solid var(--menu-item-focus-ring); outline-offset: -1px; }
+  .dc-menu-item:where(:focus-visible) { outline: none; }
   .dc-menu-label { padding: calc(var(--ui-spacing) * 2); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
   .dc-menu-label:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
   .dc-menu-separator { height: 1px; margin: var(--ui-spacing) calc(var(--section_padding, var(--ui-spacing)) * -1); background: var(--menu-separator-background, var(--surface-divider)); }

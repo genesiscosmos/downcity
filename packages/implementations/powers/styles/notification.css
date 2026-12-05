@@ -28,7 +28,7 @@
 .inbox-detail { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .inbox-detail-actions { display: flex; flex-shrink: 0; align-items: center; gap: .25rem; }
 /* 阅读列在 Page 水平居中，内部标题、身份与正文共用左缘。 */
-.inbox-detail-content { box-sizing: border-box; width: 100%; max-width: 56rem; min-width: 0; margin-inline: auto; padding: 2rem 2.5rem 4rem; }
+.inbox-detail-content { box-sizing: border-box; width: 100%; max-width: 52rem; min-width: 0; margin-inline: auto; padding: 2rem 2.5rem 4rem; }
 .inbox-detail-heading { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2rem; }
 .inbox-detail-heading h1 { margin: 0; font-size: var(--text-2xl, 1.5rem); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
 .inbox-detail-byline { display: flex; align-items: center; gap: .75rem; min-width: 0; }
@@ -45,7 +45,7 @@
 .inbox-result > .inbox-inline-error { margin-top: 1rem; }
 .inbox-origin { font-size: var(--text-2xs, .6875rem); color: var(--muted-foreground); }
 .inbox-origin summary { cursor: pointer; width: fit-content; }
-.inbox-origin summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.inbox-origin summary:focus-visible { outline: none; background: var(--interaction-hover); }
 .inbox-origin dl { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: .5rem .75rem; margin-top: .75rem; }
 .inbox-origin dd { margin: 0; overflow-wrap: anywhere; font-family: var(--font-mono); }
 .inbox-resolution { display: flex; gap: .75rem; align-items: flex-start; padding-block: .5rem; }

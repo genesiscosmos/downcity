@@ -31,8 +31,8 @@ const KIND_LABELS: Record<MemoryJobView["kind"], string> = {
 };
 
 /** One records view shared by the user page and the fixed Agent page. */
-export function MemoryJobs({ power, ui, scope = "user", agent_id }: MemoryJobsProps) {
-  const { Button, Callout, EmptyState, Group, Inline, LoadingState, Row, Status, Toolbar } = ui.components;
+export function MemoryJobs({ power, ui, scope = "user", agent_id, embedded }: MemoryJobsProps) {
+  const { Button, Callout, EmptyState, Group, Inline, ItemMenu, LoadingState, Row, Status, Toolbar } = ui.components;
   const [page, set_page] = useState<MemoryJobsPage>();
   const [offset, set_offset] = useState(0);
   const [revision, set_revision] = useState(0);
@@ -65,16 +65,16 @@ export function MemoryJobs({ power, ui, scope = "user", agent_id }: MemoryJobsPr
     return () => { disposed = true; if (timer) clearTimeout(timer); };
   }, [agent_id, scope, offset, power, revision, ui.revision]);
 
-  return <><Toolbar title="处理记录" actions={<Button disabled={loading} on_click={() => set_revision((value) => value + 1)}>刷新</Button>} />
+  return <><Toolbar title={embedded ? undefined : "处理记录"} actions={<ItemMenu label="处理记录操作" actions={[{ action_id: "refresh", label: "刷新", disabled: loading, on_select: () => set_revision((value) => value + 1) }]} />} />
     {error ? <Callout tone="danger">{error}</Callout> : null}
     {loading ? <LoadingState label="正在读取处理记录…" /> : !page?.items.length ? <EmptyState title="还没有处理记录" /> : <>
       <Group>{page.items.map((job) => <Row key={job.job_id} label={KIND_LABELS[job.kind]}
-        description={`${job.scope === "user" ? "用户记忆" : "Agent 私有记忆"} · ${new Date(job.updated_at).toLocaleString()}`}
+        description={new Date(job.updated_at).toLocaleString()}
         trailing={<Status tone={job.status === "failed" ? "danger" : job.status === "succeeded" ? "success" : "muted"}>{STATUS_LABELS[job.status]}</Status>}
         on_click={() => ui.open_view({ view_id: "memory_job_detail", resource_key: job.job_id, title: KIND_LABELS[job.kind], input: { job_id: job.job_id } })} />)}</Group>
-      <Inline><Button disabled={!offset} on_click={() => set_offset(Math.max(0, offset - PAGE_SIZE))}>上一页</Button>
+      {page.total > PAGE_SIZE ? <Inline><Button disabled={!offset} on_click={() => set_offset(Math.max(0, offset - PAGE_SIZE))}>上一页</Button>
         <Status>{offset + 1}–{offset + page.items.length} / {page.total}</Status>
-        <Button disabled={offset + PAGE_SIZE >= page.total} on_click={() => set_offset(offset + PAGE_SIZE)}>下一页</Button></Inline>
+        <Button disabled={offset + PAGE_SIZE >= page.total} on_click={() => set_offset(offset + PAGE_SIZE)}>下一页</Button></Inline> : null}
     </>}
   </>;
 }

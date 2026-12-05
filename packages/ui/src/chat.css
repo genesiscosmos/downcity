@@ -16,11 +16,11 @@
   white-space: normal;
 }
 
-/* 输入区两侧与纵向外边距共用同一尺寸，达到宽度上限后保持居中。 */
+/* 输入区与消息列共用阅读宽度和侧边留白，顶部不留外边距。 */
 .chat-composer {
-  width: calc(100% - 2 * var(--chat-composer-spacing, 0.5rem));
+  width: calc(100% - 2 * var(--chat-gutter, 1rem));
   max-width: var(--chat-content-width, 48rem);
-  margin: var(--chat-composer-spacing, 0.5rem) auto;
+  margin: 0 auto var(--chat-composer-spacing, 0.5rem);
   border-radius: var(--radius-surface);
   /* SDK chat-composite 统一绘制状态；菜单需要超出输入外壳显示。 */
   overflow: visible;

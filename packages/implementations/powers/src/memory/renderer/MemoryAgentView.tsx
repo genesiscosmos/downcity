@@ -12,8 +12,8 @@ function Memory_agent_content({ agent_id, power, ui }: PowerAgentConfigComponent
   return <Page><Tabs value={section} label="Agent 记忆" variant="segmented" items={[
     { value: "agreement", label: "持续约定" }, { value: "knowledge", label: "知识" }, { value: "jobs", label: "处理记录" },
   ]} on_value_change={set_section} />
-    <div hidden={section !== "agreement"}><Memory_records_view power={power} ui={ui} scope="agent" agent_id={agent_id} kind="agreement" /></div>
-    <div hidden={section !== "knowledge"}><Memory_records_view power={power} ui={ui} scope="agent" agent_id={agent_id} kind="knowledge" /></div>
+    <div hidden={section !== "agreement"}><Memory_records_view power={power} ui={ui} scope="agent" agent_id={agent_id} kind="agreement" embedded /></div>
+    <div hidden={section !== "knowledge"}><Memory_records_view power={power} ui={ui} scope="agent" agent_id={agent_id} kind="knowledge" embedded /></div>
     {section === "jobs" ? <MemoryJobs power={power} ui={ui} scope="agent" agent_id={agent_id} embedded /> : null}
   </Page>;
 }
