@@ -31,6 +31,20 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   const [selected_tab, set_selected_tab] = useState("");
   const [input_focus_request, request_input_focus] = useState(0);
   const handled_input_focus = useRef(0);
+  const owns_focus = useRef(false);
+  // DOM 隐藏或移除会把 activeElement 置为 body，且不一定派发 blur；保留最近一次用户焦点归属。
+  useLayoutEffect(() => {
+    const root = composer_ref.current;
+    if (!composer || !root) return;
+    const owner_document = root.ownerDocument;
+    const track_focus_owner = (event: Event) => { owns_focus.current = event.target instanceof Node && root.contains(event.target); };
+    owner_document.addEventListener("focusin", track_focus_owner, true);
+    owner_document.addEventListener("pointerdown", track_focus_owner, true);
+    return () => {
+      owner_document.removeEventListener("focusin", track_focus_owner, true);
+      owner_document.removeEventListener("pointerdown", track_focus_owner, true);
+    };
+  }, [Boolean(composer)]);
   const seen_interaction_keys = useRef(new Set<string>());
   const [submitted_keys, set_submitted_keys] = useState<ReadonlySet<string>>(() => new Set());
   const pending = interactions?.items.filter((item) => item.part.status === "pending"
@@ -70,16 +84,17 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   const has_content = available_tabs.size > 0;
   // 返回按钮激活后，在 hidden/inert 已解除时恢复所属编辑器选区。
   // 分类方向键仅移动焦点，不发起编辑器聚焦。
+  const focus_input = composer?.focus_input;
   useLayoutEffect(() => {
-    if (active_tab || !composer || input_focus_request === handled_input_focus.current) return;
+    if (active_tab || !focus_input || input_focus_request === handled_input_focus.current) return;
     handled_input_focus.current = input_focus_request;
-    composer.focus_input();
-  }, [active_tab, composer, input_focus_request]);
+    return focus_input();
+  }, [active_tab, focus_input, input_focus_request]);
   useLayoutEffect(() => {
     if (!selected_tab || active_tab) return;
     set_selected_tab("");
-    // 集合清空时浏览器可能已把焦点移至 body；明确恢复所属输入，不依赖旧 activeElement。
-    if (composer) request_input_focus(current => current + 1);
+    // 仅正在操作的 composer 自动接回输入；后台实例或外部控件不失去焦点。
+    if (composer && owns_focus.current) request_input_focus(current => current + 1);
   }, [active_tab, selected_tab, Boolean(composer)]);
   // 自动展开也要露出滚动区内的当前入口，只调整横向位置，不移动输入区或页面。
   useLayoutEffect(() => {
@@ -182,7 +197,11 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
             data-status-option={option.value} aria-pressed={active_tab === option.value}
             data-surface={active_tab === option.value ? "raised" : undefined}
             aria-controls={`${panel_id}-${encodeURIComponent(option.value)}-content`}
-            onClick={() => set_selected_tab(current => current === option.value ? "" : option.value)}
+            onClick={() => {
+              set_selected_tab(active_tab === option.value ? "" : option.value);
+              // 再次激活当前分类也是明确返回，和返回按钮共用提交后的选区恢复。
+              if (active_tab === option.value) request_input_focus(current => current + 1);
+            }}
             className="chat-status-tab text-2xs"><span aria-hidden="true" className="chat-status-tab-shape" /><span className="chat-status-tab-label">{option.label}</span></Button>)}
           </div>
         </div>

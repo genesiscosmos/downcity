@@ -142,8 +142,8 @@ export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> 
 
 /** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */
 export interface ChatInputSurfaceSlots {
-  /** 正文可见后恢复本编辑器焦点及当前选区，不移动光标或滚动页面；组合方在切回输入的提交后调用。 */
-  focus_input: () => void;
+  /** 正文可见的提交后请求恢复本编辑器及当前选区，不滚动页面；返回清理函数以在页面切换或卸载时撤销未执行的聚焦。用户已移动焦点、编辑器隐藏或只读时不聚焦。 */
+  focus_input: () => void | (() => void);
   /** 应用到实际外壳的语义、尺寸和编辑态；组合方可用稳定 ThemeContainer 承载完整局部主题。 */
   container_props: ChatInputContainerProps;
   /** 编辑器正文、候选与错误；必须持续挂载以保留草稿、选区和附件。 */

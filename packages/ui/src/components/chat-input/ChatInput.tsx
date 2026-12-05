@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import type { JSONContent } from "@tiptap/core";
 import { flushSync } from "react-dom";
 import { begin_submission_lock, use_submission_lock } from "./submission_lock";
+import { schedule_composer_focus } from "./composer_focus";
 import { Fragment, Slice, type Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { EditorState, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
@@ -710,6 +711,12 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     if (editor) editor.setEditable(!props.read_only && !input_locked, false);
   }, [editor, props.read_only, input_locked]);
 
+  const focus_input = useCallback(() => {
+    if (!editor || editor.isDestroyed) return;
+    return schedule_composer_focus(editor, () => props_ref.current.editor_key === props.editor_key
+      && props_ref.current.draft_scope === props.draft_scope && !props_ref.current.read_only);
+  }, [editor, props.editor_key, props.draft_scope]);
+
   const content = <>
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
@@ -745,7 +752,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>;
   const slots: ChatInputSurfaceSlots = { content, add_content, toolbar, submit,
-    focus_input: () => { if (editor && !editor.isDestroyed) editor.commands.focus(undefined, { scrollIntoView: false }); },
+    focus_input,
     container_props: {
     role: props.edit_mode ? "group" : undefined,
     "aria-label": props.edit_mode?.aria_label,
