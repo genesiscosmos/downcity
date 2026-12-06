@@ -66,8 +66,8 @@ export interface ActiveSessionTurnState {
 
 /** 原请求的幂等结果查询；当前 Retry 调用不得覆盖原接收句柄。 */
 export interface SessionPromptLookupOptions {
-  /** 被查询的原业务输入身份。 */ identity: PromptRequestIdentity;
-  /** canonical 输入事实的唯一来源。 */ messages: SessionMessages;
+  /** 本次权威查询已经读到的输入事实；不存在时不在结果解析器中重复查询。 */
+  existing: import("@/session/loop/SessionInputFacts.js").SessionInputFact | null;
   /** 当前活动方法调用，仅原调用可以复用其未完成句柄。 */ active_turn: ActiveSessionTurnState | null;
   /** 原结果与 Turn 当前结果共用的完成记录端口。 */ completions?: SessionCompletionPort;
   /** 当前 Session 稳定标识。 */ session_id: string;

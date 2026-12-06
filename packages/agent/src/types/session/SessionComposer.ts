@@ -75,8 +75,10 @@ export interface SessionComposeInput {
   session: SessionComposeIdentity;
   /** 当前 Step 已生效的运行状态。 */
   state: SessionComposeState;
-  /** 调用方读取的 canonical history 只读快照，按 sequence 升序。 */
-  history: readonly SessionMessage[];
+  /** 当前组装用途；system 只消费基础 system，Composer 可跳过消息转换。 */
+  purpose: "system" | "step";
+  /** 按需读取 canonical 历史，省略参数取得完整历史；范围从指定 Message 起（包含边界），按 sequence 升序。 */
+  read_history: (from_sequence?: number) => Promise<readonly SessionMessage[]>;
   /** 当前 Composer 命名空间内的派生表事务。 */
   derived: SessionDerivedStore;
   /** 当前 Turn 快照。 */

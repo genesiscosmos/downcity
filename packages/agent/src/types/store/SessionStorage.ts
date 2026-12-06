@@ -78,8 +78,8 @@ export interface SessionStorage extends SessionDescriptor {
 
   /** 定向读取最近实际计量与包含清空操作的持久版本，不恢复执行器。 */
   read_context_usage(): Promise<import("@downcity/type").SessionContextUsageState>;
-  /** 读取全部 canonical Message 聚合。 */
-  list_messages(): Promise<SessionMessage[]>;
+  /** 按 sequence 升序读取 canonical Message 聚合；可选包含式下界避免加载 checkpoint 前的历史。 */
+  list_messages(from_sequence?: number): Promise<SessionMessage[]>;
   /** 在存储拥有者侧读取输入内容版本、附件引用和交互状态，不返回历史正文。 */
   read_input_versions(): Promise<import("./SessionInputVersions.js").SessionInputVersions>;
   /** 检查 canonical 用户消息或 Input 内容是否登记该精确附件路径，不加载完整历史。 */
@@ -109,12 +109,7 @@ export interface SessionStorage extends SessionDescriptor {
   /** 原子写入变化 Parts 后提交 envelope 与稳定水位；拒绝前缀修改、删除、越界及未终态边界。 */
   update_message(input: SessionMessageUpdate): Promise<void>;
   /** 按 Message sequence 向前分页。 */
-  list_message_page(input?: {
-    /** 返回该 sequence 之前的 Message。 */
-    before_sequence?: number;
-    /** 单页最大 Message 数量。 */
-    limit?: number;
-  }): Promise<SessionMessage[]>;
+  list_message_page(input?: import("./AgentSessionMessages.js").AgentSessionMessagePageInput): Promise<SessionMessage[]>;
   /** 读取需要由 SessionMessages 收口的非终态 Agent Message。 */
   list_recoverable_agent_messages(): Promise<SessionAgentMessage[]>;
   /** 读取指定 Turn 的最后一条 Agent Message。 */

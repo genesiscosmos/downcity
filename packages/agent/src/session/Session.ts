@@ -9,6 +9,7 @@
 
 import { type ModelClient, read_model_context_window, read_model_label, type AgentTool as Tool, normalize_session_descriptor, session_call_context } from "@downcity/type";
 import { submit_with_execution_lease } from "./SessionExecutionLease.js";
+import { SessionPromptTiming } from "./SessionPromptTiming.js";
 import { SessionMessages } from "@/session/messages/SessionMessages.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
@@ -356,11 +357,16 @@ export class Session implements AgentSession {
    * 追加一条新的 Session prompt。
    */
   async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
-    return await submit_with_execution_lease(this.acquire_execution, () => this.submit_prompt(input, options), this.id, input.request_id);
+    const timing = new SessionPromptTiming(this.logger, this.id);
+    try {
+      const handle = await submit_with_execution_lease(this.acquire_execution, () => this.submit_prompt(input, options, timing), this.id, input.request_id);
+      timing.follow(handle);
+      return handle;
+    } catch (error) { timing.finish("rejected"); throw error; }
   }
 
   /** 租约在调用本方法前已同步取得，覆盖初始化等待和排队。 */
-  private async submit_prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
+  private async submit_prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
     this.assert_execution_profile?.();
     if (this.assert_execution_profile && input.powers?.length) throw new Error("execution_profile_immutable: Prompt Powers are not allowed");
     input.abort_signal?.throwIfAborted();
@@ -375,7 +381,7 @@ export class Session implements AgentSession {
         if (Object.hasOwn(tools, power.name)) throw new Error(`Prompt Power name conflicts with existing tool: ${power.name}`);
       }
     }
-    return await this.session_loop.prompt(input, options);
+    return await this.session_loop.prompt(input, options, timing);
   }
 
   /** 仅供持有委派记录的可信运行时回传结果，目标 Turn 结束后不再注入。 */

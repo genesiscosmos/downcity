@@ -47,11 +47,13 @@ export class DefaultSessionComposer implements SessionComposer {
 
   /** 返回显式摘要 system block 与 checkpoint 边界后的 canonical 历史。 */
   async compose(input: SessionComposeInput): Promise<SessionStepInput> {
-    const checkpoint = await read_latest_checkpoint(input.derived);
     const system_blocks = await build_composer_system_blocks(input);
-    const tail = checkpoint
-      ? slice_messages_after_checkpoint(input.history, checkpoint)
-      : input.history;
+    // 基础 system 不依赖消息；冻结时不读取历史或转换模型消息。
+    if (input.purpose === "system") return { system: to_system_messages(system_blocks), system_blocks, messages: [], tools: { ...input.state.tools } };
+    const checkpoint = await read_latest_checkpoint(input.derived);
+    // 包含 checkpoint 所在 Message，随后按 Part 精确截取，保留同 Message 后续内容。
+    const history = await input.read_history(checkpoint?.through_message_sequence);
+    const tail = checkpoint ? slice_messages_after_checkpoint(history, checkpoint) : history;
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
@@ -66,7 +68,7 @@ export class DefaultSessionComposer implements SessionComposer {
         input.state.power_context_blocks ?? [],
       ),
       tools: { ...input.state.tools },
-      context_diagnostics: build_diagnostics(this.name, input.history, checkpoint),
+      context_diagnostics: build_diagnostics(this.name, history, checkpoint),
     };
   }
 
@@ -79,7 +81,7 @@ export class DefaultSessionComposer implements SessionComposer {
 /** 组装当前上下文的只读诊断。 */
 function build_diagnostics(
   composer_name: string,
-  history: SessionComposeInput["history"],
+  history: readonly import("@downcity/type").SessionMessage[],
   checkpoint: ContextCheckpointRow | null,
 ): SessionContextDiagnostics {
   const latest_sequence = history.at(-1)?.sequence;

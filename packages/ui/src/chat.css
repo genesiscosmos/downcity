@@ -31,6 +31,36 @@
   width: 100%;
 }
 
+/* 主操作独立于紧凑工具按钮：发送、加载与停止共用圆形轮廓及主题 primary 状态。 */
+.chat-composer-primary-action.dc-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.chat-composer-primary-action.dc-button > svg {
+  width: 16px;
+  height: 16px;
+}
+.chat-composer-primary-action.dc-button:active:not(:disabled) { transform: scale(0.94); }
+.chat-composer-primary-action.dc-button:focus-visible { outline: none; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer-primary-action.dc-button { transition: none; }
+  .chat-composer-primary-action.dc-button:active:not(:disabled) { transform: none; }
+}
+
+/* Portal 浮层跟随文字光标；尺寸受定位器可用空间约束，隐藏已滚出编辑区的锚。 */
+.chat-composer-caret-positioner[data-anchor-hidden] { visibility: hidden; pointer-events: none; }
+.chat-composer-caret-popup .chat-composer-candidate-menu {
+  max-width: var(--available-width);
+}
+.chat-composer-caret-popup .chat-composer-candidate-scroll {
+  max-height: min(16rem, var(--available-height));
+}
+.chat-composer-caret-popup:focus-visible { outline: none; box-shadow: none; }
+
 .chat-input-editor,
 .chat-input-editor.ProseMirror {
   width: 100%;

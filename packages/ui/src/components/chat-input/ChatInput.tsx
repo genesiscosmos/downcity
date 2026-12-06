@@ -11,6 +11,7 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { TbArrowUp, TbLoader2, TbPaperclip, TbPhoto, TbPlus, TbSquare } from "./input-icons";
 import { InputButton as Button, InputMenu as DropdownMenu, InputMenuContent as DropdownMenuContent, InputMenuItem as DropdownMenuItem, InputMenuTrigger as DropdownMenuTrigger } from "./input-controls";
 import { ComposerMentionMenu } from "./ComposerMentionMenu";
+import { ComposerCaretMenu } from "./ComposerCaretMenu";
 import type { ChatInputSubmitMode } from "../../types/chat-input";
 import type { ChatSlashCommand } from "../../types/chat-input";
 import type { ChatInputMember, ChatInputWorkspaceFile } from "../../types/chat-input";
@@ -161,7 +162,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     let next_slash_query: ComposerQuery | undefined;
     let next_mention_query: ComposerQuery | undefined;
     // 代码块中的 / 和 @ 保留字面量语义；所有查询共享一次文本提取。
-    if ($from.parent.isTextblock && !$from.parent.type.spec.code && (!compact || attachments || members)) {
+    if (current_editor.state.selection.empty && $from.parent.isTextblock && !$from.parent.type.spec.code && (!compact || attachments || members)) {
       const before_cursor = $from.parent.textBetween(0, $from.parentOffset, "\n", "\0");
       const slash_match = compact || props_ref.current.slash_commands_enabled === false ? null : before_cursor.match(/(?:^|\s)\/([^\s/]*)$/);
       const mention_match = attachments || members ? before_cursor.match(/(?:^|\s)@([^\s@]*)$/) : null;
@@ -183,6 +184,14 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     set_slash_query((current) => retain_composer_query(current, next_slash_query));
     set_file_query((current) => retain_composer_query(current, next_file_query));
     set_member_query((current) => retain_composer_query(current, next_member_query));
+  }, []);
+
+  /** 关闭全部 @ 查询，确保文件与 Agent 共用的范围不会重新露出候选面板。 */
+  const dismiss_mention_menu = useCallback(() => {
+    set_member_query(undefined);
+    set_file_query(undefined);
+    member_query_ref.current = undefined;
+    file_query_ref.current = undefined;
   }, []);
 
   const select_group_member = useCallback((member: ChatInputMember) => {
@@ -460,17 +469,16 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         if (!editor_ref.current?.isEditable) return false;
         // IME 确认输入不应选择候选或提交任务。
         if (event.isComposing || view.composing || event.keyCode === 229) return false;
+        if ((member_query_ref.current || file_query_ref.current) && event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          dismiss_mention_menu();
+          return true;
+        }
         if (member_query_ref.current && !event.ctrlKey && !event.metaKey && !event.altKey) {
           const candidates = member_candidates_ref.current;
           const files = props_ref.current.members && props_ref.current.stable_mentions ? file_candidates_ref.current : [];
           const candidate_count = candidates.length + files.length;
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            set_member_query(undefined);
-            member_query_ref.current = undefined;
-            return true;
-          }
           if (candidate_count && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
             event.preventDefault();
             const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -529,13 +537,13 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
       if (changed) update_queries(current_editor);
     },
     onFocus: ({ editor: current_editor }) => { update_queries(current_editor); },
-    onBlur: () => { flush_pending_draft(); set_member_query(undefined); member_query_ref.current = undefined; },
+    onBlur: () => { flush_pending_draft(); dismiss_mention_menu(); },
     onDestroy: () => { flush_pending_draft(); editor_ref.current = null; },
   }, []);
   const can_stop = Boolean(props.stop_session) && (busy || stopping) && !props.compact && !props.task_inline && !props.edit_mode;
   /** 发送与停止共用入口；停止期间保留加载状态，不随继续输入切换。 */
   const show_stop = can_stop && (stopping || input_empty);
-  const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="rounded-item" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare />}</Button> : null;
+  const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="chat-composer-primary-action" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare />}</Button> : null;
   /**
    * 本次提交是否会落到待发送队列。
    *
@@ -722,7 +730,9 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     {attachment_error ? <div className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
-    {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : file_query && file_candidates.length > 0 ? <div data-surface="floating" className="dc-menu-surface chat-composer-candidate-menu absolute bottom-full left-1 z-30 mb-2 w-72 p-1">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="dc-menu-item gap-2 rounded-chip" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div> : null}
+    {editor && (member_query || (file_query && file_candidates.length > 0)) ? <ComposerCaretMenu editor={editor} dismiss={dismiss_mention_menu}>
+      {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : <div data-surface="floating" className="dc-menu-surface chat-composer-candidate-menu w-72 p-1">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="dc-menu-item gap-2 rounded-chip" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div>}
+    </ComposerCaretMenu> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : null}
     {/* 横向留白放在滚动区内部，滚动条贴齐外壳；正文和工具栏保留相同的左侧对齐。 */}
     <div className="chat-composer-editor min-h-20 max-h-60 w-full overflow-y-auto px-2 py-1">
       <EditorContent editor={editor} className="chat-composer-content" />
@@ -749,7 +759,7 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
-        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="rounded-item" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
+        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="chat-composer-primary-action" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>;
   const slots: ChatInputSurfaceSlots = { content, add_content, toolbar, submit,
     focus_input,

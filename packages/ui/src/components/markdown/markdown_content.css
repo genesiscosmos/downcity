@@ -99,7 +99,6 @@
   white-space: pre;
   overflow-wrap: normal;
   word-break: normal;
-  scrollbar-width: thin;
 }
 .markdown-view [data-streamdown="code-block-body"] code,
 .markdown-view [data-streamdown="code-block-body"] code > span,
@@ -131,7 +130,6 @@
   max-width: 100%;
   overflow-x: auto;
   border: 0;
-  scrollbar-width: thin;
 }
 .markdown-view div[data-streamdown="table-wrapper"] table {
   width: max-content !important;
@@ -189,7 +187,6 @@
   white-space: pre;
   overflow-wrap: normal;
   word-break: normal;
-  scrollbar-width: thin;
 }
 .markdown-view pre.markdown-svg-source > code { font: inherit; white-space: inherit; }
 .markdown-view pre.markdown-svg-source:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

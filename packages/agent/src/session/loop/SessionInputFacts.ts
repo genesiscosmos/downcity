@@ -49,8 +49,9 @@ export async function read_prompt_input(
   messages: Pick<SessionMessages, "read_message" | "read_input">,
   identity: PromptRequestIdentity,
 ): Promise<SessionInputFact | null> {
-  const message = await messages.read_message(identity.message_id);
-  const input = await messages.read_input(identity.input_id);
+  const [message, input] = await Promise.all([
+    messages.read_message(identity.message_id), messages.read_input(identity.input_id),
+  ]);
   // 离线迁移保留历史 user-request Message ID；它现在可以是同一 Input 的独立载体。
   // 只有两次查询指向同一消息和同一输入时才接受，跨消息身份碰撞仍然拒绝。
   if (message && input) {

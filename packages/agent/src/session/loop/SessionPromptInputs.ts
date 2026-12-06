@@ -2,10 +2,11 @@
  * Prompt 的 canonical 接收与身份校验。
  * 运行时输入先预持久化附件及记账，再经 Turn 唯一 writer 提交 input；预处理不构成接收。
  */
-import { read_prompt_input } from "./SessionInputFacts.js";
 import { create_turn_handle, create_completed_turn_handle } from "./SessionTurnHandles.js";
 import { completion_unavailable } from "./SessionInputAcceptance.js";
 import { nanoid } from "nanoid";
+import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
+import { describe_prompt_powers } from "../input/PromptPowers.js";
 import type { SessionAgentInputPart, SessionUserMessage } from "@downcity/type";
 import type { NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import { same_session_prompt_actor, session_prompt_actor_schema } from "@/types/sdk/SessionPromptActor.js";
@@ -21,6 +22,17 @@ export function assert_prompt_actor(fact: SessionInputFact, input: NormalizedAge
   if (("role" in fact.input ? "user" : "input") !== input.input_kind) {
     throw new Error("request_id belongs to a different Session input kind");
   }
+}
+
+/** 同一次 canonical 读取同时校验调用对象、Power 与 callback 绑定。 */
+export function assert_prompt_binding(previous: SessionInputFact, input: NormalizedAgentSessionPromptInput): void {
+  assert_prompt_actor(previous, input);
+  if (!is_deep_strict_equal(previous.meta?.powers ?? [], describe_prompt_powers(input.powers ?? []))) {
+    throw new Error("request_id already belongs to different Prompt Powers or query");
+  }
+  if (input.callback && !is_deep_strict_equal(previous.meta?.callback, {
+    name: input.callback.name, data: input.callback.data ?? null, request_id: input.request_id,
+  })) throw new Error("request_id already belongs to a different callback configuration");
 }
 
 /** 单次 Prompt 提交所需的接收边界。 */
@@ -56,8 +68,7 @@ export async function persist_prompt_input(options: SessionPromptPersistence): P
 
 /** 幂等请求始终返回原调用快照，不从同 Turn 的 Retry 句柄借结果。 */
 export async function resolve_idempotent_prompt(options: import("@/types/session/SessionLoop.js").SessionPromptLookupOptions): Promise<import("@/types/sdk/AgentSessionTurn.js").AgentSessionTurnHandle | null> {
-  const { identity, messages, active_turn, completions, session_id } = options;
-  const existing = await read_prompt_input(messages, identity);
+  const { existing, active_turn, completions, session_id } = options;
   if (!existing) return null;
   const turn_id = existing.message.turn_id;
   if (!turn_id) throw new Error("Session prompt request identity conflicts with canonical history");

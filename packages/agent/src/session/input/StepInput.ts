@@ -122,9 +122,9 @@ export class StepInput {
     let composed = await this.options.composer.compose(compose_input);
     let frozen = this.apply_frozen_system(composed);
     // 必要上下文更新与冻结基线重复占用窗口时，在发送前检查点完整替换同源块。
-    const initial_budget = measure_request({ model, system: frozen.system, messages: frozen.messages, tools: frozen.tools as unknown as Record<string, BoundAgentTool>, context_window: compose_input.state.model_context_window });
     const checkpoint_updates = compose_input.state.power_context_blocks.filter(block => block.checkpoint_block);
-    if (checkpoint_updates.length && initial_budget.input_budget !== null && initial_budget.estimated_input_tokens > initial_budget.input_budget) {
+    const initial_budget = checkpoint_updates.length ? measure_request({ model, system: frozen.system, messages: frozen.messages, tools: frozen.tools as unknown as Record<string, BoundAgentTool>, context_window: compose_input.state.model_context_window }) : undefined;
+    if (initial_budget && initial_budget.input_budget !== null && initial_budget.estimated_input_tokens > initial_budget.input_budget) {
       await this.refresh_context_snapshot(checkpoint_updates);
       compose_input = await this.gather(turn_context.model, turn_context, advance_count);
       compose_input = { ...compose_input, state: { ...compose_input.state, power_context_blocks: compose_input.state.power_context_blocks.filter(block => !checkpoint_updates.some(update => update.source_power === block.source_power && update.name === block.name)) } };
@@ -202,7 +202,7 @@ export class StepInput {
       await this.initialize();
       const should_persist = await this.options.store.has_instruction();
       const composed = await this.options.composer.compose(
-        await this.gather(model, undefined, 0, true),
+        await this.gather(model, undefined, 0, true, "system"),
       );
       const next_blocks = resolve_composed_system_blocks(composed);
 
@@ -280,6 +280,7 @@ export class StepInput {
     turn_context: SessionTurnContext | undefined,
     advance_count: number,
     refresh_system = false,
+    purpose: SessionComposeInput["purpose"] = "step",
   ): Promise<SessionComposeInput> {
     const instruction_system_blocks = refresh_system
       ? this.options.get_instruction_system_blocks().map((block) => ({ ...block }))
@@ -378,7 +379,8 @@ export class StepInput {
           ...power_context_blocks,
           ...(turn_context ? prompt_power_context_blocks(turn_context) : []),
         ],      },
-      history: await this.options.store.list_messages(),
+      purpose,
+      read_history: async from_sequence => await this.options.store.list_messages(from_sequence),
       derived: this.derived_store(),
       turn: {
         ...(turn_context ? { turn_id: turn_context.session.turn_id } : {}),
@@ -396,7 +398,7 @@ export class StepInput {
   private async read_frozen_system(model?: ModelClient): Promise<AgentSessionSystemBlock[]> {
     await this.initialize();
     if (!this.frozen_blocks) {
-      const composed = await this.options.composer.compose(await this.gather(model, undefined, 0));
+      const composed = await this.options.composer.compose(await this.gather(model, undefined, 0, false, "system"));
       this.frozen_blocks = resolve_composed_system_blocks(composed);
     }
     return this.frozen_blocks.map((block) => ({ ...block }));

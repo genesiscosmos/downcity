@@ -43,6 +43,8 @@ export interface AgentSessionMessageCommit {
 
 /** 正向返回的历史消息页参数。 */
 export interface AgentSessionMessagePageInput {
+  /** 可选的包含式下界；用于读取 checkpoint 所在 Message 与后续消息。 */
+  from_sequence?: number;
   /** 读取此 sequence 之前的消息，省略表示最新页。 */
   before_sequence?: number;
   /** 默认 50、最大 201，允许领域层多读一条判断 has_more。 */

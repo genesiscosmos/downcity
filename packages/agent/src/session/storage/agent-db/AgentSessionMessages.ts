@@ -93,15 +93,18 @@ export class AgentSessionMessages {
   page(session_id: string, input: AgentSessionMessagePageInput = {}): AgentSessionMessagePage {
     const limit = input.limit ?? 50;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 201) throw new Error("session_message_page_limit_invalid");
-    if (input.before_sequence !== undefined && (!Number.isSafeInteger(input.before_sequence) || input.before_sequence <= 0)) {
-      throw new Error("session_message_page_sequence_invalid");
+    for (const sequence of [input.before_sequence, input.from_sequence]) {
+      if (sequence !== undefined && (!Number.isSafeInteger(sequence) || sequence <= 0)) throw new Error("session_message_page_sequence_invalid");
     }
     return this.owner.read((database) => {
       const record = this.catalog.by_session_id(session_id);
-      const rows = input.before_sequence === undefined
-        ? database.prepare("SELECT * FROM messages WHERE session_key = ? ORDER BY sequence DESC LIMIT ?").all(record.session_key, limit)
-        : database.prepare("SELECT * FROM messages WHERE session_key = ? AND sequence < ? ORDER BY sequence DESC LIMIT ?")
-          .all(record.session_key, input.before_sequence, limit);
+      // 使用现有 (session_key, sequence) 索引收窄 envelope，避免装载已被摘要覆盖的 Parts。
+      const clauses = ["session_key = ?"];
+      const parameters = [record.session_key];
+      if (input.from_sequence !== undefined) { clauses.push("sequence >= ?"); parameters.push(input.from_sequence); }
+      if (input.before_sequence !== undefined) { clauses.push("sequence < ?"); parameters.push(input.before_sequence); }
+      const rows = database.prepare(`SELECT * FROM messages WHERE ${clauses.join(" AND ")} ORDER BY sequence DESC LIMIT ?`)
+        .all(...parameters, limit);
       return { items: this.aggregates(database, record, (rows as unknown as SessionMessageRow[]).reverse()), total: record.message_count };
     });
   }

@@ -55,7 +55,8 @@ function create_input(model) {
       power_system_blocks: [],
       power_context_blocks: [],
     },
-    history: structuredClone(canonical_messages),
+    purpose: "step",
+    read_history: async from_sequence => structuredClone(canonical_messages.filter(message => from_sequence === undefined || message.sequence >= from_sequence)),
     derived: {
       read_checkpoint: async () => null,
       insert_checkpoint: async () => undefined,
@@ -153,6 +154,46 @@ test("Session system 快照与 Custom Composer 的实际模型输入一致", asy
     await agent.dispose();
     await fs.rm(project_root, { recursive: true, force: true });
   }
+});
+
+test("checkpoint 窗口包含边界 Message 并保留同 Message 后续 Part", async () => {
+  const input = create_input();
+  const requested = [];
+  const boundary = {
+    message_id: "boundary", session_id: "composer-session", sequence: 7, revision: 1,
+    created_at: 1, updated_at: 1, role: "user",
+    parts: [{ part_id: "covered", sequence: 1, type: "text", text: "covered" },
+      { part_id: "retained", sequence: 2, type: "text", text: "retained" }],
+  };
+  input.derived.read_checkpoint = async () => ({
+    checkpoint_id: "cp", through_message_id: "boundary", through_message_sequence: 7,
+    through_part_sequence: 1, summary: "summary", schema_version: 2, created_at: 1,
+  });
+  input.read_history = async from_sequence => { requested.push(from_sequence); return structuredClone([boundary]); };
+  const composer = new DefaultSessionComposer();
+  const base = await composer.compose({ ...input, purpose: "system" });
+  assert.deepEqual(requested, []);
+  assert.deepEqual(base.messages, []);
+  const step = await composer.compose(input);
+  assert.deepEqual(requested, [7]);
+  assert.equal(step.messages[0].content[0].text, "retained");
+  assert.equal(step.messages[0].content.length, 1);
+  assert.match(step.context_system_blocks[0].content, /summary/);
+});
+
+test("自定义 Composer 的基础 system 可读取完整历史", async () => {
+  class HistoryComposer extends DefaultSessionComposer {
+    async compose(input) {
+      const history = await input.read_history();
+      const step = await super.compose(input);
+      return { ...step, system_blocks: [...step.system_blocks,
+        { source: "session", name: "history-count", content: String(history.length) }] };
+    }
+  }
+  const input = create_input();
+  const base = await new HistoryComposer().compose({ ...input, purpose: "system" });
+  assert.equal(base.system_blocks.at(-1).content, "1");
+  assert.deepEqual(base.messages, []);
 });
 
 test("Agent 的 Composer 是无状态单例，被其全部 Session 共享", async () => {

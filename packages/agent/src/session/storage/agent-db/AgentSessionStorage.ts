@@ -117,11 +117,11 @@ export class AgentSessionStorage implements SessionStorage {
     await this.initialize();
     return await this.options.lease.read({ command: "context_usage", session_id: this.session_id });
   }
-  async list_messages(): Promise<SessionMessage[]> {
+  async list_messages(from_sequence?: number): Promise<SessionMessage[]> {
     const items: SessionMessage[] = [];
     let before_sequence: number | undefined;
     while (true) {
-      const page = await this.list_message_page({ before_sequence, limit: 200 });
+      const page = await this.list_message_page({ from_sequence, before_sequence, limit: 200 });
       items.unshift(...page);
       if (page.length < 200) return items;
       before_sequence = page[0].sequence;
@@ -175,7 +175,7 @@ export class AgentSessionStorage implements SessionStorage {
       context_usage: input.context_usage,
     } }, { assert_dispatchable: input.assert_receivable });
   }
-  async list_message_page(input?: { before_sequence?: number; limit?: number }): Promise<SessionMessage[]> {
+  async list_message_page(input?: import("@/types/store/AgentSessionMessages.js").AgentSessionMessagePageInput): Promise<SessionMessage[]> {
     await this.initialize();
     return (await this.options.lease.read<AgentSessionMessagePage>({ command: "messages", session_id: this.session_id, input: input ?? {} })).items;
   }

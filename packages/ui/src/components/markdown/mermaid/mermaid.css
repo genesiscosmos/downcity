@@ -32,7 +32,6 @@
   max-width: 100%;
   padding: 0.75em;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 
 /* 两种根共享 Surface 画布；图表节点、连线与色阶继续使用独立的图表语义。 */
@@ -177,7 +176,6 @@
   overflow: auto;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  scrollbar-width: thin;
 }
 
 /* 控件完全由组件 CSS 管理，包括原生 button reset 与明确的 SVG 尺寸。 */

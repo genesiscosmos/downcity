@@ -28,13 +28,15 @@ export class FullHistorySessionComposer implements SessionComposer {
   /** 返回完整 canonical 历史与当前 Step 的工具集合。 */
   async compose(input: SessionComposeInput): Promise<SessionStepInput> {
     const system_blocks = await build_composer_system_blocks(input);
-    const latest_sequence = input.history.at(-1)?.sequence;
+    if (input.purpose === "system") return { system: to_system_messages(system_blocks), system_blocks, messages: [], tools: { ...input.state.tools } };
+    const history = await input.read_history();
+    const latest_sequence = history.at(-1)?.sequence;
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
       messages: inject_power_context(
         await session_messages_to_model_messages(
-          input.history,
+          history,
           input.session.project_root,
           input.attachment_root,
         ),

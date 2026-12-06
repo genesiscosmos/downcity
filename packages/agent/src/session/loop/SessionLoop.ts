@@ -10,6 +10,7 @@
 import { create_deferred, create_active_session_turn_state, create_turn_handle, assert_session_turn_stop, resolve_prompt_request_identity } from "./SessionTurnHandles.js";
 import { isDeepStrictEqual } from "node:util";
 import { nanoid } from "nanoid";
+import { accept_prompt_timing, type SessionPromptTiming } from "../SessionPromptTiming.js";
 import { ModelResponseCommitFailure } from "@/model/ModelResponseCommitFailure.js";
 import { ResultSaveFailure } from "@/model/results/ResultSaveFailure.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
@@ -22,7 +23,7 @@ import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle, AgentSessionTurnResult } from "@/types/sdk/AgentSessionTurn.js";
 import { snapshot_prompt_powers, describe_prompt_powers, set_turn_prompt_powers, clear_turn_prompt_powers } from "@/session/input/PromptPowers.js";
 import { latest_session_input, read_prompt_input, session_input_facts, type SessionInputFact } from "./SessionInputFacts.js";
-import { assert_prompt_actor, persist_prompt_input, resolve_idempotent_prompt } from "./SessionPromptInputs.js";
+import { assert_prompt_binding, persist_prompt_input, resolve_idempotent_prompt } from "./SessionPromptInputs.js";
 import { is_agent_session_prompt_input_empty } from "@/types/sdk/AgentSessionPrompt.js";
 import type { SessionStepExecutionInput, SessionTurnExecutionResult } from "@/types/session/SessionExecution.js";
 import { is_provider_context_limit_error, SessionExecutor, type SessionExecutorPort } from "@/session/runner/SessionExecutor.js";
@@ -214,15 +215,15 @@ export class SessionLoop {
     return finished.promise;
   }
   /** 接收普通输入；缺省身份为本地用户，归一化后用于占用、去重与恢复。 */
-  async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
-    return await this.receive_prompt(input, false, options);
+  async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
+    return await this.receive_prompt(input, false, options, timing);
   }
   /** 可信后台输入沿用占用身份，但 canonical 主体始终是 Agent input。 */
   async prompt_input(input: AgentSessionPromptInput): Promise<AgentSessionTurnHandle> {
     return await this.receive_prompt(input, true);
   }
   /** 所有接收入口共享取消、Powers 快照及 callback 校验。 */
-  private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
+  private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
     input.abort_signal?.throwIfAborted();
     const actor = session_prompt_actor_schema.parse(input.actor ?? local_user_prompt_actor);
     let normalized: NormalizedAgentSessionPromptInput = {
@@ -240,6 +241,7 @@ export class SessionLoop {
       const data = z.json().parse(normalized.callback.data ?? null);
       normalized = { ...normalized, callback: { name: normalized.callback.name, data: structuredClone(data) } };
     }
+    timing?.bind(normalized);
     return await this.submit_normalized_prompt(normalized, options);
   }
   /** 已确定调用对象的接收流程；所有内部路径共用这一份实现。 */
@@ -257,10 +259,10 @@ export class SessionLoop {
       const previous = await read_prompt_input(this.messages, identity);
       input.abort_signal?.throwIfAborted();
       if (previous) {
-        assert_prompt_actor(previous, input);
-        const existing = await resolve_idempotent_prompt({ identity, messages: this.messages, active_turn: this.active_turn, completions: this.completions, session_id: this.session_id });
+        assert_prompt_binding(previous, input);
+        const existing = await resolve_idempotent_prompt({ existing: previous, active_turn: this.active_turn, completions: this.completions, session_id: this.session_id });
         input.abort_signal?.throwIfAborted();
-        if (existing) return await this.prompt_with_identity(input, identity, stop_generation, options);
+        if (existing) return existing;
       }
     }
     if (this.stopping || stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
@@ -414,24 +416,12 @@ export class SessionLoop {
   ): Promise<AgentSessionTurnHandle> {
     const previous = await read_prompt_input(this.messages, request_identity);
     input.abort_signal?.throwIfAborted();
-    if (previous) {
-      assert_prompt_actor(previous, input);
-      const previous_meta = previous.meta;
-      if (!isDeepStrictEqual(previous_meta?.powers ?? [], describe_prompt_powers(input.powers ?? []))) {
-        throw new Error("request_id already belongs to different Prompt Powers or query");
-      }
-    }
-    if (input.callback) {
-      const existing = previous;
-      const binding = existing?.meta?.callback;
-      if (existing && !isDeepStrictEqual(binding, {
-        name: input.callback.name, data: input.callback.data ?? null, request_id: input.request_id,
-      })) throw new Error("request_id already belongs to a different callback configuration");
-    }
-    const existing_handle = await resolve_idempotent_prompt({ identity: request_identity, messages: this.messages, active_turn: this.active_turn, completions: this.completions, session_id: this.session_id });
+    if (previous) assert_prompt_binding(previous, input);
+    const existing_handle = await resolve_idempotent_prompt({ existing: previous, active_turn: this.active_turn, completions: this.completions, session_id: this.session_id });
     input.abort_signal?.throwIfAborted();
     if (existing_handle) return existing_handle;
-    const persisted_message = await read_prompt_input(this.messages, request_identity);
+    // 本方法入口已经重新查询 canonical；只复用本次事实，不复用提交前的不存在结果。
+    const persisted_message = previous;
     input.abort_signal?.throwIfAborted();
     if (this.stopping || stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
     if (this.closing && this.active_turn) {
@@ -710,6 +700,7 @@ export class SessionLoop {
         return fact;
       },
       accepted: () => {
+        accept_prompt_timing(input, turn_context);
         accepted = true;
         deferred_handle.resolve(create_turn_handle(active_turn));
       },
