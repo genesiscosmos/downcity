@@ -21,7 +21,7 @@ export function Inbox_sidebar({ store, options, ...props }: PowerMainviewCompone
     if (!options.register_leave_guard && !await store.can_leave(props.ui)) return;
     props.navigation.navigate({ entry_key: entry.key });
   };
-  const { Sidebar, Tabs, ListSection, ListHint, ItemMenu, EmptyState, LoadingState, Button } = props.ui.components;
+  const { Sidebar, Tabs, ListSection, ListHint, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
   const entries = inbox_entries(data, "all").filter((entry) => {
     // 中断请求仍可查看；失败通知阅读后自然归入“通知”筛选。
@@ -35,12 +35,10 @@ export function Inbox_sidebar({ store, options, ...props }: PowerMainviewCompone
   const busy = !!state.update_action;
   return <Sidebar
     filters={<Tabs variant="segmented" value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} />}
-    actions={
-    <ItemMenu label="收件箱操作" actions={[
+    menu_actions={[
       { action_id: "read_all_updates", label: "全部通知标为已读", disabled: busy || !data?.unread_update_count, on_select: () => update_notifications("read") },
       { action_id: "clear_read_updates", label: "清除已读通知", disabled: busy || !data?.items.some((item) => item.scope === "inbox" && item.read), on_select: () => update_notifications("clear_read") },
-    ]} />
-  }>
+    ]}>
     <div className="inbox-resource-items" role="region" aria-label="收件箱事项">
       {state.error && data ? <ListHint><span className="inbox-refresh-notice" role="status">内容暂未更新<Button on_click={() => void store.refresh()}>重试</Button></span></ListHint> : null}
       {state.update_error ? <ListHint><span className="inbox-inline-error" role="alert" title={state.update_error}>通知整理失败，请重试。</span></ListHint> : null}

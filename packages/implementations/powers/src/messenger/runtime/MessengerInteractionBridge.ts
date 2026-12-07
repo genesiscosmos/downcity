@@ -176,7 +176,10 @@ export class MessengerInteractionBridge {
       binding.request_snapshot = presentation.request_snapshot;
       binding.approval_text = presentation.text;
       binding.can_approve = presentation.can_approve;
-      binding.state = presentation.request_snapshot && (questions_fit(binding, item) || presentation.can_approve) && !binding.submission_state ? "pending" : "host";
+      const text_only = this.options.accounts().find((account) => account.account_id === binding.account_id)?.provider === "wechat";
+      const unsupported_question = text_only && public_questions(item)?.some((question) => question.type !== "text");
+      binding.state = !unsupported_question && presentation.request_snapshot && (questions_fit(binding, item) || presentation.can_approve) && !binding.submission_state ? "pending" : "host";
+      if (unsupported_question) binding.approval_text = "此问题需要选项交互，请在原 Session 的宿主界面回答。";
       if (public_questions(item) && !questions_fit(binding, item)) binding.approval_text = "完整问题超过聊天展示上限，请在原 Session 的宿主界面回答。";
       this.options.store.interactions.save(binding);
       await this.render(binding, item);

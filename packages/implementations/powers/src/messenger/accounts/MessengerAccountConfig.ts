@@ -1,6 +1,8 @@
 /** Messenger Bot Account 配置校验、安全投影与 mutation。 */
 
 import { generate_id } from "@downcity/agent";
+import { validate_wechat_base_url } from "../channels/wechat/WechatApi.js";
+import type { WechatAccountConfig } from "../types/MessengerAccount.js";
 import type { PowerJsonObject, PowerJsonValue } from "@downcity/city/power";
 import type {
   MessengerAccountConfig,
@@ -53,13 +55,15 @@ export function update_messenger_account(
   if (current.provider !== draft.provider) {
     throw new Error("Messenger Account provider cannot be changed");
   }
-  const account = normalize_account_draft({
+  const account = current.provider === "wechat" ? normalize_wechat_account({
+    ...current, name: draft.name, enabled: draft.enabled, agent_id: draft.agent_id,
+  }) : normalize_account_draft({
     ...draft,
     ...(draft.provider === "telegram" && !normalize_text(draft.bot_token)
       ? { bot_token: current.provider === "telegram" ? current.bot_token : "" }
       : {}),
-    ...(draft.provider !== "telegram" && !normalize_text(draft.app_secret)
-      ? { app_secret: current.provider !== "telegram" ? current.app_secret : "" }
+    ...(draft.provider === "feishu" && !normalize_text(draft.app_secret)
+      ? { app_secret: current.provider === "feishu" ? current.app_secret : "" }
       : {}),
   });
   return {
@@ -94,12 +98,13 @@ export function to_messenger_account_view(
     provider: account.provider,
     enabled: account.enabled,
     ...(account.agent_id ? { agent_id: account.agent_id } : {}),
-    credential_configured: account.provider === "telegram"
-      ? Boolean(account.bot_token)
-      : Boolean(account.app_id && account.app_secret),
+    credential_configured: account.provider === "feishu"
+      ? Boolean(account.app_id && account.app_secret)
+      : Boolean(account.bot_token),
     connection_state: account.enabled ? runtime?.state ?? "disconnected" : "disabled",
     ...(runtime?.last_error ? { last_error: runtime.last_error } : {}),
-    ...(account.provider !== "telegram" ? { app_id: account.app_id } : {}),
+    ...(account.provider === "feishu" ? { app_id: account.app_id } : {}),
+    ...(account.provider === "wechat" ? { bot_id: account.bot_id } : {}),
     ...(account.provider === "feishu" && account.domain ? { domain: account.domain } : {}),
   };
 }
@@ -112,6 +117,7 @@ export function serialize_messenger_accounts_config(config: MessengerAccountsCon
 /** 校验一条已经持久化的 Account。 */
 function normalize_persisted_account(value: PowerJsonValue): MessengerAccountConfig {
   const source = as_object(value, "Messenger Account");
+  if (source.provider === "wechat") return normalize_wechat_account(source);
   return normalize_account_draft({
     account_id: read_string(source, "account_id"),
     name: read_string(source, "name"),
@@ -166,9 +172,24 @@ function normalize_account_draft(draft: MessengerAccountDraft & { account_id?: s
       ...(domain ? { domain } : {}),
     };
   }
+  if (draft.provider === "wechat") throw new Error("微信账号必须通过宿主扫码登录创建");
   // 平台类型已在上面穷尽；保留显式失败，避免未来新增平台时静默走错分支。
   const unsupported_provider: never = draft.provider;
   throw new Error(`Unsupported Messenger provider: ${String(unsupported_provider)}`);
+}
+
+/** 规范化宿主持有的微信配置，不作为 Renderer 草稿入口。 */
+export function normalize_wechat_account(source: PowerJsonObject | WechatAccountConfig): WechatAccountConfig {
+  return {
+    account_id: normalize_required(source.account_id, "account_id"),
+    name: normalize_required(source.name, "name"),
+    provider: "wechat", enabled: source.enabled === true,
+    ...(normalize_text(source.agent_id) ? { agent_id: normalize_text(source.agent_id) } : {}),
+    bot_token: normalize_required(source.bot_token, "bot_token"),
+    bot_id: normalize_required(source.bot_id, "bot_id"),
+    base_url: validate_wechat_base_url(normalize_required(source.base_url, "base_url")),
+    ...(normalize_text(source.user_id) ? { user_id: normalize_text(source.user_id) } : {}),
+  };
 }
 
 /** 要求 JSON 值是普通对象。 */
@@ -182,7 +203,7 @@ function as_object(value: PowerJsonValue | undefined, label: string): PowerJsonO
 /** 读取支持的平台类型。 */
 function read_provider(value: PowerJsonValue | undefined): MessengerProvider {
   const provider = normalize_text(value).toLowerCase();
-  if (provider === "telegram" || provider === "feishu") return provider;
+  if (provider === "telegram" || provider === "feishu" || provider === "wechat") return provider;
   throw new Error(`Unsupported Messenger provider: ${provider || "empty"}`);
 }
 

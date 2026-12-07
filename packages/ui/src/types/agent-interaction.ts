@@ -1,4 +1,5 @@
 /** 共享协议交互表单的展示和提交属性。 */
+import type { ReactNode } from "react";
 import type { RespondSessionInteractionInput, SessionAgentInteraction, SessionInteractionQuestion } from "@downcity/type";
 import type { ChatControlMessages } from "./chat-controls";
 /** 表单的展示上下文；只影响排版和重复标题，不改变 canonical 交互行为。 */
@@ -17,6 +18,7 @@ export interface InteractionPresentation {
 
 /** 完整交互表单，既可展示待处理表单，也可只读展示结果。 */
 export interface AgentInteractionProps extends InteractionPresentation, ChatControlMessages {
+  /** 宿主解析的真实 Agent 身份标签，显示在审批标题旁；不从请求载荷推断头像。 */ approval_identity?: ReactNode;
   /** canonical 交互快照。 */ part: SessionAgentInteraction;
   /** 私密问题通过额外标记交给宿主选择提交入口。 */ respond(input: RespondSessionInteractionInput, private_question?: boolean): Promise<void>;
   /** 强制显示结果摘要，不呈现编辑表单。 */ read_only?: boolean;

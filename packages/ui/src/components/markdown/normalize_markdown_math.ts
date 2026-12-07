@@ -1,6 +1,4 @@
-/** MarkdownView Markdown 的 LaTeX 边界归一化：支持块公式与行内公式，保留代码源码。 */
-
-const math_expression_pattern = /[=^_]|\\[a-zA-Z]+/;
+/** MarkdownView 的 LaTeX 行内边界归一化；方括号按 Markdown 原意处理，代码保留源码。 */
 
 /**
  * 清理被额外进行 Markdown 转义的 LaTeX 内容。
@@ -14,20 +12,14 @@ function normalize_math_expression(expression: string): string {
   return trimmed_expression.replace(/\\\\(?=[a-zA-Z])|\\([_{}])/g, (_match, escaped_character: string | undefined) => escaped_character ?? "\\");
 }
 
-/** 转换正文中的 LaTeX 边界；块公式允许跨行，且独占 Markdown 行。 */
+/** 显式 LaTeX 行内边界使用双美元语法，避免受金额消歧的单美元边界限制。 */
 function normalize_math_text(markdown_text: string): string {
-  return markdown_text
-    .replace(/\\\[([\s\S]*?)\\\]/g, (_match, expression: string) => `\n\n$$\n${normalize_math_expression(expression)}\n$$\n\n`)
-    // 显式 LaTeX 边界使用双美元行内语法，避免受金额消歧的单美元边界限制。
-    .replace(/\\\(([^\n]*?)\\\)/g, (_match, expression: string) => `$$${normalize_math_expression(expression)}$$`)
-    .replace(/^([ \t]*)\[([^\n\]]+)\]([ \t]*)$/gm, (match, leading: string, expression: string, trailing: string) => {
-      if (!math_expression_pattern.test(expression)) return match;
-      return `${leading}$${normalize_math_expression(expression)}$${trailing}`;
-    });
+  return markdown_text.replace(/\\\(([^\n]*?)\\\)/g, (_match, expression: string) => `$$${normalize_math_expression(expression)}$$`);
 }
 
 /**
- * 将 LaTeX 的 `\\[...\\]`、`\\(...\\)` 转换为 Streamdown 支持的数学边界。
+ * 将 LaTeX 的 `\\(...\\)` 转换为 Streamdown 支持的行内数学边界。
+ * 方括号不参与公式识别；美元公式边界交给 Markdown 解析管线处理。
  *
  * 围栏代码和行内代码保留原文；尚未闭合的围栏也保留，避免流式输出期间改写源码。
  * 匹配器在每次调用时独立创建，防止全局正则的游标在不同消息间共享。

@@ -6,6 +6,7 @@
  * 关键说明（中文）
  * - 基于 Base UI 提供受控、非受控、键盘导航与表单能力。
  * - 选项必须放在 SelectGroup 中，保持分组语义和组合结构稳定。
+ * - 文字左对齐、勾选标记靠右；浮层在当前主题容器中裁剪独立滚动的列表。
  */
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
@@ -125,9 +126,6 @@ function SelectItem({
       className={(control_state) => cn("dc-select-item", typeof className === "function" ? className(control_state) : className)}
       {...props}
     >
-      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator">
-        <CheckIcon />
-      </SelectPrimitive.ItemIndicator>
       <div className="dc-select-item-body">
         <SelectPrimitive.ItemText className="dc-select-item-text">
           {children}
@@ -138,6 +136,9 @@ function SelectItem({
           </span>
         ) : null}
       </div>
+      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator">
+        <CheckIcon />
+      </SelectPrimitive.ItemIndicator>
     </SelectPrimitive.Item>
   );
 }

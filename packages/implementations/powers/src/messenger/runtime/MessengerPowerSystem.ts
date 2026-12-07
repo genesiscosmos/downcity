@@ -11,12 +11,14 @@
 import type { MessengerProvider } from "@/messenger/types/MessengerAccount.js";
 import {
   MESSENGER_POWER_PROMPT,
+  WECHAT_MESSENGER_CHANNEL_PROMPT,
   FEISHU_MESSENGER_CHANNEL_PROMPT,
   TELEGRAM_MESSENGER_CHANNEL_PROMPT,
 } from "@/messenger/runtime/MessengerPromptAssets.js";
 
-const MESSENGER_CHANNEL_PROMPTS: Record<"telegram" | "feishu", string> = {
+const MESSENGER_CHANNEL_PROMPTS: Record<MessengerProvider, string> = {
   telegram: TELEGRAM_MESSENGER_CHANNEL_PROMPT,
+  wechat: WECHAT_MESSENGER_CHANNEL_PROMPT,
   feishu: FEISHU_MESSENGER_CHANNEL_PROMPT,
 };
 

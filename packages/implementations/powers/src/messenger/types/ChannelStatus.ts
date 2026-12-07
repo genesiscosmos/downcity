@@ -9,7 +9,7 @@
 /**
  * 支持的 messenger 渠道名称。
  */
-export type MessengerChannelName = "telegram" | "feishu";
+export type MessengerChannelName = "telegram" | "feishu" | "wechat";
 
 /**
  * 渠道链路状态枚举。

@@ -108,10 +108,24 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
       : availability === "unknown" ? "来源身份未知或暂时不可达；已保留内容，无法确认是否可打开。" : "";
   const can_open = availability === "available" && (entry.pending ? !!options.open_interaction : !!entry.update?.target && !!options.open_notification);
   const busy = Boolean(store.get_snapshot().busy_key);
+  const approval = item?.interaction.interaction.request.type === "approval";
+  // 列表可按任务命名，审批详情必须明确当前待授权操作。
+  const detail_title = approval ? item?.interaction.interaction.request.title?.trim() || active.title : active.title;
+  const source_action = can_open ? options.render_source_action
+    ? options.render_source_action({ opening, disabled: opening || busy, on_click: () => void open() })
+    : <Button disabled={opening || busy} title="查看来源" on_click={() => void open()}><InboxIcon kind="source" />查看来源</Button>
+    : null;
   return <>
     <Page layout="detail"><article className="inbox-detail" aria-labelledby={title_id} data-inbox-content="">
     <div className="inbox-detail-content">
-      <header className="inbox-detail-heading">
+      <header className="inbox-detail-heading" data-approval={approval || undefined}>
+        {approval ? <div className="inbox-approval-heading">
+          <h1 id={title_id}>{detail_title}</h1>
+          {active.agent_id && options.render_agent_tag
+            ? options.render_agent_tag(active.agent_id, active.source)
+            : <span className="inbox-approval-agent"><InboxAvatar entry={active} size="detail" options={options} /><span className="inbox-source" title={active.source}>{active.source}</span></span>}
+          <div className="inbox-detail-actions">{source_action}</div>
+        </div> : <>
         <h1 id={title_id}>{active.title}</h1>
         <div className="inbox-detail-byline">
           <InboxAvatar entry={active} size="list" options={options} />
@@ -122,10 +136,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
             </div>
             <time dateTime={new Date(active.created_at).toISOString()}>{full_time(active.created_at)}</time>
           </div>
-          {can_open ? options.render_source_action
-            ? options.render_source_action({ opening, disabled: opening || busy, on_click: () => void open() })
-            : <Button disabled={opening || busy} title="查看来源" on_click={() => void open()}><InboxIcon kind="source" />查看来源</Button>
-            : null}
+          {source_action}
         </div>
         {entry.pending ? <details className="inbox-origin">
           <summary>来源详情</summary>
@@ -135,6 +146,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
             <dt>执行</dt><dd>{entry.pending.interaction.reference.turn_id}</dd>
           </dl>
         </details> : null}
+        </>}
       </header>
       <div className="inbox-detail-body downcity-writing-text">
         {source_notice ? <p className="inbox-detail-note" role="status">{source_notice}</p> : null}
@@ -157,7 +169,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
           </div>
         </div> : item ? <div className="inbox-form" onChangeCapture={() => store.dirty(entry.key)} onInputCapture={() => store.dirty(entry.key)}>
           {options.render_interaction
-            ? options.render_interaction(item, submit, { title_id, title: active.title })
+            ? options.render_interaction(item, submit, { title_id, title: detail_title })
             : <p className="inbox-detail-note">请在支持交互表单的宿主中回应此请求。</p>}
         </div> : <div className="inbox-result">
           {active.update?.body?.trim() ? <Markdown text={active.update.body} /> : null}

@@ -1,0 +1,23 @@
+/**
+ * Context 分类实色色板：统一蓝、紫、绿、橙、黄与中性灰的视觉分量。
+ * 用于容量条和图例的小色块，深色模式略提亮；组件仅消费对应色彩角色。
+ */
+:where(:root), [data-theme] {
+  --palette-context-blue: #4074f6;
+  --palette-context-purple: #cb74e8;
+  --palette-context-green: #42b881;
+  --palette-context-orange: #fb862e;
+  --palette-context-yellow: #f2bd35;
+  --palette-context-indigo: #7974d9;
+  --palette-context-gray: #949ba7;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-context-blue: #5685fa;
+  --palette-context-purple: #d287ed;
+  --palette-context-green: #52c58f;
+  --palette-context-orange: #fc984b;
+  --palette-context-yellow: #f4c54d;
+  --palette-context-indigo: #928ce5;
+  --palette-context-gray: #a4acb9;
+}

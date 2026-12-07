@@ -4,7 +4,7 @@ import type { PowerInteractionReference } from "./PowerInteraction.js";
 /** 平台认证事件中的稳定主体与路由事实。 */
 export interface PowerInteractionIdentity {
   /** 平台渠道；首版仅 Telegram 可取得管理授权。 */
-  channel: "telegram" | "feishu";
+  channel: "telegram" | "feishu" | "wechat";
   /** Bot Account 的稳定账号边界，不包含凭据。 */
   issuer: string;
   /** 平台认证事件中的用户 ID，不使用显示名。 */

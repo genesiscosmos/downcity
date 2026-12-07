@@ -1,6 +1,7 @@
-/** Select popup roles stay separate from field/trigger roles and inherit local themes. */
+/** Select inherits local menu surfaces; a trailing check marks selection without a second fill. */
 :where(:root), [data-theme] {
   --select-item-background: transparent;
+  --select-item-selected-background: transparent;
   --select-item-disabled-background: transparent;
-  --select-item-disabled-foreground: var(--tone-neutral-solid);
+  --select-item-disabled-foreground: var(--menu-item-disabled-foreground, var(--tone-neutral-solid));
 }

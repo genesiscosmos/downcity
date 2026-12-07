@@ -536,6 +536,19 @@ export class MessengerStore {
     return Number(result.changes) > 0;
   }
 
+  /**
+   * 启动时收口不能自动重放的平台发送窗口。调用者必须先确认该账号没有存活 Worker。
+   * 不等待 lease 到期：请求可能已被平台接受，保留 failed 供用户核对后人工重试。
+   */
+  recover_unconfirmed_outbound(account_id: string): void {
+    this.database.prepare(`
+      UPDATE messenger_outbox
+      SET status = 'failed', lease_expires_at = NULL, updated_at = ?,
+          error = '微信发送结果待核对；请确认对端未收到后再人工重试'
+      WHERE account_id = ? AND status = 'sending'
+    `).run(Date.now(), normalize_required(account_id, "account_id"));
+  }
+
   /** 将进程退出时遗留的过期 lease 恢复为可重试状态。 */
   recover_expired_leases(current_time = Date.now()): void {
     this.transaction(() => {

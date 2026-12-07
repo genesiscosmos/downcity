@@ -5,7 +5,7 @@
  */
 import { DeferredModelClient } from "@downcity/agent";
 import type { City } from "@downcity/city";
-import { same_model, type ModelClient } from "@downcity/type";
+import type { ModelClient } from "@downcity/type";
 import type { TaskModelBinding, TaskModelHost, TaskModelTarget } from "../task/types/TaskModelBinding.js";
 import type { MemoryModelResolver } from "../memory/types/MemoryModelBinding.js";
 
@@ -25,14 +25,12 @@ export function create_background_model_host(get_city: () => City): BackgroundMo
     return agent;
   };
 
-  /** 必须已有 binding；目录只核对持久性与可用性，不能为未知历史提供新身份。 */
+  /** 精确解析已绑定模型的流式能力与持久来源，保留 Town 的授权和可用性错误。 */
   const validate_model = async (model: Pick<ModelClient, "id" | "model_reference" | "binding_id"> | undefined): Promise<TaskModelBinding> => {
     if (!model?.model_reference || !model.binding_id) throw new Error("background_model_configuration_required: saved model and authorization binding are required");
     const city = get_city();
-    city.town.models.client(model.model_reference, { binding_id: model.binding_id });
-    const catalog = await city.town.models.list({ modality: "text" });
-    const entry = catalog.items.find((item) => same_model(item.model, model.model_reference) && item.binding_id === model.binding_id);
-    if (!entry?.durable) throw new Error("background_model_configuration_required: model requires an available durable Town source");
+    const entry = await city.town.models.resolve(model.model_reference, { binding_id: model.binding_id, modality: "stream" });
+    if (!entry.durable) throw new Error("background_model_configuration_required: model requires an available durable Town source");
     // 目录读取期间账号可能变化；再次核对后才允许将该基线返回给调用方。
     const client = city.town.models.client(model.model_reference, { binding_id: model.binding_id });
     if (client.binding_id !== model.binding_id) throw new Error("background_model_binding_changed");

@@ -31,6 +31,12 @@
 .inbox-detail-content { box-sizing: border-box; width: 100%; max-width: 52rem; min-width: 0; margin-inline: auto; padding: 2rem 2.5rem 4rem; }
 .inbox-detail-heading { display: flex; flex-direction: column; gap: 1.25rem; margin-bottom: 2rem; }
 .inbox-detail-heading h1 { margin: 0; font-size: var(--text-2xl, 1.5rem); font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+/* 审批标题与真实身份同列；来源动作沿用宿主控件，窄栏可自然换行。 */
+.inbox-detail-heading[data-approval] { gap: 1rem; margin-bottom: 1rem; }
+.inbox-approval-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-width: 0; }
+.inbox-approval-heading h1 { font-size: var(--text-base, 1rem); font-weight: 600; }
+.inbox-approval-heading > .inbox-detail-actions { margin-left: auto; }
+.inbox-approval-agent { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%; padding: .125rem .5rem .125rem .25rem; border-radius: var(--radius-chip, 999px); background: var(--surface-subtle, var(--muted)); color: var(--muted-foreground); }
 .inbox-detail-byline { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .inbox-detail-sender { display: flex; flex: 1; flex-direction: column; gap: .125rem; min-width: 0; }
 .inbox-detail-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem .75rem; min-width: 0; }

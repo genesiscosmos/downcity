@@ -1,6 +1,7 @@
 /**
- * Action 结果的无状态披露契约。所有预算按最终 JSON 的 UTF-8 字节计算，原文采用
- * 版本固定的 JSON 缩进或原始文本；分页不改变共享位置，不拆开 Unicode 代理对。
+ * Action 结果的无状态披露契约。完整返回阈值与折叠预览预算独立，所有预算按最终
+ * JSON 的 UTF-8 字节计算；原文采用版本固定的 JSON 缩进或原始文本。
+ * 主动分页不再次折叠，不改变共享位置，也不拆开 Unicode 代理对。
  * 游标绑定引用、格式版本与位置的摘要用于拒绝损坏/错配；授权由 canonical 读取边界负责。
  */
 import { createHash } from "node:crypto";
@@ -10,6 +11,8 @@ import { default_result_bytes, content_result_bytes, max_result_bytes, type Mode
 export const RESULT_BYTES = default_result_bytes;
 /** 持久化披露格式版本；v2 将实际预算与首次视图一起固定。 */
 export const DISCLOSURE_VERSION = 2;
+/** 折叠首次视图的完整 JSON 上限，包含元信息、引用、游标及正文转义。 */
+const preview_result_bytes = 8 * 1024;
 
 /** 将 JSON 值转换为版本固定的稳定阅读文本。 */
 export function result_text(value: ModelJsonValue): string {
@@ -56,10 +59,10 @@ function fit_prefix(text: string, budget: number, fits: (prefix: string) => bool
   return text.slice(0, low);
 }
 
-/** 小结果保持业务结构，大结果生成头尾预览；调用者必须先持久化后发布。 */
-export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed", budget = default_result_bytes): ModelJsonValue {
-  if (!Number.isSafeInteger(budget) || budget < default_result_bytes || budget > max_result_bytes) throw new Error("result_budget_invalid");
-  if (result_bytes(value) <= budget) return value;
+/** 阈值内保持业务结构，超过阈值才生成最多 8 KiB 的头尾预览；调用者先持久化后发布。 */
+export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed", fold_threshold = default_result_bytes): ModelJsonValue {
+  if (!Number.isSafeInteger(fold_threshold) || fold_threshold < default_result_bytes || fold_threshold > max_result_bytes) throw new Error("result_budget_invalid");
+  if (result_bytes(value) <= fold_threshold) return value;
   const text = result_text(value);
   let total_characters = 0;
   let total_lines = text === "" ? 0 : 1;
@@ -68,7 +71,7 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
     if (character === "\n") total_lines += 1;
   }
   const total_bytes = Buffer.byteLength(text);
-  const tail_characters = Array.from(text.slice(-budget)).slice(-1500);
+  const tail_characters = Array.from(text.slice(-preview_result_bytes)).slice(-1500);
   const tail_source = tail_characters.reverse().join("");
   const make_packet = (head: string, tail: string): ModelJsonValue => {
     const omitted_characters = total_characters - Array.from(head).length - Array.from(tail).length;
@@ -77,10 +80,11 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
       omitted_characters, preview: `${head}\n……（已折叠 ${omitted_characters} 个字符）……\n${tail}`,
       next_cursor: encode_cursor(result_ref, head.length) };
   };
-  // 控制尾部占完整预算约四分之一，给头部与元信息留出确定空间。
+  // 尾部及信封控制在预览预算约四分之一内；完整视图始终按独立的 8 KiB 预算裁剪。
   const reverse_text = (item: string): string => Array.from(item).reverse().join("");
-  const tail = reverse_text(fit_prefix(tail_source, budget, (item) => result_bytes(make_packet("", reverse_text(item))) <= Math.floor(budget / 4)));
-  let head = fit_prefix(text, budget, (item) => result_bytes(make_packet(item, tail)) <= budget);
+  const tail = reverse_text(fit_prefix(tail_source, preview_result_bytes,
+    (item) => result_bytes(make_packet("", reverse_text(item))) <= Math.floor(preview_result_bytes / 4)));
+  let head = fit_prefix(text, preview_result_bytes, (item) => result_bytes(make_packet(item, tail)) <= preview_result_bytes);
   const line_end = head.lastIndexOf("\n");
   if (line_end >= head.length / 2) head = head.slice(0, line_end + 1);
   return make_packet(head, tail);

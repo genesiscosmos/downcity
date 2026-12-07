@@ -39,7 +39,8 @@ export function ComposerCaretMenu({ editor, children, dismiss }: ComposerCaretMe
   return <Popover.Root open modal={false} onOpenChange={open => { if (!open) dismiss(); }}>
     <Popover.Portal container={theme_container}>
       <Popover.Positioner anchor={anchor} positionMethod="fixed" side="bottom" align="start" sideOffset={6} collisionPadding={8} collisionBoundary={[]} collisionAvoidance={{ side: "flip", align: "shift" }} className="chat-composer-caret-positioner z-50 outline-none">
-        <Popover.Popup initialFocus={false} finalFocus={false} data-surface="floating" className="chat-composer-caret-popup outline-none">
+        {/* Popup 只承载定位与焦点，背景和圆角由内部菜单表面统一绘制。 */}
+        <Popover.Popup initialFocus={false} finalFocus={false} className="chat-composer-caret-popup outline-none">
           {children}
         </Popover.Popup>
       </Popover.Positioner>

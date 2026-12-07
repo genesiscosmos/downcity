@@ -152,8 +152,11 @@ export interface PowerRendererSidebarProps {
   /** 可滚动的资源列表与导航内容。 */
   readonly children: ReactNode;
 
-  /** 顶部行右侧的紧凑操作入口，如创建菜单或更多菜单。 */
+  /** 顶部行右侧的独立操作入口，如创建按钮或创建类型菜单；更多操作使用 menu_actions。 */
   readonly actions?: ReactNode;
+
+  /** 侧栏级更多操作；宿主与当前 Power 的管理操作合并为一个菜单，保留顺序、禁用态和执行回调。 */
+  readonly menu_actions?: readonly PowerRendererItemMenuAction[];
 
   /** 顶部行左侧的分类或范围筛选，不随资源列表滚动。 */
   readonly filters?: ReactNode;

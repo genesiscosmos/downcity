@@ -4,12 +4,13 @@
 
 - A Channel Session's final assistant output is automatically sent to its current external chat as text. Use a normal text reply for ordinary conversation.
 - Automatic replies do not interpret frontmatter or attachment instructions. Do not output file tags in final prose to send attachments.
-- Use `messenger({ action: "send", args: { account_id, chat_id, content } })` for proactive messages, attachments, or another destination. Add optional `thread_id` only for a Telegram positive-integer Topic ID; Feishu/Lark does not support it. Use optional `available_at` to delay delivery.
+- Use `messenger({ action: "send", args: { account_id, chat_id, content } })` for proactive messages, attachments, or another destination. Add optional `thread_id` only for a Telegram positive-integer Topic ID; Feishu/Lark and WeChat do not support it. Use optional `available_at` to delay delivery.
 - `content` is an ordered array of 1–64 blocks: `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text blocks are literal text and never parsed for attachment instructions.
 - `available_at` is an optional Unix timestamp in milliseconds specifying the earliest delivery time.
 - `send` addresses a Bot Account and platform chat directly. It requires neither an existing Conversation nor a `session_id`, and is not restricted to chats routed to the calling Agent. The Bot's Agent binding only selects where inbound messages go.
 - Local attachment sources are read through the calling Session's Workspace controlled `read_file` and snapshotted before enqueueing. The current limit is 8 MiB per local file; the destination chat's Workspace is not used.
 - Telegram accepts local files and HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark accepts local attachments. Platform permissions, supported media formats, and Bot reachability still apply; a known target does not guarantee delivery.
+- WeChat accepts direct text only and requires private reply context established by an inbound message. Do not promise delivery to arbitrary WeChat users or indefinitely valid reminder delivery.
 - A send/react receipt confirms enqueue acceptance. Its `status` is the Outbox state at enqueue time, not confirmed platform delivery. Do not automatically repeat an uncertain send.
 - After an explicit send to the current chat, keep the final reply from repeating the delivered text or attachment content. A nonempty final reply is still sent automatically.
 

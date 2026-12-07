@@ -128,6 +128,8 @@ export interface NotificationRendererOptions {
   render_interaction?: (item: NotificationInteractionItem, respond: (input: RespondSessionInteractionInput, private_question?: boolean) => Promise<void>, display: NotificationInteractionDisplay) => ReactNode;
   /** 由受信宿主解析真实 Agent 头像；list 为 32px 列表头像，detail 为 18px 来源行；不暴露本地路径或加载策略。 */
   render_agent_avatar?: (agent_id: string, size: "list" | "detail") => ReactNode;
+  /** 审批标题旁的真实 Agent 身份标签；宿主复用头像与标签组件，未提供时显示标准紧凑来源。 */
+  render_agent_tag?: (agent_id: string, name: string) => ReactNode;
   /** 复用宿主 Rail 的状态映射与语义配色；未提供时使用中性展示。 */
   render_attention?: (display: NotificationAttentionDisplay) => ReactNode;
   /** 受信宿主直接提交到原 Session，禁止转发到普通 Power action。 */

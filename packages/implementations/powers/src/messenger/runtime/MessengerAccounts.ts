@@ -253,6 +253,7 @@ export class MessengerAccounts {
   private sync_status(runtime: AccountRuntime): void {
     const status = runtime.connector?.getExecutorStatus();
     if (!status || runtime.cancelled) return;
+    if (status.detail.login_required === true) runtime.reconnect_allowed = false;
     runtime.state = status.linkState;
     runtime.last_error = status.linkState === "error" ? status.link_error || "Messenger Account connection failed" : undefined;
   }

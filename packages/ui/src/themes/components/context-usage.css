@@ -1,18 +1,20 @@
-/** Provider capacity uses fixed neutral intensity steps, independent of controls.
- * Ratio changes geometry only; unknown capacity retains the dashed empty ring.
+/**
+ * 容量条与胶囊图例共用固定分类色；缺少来源估算时以蓝色表达实际占用。
+ * 分类色使用统一的实色色板并适配明暗模式，不随占比或主题强调色变化。
+ * 容量比例只改变几何尺寸，未知容量保留虚线空环。
  */
 :where(:root), [data-theme] {
-  --context-usage-grid-empty: var(--palette-neutral-3);
-  --context-usage-grid-filled: var(--palette-neutral-9);
+  --context-usage-bar-empty: var(--palette-neutral-3);
+  --context-usage-bar-filled: var(--palette-context-blue);
   --context-usage-ring-track: var(--palette-neutral-5);
   --context-usage-ring-value: var(--palette-neutral-11);
   --context-usage-foreground: var(--foreground);
-  /* Estimated source composition shares the existing neutral intensity scale. */
-  --context-usage-source-1: var(--palette-neutral-12);
-  --context-usage-source-2: var(--palette-neutral-11);
-  --context-usage-source-3: var(--palette-neutral-10);
-  --context-usage-source-4: var(--palette-neutral-9);
-  --context-usage-source-5: var(--palette-neutral-8);
-  --context-usage-source-6: var(--palette-neutral-7);
-  --context-usage-source-7: var(--palette-neutral-6);
+  /* 固定顺序：系统指令、工具定义、对话、工具调用、工具结果、附件、其他。 */
+  --context-usage-source-1: var(--palette-context-yellow);
+  --context-usage-source-2: var(--palette-context-indigo);
+  --context-usage-source-3: var(--palette-context-blue);
+  --context-usage-source-4: var(--palette-context-orange);
+  --context-usage-source-5: var(--palette-context-green);
+  --context-usage-source-6: var(--palette-context-purple);
+  --context-usage-source-7: var(--palette-context-gray);
 }

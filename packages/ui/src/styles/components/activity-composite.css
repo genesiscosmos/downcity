@@ -195,7 +195,8 @@ button.status-panel-item:focus-visible {
 .interaction-card[data-interaction-status="failed"] .interaction-card-meta,
 .interaction-error { color: var(--interaction-error-foreground); }
 .interaction-command > summary:focus-visible { outline: none; background: var(--interaction-command-focus-background, var(--menu-item-active-background, var(--surface-field-focus))); }
-.interaction-card[data-presentation="input"] .interaction-command { background: var(--interaction-command-background, var(--surface-container-background, var(--surface-background))); }
+/* 审批代码与参数在聊天、浮层和 Inbox 中共用宿主的内容底色。 */
+.interaction-command { background: var(--interaction-command-background, var(--surface-object-background)); }
 .interaction-choice { accent-color: var(--interaction-choice-accent); }
 /* Both presentations share native :disabled matching, including fieldset disabling.
  * Disabled options retain their checked state without label hover/press feedback.

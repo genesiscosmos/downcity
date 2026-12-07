@@ -29,7 +29,8 @@ export interface MessageQueueProps extends ChatControlMessages {
 export interface PendingInteractionItem {
   /** 共享 Session 协议中的交互快照。 */ part: SessionAgentInteraction;
   /** 跨来源稳定唯一的展示 key；省略时使用 interaction_id。 */ key?: string;
-  /** 面向用户的来源名称。 */ label?: string;
+  /** 面向用户的来源名称；同时作为审批身份标签导航的完整提示。 */ label?: string;
+  /** 宿主提供的真实 Agent 头像和姓名标签；审批将它合并到标题旁，其他交互保留来源行。 */ approval_identity?: ReactNode;
   /** 打开来源详情，由宿主处理导航及错误。 */ open_details?(): void;
 }
 /** 独立待处理区的输入。 */

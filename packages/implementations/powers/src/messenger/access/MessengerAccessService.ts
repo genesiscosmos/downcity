@@ -29,7 +29,7 @@ import type {
 } from "@/messenger/types/MessengerAccess.js";
 import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
 
-const CHANNELS: MessengerDispatchChannel[] = ["telegram", "feishu"];
+const CHANNELS: MessengerDispatchChannel[] = ["telegram", "feishu", "wechat"];
 
 function normalize_text(value: unknown): string {
   return String(value || "").trim();
@@ -55,6 +55,7 @@ export function resolve_messenger_access_scope(
   const type = normalize_text(chat_type).toLowerCase();
   if (!type) return "direct";
   if (channel === "telegram") return type === "private" ? "direct" : "group";
+  if (channel === "wechat") return type === "private" || type === "direct" ? "direct" : "group";
   return type === "p2p" ? "direct" : "group";
 }
 

@@ -14,6 +14,10 @@ export const MESSENGER_ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 
 /** 入队前拒绝平台明确不支持的目标与来源，避免已发送正文后才发现附件不可用。 */
 export function validate_messenger_outbound(provider: MessengerProvider, target: MessengerOutboundTarget, content: MessengerContentBlock[] = []): void {
+  if (provider === "wechat") {
+    if (target.thread_id) throw new Error("微信不支持 Thread/Topic");
+    if (content.some((block) => block.type !== "text")) throw new Error("微信当前只支持文本消息，不支持媒体或附件");
+  }
   if (provider === "telegram" && target.thread_id
     && (!/^[1-9]\d*$/.test(target.thread_id) || !Number.isSafeInteger(Number(target.thread_id)))) {
     throw new Error("Telegram thread_id must be a positive safe integer");

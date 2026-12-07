@@ -60,6 +60,9 @@ const draft_sync_delay_ms = 300;
 /** 普通粘贴超过此字符数时，将完整原文作为文本附件加入草稿。 */
 const pasted_text_attachment_threshold = 10_000;
 
+/** 普通粘贴达到此换行数时，将完整原文作为文本附件加入草稿。 */
+const pasted_text_attachment_newline_threshold = 20;
+
 /** 支持结构化草稿、多媒体节点、Slash 命令和消息引用的输入表面。 */
 const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
   const host = use_chat_input_host();
@@ -422,8 +425,11 @@ const ChatInputEditor = memo(function ChatInputEditor(props: ChatInputProps) {
           return true;
         }
         const pasted_text = event.clipboardData?.getData("text/plain") ?? "";
-        // 结构化引用和代码保留原有语义；长文本按 Unicode 码点计数，原文完整进入附件。
-        if (props_ref.current.attachments && !has_reference_html && !in_inline_code && Array.from(pasted_text).length > pasted_text_attachment_threshold) {
+        // 字符按 Unicode 码点计数，CRLF 视为一次换行；附件保留完整原文。
+        if (props_ref.current.attachments && !has_reference_html && !in_inline_code && (
+          Array.from(pasted_text).length > pasted_text_attachment_threshold
+          || (pasted_text.match(/\r\n|[\r\n]/g)?.length ?? 0) >= pasted_text_attachment_newline_threshold
+        )) {
           event.preventDefault();
           void insert_files([new File([pasted_text], `pasted-text-${Date.now()}.txt`, { type: "text/plain;charset=utf-8" })]);
           return true;

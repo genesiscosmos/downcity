@@ -20,6 +20,7 @@ import type {
   MessengerDesktopSnapshot,
 } from "@/messenger/types/MessengerDesktop.js";
 import { MessengerAccessService } from "@/messenger/access/MessengerAccessService.js";
+import type { MessengerAccountMutations } from "./MessengerAccountMutations.js";
 import type { FeishuAppRegistrationService } from "@/messenger/accounts/FeishuAppRegistration.js";
 
 /** 注册 Messenger Power 的 Desktop 业务 Actions。 */
@@ -27,6 +28,7 @@ export function register_messenger_account_host_actions(
   context: PowerLifecycleContext,
   resolve_runtime: () => MessengerRuntime,
   feishu_registration: FeishuAppRegistrationService,
+  account_mutations: MessengerAccountMutations,
 ): void {
   context.power.action({
     id: "accounts.snapshot",
@@ -96,7 +98,7 @@ export function register_messenger_account_host_actions(
   });
   context.power.action({
     id: "accounts.create",
-    run: async (input) => {
+    run: async (input) => account_mutations.run(async () => {
       const current = read_messenger_accounts_config(context.config.get());
       const mutation = create_messenger_account(current, input);
       await context.config.set(serialize_messenger_accounts_config(mutation.config));
@@ -105,11 +107,11 @@ export function register_messenger_account_host_actions(
         mutation.account,
         resolve_runtime().get_account_state(mutation.account.account_id),
       ));
-    },
+    }),
   });
   context.power.action({
     id: "accounts.update",
-    run: async (input) => {
+    run: async (input) => account_mutations.run(async () => {
       const current = read_messenger_accounts_config(context.config.get());
       const mutation = update_messenger_account(current, input);
       await context.config.set(serialize_messenger_accounts_config(mutation.config));
@@ -118,11 +120,11 @@ export function register_messenger_account_host_actions(
         mutation.account,
         resolve_runtime().get_account_state(mutation.account.account_id),
       ));
-    },
+    }),
   });
   context.power.action({
     id: "accounts.delete",
-    run: async (input) => {
+    run: async (input) => account_mutations.run(async () => {
       const account_id = read_required_id(input, "account_id");
       const current = read_messenger_accounts_config(context.config.get());
       const next = delete_messenger_account(current, account_id);
@@ -132,7 +134,7 @@ export function register_messenger_account_host_actions(
         resolve_runtime().store.delete_account_data(account_id);
       }
       return { account_id, deleted: true };
-    },
+    }),
   });
   context.power.action({
     id: "accounts.restart",

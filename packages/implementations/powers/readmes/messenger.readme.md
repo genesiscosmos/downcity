@@ -1,6 +1,6 @@
 # Messenger
 
-Connects Bot Accounts to Agent Sessions through Telegram and Feishu / Lark.
+Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, and personal WeChat (ClawBot / iLink).
 
 ## Bot Accounts
 
@@ -9,6 +9,20 @@ Connects Bot Accounts to Agent Sessions through Telegram and Feishu / Lark.
 - Each Account selects a default Agent for inbound routing; no Workspace binding is required. This binding does not restrict which Agent may send through the Bot.
 - Credentials stay in City Power Config and are never copied into Agent state.
 - Desktop applies Account changes immediately by restarting only that Connector.
+
+## Personal WeChat (ClawBot / iLink)
+
+In **Messenger → Add Bot Account → WeChat**, enter a name and select the default Agent, then choose **扫码登录** (scan to sign in). Scan with WeChat and confirm on your phone. If prompted for pairing digits, enter the digits shown by WeChat on your phone. After confirmation, choose **保存账号** (save account). Login sessions expire after five minutes. Leaving the page or choosing Cancel cancels an unsaved login.
+
+WeChat supports direct text messages, default Agent routing, Access admission, and reliable message queues. Scanning does not grant chat Access. After the first inbound message, an administrator approves the sender in the Account's **Access** tab; the sender then resends the message. Incoming images, files, voice, and video receive an unsupported-content notice; text in mixed messages is still accepted. Outgoing media, groups, Thread/Topic targets, reactions, and buttons are unsupported. Unsupported outgoing content is rejected before enqueueing.
+
+When the Account reports an expired login, open **Settings → 重新登录** (sign in again), scan with the original WeChat identity, and choose **保存登录** (save login). This preserves the Account ID, Conversations, and routing. Network failures reconnect with Account backoff; expired authentication waits for a fresh scan.
+
+The host saves credentials directly; the page receives only the QR image, status, and Bot identity. Reply context is stored privately per Account and peer and restored alongside the receive cursor. It is never included in model prompts. A peer must message first to establish reply context. Even a known target does not guarantee proactive delivery at an arbitrary time or scheduled reminder delivery. Account eligibility, context lifetime, rate limits, and client availability depend on the platform.
+
+Public text questions can be answered by quoting the exact question message when the platform supplies a referenceable message ID. Choice questions, approvals, and secret input require the original Session's host interface. Ordinary chat replies never approve operations. WeChat messages cannot be edited, so closed questions may remain visible but cannot submit another answer.
+
+Before sending, WeChat deliveries are persisted as requiring confirmation. Unconfirmed sends, timeouts, cancellation, or process exit during sending leave the item in **Reliability** without automatic replay. Check whether the peer received it before manually retrying; a manual retry may deliver a duplicate.
 
 ## Conversations
 
@@ -36,7 +50,7 @@ messenger({
 });
 ```
 
-`send` takes `account_id`, `chat_id`, optional `thread_id`, ordered `content`, and optional `available_at` (earliest delivery time as Unix milliseconds). `content` contains 1–64 blocks; `thread_id` supports only a positive-integer Telegram Topic ID and is unsupported on Feishu/Lark. Blocks are `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text is literal and does not parse attachment instructions. No `session_id` or Conversation ownership is required.
+`send` takes `account_id`, `chat_id`, optional `thread_id`, ordered `content`, and optional `available_at` (earliest delivery time as Unix milliseconds). `content` contains 1–64 blocks; `thread_id` supports only a positive-integer Telegram Topic ID and is unsupported on Feishu/Lark and WeChat. Blocks are `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text is literal and does not parse attachment instructions. No `session_id` or Conversation ownership is required.
 
 Local sources are read through the calling Workspace's controlled `read_file` and snapshotted before enqueueing, with a current 8 MiB limit per local file. Telegram also accepts HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark requires local files: images upload as images, other media types upload as files, and captions follow as text. Platform media constraints and permissions still apply; the Bot must be able to reach the target chat, even when its ID is known.
 
@@ -70,4 +84,6 @@ Automatic final replies do not interpret frontmatter or attachment instructions.
 
 Agent journals completion events and retries callback failures independently from model execution. Custom SDK hosts call `agent.resume_work()` after assembling agents, Powers, Workspaces, and subscriptions to restore pending callbacks. Application callbacks can use the same Hook and must deduplicate by `completion_id`.
 
-In Desktop, use the add button on the Messengers page to choose Telegram or Feishu/Lark and create the corresponding Bot Account.
+In Desktop, use the add button on the Messengers page to choose Telegram, Feishu/Lark, or WeChat and create the corresponding Bot Account.
+
+Protocol reference and Tencent MIT notice: [WeChat protocol reference](./wechat-protocol-notice.md).

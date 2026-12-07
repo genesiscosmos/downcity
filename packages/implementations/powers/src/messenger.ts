@@ -24,6 +24,7 @@ export {
 export { get_messenger_access_db_path } from "./messenger/access/MessengerAccessStore.js";
 export { MESSENGER_ACCESS_ACTIONS } from "./messenger/types/MessengerAccess.js";
 export type {
+  WechatAccountConfig,
   MessengerAccountConfig,
   MessengerAccountDraft,
   MessengerAccountsConfig,

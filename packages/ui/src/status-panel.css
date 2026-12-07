@@ -63,6 +63,14 @@
   line-height: 1.5;
 }
 
+/* 正文与操作区保持共享间距；只有组合 StatusPanel 约束正文滚动。 */
+.interaction-card-content,
+.interaction-card-footer {
+  display: grid;
+  min-width: 0;
+  gap: var(--interaction-gap, 0.65rem);
+}
+
 .interaction-card-header,
 .interaction-card-actions {
   display: flex;
@@ -72,10 +80,30 @@
   gap: 0.75rem;
 }
 
-/* 输入皮肤与状态交给共享 Input；这里只保留表单布局。 */
+/* 审批共用紧凑标题和常显单行备注；皮肤与状态由共享 Badge、Input 提供。 */
+.approval-interaction .interaction-card-header,
+.interaction-approval-actions {
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.approval-identity-action {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+}
+.approval-identity-action:hover { opacity: 0.8; }
 .approval-note-input {
   width: 100%;
   min-width: 0;
+  height: 2rem;
+  font-size: var(--text-xs);
 }
 
 .interaction-heading {
@@ -114,38 +142,15 @@
   white-space: nowrap;
 }
 
-/* 命令默认只显示一行；展开后完整内容可读、可选择。 */
+/* 完整待审操作默认可读、可选择，长内容由所属正文区域滚动。 */
 .interaction-command {
   min-width: 0;
+  padding: 0.75rem;
+  border-radius: var(--radius-item, 0.5rem);
+  line-height: 1.7;
+  tab-size: 2;
   font-family: var(--font-mono);
   font-size: var(--text-2xs, 0.6875rem);
-}
-
-.interaction-command > summary {
-  cursor: pointer;
-  list-style: none;
-  border-radius: var(--radius-control, 0.375rem);
-}
-
-.interaction-command > summary::-webkit-details-marker {
-  display: none;
-}
-
-.interaction-command code {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: inherit;
-}
-
-.interaction-command pre {
-  max-height: 12rem;
-  overflow: auto;
-  margin: 0.5rem 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: inherit;
 }
 
 .question-options {
@@ -178,7 +183,7 @@
 
 /* 问题补充说明常显，与提交按钮垂直居中；Input 自行提供背景和焦点反馈。 */
 .interaction-note-input { min-width: 0; flex: 1; }
-.question-interaction > .interaction-card-actions { align-items: center; }
+.question-interaction .interaction-card-actions { align-items: center; }
 
 .interaction-answer-list { display: grid; gap: 0.5rem; margin: 0; }
 .interaction-answer-list dd { margin: 0.15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -206,7 +211,8 @@
 .interaction-note > summary { width: fit-content; cursor: pointer; color: var(--muted-foreground); border-radius: var(--radius-control); outline: none; }
 .interaction-note > summary:focus-visible { background: var(--interaction-hover); }
 .interaction-note[open] > summary { margin-bottom: .625rem; }
-.interaction-card[data-presentation="input"] .interaction-approval-actions { gap: 0.5rem; }
+.approval-interaction[data-presentation="input"] { --interaction-gap: 1rem; }
+.approval-interaction[data-presentation="input"] .interaction-approval-actions { gap: 0.5rem; }
 .interaction-card[data-presentation="input"] .question-option {
   grid-template-columns: 1rem minmax(0, 1fr);
   min-height: 2.5rem;
@@ -267,7 +273,8 @@
 
 /* 文字与操作栏对齐选项文字区，选项自身使用共享 8px item 圆角。 */
 .pending-interaction-content .interaction-card-header,
-.pending-interaction-content .interaction-card-actions,
+.pending-interaction-content .approval-card-message,
+.pending-interaction-content .interaction-card-footer,
 .pending-interaction-content .interaction-command,
 .pending-interaction-content .interaction-card-body {
   margin-inline: 8px;
@@ -281,14 +288,42 @@
 .status-panel-item .chat-text-size-content { font-size: var(--chat-text-size, var(--ui-font-size-base)); }
 .status-panel-item .chat-queued-message-text { font-size: 0.875em; }
 
-/* 原位分类只由页面负责滚动，避免列表和表单再生成一层嵌套滚动条。 */
-.chat-status-composer :is(.status-panel-list, .pending-interaction-content) {
+/* 列表页统一滚动；交互页的来源、切换和表单操作保持可见，仅正文滚动。 */
+.chat-status-composer .status-panel-list {
+  max-height: none;
+  overflow: visible;
+}
+.chat-status-composer :is(.pending-interaction-area, .pending-interaction-content, .pending-interaction-pane, .interaction-card) {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+.chat-status-composer .pending-interaction-content {
+  max-height: none;
+  overflow: hidden;
+}
+.chat-status-composer .interaction-card-content {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* 保留字号和控件的边缘空间；选项仍与顶部来源及底部操作对齐。 */
+  padding-block: 2px;
+  scrollbar-gutter: stable;
+}
+.chat-status-composer .interaction-card-footer {
+  flex: none;
+  padding-block: 4px 2px;
+}
+/* 命令正文共用表单滚动区，不创建第二条纵向滚动条。 */
+.chat-status-composer .interaction-command-standalone {
   max-height: none;
   overflow: visible;
 }
 
 /** 底栏始终占据同一行；固定添加/返回和发送操作，只有分类列表横向滚动。
- * 各页按自身内容决定 80–240px 高度，超长页面独立滚动；隐藏页不参与尺寸计算。
+ * 输入和列表页按自身内容决定 80–240px 高度；交互页最高 min(55dvh, 480px)，正文独立滚动。
+ * 展开宿主可用 flex 填满可用正文高度；隐藏页不参与尺寸计算。
  * 编辑器与表单通过 hidden/inert 持续挂载，不记录其他页高度。
  * 页签沿用共享轮廓，在顶部连接正文，弧线绘制由 activity-composite 统一负责。
  */
@@ -296,6 +331,12 @@
 .chat-status-composer { container: chat-status / inline-size; border: 1px solid; border-radius: var(--radius-card, 12px); }
 .chat-status-body { display: flex; min-width: 0; flex-direction: column; padding-block: 4px; border-radius: calc(var(--radius-card, 12px) - 1px) calc(var(--radius-card, 12px) - 1px) 0 0; }
 .chat-status-body > :is([data-composer-input], [data-composer-page]) { min-width: 0; min-height: 80px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.chat-status-body > [data-composer-page="interaction"] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(55dvh, 30rem);
+  overflow: hidden;
+}
 .chat-status-body > [hidden] { display: none; }
 .chat-status-composer > .chat-composer-actions { --status-control-size: 28px; --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5); --status-toolbar-inset: calc(var(--spacing, 0.25rem) * 1.5); --status-tab-curve: 10px; position: relative; display: flex; min-width: 0; flex: none; align-items: flex-start; gap: 0; border: 0; padding: var(--status-toolbar-inset); }
 .chat-status-composer > .chat-composer-actions::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none; }

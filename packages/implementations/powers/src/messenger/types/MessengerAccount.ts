@@ -1,7 +1,7 @@
 /** Messenger Bot Account 配置与 Desktop 投影类型。 */
 
 /** Messenger Power 支持的平台类型。 */
-export type MessengerProvider = "telegram" | "feishu";
+export type MessengerProvider = "telegram" | "feishu" | "wechat";
 
 /** 一个 Bot Account 的公共配置。 */
 export interface MessengerAccountBaseConfig {
@@ -44,10 +44,25 @@ export interface FeishuAccountConfig extends MessengerAccountBaseConfig {
   domain?: string;
 }
 
+/** 个人微信 ClawBot / iLink 账号；凭据仅允许宿主扫码流程写入。 */
+export interface WechatAccountConfig extends MessengerAccountBaseConfig {
+  /** 微信私聊平台。 */
+  provider: "wechat";
+  /** 宿主私存的 iLink Bot 令牌。 */
+  bot_token: string;
+  /** 登录返回的稳定 Bot 身份，重新登录必须保持一致。 */
+  bot_id: string;
+  /** 经过 HTTPS 与域名验证的账号 API 根地址。 */
+  base_url: string;
+  /** 扫码用户的平台标识，不承担准入授权。 */
+  user_id?: string;
+}
+
 /** Messenger Power 持久化的一个 Bot Account 配置。 */
 export type MessengerAccountConfig =
   | TelegramAccountConfig
-  | FeishuAccountConfig;
+  | FeishuAccountConfig
+  | WechatAccountConfig;
 
 /** Messenger Power 唯一配置。 */
 export interface MessengerAccountsConfig {
@@ -85,6 +100,8 @@ export interface MessengerAccountView {
   app_id?: string;
   /** Feishu/Lark Open API 域名。 */
   domain?: string;
+  /** 微信 Bot 稳定身份，不包含 token 或回复上下文。 */
+  bot_id?: string;
 }
 
 /** Desktop 创建或更新 Bot Account 时提交的安全草稿。 */

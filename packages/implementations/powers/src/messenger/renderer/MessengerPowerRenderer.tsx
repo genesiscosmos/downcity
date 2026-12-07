@@ -1,6 +1,7 @@
 /** Messenger 完整账号资源列表与独立管理视图。 */
 
 import { useEffect, useRef, useState } from "react";
+import { Wechat_login_panel } from "./WechatLoginPanel.js";
 import { Messenger_interaction_management } from "./MessengerInteractionManagement.js";
 import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
 import type { PowerJsonValue } from "@downcity/city/power";
@@ -214,7 +215,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
         if (created) navigation.navigate(account_route(created.account_id));
       };
       return <Page>
-        <Toolbar title="添加 Bot Account" actions={<Button variant="primary" disabled={busy || (draft.provider === "feishu" && !manual_credential_mode)} on_click={() => void save()}>创建并启动</Button>} />
+        <Toolbar title="添加 Bot Account" actions={draft.provider === "wechat" ? undefined : <Button variant="primary" disabled={busy || (draft.provider === "feishu" && !manual_credential_mode)} on_click={() => void save()}>创建并启动</Button>} />
         {error ? <Callout tone="danger">{error}</Callout> : null}
         <Section title="Account" description="一个 Account 对应一个真实的平台 Bot/App。">
           <Group>
@@ -224,7 +225,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           </Group>
         </Section>
         <Section title="Credentials" description={draft.provider === "feishu" && !manual_credential_mode ? "扫码后凭据自动写入并立即启用，不需要手动复制 App ID 与 App Secret。" : undefined}>
-          {draft.provider === "feishu" && !manual_credential_mode
+          {draft.provider === "wechat" ? <Wechat_login_panel power={power} ui={ui} draft={draft} on_saved={(created) => navigation.navigate(account_route(created.account_id))} /> : draft.provider === "feishu" && !manual_credential_mode
             ? feishu_registration?.state === "pending"
               ? <Group>
                 <div className="flex flex-col items-center gap-3 py-5">
@@ -305,6 +306,8 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           <Row label="Platform" trailing={provider_label(account.provider)} />
           <Row label="Credentials" trailing={account.credential_configured ? "已配置" : "未配置"} />
           {account.app_id ? <Row label="App ID" trailing={account.app_id} /> : null}
+          {account.bot_id ? <Row label="微信 Bot" trailing={account.bot_id} /> : null}
+          {account.provider === "wechat" ? <Row label="登录" trailing={<Button on_click={() => navigation.navigate(account_route(account_id, "settings"))}>重新登录</Button>} /> : null}
         </Group></Section>
         <Section title="Default routing"><Group>
           <Row label="Agent" trailing={display_agent(snapshot, account.agent_id)} />
@@ -316,7 +319,8 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           <Row label="Name" trailing={<Input value={edit_draft.name} on_value_change={(name) => set_edit_draft({ ...edit_draft, name })} />} />
           <Row label="Enabled" trailing={<Switch checked={edit_draft.enabled} on_checked_change={(enabled) => set_edit_draft({ ...edit_draft, enabled })} aria_label="启用 Bot Account" />} />
         </Group></Section>
-        <Section title="Credentials" description="密钥不会回显；留空表示保留当前密钥。"><Group>
+        <Section title="Credentials" description={account.provider === "wechat" ? undefined : "密钥不会回显；留空表示保留当前密钥。"}>
+          {account.provider === "wechat" ? <Wechat_login_panel power={power} ui={ui} account_id={account_id} on_saved={() => ui.invalidate()} /> : <Group>
           {edit_draft.provider === "telegram"
             ? <Row label="Bot Token" trailing={<Input type="password" value={edit_draft.bot_token ?? ""} placeholder="留空保留当前 Token" on_value_change={(bot_token) => set_edit_draft({ ...edit_draft, bot_token })} />} />
             : <>
@@ -324,7 +328,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
               <Row label="App Secret" trailing={<Input type="password" value={edit_draft.app_secret ?? ""} placeholder="留空保留当前 Secret" on_value_change={(app_secret) => set_edit_draft({ ...edit_draft, app_secret })} />} />
             </>}
           {edit_draft.provider === "feishu" ? <Row label="API Domain" trailing={<Input value={edit_draft.domain ?? ""} placeholder="https://open.feishu.cn" on_value_change={(domain) => set_edit_draft({ ...edit_draft, domain })} />} /> : null}
-        </Group></Section>
+        </Group>}</Section>
         <div><Button variant="primary" disabled={busy} on_click={() => void mutate("accounts.update", edit_draft, "Bot Account 已更新")}>保存并应用</Button></div>
       </Stack> : null}
       {view === "routing" ? <Section title="Default routing" description="只影响之后首次建立的 Conversation；已有 Conversation 保持自己的路由。"><Group>
@@ -363,7 +367,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           <Row label="Session actions" trailing={<Button disabled={busy} on_click={() => void mutate("conversations.reset_session", { conversation_id: conversation.conversation_id }, "Conversation Session 已重置")}>新建 Session</Button>} />
         </Group>)}</Stack> : <EmptyState title="还没有 Conversation" description="Bot 收到第一条允许访问的消息后会自动创建。" />}
       </Section> : null}
-      {view === "reliability" ? <Section title="Failed messages" description="达到自动重试上限的 Inbox/Outbox 会停在这里，确认后可以人工重试。">
+      {view === "reliability" ? <Section title="Failed messages" description={account.provider === "wechat" ? "微信投递未确认时请先核对对端是否收到，再决定是否重试。" : "达到自动重试上限的 Inbox/Outbox 会停在这里，确认后可以人工重试。"}>
         {detail.reliability_failures.length ? <Group>{detail.reliability_failures.map((failure) => <Row
           key={`${failure.direction}:${failure.item_id}`}
           label={`${failure.direction.toUpperCase()} · ${failure.item_id}`}
@@ -385,7 +389,7 @@ function empty_draft(provider: MessengerProvider = "telegram"): MessengerAccount
     provider,
     enabled: true,
     agent_id: "",
-    ...(provider === "telegram" ? { bot_token: "" } : { app_id: "", app_secret: "" }),
+    ...(provider === "telegram" ? { bot_token: "" } : provider === "feishu" ? { app_id: "", app_secret: "" } : {}),
     ...(provider === "feishu" ? { domain: "" } : {}),
   };
 }
@@ -398,10 +402,10 @@ function account_view_to_draft(account: MessengerAccountView): MessengerAccountD
     provider: account.provider,
     enabled: account.enabled,
     agent_id: account.agent_id,
-    ...(account.provider === "telegram" ? { bot_token: "" } : {
+    ...(account.provider === "telegram" ? { bot_token: "" } : account.provider === "feishu" ? {
       app_id: account.app_id ?? "",
       app_secret: "",
-    }),
+    } : {}),
     ...(account.provider === "feishu" ? { domain: account.domain ?? "" } : {}),
   };
 }
@@ -411,19 +415,20 @@ function provider_options(): Array<{ readonly value: MessengerProvider; readonly
   return [
     { value: "telegram", label: "Telegram" },
     { value: "feishu", label: "飞书 / Lark" },
+    { value: "wechat", label: "微信" },
   ];
 }
 
 /** 从创建路由读取受支持的平台，未知值回退到 Telegram。 */
 function read_provider_route(value: PowerJsonValue | undefined): MessengerProvider {
   const provider = read_route(value);
-  return provider === "feishu" ? provider : "telegram";
+  return provider === "feishu" || provider === "wechat" ? provider : "telegram";
 }
 
 /** 平台用户可见名称。 */
 function provider_label(provider: MessengerProvider): string {
   if (provider === "telegram") return "Telegram";
-  return "Feishu / Lark";
+  return provider === "wechat" ? "微信" : "Feishu / Lark";
 }
 
 /** 状态用户可见名称。 */

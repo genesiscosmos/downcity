@@ -32,9 +32,13 @@ function PendingInteractionAreaContent({ items, respond, hide_header_title }: Pe
     await respond(input, private_question, active_item);
   };
   const active_label = active_item.label;
+  const approval_identity = active_item.part.request.type === "approval" ? active_item.approval_identity : undefined;
+  const identity_tag = approval_identity && active_item.open_details
+    ? <button type="button" className="approval-identity-action" title={active_label || translate_chat("attachment.show_details")} aria-label={active_label || translate_chat("attachment.show_details")} onClick={active_item.open_details}>{approval_identity}</button>
+    : approval_identity;
   return <section className="pending-interaction-area" aria-label={translate_chat("activity.input_required")}>
     <StatusPanelHeader title={translate_chat("status_panel.interaction")} hide_title={hide_header_title}
-      source={active_label ? active_item.open_details
+      source={!approval_identity && active_label ? active_item.open_details
         ? <button type="button" className="pending-interaction-label block max-w-full text-left hover:underline" title={translate_chat("attachment.show_details")} onClick={active_item.open_details}>{active_label}</button>
         : <span title={active_label}>{active_label}</span> : undefined}
       actions={pending.length > 1 ? <nav className="interaction-navigation" aria-label={translate_chat("activity.input_required")}>
@@ -45,7 +49,7 @@ function PendingInteractionAreaContent({ items, respond, hide_header_title }: Pe
     />
     <div className="pending-interaction-content">
       <div className="pending-interaction-pane" key={active_id}>
-        <AgentInteraction part={active_item.part} respond={submit} />
+        <AgentInteraction part={active_item.part} respond={submit} approval_identity={identity_tag} />
       </div>
     </div>
   </section>;

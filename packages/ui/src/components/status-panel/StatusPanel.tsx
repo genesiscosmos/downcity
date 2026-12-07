@@ -7,7 +7,7 @@
  * 会话或交互身份变化时释放临时输入；这里只保存已提交身份，不保存答案或私密值。
  */
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { TbArrowLeft, TbHierarchy2, TbListDetails, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
+import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Button } from "../button";
 import { ThemeContainer } from "../theme-container";
@@ -125,7 +125,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   if (!has_content && !composer) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
     ...host_pages.map(page => ({ value: page.id, label: page.label })),
-    ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbListDetails />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
+    ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbCreativeCommonsNd />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
     ...(interaction_count ? [{ value: "interaction" as const, label: <StatusPillLabel icon={<TbMessageQuestion />} label={translate("status_panel.interaction")} count={interaction_count} /> }] : []),
     ...(sub_session_count ? [{ value: "sub_sessions" as const, label: <StatusPillLabel icon={has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />} label={translate("status_panel.sessions")} count={sub_session_count} /> }] : []),
     ...(shell_count ? [{ value: "shells" as const, label: <StatusPillLabel icon={<TbTerminal2 />} label={translate("status_panel.shells")} count={shell_count} /> }] : []),
@@ -163,7 +163,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
       <div data-composer-body data-surface={active_tab ? "raised" : undefined} className="chat-status-body">
         <div id={`${panel_id}-input-content`} hidden={!!active_tab} inert={!!active_tab} data-composer-input>{composer.content}</div>
         {pages.map((page) => <div key={page.value} id={`${panel_id}-${encodeURIComponent(page.value)}-content`} role="region"
-          aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page
+          aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page={page.value}
           data-composer-host-page={host_pages.some(host_page => host_page.id === page.value) || undefined}
           hidden={active_tab !== page.value} inert={active_tab !== page.value}>{page.content}</div>)}
       </div>

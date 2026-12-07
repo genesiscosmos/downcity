@@ -1,6 +1,7 @@
 /** Messenger Power 的 City 级 Bot Account、Inbox、Outbox 与 Agent Turn 运行时。 */
 
 import path from "node:path";
+import { WechatChannel } from "../channels/wechat/Wechat.js";
 import { MessengerAgentResources } from "./MessengerAgentResources.js";
 import { MessengerInteractionBridge } from "./MessengerInteractionBridge.js";
 import { SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue } from "@downcity/type";
@@ -148,6 +149,10 @@ export class MessengerRuntime {
   /** 恢复本地可靠状态与路由后返回；账号连接在受管理的后台任务中并行执行。 */
   async initialize(configured_accounts: MessengerAccountConfig[]): Promise<void> {
     const started_at = performance.now();
+    // 平台没有幂等保证时，旧 sending 先转为人工核对项，不能进入通用自动恢复。
+    for (const account of configured_accounts) {
+      if (account.provider === "wechat") this.store.recover_unconfirmed_outbound(account.account_id);
+    }
     this.store.recover_expired_leases();
     // 关键点（中文）：旧 Work 历史仍归原 Agent 所有，外部聊天从新 Channel Session 继续。
     // 每条路由独立提交，启动中断后仅重试尚未完成的升级。
@@ -364,6 +369,7 @@ export class MessengerRuntime {
         connector_context,
       );
     }
+    if (account.provider === "wechat") return new WechatChannel(account, connector_context);
     // 平台类型已在上方穷尽；新增平台时这里会先产生编译错误，避免静默走错分支。
     const exhaustive_account: never = account;
     throw new Error(`Unsupported Messenger provider: ${JSON.stringify(exhaustive_account)}`);
@@ -720,6 +726,7 @@ export class MessengerRuntime {
             ...(Number.isSafeInteger(thread_value) && thread_value > 0 ? { messageThreadId: thread_value } : {}),
           };
           const content = delivery.operation === "message" ? messenger_content_schema.parse(payload.content) : [];
+          // lease 已持久化 sending；微信进程中断由 initialize 收口为人工核对项。
           const result = delivery.operation === "reaction"
             ? await runtime.connector.sendToolAction({
                 ...route,
@@ -748,6 +755,10 @@ export class MessengerRuntime {
         } catch (error) {
           if (completed) {
             this.context.logger.warn("Messenger delivery bookkeeping failed after confirmation", { error: normalize_error(error) });
+            continue;
+          }
+          if (runtime.account.provider === "wechat") {
+            this.store.fail_outbound(delivery.delivery_id, `微信投递未确认，请核对对端后人工重试：${normalize_error(error)}`);
             continue;
           }
           if (this.disposed || this.accounts.get(delivery.account_id) !== runtime

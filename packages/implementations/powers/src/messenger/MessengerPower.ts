@@ -1,5 +1,8 @@
 /** MessengerPower：Desktop Channel 工作区与可靠消息运行时的 City 级所有者。 */
 
+import { MessengerAccountMutations } from "./host/MessengerAccountMutations.js";
+import { WechatLoginService } from "./accounts/WechatLogin.js";
+import { register_wechat_login_host_actions } from "./host/WechatLoginHostActions.js";
 import { Power } from "@downcity/city/power";
 import { SESSION_HOOK_POINTS, SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue, type SessionExecutionStateHookValue } from "@downcity/type";
 import type {
@@ -63,6 +66,12 @@ export class MessengerPower extends Power {
   /** 扫码创建飞书应用的注册会话；生命周期与 Power 一致。 */
   private readonly feishu_registration = new FeishuAppRegistrationService();
 
+  /** 微信凭据留在宿主，扫码会话随 Power 释放。 */
+  private readonly wechat_login = new WechatLoginService();
+
+  /** 扫码与普通编辑共用配置写入队列，避免并发覆盖账号。 */
+  private readonly account_mutations = new MessengerAccountMutations();
+
   /** 创建稳定 Action 定义；执行时解析 initialize 后的唯一 Runtime。 */
   constructor() {
     super();
@@ -92,7 +101,8 @@ export class MessengerPower extends Power {
     for (const action_id of ["interactions.grant", "interactions.revoke"]) {
       context.power.action({ id: action_id, run: async input => await management.invoke(action_id, input) as import("@downcity/city/power").PowerJsonValue });
     }
-    register_messenger_account_host_actions(context, () => this.require_runtime(), this.feishu_registration);
+    register_messenger_account_host_actions(context, () => this.require_runtime(), this.feishu_registration, this.account_mutations);
+    register_wechat_login_host_actions(context, () => this.require_runtime(), this.wechat_login, this.account_mutations);
     await runtime.initialize(config.accounts);
     context.abort_signal.throwIfAborted();
   }
@@ -101,6 +111,7 @@ export class MessengerPower extends Power {
   async dispose(): Promise<void> {
     const runtime = this.runtime;
     this.feishu_registration.dispose();
+    await this.wechat_login.dispose();
     if (runtime) await runtime.dispose();
     if (this.runtime === runtime) this.runtime = undefined;
     this.release_management?.();
