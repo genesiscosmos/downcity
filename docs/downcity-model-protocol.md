@@ -627,7 +627,7 @@ export interface ModelError {
   /** Downcity 稳定错误代码。 */
   code: ModelErrorCode;
 
-  /** 可安全展示给调用方的错误说明。 */
+  /** 脱敏、纯文本归一化且至多 2048 字符的展示说明；默认保留上游 error.message。 */
   message: string;
 
   /** 调用方是否可以安全重试。 */
@@ -658,7 +658,11 @@ export interface ModelErrorEvent {
 }
 ```
 
-Provider 原始错误、响应体和密钥相关信息不能写入协议错误或模型请求阶段日志。HTTP 与 SSE 错误帧在 Provider Adapter 边界共用分类逻辑；未知拒绝保持不可重试。标准错误诊断字段贯穿 Agent 的失败阶段日志、重试通知与 Session Warning，不复制供应商原始正文。明确的限流、临时服务错误和上游超时可声明 `retryable: true`，Agent 仍检查取消状态和部分输出，部分输出后不重试。本地协议解析错误不因分类为 `provider_error` 而自动重试。
+HTTP 与 SSE 错误帧在 Provider Adapter 边界共用分类逻辑，默认提取上游 `error.message` 作为展示说明。已知实际凭据先完整替换，再由 `read_model_error` 统一处理常见凭据格式、HTML 标签、控制字符、空白与 2048 字符上限；完整响应正文不写入协议。有效 `message` 在反复编码、解码和 Agent 消费时保留，缺省或清洗后为空才使用对应分类及已校验超时字段生成的系统文案。`provider_error_reason` 仍为白名单摘要，与展示文案独立。模型请求阶段日志只记录结构化诊断，不记录上游文案、正文或凭据。
+
+AIService 构造选项 `customize_error_message(error: Readonly<ModelError>): string | undefined` 在路由与重试结束后的最终输出边界调用一次。输入是脱敏后的冻结快照；返回 `undefined`、空字符串、无效类型或抛错时保留当前文案。返回字符串同样经过纯文本归一化、常见凭据格式脱敏和限长。原生 HTTP/SSE 与 OpenAI JSON/SSE 共享该规则；JSON 聚合失败在 AIService catch 处理，流式失败在终态编码前处理，避免重复调用。每个独立请求分别调用，成功和已恢复的中间失败不调用。只修改 `message`，不修改 `code`、`retryable`、状态码、超时、重试时间或请求标识，也不参与路由判断。
+
+未知拒绝保持不可重试。标准错误诊断字段贯穿 Agent 的失败阶段日志、重试通知与 Session Warning。明确的限流、临时服务错误和上游超时可声明 `retryable: true`，Agent 仍检查取消状态和部分输出，部分输出后不重试。本地协议解析错误不因分类为 `provider_error` 而自动重试。
 
 ## 10. SSE Wire Format
 

@@ -203,7 +203,8 @@ export class RelayRouter {
     }
     const abort_status = read_abort_status(ctx);
     await this.finish_request(request_id, abort_status === 499 ? "cancelled" : "failed");
-    if (abort_status === undefined && last_model_error?.status_code === last_status) {
+    // 路由状态继续使用既有规则；最终拒绝的结构化诊断和文案独立保留。
+    if (abort_status === undefined && last_model_error) {
       throw Object.assign(httpError(last_status, last_model_error.message), { model_error: last_model_error });
     }
     throw httpError(abort_status ?? last_status, abort_status === 499 ? "Request cancelled"

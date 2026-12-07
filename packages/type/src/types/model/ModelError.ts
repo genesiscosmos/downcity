@@ -1,7 +1,7 @@
 /**
  * Downcity 模型错误协议模块。
  *
- * 错误只暴露稳定、安全且可操作的字段；供应商原始正文不跨越协议边界。
+ * 错误保留稳定分类与经过凭据脱敏、纯文本归一化和限长的展示说明；不传递完整响应正文。
  */
 
 import type { ModelTimeoutPhase } from "./ModelStreamPolicy.js";
@@ -49,7 +49,7 @@ export interface ModelError {
   provider_error_reason?: string;
 }
 
-/** 稳定安全说明白名单，解码时不复用不可信的原始错误文本。 */
+/** 上游或宿主未提供有效说明时使用的系统文案。 */
 const MODEL_ERROR_MESSAGES: Record<ModelErrorCode, string> = {
   invalid_request: "Model request rejected",
   authentication_failed: "Model authentication failed", permission_denied: "Model permission denied",
@@ -89,13 +89,14 @@ export function read_model_error(value: unknown): ModelError | undefined {
     && Number.isSafeInteger(record.timeout_ms) && Number(record.timeout_ms) >= 1 && Number(record.timeout_ms) <= 2_147_483_647
     ? record.step_timeout_reason : undefined;
   const timeout_ms = step_timeout_reason ? Number(record.timeout_ms) : undefined;
-  const message = step_timeout_reason === "single_attempt"
+  const default_message = step_timeout_reason === "single_attempt"
     ? `Model step time limit reached (${timeout_ms} ms) during a single model call`
     : step_timeout_reason === "retry_attempts"
       ? `Model step time limit reached (${timeout_ms} ms) across model attempts and retry waits`
       : step_timeout_reason === "retry_wait"
         ? `Model step time limit (${timeout_ms} ms) cannot accommodate the required retry wait`
         : timeout_phase === "recovery_budget" ? "Model step time limit reached" : MODEL_ERROR_MESSAGES[code];
+  const message = read_error_message(record.message) ?? default_message;
   return { code, message,
     ...(timeout_phase ? { timeout_phase } : {}), ...(retry_at_ms !== undefined ? { retry_at_ms } : {}),
     ...(step_timeout_reason ? { step_timeout_reason, timeout_ms } : {}),
@@ -106,6 +107,21 @@ export function read_model_error(value: unknown): ModelError | undefined {
     ...(provider_error_code ? { provider_error_code } : {}),
     ...(provider_error_param ? { provider_error_param } : {}),
     ...(provider_error_reason ? { provider_error_reason } : {}) };
+}
+
+/** 展示说明统一为至多 2048 字符的纯文本；已知实际凭据由 Provider 边界先行替换。 */
+function read_error_message(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const message = value
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/gu, "")
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/giu, "$1 [redacted]")
+    .replace(/\bsk-[A-Za-z0-9_-]+/gu, "[redacted]")
+    .replace(/(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|secret)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s&,;]+)/giu, "$1[redacted]")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>/giu, " ")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu, " ")
+    .replace(/\s+/gu, " ").trim().slice(0, 2048).trim();
+  return message || undefined;
 }
 
 /** 只接收结构化错误码和参数路径；拒绝自由文本、URL 和超长内容。 */

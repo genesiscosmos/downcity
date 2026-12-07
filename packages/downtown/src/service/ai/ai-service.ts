@@ -22,8 +22,8 @@ import { httpError } from "../../utils/helpers.js";
 import type { ActionFn } from "../action.js";
 import { pgAsyncJobs, sqliteAsyncJobs } from "../async-job/schema.js";
 import type { ServiceDatabaseSchemas } from "../installable-service.js";
-import { MODEL_PROTOCOL_VERSION } from "@downcity/type";
-import type { CityModelDescriptor, CityModelType, ModelCall } from "@downcity/type";
+import { MODEL_PROTOCOL_VERSION, read_model_error } from "@downcity/type";
+import type { CityModelDescriptor, CityModelType, ModelCall, ModelError } from "@downcity/type";
 import type {
   AIChannelStreamResult,
   AIDecisionRequest,
@@ -121,6 +121,8 @@ export class AIService extends Service<AIServiceRenew> {
   private readonly image_runtime: AIImageJobRuntime;
   /** 所有语言模型入口共享的事件层期限。 */
   private model_stream_policy: AIModelStreamPolicy;
+  /** 仅在最终响应边界调用，路由和重试不读取展示策略。 */
+  private readonly customize_error_message: AIServiceOptions["customize_error_message"];
   /** 可选模型中转控制与执行层。 */
   readonly relay?: RelayRuntime;
 
@@ -133,6 +135,7 @@ export class AIService extends Service<AIServiceRenew> {
     });
     this.instruction = ai_service_instruction;
     this.model_stream_policy = resolve_model_stream_policy(options.model_stream);
+    this.customize_error_message = options.customize_error_message;
     this.database_schemas = {
       sqlite: {
         tables: {
@@ -169,7 +172,13 @@ export class AIService extends Service<AIServiceRenew> {
     }
 
     // `/stream` 是 CityModel 唯一模型流入口，不经过旧 UIMessage action。
-    this.action("stream", async (ctx) => this.handleLanguageModelStream(ctx), {
+    this.action("stream", async (ctx) => {
+      try {
+        return await this.handleLanguageModelStream(ctx);
+      } catch (error) {
+        throw this.finalize_execution_error(error);
+      }
+    }, {
       auth: ["user", "admin"], documentation: this.action_documentation("stream"),
     }).before(async (ctx) => { await Promise.all([this.settlement_runtime.precheck(ctx), this.relay?.precheck(ctx)]); });
 
@@ -574,6 +583,7 @@ export class AIService extends Service<AIServiceRenew> {
     }
     const execution = create_city_language_model_stream({
       stream: output.stream,
+      finalize_error: (error) => this.finalize_model_error(error),
       request_id: ctx.request_id,
       model_id: resolved.model?.id ?? request.model_id,
     });
@@ -641,6 +651,7 @@ export class AIService extends Service<AIServiceRenew> {
         model_id: resolved.model?.id ?? model_id ?? "",
         stream: body.stream === true,
         result: output,
+        finalize_error: (error) => this.finalize_model_error(error),
       });
       const settlement = execution.completion.then(async (completion) => {
         const part = completion.result;
@@ -674,8 +685,35 @@ export class AIService extends Service<AIServiceRenew> {
           started_at, charge,
         });
       }
-      return build_error_response(error, ctx.request_id ?? `req_${crypto.randomUUID()}`);
+      return build_error_response(this.finalize_execution_error(error), ctx.request_id ?? `req_${crypto.randomUUID()}`);
     }
+  }
+
+  /** 最终错误只替换展示说明；冻结独立快照，防止宿主回调改变恢复和结算字段。 */
+  private finalize_model_error(error: ModelError): ModelError {
+    const normalized = read_model_error(error)!;
+    if (!this.customize_error_message) return normalized;
+    try {
+      const message = this.customize_error_message(Object.freeze({ ...normalized }));
+      return typeof message === "string" && message.trim()
+        ? { ...normalized, message: read_model_error({ ...normalized, message })!.message }
+        : normalized;
+    } catch {
+      // 展示扩展失败不能遮蔽模型错误，也不能触发新的路由或重试。
+      return normalized;
+    }
+  }
+
+  /** HTTP 输出与 SSE 使用同一文案规则；非模型业务错误继续交由 HTTP 协议处理。 */
+  private finalize_execution_error(error: unknown): unknown {
+    const model_error = error && typeof error === "object" && "model_error" in error
+      ? read_model_error(error.model_error) : undefined;
+    if (!model_error) return error;
+    const finalized = this.finalize_model_error(model_error);
+    // 保留 statusCode、usage 和上游拒绝标记等原始异常属性；不把回调结果用于控制流。
+    return Object.assign(Object.create(Object.getPrototypeOf(error)), error, {
+      message: finalized.message, model_error: finalized,
+    });
   }
 
   /**

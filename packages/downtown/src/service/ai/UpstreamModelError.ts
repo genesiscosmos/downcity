@@ -1,7 +1,7 @@
 /**
  * 上游模型 HTTP 错误边界。
- * 限量读取供应商错误码以识别明确的上下文超限，随后取消正文；只暴露标准安全分类。
- * 提示词、上游错误正文和凭据都不进入异常信息或中转调用日志。
+ * 限量读取供应商错误并保留标准分类及脱敏展示说明，随后取消正文。
+ * 完整响应正文和凭据不进入协议或中转调用日志。
  */
 
 import { read_model_error, type ModelError, type ModelErrorCode } from "@downcity/type";
@@ -77,9 +77,12 @@ export function classify_upstream_model_error(
     : /invalid (?:function|tool).*schema|invalid schema for (?:function|tool)/.test(message) ? "Invalid tool schema"
     : /tool_call_id|tool calls?.*(?:response|follow)|tool.*messages?.*(?:preced|follow)/.test(message) ? "Invalid tool message sequence"
     : undefined;
-  // 关键点（中文）：原始正文只参与分类；跨边界仅传递有限标识和预定义原因。
+  // 已知凭据必须在限长之前完整替换，防止截断后暴露凭据前缀。
   const safe_identifier = (value: unknown): unknown => typeof value === "string" && api_key && value.includes(api_key) ? undefined : value;
-  return read_model_error({ code, status_code,
+  const upstream_message = typeof detail.message === "string"
+    ? api_key ? detail.message.replaceAll(api_key, "[redacted]") : detail.message
+    : undefined;
+  return read_model_error({ code, status_code, message: upstream_message,
     retryable: code === "rate_limited" || code === "provider_error" || code === "provider_timeout",
     provider_request_id: safe_identifier(request_id),
     provider_error_code: safe_identifier(raw_code),

@@ -54,7 +54,8 @@ for (const [status_code, upstream_code, code, retryable] of [
     assert.equal(http.provider_error_code, upstream_code);
     assert.equal(http.provider_error_param, "reasoning_effort");
     assert.equal(http.provider_request_id, "req_test");
-    assert.ok(!JSON.stringify(http).includes("private prompt"));
+    assert.equal(http.message, "private prompt [redacted]");
+    assert.ok(!JSON.stringify(http).includes("private_api_key"));
     assert.deepEqual(read_model_error(http), http);
   });
 }
@@ -74,10 +75,10 @@ test("不带 HTTP 状态的 SSE 限流与临时故障仍能正确分类", async 
 
 test("未知拒绝不推测可重试；原因摘要不复制原始正文", async () => {
   const error = await read_failure({ code: "unsupported_parameter", param: "messages[0].content", message: "Unsupported parameter: private prompt private_api_key" }, 400);
-  assert.equal(error.message, "Model request rejected");
+  assert.equal(error.message, "Unsupported parameter: private prompt [redacted]");
   assert.equal(error.retryable, false);
   assert.equal(error.provider_error_reason, "Unsupported request parameter");
-  assert.ok(!JSON.stringify(error).includes("private prompt"));
+  assert.ok(!JSON.stringify(error).includes("private_api_key"));
   const unknown = await read_failure({ message: "private prompt" }, 422);
   assert.equal(unknown.code, "invalid_request");
   assert.equal(unknown.provider_error_reason, undefined);
@@ -91,5 +92,5 @@ test("诊断标识中包含凭据时丢弃，协议解码拒绝自由文本原�
   const error = read_model_error({ code: "invalid_request", retryable: true,
     provider_error_code: "private trace with spaces", provider_error_param: "https://private.example",
     provider_error_reason: "private prompt", message: "private prompt" });
-  assert.deepEqual(error, { code: "invalid_request", message: "Model request rejected", retryable: false });
+  assert.deepEqual(error, { code: "invalid_request", message: "private prompt", retryable: false });
 });

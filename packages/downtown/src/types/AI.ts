@@ -196,6 +196,8 @@ export type AIModelStreamPolicy = import("@downcity/type").ModelStreamPolicy;
 
 /** AIService 配置。 */
 export interface AIServiceOptions {
+  /** 最终模型错误的同步展示文案回调；接收脱敏后的只读错误快照。仅在路由和重试结束后调用；返回 undefined、空文案或抛错时保留原文案。只影响 message，不改变分类、状态或重试。 */
+  customize_error_message?: (error: Readonly<import("@downcity/type").ModelError>) => string | undefined;
   /** 模型首输出、空闲和总期限，可部分覆盖；原生模型流、OpenAI 和 Relay 共用。 */
   model_stream?: Partial<AIModelStreamPolicy>;
   /** 启用独立 API Key、持久化模型渠道目录、路由恢复和调用日志；默认关闭。 */

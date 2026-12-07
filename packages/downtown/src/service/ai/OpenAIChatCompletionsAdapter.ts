@@ -8,6 +8,7 @@ import { ModelStreamValidator } from "@downcity/type";
 import type {
   ModelCall,
   ModelContent,
+  ModelError,
   ModelFileContent,
   ModelFinishReason,
   ModelJsonValue,
@@ -86,9 +87,11 @@ export async function create_openai_chat_completion_response(input: {
   stream: boolean;
   /** AIChannel 返回的标准 Downcity 流。 */
   result: AIChannelStreamResult;
+  /** SSE 最终输出使用 AIService 的统一文案边界；JSON 失败由 AIService catch 处理。 */
+  finalize_error?: (error: ModelError) => ModelError;
 }): Promise<OpenAIChatCompletionExecution> {
   return input.stream
-    ? create_stream_response(input.model_id, input.result.stream)
+    ? create_stream_response(input.model_id, input.result.stream, input.finalize_error)
     : create_json_response(input.model_id, input.result.stream);
 }
 
@@ -128,6 +131,7 @@ async function create_json_response(
 function create_stream_response(
   model_id: string,
   source: ReadableStream<ModelStreamEvent>,
+  finalize_error?: (error: ModelError) => ModelError,
 ): OpenAIChatCompletionExecution {
   const reader = source.getReader();
   const encoder = new TextEncoder();
@@ -195,6 +199,7 @@ function create_stream_response(
 
   /** 发送单个公开错误帧；失败流不追加表示成功完成的 DONE。 */
   function fail(controller: ReadableStreamDefaultController<Uint8Array>, error: ModelStreamExecutionError): void {
+    if (finalize_error) error = new ModelStreamExecutionError(finalize_error(error.model_error), error.usage);
     const result = collector.result_or_undefined(error.code === "cancelled" ? "cancelled" : "error");
     controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: { ...error.model_error, type: "server_error" } })}\n\n`));
     complete(error.code === "cancelled"

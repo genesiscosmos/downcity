@@ -90,8 +90,10 @@ export function create_city_language_model_stream(
         validator.accept(chunk.value);
         if (chunk.value.type === "model_start") started = true;
         if (chunk.value.type === "model_usage") final_usage = chunk.value.usage;
-        if (is_terminal_event(chunk.value)) terminal_event = chunk.value;
-        controller.enqueue(encoder.encode(serialize_stream_event(chunk.value)));
+        const event = chunk.value.type === "model_error"
+          ? { ...chunk.value, error: finalize_error(chunk.value.error) } : chunk.value;
+        if (is_terminal_event(event)) terminal_event = event;
+        controller.enqueue(encoder.encode(serialize_stream_event(event)));
         if (terminal_event) {
           settle_terminal();
           controller.close();
@@ -108,7 +110,7 @@ export function create_city_language_model_stream(
             })));
             started = true;
           }
-          terminal_event = { type: "model_error", error: safe_error.model_error };
+          terminal_event = { type: "model_error", error: finalize_error(safe_error.model_error) };
           controller.enqueue(encoder.encode(serialize_stream_event(terminal_event)));
         }
         settle_terminal();
@@ -131,6 +133,12 @@ export function create_city_language_model_stream(
     response: new Response(body, { status: 200, headers: SSE_HEADERS }),
     completion,
   };
+
+  /** 输出前仅调用一次 AIService 文案边界，独立使用 transport 时仍进行协议归一化。 */
+  function finalize_error(error: ModelError): ModelError {
+    const normalized = read_model_error(error)!;
+    return input.finalize_error?.(normalized) ?? normalized;
+  }
 
   /** 按唯一终态结算；只有实际收到的 usage 才进入 result。 */
   function settle_terminal(): void {
@@ -162,7 +170,7 @@ export function create_city_language_model_stream(
 
 /**
  * 安全的模型执行错误，同时保留已观测的用量供失败计量。
- * 原始 Provider 异常不进入消息或 cause，避免跨 HTTP 边界泄漏。
+ * 仅保留规范化模型错误的展示说明和结构化字段；不携带原始 Provider 异常或 cause。
  */
 export class ModelStreamExecutionError extends Error {
   /** 标准安全模型错误，可直接序列化到 Downcity 或 OpenAI 错误帧。 */

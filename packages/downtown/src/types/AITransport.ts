@@ -9,6 +9,7 @@ import type { FetchResponseLike } from "../pact/http.js";
 import type {
   CityModelDescriptor,
   ModelCall,
+  ModelError,
   ModelFinishReason,
   ModelMessage,
   ModelStreamEvent,
@@ -39,6 +40,8 @@ export type RawCityLanguageModelRequest =
 
 /** 创建 Downtown SSE 响应所需的输入。 */
 export interface CreateCityLanguageModelStreamInput {
+  /** AIService 在终态输出边界提供的文案处理；不得修改结构化错误语义。 */
+  finalize_error?: (error: ModelError) => ModelError;
   /** 最终 AIChannel 返回的标准 Downcity 模型事件流。 */
   stream: ReadableStream<ModelStreamEvent>;
   /** 框架请求 ID；上游尚未发送 model_start 就失败时用于构造协议起始事件。 */
