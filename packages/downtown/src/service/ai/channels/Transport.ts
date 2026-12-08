@@ -12,6 +12,7 @@ import { read_sse_frames } from "./SSE.js";
 import { ModelStreamValidator, read_model_error } from "@downcity/type";
 import { stream_error } from "./Codec.js";
 import { OpenAIStreamDiagnostics } from "../OpenAIStreamDiagnostics.js";
+import { GeminiDiagnostics } from "./GeminiDiagnostics.js";
 
 /** 保留实际说明与独立分类；已知凭据在限长前替换，只有缺少说明才使用默认文案。 */
 function normalize_channel_error(
@@ -43,7 +44,7 @@ function normalize_channel_error(
   })!;
 }
 
-const forbidden_headers = new Set(["authorization", "x-api-key", "anthropic-version", "host", "connection", "proxy-authorization", "proxy-connection", "content-length", "transfer-encoding", "content-type", "accept", "upgrade", "trailer", "te", "keep-alive", "cookie", "set-cookie"]);
+const forbidden_headers = new Set(["authorization", "x-api-key", "x-goog-api-key", "anthropic-version", "host", "connection", "proxy-authorization", "proxy-connection", "content-length", "transfer-encoding", "content-type", "accept", "upgrade", "trailer", "te", "keep-alive", "cookie", "set-cookie"]);
 
 /** 固定并校验连接选项；构造期间不发请求也不读环境变量。 */
 export function validate_connection(options: StandardAIChannelOptions, default_url: string): StandardAIChannelOptions {
@@ -99,7 +100,7 @@ export async function stream_standard_request(
   protocol: string,
   body: Record<string, unknown>,
   state_factory: (emit: EmitModelEvent, api_key: string, request_id: string | undefined) => StandardAIStreamState,
-  auth_mode: "api_key" | "bearer" = "bearer",
+  auth_mode: "api_key" | "goog_api_key" | "bearer" = "bearer",
   api_version?: string,
 ): Promise<AIChannelStreamResult> {
   input.abort_signal?.throwIfAborted();
@@ -114,9 +115,10 @@ export async function stream_standard_request(
   const cleanup = (): void => input.abort_signal?.removeEventListener("abort", on_abort);
   const url = `${options.base_url}${path}`;
   const headers = { ...options.headers, "content-type": "application/json", accept: "text/event-stream",
-    ...(auth_mode === "api_key" ? { "x-api-key": api_key } : { authorization: `Bearer ${api_key}` }),
+    ...(auth_mode === "api_key" ? { "x-api-key": api_key } : auth_mode === "goog_api_key" ? { "x-goog-api-key": api_key } : { authorization: `Bearer ${api_key}` }),
     ...(api_version ? { "anthropic-version": api_version } : {}) };
   let response: Response;
+  const request_started_at = Date.now();
   try {
     const init: RequestInit = { method: "POST", headers, body: JSON.stringify(body), redirect: "error", signal: abort_controller.signal };
     if (options.fetch) response = await options.fetch(url, init);
@@ -149,7 +151,7 @@ export async function stream_standard_request(
   const diagnostics = protocol === "openai_chat_completions" ? new OpenAIStreamDiagnostics(
     { request_id, ...(provider_request_id ? { provider_request_id } : {}), model_id: input.model.id },
     typeof body.reasoning_effort === "string",
-  ) : undefined;
+  ) : protocol === "google_gemini" ? new GeminiDiagnostics(request_id, request_started_at) : undefined;
   const pending: ModelStreamEvent[] = [];
   let pending_bytes = 0;
   let error_phase: NonNullable<ModelError["error_phase"]> = "decode";

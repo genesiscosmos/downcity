@@ -20,7 +20,7 @@ const file_part = object_schema({
   ] },
 }, ["type", "media_type", "source"], false);
 const json_part = object_schema({ type: { const: "json" }, value: { description: "任意 JSON 值。" } }, ["type", "value"], false);
-const provider_metadata = object_schema({ protocol: { enum: ["openai_chat_completions", "openai_responses", "anthropic_messages"] }, value: { description: "同协议续接所需的不透明 JSON 原文。" } }, ["protocol", "value"], false);
+const provider_metadata = object_schema({ protocol: { enum: ["openai_chat_completions", "openai_responses", "anthropic_messages", "google_gemini"] }, value: { description: "同协议续接所需的不透明 JSON 原文。" } }, ["protocol", "value"], false);
 const content_schema = { oneOf: [
   text_part, file_part,
   object_schema({ type: { const: "reasoning" }, text: text_schema, signature: text_schema, provider_metadata }, ["type", "text"], false),

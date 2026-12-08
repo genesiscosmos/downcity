@@ -411,4 +411,5 @@ export {
 export { CompletionsChannel } from "./service/ai/CompletionsChannel.js";
 export { ResponseChannel } from "./service/ai/ResponseChannel.js";
 export { AnthropicChannel } from "./service/ai/AnthropicChannel.js";
-export type { StandardAIChannelOptions, AnthropicChannelOptions } from "./types/StandardAIChannel.js";
+export { GeminiChannel } from "./service/ai/GeminiChannel.js";
+export type { StandardAIChannelOptions, AnthropicChannelOptions, GeminiChannelOptions } from "./types/StandardAIChannel.js";

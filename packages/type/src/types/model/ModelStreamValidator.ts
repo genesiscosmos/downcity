@@ -227,6 +227,6 @@ export function validate_provider_metadata(value: unknown): asserts value is imp
   if (!value || typeof value !== "object" || Array.isArray(value)) throw protocol_error("provider_metadata must be an object");
   const metadata = value as Record<string, unknown>;
   if (Object.keys(metadata).some((key) => key !== "protocol" && key !== "value")
-    || !["openai_chat_completions", "openai_responses", "anthropic_messages"].includes(String(metadata.protocol))) throw protocol_error("provider_metadata protocol is invalid");
+    || !["openai_chat_completions", "openai_responses", "anthropic_messages", "google_gemini"].includes(String(metadata.protocol))) throw protocol_error("provider_metadata protocol is invalid");
   require_json_value(metadata.value, "provider_metadata.value");
 }

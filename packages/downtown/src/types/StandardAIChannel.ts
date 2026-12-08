@@ -1,9 +1,9 @@
-/** 三标准语言 Channel 的显式连接参数；不负责模型发现、配置或秘密存储。 */
+/** 四种标准语言 Channel 的显式连接参数；不负责模型发现、配置或秘密存储。 */
 import type { AIChannelOptions, AIChannelStreamInput } from "./AI.js";
 
-/** 三协议共用的宿主连接选项。 */
+/** 标准协议共用的宿主连接选项。 */
 export interface StandardAIChannelOptions extends AIChannelOptions {
-  /** 完整 API root，保留网关前缀，不追加版本；缺省使用相应协议的官方 /v1 root。 */
+  /** 完整 API root，保留网关前缀；Gemini 在 root 后追加 api_version，其余协议直接追加资源路径。 */
   base_url?: string;
   /** 字符串密钥或每次操作每候选仅调用一次的解析函数；通过 input.env 读取声明环境快照。
    * 运行更新时宿主应按代次构造新 Channel/回调；SDK 无法冻结回调捕获的外部可变存储。 */
@@ -22,4 +22,12 @@ export interface AnthropicChannelOptions extends StandardAIChannelOptions {
   auth_mode?: "api_key" | "bearer";
   /** anthropic-version 请求头的固定值，默认 2023-06-01。 */
   api_version?: string;
+}
+
+/** Gemini 原生 streamGenerateContent 的认证与版本路径。 */
+export interface GeminiChannelOptions extends StandardAIChannelOptions {
+  /** 默认 api_key 使用 x-goog-api-key；bearer 显式使用 Authorization，不自动切换。 */
+  auth_mode?: "api_key" | "bearer";
+  /** root 后追加的版本路径，默认 v1beta；支持能力由实际端点决定。 */
+  api_version?: "v1beta" | "v1";
 }

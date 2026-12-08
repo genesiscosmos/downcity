@@ -56,8 +56,8 @@ export interface ModelFileBase64Source {
 /** 上游协议的续接数据；内容不作展示解释，也不能跨协议重放。 */
 export interface ModelProviderMetadata {
   /** 产生数据的标准上游协议，决定哪个 codec 可以解释或重放。 */
-  protocol: "openai_chat_completions" | "openai_responses" | "anthropic_messages";
-  /** 完整 reasoning item/block 或必要的工具 item 身份字段；只允许 JSON 数据。 */
+  protocol: "openai_chat_completions" | "openai_responses" | "anthropic_messages" | "google_gemini";
+  /** 完整 reasoning item/block、Gemini 有序 parts envelope 或工具身份字段；只允许 JSON 数据。 */
   value: ModelJsonValue;
 }
 

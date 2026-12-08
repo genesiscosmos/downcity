@@ -4,6 +4,7 @@ import {
   CompletionsChannel,
   ResponseChannel,
   AnthropicChannel,
+  GeminiChannel,
   read_required_env,
 } from "@downcity/downtown";
 
@@ -25,3 +26,17 @@ ai_service.use(channel.model({
 
 void CompletionsChannel;
 void AnthropicChannel;
+
+const gemini_channel = new GeminiChannel({
+  id: "teamorouter-gemini",
+  base_url: "https://api.teamorouter.ai",
+  auth_mode: "bearer",
+  env: { TEAMOROUTER_API_KEY: "TeamoRouter API key" },
+  api_key: (input) => read_required_env(input, "TEAMOROUTER_API_KEY"),
+});
+const gemini_model = gemini_channel.model({
+  id: "gemini-native",
+  name: "Gemini 4 Neon",
+  upstream_model: "gemini-4-neon",
+});
+void gemini_model;
