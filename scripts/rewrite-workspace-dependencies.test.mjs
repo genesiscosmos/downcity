@@ -71,6 +71,14 @@ test("rewrite workspace dependencies for npm pack and restore source manifest", 
     },
   });
 
+  // 临时发布快照中的同名旧包不能覆盖当前 workspace 版本。
+  const snapshot_type_dir = path.join(temp_dir, ".tmp", "release", "packages", "type");
+  fs.mkdirSync(snapshot_type_dir, { recursive: true });
+  write_json(path.join(snapshot_type_dir, "package.json"), {
+    name: "@downcity/type",
+    version: "0.1.42",
+  });
+
   const manifest_path = path.join(package_dir, "package.json");
 
   execFileSync(process.execPath, [script_path, "prepare", manifest_path], {

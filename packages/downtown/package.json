@@ -1,6 +1,6 @@
 {
   "name": "@downcity/downtown",
-  "version": "1.6.18",
+  "version": "1.6.19",
   "description": "Unified local and remote Downtown SDK for user and admin access.",
   "type": "module",
   "main": "./bin/index.js",

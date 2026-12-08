@@ -78,7 +78,7 @@ function find_workspace_root(start_dir) {
  */
 function list_workspace_manifest_paths(workspace_root) {
   const manifest_paths = [];
-  const ignored_directories = new Set([".git", "bin", "build", "dist", "node_modules"]);
+  const ignored_directories = new Set([".git", ".tmp", "bin", "build", "dist", "node_modules"]);
   const pending_directories = [workspace_root];
 
   while (pending_directories.length > 0) {
