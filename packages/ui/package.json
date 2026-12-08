@@ -18,6 +18,7 @@
   },
   "sideEffects": [
     "./src/styles.css",
+    "./src/scrollbars.css",
     "./src/layers.css",
     "./src/themes/**/*.css",
     "./src/markdown.css",
@@ -47,6 +48,7 @@
     },
     "./source.css": "./src/source.css",
     "./styles.css": "./src/styles.css",
+    "./scrollbars.css": "./src/scrollbars.css",
     "./layers.css": "./src/layers.css",
     "./markdown.css": "./src/markdown.css",
     "./activity-detail-panel.css": "./src/activity-detail-panel.css",
@@ -71,6 +73,7 @@
     "dist",
     "src/source.css",
     "src/styles.css",
+    "src/scrollbars.css",
     "src/layers.css",
     "src/themes/**/*.css",
     "src/markdown.css",
@@ -90,9 +93,10 @@
     "src/data.css"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/composer.ts --format esm,cjs --dts --clean",
+    "build": "pnpm check:boundaries && tsup src/index.ts src/composer.ts --format esm,cjs --dts --clean",
     "dev": "tsup src/index.ts src/composer.ts --format esm,cjs --dts --watch",
-    "typecheck": "tsc --noEmit",
+    "check:boundaries": "node scripts/verify-ui-boundaries.mjs",
+    "typecheck": "pnpm check:boundaries && tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs",
     "prepublishOnly": "npm run build"
   },

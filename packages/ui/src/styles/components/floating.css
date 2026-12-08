@@ -5,8 +5,9 @@
     z-index: 50;
     width: 18rem;
     overflow: hidden;
-    border: 1px solid var(--popover-border, var(--surface-divider));
+    border: 1px solid var(--popover-border, var(--surface-border));
     border-radius: var(--ui-radius-surface);
+    box-shadow: none;
     background: var(--popover-background, var(--surface-background));
     color: var(--popover-text, var(--surface-foreground));
     outline: none;
@@ -14,7 +15,7 @@
   .dc-popover { --section_padding: var(--ui-spacing); }
   .dc-hover-card {
     padding: calc(var(--ui-spacing) * 3);
-    border-color: var(--hover-card-border, var(--surface-divider));
+    border-color: var(--hover-card-border, var(--surface-border));
     background: var(--hover-card-background, var(--surface-background));
     color: var(--hover-card-foreground, var(--surface-foreground));
     font-size: var(--ui-font-size-sm);

@@ -12,6 +12,7 @@
 @import "./palettes/bauhaus.css";
 @import "./palettes/graph.css";
 @import "./palettes/mono.css";
+@import "./palettes/linen.css";
 @import "./definitions/neutral.css";
 @import "./definitions/zinc.css";
 @import "./definitions/slate.css";
@@ -62,3 +63,4 @@
 @import "./definitions/graph.css";
 @import "./definitions/mono.css";
 @import "./definitions/bauhaus.css";
+@import "./definitions/linen.css";

@@ -34,19 +34,22 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
   };
   const focus_value = props.options.find((option) => option.value === props.value && !option.disabled)?.value
     ?? props.options.find((option) => !option.disabled)?.value;
-  return <div ref={group_ref} role="radiogroup" aria-label={props.aria_label} className={cn("relative isolate inline-flex h-8 w-fit max-w-full flex-none items-center pill-switcher rounded-full p-1", props.class_name)}>
+  const vertical = props.orientation === "vertical";
+  return <div ref={group_ref} role="radiogroup" aria-orientation={vertical ? "vertical" : "horizontal"} aria-label={props.aria_label} className={cn("relative isolate inline-flex max-w-full flex-none items-center pill-switcher rounded-full p-1", vertical ? "w-full flex-col gap-1" : "h-8 w-fit", props.class_name)}>
     <span ref={indicator_ref} data-pill-indicator aria-hidden="true" />
     {props.options.map((option) => <button
       key={option.value}
       type="button"
       role="radio"
       aria-checked={props.value === option.value}
+      aria-label={option.aria_label}
+      title={option.title}
       disabled={option.disabled}
       tabIndex={focus_value === option.value ? 0 : -1}
       aria-controls={props.controlled_panel_id}
       aria-expanded={props.controlled_panel_id ? props.value === option.value : undefined}
       data-pill-option={option.value}
-      className="relative inline-flex h-6 min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none disabled:pointer-events-none"
+      className={cn("relative inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full text-2xs leading-none outline-none disabled:pointer-events-none", vertical ? "h-8 w-full px-1" : "h-6 px-2.5")}
       onClick={() => props.on_value_change(option.value)}
       onKeyDown={(event) => handle_key_down(event, option.value)}
     ><span data-pill-label>{option.label}</span></button>)}

@@ -2,7 +2,7 @@
 import type { ChatRecoveryProps } from "./chat-recovery";
 import type { ChatInputMember } from "./chat-input";
 import type { ReactNode } from "react";
-import type { SessionAgentActionPart, SessionAgentDataPart, SessionAgentErrorPart, SessionAgentFilePart, SessionAgentInputPart, SessionAgentViewPart, SessionAgentReasoningPart, SessionAgentTextPart, SessionAgentToolPart, SessionTurnFileDiffData, SessionUserMessagePart } from "@downcity/type";
+import type { SessionAgentInteraction, SessionAgentActionPart, SessionAgentDataPart, SessionAgentErrorPart, SessionAgentFilePart, SessionAgentInputPart, SessionAgentViewPart, SessionAgentReasoningPart, SessionAgentTextPart, SessionAgentToolPart, SessionTurnFileDiffData, SessionUserMessagePart } from "@downcity/type";
 import type { DowncityChatPanelProps } from "./chat";
 /** 共享同一时间线的活动记录。 */
 export type AgentActivityPart = SessionAgentToolPart | SessionAgentActionPart | SessionAgentReasoningPart | SessionAgentInputPart;
@@ -15,6 +15,7 @@ export interface AgentMessageAttachment {
 /** 按 canonical 顺序呈现的单层内容块。 */
 export type AgentMessageBlock =
   | { /** Power 内容。 */ type: "view"; /** canonical 内容或受信任宿主预览。 */ part: SessionAgentViewPart; /** 是否只为生成中的预览。 */ preview?: boolean }
+  | { /** 工具内的独立用户交互，不展示工具活动。 */ type: "interaction"; /** 保留 canonical 顺序与来源的原工具 Part。 */ part: SessionAgentToolPart; /** 原请求及其真实响应状态。 */ interaction: SessionAgentInteraction }
   | { /** 正文。 */ type: "text"; /** canonical 正文。 */ part: SessionAgentTextPart }
   | { /** 连续活动。 */ type: "activity"; /** 原位有序的工具、操作、输入与推理。 */ parts: AgentActivityPart[] }
   | { /** 文件。 */ type: "file"; /** canonical 文件。 */ part: SessionAgentFilePart }

@@ -9,6 +9,7 @@ import type {
   SessionMessage,
 } from "@downcity/type";
 import type { JsonObject, JsonValue } from "@downcity/type";
+import { read_presentation_action } from "@downcity/type";
 
 /** Session 工具调用的只读摘要。 */
 export interface SessionToolCallSummary {
@@ -25,7 +26,7 @@ export interface SessionToolCallSummary {
 /** 提取单条 canonical Message 的全部普通文本。 */
 export function extract_session_message_text(message: SessionMessage): string {
   return message.parts
-    .flatMap((part) => part.type === "text" ? [part.text] : part.type === "view" ? [part.fallback_text] : [])
+    .flatMap((part) => part.type === "text" ? [part.text] : part.type === "view" ? [part.fallback_text] : message.role === "user" && read_presentation_action(part) ? [read_presentation_action(part)!.label] : [])
     .map((text) => text.trim())
     .filter(Boolean)
     .join("\n")

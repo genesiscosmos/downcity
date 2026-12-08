@@ -11,7 +11,7 @@ import { ControlMessagesProvider, default_control_translate, use_control_transla
 import { render_message_parts } from "./chat-parts";
 import { SessionErrorRecovery } from "./session-error-recovery";
 import { AgentChatMessage, UserMessage } from "./chat-messages";
-import { ChatInput } from "./chat-input/ChatInput";
+import { WorkInput } from "./chat-input/WorkInput";
 import { ActivityProvider } from "./agent-activity";
 import { ChatComposerStatus, message_pending_interactions } from "./chat-status";
 import type { ChatComposerStatusProps } from "./chat-status";
@@ -49,7 +49,7 @@ type ChatComposerProps = Pick<DowncityChatPanelProps, "translate" | "status" | "
 
 };
 
-/** ChatPanel 的场景适配：输入事务与节点完全使用 ChatInput。 */
+/** 带 runtime 执行队列的 ChatPanel 适配：使用 WorkInput 表达排队和队列编辑。 */
 export function ChatComposer({ translate, editor_key = "chat-panel", status = "ready", input_placeholder, on_submit, on_stop, on_attach, model_options = [], model_id, on_model_change, composer_status }: ChatComposerProps) {
   const [draft, set_draft] = useState(() => create_chat_composer());
   const [submit_error, set_submit_error] = useState<string>();
@@ -64,7 +64,7 @@ export function ChatComposer({ translate, editor_key = "chat-panel", status = "r
       set_draft(input.document ?? create_chat_composer(input.text));
     }} /> : null}
     {editing_id ? <div className="dc-chat-queue-edit"><span>{label("queue.editing")}</span><button type="button" onClick={() => { composer_status?.runtime?.finish_queue_edit(); set_draft(previous_draft.current ?? create_chat_composer()); previous_draft.current = undefined; }}>{label("queue.cancel")}</button></div> : null}
-    <div className="dc-chat-input-shell"><ChatInput key={`${editor_key}:${editing_id ?? "draft"}`} clear_on_submit={editing_id ? false : undefined} submit_label={editing_id ? label("queue.confirm_edit") : undefined} host={translate ? { translate: (key, values) => {
+    <div className="dc-chat-input-shell"><WorkInput key={`${editor_key}:${editing_id ?? "draft"}`} clear_on_submit={editing_id ? false : undefined} submit_label={editing_id ? label("queue.confirm_edit") : undefined} host={translate ? { translate: (key, values) => {
       const result = translate(`chat:${key}`, values);
       return result === `chat:${key}` ? (input_messages[key] ?? key).replace(/\{\{?(\w+)\}?\}/g, (match, name: string) => String(values?.[name] ?? match)) : result;
     } } : undefined} editor_key={`${editor_key}:${editing_id ?? "draft"}`} draft_content={draft} update_draft={set_draft} busy={editing_id ? false : busy} can_queue={!editing_id} has_pending_queue={queued_inputs.length > 0} spellcheck_enabled={false} placeholder={input_placeholder ?? "Message…"} submit_disabled={!on_submit} stop_session={on_stop ? async () => { await on_stop(); } : undefined}

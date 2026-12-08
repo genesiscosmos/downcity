@@ -11,38 +11,42 @@
  */
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import * as React from "react";
 
+import type { PopoverProps, PopoverTriggerProps, PopoverContentProps } from "../types/popover";
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
 
-function popover({ ...props }: PopoverPrimitive.Root.Props) {
+function popover<payload = unknown>({ ...props }: PopoverProps<payload>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
 }
 
-function popover_trigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
-}
+/** 支持 render/asChild，向实际触发按钮转发 ref。 */
+const PopoverTrigger = React.forwardRef<HTMLButtonElement, PopoverTriggerProps>(function popover_trigger({ asChild, children, nativeButton, ...props }, ref) {
+  return asChild && React.isValidElement(children)
+    ? <PopoverPrimitive.Trigger ref={ref} data-slot="popover-trigger" render={children} nativeButton={nativeButton ?? true} {...props} />
+    : <PopoverPrimitive.Trigger ref={ref} data-slot="popover-trigger" nativeButton={nativeButton} {...props}>{children}</PopoverPrimitive.Trigger>;
+});
+PopoverTrigger.displayName = "PopoverTrigger";
 
-function popover_content({
+/** 统一主题 Portal、锚点和碰撞策略；零 padding 的表面保持宿主既有尺寸。 */
+const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(function popover_content({
   className,
   side = "bottom",
   sideOffset = 4,
   align = "center",
   alignOffset = 0,
   keepMounted = false,
+  anchor,
+  collisionAvoidance,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
-    PopoverPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  > & {
-    /** 关闭时保留内容挂载，用于保留尚未提交的表单状态。 */
-    keepMounted?: boolean;
-  }) {
+}, ref) {
   const theme_container = use_theme_portal_container();
   return (
     <PopoverPrimitive.Portal container={theme_container} keepMounted={keepMounted}>
       <PopoverPrimitive.Positioner
+        anchor={anchor}
+        collisionAvoidance={collisionAvoidance}
         side={side}
         sideOffset={sideOffset}
         align={align}
@@ -50,10 +54,11 @@ function popover_content({
         className="z-50 outline-none"
       >
         <PopoverPrimitive.Popup
+          ref={ref}
           data-slot="popover-content"
           data-surface="floating"
           className={(state) => cn(
-            "dc-container dc-popover dc-floating-motion",
+            "desktop-popover-popup dc-container dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,
           )}
           {...props}
@@ -61,6 +66,7 @@ function popover_content({
       </PopoverPrimitive.Positioner>
     </PopoverPrimitive.Portal>
   );
-}
+});
+PopoverContent.displayName = "PopoverContent";
 
-export { popover as Popover, popover_content as PopoverContent, popover_trigger as PopoverTrigger };
+export { popover as Popover, PopoverContent, PopoverTrigger };

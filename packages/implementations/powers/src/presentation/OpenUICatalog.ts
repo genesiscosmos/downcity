@@ -29,7 +29,21 @@ export function parse_presentation_content(content: string, complete = true) {
   if (result.meta.statementCount > 200) throw new Error("OpenUI exceeds 200 statements");
   if (result.meta.errors.length) throw new Error(result.meta.errors.slice(0, 5).map((error) => error.message).join("; "));
   if (complete && (!result.root || result.meta.incomplete || result.meta.unresolved.length || result.meta.orphaned.length)) throw new Error("OpenUI content must have a complete root and no unresolved or orphaned statements");
+  if (complete) validate_action_controls(result.root);
   return result;
+}
+
+/** 检查所有声明（含条件分支与动态列表模板）的显式动作，空按钮不能通过发布校验。 */
+function validate_action_controls(value: unknown, seen = new Set<object>()): void {
+  if (!value || typeof value !== "object" || seen.has(value)) return;
+  seen.add(value);
+  const node = value as Record<string, unknown>;
+  const name = node.type === "element" ? node.typeName : node.k === "Comp" ? node.name : undefined;
+  if (["Button", "IconButton", "SvgAction"].includes(String(name))) {
+    const props = (node.props ?? node.mappedProps) as Record<string, unknown> | undefined;
+    if (!props?.action) throw new Error(`${String(name)} requires an explicit action; use @Set, @Reset or @ToAssistant`);
+  }
+  for (const child of Object.values(node)) validate_action_controls(child, seen);
 }
 
 /** 模型只在 show.content 中使用 OpenUI 语言，其他回复仍使用正常文字。 */

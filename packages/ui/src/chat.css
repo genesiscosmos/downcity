@@ -183,6 +183,7 @@
  * 输入区、队列与消息共用的行内引用胶囊。
  * 字号为正文的 87.5%，使用常规字重与正体；行高继承正文，摘要沿相邻文字基线对齐。
  * 图标单独垂直居中，长摘要单行省略；预览和移除保留独立点击及键盘焦点。
+ * 各状态底色混入少量主题前景，提高与输入外壳、用户气泡的区分度；宿主可显式覆盖。
  */
 .chat-reference-block {
   display: inline-flex;
@@ -192,7 +193,7 @@
   height: 1lh;
   margin: 0 0.125rem;
   border-radius: 999px;
-  background: var(--chat-reference-background, var(--surface-reference-background));
+  background: var(--chat-reference-background, color-mix(in srgb, var(--surface-reference-background) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-foreground);
   vertical-align: baseline;
   font: inherit;
@@ -250,13 +251,13 @@
 
 .chat-reference-label:hover,
 .chat-reference-action:hover {
-  background: var(--chat-reference-hover-background, var(--surface-reference-hover));
+  background: var(--chat-reference-hover-background, color-mix(in srgb, var(--surface-reference-hover) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-hover-foreground);
 }
 
 .chat-reference-label:active,
 .chat-reference-action:active {
-  background: var(--chat-reference-pressed-background, var(--surface-reference-pressed));
+  background: var(--chat-reference-pressed-background, color-mix(in srgb, var(--surface-reference-pressed) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-pressed-foreground);
 }
 

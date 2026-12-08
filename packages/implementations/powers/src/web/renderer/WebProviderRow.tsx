@@ -1,4 +1,4 @@
-/** Web 服务商共用行：原生单选负责当前使用，独立配置按钮展开参数；两种操作互不触发。 */
+/** Web 服务商共用行：宿主单选负责当前使用，共享按钮展开参数；两种操作互不触发。 */
 import { useId, type ReactNode, type Ref } from "react";
 import type { PowerRendererUiComponents } from "@downcity/city/power/react";
 
@@ -22,20 +22,18 @@ interface WebProviderRowProps {
 
 /** 名称与单选关联，配置按钮保持原生键盘及展开语义。 */
 export function WebProviderRow(props: WebProviderRowProps) {
-  const { Row, Inline } = props.components;
+  const { Row, Inline, Radio, Button, Status } = props.components;
   const identity = useId();
   const input_id = `${identity}-provider`;
   const panel_id = `${identity}-config`;
   return <div data-web-provider={props.value}>
-    <Row leading={<input id={input_id} type="radio" name={props.group_name} value={props.value} checked={props.selected} disabled={props.disabled}
-      onChange={props.on_select} style={{ width: "1rem", height: "1rem", margin: 0, accentColor: "var(--foreground)", cursor: props.disabled ? "default" : "pointer" }} />}
-      label={<label htmlFor={input_id} style={{ cursor: props.disabled ? "default" : "pointer" }}>{props.label}</label>}
+    <Row leading={<Radio id={input_id} name={props.group_name} value={props.value} checked={props.selected} disabled={props.disabled} on_select={props.on_select} />}
+      label={<label htmlFor={input_id}>{props.label}</label>}
       description={props.description}
       trailing={props.status || props.action ? <Inline>
-        {props.status ? <span data-web-provider-status="" style={{ fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{props.status}</span> : null}
-        {props.action ? <button ref={props.action_ref} type="button" disabled={props.disabled} aria-label={`${props.label}，${props.action}`}
-          aria-expanded={props.expanded ?? false} aria-controls={props.expanded ? panel_id : undefined} onClick={props.on_toggle}
-          style={{ appearance: "none", border: 0, background: "none", padding: ".25rem .375rem", margin: 0, borderRadius: "var(--radius-control, .375rem)", font: "inherit", fontSize: "var(--text-xs, .75rem)", color: "var(--foreground)", cursor: props.disabled ? "default" : "pointer", opacity: props.disabled ? .5 : 1 }}>{props.action}</button> : null}
+        {props.status ? <Status>{props.status}</Status> : null}
+        {props.action ? <Button button_ref={props.action_ref} size="compact" disabled={props.disabled} aria_label={`${props.label}，${props.action}`}
+          aria_expanded={props.expanded ?? false} aria_controls={props.expanded ? panel_id : undefined} on_click={props.on_toggle}>{props.action}</Button> : null}
       </Inline> : undefined} />
     {props.expanded ? <section id={panel_id} aria-label={`${props.label} 配置`} style={{ display: "flex", flexDirection: "column", gap: ".75rem", minWidth: 0, padding: "0 .875rem .875rem" }}>{props.children}</section> : null}
   </div>;

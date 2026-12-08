@@ -3,6 +3,8 @@
  * 主题不重定义尺寸；焦点顺序、键盘事件、输入光标和文字选择仍由控件管理。
  */
 :where(:root) {
+  /* Native overflow and SDK ScrollArea share the Desktop 4px geometry. */
+  --ui-scrollbar-size: 4px;
   --ui-control-height-compact: 1.5rem;
   --ui-control-padding-x-compact: .375rem;
   --ui-control-padding-y-compact: .25rem;

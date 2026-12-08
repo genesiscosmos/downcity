@@ -11,6 +11,7 @@ import type { SessionAgentViewPart, SessionAgentToolPart, SessionViewContent, Js
 import type { ReactNode } from "react";
 import type { PowerJsonObject, PowerJsonValue } from "./Json.js";
 import type { PowerRendererNotification } from "./PowerNotification.js";
+import type { PowerRendererButtonControlProps, PowerRendererUiControls } from "./PowerRendererUiControls.js";
 
 /** Power 业务 UI 调用 Power 级宿主 action 的最小网关。 */
 export interface PowerActionGateway {
@@ -442,7 +443,7 @@ export interface PowerRendererMarkdownProps {
 }
 
 /** Button 属性。 */
-export interface PowerRendererButtonProps {
+export interface PowerRendererButtonProps extends PowerRendererButtonControlProps {
   /** 按钮内容。 */
   readonly children: ReactNode;
 
@@ -453,10 +454,10 @@ export interface PowerRendererButtonProps {
   readonly disabled?: boolean;
 
   /** 按钮语义样式。 */
-  readonly variant?: "default" | "primary" | "destructive";
+  readonly variant?: "ghost" | "default" | "primary" | "outline" | "destructive" | "destructive-solid" | "link";
 
-  /** 按钮尺寸。 */
-  readonly size?: "default" | "icon" | "full";
+  /** 显式共享尺寸；default/compact 为 24px，action 为 32px，不随 Renderer 插槽变化。 */
+  readonly size?: "compact" | "default" | "action" | "large" | "icon" | "icon-xs" | "icon-lg" | "full";
 
   /** 可选的原生标题提示。 */
   readonly title?: string;
@@ -656,7 +657,7 @@ export interface PowerRendererModelSelectorProps {
 }
 
 /** 宿主注入的稳定 UI 组件集合。 */
-export interface PowerRendererUiComponents {
+export interface PowerRendererUiComponents extends PowerRendererUiControls {
   /** 与宿主设置和聊天一致的共享模型选择器。 */
   readonly ModelSelector: (props: PowerRendererModelSelectorProps) => ReactNode;
   /** 通用列表根布局，持有操作区、工具栏、滚动内容与底部入口。 */
@@ -907,8 +908,8 @@ export interface PowerViewMessageComponentProps {
     /** 该界面当前有界状态，用于核对交互后出现的资源，不能指定消息或目标 Turn。 */
     values: JsonObject;
   }) => Promise<{ /** delivered 为原轮持久化接收；saved 为保留给后续会话上下文。 */ status: string }>;
-  /** 将用户明确提交的参数及问题发送给当前 Session。 */
-  readonly submit: (input: { /** 用户问题。 */ question: string; /** 用户可见的参数。 */ parameters: JsonObject }) => Promise<void>;
+  /** 将显式用户操作提交到所属 Power；宿主绑定来源，接收成功不代表执行完成。 */
+  readonly submit_action: (input: import("@downcity/type").PresentationActionSubmission) => Promise<void>;
 }
 
 /** Power 消息组件，仅解释所属 Power 的内容。 */

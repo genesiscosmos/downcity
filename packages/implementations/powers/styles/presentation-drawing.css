@@ -9,8 +9,8 @@
   outline: none;
 }
 .downcity-presentation-svg-action:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
+  outline: none;
+  opacity: 0.8;
 }
 .downcity-presentation-svg-action[aria-disabled="true"] {
   cursor: default;

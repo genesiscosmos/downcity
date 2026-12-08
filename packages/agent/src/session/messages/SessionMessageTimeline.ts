@@ -15,6 +15,8 @@ import type {
   SessionMessage,
 } from "@downcity/type";
 
+import { read_presentation_action } from "@downcity/type";
+
 /** 将未知数据转换为有界展示文本。 */
 function stringify_for_display(input: unknown, max_chars = 2400): string {
   if (input === undefined) return "";
@@ -91,9 +93,13 @@ export function to_session_message_timeline_events(
         case "text":
           if (part.text.trim()) text_parts.push(part.text.trim());
           break;
+        case "data": {
+          const action = read_presentation_action(part);
+          if (action) text_parts.push(action.label);
+          break;
+        }
         case "context":
         case "file":
-        case "data":
           break;
         default:
           assert_never(part);

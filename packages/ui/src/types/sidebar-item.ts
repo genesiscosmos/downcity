@@ -1,0 +1,199 @@
+/** 侧栏展示契约；业务导航和数据状态由宿主提供。 */
+
+import type * as React from "react";
+
+/** 行的尺寸变体。 */
+export type SidebarItemVariant = "agent" | "default" | "settings";
+
+/** 图标与头像分别使用 16px 和 32px 槽。 */
+export type SidebarLeadingShape = "icon" | "avatar";
+
+/** 允许的行首槽宽。 */
+export type SidebarLeadingWidth = 0 | 16 | 32;
+
+/** 主导航项或弱化的次要动作。 */
+export type SidebarItemTone = "default" | "secondary";
+
+/** 可聚焦标签区；原生按钮属性转发到标签按钮。 */
+export interface SidebarRowLabelProps extends Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+  /** 主标签；字符串时会自动成为行的 `title` 属性。 */
+  readonly title: React.ReactNode;
+  /** 附属分类信息（如成员数）；悬停时才显形。 */
+  readonly tag?: string;
+  /** 名字前的图标。 */
+  readonly icon?: React.ReactNode;
+  /** 第二行；不传则整个描述行不渲染。 */
+  readonly description?: React.ReactNode;
+  /** 是否是当前项。 */
+  readonly current?: boolean;
+  /** `aria-current` 的取值；见 `SidebarItem`。 */
+  readonly current_kind?: "page" | "true";
+  /** 基调。 */
+  readonly tone?: SidebarItemTone;
+  /** 是否禁用。 */
+  readonly disabled?: boolean;
+  /** 标题附加样式。 */
+  readonly title_class_name?: string;
+  /**
+   * 主操作。
+   *
+   * 带鼠标事件：调用方靠 `shiftKey` 区分「打开」与「多选」（见 Works 会话树），
+   * 而这个修饰键只有原生事件里才有。
+   */
+  on_select?(event: React.MouseEvent<HTMLButtonElement>): void;
+  /** 双击；拿到原生事件。 */
+  on_double_click?: React.MouseEventHandler<HTMLButtonElement>;
+}
+
+/** 通用侧栏行，独立组合行首、标签、尾随状态与操作。 */
+export interface SidebarItemProps extends Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+  /** 行变体；决定行高与文字线的档位。 */
+  readonly variant: SidebarItemVariant;
+  /** 主标签。 */
+  readonly title: React.ReactNode;
+  /** 是否是当前项。 */
+  readonly active?: boolean;
+  /** 是否禁用。 */
+  readonly disabled?: boolean;
+  /** 基调；见 `SidebarItemTone`。 */
+  readonly tone?: SidebarItemTone;
+  /** 行首节点（图标 / 头像 / 带底块的图标）。 */
+  readonly leading?: React.ReactNode;
+  /** 行首节点的形状；不传时按变体取默认档（`agent` 是头像位，其余是单图标）。 */
+  readonly leading_shape?: SidebarLeadingShape;
+  /** 行首是否包含独立交互入口；为真时不从无障碍树隐藏。 */
+  readonly leading_interactive?: boolean;
+  /** 树形行。 */
+  readonly tree?: SidebarTreeProps;
+  /** 第二行；不传则整个描述行不渲染，行高随之退回单档。 */
+  readonly description?: React.ReactNode;
+  /** 尾随元信息（计数、状态文字）。 */
+  readonly trailing?: React.ReactNode;
+  /** 行自己的操作入口（菜单触发器）；不传则右端不留位置。 */
+  readonly menu?: React.ReactNode;
+  /**
+   * 菜单入口**左侧**的次要动作（通常是图标按钮）。
+   *
+   * 它排在菜单外面：越常用的动作越靠外，不必瞄内层。两个槽都在右侧固定列里，
+   * 因此各行的动作入口仍然对得齐；只给一个时不白占位置。
+   */
+  readonly actions?: React.ReactNode;
+  /** 附属分类信息（如成员数）；悬停时才显形。 */
+  readonly tag?: string;
+  /**
+   * 主操作。
+   *
+   * 带鼠标事件：调用方靠 `shiftKey` 区分「打开」与「多选」（见 Works 会话树），
+   * 而这个修饰键只有原生事件里才有。
+   */
+  on_select?(event: React.MouseEvent<HTMLButtonElement>): void;
+  /** 双击；拿到原生事件，目录树用它做展开/折叠。 */
+  on_double_click?: React.MouseEventHandler<HTMLButtonElement>;
+  /**
+   * `aria-current` 的取值。
+   *
+   * 导航到另一个页面用 `page`（一级入口、设置分区），
+   * 「当前所在的会话」用 `true`——它不是另一个页面，只是同一页里的一个位置。
+   */
+  readonly current_kind?: "page" | "true";
+  /** 标题附加样式。 */
+  readonly title_class_name?: string;
+  /** 附加类名。 */
+  readonly class_name?: string;
+}
+
+/** 树行的缩进、图标和独立展开入口。 */
+export interface SidebarTreeProps {
+  /** 缩进层数；根节点不传或传 0。 */
+  readonly indent?: number;
+  /** 节点图标（文件夹 / 文件）。**不传就不留图标位**。 */
+  readonly icon?: React.ReactNode;
+  /**
+   * 行首列的自定义节点，占的正是展开箭头那一格（`size-6`）。
+   *
+   * 树行的行首列只放**一样**东西：分支放展开箭头，叶子放自己的入口（如会话的归属头像）。
+   * 两者占同一格，因此根节点与叶子的文字仍在同一条线上——这也正是它不叫 `leading`
+   * 之外另开一个槽的理由：再多一个槽就会多推出一条文字线。
+   *
+   * 与 `disclosure` 互斥：同时给两者时以 `disclosure` 为准（展开比归属更要紧）。
+   */
+  readonly leading?: React.ReactNode;
+  /**
+   * 展开箭头。
+   *
+   * 传了它，行内就多一个可点元素——它必须能与行的标签分开点，因此不能住进标签按钮里。
+   */
+  readonly disclosure?: {
+    /** 当前是否展开。 */
+    readonly expanded: boolean;
+    /** 可访问名称（「展开」「折叠」）；带上下文时由调用方拼好。 */
+    readonly label: string;
+    /** 切换展开。 */
+    on_toggle(): void;
+  };
+}
+
+/** SidebarRowTitleArea 展示参数。 */
+export interface SidebarRowTitleAreaProps {
+  /** 主标签。 */
+  readonly title: React.ReactNode;
+  /** 附属分类信息（如成员数）；悬停时才显形。 */
+  readonly tag?: string;
+  /** 第二行；不传则整个描述行不渲染。 */
+  readonly description?: React.ReactNode;
+  /** 基调。 */
+  readonly tone?: SidebarItemTone;
+  /** 标题附加样式。 */
+  readonly title_class_name?: string;
+}
+
+/** SidebarRow 展示参数。 */
+export interface SidebarRowProps {
+  /** 行变体。 */
+  readonly variant: SidebarItemVariant;
+  /** 是否是当前项。 */
+  readonly active?: boolean;
+  /** 是否有第二行；只有 `agent` 变体的行高受它影响。 */
+  readonly multi_line?: boolean;
+  /** 是否是树行（左右内边距 4 + 行内间距 4）。 */
+  readonly tree?: boolean;
+  /** 附加样式。 */
+  readonly class_name?: string;
+  /** 行内容。 */
+  readonly children: React.ReactNode;
+}
+
+/** SidebarSubText 展示参数。 */
+export interface SidebarSubTextProps {
+  /** 与同级行相同的缩进层数。 */
+  readonly indent?: number;
+  /** 附加样式。 */
+  readonly class_name?: string;
+  /** 说明内容。 */
+  readonly children: React.ReactNode;
+}
+
+/** SidebarDisclosure 展示参数。 */
+export interface SidebarDisclosureProps {
+  /** 当前是否展开。 */
+  readonly expanded: boolean;
+  /** 可访问名称。 */
+  readonly label: string;
+  /** 切换展开。 */
+  on_toggle(): void;
+  /** 是否禁用。 */
+  readonly disabled?: boolean;
+}
+
+/** 操作位参数；收起时由共享样式移出布局。 */
+export interface SidebarRowActionProps {
+  /** 菜单触发器等行内操作。 */ children: React.ReactNode;
+}
+
+/** 行首展示参数。 */
+export interface SidebarLeadingProps {
+  /** 图标或头像。 */ children?: React.ReactNode;
+  /** 图标槽 16px，头像槽 32px。 */ shape?: SidebarLeadingShape;
+  /** 是否保留独立交互入口的无障碍语义。 */ interactive?: boolean;
+  /** 附加布局样式。 */ class_name?: string;
+}

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import type { JSONContent } from "@tiptap/core";
 import type { RespondSessionInteractionInput, SessionAgentInteraction } from "@downcity/type";
-import type { ChatInputHost, ChatInputSurfaceSlots } from "./chat-input";
+import type { ChatInputHost, PromptInputSurfaceSlots } from "./chat-input";
 import type { ChatControlMessages } from "./chat-controls";
 
 /** 一条待发送消息，不包含调度策略。 */
@@ -90,7 +90,7 @@ export interface StatusComposerPage {
 }
 /** 一个会话的完整状态面板。 */
 export interface StatusPanelProps<Address = unknown> extends ChatControlMessages {
-  /** 持续挂载的编辑器与底部工具栏区域；添加/返回原位替换，分类常驻，返回与 Escape 恢复所属编辑器选区。队列激活时在分类右侧显示暂停。省略时显示独立浮层导航。 */ composer?: ChatInputSurfaceSlots;
+  /** 持续挂载的编辑器与底部工具栏区域；添加/返回原位替换，分类常驻，返回与 Escape 恢复所属编辑器选区。队列激活时在分类右侧显示暂停。省略时显示独立浮层导航。 */ composer?: PromptInputSurfaceSlots;
   /** 按数组顺序排列于内置分类之前、固定添加/返回按钮之后的宿主页面；仅与 composer 组合时生效，移除当前页会回到输入并恢复编辑器焦点。 */ composer_pages?: readonly StatusComposerPage[];
   /** 当前会话的本地队列。 */ queue?: MessageQueueProps;
   /** 已解析来源的交互与响应动作。 */ interactions?: PendingInteractionAreaProps;

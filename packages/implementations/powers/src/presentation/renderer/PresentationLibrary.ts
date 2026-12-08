@@ -6,6 +6,8 @@ import { PRESENTATION_LIST_FUNCTIONS } from "../ListFunctions.js";
 import { PRESENTATION_DRAWING_COMPONENTS } from "./PresentationDrawing.js";
 import { adapt_presentation_media } from "./PresentationMedia.js";
 import { adapt_presentation_markdown } from "./PresentationMarkdown.js";
+import { adapt_presentation_actions } from "./PresentationActions.js";
+import { adapt_presentation_forms } from "./PresentationForms.js";
 
 /** 正文内容目录：配套 Item 同时注册，编辑表格、弹窗和远程执行仍不开放。 */
 const component_names = [
@@ -29,7 +31,7 @@ export const PRESENTATION_LIBRARY = createLibrary({
   root: "Stack",
   functions: [COMPOUND_VALUES, YEAR_LABELS, ...PRESENTATION_LIST_FUNCTIONS],
   components: [
-    ...component_names.map((name) => adapt_presentation_media(adapt_presentation_markdown(openuiLibrary.components[name]!))),
+    ...component_names.map((name) => adapt_presentation_actions(adapt_presentation_forms(adapt_presentation_media(adapt_presentation_markdown(openuiLibrary.components[name]!))))),
     ...PRESENTATION_DRAWING_COMPONENTS,
   ],
 });

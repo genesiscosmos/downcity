@@ -3,7 +3,9 @@
 @import "./foundations/index.css";
 @import "./themes/index.css";
 @import "./styles/theme-container.css";
+@import "./styles/scrollbars.css";
 @import "./styles/components/menu.css";
+@import "./styles/components/identity-select.css";
 @import "./styles/components/floating.css";
 @import "./styles/components/modal.css";
 @import "./styles/components/toast.css";

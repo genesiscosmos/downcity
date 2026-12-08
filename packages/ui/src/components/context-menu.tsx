@@ -9,17 +9,14 @@
  */
 
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 
-import type {
-  DowncityContextMenuContentProps,
-  DowncityContextMenuItemProps,
-} from "../types/components";
+import type { ContextMenuProps, ContextMenuTriggerProps, ContextMenuContentProps } from "../types/menu";
+import { MenuSurface, menu_surface_class_name } from "./menu-surface";
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
 
-function context_menu({ ...props }: ContextMenuPrimitive.Root.Props) {
+function context_menu({ ...props }: ContextMenuProps) {
   return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />;
 }
 
@@ -28,20 +25,25 @@ function context_menu_portal({ container, ...props }: ContextMenuPrimitive.Porta
   return <ContextMenuPrimitive.Portal data-slot="context-menu-portal" container={container ?? theme_container} {...props} />;
 }
 
-function context_menu_trigger({ ...props }: ContextMenuPrimitive.Trigger.Props) {
-  return <ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" {...props} />;
-}
+/** 右键覆盖区域保持原有 div 和 data-popup-open 语义，并转发实际 DOM ref。 */
+const ContextMenuTrigger = React.forwardRef<HTMLDivElement, ContextMenuTriggerProps>(function context_menu_trigger({ asChild, children, ...props }, ref) {
+  return asChild && React.isValidElement(children)
+    ? <ContextMenuPrimitive.Trigger ref={ref} data-slot="context-menu-trigger" render={children} {...props} />
+    : <ContextMenuPrimitive.Trigger ref={ref} data-slot="context-menu-trigger" {...props}>{children}</ContextMenuPrimitive.Trigger>;
+});
+ContextMenuTrigger.displayName = "ContextMenuTrigger";
 
-function context_menu_content({
+/** 指针坐标定位保留原有零间距；不指定 side，子菜单由底层决定逻辑方向。 */
+const ContextMenuContent = React.forwardRef<HTMLDivElement, ContextMenuContentProps>(function context_menu_content({
   align = "start",
   alignOffset = 0,
-  side = "bottom",
-  sideOffset = 4,
+  side,
+  sideOffset = 0,
   className,
   scroll_class_name,
-  children,
+  render,
   ...props
-}: DowncityContextMenuContentProps) {
+}, ref) {
   return (
     <ContextMenuPortal>
       <ContextMenuPrimitive.Positioner
@@ -54,200 +56,36 @@ function context_menu_content({
         <ContextMenuPrimitive.Popup
           data-slot="context-menu-content"
           data-surface="floating"
-          className={(state) => cn(
-            "dc-container dc-menu-surface dc-floating-motion",
-            typeof className === "function" ? className(state) : className,
-          )}
+          ref={ref}
+          render={render ?? <MenuSurface scroll_class_name={scroll_class_name} />}
+          className={(control_state) => cn("desktop-menu-surface", menu_surface_class_name, typeof className === "function" ? className(control_state) : className)}
           {...props}
-        >
-          <div role="presentation" className={cn("dc-container-section dc-container-scroll dc-menu-scroll", scroll_class_name)}>{children}</div>
-        </ContextMenuPrimitive.Popup>
+        />
       </ContextMenuPrimitive.Positioner>
     </ContextMenuPortal>
   );
-}
+});
+ContextMenuContent.displayName = "ContextMenuContent";
 
-function context_menu_group({ ...props }: ContextMenuPrimitive.Group.Props) {
-  return <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />;
-}
+/** ContextMenu 的项和分组与 Menu 共用上下文，统一使用 SDK 的同一套 styled 封装。 */
+export {
+  DropdownMenuGroup as ContextMenuGroup,
+  DropdownMenuItem as ContextMenuItem,
+  DropdownMenuLabel as ContextMenuLabel,
+  DropdownMenuCheckboxItem as ContextMenuCheckboxItem,
+  DropdownMenuRadioGroup as ContextMenuRadioGroup,
+  DropdownMenuRadioItem as ContextMenuRadioItem,
+  DropdownMenuSeparator as ContextMenuSeparator,
+  DropdownMenuShortcut as ContextMenuShortcut,
+  DropdownMenuSubmenu as ContextMenuSub,
+  DropdownMenuSubmenuTrigger as ContextMenuSubTrigger,
+} from "./dropdown-menu";
 
-function context_menu_label({
-  className,
-  ...props
-}: ContextMenuPrimitive.GroupLabel.Props) {
-  return (
-    <ContextMenuPrimitive.GroupLabel
-      data-slot="context-menu-label"
-      className={(state) => cn(
-        "dc-menu-label",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function context_menu_item({
-  className,
-  inset,
-  variant = "default",
-  ...props
-}: DowncityContextMenuItemProps) {
-  return (
-    <ContextMenuPrimitive.Item
-      data-slot="context-menu-item"
-      data-inset={inset}
-      data-variant={variant}
-      className={(state) => cn(
-        "group/context-menu-item dc-menu-item",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function context_menu_checkbox_item({
-  className,
-  children,
-  checked,
-  ...props
-}: ContextMenuPrimitive.CheckboxItem.Props) {
-  return (
-    <ContextMenuPrimitive.CheckboxItem
-      data-slot="context-menu-checkbox-item"
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator gap-2",
-        typeof className === "function" ? className(state) : className,
-      )}
-      checked={checked}
-      {...props}
-    >
-      <span className="pointer-events-none absolute right-2 flex items-center justify-center">
-        <ContextMenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon className="size-4" />
-        </ContextMenuPrimitive.CheckboxItemIndicator>
-      </span>
-      {children}
-    </ContextMenuPrimitive.CheckboxItem>
-  );
-}
-
-function context_menu_radio_group({ ...props }: ContextMenuPrimitive.RadioGroup.Props) {
-  return <ContextMenuPrimitive.RadioGroup data-slot="context-menu-radio-group" {...props} />;
-}
-
-function context_menu_radio_item({
-  className,
-  children,
-  ...props
-}: ContextMenuPrimitive.RadioItem.Props) {
-  return (
-    <ContextMenuPrimitive.RadioItem
-      data-slot="context-menu-radio-item"
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator gap-2",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    >
-      <span className="pointer-events-none absolute right-2 flex items-center justify-center">
-        <ContextMenuPrimitive.RadioItemIndicator>
-          <CheckIcon className="size-4" />
-        </ContextMenuPrimitive.RadioItemIndicator>
-      </span>
-      {children}
-    </ContextMenuPrimitive.RadioItem>
-  );
-}
-
-function context_menu_separator({
-  className,
-  ...props
-}: ContextMenuPrimitive.Separator.Props) {
-  return (
-    <ContextMenuPrimitive.Separator
-      data-slot="context-menu-separator"
-      className={(state) => cn("dc-menu-separator", typeof className === "function" ? className(state) : className)}
-      {...props}
-    />
-  );
-}
-
-function context_menu_shortcut({ className, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="context-menu-shortcut"
-      className={cn(
-        "dc-menu-shortcut",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function context_menu_sub({ ...props }: ContextMenuPrimitive.SubmenuRoot.Props) {
-  return <ContextMenuPrimitive.SubmenuRoot data-slot="context-menu-sub" {...props} />;
-}
-
-function context_menu_sub_trigger({
-  className,
-  children,
-  ...props
-}: ContextMenuPrimitive.SubmenuTrigger.Props) {
-  return (
-    <ContextMenuPrimitive.SubmenuTrigger
-      data-slot="context-menu-sub-trigger"
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable gap-2",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    >
-      {children}
-      <ChevronRightIcon className="ml-auto size-4" />
-    </ContextMenuPrimitive.SubmenuTrigger>
-  );
-}
-
-function context_menu_sub_content({
-  align = "start",
-  alignOffset = -3,
-  side = "right",
-  sideOffset = 0,
-  ...props
-}: DowncityContextMenuContentProps) {
-  return (
-    <ContextMenuContent
-      data-slot="context-menu-sub-content"
-      align={align}
-      alignOffset={alignOffset}
-      side={side}
-      sideOffset={sideOffset}
-      {...props}
-    />
-  );
-}
-
-// Composition uses public React names without changing the primitive or its ref target.
 const ContextMenuPortal = context_menu_portal;
-const ContextMenuContent = context_menu_content;
-
 export {
   context_menu as ContextMenu,
-  context_menu_checkbox_item as ContextMenuCheckboxItem,
   ContextMenuContent,
-  context_menu_group as ContextMenuGroup,
-  context_menu_item as ContextMenuItem,
-  context_menu_label as ContextMenuLabel,
+  ContextMenuContent as ContextMenuSubContent,
   ContextMenuPortal,
-  context_menu_radio_group as ContextMenuRadioGroup,
-  context_menu_radio_item as ContextMenuRadioItem,
-  context_menu_separator as ContextMenuSeparator,
-  context_menu_shortcut as ContextMenuShortcut,
-  context_menu_sub as ContextMenuSub,
-  context_menu_sub_content as ContextMenuSubContent,
-  context_menu_sub_trigger as ContextMenuSubTrigger,
-  context_menu_trigger as ContextMenuTrigger,
+  ContextMenuTrigger,
 };

@@ -21,7 +21,9 @@ export interface AgentInteractionProps extends InteractionPresentation, ChatCont
   /** 宿主解析的真实 Agent 身份标签，显示在审批标题旁；不从请求载荷推断头像。 */ approval_identity?: ReactNode;
   /** canonical 交互快照。 */ part: SessionAgentInteraction;
   /** 私密问题通过额外标记交给宿主选择提交入口。 */ respond(input: RespondSessionInteractionInput, private_question?: boolean): Promise<void>;
+  /** 暂时不可响应时禁用表单但保留本地输入；不改变 canonical 生命周期。 */ disabled?: boolean;
   /** 强制显示结果摘要，不呈现编辑表单。 */ read_only?: boolean;
+  /** 成功提交后原位显示安全的响应回执，直到 canonical 终态到达；默认由待处理区移除。 */ retain_result?: boolean;
   /** 普通问题的输入提示；私密输入不使用该提示。 */ answer_placeholder?: string;
 }
 

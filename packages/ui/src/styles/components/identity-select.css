@@ -1,0 +1,25 @@
+/** Identity selection geometry and states; semantic surface roles inherit the surrounding theme. */
+.dc-identity-trigger {
+  --button-background: var(--identity-background, var(--surface-filled-background));
+  --button-hover-background: var(--identity-hover-background, var(--surface-action-hover));
+  --button-open-background: var(--identity-hover-background, var(--surface-action-hover));
+  --button-pressed-background: var(--identity-selected-background, var(--surface-action-selected));
+  --button-foreground: var(--identity-foreground, var(--foreground));
+  --button-state-foreground: var(--identity-foreground, var(--foreground));
+  width: 100%; height: 56px; justify-content: space-between; gap: 10px; padding: 12px 10px; border-radius: 10px; text-align: left;
+}
+.dc-identity-content { display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; }
+.dc-identity-icon { display: grid; width: 32px; height: 32px; flex-shrink: 0; place-items: center; border-radius: 8px; background: var(--identity-icon-background, var(--surface-background)); color: var(--identity-foreground, var(--foreground)); }
+.dc-identity-icon > svg { width: 20px; height: 20px; }
+.dc-identity-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.dc-identity-copy > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 16px; font-weight: 600; }
+.dc-identity-copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--identity-muted, var(--muted-foreground)); font-size: 11px; line-height: 14px; font-weight: 400; }
+.dc-identity-trigger > svg { width: 14px; height: 14px; color: var(--identity-muted, var(--muted-foreground)); }
+.dc-identity-menu { width: var(--anchor-width); min-width: 240px; max-width: calc(100vw - 24px); }
+.dc-identity-menu-scroll { padding: 4px; }
+.dc-identity-menu .dc-identity-option { min-height: 52px; padding: 8px; gap: 10px; border-radius: 7px; }
+.dc-identity-option > :first-child { order: 2; margin-inline-start: auto; }
+.dc-identity-option .dc-identity-icon { width: 28px; height: 28px; background: var(--identity-background, var(--surface-filled-background)); }
+.dc-identity-option .dc-identity-icon > svg { width: 18px; height: 18px; }
+.dc-identity-option[data-checked]:not([data-disabled]) { background: var(--identity-selected-background, var(--surface-action-selected)); }
+.dc-identity-option:where(:hover, :focus-visible, [data-highlighted]):not([data-disabled]) { background: var(--identity-hover-background, var(--surface-action-hover)); }

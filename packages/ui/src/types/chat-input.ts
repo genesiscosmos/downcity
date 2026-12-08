@@ -122,7 +122,7 @@ export interface ComposerAttachments {
   read_file(relative_path: string): Promise<ChatInputFile>;
 }
 
-/** 在 ChatInput 中确认修改的编辑模式；提交只更新所属业务文档。 */
+/** 在 PromptInput / WorkInput 中确认修改；提交只更新所属业务文档。 */
 export interface ComposerEditMode {
   /** 编辑输入区的辅助技术名称，通过背景色呈现可见状态，不占据顶部空间。 */
   aria_label: string;
@@ -141,7 +141,7 @@ export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> 
 }
 
 /** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */
-export interface ChatInputSurfaceSlots {
+export interface PromptInputSurfaceSlots {
   /** 正文可见的提交后请求恢复本编辑器及当前选区，不滚动页面；返回清理函数以在页面切换或卸载时撤销未执行的聚焦。用户已移动焦点、编辑器隐藏或只读时不聚焦。 */
   focus_input: () => void | (() => void);
   /** 应用到实际外壳的语义、尺寸和编辑态；组合方可用稳定 ThemeContainer 承载完整局部主题。 */
@@ -157,9 +157,11 @@ export interface ChatInputSurfaceSlots {
 }
 
 /** 富文本编辑器需要的文档、交互与可组合界面。 */
-export interface ChatInputProps {
+export interface PromptInputProps {
+  /** single 等待当前提交结束；continuous 立即清空并允许并发提交，宿主逐条保存失败与重试状态，不回填草稿。 */
+  submission_mode?: "single" | "continuous";
   /** 组合实际外壳、正文和底部操作；须应用 container_props 并持续挂载正文。省略时使用标准输入布局。 */
-  render_surface?(slots: ChatInputSurfaceSlots): ReactNode;
+  render_surface?(slots: PromptInputSurfaceSlots): ReactNode;
   /** 可选宿主展示、翻译与事件绑定；省略时使用 SDK 默认界面。 */
   host?: ChatInputHost;
   /** 单个上传文件的字节上限，默认 20 MiB。 */
@@ -249,3 +251,12 @@ export interface ChatInputProps {
    */
   auto_focus_on_mount?: boolean;
 }
+
+/** 连续聊天输入；提交立即清空，消息级回执和重试由宿主拥有。 */
+export type ChatInputProps = Omit<PromptInputProps, "submission_mode" | "clear_on_submit" | "can_queue" | "has_pending_queue" | "edit_mode" | "send_message"> & {
+  /** 将独立消息快照交给宿主；Promise 表示接收回执，不等待 Agent 回复，失败由消息状态展示。 */
+  send_message(input: JSONContent): Promise<void>;
+};
+
+/** Work 输入共享 PromptInput 全部编辑能力，由宿主提供队列、暂停、编辑及 steer 路由。 */
+export type WorkInputProps = Omit<PromptInputProps, "submission_mode">;

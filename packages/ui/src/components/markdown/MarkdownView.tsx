@@ -26,7 +26,7 @@ const markdown_controls: ControlsConfig = { code: true, table: false, mermaid: f
 const inline_components = { ...markdown_components, "downcity-inline-atom": MarkdownInlineAtom };
 
 /** 静态与流式内容使用同一排版；超限文本安全降级仍保留阅读布局。 */
-export const MarkdownView = memo(function markdown_view({ text, mode = "static", layout = "document", document_url, class_name }: MarkdownViewProps) {
+export const MarkdownView = memo(function markdown_view({ text, mode = "static", layout = "document", document_url, class_name, heavy = false }: MarkdownViewProps) {
   const inline_content = useContext(MarkdownInlineContext);
   const inline_prefix = inline_content?.prefix;
   const inline_atom_count = inline_content?.atoms.length ?? 0;
@@ -44,7 +44,7 @@ export const MarkdownView = memo(function markdown_view({ text, mode = "static",
     return { plain, text: plain ? text : normalize_markdown_math(text) };
   }, [text]);
 
-  return <div className={cn("markdown-view-layout", class_name)} style={layout_style} data-markdown-layout={layout} data-markdown-export={export_mode ? "" : undefined} data-markdown-document-url={document_url} onClick={handle_markdown_anchor_click}>
+  return <div className={cn("markdown-view-layout", class_name)} style={layout_style} data-markdown-layout={layout} data-markdown-heavy={heavy ? "" : undefined} data-markdown-export={export_mode ? "" : undefined} data-markdown-document-url={document_url} onClick={handle_markdown_anchor_click}>
     <MarkdownDocumentContext.Provider value={document_url}>
       <MarkdownStreamingProvider value={!prepared.plain && mode === "streaming"}>
         {prepared.plain ? <div className="markdown-view markdown-view-plain" data-markdown-fallback="plain">{inline_content ? split_inline_markdown(prepared.text, inline_content).map((part, index) => <Fragment key={index}>{typeof part === "string" ? part : part.atom}</Fragment>) : prepared.text}</div> :

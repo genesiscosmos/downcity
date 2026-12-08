@@ -16,25 +16,31 @@ import type { ChatControlTranslate } from "../../types/chat-controls";
 import type { AgentInteractionProps, InteractionNoteProps, QuestionFieldProps } from "../../types/agent-interaction";
 
 /** 根据 canonical Interaction 类型选择对应交互界面。 */
-function AgentInteractionContent({ part, respond, read_only = false, answer_placeholder, presentation = "chat", external_heading, approval_identity }: AgentInteractionProps) {
-  const [submitted, set_submitted] = useState(false);
+function AgentInteractionContent({ part, respond, read_only = false, answer_placeholder, presentation = "chat", external_heading, approval_identity, retain_result = false, disabled }: AgentInteractionProps) {
+  const [submitted, set_submitted] = useState<SessionAgentInteraction>();
   const responding_ref = useRef(false);
   const submit_response: AgentInteractionProps["respond"] = async (input, private_question) => {
-    if (responding_ref.current) return;
+    if (responding_ref.current || disabled) return;
     responding_ref.current = true;
     try {
       await respond(input, private_question);
-      set_submitted(true);
+      // 回执仅用于当前 UI，私密回答始终只保留占位值，不进入普通消息或共享状态。
+      const response = private_question ? { ...input.response, payload: { answers: interaction_questions(part.request).map(question => ({ question_id: question.question_id, value: "••••" })) } } : input.response;
+      set_submitted({ ...part, status: response.outcome, response });
     } catch (reason) {
       responding_ref.current = false;
       throw reason;
     }
   };
-  if (part.status === "pending" && submitted && !read_only) return null;
+  if (part.status === "pending" && submitted) return retain_result ? <InteractionResult part={submitted} /> : null;
   if (read_only || part.status !== "pending") return <InteractionResult part={part} />;
-  if (part.request.type === "approval") return <ApprovalCard key={part.interaction_id} part={part} respond={submit_response} presentation={presentation} external_heading={external_heading} approval_identity={approval_identity} />;
-  if (part.request.type === "question") return <QuestionCard key={part.interaction_id} part={part} respond={submit_response} answer_placeholder={answer_placeholder} presentation={presentation} external_heading={external_heading} />;
-  return <GenericInteractionCard part={part} />;
+  const form = part.request.type === "approval"
+    ? <ApprovalCard key={part.interaction_id} part={part} respond={submit_response} presentation={presentation} external_heading={external_heading} approval_identity={approval_identity} />
+    : part.request.type === "question"
+      ? <QuestionCard key={part.interaction_id} part={part} respond={submit_response} answer_placeholder={answer_placeholder} presentation={presentation} external_heading={external_heading} />
+      : <GenericInteractionCard part={part} />;
+  // 临时不可用只禁用原表单，不卸载输入；display: contents 沿用气泡和面板原有几何。
+  return disabled === undefined ? form : <fieldset className="contents" disabled={disabled} aria-disabled={disabled || undefined}>{form}</fieldset>;
 }
 
 /** 返回 Interaction 在 Activity 摘要中的稳定标题。 */
@@ -142,7 +148,7 @@ function QuestionCard({ part, respond, answer_placeholder, presentation, externa
     } catch (reason) {
       set_submit_error(private_question ? translate("chat:activity.private_submit_failed") : reason instanceof Error ? reason.message : String(reason));
     } finally {
-      if (private_question) { set_answers({}); set_note(""); set_current_index(0); }
+      // 失败保留当前表单以便重试；成功时整个表单由安全回执替换并释放输入。
       set_submitting(false);
     }
   };
@@ -256,6 +262,7 @@ function interaction_status_label(part: SessionAgentInteraction, translate: Chat
 function approval_result_label(part: SessionAgentInteraction, translate: ChatControlTranslate = default_control_translate): string {
   const payload = part.response?.payload;
   const decision = payload && typeof payload === "object" && !Array.isArray(payload) ? (payload as Record<string, unknown>).decision : undefined;
+  if (part.status === "pending") return interaction_status_label(part, translate);
   return translate(`chat:activity.${decision === "approved" ? "approved" : part.status === "cancelled" ? "cancelled" : part.status === "failed" ? "failed" : "denied"}`);
 }
 function interaction_payload(request: SessionAgentInteraction["request"]): Record<string, unknown> { return request.payload && typeof request.payload === "object" && !Array.isArray(request.payload) ? request.payload as Record<string, unknown> : {}; }

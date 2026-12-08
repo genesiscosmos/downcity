@@ -123,7 +123,8 @@ export type DowncityThemeVariant =
   | "downcity"
   | "graph"
   | "mono"
-  | "bauhaus";
+  | "bauhaus"
+  | "linen";
 
 /** ThemeContainer 支持的明暗模式。 */
 export type DowncityThemeMode = "light" | "dark";
@@ -286,47 +287,13 @@ export type DowncitySliderProps = SliderPrimitive.Root.Props<
   number | readonly number[]
 >;
 
-/** SettingsContainer 属性。 */
-export interface DowncitySettingsContainerProps {
-  /** 设置页面中按顺序排列的分区。 */
-  children: React.ReactNode;
-  /** 宿主用于扩展外层布局的类名。 */
-  className?: string;
-}
-
-/** SettingSection 属性。 */
-export interface DowncitySettingSectionProps {
-  /** 当前设置分区的可选标题。 */
-  title?: React.ReactNode;
-  /** 当前设置分区的可选补充说明。 */
-  description?: React.ReactNode;
-  /** 标题区域右侧的可选操作。 */
-  action?: React.ReactNode;
-  /** 当前分区承载的设置分组。 */
-  children: React.ReactNode;
-  /** 宿主用于扩展分区布局的类名。 */
-  className?: string;
-}
-
-/** SettingGroup 属性。 */
-export interface DowncitySettingGroupProps {
-  /** 分组内按行排列的设置项。 */
-  children: React.ReactNode;
-  /** 宿主用于扩展分组布局的类名。 */
-  className?: string;
-}
-
-/** SettingItem 属性。 */
-export interface DowncitySettingItemProps {
-  /** 当前设置项的主要标签。 */
-  label: React.ReactNode;
-  /** 当前设置项的可选补充说明。 */
-  description?: React.ReactNode;
-  /** 当前设置项右侧的控件或状态。 */
-  children: React.ReactNode;
-  /** 宿主用于扩展设置项布局的类名。 */
-  className?: string;
-}
+/** 设置布局共用单一类型定义；组件实现在 settings-layout 中。 */
+export type {
+  DowncitySettingsContainerProps,
+  DowncitySettingSectionProps,
+  DowncitySettingGroupProps,
+  DowncitySettingItemProps,
+} from "./settings-layout";
 
 /** InfoRow 属性。 */
 export interface DowncityInfoRowProps {

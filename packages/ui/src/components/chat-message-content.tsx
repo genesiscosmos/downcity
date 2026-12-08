@@ -1,9 +1,10 @@
 /** 消息内容的共享展示：canonical 顺序、流式 Markdown、错误重试与用户引用均由 SDK 持有。 */
 import { Fragment, type ReactNode } from "react";
 import { File, MessageSquare } from "lucide-react";
-import { is_messenger_runtime_context_tag } from "@downcity/type";
+import { is_messenger_runtime_context_tag, read_presentation_action } from "@downcity/type";
 import { MarkdownView } from "./markdown/MarkdownView";
 import { AgentText } from "./markdown/AgentText";
+import { AgentInteraction } from "./status-panel/AgentInteraction";
 import { SessionErrorRecovery } from "./session-error-recovery";
 import { render_message_parts } from "./chat-parts";
 import { is_chat_reference_tag } from "./chat-input/session-reference";
@@ -28,6 +29,7 @@ export function AgentMessageContent({ message_id, blocks, streaming, smooth = tr
     }
     const custom = render_block?.(block);
     if (custom !== undefined) return custom;
+    if (block.type === "interaction") return <AgentInteraction part={block.interaction} read_only={!on_respond_interaction} retain_result respond={async (input, private_question) => { if (private_question) throw new Error("Private questions require a dedicated host renderer"); await on_respond_interaction?.(input.interaction_id, input.response); }} />;
     if (block.type === "file-diff") return <details><summary>+{block.data.additions} −{block.data.deletions}</summary>{block.data.files.map(file => <details key={file.file}><summary>{file.file}</summary><pre>{file.patch}</pre></details>)}</details>;
     if (block.type === "attachment") return <span className="text-xs">{block.file.caption || block.file.path || block.source}</span>;
     const parts = block.type === "activity" ? block.parts : [block.part];
@@ -42,6 +44,7 @@ export function AgentMessageContent({ message_id, blocks, streaming, smooth = tr
 function block_key(block: AgentMessageBlock): string {
   if (block.type === "view" && block.part.source_tool_call_id) return `power-source:${block.part.source_tool_call_id}`;
   if (block.type === "attachment") return `${block.part.part_id}:attachment:${block.offset}`;
+  if (block.type === "interaction") return `interaction:${block.interaction.interaction_id}`;
   return block.type === "activity" ? block.parts[0]?.part_id ?? "activity" : block.part.part_id;
 }
 
@@ -53,6 +56,8 @@ export function UserMessageContent({ message_id, parts, render_file, render_refe
       const mention = mentions[index + 1];
       return [mention ? part.text.slice(0, -mention.text.length) : part.text];
     }
+    const action = read_presentation_action(part);
+    if (action) return [{ atom: <span key={part.part_id}>{action.label}</span> }];
     const mention = mentions[index];
     if (mention) return [{ atom: <AgentMentionBadge key={part.part_id} agent={mention.agent} render_avatar={render_agent_avatar} /> }];
     if (part.type === "context" && is_messenger_runtime_context_tag(part.tag)) return [];

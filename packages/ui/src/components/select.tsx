@@ -6,11 +6,12 @@
  * 关键说明（中文）
  * - 基于 Base UI 提供受控、非受控、键盘导航与表单能力。
  * - 选项必须放在 SelectGroup 中，保持分组语义和组合结构稳定。
- * - 文字左对齐、勾选标记靠右；浮层在当前主题容器中裁剪独立滚动的列表。
+ * - 触发器采用无边框胶囊按钮；选项以柔和底色和右侧勾选表示当前值。
+ * - 浮层在当前主题容器中裁剪独立滚动的列表，沿用主题颜色与常规投影。
  */
 
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
 import type {
@@ -54,7 +55,7 @@ function SelectContent({
   align = "start",
   alignOffset = 0,
   side = "bottom",
-  sideOffset = 4,
+  sideOffset = 6,
   positioner_class_name,
   ...props
 }: DowncitySelectContentProps) {
@@ -78,15 +79,9 @@ function SelectContent({
           )}
           {...props}
         >
-          <SelectPrimitive.ScrollUpArrow className="dc-select-scroll">
-            <ChevronUpIcon />
-          </SelectPrimitive.ScrollUpArrow>
           <SelectPrimitive.List className="dc-select-list">
             {children}
           </SelectPrimitive.List>
-          <SelectPrimitive.ScrollDownArrow className="dc-select-scroll">
-            <ChevronDownIcon />
-          </SelectPrimitive.ScrollDownArrow>
         </SelectPrimitive.Popup>
       </SelectPrimitive.Positioner>
     </SelectPrimitive.Portal>

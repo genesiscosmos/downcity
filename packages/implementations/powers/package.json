@@ -88,6 +88,7 @@
     "@downcity/agent": "workspace:^",
     "@downcity/city": "workspace:^",
     "@downcity/type": "workspace:*",
+    "@downcity/ui": "workspace:*",
     "@larksuiteoapi/node-sdk": "^1.73.3",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "@openuidev/lang-core": "1.0.1",

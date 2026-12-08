@@ -50,7 +50,7 @@ export interface WebSecretRowProps {
 
 /** 折叠保留输入，取消才清除此项草稿；成功保存折叠，失败维持编辑位置和状态。 */
 export function WebSecretRow(props: WebSecretRowProps): ReactNode {
-  const { Input, ItemMenu, Link } = props.components;
+  const { Input, ItemMenu, Link, Button, Inline, Status } = props.components;
   const [expanded, set_expanded] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -79,16 +79,15 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
       <label style={{ display: "flex", flexDirection: "column", gap: ".5rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{props.configured ? "新 API Key" : "添加 API Key"}
         <Input fill type="password" value={props.value} disabled={props.disabled} on_value_change={props.set_value} placeholder={props.configured ? "留空保留原值" : "输入 API Key"} />
       </label>
-      {props.target === "deepseek_api_key" || props.target === "context_dev_api_key" ? <span style={{ fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>搜索与网页读取共用。</span> : null}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: ".75rem" }}>
+      {props.target === "deepseek_api_key" || props.target === "context_dev_api_key" ? <Status>搜索与网页读取共用。</Status> : null}
+      <Inline>
         <Link external on_click={() => props.on_open_console(props.target)}>获取 Key</Link>
-        <button type="button" disabled={props.disabled} onClick={() => { props.cancel(); collapse(); }}
-          style={{ border: 0, background: "none", padding: ".25rem 0", font: "inherit", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)", cursor: props.disabled ? "default" : "pointer" }}>取消</button>
+        <Button size="compact" disabled={props.disabled} on_click={() => { props.cancel(); collapse(); }}>取消</Button>
         {props.configured ? <ItemMenu label={`${props.label} 凭据操作`} actions={[{
           action_id: "remove", label: "移除 API Key", disabled: props.disabled, destructive: true,
           on_select: () => { props.clear(); collapse(); },
         }]} /> : null}
-      </div>
+      </Inline>
     </WebProviderRow>
   </div>;
 }

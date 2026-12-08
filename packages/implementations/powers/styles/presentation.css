@@ -96,9 +96,18 @@
   font-family: var(--font-sans);
   color-scheme: inherit;
 }
+/* 保留键盘焦点和选中边界；生成内容不额外绘制焦点环。 */
 .downcity-openui :focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline: none;
+}
+/* 尚由上游组合控件持有的文本原语也移除焦点专用阴影。 */
+.downcity-openui .openui-input:focus,
+.downcity-openui .openui-textarea:focus {
+  box-shadow: none;
+}
+.downcity-openui .openui-input:not(.openui-input-error):focus,
+.downcity-openui .openui-textarea:not(.openui-textarea-error):focus {
+  border-color: var(--input, var(--border));
 }
 .downcity-openui svg { max-width: 100%; }
 

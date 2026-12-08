@@ -1,11 +1,12 @@
 # @downcity/icons
 
-参数化功能图标、种子生成画廊与可嵌入的图形编辑器。功能图标使用 24 网格；头像和创作图标使用 422 × 422 圆角画布。普通图标入口不加载画廊、编辑器或 UI 组件。
+参数化功能图标、Downcity 官方风格头像、种子生成画廊与可嵌入的图形编辑器。功能图标使用 24 网格；头像和创作图标使用 422 × 422 圆角画布。普通图标入口不加载画廊、编辑器或 UI 组件。
 
 | 入口 | 能力 | 运行环境 |
 | --- | --- | --- |
 | `@downcity/icons` | 功能图标的几何求值、静态 SVG 与 token | 无 React / DOM |
 | `@downcity/icons/react`、`react/folder` 等 | React 功能图标 | React 18 / 19 |
+| `@downcity/icons/avatar` | 官方风格头像生成与 SVG 导出 | 无 React / DOM |
 | `@downcity/icons/gallery` | 种子生成、主体 / 装饰 / 配色目录 | 无 React / DOM |
 | `@downcity/icons/editor` | 画布状态、手势、撤销、语句编辑和导出 | 纯数据；命中检测、PNG 与下载需要浏览器 |
 | `@downcity/icons/react/editor` | `Editor`、`Scene` | React 18 / 19 与 `@downcity/ui` |
@@ -52,13 +53,26 @@ const svg = get_static_svg(folder_definition, { size: 24, variant: "layered", id
 
 动态场景显式导入 `@downcity/icons/registry`，`resolve_icon(name)` 只匹配当前registry中的canonical ID，未知名字稳定回退 message。不读取任意路径、URL 或旧库名称。常规组件不导入 registry；逐图标和具名导入均可 tree-shaking。
 
+## 官方风格头像
+
+```ts
+import { avatar } from "@downcity/icons/avatar";
+
+const shapes = avatar.generate("agent_ada");
+const random_avatar = avatar.generate();
+const svg = avatar.to_svg(shapes, { size: 256 });
+```
+
+`avatar.generate(seed?)` 使用 Downcity 的几何人物、色块背景和内置配色，返回可编辑的 `Shape[]`，不加入官方 Logo。种子去除两端空白；相同非空种子生成相同图形与场景内 ID，省略、空字符串和纯空白种子随机生成。结果可直接传入 `<Scene mode="avatar" shapes={shapes} />`，也可交给无框架编辑模型继续修改。
+
+`avatar.to_svg(shapes, { size? })` 返回独立的圆角头像 SVG，默认 1024 像素，`size` 必须为 1–8192 的整数。生成和 SVG 导出在浏览器与服务端均可使用，不加载 React、UI 或编辑器，不调用网络或模型。PNG 转换继续使用浏览器端的 `svg_to_png`。
+
 ## 种子画廊
 
 ```ts
 import { gallery, icon_gallery, Gallery, GalleryError } from "@downcity/icons/gallery";
 
-const avatar = gallery.generate("Ada");
-const random_avatar = gallery.generate("");
+const pinned_avatar = gallery.generate("Ada", { shape: "scallop" });
 const pinned = gallery.generate("Ada", {
   shape: gallery.shape_names[0],
   mark: gallery.mark_names[0],
@@ -98,14 +112,14 @@ import "@downcity/ui/components.css";
 
 `initial_seed`、`initial_mode`、`initial_params` 只在挂载时读取。省略种子时从空画布开始；传空字符串时随机生成。重建编辑会话可更换 React `key`。SSR 使用非空种子或空画布，随机初始场景应仅在客户端挂载以保持水合一致。`on_change(shapes, mode)` 在提交、撤销及切换模式时返回当前场景副本，拖动预览不触发保存。
 
-只展示作品可用 `<Scene mode="avatar" shapes={avatar} aria-label="头像" />`，其余标准 SVG 属性与 ref 均透传；容器决定尺寸。
+只展示作品可用 `<Scene mode="avatar" shapes={shapes} aria-label="头像" />`，其余标准 SVG 属性与 ref 均透传；容器决定尺寸。
 
 ## 无框架编辑与导出
 
 ```ts
 import { create_editor_state, commit_scene, undo_scene, scene_from_prompt, scene_to_svg } from "@downcity/icons/editor";
 
-let state = create_editor_state("avatar", avatar);
+let state = create_editor_state("avatar", shapes);
 state = commit_scene(state, scene_from_prompt("小船", state.mode, state.shapes, 0));
 state = commit_scene(state, scene_from_prompt("再大一点", state.mode, state.shapes, 0));
 state = undo_scene(state);
@@ -116,24 +130,23 @@ const svg = scene_to_svg(state.mode, state.shapes, 1024);
 
 ## 构建与验收
 
-在公开仓库根目录使用 Node.js 24.22.3+ 和 pnpm 10.34.9，先安装锁定依赖，再构建图标包与独立预览：
+在公开仓库根目录使用 Node.js 24.22.3+ 和 pnpm 10.34.9：
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @downcity/icons build
 pnpm --filter @downcity/icons typecheck
 pnpm --filter @downcity/icons test
-pnpm --filter @downcity/icons preview:build
 ```
 
-独立预览生成于 `packages/icons/.preview/index.html`，可以直接双击打开。首屏为图形编辑器，可切换功能图标预览。脚本和样式内嵌，不需要 HTTP 服务；编辑器通过实际 package exports 导入，UI peer 使用公开源码与共享主题。
-
-`tests/browser_check.mjs` 可配合已安装的 playwright-core 与 Chrome 运行（不下载）：
+联合开发仓库中的独立演示应用位于 `private/apps/icons`。在联合仓库根目录运行：
 
 ```sh
-PLAYWRIGHT_MODULE=file:///absolute/path/to/playwright-core/index.mjs node tests/browser_check.mjs
+pnpm dev:icons
+pnpm build:icons
+pnpm typecheck:icons
 ```
 
-浏览器检查和截图写入工作区 `reports/icons-evidence/`。无需浏览器的测试通过 `test` 运行。
+`dev:icons` 先构建 UI 与图标包，再启动本地 Vite 应用；`build:icons` 构建依赖与应用，产物位于 `private/apps/icons/dist`。功能图标页支持搜索、单色/彩色、尺寸切换与定义支持的动画；头像页使用 `avatar.generate(seed?)`，提供随机生成和 SVG 下载；编辑器页提供头像与创作图形编辑。应用只消费 package exports，并使用 `@downcity/ui` 主题与控件。
 
 MIT。

@@ -8,43 +8,51 @@
  * - 默认使用适合 Console 与 Homepage 共用的轻量浮层样式。
  */
 
-import type * as React from "react";
+import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
+import { TbCheck, TbChevronRight } from "react-icons/tb";
 
 import { cn } from "../lib/utils";
+import type {
+  DropdownMenuProps, DropdownMenuPortalProps, DropdownMenuTriggerProps,
+  DropdownMenuContentProps, DropdownMenuItemProps, DropdownMenuCheckboxItemProps,
+  DropdownMenuRadioItemProps, DropdownMenuSubmenuTriggerProps, DropdownMenuLabelProps,
+  DropdownMenuGroupProps, DropdownMenuSubmenuProps, DropdownMenuRadioGroupProps,
+  DropdownMenuSeparatorProps, DropdownMenuShortcutProps,
+} from "../types/menu";
+import { MenuSurface, MenuItemShell, menu_surface_class_name, menu_item_shell_class_name } from "./menu-surface";
 import { use_theme_portal_container } from "./theme-container";
 
-function dropdown_menu({ ...props }: MenuPrimitive.Root.Props) {
+function dropdown_menu<payload = unknown>({ ...props }: DropdownMenuProps<payload>) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
 }
 
-function dropdown_menu_portal({ container, ...props }: MenuPrimitive.Portal.Props) {
+function dropdown_menu_portal({ container, ...props }: DropdownMenuPortalProps) {
   const theme_container = use_theme_portal_container();
   return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" container={container ?? theme_container} {...props} />;
 }
 
-function dropdown_menu_trigger({ ...props }: MenuPrimitive.Trigger.Props) {
-  return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />;
-}
+/** 复用触发元素，保留 nativeButton、render 与合并后的 ref。 */
+const DropdownMenuTrigger = React.forwardRef<HTMLButtonElement, DropdownMenuTriggerProps>(
+  function dropdown_menu_trigger({ asChild, children, nativeButton, ...props }, ref) {
+    return asChild && React.isValidElement(children)
+      ? <MenuPrimitive.Trigger ref={ref} data-slot="dropdown-menu-trigger" render={children} nativeButton={nativeButton ?? true} {...props} />
+      : <MenuPrimitive.Trigger ref={ref} data-slot="dropdown-menu-trigger" nativeButton={nativeButton} {...props}>{children}</MenuPrimitive.Trigger>;
+  },
+);
+DropdownMenuTrigger.displayName = "DropdownMenuTrigger";
 
-function dropdown_menu_content({
+/** side 不写死：子菜单必须继承 inline-end，而顶层仍由交互库默认向下。 */
+const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(function dropdown_menu_content({
   align = "start",
   alignOffset = 0,
-  side = "bottom",
+  side,
   sideOffset = 4,
   className,
   scroll_class_name,
-  children,
+  render,
   ...props
-}: MenuPrimitive.Popup.Props & {
-  /** Inner scroll region classes; put content height limits here. */
-  scroll_class_name?: string;
-} &
-  Pick<
-    MenuPrimitive.Positioner.Props,
-    "align" | "alignOffset" | "side" | "sideOffset"
-  >) {
+}, ref) {
   return (
     <DropdownMenuPortal>
       <MenuPrimitive.Positioner
@@ -57,33 +65,33 @@ function dropdown_menu_content({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           data-surface="floating"
-          className={(state) => cn(
-            "dc-container dc-menu-surface dc-floating-motion",
-            typeof className === "function" ? className(state) : className,
+          ref={ref}
+          render={render ?? <MenuSurface scroll_class_name={scroll_class_name} />}
+          className={(control_state) => cn(
+            "desktop-menu-surface", menu_surface_class_name,
+            typeof className === "function" ? className(control_state) : className,
           )}
           {...props}
-        >
-          <div role="presentation" className={cn("dc-container-section dc-container-scroll dc-menu-scroll", scroll_class_name)}>{children}</div>
-        </MenuPrimitive.Popup>
+        />
       </MenuPrimitive.Positioner>
     </DropdownMenuPortal>
   );
-}
+});
+DropdownMenuContent.displayName = "DropdownMenuContent";
 
-function dropdown_menu_group({ ...props }: MenuPrimitive.Group.Props) {
-  return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
-}
+const DropdownMenuGroup = React.forwardRef<HTMLDivElement, DropdownMenuGroupProps>(function dropdown_menu_group(props, ref) {
+  return <MenuPrimitive.Group ref={ref} data-slot="dropdown-menu-group" {...props} />;
+});
+DropdownMenuGroup.displayName = "DropdownMenuGroup";
 
-function dropdown_menu_label({
+const DropdownMenuLabel = React.forwardRef<HTMLDivElement, DropdownMenuLabelProps>(function dropdown_menu_label({
   className,
   inset,
   ...props
-}: MenuPrimitive.GroupLabel.Props & {
-  /** Reserve leading space to align with indented menu items. */
-  inset?: boolean;
-}) {
+}, ref) {
   return (
     <MenuPrimitive.GroupLabel
+      ref={ref}
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={(state) => cn(
@@ -93,172 +101,120 @@ function dropdown_menu_label({
       {...props}
     />
   );
-}
+});
+DropdownMenuLabel.displayName = "DropdownMenuLabel";
 
-function dropdown_menu_item({
-  className,
-  inset,
-  variant = "default",
-  ...props
-}: MenuPrimitive.Item.Props & {
-  /** Reserve leading space to align with items that contain icons. */
-  inset?: boolean;
-  /** Semantic color pairing for the action and all interactive states. */
-  variant?: "default" | "destructive";
-}) {
-  return (
-    <MenuPrimitive.Item
-      data-slot="dropdown-menu-item"
-      data-inset={inset}
-      data-variant={variant}
-      className={(state) => cn(
-        "group/dropdown-menu-item dc-menu-item",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    />
-  );
-}
+/** 普通项沿用共享外壳；传入 render 时仍保留菜单样式与状态。 */
+const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>(function dropdown_menu_item({
+  className, inset, is_selected, variant = "default", render, ...props
+}, ref) {
+  return <MenuPrimitive.Item
+    ref={ref}
+    data-slot="dropdown-menu-item"
+    data-inset={inset}
+    data-selected={is_selected ? "" : undefined}
+    data-variant={variant}
+    render={render ?? <MenuItemShell />}
+    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    {...props}
+  />;
+});
+DropdownMenuItem.displayName = "DropdownMenuItem";
 
-function dropdown_menu_sub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
+function dropdown_menu_sub({ ...props }: DropdownMenuSubmenuProps) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
 
-function dropdown_menu_sub_trigger({
-  className,
-  inset,
-  children,
-  ...props
-}: MenuPrimitive.SubmenuTrigger.Props & {
-  /** Align the submenu trigger label with indented menu items. */
-  inset?: boolean;
-}) {
-  return (
-    <MenuPrimitive.SubmenuTrigger
-      data-slot="dropdown-menu-sub-trigger"
-      data-inset={inset}
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    >
-      {children}
-      <ChevronRightIcon className="ml-auto" />
-    </MenuPrimitive.SubmenuTrigger>
-  );
-}
+/** 子菜单触发器与普通项同尺寸，默认悬停和键盘右键打开。 */
+const DropdownMenuSubmenuTrigger = React.forwardRef<HTMLDivElement, DropdownMenuSubmenuTriggerProps>(function dropdown_menu_sub_trigger({
+  className, inset, children, render, ...props
+}, ref) {
+  return <MenuPrimitive.SubmenuTrigger
+    ref={ref}
+    data-slot="dropdown-menu-sub-trigger"
+    data-inset={inset}
+    render={render ?? <MenuItemShell />}
+    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    {...props}
+  >
+    {children}
+    <TbChevronRight className="dc-menu-sub-arrow ml-auto" aria-hidden />
+  </MenuPrimitive.SubmenuTrigger>;
+});
+DropdownMenuSubmenuTrigger.displayName = "DropdownMenuSubmenuTrigger";
 
-function dropdown_menu_sub_content({
-  align = "start",
-  alignOffset = -3,
-  side = "right",
-  sideOffset = 0,
-  className,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuContent>) {
-  return (
-    <DropdownMenuContent
-      data-slot="dropdown-menu-sub-content"
-      className={(state) => cn("w-auto", typeof className === "function" ? className(state) : className)}
-      align={align}
-      alignOffset={alignOffset}
-      side={side}
-      sideOffset={sideOffset}
-      {...props}
-    />
-  );
-}
+/** 独立子菜单入口复用相同浮层，不指定 side，保留逻辑方向和碰撞翻转。 */
+const DropdownMenuSubContent = React.forwardRef<HTMLDivElement, DropdownMenuContentProps>(function dropdown_menu_sub_content(props, ref) {
+  return <DropdownMenuContent ref={ref} data-slot="dropdown-menu-sub-content" {...props} />;
+});
+DropdownMenuSubContent.displayName = "DropdownMenuSubContent";
 
-function dropdown_menu_checkbox_item({
-  className,
-  children,
-  checked,
-  inset,
-  ...props
-}: MenuPrimitive.CheckboxItem.Props & {
-  /** Reserve leading space while retaining the trailing checkbox indicator. */
-  inset?: boolean;
-}) {
-  return (
-    <MenuPrimitive.CheckboxItem
-      data-slot="dropdown-menu-checkbox-item"
-      data-inset={inset}
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator",
-        typeof className === "function" ? className(state) : className,
-      )}
-      checked={checked}
-      {...props}
-    >
-      <span
-        className="dc-menu-item-indicator"
-        data-slot="dropdown-menu-checkbox-item-indicator"
-      >
-        <MenuPrimitive.CheckboxItemIndicator>
-          <CheckIcon />
-        </MenuPrimitive.CheckboxItemIndicator>
-      </span>
-      {children}
-    </MenuPrimitive.CheckboxItem>
-  );
-}
+/** 勾选只由前导对勾表达；未勾选仍占位，closeOnClick 保留交互库默认 false。 */
+const DropdownMenuCheckboxItem = React.forwardRef<HTMLDivElement, DropdownMenuCheckboxItemProps>(function dropdown_menu_checkbox_item({
+  className, children, inset, render, ...props
+}, ref) {
+  return <MenuPrimitive.CheckboxItem
+    ref={ref}
+    data-slot="dropdown-menu-checkbox-item"
+    data-inset={inset}
+    render={render ?? <MenuItemShell />}
+    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    {...props}
+  >
+    <MenuPrimitive.CheckboxItemIndicator keepMounted className="flex size-3.5 shrink-0 items-center justify-center data-[unchecked]:opacity-0">
+      <TbCheck className="size-3.5" aria-hidden />
+    </MenuPrimitive.CheckboxItemIndicator>
+    {children}
+  </MenuPrimitive.CheckboxItem>;
+});
+DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
 
-function dropdown_menu_radio_group({ ...props }: MenuPrimitive.RadioGroup.Props) {
-  return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />;
-}
+const DropdownMenuRadioGroup = React.forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(function dropdown_menu_radio_group(props, ref) {
+  return <MenuPrimitive.RadioGroup ref={ref} data-slot="dropdown-menu-radio-group" {...props} />;
+});
+DropdownMenuRadioGroup.displayName = "DropdownMenuRadioGroup";
 
-function dropdown_menu_radio_item({
-  className,
-  children,
-  inset,
-  ...props
-}: MenuPrimitive.RadioItem.Props & {
-  /** Reserve leading space while retaining the trailing radio indicator. */
-  inset?: boolean;
-}) {
-  return (
-    <MenuPrimitive.RadioItem
-      data-slot="dropdown-menu-radio-item"
-      data-inset={inset}
-      className={(state) => cn(
-        "dc-menu-item dc-menu-item-comfortable dc-menu-item-trailing-indicator",
-        typeof className === "function" ? className(state) : className,
-      )}
-      {...props}
-    >
-      <span
-        className="dc-menu-item-indicator"
-        data-slot="dropdown-menu-radio-item-indicator"
-      >
-        <MenuPrimitive.RadioItemIndicator>
-          <CheckIcon />
-        </MenuPrimitive.RadioItemIndicator>
-      </span>
-      {children}
-    </MenuPrimitive.RadioItem>
-  );
-}
+const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadioItemProps>(function dropdown_menu_radio_item({
+  className, children, inset, render, ...props
+}, ref) {
+  return <MenuPrimitive.RadioItem
+    ref={ref}
+    data-slot="dropdown-menu-radio-item"
+    data-inset={inset}
+    render={render ?? <MenuItemShell />}
+    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    {...props}
+  >
+    <MenuPrimitive.RadioItemIndicator keepMounted className="flex size-3.5 shrink-0 items-center justify-center data-[unchecked]:opacity-0">
+      <TbCheck className="size-3.5" aria-hidden />
+    </MenuPrimitive.RadioItemIndicator>
+    {children}
+  </MenuPrimitive.RadioItem>;
+});
+DropdownMenuRadioItem.displayName = "DropdownMenuRadioItem";
 
-function dropdown_menu_separator({
+const DropdownMenuSeparator = React.forwardRef<HTMLDivElement, DropdownMenuSeparatorProps>(function dropdown_menu_separator({
   className,
   ...props
-}: MenuPrimitive.Separator.Props) {
+}, ref) {
   return (
     <MenuPrimitive.Separator
+      ref={ref}
       data-slot="dropdown-menu-separator"
       className={(state) => cn("dc-menu-separator", typeof className === "function" ? className(state) : className)}
       {...props}
     />
   );
-}
+});
+DropdownMenuSeparator.displayName = "DropdownMenuSeparator";
 
-function dropdown_menu_shortcut({
+const DropdownMenuShortcut = React.forwardRef<HTMLSpanElement, DropdownMenuShortcutProps>(function dropdown_menu_shortcut({
   className,
   ...props
-}: React.ComponentProps<"span">) {
+}, ref) {
   return (
     <span
+      ref={ref}
       data-slot="dropdown-menu-shortcut"
       className={cn(
         "dc-menu-shortcut",
@@ -267,26 +223,27 @@ function dropdown_menu_shortcut({
       {...props}
     />
   );
-}
+});
+DropdownMenuShortcut.displayName = "DropdownMenuShortcut";
 
-// Public React component names remain stable while implementations follow SDK naming conventions.
 const DropdownMenuPortal = dropdown_menu_portal;
-const DropdownMenuContent = dropdown_menu_content;
 
 export {
   dropdown_menu as DropdownMenu,
-  dropdown_menu_checkbox_item as DropdownMenuCheckboxItem,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  dropdown_menu_group as DropdownMenuGroup,
-  dropdown_menu_item as DropdownMenuItem,
-  dropdown_menu_label as DropdownMenuLabel,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuPortal,
-  dropdown_menu_radio_group as DropdownMenuRadioGroup,
-  dropdown_menu_radio_item as DropdownMenuRadioItem,
-  dropdown_menu_separator as DropdownMenuSeparator,
-  dropdown_menu_shortcut as DropdownMenuShortcut,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
   dropdown_menu_sub as DropdownMenuSub,
-  dropdown_menu_sub_content as DropdownMenuSubContent,
-  dropdown_menu_sub_trigger as DropdownMenuSubTrigger,
-  dropdown_menu_trigger as DropdownMenuTrigger,
+  dropdown_menu_sub as DropdownMenuSubmenu,
+  DropdownMenuSubContent,
+  DropdownMenuSubmenuTrigger,
+  DropdownMenuSubmenuTrigger as DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
 };

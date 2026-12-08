@@ -26,7 +26,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
   /** 带草稿确认的选择动作。 */ choose: (entry: InboxEntry) => Promise<void>;
   /** 只有实际可见的详情允许自动已读，由主视图控制。 */ can_read: boolean;
 }) {
-  const { Page, Markdown, Button } = props.ui.components;
+  const { Page, Markdown, Button, Inline } = props.ui.components;
   const title_id = useId();
   const [error, set_error] = useState("");
   const [opening, set_opening] = useState(false);
@@ -173,7 +173,7 @@ export function InboxEntryDetail({ entry, current, handled, store, options, prop
             : <p className="inbox-detail-note">请在支持交互表单的宿主中回应此请求。</p>}
         </div> : <div className="inbox-result">
           {active.update?.body?.trim() ? <Markdown text={active.update.body} /> : null}
-          {read_error ? <p className="inbox-inline-error" role="status">暂未标为已读。<button type="button" onClick={() => void read(true)}>重试</button></p> : null}
+          {read_error ? <div role="status" style={{ marginTop: "1rem" }}><Inline><span className="inbox-inline-error">暂未标为已读。</span><Button size="compact" on_click={() => void read(true)}>重试</Button></Inline></div> : null}
         </div>}
       </div>
     </div>

@@ -185,7 +185,8 @@ export type {
 
 export { Button, button_variants } from "./components/button";
 export { ButtonGroup } from "./components/button-group";
-export { ThemeContainer } from "./components/theme-container";
+export { use_selection_indicator, selection_indicator_class_name, selection_indicator_control_class_name } from "./lib/use-selection-indicator";
+export { ThemeContainer, use_theme_portal_container } from "./components/theme-container";
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "./components/alert-dialog";
@@ -203,14 +204,28 @@ export {
   CardHeader,
   CardTitle,
 } from "./components/card";
-export { Checkbox } from "./components/checkbox";
+export { Checkbox, NativeCheckbox, NativeRadio } from "./components/checkbox";
 export { CodeBlock } from "./components/code-block";
 export { FormField } from "./components/form-field";
 export { DataTable } from "./components/data-table";
 export { FileUpload } from "./components/file-upload";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/hover-card";
+export { PreviewCard, PreviewCardTrigger, PreviewCardContent } from "./components/preview-card";
+export type { PreviewCardContentProps } from "./components/preview-card";
 export { ImagePreview } from "./components/image-preview";
-export { MenuEmpty, MenuGroup, MenuLabel, MenuSeparator, MenuSurface } from "./components/menu";
+export { EmptyPlaceholder } from "./components/empty-placeholder";
+export type { EmptyPlaceholderProps } from "./components/empty-placeholder";
+export { SelectionQuoteButton } from "./components/selection-quote-button";
+export type { SelectionQuoteButtonProps } from "./components/selection-quote-button";
+export { pill_action_surface_class_name, pill_action_button_class_name, pill_action_padding_px } from "./components/pill-action-styles";
+export { NativeSlider } from "./components/native-slider";
+export type { NativeSliderProps } from "./components/native-slider";
+export { MenuEmpty, MenuGroup, MenuLabel, MenuSeparator } from "./components/menu";
+export { MenuSurface, MenuItemShell, menu_surface_class_name, menu_scroll_class_name, menu_item_shell_class_name, menu_item_base_class_name, menu_item_highlighted_class_name, menu_item_interaction_class_name, menu_label_class_name, menu_separator_class_name, menu_shortcut_class_name } from "./components/menu-surface";
+export { ActionMenu } from "./components/action-menu";
+export type { ActionMenuProps, ActionMenuTargetProps } from "./types/action-menu";
+export type { DropdownMenuProps, DropdownMenuPortalProps, DropdownMenuTriggerProps, DropdownMenuContentProps, DropdownMenuItemProps, DropdownMenuCheckboxItemProps, DropdownMenuRadioItemProps, DropdownMenuSubmenuTriggerProps, DropdownMenuLabelProps, DropdownMenuGroupProps, DropdownMenuSubmenuProps, DropdownMenuRadioGroupProps, DropdownMenuSeparatorProps, DropdownMenuShortcutProps, ContextMenuProps, ContextMenuTriggerProps, ContextMenuContentProps, ContextMenuItemProps, MenuSurfaceProps, MenuItemShellProps } from "./types/menu";
+export type { PopoverProps, PopoverTriggerProps, PopoverContentProps } from "./types/popover";
 export {
   Command,
   CommandEmpty,
@@ -245,13 +260,23 @@ export {
   DialogClose,
   DialogOverlay,
   DialogContent,
+  DialogBody,
   DialogHeader,
   DialogFooter,
   DialogTitle,
   DialogDescription,
 } from "./components/dialog";
+export type { DialogContentProps, DialogHeaderProps, DialogIconTone, DialogSize } from "./components/dialog";
 export { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from "./components/drawer";
-export { Input } from "./components/input";
+export { Input, NativeInput } from "./components/input";
+export { InputTrigger } from "./components/input-trigger";
+export { DocumentEditor } from "./components/document-editor";
+export { OptionsSelect } from "./components/options-select";
+export { ConfirmDialog } from "./components/confirm-dialog";
+export { input_control_class_name, input_trigger_class_name } from "./components/input_styles";
+export type { InputTriggerProps, DocumentEditorProps, InputChoiceProps } from "./types/field";
+export type { OptionsSelectProps, SelectOption } from "./types/options-select";
+export type { ConfirmDialogProps } from "./types/confirm-dialog";
 export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from "./components/input-group";
 export {
   Empty,
@@ -276,6 +301,8 @@ export { Label } from "./components/label";
 export {
   DropdownMenu,
   DropdownMenuCheckboxItem,
+  DropdownMenuSubmenu,
+  DropdownMenuSubmenuTrigger,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -311,6 +338,10 @@ export {
   SelectTrigger,
   SelectValue,
 } from "./components/select";
+export { SearchSelect } from "./components/search-select";
+export { IdentitySelect } from "./components/identity-select";
+export type { IdentitySelectProps, IdentitySelectOption } from "./components/identity-select";
+export type { SearchSelectItem, SearchSelectProps } from "./types/search-select";
 export {
   CollapsibleSettingGroup,
   InfoRow,
@@ -319,7 +350,16 @@ export {
   SettingList,
   SettingSection,
   SettingsContainer,
+  SettingActionRow,
+  SettingActionItem,
+  SettingsHeader,
+  SettingsMainContent,
 } from "./components/settings";
+export type { DowncitySettingActionRowProps, DowncitySettingActionItemProps, DowncitySettingsHeaderProps, DowncitySettingsMainContentProps } from "./types/settings-layout";
+export { SidebarItem, SidebarRow, SidebarRowLabel, SidebarRowAction, SidebarSubText } from "./components/sidebar-item";
+export { SidebarLeading } from "./components/sidebar-leading";
+export * from "./lib/sidebar-row";
+export type { SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarTreeProps } from "./types/sidebar-item";
 export { SidebarLayout } from "./components/sidebar";
 export {
   Sheet,
@@ -343,7 +383,7 @@ export { Textarea } from "./components/textarea";
 export { Toaster } from "./components/sonner";
 export { Toggle, toggleVariants } from "./components/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group";
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from "./components/tooltip";
+export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, create_tooltip_handle } from "./components/tooltip";
 export {
   Anchor,
   Annotation,
@@ -378,7 +418,9 @@ export { buildWorkboardGameMapConfig } from "./components/workboard-game-map";
 
 // 消息与富文本输入的可复用表面及其文档协议。
 export { AgentChatMessage, AgentWorkMessage, UserMessage, UserMessageBody } from "./components/chat-messages";
+export { PromptInput } from "./components/chat-input/PromptInput";
 export { ChatInput } from "./components/chat-input/ChatInput";
+export { WorkInput } from "./components/chat-input/WorkInput";
 export { create_chat_composer_extensions } from "./components/chat-input/chatComposerExtensions";
 export { read_agent_mention_ids, assert_text_composer } from "./components/chat-input/agentMentions";
 export * from "./composer";

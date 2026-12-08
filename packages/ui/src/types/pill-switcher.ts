@@ -6,6 +6,10 @@ export interface PillSwitcherOption<Value extends string> {
   value: Value;
   /** 选项展示内容，允许名称附带宿主渲染的数量提示。 */
   label: ReactNode;
+  /** 选项完整可访问名称，可包含快捷键和业务状态。 */
+  aria_label?: string;
+  /** 原生悬停提示，不参与布局计算。 */
+  title?: string;
   /** 是否禁止选择。 */
   disabled?: boolean;
 }
@@ -22,6 +26,8 @@ export interface PillSwitcherProps<Value extends string> {
   aria_label: string;
   /** 受控内容区域的标识；提供时同时表达每个胶囊是否展开。 */
   controlled_panel_id?: string;
+  /** 横向随内容收缩，纵向填满容器；默认 horizontal。 */
+  orientation?: "horizontal" | "vertical";
   /** 附加样式。 */
   class_name?: string;
 }

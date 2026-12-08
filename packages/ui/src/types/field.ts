@@ -24,6 +24,15 @@ export interface FieldGroupProps extends React.ComponentPropsWithRef<"div">, Fie
   readOnly?: boolean;
 }
 
+/** Native field-like button; popup state and actions remain owned by the host. */
+export interface InputTriggerProps extends React.ComponentPropsWithRef<"button">, FieldSizing {}
+
+/** Plain-text document editing; the host supplies document typography and dimensions. */
+export interface DocumentEditorProps extends React.ComponentPropsWithRef<"textarea"> {}
+
+/** Native checkbox/radio attributes; the component supplies the input type. */
+export type InputChoiceProps = Omit<React.ComponentPropsWithRef<"input">, "type">;
+
 /** Accessory content placed before or after a direct text member. */
 export interface FieldAddonProps extends React.ComponentPropsWithRef<"div"> {
   /** Logical placement; inline-end accessories are ordered after the text member. */

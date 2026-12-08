@@ -4,7 +4,8 @@
  * SvgAction 通过公开 useTriggerAction 接入当前 Renderer，鼠标与键盘共用同一动作链。
  * 每幅图最多 1000 个节点、16 层组，坐标限制 ±10000，路径最多 512 个命令。
  */
-import { createElement } from "react";
+import { createElement, useContext } from "react";
+import { PresentationActivationContext, PresentationFormContext, snapshot_presentation_form } from "./PresentationActions.js";
 import { action, defineComponent, useFormName, useTriggerAction, type ElementNode } from "@openuidev/react-lang";
 import { z } from "zod";
 import { use_presentation_disabled } from "./PresentationInteraction.js";
@@ -115,7 +116,13 @@ const SVG_ACTION = defineComponent({
     const disabled = use_presentation_disabled();
     const trigger_action = useTriggerAction();
     const form_name = useFormName();
-    const activate = () => { if (!disabled) void trigger_action(label, form_name, props.action); };
+    const record_activation = useContext(PresentationActivationContext);
+    const fields = useContext(PresentationFormContext);
+    const activate = () => {
+      if (disabled) return;
+      record_activation({ label, actions: [props.action], form_values: snapshot_presentation_form(fields) });
+      void trigger_action(label, form_name, props.action);
+    };
     return createElement("g", {
       role: "button", tabIndex: disabled ? -1 : 0, "aria-label": label, "aria-disabled": disabled, "aria-pressed": pressed,
       className: "downcity-presentation-svg-action",

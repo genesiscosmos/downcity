@@ -8,6 +8,7 @@
  * - 默认保持轻量、快速显隐，适合 Console 的高信息密度界面。
  */
 
+import type { RefAttributes } from "react";
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 
 import { cn } from "../lib/utils";
@@ -26,11 +27,11 @@ function tooltip_provider({
   );
 }
 
-function tooltip({ ...props }: TooltipPrimitive.Root.Props) {
+function tooltip<Payload = unknown>({ ...props }: TooltipPrimitive.Root.Props<Payload>) {
   return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
-function tooltip_trigger({ ...props }: TooltipPrimitive.Trigger.Props) {
+function tooltip_trigger<Payload = unknown>({ ...props }: TooltipPrimitive.Trigger.Props<Payload> & RefAttributes<HTMLElement>) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
@@ -41,8 +42,12 @@ function tooltip_content({
   align = "center",
   alignOffset = 0,
   children,
+  positioner_props,
   ...props
-}: TooltipPrimitive.Popup.Props &
+}: TooltipPrimitive.Popup.Props & {
+  /** 共享 Tooltip 的碰撞与固定定位配置；几何场景如热力图可明确传入。 */
+  positioner_props?: Pick<TooltipPrimitive.Positioner.Props, "collisionBoundary" | "collisionPadding" | "positionMethod">;
+} &
   Pick<
     TooltipPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
@@ -55,7 +60,8 @@ function tooltip_content({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        className="isolate z-50"
+        className="isolate z-50 data-anchor-hidden:hidden"
+        {...positioner_props}
       >
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
@@ -73,4 +79,9 @@ function tooltip_content({
   );
 }
 
-export { tooltip as Tooltip, tooltip_trigger as TooltipTrigger, tooltip_content as TooltipContent, tooltip_provider as TooltipProvider };
+/** 为一组独立入口创建共享提示实例；不向业务暴露底层原语。 */
+function create_tooltip_handle<Payload>() {
+  return TooltipPrimitive.createHandle<Payload>();
+}
+
+export { create_tooltip_handle, tooltip as Tooltip, tooltip_trigger as TooltipTrigger, tooltip_content as TooltipContent, tooltip_provider as TooltipProvider };

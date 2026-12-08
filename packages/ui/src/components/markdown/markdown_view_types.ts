@@ -10,6 +10,8 @@ export interface MarkdownViewProps {
   mode?: "static" | "streaming";
   /** document 默认提供居中正文与阅读留白；embedded 填满宿主且无外层留白。 */
   layout?: "document" | "embedded";
+  /** 结构化内容要求强调正文时使用受控 600 字重；代码块与内容标题保留自己的排版。 */
+  heavy?: boolean;
   /** 来源文档 URL，用于解析相对资源路径，不改变正文中的链接文本。 */
   document_url?: string;
   /** 仅应用于外层布局节点，供宿主布局和定位使用。 */

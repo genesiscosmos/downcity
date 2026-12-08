@@ -15,7 +15,7 @@ load = SvgAction([Rect(30, 25, 60, 65, $selected == "load" ? "chart-2" : "border
 effort = SvgAction([Rect(140 + $arm[0], 25, 40, 65, $selected == "effort" ? "chart-2" : "border", "none", 0, 8), G([Path("M 0 0 L 0 42 M -8 34 L 0 42 L 8 34", "none", "foreground", 3)], 160 + $arm[0], 50), SvgText(@Round(10000 / $arm[0], 1) + " N", 160 + $arm[0], 20, "foreground", 16, "middle")], "选择动力", @Set($selected, "effort"), $selected == "effort")
 explanation = TextContent($selected == "load" ? "阻力 100 N，阻力臂 100 cm。" : "平衡所需动力 " + @Round(10000 / $arm[0], 2) + " N。")
 arm_control = Slider("arm", "continuous", 80, 140, 10, [120], "动力臂 (cm)", {}, $arm)
-buttons = Buttons([Button("重置", @Reset($selected, $arm), "tertiary"), Button("解释当前受力", @ToAssistant("解释当前杠杆受力"))])
+buttons = Buttons([Button("重置", @Reset($selected, $arm), "tertiary"), Button("解释当前受力", @ToAssistant("解释当前杠杆受力", {selected: $selected, arm_cm: $arm[0]}))])
 `;
 
 /** 金额输入为元；内部整数分，余数按当前列表顺序分配，同名成员由独立 id 区分。 */

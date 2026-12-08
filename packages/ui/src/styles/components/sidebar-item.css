@@ -1,0 +1,44 @@
+/** Sidebar chooses a complete local interaction recipe once. Shared Button/Item own painting.
+ * Nested data-surface roots reset the recipe; callers never add a Sidebar-specific skin class.
+ * Product variable bindings share the SDK recipe's unlayered scope; painting remains layered.
+ * Hover-only actions and their empty slots leave layout together. Focusing the row label
+ * reveals its following controls, preserving keyboard access; an open menu keeps them visible.
+ */
+[data-surface="subtle"][data-surface-variant="sidebar"] {
+  --surface-action-hover: var(--theme-sidebar-row-hover);
+  --surface-action-pressed: var(--theme-sidebar-item-pressed);
+  --surface-action-selected: var(--theme-sidebar-item-selected);
+  --surface-action-selected-hover: var(--theme-sidebar-item-selected);
+  --surface-action-selected-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-hover: var(--theme-sidebar-row-hover);
+  --surface-item-selected: var(--theme-sidebar-item-selected);
+  --surface-item-selected-hover: var(--theme-sidebar-item-selected);
+  --surface-item-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-selected-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-count-rest: var(--theme-sidebar-count-rest);
+  --surface-item-count-hover: var(--theme-sidebar-count-hover);
+  --surface-item-count-selected: var(--theme-sidebar-count-selected);
+  --surface-item-count-pressed: var(--theme-sidebar-count-pressed);
+  --surface-item-action-hover: var(--theme-sidebar-action-rest-hover);
+  --surface-item-action-pressed: var(--theme-sidebar-action-rest-pressed);
+  --surface-item-selected-action-hover: var(--theme-sidebar-action-selected-hover);
+  --surface-item-selected-action-pressed: var(--theme-sidebar-action-selected-pressed);
+  --surface-navigation-background: var(--theme-sidebar-pill-track);
+  --surface-navigation-selected: var(--theme-sidebar-pill-selected);
+  --surface-navigation-hover: var(--theme-sidebar-pill-hover);
+  --surface-navigation-pressed: var(--theme-sidebar-pill-pressed);
+}
+
+/* Keep slot geometry only while a button is visible. Status-bearing buttons have no reveal marker. */
+[data-sidebar-item]:not(:hover):not(:focus-within):not(:has([data-popup-open])) {
+  & [data-sidebar-action-reveal="true"],
+  & [data-sidebar-actions]:has([data-sidebar-action-reveal="true"]):not(:has(button:not([data-sidebar-action-reveal="true"]))) {
+    display: none;
+  }
+}
+
+/* Portalled menus move focus outside the row; retain every action until the popup closes. */
+[data-sidebar-item]:has([data-popup-open]) [data-sidebar-action-reveal="true"] {
+  opacity: 1;
+  pointer-events: auto;
+}

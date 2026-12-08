@@ -56,50 +56,56 @@
 .downcity-openui .openui-button-base-tertiary:hover {
   color: var(--foreground);
 }
-.downcity-openui .openui-slider-block__header {
+/* SDK 控件的皮肤与尺寸由共享样式拥有；这里只组合字段、说明和范围端点。 */
+.downcity-openui .downcity-presentation-select-trigger { width: 100%; }
+.downcity-openui .downcity-presentation-icon-button[data-shape="circle"] { border-radius: 50%; }
+.downcity-openui .downcity-presentation-choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.downcity-openui .downcity-presentation-choice-group[data-variant="card"],
+.downcity-openui .downcity-presentation-choice-group[data-variant="sunk"] {
+  padding: 1rem;
+  border-radius: var(--radius-item, 0.5rem);
+}
+.downcity-openui .downcity-presentation-choice-group[data-variant="card"] { border: 1px solid var(--border); }
+.downcity-openui .downcity-presentation-choice-group[data-variant="sunk"] { background: var(--muted); }
+.downcity-openui .downcity-presentation-choice-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font: var(--openui-text-label-xs);
+}
+.downcity-openui .downcity-presentation-choice-copy { display: flex; flex-direction: column; gap: 0.25rem; }
+.downcity-openui .downcity-presentation-choice-description,
+.downcity-openui .downcity-presentation-slider-label,
+.downcity-openui .downcity-presentation-slider-bounds { color: var(--muted-foreground); }
+.downcity-openui .downcity-presentation-slider { min-width: 0; font: var(--openui-text-label-xs); }
+.downcity-openui .downcity-presentation-slider-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
   margin-bottom: 0.75rem;
 }
-.downcity-openui .openui-slider-block__label {
-  padding-top: 0;
-}
-.downcity-openui .openui-slider-block__controls input {
-  height: 1.75rem;
-  background: transparent;
-  border-color: transparent;
-  font-variant-numeric: tabular-nums;
-}
-.downcity-openui .openui-slider-block__controls input:focus {
-  border-color: var(--input, var(--border));
-}
-.downcity-openui .openui-slider-track {
-  height: 0.1875rem;
-  background: var(--border);
-}
-.downcity-openui .openui-slider-range {
-  margin-inline: 0;
-  background: var(--muted-foreground);
-  border-radius: inherit;
-}
-.downcity-openui .openui-slider-thumb-handle {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1.5px solid var(--foreground);
+.downcity-openui .downcity-presentation-slider-values { display: flex; gap: 0.5rem; }
+.downcity-openui .downcity-presentation-slider-values .dc-field-input { width: 5rem; font-variant-numeric: tabular-nums; }
+.downcity-openui .downcity-presentation-slider-error { display: block; margin-bottom: 0.5rem; color: var(--destructive); }
+.downcity-openui .downcity-presentation-slider-track { position: relative; }
+.downcity-openui .downcity-presentation-slider-bounds { display: flex; justify-content: space-between; margin-top: 0.5rem; }
+.downcity-openui .downcity-presentation-slider-ticks { position: absolute; inset: 0; pointer-events: none; }
+.downcity-openui .downcity-presentation-slider-ticks > span {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  outline: none;
-  background: var(--background);
-  box-shadow: none;
+  background: var(--muted-foreground);
 }
-.downcity-openui .openui-slider-thumb-handle-inner {
-  border-radius: inherit;
-  background: var(--background);
-}
-.downcity-openui .openui-slider-thumb-handle-inner-dot {
-  display: none;
-}
-.downcity-openui .openui-slider-labels {
-  font: var(--openui-text-label-xs);
-  margin-top: 0.5rem;
-}
+.downcity-openui .downcity-presentation-slider-ticks > span[data-active="true"] { background: var(--primary-foreground); }
 /* 保留系列颜色与图例对应关系，仅弱化辅助网格，避免损失多序列辨识度。 */
 .downcity-openui .openui-line-chart-grid line {
   opacity: 0.5;

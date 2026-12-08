@@ -17,3 +17,6 @@
   font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
+
+/* 字重作用在阅读器内部；不改变嵌套代码和图表自己的字体规则。 */
+.markdown-view-layout[data-markdown-heavy] > .markdown-view { font-weight: 600; }

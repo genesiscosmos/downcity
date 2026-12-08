@@ -113,7 +113,7 @@ export function Editor({initial_seed, initial_mode = "avatar", initial_params = 
     } catch (failure) { set_error(failure instanceof Error ? failure.message : "无法导出图形"); }
     finally { set_exporting(false); }
   }
-  return <section ref={root_ref} tabIndex={0} aria-label="图形编辑器" className={`flex flex-col gap-6 bg-background p-6 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring ${className ?? ""}`} onKeyDown={event => {
+  return <section ref={root_ref} tabIndex={0} aria-label="图形编辑器" className={`flex flex-col gap-6 bg-background p-6 text-foreground outline-none ${className ?? ""}`} onKeyDown={event => {
     const target = event.target as HTMLElement;
     if (target.closest("input, textarea, [contenteditable=true]")) return;
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z") { event.preventDefault(); event.stopPropagation(); undo(); }

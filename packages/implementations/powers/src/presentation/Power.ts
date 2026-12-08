@@ -5,6 +5,7 @@ import { z } from "zod";
 import { parse_presentation_content, presentation_catalog_prompt } from "./OpenUICatalog.js";
 import { collect_presentation_resources, local_presentation_path, describe_presentation_resource } from "./Resources.js";
 import { PresentationResourceFeedback } from "./ResourceFeedback.js";
+import { submit_presentation_action } from "./SubmitAction.js";
 import { validate_presentation_image } from "./ImageValidation.js";
 import type { PresentationShowInput } from "./types/Presentation.js";
 
@@ -22,6 +23,7 @@ export class PresentationPower extends Power {
   /** 宿主专用动作不进入模型工具目录，所有反馈目标需再次验证 canonical 来源。 */
   initialize(context: PowerLifecycleContext): void {
     this.resource_feedback = new PresentationResourceFeedback(context);
+    context.power.action({ id: "submit_action", run: async (input) => await submit_presentation_action(context, input) });
     context.power.action({ id: "resource_feedback", run: async (input) => await this.resource_feedback!.report(input) });
   }
 

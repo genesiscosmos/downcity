@@ -7,6 +7,7 @@
 export { default_result_bytes, content_result_bytes, max_result_bytes, tool_result_bytes, type ToolResultBudget, type ToolResultBudgetSelector } from "./types/model/ToolResultBudget.js";
 
 export { normalize_agent_role } from "./AgentIdentity.js";
+export { validate_presentation_action, read_presentation_action, type PresentationActionPayload, type PresentationActionSubmission, type PresentationActionData } from "./types/session/PresentationAction.js";
 
 export type { SessionContextUsage, SessionContextUsageState, SessionRuntimeSnapshot, SessionRuntimeState } from "./types/session/SessionRuntime.js";
 export type { SessionPromptActor } from "./types/session/SessionPromptActor.js";
