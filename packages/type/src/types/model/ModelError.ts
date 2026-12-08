@@ -43,6 +43,8 @@ export interface ModelError {
   timeout_ms?: number;
   /** 服务端建议的下一次尝试 Unix 毫秒时间，跨层传递时不得重新开始计时。 */
   retry_at_ms?: number;
+  /** model_start 的流关联 ID；可能由本地生成，不代表供应商确认的请求 ID。 */
+  request_id?: string;
   /** 可选上游请求 ID。 */
   provider_request_id?: string;
   /** 上游结构化错误码；只允许有限长度的协议标识，不包含原始正文。 */
@@ -77,6 +79,8 @@ export function read_model_error(value: unknown): ModelError | undefined {
   const code = record.code as ModelErrorCode;
   const status_code = Number.isInteger(record.status_code) && Number(record.status_code) >= 400 && Number(record.status_code) <= 599
     ? Number(record.status_code) : undefined;
+  const request_id = typeof record.request_id === "string" && /^[A-Za-z0-9_.:/-]{1,128}$/.test(record.request_id)
+    ? record.request_id : undefined;
   const provider_request_id = typeof record.provider_request_id === "string" && /^[A-Za-z0-9_.:/-]{1,128}$/.test(record.provider_request_id)
     ? record.provider_request_id : undefined;
   const provider_error_code = typeof record.provider_error_code === "string" && /^(?:[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}|-[0-9]{1,127})$/u.test(record.provider_error_code)
@@ -113,6 +117,7 @@ export function read_model_error(value: unknown): ModelError | undefined {
     retryable: timeout_phase !== "recovery_budget"
       && (code === "rate_limited" || code === "transport_error" || code === "provider_error" || code === "provider_timeout") && record.retryable === true,
     ...(timeout_phase === "recovery_budget" ? { status_code: 504 } : status_code ? { status_code } : {}),
+    ...(request_id ? { request_id } : {}),
     ...(provider_request_id ? { provider_request_id } : {}),
     ...(provider_error_code ? { provider_error_code } : {}),
     ...(provider_error_param ? { provider_error_param } : {}),

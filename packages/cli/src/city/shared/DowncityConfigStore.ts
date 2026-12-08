@@ -18,7 +18,7 @@ import type {
 } from "@/city/types/DowncityConfig.js";
 
 /** 默认 Downtown 地址。 */
-export const DEFAULT_DOWNTOWN_URL = "https://base.downcity.ai";
+export const DEFAULT_DOWNTOWN_URL = "https://api.downcity.ai";
 
 const DOWNCITY_CONFIG_KEY = "downcity.config";
 const DOWNTOWN_CONFIG_KEY = "downtown.config";

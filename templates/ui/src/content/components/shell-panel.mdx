@@ -1,0 +1,31 @@
+# ShellPanel
+
+{/* SDK 布局说明与真实交互预览。 */}
+
+## 预览
+
+<ComponentDemo component_id="shell-panel" />
+
+只有展开/收起使用 200ms 动画，常规窗口变化和调宽直接生效。收起时内部内容锁住最后一次展开宽度，避免文字逐帧重排；立即设置 `inert` 与 `aria-hidden`。系统开启减少动画时立即完成折叠。
+
+宿主应在实际隐藏时立即释放独占编辑器的业务所有权，不能让收起动画延长草稿所有权。
+
+```tsx
+import { ShellPanel } from "@downcity/ui";
+```
+
+## 属性
+
+| 属性 | 说明 |
+| --- | --- |
+| `side` | 面板身份：`left` 使用右侧把手，`right` 使用左侧把手。 |
+| `collapsed / width` | 受控可见性与展开宽度（CSS 像素）；collapsed 时外壳目标宽度为 0。 |
+| `min_width / max_width` | 宿主计算的合法调宽范围，可随窗口变化。 |
+| `on_width_change / on_width_commit` | 逐帧即时更新；拖拽结束或键盘操作后提交，可用于持久化。 |
+| `resize_context` | 布局、密度或窗口宽度变化时更换此值，取消过期拖拽。 |
+| `label / resize_label / id` | 面板名称、必填把手名称和可选 aria-controls 目标。 |
+| `width_variable` | 将动画中的宽度发布到最近 ShellLayout 行的指定 CSS 变量。 |
+| `on_collapse_complete` | 裁切结束回调；宿主可据此卸载普通内容。 |
+| `children` | 内容挂载策略由宿主拥有；SDK 不管理标签或编辑器。 |
+
+类型从包根导出：`ShellPanelProps`.

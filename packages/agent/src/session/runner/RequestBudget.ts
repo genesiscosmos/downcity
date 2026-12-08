@@ -7,6 +7,8 @@ import { build_model_step_call } from "@/model/ModelStepCall.js";
 import { RequestTokenMeasurement, estimate_content_tokens } from "./RequestTokenEstimate.js";
 import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
 
+/** 未配置输出上限时供输入预检使用的预留；不发送给模型，也不代表输出或费用上限。 */
+const REQUEST_OUTPUT_RESERVE_TOKENS = 8192;
 /** 协议及估算误差的最低预留。 */
 export const REQUEST_SAFETY_TOKENS = 2048;
 /** 每次模型请求前最多推进的次数；即使 Composer 一直返回 true 也会结束。 */
@@ -39,7 +41,7 @@ export function measure_request(input: SessionStepExecutionInput) {
   const measurement = new RequestTokenMeasurement();
   const { token_estimate, request_bytes, fixed_tokens } = measurement.measure_call(call);
   const estimated_input_tokens = token_estimate.text_estimated_tokens + token_estimate.image_estimated_tokens;
-  const output_tokens = call.max_output_tokens!;
+  const output_tokens = call.max_output_tokens ?? REQUEST_OUTPUT_RESERVE_TOKENS;
   const safety_tokens = Math.max(REQUEST_SAFETY_TOKENS, Math.ceil((window ?? 0) * 0.05));
   const input_budget = window && window > 0 ? window - output_tokens - safety_tokens : null;
   let largest_tool_result_bytes = 0;

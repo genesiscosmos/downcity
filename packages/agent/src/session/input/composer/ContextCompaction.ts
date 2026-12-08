@@ -12,7 +12,7 @@ import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/se
 import { render_summary_text } from "./ContextSummaryText.js";
 import { collect_stable_units } from "./AdaptiveContextParts.js";
 import { insert_checkpoint, read_latest_checkpoint } from "./AdaptiveContextCheckpoint.js";
-import { build_session_summary_messages, CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS } from "./ContextSummaryPrompts.js";
+import { build_session_summary_messages, CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS } from "./ContextSummaryPrompts.js";
 
 import { estimate_context_tokens, select_compaction_target } from "./ContextTokenBudget.js";
 
@@ -26,7 +26,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   input.abort_signal?.throwIfAborted();
   const window = input.context_window ?? model.context_window;
   const budget = window && window > 0
-    ? window - CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS - Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(window * 0.05))
+    ? window - CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS - Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(window * 0.05))
     : null;
   // 无窗口时缺少主动压缩依据；手动请求与上游明确超限仍可选择稳定历史生成摘要。
   if (budget === null && (input.trigger === "request_budget" || input.trigger === "usage_pressure")) return false;
@@ -60,7 +60,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   if (!target_count) throw complete_unit_budget_error(units[0]!);
   let messages = build_session_summary_messages(summary, units.slice(0, target_count).map(unit => unit.text));
   // 最终序列化预算含摘要 system、累计摘要、消息结构与输出余量；不依赖上面的单元近似。
-  while (budget !== null && estimate_context_tokens(JSON.stringify({ messages, max_output_tokens: CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS })) + messages.length * 16 > budget) {
+  while (budget !== null && estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16 > budget) {
     if (--target_count === 0) throw complete_unit_budget_error(units[0]!);
     messages = build_session_summary_messages(summary, units.slice(0, target_count).map(unit => unit.text));
   }
@@ -89,7 +89,6 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     try {
       const result = await generate_model(model, {
         messages,
-        max_output_tokens: CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS,
       }, { request_kind: "history_compaction", retry: false, signal: input.abort_signal, on_failure: input.on_model_request_failure });
       input.abort_signal?.throwIfAborted();
       if (result.finish_reason !== "stop") throw new Error(`Context summary was not completed (finish_reason=${result.finish_reason})`);

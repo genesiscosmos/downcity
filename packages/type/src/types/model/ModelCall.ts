@@ -15,7 +15,7 @@ export interface ModelCall {
   tools?: ModelTool[];
   /** 本轮工具选择策略。 */
   tool_choice?: ModelToolChoice;
-  /** 最大输出 token 数。 */
+  /** 可选正整数输出上限，支持范围由 Channel 校验；普通 Agent 请求不设置。 */
   max_output_tokens?: number;
   /** 采样温度。 */
   temperature?: number;

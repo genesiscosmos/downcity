@@ -112,10 +112,6 @@ export interface OpenAIChatCompletionRequest {
   messages: OpenAIChatMessage[];
   /** 是否返回 OpenAI SSE 数据流。 */
   stream?: boolean;
-  /** 最大输出 token 数；优先级高于 max_tokens。 */
-  max_completion_tokens?: number;
-  /** 兼容旧客户端的最大输出 token 数。 */
-  max_tokens?: number;
   /** 采样温度。 */
   temperature?: number;
   /** nucleus sampling 参数。 */

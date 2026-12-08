@@ -1,8 +1,8 @@
 /** Session 累计摘要使用的稳定提示词与多消息输入组装。 */
 import type { ModelMessage } from "@downcity/type";
 
-/** 摘要模型可使用的最大输出 token。 */
-export const CONTEXT_SUMMARY_MAX_OUTPUT_TOKENS = 4_000;
+/** 摘要输入预算中的输出预留；不作为模型请求的输出上限。 */
+export const CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS = 4_000;
 
 /** 上下文摘要 system prompt。 */
 export const CONTEXT_SUMMARY_SYSTEM_PROMPT = [

@@ -1,0 +1,28 @@
+# PanelResizeHandle
+
+{/* SDK 布局说明与真实交互预览。 */}
+
+## 预览
+
+<ComponentDemo component_id="panel-resize-handle" />
+
+把手应放在 `position: relative` 的未裁切宿主中，与裁切内容层同级。默认抓取宽度 `0.375rem`，整高覆盖顶栏并关闭 Electron 拖拽。
+
+Tab 聚焦；方向键调整 8px，Shift + 方向键调整 32px，Home/End 到达上下界。没有焦点环或焦点阴影，保留焦点与把手指示条。
+
+```tsx
+import { PanelResizeHandle } from "@downcity/ui";
+```
+
+## 属性
+
+| 属性 | 说明 |
+| --- | --- |
+| `side` | 把手所在边缘：right 向右增加宽度，left 向左增加宽度。 |
+| `width / min_width / max_width` | 受控当前宽度与上下界，单位为 CSS 像素。 |
+| `on_width_change` | 鼠标拖拽按动画帧合并，键盘操作立即更新。 |
+| `on_width_commit` | 可选；鼠标结束或每次键盘调整后提交最终宽度。 |
+| `resize_context` | 值变化时取消当前手势，防止旧几何写回。 |
+| `label` | 必填可访问名称；separator 自带方向、当前值与上下界。 |
+
+类型从包根导出：`PanelResizeHandleProps`.

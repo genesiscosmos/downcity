@@ -158,7 +158,7 @@ test("Downtown 只接受新的 Downtown 身份环境变量", async () => {
       require_user_token: false,
       verify_user: false,
     });
-    assert.equal(legacy.downtown_url, "https://base.downcity.ai");
+    assert.equal(legacy.downtown_url, "https://api.downcity.ai");
     assert.equal(legacy.user_token, "");
   } finally {
     delete process.env.DC_PLATFORM_ROOT;

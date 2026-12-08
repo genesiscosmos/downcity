@@ -7,7 +7,7 @@ import { continuation, parse_frame, provider_options, record, reject_parameters,
 
 /** 标准调用参数优先于受控服务端选项。 */
 export function completions_request(input: AIChannelStreamInput): Record<string, unknown> {
-  reject_parameters(input, ["top_k"]);
+  reject_parameters(input, ["top_k", "max_output_tokens"]);
   const call = input.call;
   const format = call.response_format;
   return {
@@ -15,7 +15,6 @@ export function completions_request(input: AIChannelStreamInput): Record<string,
     model: input.model.upstream_model, messages: call.messages.flatMap(convert_message), stream: true, stream_options: { include_usage: true },
     ...(call.tools?.length ? { tools: call.tools.map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.input_schema } })) } : {}),
     ...(call.tool_choice ? { tool_choice: call.tool_choice.type === "tool" ? { type: "function", function: { name: call.tool_choice.tool_name } } : call.tool_choice.type } : {}),
-    ...(call.max_output_tokens !== undefined ? { max_completion_tokens: call.max_output_tokens } : {}),
     ...(call.temperature !== undefined ? { temperature: call.temperature } : {}), ...(call.top_p !== undefined ? { top_p: call.top_p } : {}),
     ...(call.presence_penalty !== undefined ? { presence_penalty: call.presence_penalty } : {}), ...(call.frequency_penalty !== undefined ? { frequency_penalty: call.frequency_penalty } : {}),
     ...(call.stop_sequences !== undefined ? { stop: call.stop_sequences } : {}), ...(call.seed !== undefined ? { seed: call.seed } : {}),

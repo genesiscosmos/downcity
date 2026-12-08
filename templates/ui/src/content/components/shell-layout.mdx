@@ -1,0 +1,32 @@
+# ShellLayout
+
+{/* SDK 布局说明与真实交互预览。 */}
+
+## 预览
+
+<ComponentDemo component_id="shell-layout" />
+
+预览可切换三种模式、开关两侧面板并调宽。输入草稿后切换模式，正文仍在同一个宿主中。父容器必须提供有限高度。
+
+宿主负责窄屏宽度仲裁与偏好持久化。导航需要随侧栏一起折叠时，将 rail 放进 `SidebarLayout.navigation`，并由宿主提供方向适配的导航内容；ShellLayout 的 `navigation` 可只用于顶部。
+
+```tsx
+import { ShellLayout } from "@downcity/ui";
+```
+
+## 属性
+
+| 属性 | 说明 |
+| --- | --- |
+| `mode` | 必填；`top`、`left`、`hidden`，只改变 CSS 位置。 |
+| `navigation / navigation_width` | 导航插槽与左侧 rail 宽度（默认 `3rem`）；hidden 模式保持挂载并隐藏。 |
+| `sidebar / children / baybar / controls` | 侧栏、正文、辅助面板和常驻浮动控件插槽。 |
+| `navigation_start_reserve / navigation_end_reserve` | 顶部导航左右安全区 CSS 长度，默认 0；宿主提供原生窗口控件距离。 |
+| `main_min_width` | 宿主仲裁后的正文最小宽度，CSS 像素，默认 0。 |
+| `workspace_padding / main_radius` | 外围留白和正文圆角，默认 `0.25rem` / `0.75rem`。 |
+| `header_height` | 共享顶栏高度，默认 `2.5rem`。 |
+| `header_left_reserve / header_right_reserve` | 传给 MainViewHeader 的安全区 CSS 长度，可使用面板动画宽度变量。 |
+| `window_drag` | 显式开启 Electron 拖拽区；默认 false，按钮和输入区始终 no-drag。 |
+| `ref / className` | 外层唯一测量节点和布局扩展类名。 |
+
+类型从包根导出：`ShellLayoutProps`, `ShellLayoutMode`.

@@ -5,10 +5,14 @@ import type { AnthropicBlockState, EmitModelEvent, StandardAIStreamState, Upstre
 import { classify_upstream_model_error } from "../UpstreamModelError.js";
 import { continuation, parse_frame, provider_options, record, reject_parameters, tool_input, tool_result } from "./Codec.js";
 
+/** Messages 协议强制要求 max_tokens；仅在该边界补齐未配置调用的预算。 */
+const ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS = 8192;
+
 export function anthropic_request(input: AIChannelStreamInput): Record<string, unknown> {
   reject_parameters(input, ["presence_penalty", "frequency_penalty", "seed"]);
   const call = input.call;
-  if (!Number.isSafeInteger(call.max_output_tokens) || call.max_output_tokens! <= 0) throw new Error("Anthropic Messages requires max_output_tokens");
+  const max_output_tokens = call.max_output_tokens ?? ANTHROPIC_DEFAULT_MAX_OUTPUT_TOKENS;
+  if (!Number.isSafeInteger(max_output_tokens) || max_output_tokens <= 0) throw new Error("Anthropic Messages requires positive integer max_output_tokens");
   const options = provider_options(input, ["metadata", "service_tier", "eager_input_streaming"]);
   const { eager_input_streaming, ...body_options } = options;
   if (eager_input_streaming !== undefined && typeof eager_input_streaming !== "boolean") throw new Error("eager_input_streaming must be boolean");
@@ -25,7 +29,7 @@ export function anthropic_request(input: AIChannelStreamInput): Record<string, u
   }
   const format = call.response_format;
   if (format?.type === "json") throw new Error("Anthropic requires json_schema rather than JSON mode");
-  return { ...body_options, model: input.model.upstream_model, messages, max_tokens: call.max_output_tokens, stream: true,
+  return { ...body_options, model: input.model.upstream_model, messages, max_tokens: max_output_tokens, stream: true,
     ...(system.length ? { system } : {}),
     ...(call.tools?.length ? { tools: call.tools.map((tool) => ({ name: tool.name, description: tool.description, input_schema: tool.input_schema, ...(eager_input_streaming ? { eager_input_streaming: true } : {}) })) } : {}),
     ...(call.tool_choice ? { tool_choice: call.tool_choice.type === "tool" ? { type: "tool", name: call.tool_choice.tool_name } : { type: call.tool_choice.type === "required" ? "any" : call.tool_choice.type } } : {}),

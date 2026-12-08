@@ -5,6 +5,12 @@
  * 不依赖 Agent、City 或其他业务运行时。
  */
 
+import ShellLayoutPreview from "./layout-previews/shell-layout.js";
+import ShellPanelPreview from "./layout-previews/shell-panel.js";
+import PanelResizeHandlePreview from "./layout-previews/panel-resize-handle.js";
+import MainViewPreview from "./layout-previews/main-view.js";
+import BaybarLayoutPreview from "./layout-previews/baybar-layout.js";
+import SidebarLayoutPreview from "./layout-previews/sidebar-layout.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Anchor,
@@ -110,7 +116,6 @@ import {
   Separator,
   SettingGroup,
   SettingItem,
-  SidebarLayout,
   SettingSection,
   SettingsContainer,
   Sheet,
@@ -276,7 +281,6 @@ function ChatPreviewDemo() {
           status={status}
           model_options={[{ id: "default", label: "Default model" }]}
           model_id="default"
-          approval_mode="ask"
           on_submit={({ text }) => {
             const message_id = `message-${Date.now()}`;
             set_messages((current_messages) => [...current_messages, { id: message_id, role: "user", parts: [{ id: `${message_id}-text`, type: "text", text, state: "done" }] }]);
@@ -626,8 +630,18 @@ function render_component_example(
           <SettingsContainer class_name="mx-auto max-w-xl"><SettingSection title="Editor" description="State remains owned by the host."><SettingGroup><SettingItem label="Live preview" description="Update the preview while editing."><Switch defaultChecked aria-label="Enable live preview" /></SettingItem><InfoRow label="UI package">@downcity/ui</InfoRow></SettingGroup></SettingSection></SettingsContainer>
         </PreviewCanvas>
       );
+    case "shell-layout":
+      return <PreviewCanvas><ShellLayoutPreview /></PreviewCanvas>;
+    case "shell-panel":
+      return <PreviewCanvas><ShellPanelPreview /></PreviewCanvas>;
+    case "panel-resize-handle":
+      return <PreviewCanvas><PanelResizeHandlePreview /></PreviewCanvas>;
+    case "main-view":
+      return <PreviewCanvas><MainViewPreview /></PreviewCanvas>;
+    case "baybar-layout":
+      return <PreviewCanvas><BaybarLayoutPreview /></PreviewCanvas>;
     case "sidebar-layout":
-      return <PreviewCanvas compact><div className="mx-auto h-52 w-64 overflow-hidden rounded-lg border border-border"><SidebarLayout header={<div className="border-b border-divider px-3 py-2 text-xs font-medium">Workspace</div>} footer={<div className="border-t border-divider px-3 py-2 text-xs text-muted-foreground">Settings</div>}><div className="p-2 text-xs text-muted-foreground">Scrollable sidebar content</div></SidebarLayout></div></PreviewCanvas>;
+      return <PreviewCanvas><SidebarLayoutPreview /></PreviewCanvas>;
     case "dropdown-menu":
       return (
         <PreviewCanvas compact>

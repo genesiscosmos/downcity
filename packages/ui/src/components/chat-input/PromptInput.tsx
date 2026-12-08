@@ -294,18 +294,19 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     const focus_owner = document.activeElement;
     const release_submission = begin_submission_lock(submitted_props.editor_key, submitted_props.draft_scope);
     if (!release_submission) return;
+    const lock_editor = submitted_props.clear_on_submit === "success";
     submission_target_ref.current = target;
     submitting_ref.current = true;
-    if (submitted_props.clear_on_submit === "success") target.editor.setEditable(false, false);
+    if (lock_editor) target.editor.setEditable(false, false);
     set_attachment_error("");
     try {
       // 发送前校验需要保留原输入；先保存尚未防抖落盘的内容。
-      if (submitted_props.clear_on_submit === "success") flush_pending_draft();
+      if (lock_editor) flush_pending_draft();
       discard_pending_draft();
       if (submitted_props.clear_on_submit === false) {
         // 草稿生成保留完整原文；交给所属场景呈现错误，不清空或依赖防抖回灌。
         await submitted_props.send_message(input, mode).catch(() => undefined);
-      } else if (submitted_props.task_inline || submitted_props.clear_on_submit === "success") {
+      } else if (submitted_props.task_inline || lock_editor) {
         // 后端持久化后，同一次绘制交接编辑器与时间线；宿主未使用回调时沿用 Promise 成功契约。
         let handed_off = false;
         const handoff = (commit: () => void) => {
@@ -339,6 +340,11 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
           }
         }
       }
+      // 必须先恢复可编辑，再聚焦；clear_on_submit="success" 在 finally 之前仍为 contenteditable="false"，
+      // ProseMirror view.focus() 在 editable=false 时不会把 DOM 焦点交回编辑器。
+      if (lock_editor && !target.editor.isDestroyed) {
+        target.editor.setEditable(!props_ref.current.read_only, false);
+      }
       // 不跨会话、宿主或草稿生命周期恢复焦点，也不覆盖用户主动选择的其它控件。
       if (target_is_current(target) && document.hasFocus()
         && (document.activeElement === focus_owner || target.editor.isFocused)
@@ -349,7 +355,10 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
       if (submission_target_ref.current === target) {
         submission_target_ref.current = undefined;
         submitting_ref.current = false;
-        if (target_is_current(target)) target.editor.setEditable(!props_ref.current.read_only, false);
+      }
+      // 即使提交期间切页(inert)或切换草稿作用域，也要撤销本次加上的只读锁，避免实例永久停留在 contenteditable="false"。
+      if (lock_editor && !target.editor.isDestroyed && editor_ref.current === target.editor) {
+        target.editor.setEditable(!props_ref.current.read_only, false);
       }
       release_submission();
     }
@@ -716,8 +725,9 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
   }, [slash_query]);
 
   useLayoutEffect(() => {
-    if (editor) editor.setEditable(!props.read_only && !input_locked, false);
-  }, [editor, props.read_only, input_locked]);
+    const next_editable = !props.read_only && !input_locked;
+    if (editor && !editor.isDestroyed) editor.setEditable(next_editable, false);
+  }, [editor, props.read_only, input_locked, props.editor_key, props.draft_scope]);
 
   const focus_input = useCallback(() => {
     if (!editor || editor.isDestroyed) return;

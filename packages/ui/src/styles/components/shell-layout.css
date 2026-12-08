@@ -1,0 +1,54 @@
+/** Application layout geometry, surface roles and opt-in native window interaction. */
+@layer components {
+.ui-shell-layout { position: relative; display: flex; width: 100%; height: 100%; min-width: 0; min-height: 0; flex: 1; }
+.ui-shell-workspace { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); flex: 1; min-width: 0; min-height: 0; }
+.ui-shell-navigation { min-width: 0; min-height: 0; grid-area: 1 / 1; }
+.ui-shell-layout[data-shell-layout="top"] > .ui-shell-workspace > .ui-shell-navigation:not(:empty) { display: flex; height: var(--shell-header-height); align-items: center; padding-inline: var(--shell-navigation-start-reserve) var(--shell-navigation-end-reserve); }
+.ui-shell-layout[data-shell-layout="top"][data-window-drag] > .ui-shell-workspace > .ui-shell-navigation { -webkit-app-region: drag; }
+.ui-shell-layout[data-window-drag] .ui-shell-navigation :is(button, input, textarea, select, a, [role="button"]) { -webkit-app-region: no-drag; }
+.ui-shell-workspace-body { display: flex; min-width: 0; min-height: 0; padding-inline: var(--shell-workspace-padding); grid-area: 2 / 1; }
+.ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-navigation { grid-area: 1 / 1; width: var(--shell-navigation-width); }
+.ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-navigation:empty { width: 0; }
+.ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-workspace-body { grid-area: 1 / 2; }
+.ui-shell-layout[data-shell-layout="hidden"] > .ui-shell-workspace > .ui-shell-navigation { display: none; }
+.ui-shell-main { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--shell-main-radius); margin-bottom: var(--shell-workspace-padding); background: var(--background); --shell-mainview-top-inset: 0px; }
+.ui-shell-layout:not([data-shell-layout="top"]) > .ui-shell-workspace > .ui-shell-workspace-body > .ui-shell-main { margin-top: var(--shell-workspace-padding); --shell-mainview-top-inset: var(--shell-workspace-padding); }
+.ui-main-view, .ui-main-view-body, .ui-baybar-layout { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.ui-main-view, .ui-baybar-layout { height: 100%; }
+.ui-main-view-header { display: flex; width: 100%; flex: none; align-items: center; padding-inline: 0.5rem; height: calc(var(--shell-header-height, 2.5rem) - var(--shell-mainview-top-inset, 0px)); padding-bottom: var(--shell-mainview-top-inset, 0px); box-sizing: border-box; }
+.ui-main-view-header[data-bordered] { border-bottom: 1px solid var(--surface-divider); }
+.ui-header-reserve { flex-shrink: 0; }
+.ui-main-view-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; font-weight: 500; color: var(--foreground); }
+.ui-main-view-title[data-text-title] { padding-inline-start: 0.5rem; }
+.ui-header-spacer { flex: 1; min-width: 0; height: 100%; }
+.ui-header-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; margin-inline-start: 0.25rem; -webkit-app-region: no-drag; }
+.ui-shell-header-fallback { display: none; position: absolute; inset: 0 0 auto; height: calc(var(--shell-header-height) - var(--shell-mainview-top-inset)); z-index: 10; }
+.ui-shell-layout:not([data-shell-layout="top"]) .ui-shell-main:not(:has([data-main-view-header])) { padding-top: calc(var(--shell-header-height) - var(--shell-mainview-top-inset)); }
+.ui-shell-layout:not([data-shell-layout="top"])[data-window-drag] .ui-shell-main:not(:has([data-main-view-header])) > .ui-shell-header-fallback { display: block; -webkit-app-region: drag; }
+.ui-baybar-header { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; padding-inline-start: 0.5rem; height: var(--shell-header-height, 2.5rem); }
+.ui-baybar-actions { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; -webkit-app-region: no-drag; }
+.ui-baybar-actions:empty { display: none; }
+.ui-shell-panel-host { position: relative; display: flex; height: 100%; min-height: 0; flex-shrink: 0; }
+.ui-shell-panel { position: relative; display: flex; height: 100%; min-width: 0; min-height: 0; flex-shrink: 0; overflow: hidden; }
+.ui-shell-panel-content { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; flex-shrink: 0; }
+.ui-panel-resize-handle { position: absolute; top: 0; z-index: 20; display: flex; height: 100%; width: 0.375rem; align-items: center; cursor: ew-resize; outline: none !important; box-shadow: none !important; -webkit-app-region: no-drag; }
+.ui-panel-resize-handle[data-resize-edge="right"] { right: 0; justify-content: end; }
+.ui-panel-resize-handle[data-resize-edge="left"] { left: 0; justify-content: start; }
+.ui-panel-resize-handle > span { margin: 1px; height: 2rem; width: 0.125rem; border-radius: 999px; background: transparent; transition: background-color 150ms; }
+.ui-panel-resize-handle:hover > span, .ui-panel-resize-handle:focus-visible > span { background: var(--muted-foreground); }
+.ui-main-view-header[data-window-drag], .ui-baybar-header[data-window-drag], .ui-sidebar-window-header[data-window-drag] { -webkit-app-region: drag; }
+:is(.ui-main-view-header, .ui-baybar-header, .ui-sidebar-window-header)[data-window-drag] :is(button, input, textarea, select, a, [role="button"], [contenteditable="true"]) { -webkit-app-region: no-drag; }
+@media (prefers-reduced-motion: reduce) { .ui-panel-resize-handle > span { transition: none; } }
+.ui-sidebar-layout { display: grid; flex: 1; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+.ui-sidebar-header-content { min-width: 0; overflow: hidden; }
+.ui-sidebar-window-header { display: flex; min-width: 0; align-items: center; justify-content: end; overflow: hidden; }
+.ui-sidebar-window-controls { min-width: 0; max-width: 100%; -webkit-app-region: no-drag; }
+.ui-sidebar-header-actions { gap: 0.25rem; }
+.ui-sidebar-action-host { height: 100%; flex-shrink: 0; }
+.ui-sidebar-rail { min-width: 0; min-height: 0; overflow: hidden; }
+.ui-sidebar-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.ui-sidebar-body[data-scroll] { overflow-y: auto; }
+.ui-sidebar-footer { min-width: 0; }
+
+}

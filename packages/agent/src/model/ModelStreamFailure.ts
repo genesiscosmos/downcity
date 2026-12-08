@@ -23,6 +23,9 @@ export class ModelStreamFailure extends Error {
   /** 失败前是否已经向用户发布正文或工具输入。 */
   readonly has_partial_output: boolean;
 
+  /** model_start 的流关联标识；不推断其供应商来源。 */
+  readonly request_id?: string;
+
   /** Provider 返回的可观测请求标识。 */
   readonly provider_request_id?: string;
 
@@ -51,6 +54,7 @@ export class ModelStreamFailure extends Error {
     this.error_phase = error.error_phase;
     this.retryable = error.retryable;
     this.has_partial_output = has_partial_output;
+    this.request_id = error.request_id;
     this.status_code = error.status_code;
     this.retry_at_ms = error.retry_at_ms;
     this.timeout_phase = error.timeout_phase;

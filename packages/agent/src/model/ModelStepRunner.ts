@@ -6,6 +6,8 @@
  */
 
 import {
+  read_model_error,
+  type ModelError,
   type ModelCall,
   type ModelClient,
   type ModelFinishReason,
@@ -125,7 +127,7 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
   input.abort_signal.throwIfAborted();
   const collected = collector.finish();
   if (collected.finish_reason === "unknown" || (!input.allow_empty_response && !collected.text.trim() && collected.tool_calls.length === 0)) {
-    throw new ModelStreamFailure({ code: "provider_error", message: "Model returned an incomplete or empty response", retryable: true }, collector.has_partial_output());
+    throw new ModelStreamFailure(describe_unusable_response(collected, call.max_output_tokens), collector.has_partial_output());
   }
   // 完整流先可靠提交，再允许任何工具开始执行；保存失败不进入请求自动重试。
   if (input.assistant_output) {
@@ -159,6 +161,28 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
   };
 }
 
+/** 仅根据收到的事件描述响应，不把未报告用量或推理误认为零或推断出的根因。 */
+function describe_unusable_response(collected: ReturnType<StepEventCollector["finish"]>, max_output_tokens?: number): ModelError {
+  const reasoning_observed = collected.assistant_parts.some(part => part.type === "reasoning"
+    && (part.text.trim().length > 0 || part.reasoning_signature || part.provider_metadata));
+  const output_summary = collected.text.trim() ? "text observed"
+    : collected.tool_calls.length ? "tool calls observed"
+    : reasoning_observed ? "reasoning-only output; no text or tool calls"
+      : "no text or tool calls; no reasoning content observed";
+  const summary = collected.finish_reason === "unknown" ? "Model returned an unknown finish reason"
+    : collected.finish_reason === "length" ? "Model reached the output limit without text or tool calls"
+      : "Model returned no usable text or tool calls";
+  const usage = Object.entries(collected.usage ?? {}).filter(([key, value]) =>
+    ["input_tokens", "output_tokens", "total_tokens", "cached_input_tokens", "cache_write_tokens", "reasoning_tokens"].includes(key)
+      && Number.isSafeInteger(value) && value >= 0).map(([key, value]) => `${key}=${value}`).join(", ");
+  const request_id = read_model_error({ code: "provider_error", request_id: collected.request_id })!.request_id;
+  const budget = typeof max_output_tokens === "number" && Number.isSafeInteger(max_output_tokens) && max_output_tokens > 0 ? max_output_tokens : "not_configured";
+  return read_model_error({
+    code: "provider_error", error_source: "agent", error_phase: "validate", retryable: true, request_id,
+    message: `[agent/validate] ${summary}; finish_reason=${collected.finish_reason}; ${output_summary}; tool_calls=${collected.tool_calls.length}; max_output_tokens=${budget}; usage: ${usage || "unreported"}; request_id=${request_id ?? "unavailable"}`,
+  })!;
+}
+
 /**
  * 模型事件聚合器。
  *
@@ -168,6 +192,7 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
 class StepEventCollector {
   private readonly parts_by_content_id = new Map<string, SessionAgentMessagePart>();
   private readonly tool_by_content_id = new Map<string, ModelStepToolCall>();
+  private request_id?: string;
   private usage?: ModelUsage;
   private finish_reason?: ModelFinishReason;
   private text = "";
@@ -180,7 +205,9 @@ class StepEventCollector {
 
   /** 消费单个标准模型事件。 */
   accept(event: ModelStreamEvent): void {
-    if (event.type === "text_start" || event.type === "reasoning_start") {
+    if (event.type === "model_start") {
+      this.request_id = event.request_id;
+    } else if (event.type === "text_start" || event.type === "reasoning_start") {
       const type = event.type === "text_start" ? "text" : "reasoning";
       this.parts_by_content_id.set(event.content_id, {
         part_id: `${type}:${event.content_id}`,
@@ -236,16 +263,24 @@ class StepEventCollector {
 
   /** 返回完整 Step 聚合结果。 */
   finish(): {
+    /** 已收集的 canonical 内容块，不含工具执行结果。 */
     assistant_parts: SessionAgentMessagePart[];
+    /** 实际收到的标准完成原因。 */
     finish_reason: ModelFinishReason;
+    /** model_start 的流标识；来源不一定是供应商。 */
+    request_id?: string;
+    /** 实际报告的累计用量，缺失字段保持未知。 */
     usage?: ModelUsage;
+    /** 已聚合的普通文本。 */
     text: string;
+    /** 模型产生的工具调用。 */
     tool_calls: ModelStepToolCall[];
   } {
     if (!this.finish_reason) throw new Error("Model stream ended without model_finish");
     return {
       assistant_parts: [...this.parts_by_content_id.values()],
       finish_reason: this.finish_reason,
+      ...(this.request_id ? { request_id: this.request_id } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       text: this.text,
       tool_calls: [...this.tool_by_content_id.values()],

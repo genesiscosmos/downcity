@@ -42,6 +42,11 @@ import SeparatorDocument from "../content/components/separator.mdx";
 import SettingsDocument from "../content/components/settings.mdx";
 import SheetDocument from "../content/components/sheet.mdx";
 import SkeletonDocument from "../content/components/skeleton.mdx";
+import ShellLayoutDocument from "../content/components/shell-layout.mdx";
+import ShellPanelDocument from "../content/components/shell-panel.mdx";
+import PanelResizeHandleDocument from "../content/components/panel-resize-handle.mdx";
+import MainViewDocument from "../content/components/main-view.mdx";
+import BaybarLayoutDocument from "../content/components/baybar-layout.mdx";
 import SidebarLayoutDocument from "../content/components/sidebar-layout.mdx";
 import SliderDocument from "../content/components/slider.mdx";
 import SpinnerDocument from "../content/components/spinner.mdx";
@@ -95,6 +100,11 @@ export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentCompo
   separator: SeparatorDocument,
   settings: SettingsDocument,
   sheet: SheetDocument,
+  "shell-layout": ShellLayoutDocument,
+  "shell-panel": ShellPanelDocument,
+  "panel-resize-handle": PanelResizeHandleDocument,
+  "main-view": MainViewDocument,
+  "baybar-layout": BaybarLayoutDocument,
   "sidebar-layout": SidebarLayoutDocument,
   skeleton: SkeletonDocument,
   slider: SliderDocument,

@@ -371,15 +371,41 @@ export interface DowncityDataTableProps<Row> {
   className?: string;
 }
 
-/** SidebarLayout 属性。 */
+/** Sidebar header/body/footer with an optional rail and stable header portal hosts. */
 export interface DowncitySidebarLayoutProps {
-  /** 固定在顶部的可选区域。 */
+  /** Fixed header content or a portal mounted into header_content_ref. */
   header?: React.ReactNode;
-  /** 可独立滚动的主体内容。 */
+  /** Main content, optionally independently scrollable. */
   children: React.ReactNode;
-  /** 固定在底部的可选区域。 */
+  /** Fixed footer below the body. */
   footer?: React.ReactNode;
-  /** 宿主用于扩展外层布局的类名。 */
+  /** Navigation rail inside the panel, displayed in left mode. */
+  navigation?: React.ReactNode;
+  /** Rail width; defaults to 3rem, constrained to half the panel width. */
+  navigation_width?: string;
+  /** Header placement policy; defaults to top. */
+  mode?: import("./shell-layout").ShellLayoutMode;
+  /** Optional fixed top-mode header row height; defaults to content height. */
+  header_height?: string;
+  /** Window-level controls independent of the business header. */
+  header_controls?: React.ReactNode;
+  /** Fixed business actions or a portal mounted into header_actions_ref. */
+  header_actions?: React.ReactNode;
+  /** Stable element for application-owned header portals. */
+  header_content_ref?: React.Ref<HTMLDivElement>;
+  /** Stable element for application-owned action portals. */
+  header_actions_ref?: React.Ref<HTMLDivElement>;
+  /** Window controls' inline safe inset; defaults to zero. */
+  header_inset?: string;
+  /** Keep business actions in the second row in hidden mode. */
+  business_header?: boolean;
+  /** Ensure the detached business action row has a full header height. */
+  business_header_full_height?: boolean;
+  /** Whether the body owns vertical scrolling; defaults to true. */
+  body_scroll?: boolean;
+  /** Enable native window dragging on window header rows. */
+  window_drag?: boolean;
+  /** Optional outer classes. */
   className?: string;
 }
 

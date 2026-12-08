@@ -4,7 +4,7 @@ import { MODEL_PROTOCOL_VERSION } from "@downcity/type";
 import { createSqliteDb } from "./sqlite-db.mjs";
 import { create_test_downtown, create_test_admin_session } from "./admin-fixture.mjs";
 
-export const call = { max_output_tokens: 64, messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] };
+export const call = { messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] };
 export const frame = (value) => `data: ${JSON.stringify(value)}\n\n`;
 export const response_payload = frame({ type: "response.completed", response: { status: "completed", output: [] } });
 export const anthropic_payload = [

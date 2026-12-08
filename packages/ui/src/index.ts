@@ -464,3 +464,11 @@ export { redact_private as redact_activity_private } from "./lib/activity/activi
 
 export { SessionErrorRecovery } from "./components/session-error-recovery";
 export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-recovery";
+
+// Application layout primitives own presentation while hosts retain state and geometry.
+export { ShellLayout } from "./components/shell/shell-layout";
+export { ShellPanel } from "./components/shell/shell-panel";
+export { PanelResizeHandle } from "./components/shell/panel-resize-handle";
+export { MainView, MainViewHeader, MainViewBody } from "./components/shell/main-view";
+export { BayBarLayout } from "./components/shell/baybar-layout";
+export type { ShellLayoutMode, ShellLayoutProps, ShellPanelProps, PanelResizeHandleProps, MainViewProps, MainViewHeaderProps, BayBarLayoutProps } from "./types/shell-layout";

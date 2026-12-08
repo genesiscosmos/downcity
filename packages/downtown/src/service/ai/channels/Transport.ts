@@ -26,6 +26,7 @@ function normalize_channel_error(
   const safe_message = (value: unknown): string | undefined => typeof value === "string" ? value.replaceAll(api_key, "[redacted]") : undefined;
   const safe_identifier = (value: unknown): unknown => typeof value === "string" && value.includes(api_key) ? undefined : value;
   const known = read_model_error({ ...candidate, message: safe_message(candidate.message),
+    request_id: safe_identifier(candidate.request_id),
     provider_request_id: safe_identifier(candidate.provider_request_id),
     provider_error_code: safe_identifier(candidate.provider_error_code),
     provider_error_param: safe_identifier(candidate.provider_error_param),
@@ -145,7 +146,10 @@ export async function stream_standard_request(
   const reader = response.body.getReader();
   const frames = read_sse_frames(reader);
   const validator = new ModelStreamValidator();
-  const diagnostics = protocol === "openai_chat_completions" ? new OpenAIStreamDiagnostics({ request_id, ...(provider_request_id ? { provider_request_id } : {}), model_id: input.model.id }) : undefined;
+  const diagnostics = protocol === "openai_chat_completions" ? new OpenAIStreamDiagnostics(
+    { request_id, ...(provider_request_id ? { provider_request_id } : {}), model_id: input.model.id },
+    typeof body.reasoning_effort === "string",
+  ) : undefined;
   const pending: ModelStreamEvent[] = [];
   let pending_bytes = 0;
   let error_phase: NonNullable<ModelError["error_phase"]> = "decode";
@@ -181,6 +185,7 @@ export async function stream_standard_request(
           if (cancelled) return;
           input.abort_signal?.throwIfAborted();
           error_phase = "decode";
+          if (!next.done) diagnostics?.observe_frame(next.value.data);
           if (next.done || state.accept(next.value)) {
             if (!next.done) diagnostics?.mark_boundary("done");
             else diagnostics?.mark_boundary("eof");

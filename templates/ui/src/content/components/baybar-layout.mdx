@@ -1,0 +1,28 @@
+# BaybarLayout
+
+{/* SDK 布局说明与真实交互预览。 */}
+
+## 预览
+
+<ComponentDemo component_id="baybar-layout" />
+
+默认顶栏高 `2.5rem`，左侧留白 `0.5rem`。面板贴边排列，默认没有额外分割线、圆角或阴影。搭配 `ShellPanel side="right"` 获得受控折叠与调宽。
+
+标签状态机、keep-mounted 策略、关闭后内容释放与编辑器所有权由应用维护。
+
+```tsx
+import { BayBarLayout } from "@downcity/ui";
+```
+
+## 属性
+
+| 属性 | 说明 |
+| --- | --- |
+| `header` | 可选完整顶栏；提供时替代默认 tabs/actions 行。 |
+| `tabs` | 宿主提供的标签条，宿主负责选中、关闭、排序与滚动。 |
+| `actions / actions_ref` | 标签滚动区之外的固定操作；ref 可作为 portal 宿主。 |
+| `header_end_reserve` | 右上常驻控件留白，默认 `2.25rem`；独立使用时可减小。 |
+| `window_drag` | 继承 ShellLayout 的拖拽策略，可显式覆盖。 |
+| `children / className` | 非滚动正文列与外层类名，子视口拥有滚动。 |
+
+类型从包根导出：`BayBarLayoutProps`.

@@ -1,11 +1,30 @@
 # SidebarLayout
 
-提供固定 Header、独立滚动 Body 与固定 Footer 的侧栏骨架。
+{/* SDK 布局说明与真实交互预览。 */}
+
+## 预览
 
 <ComponentDemo component_id="sidebar-layout" />
 
-## Usage
+父容器需要有限高度。头部、底部与 rail 独立于正文滚动；业务列表和 portal 宿主在模式变化时保留身份。表面使用 SDK 的 subtle/sidebar token。
 
 ```tsx
-<SidebarLayout header={<Header />} footer={<Footer />}>Content</SidebarLayout>
+import { SidebarLayout } from "@downcity/ui";
 ```
+
+## 属性
+
+| 属性 | 说明 |
+| --- | --- |
+| `header / children / footer` | 固定头部、独立滚动正文与固定底部。 |
+| `navigation / navigation_width` | left 模式内置 rail 与宽度，默认 `3rem`，最多占面板一半。 |
+| `mode` | top 默认；left/hidden 将业务头部放到窗口顶行下方。 |
+| `header_height` | top 模式固定头部行高，默认按内容高度。 |
+| `header_controls / header_inset` | 窗口顶行控件与原生窗口安全留白。 |
+| `header_actions` | 固定业务操作，不进入正文滚动。 |
+| `header_content_ref / header_actions_ref` | 稳定 DOM 宿主，便于应用 portal 在模式切换时保持挂载。 |
+| `business_header / business_header_full_height` | 将业务操作放在第二行，并可保留完整顶栏高度。 |
+| `body_scroll` | 默认 true；内部已有列表滚动容器时设 false。 |
+| `window_drag / className` | 显式原生窗口拖拽策略与外层类名。 |
+
+类型从包根导出：`DowncitySidebarLayoutProps`.

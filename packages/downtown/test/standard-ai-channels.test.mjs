@@ -7,7 +7,7 @@ import { AnthropicChannel, CompletionsChannel, ResponseChannel } from "../bin/in
 import { ModelStreamValidator } from "@downcity/type";
 import { create_city_language_model_stream, decode_city_language_model_request } from "../bin/service/ai/language-model-stream.js";
 
-const call = { messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }], max_output_tokens: 100 };
+const call = { messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] };
 const ctx = { env: (key) => key === "KEY" ? "fixture-key" : undefined, locals: {} };
 const tools = [{ name: "lookup", description: "Lookup", input_schema: { type: "object" } }];
 const frame = (data) => `data: ${typeof data === "string" ? data : JSON.stringify(data)}\r\n\r\n`;
@@ -80,7 +80,11 @@ test("constructors do no I/O; full root, once-per-request credential binding and
     let resolutions = 0; let requests = 0;
     const channel = new Channel({ id: "gateway", base_url: "https://gateway.invalid/prefix/v1/", api_key: async (input) => { resolutions++; return input.env("KEY"); }, env: { KEY: "Required gateway key" }, headers: { "User-Agent": "Duobox/fixture" }, fetch: synthetic_fetch(payload, (url, init, body) => {
       requests++; assert.equal(url, `https://gateway.invalid/prefix/v1${path}`); assert.equal(init.redirect, "error"); assert.equal(init.headers[auth], auth === "x-api-key" ? "fixture-key" : "Bearer fixture-key");
-      assert.equal(init.headers["User-Agent"], "Duobox/fixture"); assert.equal(body.model, "provider/model"); if (Channel === AnthropicChannel) assert.equal(init.headers["anthropic-version"], "2023-06-01");
+      assert.equal(init.headers["User-Agent"], "Duobox/fixture"); assert.equal(body.model, "provider/model");
+      assert.equal(Object.hasOwn(body, "max_completion_tokens"), false);
+      assert.equal(Object.hasOwn(body, "max_output_tokens"), false);
+      assert.equal(Object.hasOwn(body, "max_tokens"), Channel === AnthropicChannel);
+      if (Channel === AnthropicChannel) { assert.equal(init.headers["anthropic-version"], "2023-06-01"); assert.equal(body.max_tokens, 8192); }
     }) });
     assert.equal(resolutions, 0); assert.equal(requests, 0);
     const events = await execute(channel); assert.equal(events.at(-1).type, "model_finish"); assert.equal(resolutions, 1); assert.equal(requests, 1);
@@ -119,6 +123,9 @@ test("Anthropic signed/redacted thinking replays and cache accounting uses cumul
   assert.deepEqual(captured.messages[1].content[0], { type: "thinking", thinking: "think", signature: "signed" });
   assert.deepEqual(captured.messages[1].content[1], { type: "redacted_thinking", data: "opaque" });
   assert.equal(captured.messages[2].content[0].tool_use_id, "call_a");
+  for (const [Channel, payload, field] of [[ResponseChannel, responses_fixture(), "max_output_tokens"], [AnthropicChannel, anthropic_fixture(), "max_tokens"]]) {
+    await execute(new Channel({ id: "explicit", api_key: "fixture", fetch: synthetic_fetch(payload, (_url, _init, body) => { assert.equal(body[field], 100); }) }), { ...call, max_output_tokens: 100 });
+  }
 });
 
 test("no usage remains a successful text execution and completion resolves without billing facts", async () => {
@@ -137,6 +144,12 @@ test("EOF, incomplete, invalid tools and unsupported media/options cannot become
   for (const Channel of [CompletionsChannel, ResponseChannel, AnthropicChannel]) {
     let requests = 0;
     const options = { id: "c", api_key: "fixture", fetch: synthetic_fetch(chat_text, () => requests++) };
+    if (Channel === CompletionsChannel) {
+      await assert.rejects(() => execute(new Channel(options), { ...call, max_output_tokens: 100 }), /Unsupported model parameter: max_output_tokens/);
+      for (const parameter of ["max_tokens", "max_completion_tokens"]) {
+        await assert.rejects(() => execute(new Channel({ ...options, provider_options: { [parameter]: 100 } })), /Unsupported provider option/);
+      }
+    }
     await assert.rejects(() => execute(new Channel({ ...options, provider_options: { model: "override" } })), /Unsupported provider option/);
     await assert.rejects(() => execute(new Channel(options), { ...call, messages: [{ role: "user", content: [{ type: "file", media_type: "audio/mpeg", source: { type: "base64", data: "YWJj" } }] }] }));
     assert.equal(requests, 0);
