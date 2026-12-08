@@ -1,25 +1,67 @@
-/** 按 Duobox 品牌规则展示 Downtown 模型图标。 */
+/** 展示模型品牌图标，优先识别模型族，再使用提供商品牌兜底。 */
 
-import { SiDeepseek, SiGooglegemini, SiQwen } from "react-icons/si";
+import { SiBytedance, SiDeepseek, SiGooglegemini, SiMinimax, SiQwen } from "react-icons/si";
 import { TbBrandOpenai, TbSparkles } from "react-icons/tb";
 
 import type { LLMModelIconProps } from "../../types/model-controls";
 
-/** 从 provider/model、provider:model 或普通模型名中识别品牌。 */
-export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "size-5" }: LLMModelIconProps) {
-  const id = String(model_id || "").toLowerCase();
-  const normalized_model_name = String(model_name || "").toLowerCase();
+/** 模型族要求分隔符边界，名称后允许直接接数字版本（如 qwen3、glm5）。 */
+const model_family_rules = [
+  ["openai", /(?:^|[^a-z0-9])(?:(?:gpt|chatgpt)(?=$|[^a-z0-9]|\d)|o[134](?=$|[^a-z0-9]))/i],
+  ["claude", /(?:^|[^a-z0-9])claude(?=$|[^a-z0-9]|\d)/i],
+  ["gemini", /(?:^|[^a-z0-9])(?:gemini|nano[\s_-]+banana)(?=$|[^a-z0-9]|\d)/i],
+  ["deepseek", /(?:^|[^a-z0-9])deepseek(?=$|[^a-z0-9]|\d)/i],
+  ["qwen", /(?:^|[^a-z0-9])(?:qwen|qwq)(?=$|[^a-z0-9]|\d)/i],
+  ["grok", /(?:^|[^a-z0-9])grok(?=$|[^a-z0-9]|\d)/i],
+  ["zai", /(?:^|[^a-z0-9])(?:glm|z[\s_-]+image)(?=$|[^a-z0-9]|\d)/i],
+  ["kimi", /(?:^|[^a-z0-9])kimi(?=$|[^a-z0-9]|\d)/i],
+  ["minimax", /(?:^|[^a-z0-9])(?:minimax|abab|hailuo)(?=$|[^a-z0-9]|\d)/i],
+  ["bytedance", /(?:^|[^a-z0-9])(?:doubao|seedream|seedance)(?=$|[^a-z0-9]|\d)/i],
+] as const;
+
+/** 提供商品牌只在没有模型族线索时使用，避免兼容通道覆盖模型归属。 */
+const provider_brand_rules = [
+  ["claude", /(?:^|[^a-z0-9])anthropic(?=$|[^a-z0-9])/i],
+  ["kimi", /(?:^|[^a-z0-9])moonshot(?=$|[^a-z0-9])/i],
+  ["zai", /(?:^|[^a-z0-9])(?:zhipu|zai|z\.ai)(?=$|[^a-z0-9])/i],
+  ["grok", /(?:^|[^a-z0-9])(?:xai|x\.ai)(?=$|[^a-z0-9])/i],
+  ["bytedance", /(?:^|[^a-z0-9])(?:bytedance|volcengine)(?=$|[^a-z0-9])/i],
+  ["openai", /(?:^|[^a-z0-9])openai(?=$|[^a-z0-9])/i],
+  ["gemini", /(?:^|[^a-z0-9])google(?=$|[^a-z0-9])/i],
+] as const;
+
+/** 路径末段、显示名、完整 ID 依次识别模型族，标签补充自定义模型 ID。 */
+function resolve_model_brand(model_id: string, model_name?: string, tags: readonly string[] = []) {
+  const id = String(model_id || "");
   const model_id_tail = id.split(/[/:]/).filter(Boolean).at(-1) || id;
-  const search_text = [id, model_id_tail, normalized_model_name, ...tags.map((tag) => String(tag).toLowerCase())].join(" ");
-  const matches = (...tokens: string[]) => tokens.some((token) => search_text.includes(token));
-  if (matches("gpt", "openai", "o1", "o3", "o4")) return <TbBrandOpenai className={size_class} aria-label="OpenAI" />;
-  if (matches("claude", "anthropic")) return <ClaudeIcon class_name={size_class} />;
-  if (matches("gemini", "google")) return <SiGooglegemini className={`${size_class} dc-chat-model-gemini`} aria-label="Gemini" />;
-  if (matches("deepseek")) return <SiDeepseek className={`${size_class} dc-chat-model-deepseek`} aria-label="DeepSeek" />;
-  if (matches("qwen", "qwq")) return <SiQwen className={`${size_class} dc-chat-model-qwen`} aria-label="Qwen" />;
-  if (matches("grok", "xai")) return <GrokIcon class_name={size_class} />;
-  if (matches("glm", "zhipu", "zai", "z-image")) return <ZaiIcon class_name={size_class} />;
-  if (matches("kimi", "moonshot")) return <KimiIcon class_name={size_class} />;
+  const identity_values = [model_id_tail, String(model_name || ""), id];
+  const values = [...identity_values, ...tags.map((tag) => String(tag))];
+
+  for (const value of values) {
+    const match = model_family_rules.find(([, pattern]) => pattern.test(value));
+    if (match) return match[0];
+  }
+  for (const value of values) {
+    const match = provider_brand_rules.find(([, pattern]) => pattern.test(value));
+    if (match) return match[0];
+  }
+  return undefined;
+}
+
+/** 从模型身份和目录元数据识别品牌，未知模型保留通用图标。 */
+export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "size-5" }: LLMModelIconProps) {
+  const brand = resolve_model_brand(model_id, model_name, tags);
+  const icon_class = `${size_class} shrink-0`;
+  if (brand === "openai") return <TbBrandOpenai className={icon_class} aria-label="OpenAI" />;
+  if (brand === "claude") return <ClaudeIcon class_name={size_class} />;
+  if (brand === "gemini") return <SiGooglegemini className={`${icon_class} dc-chat-model-gemini`} aria-label="Gemini" />;
+  if (brand === "deepseek") return <SiDeepseek className={`${icon_class} dc-chat-model-deepseek`} aria-label="DeepSeek" />;
+  if (brand === "qwen") return <SiQwen className={`${icon_class} dc-chat-model-qwen`} aria-label="Qwen" />;
+  if (brand === "grok") return <GrokIcon class_name={size_class} />;
+  if (brand === "zai") return <ZaiIcon class_name={size_class} />;
+  if (brand === "kimi") return <KimiIcon class_name={size_class} />;
+  if (brand === "minimax") return <SiMinimax className={icon_class} aria-label="MiniMax" />;
+  if (brand === "bytedance") return <SiBytedance className={icon_class} aria-label="ByteDance" />;
   return <span className={`${size_class} flex shrink-0 items-center justify-center dc-chat-muted-text`}><TbSparkles className="size-full" /></span>;
 }
 
