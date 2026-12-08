@@ -123,8 +123,14 @@ test("Anthropic signed/redacted thinking replays and cache accounting uses cumul
   assert.deepEqual(captured.messages[1].content[0], { type: "thinking", thinking: "think", signature: "signed" });
   assert.deepEqual(captured.messages[1].content[1], { type: "redacted_thinking", data: "opaque" });
   assert.equal(captured.messages[2].content[0].tool_use_id, "call_a");
-  for (const [Channel, payload, field] of [[ResponseChannel, responses_fixture(), "max_output_tokens"], [AnthropicChannel, anthropic_fixture(), "max_tokens"]]) {
+  for (const [Channel, payload, field] of [[CompletionsChannel, chat_text, "max_completion_tokens"], [ResponseChannel, responses_fixture(), "max_output_tokens"], [AnthropicChannel, anthropic_fixture(), "max_tokens"]]) {
     await execute(new Channel({ id: "explicit", api_key: "fixture", fetch: synthetic_fetch(payload, (_url, _init, body) => { assert.equal(body[field], 100); }) }), { ...call, max_output_tokens: 100 });
+    const defaulted = new Channel({ id: "defaulted", api_key: "fixture", fetch: synthetic_fetch(payload, (_url, _init, body) => { assert.equal(body[field], 65536); }) });
+    const model = defaulted.model({ id: "fixture", name: "Fixture", upstream_model: "provider/model", max_output_tokens: 65536 });
+    assert.equal(Object.hasOwn(model, "max_output_tokens"), false);
+    const stream = await model.runtime.prepare_stream(ctx, call);
+    const result = await stream(ctx, call);
+    for await (const _event of result.stream) {}
   }
 });
 
@@ -145,7 +151,6 @@ test("EOF, incomplete, invalid tools and unsupported media/options cannot become
     let requests = 0;
     const options = { id: "c", api_key: "fixture", fetch: synthetic_fetch(chat_text, () => requests++) };
     if (Channel === CompletionsChannel) {
-      await assert.rejects(() => execute(new Channel(options), { ...call, max_output_tokens: 100 }), /Unsupported model parameter: max_output_tokens/);
       for (const parameter of ["max_tokens", "max_completion_tokens"]) {
         await assert.rejects(() => execute(new Channel({ ...options, provider_options: { [parameter]: 100 } })), /Unsupported provider option/);
       }

@@ -50,15 +50,19 @@ export function openai_chat_request_to_language_model_call(
   request: OpenAIChatCompletionRequest,
 ): ModelCall {
   if (!Array.isArray(request.messages)) throw create_request_error("messages must be an array");
-  for (const parameter of ["max_completion_tokens", "max_tokens", "max_output_tokens"]) {
-    if (request[parameter] !== undefined) throw create_request_error(`Unsupported model parameter: ${parameter}`);
-  }
+  const raw_max_output_tokens = request.max_completion_tokens ?? request.max_tokens ?? request.max_output_tokens;
+  const max_output_tokens = raw_max_output_tokens === undefined
+    ? undefined
+    : typeof raw_max_output_tokens === "number" && Number.isSafeInteger(raw_max_output_tokens) && raw_max_output_tokens > 0
+      ? raw_max_output_tokens
+      : (() => { throw create_request_error("max_output_tokens must be a positive integer"); })();
   const tools = convert_tools(request.tools);
   const tool_choice = convert_tool_choice(request.tool_choice);
   const response_format = convert_response_format(request.response_format);
   const reasoning_effort = read_optional_string(request.reasoning_effort);
   return {
     messages: convert_messages(request.messages),
+    ...(max_output_tokens !== undefined ? { max_output_tokens } : {}),
     ...(read_optional_number(request.temperature) !== undefined
       ? { temperature: read_optional_number(request.temperature) } : {}),
     ...(read_optional_number(request.top_p) !== undefined

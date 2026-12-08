@@ -73,6 +73,7 @@ export abstract class AIChannel {
   /** 把当前 Channel 下的模型声明转换为 Downtown 内部模型定义。 */
   model(spec: AIModelSpec): AIModelDefinition {
     const model_provider_options = clone_provider_options(spec.provider_options);
+    const default_max_output_tokens = read_default_max_output_tokens(spec.max_output_tokens);
     const actions: AIModelActions = {};
     const channel_model: AIChannelModel = Object.freeze({
       id: spec.id,
@@ -101,9 +102,10 @@ export abstract class AIChannel {
           call,
           channel_model,
           model_provider_options,
+          default_max_output_tokens,
         ))
       : undefined;
-    const { provider_options: _provider_options, ...model_spec } = spec;
+    const { provider_options: _provider_options, max_output_tokens: _max_output_tokens, ...model_spec } = spec;
     return {
       ...model_spec,
       channel_id: this.id,
@@ -113,8 +115,8 @@ export abstract class AIChannel {
         ...(stream ? { stream } : {}),
         ...(this.prepare_stream ? {
           prepare_stream: async (ctx: Context, call: AIChannelStreamInput["call"]): Promise<AIModelStream> => {
-            const prepared = await this.prepare_stream!(this.build_stream_input(ctx, call, channel_model, model_provider_options));
-            return (execution_ctx, execution_call) => prepared(this.build_stream_input(execution_ctx, execution_call, channel_model, model_provider_options));
+            const prepared = await this.prepare_stream!(this.build_stream_input(ctx, call, channel_model, model_provider_options, default_max_output_tokens));
+            return (execution_ctx, execution_call) => prepared(this.build_stream_input(execution_ctx, execution_call, channel_model, model_provider_options, default_max_output_tokens));
           },
         } : {}),
         actions,
@@ -129,14 +131,18 @@ export abstract class AIChannel {
     call: AIChannelStreamInput["call"],
     model: AIChannelModel,
     model_provider_options: Record<string, ModelJsonValue> | undefined,
+    default_max_output_tokens: number | undefined,
   ): AIChannelStreamInput {
     const reasoning = read_resolved_reasoning(ctx);
     const provider_options = merge_provider_options(
       this.provider_options,
       model_provider_options,
     );
+    const resolved_call = call.max_output_tokens === undefined && default_max_output_tokens !== undefined
+      ? { ...call, max_output_tokens: default_max_output_tokens }
+      : call;
     return {
-      call,
+      call: resolved_call,
       model,
       env: (key) => ctx.env(key),
       ...(reasoning ? { reasoning } : {}),
@@ -160,6 +166,15 @@ export abstract class AIChannel {
         : {}),
     };
   }
+}
+
+/** 校验模型级默认最大输出 token；缺省时返回 undefined。 */
+function read_default_max_output_tokens(value: number | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new Error("max_output_tokens must be a positive safe integer");
+  }
+  return value;
 }
 
 /** 复制模型价格方案，保持 Channel 与目录注册表之间的数据隔离。 */

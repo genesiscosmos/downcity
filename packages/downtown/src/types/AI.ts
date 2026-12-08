@@ -126,6 +126,8 @@ export interface AIModelSpec {
   description?: string;
   /** 模型支持的总上下文窗口，单位为 token。 */
   context_window?: number;
+  /** 模型级默认最大输出 token；仅在调用未指定 call.max_output_tokens 时生效。 */
+  max_output_tokens?: number;
   /** 模型目录标签。 */
   tags?: string[];
   /** 结构化价格方案；多个方案用于表达条件、时段或档位差异。 */
