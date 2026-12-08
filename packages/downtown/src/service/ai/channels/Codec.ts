@@ -1,5 +1,5 @@
 /** 标准协议共用的 JSON、计量与工具输入解析；不决定协议终态。 */
-import type { ModelJsonValue, ModelUsage, ModelToolResultPart, ModelProviderMetadata } from "@downcity/type";
+import type { ModelJsonValue, ModelUsage, ModelToolResultPart, ModelProviderMetadata, ModelError } from "@downcity/type";
 import type { ParsedToolInput } from "../../../types/StandardAIProtocol.js";
 import type { AIChannelStreamInput } from "../../../types/AI.js";
 export function record(value: unknown): Record<string, any> {
@@ -17,7 +17,7 @@ export function usage_from(value: unknown, chat = false): ModelUsage | undefined
     reasoning_tokens: chat ? record(raw.completion_tokens_details).reasoning_tokens : record(raw.output_tokens_details).reasoning_tokens };
   for (const [key, item] of Object.entries(fields)) {
     if (item === undefined || item === null) continue;
-    if (!Number.isSafeInteger(item) || item < 0) throw new Error("Invalid token usage");
+    if (!Number.isSafeInteger(item) || item < 0) throw new Error(`Invalid token usage: ${key} must be a non-negative safe integer`);
     (result as Record<string, number>)[key] = item;
   }
   if (result.input_tokens !== undefined && result.output_tokens !== undefined) result.total_tokens ??= result.input_tokens + result.output_tokens;
@@ -57,7 +57,7 @@ export function reject_parameters(input: AIChannelStreamInput, names: readonly (
   for (const name of names) if (input.call[name] !== undefined) throw new Error(`Unsupported model parameter: ${name}`);
 }
 
-/** 有限、预定义的协议错误；绝不携带原始上游正文或解析异常。 */
-export function stream_error(code: "provider_error" | "transport_error", message: string): Error {
-  return Object.assign(new Error(message), { model_error: { code, message, retryable: code === "transport_error" } });
+/** 本地协议错误携带发生阶段；Channel 边界负责统一脱敏，不携带原始帧。 */
+export function stream_error(code: "provider_error" | "transport_error", message: string, error_phase: ModelError["error_phase"] = "decode"): Error {
+  return Object.assign(new Error(message), { model_error: { code, message, error_source: "channel", error_phase, retryable: code === "transport_error" } });
 }

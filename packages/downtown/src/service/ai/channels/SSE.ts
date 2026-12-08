@@ -15,7 +15,10 @@ export async function* read_sse_frames(reader: ReadableStreamDefaultReader<Uint8
   while (true) {
     let chunk: ReadableStreamReadResult<Uint8Array>;
     try { chunk = await reader.read(); }
-    catch { throw stream_error("transport_error", "Model provider stream could not be read to completion"); }
+    catch (error) {
+      const message = error instanceof Error && error.message.trim() ? error.message : "Model provider stream could not be read to completion";
+      throw stream_error("transport_error", message, "read");
+    }
     if (!chunk.done) {
       total_bytes += chunk.value.byteLength;
       if (total_bytes > 16 * 1024 * 1024) throw stream_error("provider_error", "Model provider stream exceeds cumulative size limit");
@@ -45,7 +48,7 @@ export async function* read_sse_frames(reader: ReadableStreamDefaultReader<Uint8
       if (chunk.done) break;
     }
     if (chunk.done) {
-      if (buffer.trim()) throw stream_error("transport_error", "Model provider stream ended with an incomplete SSE event");
+      if (buffer.trim()) throw stream_error("transport_error", "Model provider stream ended with an incomplete SSE event", "read");
       return;
     }
   }

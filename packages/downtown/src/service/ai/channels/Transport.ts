@@ -5,13 +5,42 @@
  */
 import type { AIChannelStreamInput, AIChannelStreamResult } from "../../../types/AI.js";
 import type { StandardAIChannelOptions } from "../../../types/StandardAIChannel.js";
-import type { EmitModelEvent, StandardAIStreamState, UpstreamSSEFrame } from "../../../types/StandardAIProtocol.js";
+import type { EmitModelEvent, StandardAIStreamState } from "../../../types/StandardAIProtocol.js";
 import { create_upstream_model_error } from "../UpstreamModelError.js";
 import type { ModelStreamEvent, ModelError } from "@downcity/type";
 import { read_sse_frames } from "./SSE.js";
-import { ModelStreamValidator } from "@downcity/type";
+import { ModelStreamValidator, read_model_error } from "@downcity/type";
 import { stream_error } from "./Codec.js";
 import { OpenAIStreamDiagnostics } from "../OpenAIStreamDiagnostics.js";
+
+/** 保留实际说明与独立分类；已知凭据在限长前替换，只有缺少说明才使用默认文案。 */
+function normalize_channel_error(
+  error: unknown,
+  api_key: string,
+  error_phase: NonNullable<ModelError["error_phase"]>,
+  provider_request_id?: string,
+): ModelError {
+  const record = error && typeof error === "object" ? error as Record<string, unknown> : {};
+  const candidate = record.model_error && typeof record.model_error === "object"
+    ? record.model_error as Record<string, unknown> : {};
+  const safe_message = (value: unknown): string | undefined => typeof value === "string" ? value.replaceAll(api_key, "[redacted]") : undefined;
+  const safe_identifier = (value: unknown): unknown => typeof value === "string" && value.includes(api_key) ? undefined : value;
+  const known = read_model_error({ ...candidate, message: safe_message(candidate.message),
+    provider_request_id: safe_identifier(candidate.provider_request_id),
+    provider_error_code: safe_identifier(candidate.provider_error_code),
+    provider_error_param: safe_identifier(candidate.provider_error_param),
+  });
+  const normalized = known ?? read_model_error({
+    code: error_phase === "connect" || error_phase === "read" ? "transport_error" : "provider_error",
+    message: safe_message(record.message ?? (typeof error === "string" ? error : undefined)), retryable: false,
+  })!;
+  const source = normalized.error_source ?? "channel";
+  const phase = normalized.error_phase ?? error_phase;
+  return read_model_error({ ...normalized, error_source: source,
+    ...(source === "channel" ? { error_phase: phase, message: `[channel/${phase}] ${normalized.message}` } : {}),
+    provider_request_id: normalized.provider_request_id ?? provider_request_id,
+  })!;
+}
 
 const forbidden_headers = new Set(["authorization", "x-api-key", "anthropic-version", "host", "connection", "proxy-authorization", "proxy-connection", "content-length", "transfer-encoding", "content-type", "accept", "upgrade", "trailer", "te", "keep-alive", "cookie", "set-cookie"]);
 
@@ -94,19 +123,24 @@ export async function stream_standard_request(
       const { loopback_fetch } = await import("../../../node/LoopbackFetch.js");
       response = await loopback_fetch(url, init);
     } else response = await globalThis.fetch(url, init);
-  } catch {
+  } catch (error) {
     cleanup(); abort_controller.abort();
-    throw Object.assign(new Error(input.abort_signal?.aborted ? "Model request cancelled" : "Model upstream connection failed"), {
-      model_error: { code: input.abort_signal?.aborted ? "cancelled" : "transport_error", message: input.abort_signal?.aborted ? "Model request cancelled" : "Model upstream connection failed", retryable: false },
-    });
+    const model_error: ModelError = input.abort_signal?.aborted
+      ? { code: "cancelled", message: "Model request cancelled", retryable: false }
+      : normalize_channel_error(error, api_key, "connect");
+    throw Object.assign(new Error(model_error.message), { model_error });
   }
   if (!response.ok || response.redirected) {
     try { throw await create_upstream_model_error(response, api_key); }
     finally { cleanup(); abort_controller.abort(); }
   }
-  if (!response.body) { cleanup(); abort_controller.abort(); throw new Error("Model upstream returned an empty body"); }
-  const raw_id = response.headers.get("x-request-id") ?? response.headers.get("request-id");
-  const provider_request_id = raw_id && !raw_id.includes(api_key) && /^[A-Za-z0-9_.:-]{1,200}$/u.test(raw_id) ? raw_id : undefined;
+  if (!response.body) {
+    cleanup(); abort_controller.abort();
+    const model_error = normalize_channel_error(new Error("Model upstream returned an empty body"), api_key, "read");
+    throw Object.assign(new Error(model_error.message), { model_error });
+  }
+  const raw_id = response.headers.get("x-request-id") ?? response.headers.get("request-id") ?? response.headers.get("cf-ray");
+  const provider_request_id = raw_id && !raw_id.includes(api_key) && /^[A-Za-z0-9_.:/-]{1,128}$/u.test(raw_id) ? raw_id : undefined;
   const request_id = provider_request_id ?? `local_${crypto.randomUUID()}`;
   const reader = response.body.getReader();
   const frames = read_sse_frames(reader);
@@ -114,6 +148,7 @@ export async function stream_standard_request(
   const diagnostics = protocol === "openai_chat_completions" ? new OpenAIStreamDiagnostics({ request_id, ...(provider_request_id ? { provider_request_id } : {}), model_id: input.model.id }) : undefined;
   const pending: ModelStreamEvent[] = [];
   let pending_bytes = 0;
+  let error_phase: NonNullable<ModelError["error_phase"]> = "decode";
   let cancelled = false;
   let terminal = false;
   let released = false;
@@ -122,7 +157,10 @@ export async function stream_standard_request(
     if (cancelled) return;
     pending_bytes += encoder.encode(JSON.stringify(event)).byteLength;
     if (pending.length >= 4096 || pending_bytes > 4 * 1024 * 1024) throw stream_error("provider_error", "Model provider event batch exceeds limit");
+    const previous_phase = error_phase;
+    error_phase = "validate";
     validator.accept(event);
+    error_phase = previous_phase;
     diagnostics?.accept(event);
     if (event.type === "model_finish") diagnostics?.mark_finish(event.finish_reason);
     pending.push(event);
@@ -138,24 +176,25 @@ export async function stream_standard_request(
       try {
         if (!terminal) input.abort_signal?.throwIfAborted();
         while (!pending.length && !terminal && !cancelled) {
+          error_phase = "read";
           const next = await frames.next();
           if (cancelled) return;
           input.abort_signal?.throwIfAborted();
+          error_phase = "decode";
           if (next.done || state.accept(next.value)) {
             if (!next.done) diagnostics?.mark_boundary("done");
             else diagnostics?.mark_boundary("eof");
-            state.finish(); validator.finish(); terminal = true;
+            state.finish(); error_phase = "validate"; validator.finish(); terminal = true;
             diagnostics?.finish(next.done ? "eof" : "done"); release();
           }
         }
       } catch (error) {
         if (cancelled) return;
         // 已确认的上游内容保留，不重发；只追加一个脱敏终态。
-        const known = (error as { model_error?: ModelError })?.model_error;
         const model_error: ModelError = input.abort_signal?.aborted
           ? { code: "cancelled", message: "Model request cancelled", retryable: false }
-          : known ?? { code: "provider_error", message: "Invalid or interrupted upstream model stream", retryable: false };
-        pending.push({ type: "model_error", error: { ...model_error, ...(provider_request_id ? { provider_request_id } : {}) } });
+          : normalize_channel_error(error, api_key, error_phase, provider_request_id);
+        pending.push({ type: "model_error", error: model_error });
         terminal = true; diagnostics?.finish("error", model_error.code); release();
       }
       const event = pending.shift();

@@ -101,7 +101,8 @@ test("Provider Adapter classifies an incomplete trailing SSE event as transport 
   assert.equal(error.code, "transport_error")
   assert.equal(error.retryable, true)
   assert.equal(error.provider_request_id, "req_incomplete")
-  assert.equal(error.message, "Model provider stream ended with an incomplete SSE event")
+  assert.equal(error.message, "[channel/read] Model provider stream ended with an incomplete SSE event")
+  assert.equal(error.error_phase, "read")
 })
 
 test("Provider Adapter classifies a complete invalid SSE JSON event as provider failure", async () => {
@@ -127,7 +128,8 @@ test("Provider Adapter classifies a complete invalid SSE JSON event as provider 
   const error = events.at(-1).error
   assert.equal(error.code, "provider_error")
   assert.equal(error.retryable, false)
-  assert.equal(error.message, "Model provider returned an invalid SSE JSON event")
+  assert.equal(error.message, "[channel/decode] Model provider returned an invalid SSE JSON event")
+  assert.equal(error.error_phase, "decode")
 })
 
 test("Provider Adapter normalizes upstream HTTP errors without exposing the body", async () => {
@@ -136,14 +138,14 @@ test("Provider Adapter normalizes upstream HTTP errors without exposing the body
     upstream_model: "vendor-model",
     base_url: "https://provider.example/v1",
     api_key: "secret",
-    fetch: async () => new Response("private provider trace", {
+    fetch: async () => new Response("Capacity exhausted; api_key=secret\nprivate provider trace", {
       status: 503,
       statusText: "Service Unavailable",
     }),
   })
   await assert.rejects(
     model.stream({ messages: [{ role: "user", content: [{ type: "text", text: "hello" }] }] }),
-    (error) => error.code === "provider_error" && error.message === "Model provider failed" && error.statusCode === 503,
+    (error) => error.code === "provider_error" && error.message === "Capacity exhausted; api_key=[redacted]" && error.statusCode === 503,
   )
 })
 

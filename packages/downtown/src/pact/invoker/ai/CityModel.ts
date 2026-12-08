@@ -9,6 +9,7 @@ import {
   CITY_MODEL_KIND,
   MODEL_PROTOCOL_VERSION,
   ModelStreamValidator,
+  read_model_error,
   type CityModel as CityModelContract,
   type ModelCall,
   type ModelStreamEnvelope,
@@ -75,7 +76,7 @@ export class CityModel implements CityModelContract {
 /** 关联标识只允许有限长度的协议字符，不记录任意响应头或上游文本。 */
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_.:/-]{1,128}$/;
 
-/** 固定的安全诊断原因；任何网络正文与异常文本都不能进入这些消息。 */
+/** 固定诊断分类与缺省说明；实际异常只经 ModelError 归一化后用于展示，不进入日志。 */
 const STREAM_FAILURES = {
   eof_before_terminal: {
     code: "transport_error",
@@ -178,7 +179,7 @@ function parse_city_model_stream(
             validator.accept(parsed_event);
           } catch (error) {
             end_with_failure(controller, error instanceof CityModelStreamError
-              ? error.reason : "invalid_state_transition");
+              ? error.reason : "invalid_state_transition", error);
             return;
           }
           event_count += 1;
@@ -215,7 +216,7 @@ function parse_city_model_stream(
           if (consumer_cancelled) return;
           const cancelled = context.signal?.aborted === true ||
             (error instanceof DOMException && error.name === "AbortError");
-          end_with_failure(controller, cancelled ? "cancelled" : "read_failed");
+          end_with_failure(controller, cancelled ? "cancelled" : "read_failed", cancelled ? undefined : error);
           return;
         }
         if (consumer_cancelled) return;
@@ -255,6 +256,7 @@ function parse_city_model_stream(
   function end_with_failure(
     controller: ReadableStreamDefaultController<ModelStreamEvent>,
     reason: keyof typeof STREAM_FAILURES,
+    cause?: unknown,
   ): void {
     const failure = STREAM_FAILURES[reason];
     const error = new CityModelStreamError(reason);
@@ -271,13 +273,15 @@ function parse_city_model_stream(
     }
     const event: ModelStreamEvent = {
       type: "model_error",
-      error: {
+      error: read_model_error({
         code: failure.code,
-        message: error.message,
+        message: `[downtown/${reason === "invalid_state_transition" ? "validate" : failure.code === "transport_error" || reason === "cancelled" ? "read" : "decode"}] ${cause instanceof Error && cause.message.trim() ? cause.message : error.message}`,
+        error_source: "downtown",
+        error_phase: reason === "invalid_state_transition" ? "validate" : failure.code === "transport_error" || reason === "cancelled" ? "read" : "decode",
         retryable: failure.retryable,
         // 沿用现有响应头映射；不把 model_start 的关联 ID 冒充供应商请求 ID。
         ...(context.request_id ? { provider_request_id: context.request_id } : {}),
-      },
+      })!,
     };
     validator.accept(event);
     controller.enqueue(event);

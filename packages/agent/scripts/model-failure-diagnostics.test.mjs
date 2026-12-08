@@ -17,11 +17,13 @@ test("没有标准错误协议的 ModelClient 按 HTTP 状态分类，不把限�
   for (const [status, code, retryable] of [[400, "invalid_request", false], [401, "authentication_failed", false],
     [403, "permission_denied", false], [404, "model_unavailable", false], [429, "rate_limited", true],
     [503, "provider_error", true], [504, "provider_timeout", true]]) {
-    const error = normalize_model_invocation_failure(Object.assign(new Error("private body"), { status }), false);
+    const error = normalize_model_invocation_failure(Object.assign(new Error("Capacity exceeded; api_key=private_key"), { status }), false);
     assert.equal(error.code, code);
     assert.equal(error.retryable, retryable);
     assert.equal(error.status_code, status);
-    assert.ok(!error.message.includes("private body"));
+    assert.equal(error.message, "Capacity exceeded; api_key=[redacted]");
+    assert.equal(error.error_source, "agent");
+    assert.equal(error.error_phase, "connect");
   }
 });
 

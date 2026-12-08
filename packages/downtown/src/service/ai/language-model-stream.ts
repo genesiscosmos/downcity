@@ -68,6 +68,7 @@ export function create_city_language_model_stream(
   let final_usage: ModelUsage | undefined;
   let started = false;
   let completed = false;
+  let error_phase: "read" | "validate" = "read";
   let resolve_completion: (
     result: AIStreamCompletion<ModelStreamCompletionResult>,
   ) => void = () => undefined;
@@ -79,8 +80,10 @@ export function create_city_language_model_stream(
     async pull(controller) {
       try {
         if (completed) return;
+        error_phase = "read";
         const chunk = await reader.read();
         if (completed) return;
+        error_phase = "validate";
         if (chunk.done) {
           validator.finish();
           settle_terminal();
@@ -100,7 +103,7 @@ export function create_city_language_model_stream(
         }
       } catch (error) {
         if (completed) return;
-        const safe_error = create_model_stream_execution_error(error, final_usage);
+        const safe_error = create_model_stream_execution_error(error, final_usage, error_phase);
         if (!terminal_event) {
           if (!started) {
             controller.enqueue(encoder.encode(serialize_stream_event({
@@ -192,8 +195,12 @@ export class ModelStreamExecutionError extends Error {
   }
 }
 
-/** 仅将明确的超时和取消代码映射为公开信息，其余执行异常统一脱敏。 */
-export function create_model_stream_execution_error(error: unknown, usage?: ModelUsage): ModelStreamExecutionError {
+/** 保留结构化错误；本地异常经脱敏和限长后携带实际说明与发生阶段。 */
+export function create_model_stream_execution_error(
+  error: unknown,
+  usage?: ModelUsage,
+  error_phase: "read" | "validate" = "validate",
+): ModelStreamExecutionError {
   if (error instanceof ModelStreamExecutionError) {
     return usage ? new ModelStreamExecutionError(error.model_error, usage) : error;
   }
@@ -214,9 +221,12 @@ export function create_model_stream_execution_error(error: unknown, usage?: Mode
     return new ModelStreamExecutionError({ code: "provider_timeout", status_code: 504,
       timeout_phase, retryable: timeout_phase === "first_output", message }, usage);
   }
-  return new ModelStreamExecutionError({
-    code: "provider_error", status_code: 502, retryable: false, message: "Model execution failed",
-  }, usage);
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : undefined;
+  return new ModelStreamExecutionError(read_model_error({
+    code: "provider_error", status_code: 502, retryable: false,
+    error_source: "downtown", error_phase,
+    message: message?.trim() ? `[downtown/${error_phase}] ${message}` : "Model execution failed",
+  })!, usage);
 }
 
 /** 将非成功的真实 model_finish 原因映射为安全错误，并保留实际用量。 */

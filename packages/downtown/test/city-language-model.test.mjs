@@ -98,7 +98,8 @@ test("CityModel converts an incomplete Downtown SSE envelope into transport_erro
     type: "model_error",
     error: {
       code: "transport_error",
-      message: "Downtown model stream ended with an incomplete SSE event (reason: incomplete_sse)",
+      message: "[downtown/read] Downtown model stream ended with an incomplete SSE event (reason: incomplete_sse)",
+      error_source: "downtown", error_phase: "read",
       retryable: true,
       provider_request_id: "downtown_req_1",
     },
@@ -127,7 +128,8 @@ test("CityModel converts a complete invalid Downtown SSE envelope into provider_
     type: "model_error",
     error: {
       code: "provider_error",
-      message: "Downtown model stream contained invalid JSON (reason: invalid_json)",
+      message: "[downtown/decode] Downtown model stream contained invalid JSON (reason: invalid_json)",
+      error_source: "downtown", error_phase: "decode",
       retryable: false,
     },
   })

@@ -12,6 +12,11 @@ export class ModelStreamFailure extends Error {
   /** Downcity 稳定模型错误码。 */
   readonly code: ModelError["code"];
 
+  /** 产生错误说明的边界，跨层保留供应商与本地异常的区别。 */
+  readonly error_source?: ModelError["error_source"];
+  /** 本地解析、校验或传输发生阶段，不参与重试分类。 */
+  readonly error_phase?: ModelError["error_phase"];
+
   /** 上游是否建议自动重试；手动资格由本地执行边界判定。 */
   readonly retryable: boolean;
 
@@ -42,6 +47,8 @@ export class ModelStreamFailure extends Error {
     super(error.message);
     this.name = "ModelStreamFailure";
     this.code = error.code;
+    this.error_source = error.error_source;
+    this.error_phase = error.error_phase;
     this.retryable = error.retryable;
     this.has_partial_output = has_partial_output;
     this.status_code = error.status_code;
@@ -63,6 +70,7 @@ export function normalize_model_invocation_failure(
   error: unknown,
   has_partial_output: boolean,
   abort_signal?: AbortSignal,
+  error_phase: "connect" | "read" = "connect",
 ): ModelStreamFailure {
   if (error instanceof ModelStreamFailure) return error;
   const abort_error = abort_signal?.aborted ? read_model_error(
@@ -82,15 +90,16 @@ export function normalize_model_invocation_failure(
       : status === 429 ? "rate_limited" : status === 408 || status === 504 ? "provider_timeout"
       : status >= 500 ? "provider_error" : "invalid_request";
     return new ModelStreamFailure(read_model_error({
-      code, status_code: status,
+      code, status_code: status, message: record.message,
+      error_source: "agent", error_phase,
       retryable: code === "rate_limited" || code === "provider_error" || code === "provider_timeout",
     })!, has_partial_output);
   }
-  return new ModelStreamFailure({
+  return new ModelStreamFailure(read_model_error({
     code: cancelled ? "cancelled" : "transport_error",
-    message: error instanceof Error ? error.message : String(error),
-    retryable: !cancelled,
-  }, has_partial_output);
+    message: cancelled ? "Model request cancelled" : record.message ?? (typeof error === "string" ? error : undefined),
+    error_source: "agent", error_phase, retryable: !cancelled,
+  })!, has_partial_output);
 }
 
 /** 不完整协议响应属于有界恢复的 Provider 失败；工具尚未执行。 */
@@ -99,11 +108,15 @@ export function normalize_model_protocol_failure(
   has_partial_output: boolean,
 ): ModelStreamFailure {
   if (error instanceof ModelStreamFailure) return error;
-  return new ModelStreamFailure({
-    code: "provider_error",
-    message: "Invalid Downcity model stream: incomplete or invalid response",
+  const classified = error && typeof error === "object"
+    ? read_model_error("model_error" in error ? error.model_error : error) : undefined;
+  if (classified) return new ModelStreamFailure(classified, has_partial_output);
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : undefined;
+  return new ModelStreamFailure(read_model_error({
+    code: "provider_error", error_source: "agent", error_phase: "validate",
+    message: message?.trim() ? `[agent/validate] ${message}` : "Invalid Downcity model stream: incomplete or invalid response",
     retryable: true,
-  }, has_partial_output);
+  })!, has_partial_output);
 }
 
 /** 判断未知错误是否为可安全自动重试的无输出模型流失败。 */

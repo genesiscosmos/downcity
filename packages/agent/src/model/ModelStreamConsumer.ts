@@ -106,7 +106,7 @@ export async function consume_model_stream(
           stage = "reading";
           result = await reader.read();
         } catch (error) {
-          throw normalize_model_invocation_failure(error, has_partial_output(), abort_signal);
+          throw normalize_model_invocation_failure(error, has_partial_output(), abort_signal, "read");
         }
         if (result.done) {
           stream_complete = true;

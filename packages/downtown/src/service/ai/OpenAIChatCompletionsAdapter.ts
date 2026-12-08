@@ -139,6 +139,7 @@ function create_stream_response(
   const validator = new ModelStreamValidator();
   const completion_id = `chatcmpl_${crypto.randomUUID().replaceAll("-", "")}`;
   let completed = false;
+  let error_phase: "read" | "validate" = "read";
   let resolve_completion: (value: AIStreamCompletion<ModelCompletionResult>) => void = () => undefined;
   const completion = new Promise<AIStreamCompletion<ModelCompletionResult>>((resolve) => {
     resolve_completion = resolve;
@@ -147,8 +148,10 @@ function create_stream_response(
     async pull(controller) {
       try {
         while (!completed) {
+          error_phase = "read";
           const next = await reader.read();
           if (completed) return;
+          error_phase = "validate";
           if (next.done) {
             validator.finish();
             throw new Error("Model stream ended without model_finish");
@@ -180,7 +183,7 @@ function create_stream_response(
           if (chunk) return;
         }
       } catch (error) {
-        if (!completed) fail(controller, create_model_stream_execution_error(error, collector.result_or_undefined()?.usage));
+        if (!completed) fail(controller, create_model_stream_execution_error(error, collector.result_or_undefined()?.usage, error_phase));
       }
     },
     cancel(reason) {
@@ -247,9 +250,12 @@ async function collect_model_stream(stream: ReadableStream<ModelStreamEvent>): P
   const collector = new ModelEventCollector();
   const validator = new ModelStreamValidator();
   const reader = stream.getReader();
+  let error_phase: "read" | "validate" = "read";
   try {
     while (true) {
+      error_phase = "read";
       const next = await reader.read();
+      error_phase = "validate";
       if (next.done) {
         validator.finish();
         throw new Error("Model stream ended without model_finish");
@@ -268,7 +274,7 @@ async function collect_model_stream(stream: ReadableStream<ModelStreamEvent>): P
       }
     }
   } catch (error) {
-    throw create_model_stream_execution_error(error, collector.result_or_undefined()?.usage);
+    throw create_model_stream_execution_error(error, collector.result_or_undefined()?.usage, error_phase);
   } finally {
     cancel_model_stream_reader(reader);
   }

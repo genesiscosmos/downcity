@@ -36,8 +36,14 @@ export async function create_upstream_model_error(response: Response, api_key: s
     const parsed = JSON.parse(text);
     const value = parsed?.error ?? parsed;
     if (value && typeof value === "object" && !Array.isArray(value)) detail = value;
-  } catch { /* 未知或截断正文不推测其拒绝原因。 */ }
-  const model_error = classify_upstream_model_error(detail, response.status, request_id, api_key);
+    else if (typeof value === "string") detail = { message: value };
+  } catch {
+    // 纯文本错误只取首条说明；HTML、截断 JSON 和未知正文不作为展示消息。
+    if (response.headers.get("content-type")?.toLowerCase().startsWith("text/plain") && !/^\s*[<{\[]/u.test(text)) {
+      detail.message = text.trim().split(/[\r\n]/u)[0];
+    }
+  }
+  const model_error = classify_upstream_model_error({ ...detail, message: detail.message ?? response.statusText }, response.status, request_id, api_key);
   const error = new Error(model_error.message);
   const retry_after_ms = retry_at_ms === undefined ? undefined : Math.max(0, retry_at_ms - Date.now());
   if (retry_at_ms !== undefined) model_error.retry_at_ms = retry_at_ms;
@@ -57,7 +63,8 @@ export function classify_upstream_model_error(
   request_id?: string | null,
   api_key = "",
 ): ModelError {
-  const raw_code = typeof detail.code === "string" ? detail.code : detail.type;
+  const raw_code = typeof detail.code === "string" ? detail.code
+    : Number.isSafeInteger(detail.code) ? String(detail.code) : detail.type;
   const upstream_class = [detail.code, detail.type]
     .map((value) => typeof value === "string" ? UPSTREAM_ERROR_CODES.get(value.toLowerCase()) : undefined)
     .find((value) => value !== undefined);
@@ -82,7 +89,7 @@ export function classify_upstream_model_error(
   const upstream_message = typeof detail.message === "string"
     ? api_key ? detail.message.replaceAll(api_key, "[redacted]") : detail.message
     : undefined;
-  return read_model_error({ code, status_code, message: upstream_message,
+  return read_model_error({ code, status_code, message: upstream_message, error_source: "upstream",
     retryable: code === "rate_limited" || code === "provider_error" || code === "provider_timeout",
     provider_request_id: safe_identifier(request_id),
     provider_error_code: safe_identifier(raw_code),

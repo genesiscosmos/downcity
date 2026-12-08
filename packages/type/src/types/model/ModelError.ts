@@ -27,6 +27,10 @@ export interface ModelError {
   code: ModelErrorCode;
   /** 可安全展示给调用方的错误说明。 */
   message: string;
+  /** 错误说明的产生边界：供应商、Channel、本地 Downtown 客户端或 Agent。 */
+  error_source?: "upstream" | "channel" | "downtown" | "agent";
+  /** 本地错误发生阶段；与 timeout_phase 的超时策略独立。 */
+  error_phase?: "connect" | "read" | "decode" | "validate";
   /** 是否建议自动重试；手动再次请求不受此标志限制，调用方仍须校验输入、停止和响应提交边界。 */
   retryable: boolean;
   /** 可选上游 HTTP 状态码。 */
@@ -75,7 +79,12 @@ export function read_model_error(value: unknown): ModelError | undefined {
     ? Number(record.status_code) : undefined;
   const provider_request_id = typeof record.provider_request_id === "string" && /^[A-Za-z0-9_.:/-]{1,128}$/.test(record.provider_request_id)
     ? record.provider_request_id : undefined;
-  const provider_error_code = read_error_identifier(record.provider_error_code);
+  const provider_error_code = typeof record.provider_error_code === "string" && /^(?:[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}|-[0-9]{1,127})$/u.test(record.provider_error_code)
+    ? record.provider_error_code : undefined;
+  const error_source = ["upstream", "channel", "downtown", "agent"].includes(String(record.error_source))
+    ? record.error_source as ModelError["error_source"] : undefined;
+  const error_phase = ["connect", "read", "decode", "validate"].includes(String(record.error_phase))
+    ? record.error_phase as ModelError["error_phase"] : undefined;
   const provider_error_param = read_error_identifier(record.provider_error_param);
   const provider_error_reason = typeof record.provider_error_reason === "string" && PROVIDER_ERROR_REASONS.has(record.provider_error_reason)
     ? record.provider_error_reason : undefined;
@@ -98,6 +107,7 @@ export function read_model_error(value: unknown): ModelError | undefined {
         : timeout_phase === "recovery_budget" ? "Model step time limit reached" : MODEL_ERROR_MESSAGES[code];
   const message = read_error_message(record.message) ?? default_message;
   return { code, message,
+    ...(error_source ? { error_source } : {}), ...(error_phase ? { error_phase } : {}),
     ...(timeout_phase ? { timeout_phase } : {}), ...(retry_at_ms !== undefined ? { retry_at_ms } : {}),
     ...(step_timeout_reason ? { step_timeout_reason, timeout_ms } : {}),
     retryable: timeout_phase !== "recovery_budget"

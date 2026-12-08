@@ -59,7 +59,10 @@ function convert_user_content(part: ModelContent): Record<string, unknown> {
   throw new Error("Chat Completions supports images and inline PDF files only");
 }
 
-/** finish_reason 与 DONE 均必须存在；usage 是可选的累计快照。 */
+/**
+ * finish_reason 与 DONE 均必须存在；usage 是可选的累计快照。
+ * 工具名称在开始前累计分片，开始后固定身份；协议拒绝使用预定义错误保留诊断原因。
+ */
 export function completions_state(emit: EmitModelEvent, api_key: string, request_id: string | undefined, tool_names: readonly string[] = []): StandardAIStreamState {
   let text_started = false; let reasoning_started = false; let done = false;
   let finish_reason: ModelFinishReason | undefined; let usage: ModelUsage | undefined;
@@ -70,11 +73,11 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
       const value = parse_frame(frame.data);
       if (value.error) { const detail = record(value.error); const status = detail.status_code ?? detail.status; throw Object.assign(new Error("Upstream model error"), { model_error: classify_upstream_model_error(detail, Number.isInteger(status) && status >= 400 && status <= 599 ? status : undefined, request_id, api_key) }); }
       usage = usage_from(value.usage, true) ?? usage;
-      if (value.choices?.length > 1) throw new Error("Multiple choices are not supported");
+      if (value.choices?.length > 1) throw stream_error("provider_error", "Multiple choices are not supported");
       const choice = record(value.choices?.[0]); const delta = record(choice.delta);
-      if (choice.index !== undefined && choice.index !== 0) throw new Error("Invalid choice index");
-      if (finish_reason && Object.keys(delta).length) throw new Error("Content after finish reason");
-      if (delta.refusal || delta.audio || delta.reasoning_details || delta.function_call) throw new Error("Unsupported Chat Completions output");
+      if (choice.index !== undefined && choice.index !== 0) throw stream_error("provider_error", "Invalid choice index");
+      if (finish_reason && Object.keys(delta).length) throw stream_error("provider_error", "Content after finish reason");
+      if (delta.refusal || delta.audio || delta.reasoning_details || delta.function_call) throw stream_error("provider_error", "Unsupported Chat Completions output");
       const reasoning = delta.reasoning_content ?? delta.reasoning;
       if (typeof reasoning === "string" && reasoning) {
         if (!reasoning_started) { reasoning_started = true; emit({ type: "reasoning_start", content_id: "reasoning" }); }
@@ -85,15 +88,19 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
         emit({ type: "text_delta", content_id: "text", delta: delta.content });
       }
       for (const item of delta.tool_calls ?? []) {
-        if (tools.size >= 128 && !tools.has(item.index)) throw new Error("Too many tool calls");
-        if (!Number.isSafeInteger(item.index) || item.index < 0 || item.type && item.type !== "function") throw new Error("Invalid tool call index or kind");
+        if (tools.size >= 128 && !tools.has(item.index)) throw stream_error("provider_error", "Too many tool calls");
+        if (!Number.isSafeInteger(item.index) || item.index < 0 || item.type && item.type !== "function") throw stream_error("provider_error", "Invalid tool call index or kind");
         const fn = record(item.function); let tool = tools.get(item.index);
         if (!tool) { tool = { id: item.id ?? "", name: "", text: "", deltas: [], started: false }; tools.set(item.index, tool); }
-        if (item.id && tool.id && item.id !== tool.id) throw new Error("Tool call identity changed");
+        if (item.id && tool.id && item.id !== tool.id) throw stream_error("provider_error", "Tool call identity changed");
         tool.id ||= item.id ?? "";
-        if (typeof fn.name === "string") { if (tool.started) throw new Error("Tool name changed after start"); tool.name += fn.name; }
+        // 后续参数分片允许空名称或重申固定名称；非空的新名称会改变已发布的工具身份。
+        if (typeof fn.name === "string" && fn.name) {
+          if (!tool.started) tool.name += fn.name;
+          else if (fn.name !== tool.name) throw stream_error("provider_error", "Tool name changed after start");
+        }
         if (typeof fn.arguments === "string") { tool.text += fn.arguments; if (fn.arguments) tool.deltas.push(fn.arguments); }
-        if (tool.text.length > 1024 * 1024 || tool.name.length > 1024 || tool.deltas.length > 4096) throw new Error("Tool call exceeds size limit");
+        if (tool.text.length > 1024 * 1024 || tool.name.length > 1024 || tool.deltas.length > 4096) throw stream_error("provider_error", "Tool call exceeds size limit");
       }
       // 工具以首次出现顺序发布；前一工具名仍在分片时，后续已就绪工具也先缓冲。
       for (const [index, tool] of tools) {
@@ -107,7 +114,7 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
       }
       if (choice.finish_reason != null) {
         const reasons: Record<string, ModelFinishReason> = { stop: "stop", length: "length", tool_calls: "tool_call", content_filter: "content_filter" };
-        finish_reason = reasons[choice.finish_reason]; if (!finish_reason) throw new Error("Unsupported finish reason");
+        finish_reason = reasons[choice.finish_reason]; if (!finish_reason) throw stream_error("provider_error", "Unsupported finish reason");
       }
       return false;
     },
@@ -116,7 +123,7 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
       if (reasoning_started) emit({ type: "reasoning_finish", content_id: "reasoning" });
       if (text_started) emit({ type: "text_finish", content_id: "text" });
       for (const [index, tool] of tools) {
-        if (!tool.id || !tool.name) throw new Error("Incomplete tool identity");
+        if (!tool.id || !tool.name) throw stream_error("provider_error", "Incomplete tool identity");
         if (!tool.started) emit({ type: "tool_call_start", content_id: `tool_${index}`, tool_call_id: tool.id, tool_name: tool.name });
         for (const delta of tool.deltas) emit({ type: "tool_call_delta", content_id: `tool_${index}`, input_delta: delta });
         emit({ type: "tool_call_finish", content_id: `tool_${index}`, ...tool_input(tool.text) });
