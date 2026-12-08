@@ -177,8 +177,9 @@ function describe_unusable_response(collected: ReturnType<StepEventCollector["fi
       && Number.isSafeInteger(value) && value >= 0).map(([key, value]) => `${key}=${value}`).join(", ");
   const request_id = read_model_error({ code: "provider_error", request_id: collected.request_id })!.request_id;
   const budget = typeof max_output_tokens === "number" && Number.isSafeInteger(max_output_tokens) && max_output_tokens > 0 ? max_output_tokens : "not_configured";
+  const retryable = collected.finish_reason !== "length";
   return read_model_error({
-    code: "provider_error", error_source: "agent", error_phase: "validate", retryable: true, request_id,
+    code: "provider_error", error_source: "agent", error_phase: "validate", retryable, request_id,
     message: `[agent/validate] ${summary}; finish_reason=${collected.finish_reason}; ${output_summary}; tool_calls=${collected.tool_calls.length}; max_output_tokens=${budget}; usage: ${usage || "unreported"}; request_id=${request_id ?? "unavailable"}`,
   })!;
 }

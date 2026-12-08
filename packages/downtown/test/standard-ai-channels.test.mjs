@@ -109,11 +109,20 @@ test("Chat reasoning_details is accepted without duplicating reasoning text", as
     { choices: [{ delta: { role: "assistant", content: "", reasoning: "step 1", reasoning_details: [{ type: "reasoning.text", text: "step 1" }] }, finish_reason: null }] },
     { choices: [{ delta: { reasoning_details: [{ type: "reasoning.summary", summary: " step 2" }] }, finish_reason: null }] },
     { choices: [{ delta: { content: "done" }, finish_reason: "stop" }] },
+    { choices: [{ delta: { role: "assistant", content: null, reasoning: null }, finish_reason: null }], usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 } },
   ].map(frame).join("") + frame("[DONE]");
   const events = await execute(new CompletionsChannel({ id: "c", api_key: "fixture", fetch: synthetic_fetch(payload) }));
   assert.equal(events.filter((event) => event.type === "reasoning_delta").map((event) => event.delta).join(""), "step 1 step 2");
   assert.equal(events.filter((event) => event.type === "text_delta").map((event) => event.delta).join(""), "done");
+  assert.deepEqual(events.find((event) => event.type === "model_usage").usage, { input_tokens: 10, output_tokens: 5, total_tokens: 15 });
   assert.equal(events.at(-1).finish_reason, "stop");
+  const trailing_content = [
+    { choices: [{ delta: { content: "done" }, finish_reason: "stop" }] },
+    { choices: [{ delta: { content: "extra" }, finish_reason: null }] },
+  ].map(frame).join("") + frame("[DONE]");
+  const failed = await execute(new CompletionsChannel({ id: "c", api_key: "fixture", fetch: synthetic_fetch(trailing_content) }));
+  assert.equal(failed.at(-1).type, "model_error");
+  assert.match(failed.at(-1).error.message, /Content after finish reason/);
 });
 
 test("Responses opaque item and tool item metadata survive Downcity request validation and replay", async () => {

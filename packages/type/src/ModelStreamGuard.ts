@@ -15,8 +15,8 @@ export function resolve_model_stream_policy(input: Partial<ModelStreamPolicy> = 
     || Object.keys(input).some((key) => !["connect_timeout_ms", "first_output_timeout_ms", "idle_timeout_ms", "total_timeout_ms"].includes(key))) {
     throw new Error("Invalid model stream policy");
   }
-  const policy = { connect_timeout_ms: input.first_output_timeout_ms ?? 120_000,
-    first_output_timeout_ms: 120_000, idle_timeout_ms: 120_000, total_timeout_ms: 900_000, ...input };
+  const policy = { connect_timeout_ms: input.first_output_timeout_ms ?? 300_000,
+    first_output_timeout_ms: 300_000, idle_timeout_ms: 120_000, total_timeout_ms: 900_000, ...input };
   for (const [key, value] of Object.entries(policy)) {
     if (!Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) throw new Error(`Invalid model stream limit: ${key}`);
   }
@@ -188,14 +188,14 @@ function unref_timer(timer: ReturnType<typeof setTimeout>): void {
   }
 }
 
-/** 超时是服务故障，不冒充用户取消；只有连接和首输出阶段具有暂时性恢复语义。 */
+/** 超时是服务故障，不冒充用户取消；只有连接超时具有自动重试语义，首输出超长等待交由人工恢复。 */
 export function create_model_timeout_error(
   phase: ModelTimeoutPhase,
   step_timeout: Pick<ModelError, "step_timeout_reason" | "timeout_ms"> = {},
 ): ModelExecutionError {
   const model_error = read_model_error({
     code: "provider_timeout", status_code: 504, timeout_phase: phase,
-    retryable: phase === "connect" || phase === "first_output",
+    retryable: phase === "connect",
     step_timeout_reason: step_timeout.step_timeout_reason, timeout_ms: step_timeout.timeout_ms,
   })!;
   return Object.assign(new Error(model_error.message), { statusCode: 504, model_error });

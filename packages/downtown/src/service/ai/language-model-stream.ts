@@ -219,7 +219,7 @@ export function create_model_stream_execution_error(
     const timeout_phase = code === "MODEL_FIRST_OUTPUT_TIMEOUT" ? "first_output"
       : code === "MODEL_IDLE_TIMEOUT" ? "idle" : "total";
     return new ModelStreamExecutionError({ code: "provider_timeout", status_code: 504,
-      timeout_phase, retryable: timeout_phase === "first_output", message }, usage);
+      timeout_phase, retryable: false, message }, usage);
   }
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : undefined;
   return new ModelStreamExecutionError(read_model_error({

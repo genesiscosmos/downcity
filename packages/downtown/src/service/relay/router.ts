@@ -153,9 +153,9 @@ export class RelayRouter {
       };
       try {
         const parents = [request_abort_signal, ctx.request?.signal].filter((signal): signal is AbortSignal => signal !== undefined);
-        const channel_timeout_ms = channel.timeout_ms ?? 120_000;
+        const channel_timeout_ms = channel.timeout_ms ?? 300_000;
         const channel_policy = resolve_model_stream_policy({
-          first_output_timeout_ms: channel_timeout_ms, idle_timeout_ms: channel_timeout_ms,
+          first_output_timeout_ms: channel_timeout_ms, idle_timeout_ms: channel.timeout_ms ?? 120_000,
           ...channel.model_stream,
         });
         const reasoning = read_resolved_reasoning(ctx);

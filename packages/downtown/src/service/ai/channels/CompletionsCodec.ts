@@ -89,9 +89,10 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
       if (value.choices?.length > 1) throw stream_error("provider_error", "Multiple choices are not supported");
       const choice = record(value.choices?.[0]); const delta = record(choice.delta);
       if (choice.index !== undefined && choice.index !== 0) throw stream_error("provider_error", "Invalid choice index");
-      if (finish_reason && Object.keys(delta).length) throw stream_error("provider_error", "Content after finish reason");
       if (delta.refusal || delta.audio || delta.function_call) throw stream_error("provider_error", "Unsupported Chat Completions output");
       const reasoning = read_reasoning_delta(delta);
+      const has_output = Boolean(reasoning || (typeof delta.content === "string" && delta.content) || (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0));
+      if (finish_reason && has_output) throw stream_error("provider_error", "Content after finish reason");
       if (typeof reasoning === "string" && reasoning) {
         if (!reasoning_started) { reasoning_started = true; emit({ type: "reasoning_start", content_id: "reasoning" }); }
         emit({ type: "reasoning_delta", content_id: "reasoning", delta: reasoning });
