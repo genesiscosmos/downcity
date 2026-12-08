@@ -104,6 +104,18 @@ test("Chat interleaved tool indexes, fragmented names and partial usage are reta
   assert.equal(events.at(-1).finish_reason, "tool_call");
 });
 
+test("Chat reasoning_details is accepted without duplicating reasoning text", async () => {
+  const payload = [
+    { choices: [{ delta: { role: "assistant", content: "", reasoning: "step 1", reasoning_details: [{ type: "reasoning.text", text: "step 1" }] }, finish_reason: null }] },
+    { choices: [{ delta: { reasoning_details: [{ type: "reasoning.summary", summary: " step 2" }] }, finish_reason: null }] },
+    { choices: [{ delta: { content: "done" }, finish_reason: "stop" }] },
+  ].map(frame).join("") + frame("[DONE]");
+  const events = await execute(new CompletionsChannel({ id: "c", api_key: "fixture", fetch: synthetic_fetch(payload) }));
+  assert.equal(events.filter((event) => event.type === "reasoning_delta").map((event) => event.delta).join(""), "step 1 step 2");
+  assert.equal(events.filter((event) => event.type === "text_delta").map((event) => event.delta).join(""), "done");
+  assert.equal(events.at(-1).finish_reason, "stop");
+});
+
 test("Responses opaque item and tool item metadata survive Downcity request validation and replay", async () => {
   const events = await execute(new ResponseChannel({ id: "r", api_key: "fixture", fetch: synthetic_fetch(responses_fixture()) }));
   assert.deepEqual(events.find((event) => event.type === "model_usage").usage, { input_tokens: 5, output_tokens: 4, total_tokens: 9, cached_input_tokens: 2, reasoning_tokens: 1 });

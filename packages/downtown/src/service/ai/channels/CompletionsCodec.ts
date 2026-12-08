@@ -59,6 +59,19 @@ function convert_user_content(part: ModelContent): Record<string, unknown> {
   throw new Error("Chat Completions supports images and inline PDF files only");
 }
 
+function read_reasoning_delta(delta: Record<string, unknown>): string {
+  const direct = delta.reasoning_content ?? delta.reasoning;
+  if (typeof direct === "string" && direct) return direct;
+  if (!Array.isArray(delta.reasoning_details)) return "";
+  let text = "";
+  for (const item of delta.reasoning_details) {
+    const entry = record(item);
+    if (typeof entry.text === "string" && entry.text) text += entry.text;
+    else if (typeof entry.summary === "string" && entry.summary) text += entry.summary;
+  }
+  return text;
+}
+
 /**
  * finish_reason 与 DONE 均必须存在；usage 是可选的累计快照。
  * 工具名称在开始前累计分片，开始后固定身份；协议拒绝使用预定义错误保留诊断原因。
@@ -77,8 +90,8 @@ export function completions_state(emit: EmitModelEvent, api_key: string, request
       const choice = record(value.choices?.[0]); const delta = record(choice.delta);
       if (choice.index !== undefined && choice.index !== 0) throw stream_error("provider_error", "Invalid choice index");
       if (finish_reason && Object.keys(delta).length) throw stream_error("provider_error", "Content after finish reason");
-      if (delta.refusal || delta.audio || delta.reasoning_details || delta.function_call) throw stream_error("provider_error", "Unsupported Chat Completions output");
-      const reasoning = delta.reasoning_content ?? delta.reasoning;
+      if (delta.refusal || delta.audio || delta.function_call) throw stream_error("provider_error", "Unsupported Chat Completions output");
+      const reasoning = read_reasoning_delta(delta);
       if (typeof reasoning === "string" && reasoning) {
         if (!reasoning_started) { reasoning_started = true; emit({ type: "reasoning_start", content_id: "reasoning" }); }
         emit({ type: "reasoning_delta", content_id: "reasoning", delta: reasoning });
