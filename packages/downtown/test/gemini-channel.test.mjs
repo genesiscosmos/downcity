@@ -1,6 +1,9 @@
 /** Gemini 原生协议边界验收；注入 fetch，不读取密钥、不执行真实付费调用。 */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { z } from "zod";
+import { build_error_response } from "../bin/downtown/http/error-response.js";
+import { requestRaw } from "../bin/pact/http.js";
 import { GeminiChannel } from "../bin/index.js";
 import { ModelStreamValidator } from "@downcity/type";
 import { decode_city_language_model_request } from "../bin/service/ai/language-model-stream.js";
@@ -189,7 +192,7 @@ test("explicit thinking controls, schema subset, tool choice and multimodal inpu
   assert.equal(request(call, undefined, { effort: "high" }).generationConfig.thinkingConfig.thinkingLevel, "high");
   assert.throws(() => request(call, undefined, { effort: "max" }), /thinkingLevel/);
   for (const value of [{ thinkingBudget: 1, thinkingLevel: "high" }, { thinkingBudget: -2 }, { thinkingBudget: 1.2 }, { includeThoughts: "true" }, { bad: true }]) assert.throws(() => request(call, { thinking_config: value }));
-  for (const schema of [{ type: "string", pattern: "^x" }, { oneOf: [{ type: "string" }, { type: "number" }] }, { type: "object", properties: { q: { minLength: 2 } } }]) assert.throws(() => request({ ...call, tools: [{ ...tools[0], input_schema: schema }] }), /Schema/);
+  for (const schema of [{ type: "string", pattern: "^x" }, { oneOf: [{ type: "string" }, { type: "number" }] }, { type: "object", properties: { q: { minLength: 2 } } }]) assert.throws(() => request({ ...call, response_format: { type: "json_schema", name: "result", schema } }), /Schema/);
   assert.throws(() => request(call, { model: "override" }), /Unsupported provider option/);
   const file = source => ({ type: "file", media_type: "application/pdf", source });
   const media = request({ messages: [{ role: "system", content: [{ type: "text", text: "system" }] }, { role: "user", content: [file({ type: "base64", data: "YWJj" }), file({ type: "url", url: "https://files.example/a.pdf" })] }] });
@@ -197,6 +200,65 @@ test("explicit thinking controls, schema subset, tool choice and multimodal inpu
   assert.equal(media.contents[0].parts[0].inlineData.data, "YWJj");
   assert.equal(media.contents[0].parts[1].fileData.fileUri, "https://files.example/a.pdf");
   for (const url of ["http://files.example/a", "gs://bucket/a", "https://u:p@files.example/a", "https://files.example/a#f"]) assert.throws(() => request({ messages: [{ role: "user", content: [file({ type: "url", url })] }] }));
+});
+
+test("tool JSON Schema preserves Zod dialect, constraints and recursive JSON values independently of output schema limits", async () => {
+  const schemas = [
+    z.toJSONSchema(z.strictObject({ file_path: z.string().min(1), range: z.discriminatedUnion("type", [
+      z.strictObject({ type: z.literal("lines"), limit: z.number().int().min(1).max(2000).default(500) }),
+      z.strictObject({ type: z.literal("bytes"), offset: z.number().int().nonnegative() }),
+    ]).optional(), pattern: z.string().regex(/^x/).max(100).optional() })),
+    z.toJSONSchema(z.object({ action: z.string().optional(), args: z.json().optional() })),
+  ];
+  const snapshot = structuredClone(schemas);
+  let requests = 0;
+  const input = { ...call, tools: schemas.map((input_schema, index) => ({ name: `tool_${index}`, description: "Fixture", input_schema })) };
+  await execute([stop], input, { fetch: synthetic_fetch([stop], (_url, _init, body) => {
+    requests++;
+    assert.deepEqual(body.tools[0].functionDeclarations.map(tool => tool.parametersJsonSchema), snapshot);
+  }) });
+  assert.equal(requests, 1);
+  assert.deepEqual(schemas, snapshot);
+  let rejected_requests = 0;
+  await assert.rejects(() => execute([], input, { fetch: async (_url, init) => {
+    rejected_requests++;
+    assert.deepEqual(JSON.parse(init.body).tools[0].functionDeclarations.map(tool => tool.parametersJsonSchema), snapshot);
+    return Response.json({ error: { code: 400, status: "INVALID_ARGUMENT", message: "Endpoint rejected tool schema" } }, { status: 400 });
+  } }), error => {
+    assert.equal(error.model_error.code, "invalid_request");
+    assert.equal(error.model_error.error_source, "upstream");
+    assert.equal(error.statusCode, 400);
+    return true;
+  });
+  assert.equal(rejected_requests, 1);
+});
+
+test("pre-network validation failures cross the HTTP client as classified errors without leaking input", async () => {
+  let requests = 0;
+  const channel = new GeminiChannel({ id: "g", api_key: "fixture-secret", fetch: async () => { requests++; throw new Error("Unexpected fetch"); } });
+  const model = channel.model({ id: "m", name: "M", upstream_model: "m" });
+  const foreign = { ...call, messages: [...call.messages, { role: "assistant", content: [{ type: "reasoning", text: "private-reasoning",
+    provider_metadata: { protocol: "openai_chat_completions", value: { private: "private-metadata" } } }] }] };
+  for (const [input, expected] of [[foreign, /different upstream protocol; start a new conversation/],
+    [{ ...call, response_format: { type: "json_schema", name: "result", schema: { type: "string", pattern: "private-pattern" } } }, /structured output/],
+    [{ ...call, messages: [{ role: "user", content: [{ type: "file", media_type: "application/pdf", source: { type: "url", url: "private-invalid-url" } }] }] }, /request encoding failed/]]) {
+    await assert.rejects(async () => {
+      let failure;
+      try { await model.runtime.stream(ctx, input); } catch (error) { failure = error; }
+      assert.ok(failure?.cause instanceof Error);
+      await requestRaw({ url: "https://downcity.invalid/stream", init: {}, fetch: async () => build_error_response(failure, "fixture-request") });
+    }, error => {
+      assert.equal(error.status, 400);
+      assert.equal(error.model_error.code, "invalid_request");
+      assert.equal(error.model_error.error_phase, "validate");
+      assert.equal(error.model_error.error_source, "channel");
+      assert.equal(error.model_error.retryable, false);
+      assert.match(error.message, expected);
+      for (const secret of ["fixture-secret", "private-reasoning", "private-metadata", "private-pattern", "private-invalid-url"]) assert.equal(JSON.stringify(error).includes(secret), false);
+      return true;
+    });
+  }
+  assert.equal(requests, 0);
 });
 
 test("errors and diagnostics redact credentials and never expose text, signatures or tool arguments", async () => {

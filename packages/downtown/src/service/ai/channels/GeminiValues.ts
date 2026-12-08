@@ -1,4 +1,4 @@
-/** Gemini JSON 边界、schema 子集与 usage 快照映射；不推断模型代际或缺失计量。 */
+/** Gemini JSON 边界、工具/输出 schema 契约与 usage 快照映射；不推断模型代际或缺失计量。 */
 import type { ModelJsonValue, ModelUsage } from "@downcity/type";
 import type { GeminiPart } from "../../../types/GeminiProtocol.js";
 
@@ -26,7 +26,17 @@ export function gemini_part(value: unknown): GeminiPart {
 }
 
 /**
- * 明确支持 JSON Schema 子集；拒绝 oneOf 等上游会弱化的约束，不转换成旧 parameters。
+ * FunctionDeclaration.parametersJsonSchema 接受 JSON Schema 对象，完整保留调用方约束。
+ * 不套用 GenerationConfig.responseJsonSchema 的子集，也不转换为旧 parameters；
+ * 上游对具体关键字的支持由该端点校验，拒绝会通过标准上游错误返回。
+ */
+export function gemini_tool_schema(value: ModelJsonValue): ModelJsonValue {
+  gemini_object(value);
+  return structuredClone(value);
+}
+
+/**
+ * 结构化输出使用明确的 JSON Schema 子集；拒绝 oneOf 等上游会弱化的约束。
  * properties/$defs 的键是用户属性名，只有其值按 schema 检查。
  */
 export function gemini_schema(value: ModelJsonValue): ModelJsonValue {

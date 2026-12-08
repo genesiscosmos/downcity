@@ -3,7 +3,7 @@ import type { ModelContent } from "@downcity/type";
 import type { GeminiPart, GeminiTurn, GeminiToolIdentity } from "../../../types/GeminiProtocol.js";
 import type { AIChannelStreamInput } from "../../../types/AI.js";
 import { continuation, provider_options } from "./Codec.js";
-import { gemini_object, gemini_part, gemini_schema } from "./GeminiValues.js";
+import { gemini_object, gemini_part, gemini_schema, gemini_tool_schema } from "./GeminiValues.js";
 
 /** 编码统一调用，不猜测模型名、版本能力或隐式降级 schema。 */
 export function gemini_request(input: AIChannelStreamInput): Record<string, unknown> {
@@ -72,7 +72,7 @@ export function gemini_request(input: AIChannelStreamInput): Record<string, unkn
   }
   return { contents, ...(system.length ? { systemInstruction: { parts: system } } : {}),
     ...(Object.keys(generation_config).length ? { generationConfig: generation_config } : {}),
-    ...(call.tools?.length ? { tools: [{ functionDeclarations: call.tools.map(tool => ({ name: tool.name, description: tool.description, parametersJsonSchema: gemini_schema(tool.input_schema) })) }] } : {}),
+    ...(call.tools?.length ? { tools: [{ functionDeclarations: call.tools.map(tool => ({ name: tool.name, description: tool.description, parametersJsonSchema: gemini_tool_schema(tool.input_schema) })) }] } : {}),
     ...(call.tool_choice ? { toolConfig: { functionCallingConfig: { mode: { auto: "AUTO", none: "NONE", required: "ANY", tool: "ANY" }[call.tool_choice.type],
       ...(call.tool_choice.type === "tool" ? { allowedFunctionNames: [call.tool_choice.tool_name] } : {}) } } } : {}),
   };
