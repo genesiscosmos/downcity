@@ -145,8 +145,8 @@ sequenceDiagram
 
 **求值时机**：
 
-- `system_blocks` / `pipeline(system_context)`：只在首次组装时生效。`StepInput.apply_frozen_system` 把首次结果写入 `frozen_blocks`，之后每个 Step 直接套用快照；只有 `refresh_system = true`（`syncshot`）才重新采集。
-- `pipeline(turn_context)`：每个 Step 求值一次，结果通过 `turn_context.step.resolve_power_context_blocks` 缓存到 Turn 级，同一 Turn 内复用。
+- `system_blocks` / `pipeline(system_context)`：每个 Turn 捕获当前配置形成内存基线；同轮 Step 复用，必要同源更正在下一请求前替换对应块，system 不持久化。
+- `pipeline(turn_context)`：每个 Step 请求前求值，结果通过 `turn_context.step.resolve_power_context_blocks` 提交为本步上下文；请求重试恢复原输入，后续新 Step 重新检查必要更正。
 
 **租约**：`hooks.open()` 由 City 实现为 `registry.execution_view().acquire()`，给当前全部未 retired 的 records 引用计数 +1。`close()` 时 -1 并 `try_finalize_retired_record`。这是 Power 能被安全 dispose 的前提。
 

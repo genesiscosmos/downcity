@@ -6,7 +6,7 @@ MemoryPower owns persistent Agreements and searchable Knowledge. One platform da
 
 Agreement and Knowledge share one canonical record store. Agreement has a complete content field and no title; Knowledge requires an independent title and content. User and Agent Agreements generate the Profile context. Knowledge is searched and read when needed. Profile is a derived view, not a separate writable document.
 
-New Sessions and syncshot load the complete current Agreement projection. Each turn compares its frozen baseline with current records and explicitly replaces outdated bindings. Required-memory loading failures must stop the model call; they must not silently omit agreements. Saving and loading into a Session are separate outcomes.
+Each Turn loads the complete current Agreement projection. Before each Step request, required changes replace the corresponding Profile blocks in the Turn baseline. Complete system text is not persisted or restored. Required-memory loading failures must stop the model call; they must not silently omit agreements. Saving and loading into a Session are separate outcomes.
 
 Ordinary actions use deterministic commits. Semantic actions create a bounded Memory Job, then a dedicated work/memory Session reviews fixed sources and stages changes. The host validates and commits; the model's final text is not a commit receipt. Background consolidation is disabled by default.
 

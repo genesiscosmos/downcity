@@ -58,8 +58,6 @@ export interface AgentSessionConfigurationRow {
   session_key: number;
   /** 不可变执行配置引用 JSON。 */
   execution_profile: string | null;
-  /** 显式 system snapshot，未设置为 null。 */
-  system_snapshot: string | null;
 }
 
 /** 创建新记录的完整领域身份，不使用文件路径推导。 */

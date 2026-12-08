@@ -37,26 +37,6 @@ function create_deferred() {
   return { promise, resolve };
 }
 
-/** 直接读取测试数据库中的 system snapshot。 */
-function read_system_snapshot(database_path, session_id) {
-  const database = new DatabaseSync(database_path, { readOnly: true });
-  try {
-    return database.prepare("SELECT system_snapshot FROM session_configuration JOIN sessions USING (session_key) WHERE session_id = ?").get(session_id)?.system_snapshot ?? null;
-  } finally {
-    database.close();
-  }
-}
-
-/** 直接修改测试数据库中的 system snapshot。 */
-function write_system_snapshot(database_path, session_id, system_snapshot) {
-  const database = new DatabaseSync(database_path);
-  try {
-    database.prepare("UPDATE session_configuration SET system_snapshot = ? WHERE session_key = (SELECT session_key FROM sessions WHERE session_id = ?)").run(system_snapshot, session_id);
-  } finally {
-    database.close();
-  }
-}
-
 /** 将 canonical Agent Message 内的 Action Part 投影为便于断言的记录。 */
 function read_action_records(messages) {
   return messages.flatMap((message) => message.role === "agent"
@@ -104,7 +84,7 @@ function create_stream_text_result(text) {
   };
 }
 
-test("Agent instruction changes only affect newly created Sessions", async () => {
+test("Agent instruction changes preserve the active Turn and apply next Turn", async () => {
   const agent_path = await fs.mkdtemp(
     path.join(os.tmpdir(), "downcity-agent-config-turn-boundary-"),
   );
@@ -196,7 +176,9 @@ test("Agent instruction changes only affect newly created Sessions", async () =>
       .map((message) => message.title);
     assert.deepEqual(completed_actions, []);
 
-    // 未显式 snapshot 的 Session 重新装载时使用 Agent 当前 instruction。
+    // 同一 Session 的下一 Turn 使用最新指令，活动 Turn 的基线保持稳定。
+    assert.equal((await (await session.prompt({ query: "next Turn" })).finished).success, true);
+    assert.match(provider_prompts[2], /instruction:new/);
     await agent.sessions.clear_messages(session.id);
     const restored_session = await agent.sessions.get(session.id, "work", { workspace });
     const restored_system = await restored_session.system();
@@ -222,7 +204,7 @@ test("Agent instruction changes only affect newly created Sessions", async () =>
   }
 });
 
-test("Power registry changes do not rewrite an existing Session system", async () => {
+test("system previews read the current Power registry without changing Turn baselines", async () => {
   const agent_path = await fs.mkdtemp(
     path.join(os.tmpdir(), "downcity-session-fixed-power-system-"),
   );
@@ -250,7 +232,8 @@ test("Power registry changes do not rewrite an existing Session system", async (
     await add_test_power(city, runtime_power);
     await city.powers.settled();
     const existing_after_register = await existing_session.system();
-    assert.deepEqual(existing_after_register, existing_before);
+    assert.doesNotMatch(existing_before.blocks.map(block => block.content).join("\n"), /power-system:registered/);
+    assert.match(existing_after_register.blocks.map(block => block.content).join("\n"), /power-system:registered/);
 
     const registered_session = await agent.sessions.create({
       workspace,
@@ -264,7 +247,7 @@ test("Power registry changes do not rewrite an existing Session system", async (
 
     await city.powers.remove("runtime-system");
     const registered_after_unregister = await registered_session.system();
-    assert.deepEqual(registered_after_unregister, registered_before);
+    assert.doesNotMatch(registered_after_unregister.blocks.map(block => block.content).join("\n"), /power-system:registered/);
 
     const unregistered_session = await agent.sessions.create({
       workspace,
@@ -282,236 +265,34 @@ test("Power registry changes do not rewrite an existing Session system", async (
   }
 });
 
-test("Session syncshot refreshes system and only rewrites an existing instruction.md", async () => {
-  const agent_path = await fs.mkdtemp(
-    path.join(os.tmpdir(), "downcity-session-syncshot-"),
-  );
-  const session_id = "syncshot_session";
-  const create_system_power = (content) => create_power({
-    name: "syncshot-system",
-    title: "Syncshot System",
-    description: "Provides system text refreshed by session.syncshot()",
-    system: () => content,
-  });
-  const model = new MockModelClient({ modelId: "syncshot-model" });
-  const agent = new Agent({
-    id: "syncshot_agent",
-    model,
-    instruction: ["instruction:initial"],
-  });
-  const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
-  await add_test_power(city, create_system_power("power-system:initial"));
-  city.agents.add(agent);
-  const instruction_path = path.join(
-    city.storage.open_scope(["agents", agent.id]).root_path,
-    "sessions",
-    "work",
-    session_id,
-    "instruction.md",
-  );
-
-  try {
-    const session = await agent.sessions.create({ workspace, session_id: session_id });
-    const initial_text = (await session.system()).blocks
-      .map((block) => block.content)
-      .join("\n");
-    assert.match(initial_text, /instruction:initial/);
-    assert.match(initial_text, /power-system:initial/);
-
-    agent.set_instruction(["instruction:refreshed"]);
-    await city.powers.remove("syncshot-system");
-    await add_test_power(city, create_system_power("power-system:refreshed"));
-    await city.powers.settled();
-    await session.syncshot();
-
-    const refreshed_text = (await session.system()).blocks
-      .map((block) => block.content)
-      .join("\n");
-    assert.match(refreshed_text, /instruction:refreshed/);
-    assert.match(refreshed_text, /power-system:refreshed/);
-    assert.doesNotMatch(refreshed_text, /instruction:initial/);
-    assert.equal(typeof instruction_path, "string");
-
-    await session.snapshot();
-    agent.set_instruction(["instruction:latest"]);
-    await city.powers.remove("syncshot-system");
-    await add_test_power(city, create_system_power("power-system:latest"));
-    await city.powers.settled();
-    await Promise.all([session.snapshot(), session.syncshot()]);
-
-    const latest_system = await session.system();
-    const latest_text = latest_system.blocks
-      .map((block) => block.content)
-      .join("\n");
-    assert.match(latest_text, /instruction:latest/);
-    assert.match(latest_text, /power-system:latest/);
-  } finally {
-    await city.close();
-    await fs.rm(agent_path, { recursive: true, force: true });
-  }
-});
-
-test("Session snapshot persists the complete system in Session configuration", async () => {
-  const agent_path = await fs.mkdtemp(
-    path.join(os.tmpdir(), "downcity-agent-instruction-restart-"),
-  );
-  const workspace = new Workspace({
-    id: "test_workspace",
-    path: agent_path,
-    data_root_path: path.join(agent_path, "workspace-data"),
-  });
-  const city = new City({
-    storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
-    workspaces: [workspace],
-  });
-  const model = new MockModelClient({ modelId: "instruction-restart-model" });
-  const first_agent = new Agent({
-    id: "instruction_restart_agent",
-    model,
-    instruction: ["instruction:old"],
-  });
-  await add_test_power(city, create_power({
-    name: "snapshot-system",
-    title: "Snapshot System",
-    description: "Provides system text persisted by session.snapshot()",
-    system: () => "power-system:persisted",
-  }));
+test("restored Sessions ignore residual system text and use current instructions", async () => {
+  const agent_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-current-system-"));
+  const workspace = new Workspace({ id: "test_workspace", path: agent_path });
+  const city = new City({ storage: new LocalStorageProvider(path.join(agent_path, "city-data")), workspaces: [workspace] });
+  const model = new MockModelClient({ modelId: "current-system-model" });
+  const first_agent = new Agent({ id: "current_system_agent", model, instruction: ["instruction:old"] });
   city.agents.add(first_agent);
-  let session_id;
-
   try {
     const session = await first_agent.sessions.create({ workspace });
-    session_id = session.id;
-    const first_system = await session.system();
-    assert.match(
-      first_system.blocks.map((block) => block.content).join("\n"),
-      /instruction:old/,
-    );
-    await session.snapshot();
-
-    const database_path = get_agent_session_database_path(
-      city.storage.open_scope(["agents", first_agent.id]).root_path,
-      "work",
-      session_id,
-    );
-    const persisted_system = read_system_snapshot(database_path, session_id);
-    assert.match(persisted_system, /# Agent Identity/);
-    assert.match(persisted_system, /You are "instruction_restart_agent" \(agent id: instruction_restart_agent\)\./);
-    assert.match(persisted_system, /instruction:old/);
-    assert.match(persisted_system, /# Session Behavior/);
-    assert.match(persisted_system, /power-system:persisted/);
-    assert.match(persisted_system, /Current session context:/);
-    // session block 只描述 session 自身，agent 身份由 instruction 层承担。
-    assert.doesNotMatch(persisted_system, /You are serving agent/);
-
-    write_system_snapshot(database_path, session_id, "instruction:manual");
-    await session.snapshot();
-    assert.equal(read_system_snapshot(database_path, session_id), persisted_system);
-  } finally {
+    const session_id = session.id;
+    assert.match((await session.system()).blocks.map(block => block.content).join("\n"), /instruction:old/);
+    assert.equal("snapshot" in session, false);
+    assert.equal("syncshot" in session, false);
     await city.agents.remove(first_agent.id);
-  }
-
-  const restarted_agent = new Agent({
-    id: "instruction_restart_agent",
-    model,
-    instruction: ["instruction:new"],
-  });
-  city.agents.add(restarted_agent);
-  try {
-    const restored_session = await restarted_agent.sessions.get(
-      session_id,
-      "work",
-      { workspace },
-    );
-    const restored_system = await restored_session.system();
-    const restored_system_text = restored_system.blocks
-      .map((block) => block.content)
-      .join("\n");
-    assert.match(restored_system_text, /instruction:old/);
-    assert.match(restored_system_text, /power-system:persisted/);
-    assert.doesNotMatch(restored_system_text, /instruction:new/);
+    // 仅在隔离测试库模拟残留列，不执行运行中用户数据迁移。
+    const database = new DatabaseSync(get_agent_session_database_path(city.storage.open_scope(["agents", first_agent.id]).root_path));
+    try {
+      database.exec("ALTER TABLE session_configuration ADD COLUMN system_snapshot TEXT");
+      database.prepare("UPDATE session_configuration SET system_snapshot = ?").run("instruction:obsolete persisted text");
+    } finally { database.close(); }
+    const current_agent = new Agent({ id: first_agent.id, model, instruction: ["instruction:current"] });
+    city.agents.add(current_agent);
+    const restored = await current_agent.sessions.get(session_id, "work", { workspace });
+    const text = (await restored.system()).blocks.map(block => block.content).join("\n");
+    assert.match(text, /instruction:current/);
+    assert.doesNotMatch(text, /instruction:old|obsolete persisted text/);
+    assert.equal("system_snapshot" in await (await current_agent.sessions.read(session_id, "work")).configuration(), false);
   } finally {
-    await city.agents.remove(restarted_agent.id);
-  }
-
-  const database_path = get_agent_session_database_path(
-    city.storage.open_scope(["agents", "instruction_restart_agent"]).root_path,
-    "work",
-    session_id,
-  );
-  write_system_snapshot(database_path, session_id, null);
-
-  const fallback_agent = new Agent({
-    id: "instruction_restart_agent",
-    model,
-    instruction: ["instruction:new"],
-  });
-  city.agents.add(fallback_agent);
-  try {
-    const fallback_session = await fallback_agent.sessions.get(
-      session_id,
-      "work",
-      { workspace },
-    );
-    const fallback_system = await fallback_session.system();
-    const fallback_system_text = fallback_system.blocks
-      .map((block) => block.content)
-      .join("\n");
-    assert.match(fallback_system_text, /instruction:new/);
-    assert.doesNotMatch(fallback_system_text, /instruction:old/);
-  } finally {
-    await city.agents.remove(fallback_agent.id);
-    await city.close();
-    await fs.rm(agent_path, { recursive: true, force: true });
-  }
-});
-
-test("empty Session snapshot suppresses Agent instruction after restart", async () => {
-  const agent_path = await fs.mkdtemp(
-    path.join(os.tmpdir(), "downcity-agent-empty-instruction-snapshot-"),
-  );
-  const workspace = new Workspace({
-    id: "test_workspace",
-    path: agent_path,
-    data_root_path: path.join(agent_path, "workspace-data"),
-  });
-  const city = new City({
-    storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
-    workspaces: [workspace],
-  });
-  const model = new MockModelClient({ modelId: "empty-snapshot-model" });
-  const first_agent = new Agent({
-    id: "empty_snapshot_agent",
-    model,
-  });
-  city.agents.add(first_agent);
-  let session_id;
-  try {
-    const session = await first_agent.sessions.create({ workspace });
-    session_id = session.id;
-    await session.snapshot();
-  } finally {
-    await city.agents.remove(first_agent.id);
-  }
-
-  const restarted_agent = new Agent({
-    id: "empty_snapshot_agent",
-    model,
-    instruction: ["instruction:must-not-appear"],
-  });
-  city.agents.add(restarted_agent);
-  try {
-    const session = await restarted_agent.sessions.get(session_id, "work", {
-      workspace,
-    });
-    const system = await session.system();
-    assert.doesNotMatch(
-      system.blocks.map((block) => block.content).join("\n"),
-      /instruction:must-not-appear/,
-    );
-  } finally {
-    await city.agents.remove(restarted_agent.id);
     await city.close();
     await fs.rm(agent_path, { recursive: true, force: true });
   }

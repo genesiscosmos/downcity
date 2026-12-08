@@ -110,7 +110,7 @@ test("SessionTurnContext 不再承担 Power hook 装配", () => {
   }
 });
 
-test("SessionTurnContext 在整个 Turn 中只解析一次 Power Context", async () => {
+test("SessionTurnContext 每步解析 Power Context 并提交独立只读结果", async () => {
   const context = create_session_turn_context({
     session_id: "session-context-test",
     session_origin: { category: "work", type: "work" },
@@ -131,9 +131,9 @@ test("SessionTurnContext 在整个 Turn 中只解析一次 Power Context", async
   const first = await context.step.resolve_power_context_blocks(resolver);
   const second = await context.step.resolve_power_context_blocks(resolver);
 
-  assert.equal(resolve_count, 1);
-  assert.equal(first, second);
-  assert.equal(first, context.step.power_context_blocks);
+  assert.equal(resolve_count, 2);
+  assert.notEqual(first, second);
+  assert.equal(second, context.step.power_context_blocks);
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first[0]), true);
   assert.equal(Object.isFrozen(first[0].citations), true);

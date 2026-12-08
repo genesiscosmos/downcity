@@ -18,7 +18,7 @@ MemoryPower 拥有内容语义、来源绑定和 Job 编排；Provider/Store 拥
 
 输入 scope 是有限选择器，返回 scope 是宿主解析后的真实 type/id。不能传任意身份、文件路径或在失败后静默改换范围。约定只影响其适用行为，不构成本轮任务或授权；当前请求与系统权限优先。
 
-User/Agent 的有效 Agreement 生成独立 Profile 投影。首次组装或 syncshot 加载完整投影，每轮以冻结版本为基线，提供完整当前约定及明确停用旧 ID/版本的更正。Knowledge 按需 search/read。完整约定不按相关性抽样或静默截断；缺必需范围、投影失败或无法容纳时明确阻止调用并在安全检查点处理。保存成功与上下文加载成功分别报告。
+User/Agent 的有效 Agreement 生成独立 Profile 投影。每个 Turn 加载完整当前投影，同轮在下一 Step 请求前比较版本并完整替换对应 Profile 块，完整 system 不持久化或恢复。Knowledge 按需 search/read。完整约定不按相关性抽样或静默截断；缺必需范围、投影失败或无法容纳时明确阻止调用并在安全检查点处理。保存成功与上下文加载成功分别报告。
 
 ## 3. 选择原则与验证职责
 

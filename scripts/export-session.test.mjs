@@ -39,8 +39,6 @@ function fixture(context) {
     const key = Number(database.prepare(`INSERT INTO sessions(session_id,type,kind,relations,timezone,title,archived,archived_at,message_count,revision,created_at,updated_at)
       VALUES(?,'chat','desktop','{}','UTC',?,?,?,1,1,1,2)`).run(storage_id,
       'record-' + index, index < 2 ? 1 : 0, index < 2 ? 3 : null).lastInsertRowid);
-    database.prepare("UPDATE session_configuration SET system_snapshot=? WHERE session_key=?")
-      .run('system-' + index, key);
     database.prepare("INSERT INTO messages(session_key,message_id,sequence,role,created_at,updated_at) VALUES(?,'message',1,'user',1,2)").run(key);
     database.prepare("INSERT INTO message_parts(session_key,part_id,message_id,sequence,type,content,created_at,updated_at) VALUES(?,'file','message',1,'file',?,1,2)")
       .run(key, JSON.stringify({ media_type: "text/plain", url: attachment }));
@@ -69,7 +67,7 @@ test('exports exact UUID, source unchanged, independent package verifies without
     const { record } = load_package(input.package_path, runtime);
     assert.equal(record.metadata.session_id, storage_id);
     assert.equal(record.metadata.archived, index < 2 ? 1 : 0);
-    assert.equal(record.configuration.system_snapshot, 'system-' + index);
+    assert.equal("system_snapshot" in record.configuration, false);
     assert.equal(record.messages.length, 1);
     assert.equal(record.message_parts.length, 1);
   }

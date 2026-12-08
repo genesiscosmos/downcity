@@ -2,7 +2,7 @@
  * Agent session 数据类型。
  *
  * 关键点（中文）
- * - 只描述 session 的输入、摘要、历史、system snapshot 与配置快照。
+ * - 只描述 session 的输入、摘要、历史、system 预览与配置快照。
  * - session actor 方法接口拆到 `SessionActor.ts`。
  */
 
@@ -164,7 +164,7 @@ export interface AgentSessionSystemSessionInfo {
 }
 
 /**
- * 当前 Session 的有效 system 预览：冻结的基础快照与本次 Composer 动态上下文。
+ * 当前配置生成的 system 预览及本次 Composer 动态上下文，不改变活动 Turn 基线。
  */
 export interface AgentSessionSystemSnapshot {
   /** 当前 session_id。 */
@@ -178,7 +178,7 @@ export interface AgentSessionSystemSnapshot {
    * - 每轮动态信息应由调用方放入 user message，避免破坏 instruction 缓存命中。
    */
   session: AgentSessionSystemSessionInfo;
-  /** 基础快照与当前动态 system blocks，按进入模型的顺序排列；动态内容不参与 snapshot 持久化。 */
+  /** 当前配置的基础 system 与动态 blocks，按组装顺序排列；完整提示词不持久化或恢复。 */
   blocks: AgentSessionSystemBlock[];
 }
 

@@ -2,8 +2,8 @@
  * StepInput：为每个 Step 准备发给模型的输入。
  *
  * 关键点（中文）
- * - 拥有基础 system 快照与每步宿主事实采集；基础快照冻结后不再重新采集 Power system。
- * - Composer 的动态 system 上下文在基础快照之后逐步组装，不参与冻结或快照持久化。
+ * - 每个 Turn 从当前配置捕获基础 system，同轮 Step 复用内存基线。
+ * - 必要更正在下一步请求前替换同源块；Composer 动态上下文独立组装，system 不持久化。
  * - 只产出输入，不发请求、不判断是否继续；请求与循环归 `SessionExecutor`。
  * - 不拥有 Message、Turn 或 Store 生命周期。
  */
@@ -20,7 +20,7 @@ import { lookup_result } from "@/model/results/ResultReader.js";
 import type { AgentSessionSystemBlock, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { SessionComposeIdentity, SessionComposeInput, SessionStepInput } from "@/types/session/SessionComposer.js";
 import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
-import type { StepInputOptions } from "@/types/session/StepInput.js";
+import type { StepInputOptions, TurnSystemBaseline } from "@/types/session/StepInput.js";
 import type { SessionTurnContext } from "@/types/turn/SessionTurnContext.js";
 import type { SessionDerivedStore } from "@/types/store/SessionStorage.js";
 import { is_action_result, SESSION_HOOK_POINTS, session_call_context, read_session_call_context } from "@downcity/type";
@@ -36,55 +36,25 @@ export class StepInput {
   /** 当前 Session 的瞬时文件观察状态；随输入组件释放，恢复时为空。 */
   private readonly observed_file_versions = new Map<string, string>();
   private readonly options: StepInputOptions;
-  private effective_instruction_blocks: AgentSessionSystemBlock[];
+  /** 基线随 Turn 释放；Session 恢复重新生成，请求重试从原输入副本恢复。 */
+  private readonly turn_systems = new WeakMap<SessionTurnContext, Promise<TurnSystemBaseline>>();
   /** 当前目录对应的环境变量快照；由目录实例提供。 */
   private readonly workspace_env_by_id = new Map<string, Record<string, string>>();
   /** 当前目录变化时取消的旧订阅。 */
   private workspace_env_unsubscribe?: () => void;
-  /** 当前 Session 冻结的基础 system，不含 Composer 动态上下文；null 表示尚未冻结。 */
-  private frozen_blocks: AgentSessionSystemBlock[] | null = null;
   /** 当前 Session 的一次性初始化任务。 */
   private initialize_promise: Promise<void> | null = null;
-  /** 串行化 snapshot / syncshot 对基础 system 与持久快照的修改。 */
-  private mutation_chain: Promise<void> = Promise.resolve();
 
   constructor(options: StepInputOptions) {
     this.options = options;
-    this.effective_instruction_blocks = options.instruction_system_blocks.map(
-      (block) => ({ ...block }),
-    );
   }
 
-  /** 初始化派生 schema，并恢复显式固化的 system 快照。 */
+  /** 初始化派生 schema；system 始终从当前配置生成。 */
   async initialize(): Promise<void> {
     if (!this.initialize_promise) {
       this.initialize_promise = (async () => {
         await this.options.store.initialize();
         await this.options.composer.initialize({ derived: this.derived_store() });
-        const persisted_instruction = await this.options.store.read_instruction();
-        if (persisted_instruction === null) return;
-
-        const instruction = persisted_instruction.trim();
-        this.frozen_blocks = instruction
-          ? [{
-              source: "instruction" as const,
-              name: "snapshot",
-              content: instruction,
-            }]
-          : [];
-        const stable_system_blocks = this.effective_instruction_blocks
-          .filter((block) => block.source !== "instruction")
-          .map((block) => ({ ...block }));
-        this.effective_instruction_blocks = [
-          ...(instruction
-            ? [{
-                source: "instruction" as const,
-                name: "agent",
-                content: instruction,
-              }]
-            : []),
-          ...stable_system_blocks,
-        ];
       })();
     }
     const initialize_promise = this.initialize_promise;
@@ -103,34 +73,28 @@ export class StepInput {
    *
    * 关键点（中文）
    * - 调用方必须先提交 Session 统一输入队列，再调用本方法。
-   * - 首次调用冻结基础 system；动态摘要由本次 Composer 结果提供。
+   * - Turn 首次调用捕获当前基础 system；后续 Step 复用并先提交必要更正。
    */
   async build(
     turn_context: SessionTurnContext,
     advance_count: number,
   ): Promise<SessionStepExecutionInput> {
     await this.assert_model(turn_context.model, turn_context);
-    // 首轮先冻结基础 system，再运行动态 Turn hook；hook 读到的版本标记与模型相同。
-    await this.read_frozen_system(turn_context.model);
-    let compose_input = await this.gather(turn_context.model, turn_context, advance_count);
+    const baseline = await this.read_turn_system(turn_context);
+    let compose_input = await this.gather(turn_context.model, turn_context, advance_count, "step", baseline);
+    // 必要更正直接替换基线，不随预算推迟，也不在低权限参考区重复注入完整 Profile。
+    this.apply_context_updates(baseline, compose_input.state.power_context_blocks);
+    compose_input = { ...compose_input, state: { ...compose_input.state,
+      power_context_blocks: compose_input.state.power_context_blocks.filter(block => !block.checkpoint_block),
+    } };
     const model = compose_input.state.model;
     if (!model) throw new Error("requires a configured model.");
     turn_context.step.commit({
       workspace_env: compose_input.state.env,
       agent_systems: compose_input.state.systems,
     });
-    let composed = await this.options.composer.compose(compose_input);
-    let frozen = this.apply_frozen_system(composed);
-    // 必要上下文更新与冻结基线重复占用窗口时，在发送前检查点完整替换同源块。
-    const checkpoint_updates = compose_input.state.power_context_blocks.filter(block => block.checkpoint_block);
-    const initial_budget = checkpoint_updates.length ? measure_request({ model, system: frozen.system, messages: frozen.messages, tools: frozen.tools as unknown as Record<string, BoundAgentTool>, context_window: compose_input.state.model_context_window }) : undefined;
-    if (initial_budget && initial_budget.input_budget !== null && initial_budget.estimated_input_tokens > initial_budget.input_budget) {
-      await this.refresh_context_snapshot(checkpoint_updates);
-      compose_input = await this.gather(turn_context.model, turn_context, advance_count);
-      compose_input = { ...compose_input, state: { ...compose_input.state, power_context_blocks: compose_input.state.power_context_blocks.filter(block => !checkpoint_updates.some(update => update.source_power === block.source_power && update.name === block.name)) } };
-      composed = await this.options.composer.compose(compose_input);
-      frozen = this.apply_frozen_system(composed);
-    }
+    const composed = await this.options.composer.compose(compose_input);
+    const frozen = this.apply_turn_system(composed, baseline.blocks);
     const request: SessionStepExecutionInput = {
       model,
       system: frozen.system,
@@ -164,11 +128,13 @@ export class StepInput {
     // 只捕获未绑定工具及值快照；失败描述不能保留原 Turn 的闭包。
     const tools = frozen.tools;
     const powers = read_turn_prompt_powers(turn_context);
+    const retry_baseline = structuredClone(baseline);
     const step_state = structuredClone({ workspace_env: compose_input.state.env, agent_systems: compose_input.state.systems });
     const power_blocks = structuredClone(turn_context.step.power_context_blocks);
     const user_messages = structuredClone(turn_context.input.user_messages());
     const rebind_retry = async (context: SessionTurnContext): Promise<SessionStepExecutionInput> => {
       if (context.model !== configured_model) throw new Error("Agent model changed; start a new request");
+      this.turn_systems.set(context, Promise.resolve(structuredClone(retry_baseline)));
       if (powers.length) set_turn_prompt_powers(context, powers);
       context.step.commit(structuredClone(step_state));
       await context.step.resolve_power_context_blocks(async () => structuredClone(power_blocks));
@@ -189,31 +155,7 @@ export class StepInput {
     });
   }
 
-  /** 只持久化基础 system 快照，动态摘要继续从 Composer 派生状态读取。 */
-  async snapshot(model?: ModelClient): Promise<void> {
-    await this.run_mutation(async () => {
-      await this.write_snapshot(await this.read_frozen_system(model));
-    });
-  }
-
-  /** 使用 Agent 当前 instruction 与 Power 刷新基础 system，不固化动态摘要。 */
-  async syncshot(model?: ModelClient): Promise<void> {
-    await this.run_mutation(async () => {
-      await this.initialize();
-      const should_persist = await this.options.store.has_instruction();
-      const composed = await this.options.composer.compose(
-        await this.gather(model, undefined, 0, true, "system"),
-      );
-      const next_blocks = resolve_composed_system_blocks(composed);
-
-      if (should_persist) await this.write_snapshot(next_blocks);
-      this.effective_instruction_blocks =
-        this.options.get_instruction_system_blocks().map((block) => ({ ...block }));
-      this.frozen_blocks = next_blocks;
-    });
-  }
-
-  /** 预览当前模型 system：冻结的基础指令加本次 Composer 动态上下文。 */
+  /** 预览当前配置生成的 system 和 Composer 动态上下文，不改变活动 Turn 基线。 */
   async read_system(model?: ModelClient): Promise<AgentSessionSystemSnapshot> {
     await this.initialize();
     const composed = await this.options.composer.compose(
@@ -227,13 +169,13 @@ export class StepInput {
         created_at: new Date(this.options.get_created_at()).toISOString(),
         timezone: this.options.get_timezone(),
       },
-      blocks: resolve_composed_system_blocks(this.apply_frozen_system(composed)),
+      blocks: [...resolve_composed_system_blocks(composed), ...(composed.context_system_blocks ?? []).map(block => ({ ...block }))],
     };
   }
 
-  /** 返回当前 Session 捕获的 instruction blocks 副本。 */
+  /** 返回当前 Agent 配置的 instruction blocks 副本。 */
   instruction_blocks(): AgentSessionSystemBlock[] {
-    return this.effective_instruction_blocks.map((block) => ({ ...block }));
+    return this.options.get_instruction_system_blocks().map((block) => ({ ...block }));
   }
 
   /**
@@ -279,11 +221,11 @@ export class StepInput {
     selected_model: ModelClient | undefined,
     turn_context: SessionTurnContext | undefined,
     advance_count: number,
-    refresh_system = false,
     purpose: SessionComposeInput["purpose"] = "step",
+    baseline?: TurnSystemBaseline,
   ): Promise<SessionComposeInput> {
-    const instruction_system_blocks = refresh_system
-      ? this.options.get_instruction_system_blocks().map((block) => ({ ...block }))
+    const instruction_system_blocks = baseline
+      ? baseline.instruction_blocks.map(block => ({ ...block }))
       : this.instruction_blocks();
     const workspace_env = Object.freeze({ ...this.read_workspace_env() });
     // Power system 参与 Compose，必须先看到当前检查点已确定的 env 与 instruction。
@@ -298,7 +240,7 @@ export class StepInput {
         })
       : this.create_session_call_context(workspace_env);
     const hooks = this.options.get_hooks();
-    const resolved_power_system_blocks = this.frozen_blocks && !refresh_system
+    const resolved_power_system_blocks = baseline
       ? []
       : await resolve_session_power_system_blocks({
           session_id: this.options.session_id,
@@ -313,10 +255,10 @@ export class StepInput {
             turn_context?.session.turn_id,
           ),
         });
-    const power_context_blocks = turn_context
+    const power_context_blocks = turn_context && purpose === "step"
       ? await turn_context.step.resolve_power_context_blocks(async () => {
           const value: SessionTurnContextHookValue = {
-            system_blocks: Object.freeze((this.frozen_blocks ?? []).map((block) => Object.freeze({ ...block }))),
+            system_blocks: Object.freeze((baseline?.blocks ?? []).map((block) => Object.freeze({ ...block }))),
             session_id: this.options.session_id,
             turn_id: turn_context.session.turn_id,
             user_messages: turn_context.input.user_messages().map((message) => ({
@@ -394,48 +336,52 @@ export class StepInput {
     return this.options.store.derived_store(this.options.composer.name);
   }
 
-  /** 读取或首次捕获基础快照；持久化入口不能从包含动态上下文的预览反推快照。 */
-  private async read_frozen_system(model?: ModelClient): Promise<AgentSessionSystemBlock[]> {
+  /** 首个 Step 捕获当前 Turn 的确定基线；初始化失败允许后续重新读取。 */
+  private async read_turn_system(turn: SessionTurnContext): Promise<TurnSystemBaseline> {
     await this.initialize();
-    if (!this.frozen_blocks) {
-      const composed = await this.options.composer.compose(await this.gather(model, undefined, 0, false, "system"));
-      this.frozen_blocks = resolve_composed_system_blocks(composed);
+    let pending = this.turn_systems.get(turn);
+    if (!pending) {
+      pending = (async () => {
+        const input = await this.gather(turn.model, turn, 0, "system");
+        const composed = await this.options.composer.compose(input);
+        return { instruction_blocks: [...input.state.instruction_system_blocks], blocks: resolve_composed_system_blocks(composed) };
+      })();
+      this.turn_systems.set(turn, pending);
     }
-    return this.frozen_blocks.map((block) => ({ ...block }));
+    try { return await pending; }
+    catch (error) { this.turn_systems.delete(turn); throw error; }
   }
 
-  /** 发送前安全检查点，完整替换已声明的同源块并保留原位置顺序。 */
-  private async refresh_context_snapshot(updates: readonly SessionHookContextBlock[]): Promise<void> {
+  /** 请求前完整替换必要同源块；更正仅更新当前 Turn 的内存基线。 */
+  private apply_context_updates(baseline: TurnSystemBaseline, updates: readonly SessionHookContextBlock[]): void {
     const replacements = new Map<string, AgentSessionSystemBlock>();
     for (const update of updates) {
       const block = update.checkpoint_block;
-      if (!block || block.source !== "power" || !block.name.startsWith(`${update.source_power}/`)) throw new Error("Invalid required context checkpoint ownership");
+      if (!block) continue;
+      if (block.source !== "power" || !block.name.startsWith(`${update.source_power}/`)) throw new Error("Invalid required context checkpoint ownership");
       if (replacements.has(block.name)) throw new Error("Duplicate context checkpoint replacement");
       replacements.set(block.name, block);
     }
-    const next = (this.frozen_blocks ?? []).map(block => {
+    const next = baseline.blocks.map(block => {
       const replacement = replacements.get(block.name);
       if (!replacement) return block;
       replacements.delete(block.name);
       return { ...replacement, position: block.position };
     });
-    if (replacements.size) throw new Error("Required context checkpoint has no frozen baseline; refresh the Session snapshot");
-    await this.write_snapshot(next);
-    this.frozen_blocks = next;
+    // 缺失块允许在其声明的位置建立，不依赖任何已持久化的旧 system。
+    for (const block of replacements.values()) {
+      const index = block.position === "after_instruction"
+        ? next.reduce((last, item, offset) => item.source === "instruction" ? offset : last, -1) + 1
+        : next.findIndex(item => item.source === "session");
+      next.splice(index < 0 ? next.length : index, 0, { ...block });
+    }
+    baseline.blocks = next;
   }
 
-  /** 基础 system 保持冻结；当前动态上下文统一追加，供请求和预览共用。 */
-  private apply_frozen_system(input: SessionStepInput): SessionStepInput {
-    this.frozen_blocks ??= resolve_composed_system_blocks(input);
-    const system_blocks = [
-      ...this.frozen_blocks,
-      ...(input.context_system_blocks ?? []),
-    ].map((block) => ({ ...block }));
-    return {
-      ...input,
-      system: to_system_messages(system_blocks),
-      system_blocks,
-    };
+  /** 当前 Turn 的基础 system 加本次 Composer 的动态上下文。 */
+  private apply_turn_system(input: SessionStepInput, blocks: readonly AgentSessionSystemBlock[]): SessionStepInput {
+    const system_blocks = [...blocks, ...(input.context_system_blocks ?? [])].map(block => ({ ...block }));
+    return { ...input, system: to_system_messages(system_blocks), system_blocks };
   }
 
   /** Power 上下文 Hook 失败只降级当前扩展内容。 */
@@ -454,22 +400,6 @@ export class StepInput {
     } catch {
       // Power 已经降级，日志失败不能反向阻断 Session。
     }
-  }
-
-  /** 串行执行一次 Session system 修改。 */
-  private async run_mutation(operation: () => Promise<void>): Promise<void> {
-    const next = this.mutation_chain.then(operation, operation);
-    this.mutation_chain = next.catch(() => undefined);
-    await next;
-  }
-
-  /** 把指定基础 system blocks 原子写入持久快照。 */
-  private async write_snapshot(
-    blocks: readonly AgentSessionSystemBlock[],
-  ): Promise<void> {
-    await this.options.store.write_instruction(
-      blocks.map((block) => block.content).join("\n\n"),
-    );
   }
 
   /**
@@ -584,7 +514,7 @@ export class StepInput {
       agent_role: this.options.get_agent_role?.(),
       agent_description: this.options.get_agent_description(),
       agent_instructions: Object.freeze(
-        this.effective_instruction_blocks.map((block) => block.content),
+        this.instruction_blocks().map((block) => block.content),
       ),
       session_id: this.options.session_id,
       ...session_call_context(read_session_call_context(this.options)),

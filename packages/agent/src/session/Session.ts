@@ -193,7 +193,6 @@ export class Session implements AgentSession {
       composer: this.composer,
       get_tools: this.get_tools,
       get_model: () => this.agent.model,
-      instruction_system_blocks: options.instruction_system_blocks,
       get_instruction_system_blocks: this.get_instruction_system_blocks,
       get_hooks: this.get_hooks,
       get_workspace: () => this.local_state.current_workspace,
@@ -266,30 +265,6 @@ export class Session implements AgentSession {
   /** 宿主清理历史后发布数据库权威计量；不恢复执行器或模型请求。 */
   async refresh_context_usage(): Promise<void> {
     this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
-  }
-
-  /**
-   * 把当前 Session 首次生成后固定的完整 system 显式固化到 instruction.md。
-   *
-   * 关键点（中文）
-   * - 包含 instruction、SDK core、Power system 与 Session context。
-   * - 多个 system block 按原顺序合并为一个 Markdown 文档。
-   */
-  async snapshot(): Promise<void> {
-    await this.step_input.snapshot(this.agent.model);
-  }
-
-  /**
-   * 使用 Agent 当前 instruction 与 Power 重新生成一次完整 system。
-   *
-   * 关键点（中文）
-   * - 只替换内存 snapshot，不改变 Power execution view。
-   * - instruction.md 已存在时同步覆盖；不存在时不自动创建。
-   * - 当前已经发出的 provider 请求不受影响，后续 step 使用新 snapshot。
-   */
-  async syncshot(): Promise<void> {
-    this.session_loop.model_retry.notify_input("configuration_changed");
-    await this.step_input.syncshot(this.agent.model);
   }
 
   /**
@@ -712,7 +687,6 @@ export class Session implements AgentSession {
       session_id: session_id,
       get_tools: this.get_tools,
       logger: this.logger,
-      instruction_system_blocks: this.step_input.instruction_blocks(),
       get_instruction_system_blocks: this.get_instruction_system_blocks,
       get_workspace: () => this.local_state.current_workspace,
       get_hooks: this.get_hooks,

@@ -183,7 +183,7 @@ export class MemoryPower extends Power {
     return build_memory_power_system_text(this.provider);
   }
 
-  /** Profile 与 Instruction 一起构建并冻结，仅首次组装和 syncshot 读取。 */
+  /** 每轮完整加载 Profile，同轮在下一 Step 请求前检查并替换已更正的内容。 */
   readonly hooks: PowerHooks = {
     pipeline: {
       [SESSION_HOOK_POINTS.system_context]: [async ({ context, value }) => {

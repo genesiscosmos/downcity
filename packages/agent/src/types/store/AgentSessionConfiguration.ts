@@ -20,8 +20,6 @@ export interface AgentSessionConfigurationUpdate {
   timezone?: string;
   /** 省略保留，已有非空引用仅接受语义同值重入。 */
   execution_profile?: SessionExecutionProfileReference;
-  /** 省略保留，null 移除显式快照；非空内容不得隐式截断。 */
-  system_snapshot?: string | null;
 }
 
 /** Composer 私有命名空间内的累计摘要插入。 */

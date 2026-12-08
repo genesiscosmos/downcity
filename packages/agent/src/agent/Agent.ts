@@ -308,7 +308,7 @@ export class Agent {
    * 关键点（中文）
    * - 与「替换 Agent 实例」相对：实例、Session 订阅与运行态全部保留，因此执行中的 Turn 不会被中断。
    * - 只影响后续读取：执行中的 Turn 继续使用它开始时快照的 system 与模型。
-   * - 已持久化的 Session system 快照不会自动刷新，需要由宿主按会话调用 `syncshot()`。
+   * - 所属 Session 在下一 Turn 从当前配置生成 system，不持久化完整提示词。
    * - 省略的字段保持当前值；名称传入空值时回退到 `agent_id`，与构造语义一致。
    */
   reconfigure(input: AgentReconfigureInput): void {

@@ -17,7 +17,7 @@ export function read_record(database, session_id) {
   const row = database.prepare("SELECT * FROM sessions WHERE session_id=?").get(session_id);
   if (!row) fail("transfer_session_not_found");
   const { session_key, ...metadata } = row;
-  const { session_key: _key, ...configuration } = database.prepare("SELECT * FROM session_configuration WHERE session_key=?").get(session_key);
+  const configuration = database.prepare("SELECT execution_profile FROM session_configuration WHERE session_key=?").get(session_key);
   const record = { metadata, configuration };
   const tables = record_tables.filter(table => table !== "session_model_usage" || database.prepare("SELECT 1 FROM sqlite_schema WHERE name = ? AND type = 'table'").get(table));
   for (const table of tables) record[table] = database.prepare(`SELECT * FROM ${table} WHERE session_key=? ORDER BY ${table === "messages" ? "sequence" : table === "message_parts" ? "message_id,sequence" : table === "session_model_usage" ? "commit_order" : "namespace,through_message_sequence,through_part_sequence"}`)
@@ -38,8 +38,8 @@ export function insert_record(database, record) {
   insert(database, "sessions", record.metadata);
   const session_key = Number(database.prepare("SELECT session_key FROM sessions WHERE session_id=?").get(record.metadata.session_id).session_key);
   const config = record.configuration;
-  // 字段由受校验的目标 schema 决定；当前协议没有 Session 审批策略。
-  const columns = database.prepare("PRAGMA table_info(session_configuration)").all().map(column => column.name).filter(name => name !== "session_key");
+  // 转移仅包含实际执行配置，不传播数据库中残留的完整 system 文本。
+  const columns = ["execution_profile"];
   if (Object.keys(config).sort().join(",") !== [...columns].sort().join(",")) fail("transfer_configuration_invalid");
   database.prepare(`UPDATE session_configuration SET ${columns.map(name => `${name}=?`).join(",")} WHERE session_key=?`)
     .run(...columns.map(name => config[name]), session_key);

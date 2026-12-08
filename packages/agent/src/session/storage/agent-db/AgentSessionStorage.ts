@@ -108,9 +108,6 @@ export class AgentSessionStorage implements SessionStorage {
 
 
   async bind_execution_profile(reference: SessionExecutionProfileReference): Promise<void> { await this.configure({ execution_profile: reference }); }
-  async has_instruction(): Promise<boolean> { return (await this.read_instruction()) !== null; }
-  async read_instruction(): Promise<string | null> { return (await this.configuration()).system_snapshot; }
-  async write_instruction(instruction: string): Promise<void> { await this.configure({ system_snapshot: instruction }); }
 
   /** 持久事实读取不依赖 Session 执行现场。 */
   async read_context_usage(): ReturnType<SessionStorage["read_context_usage"]> {

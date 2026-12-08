@@ -11,6 +11,14 @@ import type { SessionStorage } from "@/types/store/SessionStorage.js";
 import type { SessionComposer } from "@/types/session/SessionComposer.js";
 import type { Logger } from "@/utils/logger/Logger.js";
 
+/** 当前 Turn 共享的内存 system 基线，不持久化，必要更正在请求边界替换。 */
+export interface TurnSystemBaseline {
+  /** Turn 开始时读取的 Agent 指令块；同轮普通配置变化不替换它。 */
+  instruction_blocks: AgentSessionSystemBlock[];
+  /** 已组装的基础 system，保留来源、名称和位置供必要更正精确替换。 */
+  blocks: AgentSessionSystemBlock[];
+}
+
 /** StepInput 构造参数。 */
 export interface StepInputOptions extends SessionCallContext {
   /** 当前 Agent 已授权会话的只读访问；供 lookup 解析外部与归档引用。 */
@@ -38,11 +46,7 @@ export interface StepInputOptions extends SessionCallContext {
   get_model?: () => import("@downcity/type").ModelClient | undefined;
   /** 读取当前 Session 的当前目录；未绑定时返回 undefined。 */
   get_workspace?: () => WorkspaceRuntime | undefined;
-  /** 读取当前持久化的目录标识；内存实例不存在时用它触发还原。 */
-  /** 把持久化的 workspace_id 还原为当前可用实例；由宿主在注入时提供。 */
-  /** 当前 Session 创建时捕获的 instruction system blocks。 */
-  instruction_system_blocks: AgentSessionSystemBlock[];
-  /** 显式刷新 system 时读取 Agent 最新 instruction system blocks。 */
+  /** 每个 Turn 捕获基线时读取 Agent 最新 instruction system blocks。 */
   get_instruction_system_blocks: () => AgentSessionSystemBlock[];
   /** 在每个 Step 检查点读取当前生效的扩展处理器集合。 */
   get_hooks: () => ToolHookSet;

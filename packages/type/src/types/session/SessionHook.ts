@@ -22,7 +22,7 @@ export interface SessionHookContextBlock {
   citations?: string[];
   /** 当前内容块的可选来源版本，用于审计和恢复。 */
   version?: string;
-  /** 预算不足时可在发送前检查点替换的完整同 Power 冻结块；由宿主提供，不能修改其他来源。 */
+  /** 请求前必须完整替换的同 Power system 块；只更新当前 Turn 基线，不重复注入参考区，不能修改其他来源。 */
   checkpoint_block?: SessionSystemBlock;
 }
 
@@ -44,9 +44,9 @@ export interface SessionSystemContextHookValue {
   blocks: SessionSystemBlock[];
 }
 
-/** `session.turn_context` pipeline 的值。 */
+/** `session.turn_context` pipeline 的值；每个 Step 请求前调用，重试复用原输入。 */
 export interface SessionTurnContextHookValue {
-  /** 当前 Session 已冻结的实际 system 快照；保留块名称与正文，供扩展比较版本标记，不授予修改 system 的权限。 */
+  /** 当前 Turn 的实际 system 基线；保留块名称与正文供扩展核对版本，更正需通过同源 checkpoint_block 提交。 */
   readonly system_blocks?: readonly Readonly<SessionSystemBlock>[];
   /** 当前 Session 的稳定标识。 */
   session_id: string;

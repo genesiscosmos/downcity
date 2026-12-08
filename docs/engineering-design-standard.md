@@ -255,7 +255,7 @@ Session 负责：
 - 输入排队。
 - Turn 与 Step 编排。
 - 消息和 Metadata 持久化。
-- system snapshot。
+- Turn system 内存基线与请求前必要更正。
 - 审批、停止、压缩和恢复。
 - 对外发布 Mutation。
 
@@ -552,11 +552,10 @@ Store 只能使用 City Storage，不能使用项目 FileSystem。项目 Tool �
 - canonical messages。
 - 运行中草稿。
 - Metadata 与版本。
-- system snapshot。
 - action 和 approval 状态。
 - compact 派生边界与 summary。
 
-每一种持久化状态都必须说明崩溃发生在写入前、中、后时如何恢复。
+每一种持久化状态都必须说明崩溃发生在写入前、中、后时如何恢复。完整 system 文本不持久化或恢复，每个 Turn 从当前配置组装内存基线。
 
 ### 8.3 写入必须具备明确原子语义
 

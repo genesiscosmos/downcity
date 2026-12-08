@@ -36,7 +36,6 @@ async function fixture(context, archived = false, origin_uuid = null) {
   fs.writeFileSync(path.join(path.dirname(path.dirname(attachment_path)), '.owned-attachments.json'), JSON.stringify({ format_version: 2, agent_id: 'sample', session_id: storage_id, files: ['file.txt'] }), { mode: 0o600 });
   const key = Number(source.database.prepare(`INSERT INTO sessions(session_id,type,kind,relations,timezone,archived,archived_at,message_count,created_at,updated_at)
     VALUES(?,'chat','desktop','{}','UTC',?,?,1,1,2)`).run(storage_id, archived ? 1 : 0, archived ? 3 : null).lastInsertRowid);
-  source.database.prepare('UPDATE session_configuration SET system_snapshot=? WHERE session_key=?').run('original system', key);
   source.database.prepare("INSERT INTO messages(session_key,message_id,sequence,role,origin_session_id,origin_message_id,created_at,updated_at) VALUES(?,'m1',1,'user',?,?,1,2)")
     .run(key, origin_uuid, origin_uuid ? 'source-message' : null);
   source.database.prepare("INSERT INTO message_parts(session_key,part_id,message_id,sequence,type,content,created_at,updated_at) VALUES(?,'p1','m1',1,'file',?,1,2)")
@@ -70,7 +69,7 @@ test('imports full exact record and copied attachments, replays original receipt
   assert.equal(result.replayed, false);
   const record = target_record(item);
   assert.equal(record.metadata.session_id, item.storage_id);
-  assert.equal(record.configuration.system_snapshot, 'original system');
+  assert.equal('system_snapshot' in record.configuration, false);
   assert.equal(record.messages.length, 1);
   const url = JSON.parse(record.message_parts[0].content).url;
   assert.equal(url, path.join(path.dirname(item.target.filename), 'session-files', item.storage_id, 'attachments/file.txt'));

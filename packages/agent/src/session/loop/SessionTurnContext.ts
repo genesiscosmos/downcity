@@ -25,10 +25,8 @@ class DefaultSessionTurnContext implements SessionTurnContext {
   private disposed = false;
   private workspace_env_snapshot?: Readonly<Record<string, string>>;
   private agent_systems_snapshot: readonly string[] = Object.freeze([]);
-  /** 整个 Turn 共享的扩展动态上下文。 */
+  /** 当前 Step 已提交的扩展动态上下文；重试从原请求恢复。 */
   private power_context_blocks_snapshot: readonly SessionHookContextBlock[] = Object.freeze([]);
-  /** 并发或重复解析时复用的唯一 Promise。 */
-  private power_context_blocks_promise?: Promise<readonly SessionHookContextBlock[]>;
   private observed_user_messages: SessionUserMessage[] = [];
   private pending_assistant_parts: SessionAssistantResultBatch[] = [];
   private turn_effects: ToolEffect[] = [];
@@ -158,23 +156,20 @@ class DefaultSessionTurnContext implements SessionTurnContext {
     });
   }
 
-  /** 每个 Turn 只执行一次 Power 动态上下文解析，并保存不可变快照。 */
+  /** 每步请求前重新检查必要更正，并提交本次不可变上下文。 */
   private async resolve_power_context_blocks(
     resolver: () => Promise<readonly SessionHookContextBlock[]>,
   ): Promise<readonly SessionHookContextBlock[]> {
-    this.power_context_blocks_promise ??= (async () => {
-      const blocks = await resolver();
-      this.power_context_blocks_snapshot = Object.freeze(
-        (Array.isArray(blocks) ? blocks : []).map((block) => Object.freeze({
-          ...block,
-          ...(block.citations
-            ? { citations: Object.freeze([...block.citations]) as unknown as string[] }
-            : {}),
-        })),
-      );
-      return this.power_context_blocks_snapshot;
-    })();
-    return await this.power_context_blocks_promise;
+    const blocks = await resolver();
+    this.power_context_blocks_snapshot = Object.freeze(
+      (Array.isArray(blocks) ? blocks : []).map((block) => Object.freeze({
+        ...block,
+        ...(block.citations
+          ? { citations: Object.freeze([...block.citations]) as unknown as string[] }
+          : {}),
+      })),
+    );
+    return this.power_context_blocks_snapshot;
   }
 
   /** 闭合当前运行拥有的全部资源。 */

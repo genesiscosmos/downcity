@@ -106,7 +106,7 @@ export interface SessionTurnContext {
     /** 当前 Step 已提交生效的 Agent instruction 快照。 */
     readonly agent_systems: readonly string[];
 
-    /** 当前 Turn 首次解析后冻结的扩展动态上下文。 */
+    /** 当前 Step 已提交的扩展动态上下文，重试保留原请求副本。 */
     readonly power_context_blocks: readonly SessionHookContextBlock[];
 
     /** 原子提交当前 Step 使用的 env 与 instruction 快照。 */
@@ -118,7 +118,7 @@ export interface SessionTurnContext {
       agent_systems: readonly string[];
     }): void;
 
-    /** 首次调用时解析并冻结动态上下文，后续 Step 与重试复用同一快照。 */
+    /** 在请求边界解析并提交动态上下文；重试由原输入直接恢复，不重新采集。 */
     resolve_power_context_blocks(
       resolver: () => Promise<readonly SessionHookContextBlock[]>,
     ): Promise<readonly SessionHookContextBlock[]>;

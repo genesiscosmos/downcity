@@ -29,18 +29,14 @@ export class AgentSessionConfiguration {
         && !is_deep_strict_equal(input.execution_profile, JSON.parse(configuration.execution_profile))) {
         throw new Error("session_execution_profile_conflict");
       }
-      if (input.system_snapshot !== undefined && input.system_snapshot !== null && !input.system_snapshot.trim()) {
-        throw new Error("session_system_snapshot_empty");
-      }
       database.prepare(`UPDATE sessions SET title = ?, model_label = ?, timezone = ?,
         revision = revision + 1 WHERE session_key = ?`)
         .run(input.title === undefined ? record.title : input.title,
           input.model_label === undefined ? record.model_label : input.model_label,
           input.timezone ?? record.timezone, record.session_key);
-      database.prepare(`UPDATE session_configuration SET execution_profile = ?, system_snapshot = ?
+      database.prepare(`UPDATE session_configuration SET execution_profile = ?
         WHERE session_key = ?`).run(
         input.execution_profile === undefined ? configuration.execution_profile : JSON.stringify(input.execution_profile),
-        input.system_snapshot === undefined ? configuration.system_snapshot : input.system_snapshot,
         record.session_key,
       );
       return { revision: record.revision + 1 };

@@ -92,8 +92,7 @@
 | `session_id` | `string` | 必填 | SDK core | 稳定 | |
 | `get_tools` | `() => Record<string, Tool>` | 必填 | SDK core | 稳定 | **每个 Step 检查点重新求值**，见 [`StepInput.ts:292`](../packages/agent/src/session/input/StepInput.ts) |
 | `logger` | `Logger` | 必填 | SDK core | 稳定 | |
-| `instruction_system_blocks` | `AgentSessionSystemBlock[]` | 必填 | SDK core | 稳定 | 创建时固定，之后不再动态读取 Agent instruction |
-| `get_instruction_system_blocks` | `() => AgentSessionSystemBlock[]` | 必填 | SDK core | 稳定 | 仅供 `syncshot()` 重新生成 |
+| `get_instruction_system_blocks` | `() => AgentSessionSystemBlock[]` | 必填 | SDK core | 稳定 | 每个 Turn 开始时读取当前 Agent instruction |
 | `get_workspace` | `() => WorkspaceRuntime \| undefined` | 必填 | SDK core | 稳定 | 未绑定时返回 undefined |
 | `get_hooks` | `() => ToolHookSet` | 必填 | SDK core | 稳定 | 每个 Step 检查点重新求值 |
 | `get_agent_model` | `() => ModelClient \| undefined` | 必填 | SDK core | 稳定 | 会话未设模型时的回退来源 |

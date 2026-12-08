@@ -99,8 +99,7 @@ CREATE INDEX sessions_workspace_list ON sessions(workspace_id, type, kind, archi
 
 CREATE TABLE session_configuration (
   session_key INTEGER PRIMARY KEY REFERENCES sessions(session_key) ON DELETE CASCADE,
-  execution_profile TEXT CHECK (execution_profile IS NULL OR (json_valid(execution_profile) AND json_type(execution_profile) = 'object')),
-  system_snapshot TEXT
+  execution_profile TEXT CHECK (execution_profile IS NULL OR (json_valid(execution_profile) AND json_type(execution_profile) = 'object'))
 ) STRICT;
 
 CREATE TABLE messages (

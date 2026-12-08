@@ -49,7 +49,7 @@ export interface SessionComposeState {
   instruction_system_blocks: readonly AgentSessionSystemBlock[];
   /** 当前 Step 捕获的扩展 system blocks。 */
   power_system_blocks: readonly AgentSessionSystemBlock[];
-  /** 当前 Turn 冻结的 Power 动态上下文。 */
+  /** 当前 Step 请求前采集的 Power 动态上下文，重试保留原输入。 */
   power_context_blocks: readonly SessionHookContextBlock[];
 }
 
@@ -136,11 +136,11 @@ export interface SessionContextDiagnostics {
 
 /** Composer 为一次模型 Step 生成的完整输入。 */
 export interface SessionStepInput {
-  /** 当前 Step 的基础 system messages；首次组装后由 Session 冻结，显式刷新前保持不变。 */
+  /** 当前 Turn 的基础 system messages；同轮 Step 复用，必要更正在请求边界替换同源块。 */
   system: SessionSystemMessage[];
   /** 与基础 system messages 对应的可解释 blocks；不包含动态摘要。 */
   system_blocks?: AgentSessionSystemBlock[];
-  /** 每次 compose 重新生成的 system 上下文，追加在基础快照之后；不参与冻结或快照持久化。 */
+  /** 每次 compose 生成的动态 system 上下文，追加在 Turn 基线后；其派生状态由 Composer 独立持久化。 */
   context_system_blocks?: AgentSessionSystemBlock[];
   /** 当前 Step 已转换完成的标准模型消息。 */
   messages: ModelMessage[];

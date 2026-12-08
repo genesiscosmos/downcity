@@ -113,12 +113,6 @@ export interface AgentSession extends AgentSessionActor {
   /** 修改当前 Session 的用户可见标题并发布 canonical mutation。 */
   rename(title: string): Promise<string>;
 
-  /** 显式持久化当前 Session 的基础 system 快照，不包含 Composer 动态摘要。 */
-  snapshot(): Promise<void>;
-
-  /** 使用 Agent 当前 instruction 与 Power 显式刷新基础 system，动态摘要独立更新。 */
-  syncshot(): Promise<void>;
-
   /** 排队压缩 Session 的稳定历史；运行中也可提交，执行后返回是否产生新摘要，失败时拒绝。 */
   compact(): Promise<boolean>;
 

@@ -69,12 +69,6 @@ export interface SessionStorage extends SessionDescriptor {
   write_metadata(metadata: SessionHistoryMeta): Promise<void>;
   /** 原子绑定不可变执行配置；已有配置不一致时拒绝，供幂等创建和恢复使用。 */
   bind_execution_profile(reference: import("@/types/agent/SessionExecutionProfile.js").SessionExecutionProfileReference): Promise<void>;
-  /** 判断 Session 是否存在显式 system snapshot。 */
-  has_instruction(): Promise<boolean>;
-  /** 读取显式 system snapshot。 */
-  read_instruction(): Promise<string | null>;
-  /** 原子写入显式 system snapshot。 */
-  write_instruction(instruction: string): Promise<void>;
 
   /** 定向读取最近实际计量与包含清空操作的持久版本，不恢复执行器。 */
   read_context_usage(): Promise<import("@downcity/type").SessionContextUsageState>;

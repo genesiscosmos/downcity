@@ -808,7 +808,6 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
         return profile?.resources.tools ?? this.resolve_session_context({ ...normalize_session_descriptor(resolved_descriptor), workspace }).get_tools();
       },
       logger: context.logger,
-      instruction_system_blocks: instruction_blocks(),
       get_instruction_system_blocks: instruction_blocks,
       get_workspace: () => context.get_workspace(),
       agent: execution_model ? Object.freeze({

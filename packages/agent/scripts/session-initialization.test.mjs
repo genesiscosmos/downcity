@@ -5,12 +5,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Session } from "../bin/session/Session.js";
+import { DefaultSessionComposer } from "../bin/session/input/composer/DefaultSessionComposer.js";
 
 /** 创建可以精确观测初始化调用次数的最小 Session。 */
 function create_session(overrides = {}) {
   const calls = {
     initialize_messages: 0,
-    read_instruction: 0,
+    initialize_composer: 0,
     read_metadata: 0,
     write_metadata: 0,
   };
@@ -34,10 +35,7 @@ function create_session(overrides = {}) {
       read_checkpoint: async () => null,
       insert_checkpoint: async () => {},
     }),
-    read_instruction: async () => {
-      calls.read_instruction += 1;
-      return await overrides.read_instruction?.(calls.read_instruction) ?? null;
-    },
+    read_instruction: async () => { throw new Error("obsolete system must never be restored"); },
     read_metadata: async () => {
       calls.read_metadata += 1;
       return await overrides.read_metadata?.(calls.read_metadata) ?? {};
@@ -45,8 +43,6 @@ function create_session(overrides = {}) {
     write_metadata: async () => {
       calls.write_metadata += 1;
     },
-    has_instruction: async () => false,
-    write_instruction: async () => {},
   };
   const session = new Session({
     agent_id: "initialization-agent",
@@ -58,7 +54,12 @@ function create_session(overrides = {}) {
     session_id: store.session_id,
     get_tools: () => ({}),
     logger: { log: async () => {} },
-    instruction_system_blocks: [],
+    composer: Object.assign(new DefaultSessionComposer(), {
+      initialize: async () => {
+        calls.initialize_composer += 1;
+        await overrides.initialize_composer?.(calls.initialize_composer);
+      },
+    }),
     get_instruction_system_blocks: () => [],
     resolve_workspace: () => undefined,
     get_workspace: () => undefined,
@@ -82,7 +83,7 @@ function create_gate() {
 test("Session 并发初始化共享完整初始化图", async () => {
   const gate = create_gate();
   const { calls, session } = create_session({
-    read_instruction: async () => {
+    initialize_composer: async () => {
       await gate.promise;
       return null;
     },
@@ -92,7 +93,7 @@ test("Session 并发初始化共享完整初始化图", async () => {
   const second = session.initialize();
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(calls.initialize_messages, 1);
-  assert.equal(calls.read_instruction, 1);
+  assert.equal(calls.initialize_composer, 1);
   assert.equal(calls.read_metadata, 1);
   assert.ok(calls.write_metadata <= 1);
 
@@ -102,7 +103,7 @@ test("Session 并发初始化共享完整初始化图", async () => {
   assert.equal(await session.initialize(), session);
   assert.deepEqual(calls, {
     initialize_messages: 1,
-    read_instruction: 1,
+    initialize_composer: 1,
     read_metadata: 1,
     write_metadata: 1,
   });
@@ -110,15 +111,15 @@ test("Session 并发初始化共享完整初始化图", async () => {
 
 test("StepInput 初始化失败后允许 Session 重试", async () => {
   const { calls, session } = create_session({
-    read_instruction: async (attempt) => {
-      if (attempt === 1) throw new Error("instruction unavailable");
+    initialize_composer: async (attempt) => {
+      if (attempt === 1) throw new Error("composer unavailable");
       return null;
     },
   });
 
-  await assert.rejects(session.initialize(), /instruction unavailable/);
+  await assert.rejects(session.initialize(), /composer unavailable/);
   await session.initialize();
-  assert.equal(calls.read_instruction, 2);
+  assert.equal(calls.initialize_composer, 2);
   assert.equal(calls.initialize_messages, 1);
   assert.equal(calls.read_metadata, 1);
 });
@@ -135,6 +136,6 @@ test("SessionState 恢复失败后允许 Session 重试", async () => {
   await session.initialize();
   assert.equal(calls.read_metadata, 2);
   assert.equal(calls.write_metadata, 1);
-  assert.equal(calls.read_instruction, 1);
+  assert.equal(calls.initialize_composer, 1);
   assert.equal(calls.initialize_messages, 1);
 });

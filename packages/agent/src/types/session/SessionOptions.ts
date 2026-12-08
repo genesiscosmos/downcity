@@ -126,22 +126,7 @@ export interface SessionOptions extends SessionDescriptor {
    */
   logger: Logger;
 
-  /**
-   * 当前 Session 创建时绑定的 instruction system blocks。
-   *
-   * 关键点（中文）
-   * - Session 创建后不再动态读取 Agent instruction。
-   * - `session.snapshot()` 显式持久化基础 system 快照，Composer 动态摘要不参与保存。
-   */
-  instruction_system_blocks: AgentSessionSystemBlock[];
-
-  /**
-   * 读取当前 Agent configured instruction system blocks。
-   *
-   * 关键点（中文）
-   * - 仅供 `session.syncshot()` 显式重新生成 system 使用。
-   * - 普通 Session 执行沿用基础 system snapshot，动态上下文由 Composer 逐步生成。
-   */
+  /** 在每个 Turn 开始时读取当前 Agent instruction，同轮 Step 复用确定基线。 */
   get_instruction_system_blocks: () => AgentSessionSystemBlock[];
 
   /** 读取当前 Session 的当前目录；未绑定时返回 undefined。 */

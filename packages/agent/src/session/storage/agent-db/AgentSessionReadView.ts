@@ -46,7 +46,7 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
     configuration: async () => {
       await assert_record();
       const config = await lease.read<AgentSessionConfigurationRow>({ command: "configuration", session_id: row.session_id });
-      return { system_snapshot: config.system_snapshot,
+      return {
         ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) } : {}),
       };
     },

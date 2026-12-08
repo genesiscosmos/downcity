@@ -12,10 +12,10 @@ export const SESSION_HOOK_POINTS = Object.freeze({
   /** 使用模型前校验捕获的来源和授权；guard 只能拒绝执行，不能替换模型。 */
   model_execution: "session.model_execution",
 
-  /** 建立 Session system snapshot 时允许 Hook 追加命名 blocks。 */
+  /** 每个 Turn 捕获 system 基线或当前配置预览时允许 Hook 追加命名 blocks。 */
   system_context: "session.system_context",
 
-  /** 当前 Turn 首次组装模型输入时允许 Hook 追加低权限参考 blocks。 */
+  /** 每步请求前允许 Hook 追加参考 blocks 或提交必要同源更正；重试复用原输入。 */
   turn_context: "session.turn_context",
 
   /** 模型与工具执行开始或暂停时通知 Hook；不持久化、不重放。 */

@@ -120,7 +120,7 @@ test("full projection exceeds old truncation limits, deletion explicitly retires
   await provider.transactions.commit({ access, scope: "agent", commit_id: "remove-rule", changes: [{ operation: "delete", memory_id: removed.memory_id, expected_version: removed.version, sources: management_memory_sources("delete-op", {}) }] });
   const updates = await build_profile_updates(profile, access.agent_id, [{ source: "power", name: "memory/core/agent", content: mark_profile_snapshot(frozen) }]);
   const update = updates.find((block) => block.name === "memory/update/agent");
-  assert.ok(update.content.includes(removed.memory_id)); assert.ok(!update.checkpoint_block.content.includes(removed.content));
+  assert.ok(!update.checkpoint_block.content.includes(removed.memory_id)); assert.ok(!update.checkpoint_block.content.includes(removed.content));
   assert.equal(update.checkpoint_block.position, "after_instruction");
 });
 
@@ -291,16 +291,15 @@ test("background Task facts retain internal inputs and commit knowledge without 
   assert.equal(receipt.changes[0].record.session_id, undefined); assert.equal("sources" in receipt.changes[0].record, false);
 });
 
-test("generic context checkpoint preserves frozen ordering and rejects cross-Power replacement", async () => {
-  let written;
-  const instance = { frozen_blocks: [
+test("context checkpoint replaces the Turn baseline without storage and rejects cross-Power writes", () => {
+  const baseline = { instruction_blocks: [], blocks: [
     { source: "instruction", name: "identity", content: "identity" },
     { source: "power", name: "example/core", content: "old constraints", position: "after_instruction" },
     { source: "session", name: "context", content: "session" },
-  ], write_snapshot: async (blocks) => { written = blocks; } };
-  await StepInput.prototype.refresh_context_snapshot.call(instance, [{ source_power: "example", name: "update", content: "new", trust_level: "reference",
+  ] };
+  StepInput.prototype.apply_context_updates.call({}, baseline, [{ source_power: "example", name: "update", content: "new", trust_level: "reference",
     checkpoint_block: { source: "power", name: "example/core", content: "complete current constraints", position: "before_session" } }]);
-  assert.deepEqual(written.map(block => block.name), ["identity", "example/core", "context"]);
-  assert.equal(written[1].position, "after_instruction"); assert.equal(written[1].content, "complete current constraints");
-  await assert.rejects(StepInput.prototype.refresh_context_snapshot.call(instance, [{ source_power: "foreign", checkpoint_block: { source: "power", name: "example/core", content: "forged" } }]), /ownership/);
+  assert.deepEqual(baseline.blocks.map(block => block.name), ["identity", "example/core", "context"]);
+  assert.equal(baseline.blocks[1].position, "after_instruction"); assert.equal(baseline.blocks[1].content, "complete current constraints");
+  assert.throws(() => StepInput.prototype.apply_context_updates.call({}, baseline, [{ source_power: "foreign", checkpoint_block: { source: "power", name: "example/core", content: "forged" } }]), /ownership/);
 });

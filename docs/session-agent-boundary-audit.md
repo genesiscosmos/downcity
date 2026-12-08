@@ -66,8 +66,7 @@ Agent 持有身份、默认模型、静态 instruction、自有工具与唯一 S
 | `session_id` | `string` | — | SDK core | 装配协议 | 集合先分配；:106 |
 | `get_tools` | `() => Record<string, AgentTool>` | — | SDK core | 装配协议 | 每 Step 读取；:109 |
 | `logger` | `Logger` | — | SDK core | 装配协议 | 统一日志；:113 |
-| `instruction_system_blocks` | `AgentSessionSystemBlock[]` | — | SDK core | 装配协议 | 创建时捕获；:122 |
-| `get_instruction_system_blocks` | `() => AgentSessionSystemBlock[]` | — | SDK core | 装配协议 | syncshot 刷新来源；:131 |
+| `get_instruction_system_blocks` | `() => AgentSessionSystemBlock[]` | — | SDK core | 装配协议 | 每个 Turn 读取当前配置 |
 | `get_workspace` | `() => WorkspaceRuntime \| undefined` | — | SDK core | 装配协议 | 目录 getter；:134 |
 | `get_hooks` | `() => ToolHookSet` | — | SDK core | 装配协议 | 每 Step 读取；:137 |
 | `get_agent_model` | `() => ModelClient \| undefined` | — | SDK core | 装配协议 | 默认模型；:141 |
@@ -141,7 +140,7 @@ Agent 持有身份、默认模型、静态 instruction、自有工具与唯一 S
 
 - **T**：Agent 自定义工具、已注入 Workspace 的工具、本 Turn Prompt Powers。标准 Workspace 提供文件/搜索，Shell 只以 Power 暴露；自定义 Workspace 可以不同。[WorkspaceTools.ts:18](../packages/city/src/workspace/tool/WorkspaceTools.ts#L18)、[Workspace.ts:72](../packages/city/src/workspace/Workspace.ts#L72)
 - **P**：当前 City 注册且编译可见的 Power；独立 SDK Agent 不自动拥有 City Power。City 装配内置 context/ai/agent/session 与 shell，宿主还可增减。memory/web/mcp/task 等不能写成所有 SDK Session 必有。[City.ts:118](../packages/city/src/city/runtime/City.ts#L118)、[:204](../packages/city/src/city/runtime/City.ts#L204)、[CityPowerRuntime.ts:396](../packages/city/src/city/power/CityPowerRuntime.ts#L396)
-- **S**：身份 + 调用方 instruction + SDK core，经 Composer 加 Session facts、Power system。安装 MemoryPower 时读 User 与当前 Agent Profile，不是按六个 type 维护六套 profile。完整 system 首次组装冻结，syncshot 刷新；自定义 Composer/Power 可改变内容。[AgentInstructions.ts:68](../packages/agent/src/agent/AgentInstructions.ts#L68)、[StepInput.ts:146](../packages/agent/src/session/input/StepInput.ts#L146)、[MemoryPower.ts:225](../packages/implementations/powers/src/memory/MemoryPower.ts#L225)
+- **S**：身份 + 调用方 instruction + SDK core，经 Composer 加 Session facts、Power system。安装 MemoryPower 时读 User 与当前 Agent Profile，不是按六个 type 维护六套 profile。每个 Turn 组装当前 system，同轮 Step 复用基线并在请求前处理必要更正；自定义 Composer/Power 可改变内容。[AgentInstructions.ts:68](../packages/agent/src/agent/AgentInstructions.ts#L68)、[StepInput.ts:146](../packages/agent/src/session/input/StepInput.ts#L146)、[MemoryPower.ts:225](../packages/implementations/powers/src/memory/MemoryPower.ts#L225)
 - **A**：自身 Session 的交互/审批端口，默认 ask，可配置 always-allow。Power 的 access=write 不等于请求审批；approval=true 才进入统一审批。需要审批却缺端口或 Tool Call 身份时明确失败。[Session.ts:110](../packages/agent/src/session/Session.ts#L110)、[PowerActionApproval.ts:31](../packages/city/src/power/core/PowerActionApproval.ts#L31)、[PowerActionExecution.ts:145](../packages/city/src/power/core/PowerActionExecution.ts#L145)
 
 | 来源类型 | 工具组 | Power 与协作权限 | Workspace 权限 | system prompt / profile | 审批范围 |
