@@ -81,7 +81,7 @@ function request_budget_error(reason: string, diagnostic: ReturnType<typeof meas
   return new Error(`Model request exceeds input budget: ${reason} (category=${category}, estimated_input_tokens=${estimated_input_tokens}, input_budget=${input_budget}, fixed_tokens=${fixed_tokens}, available_tokens=${available_tokens}, largest_item=${JSON.stringify(largest_item)})`);
 }
 
-/** 发送前先推进稳定历史再重新测量；固定开销不足、缺失窗口或有界推进失败均终止。 */
+/** 已知窗口时在发送前推进稳定历史并重新测量；窗口未知时保留诊断并直接发送。 */
 export async function fit_request(input: {
   /** 每次推进后重新读取派生 checkpoint 并组装最终输入。 */
   resolve: () => Promise<SessionStepExecutionInput>;
@@ -109,7 +109,8 @@ export async function fit_request(input: {
     await input.report({ ...diagnostic, advance_count });
     input.signal.throwIfAborted();
     const { input_budget, estimated_input_tokens, fixed_tokens } = diagnostic;
-    if (input_budget === null) throw new Error(`Model context window metadata is required for request budgeting (model_id=${step.model.id}, estimated_input_tokens=${estimated_input_tokens})`);
+    // 未声明窗口不代表超限；保留估算，由 Provider 校验实际上下文上限。
+    if (input_budget === null) return step;
     if (fixed_tokens >= input_budget) throw request_budget_error("fixed system/tools exhaust the input budget", diagnostic);
     if (estimated_input_tokens <= input_budget) return step;
     if (estimated_input_tokens >= previous_tokens) throw request_budget_error("context compaction made no request-budget progress", diagnostic);
