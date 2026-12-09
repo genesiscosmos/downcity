@@ -175,14 +175,14 @@ export class LocalGroupSessionStore implements GroupSessionStore {
     return path.join(this.area_path(area), encodeURIComponent(String(session_id || "").trim()));
   }
 
-  /** 列出某个区的全部 Session metadata，按最近更新倒序。 */
+  /** 列出某个区的内容摘要，按真实消息时间倒序；每条仅读消息日志尾页。 */
   private async list_area_metadata(area: SessionArea): Promise<GroupSessionHistoryMeta[]> {
     const area_path = this.area_path(area);
     if (!(await this.files.path_exists(area_path))) return [];
     const entries = await this.files.read_directory(area_path);
     const metadata: GroupSessionHistoryMeta[] = [];
     for (const entry of entries.filter((item) => item.is_directory)) {
-      metadata.push(await this.session(decode_session_id(entry.name), area).read_metadata_readonly());
+      metadata.push(await this.session(decode_session_id(entry.name), area).read_content_metadata());
     }
     return metadata.sort((left, right) => right.updated_at - left.updated_at);
   }

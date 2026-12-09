@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { PowerManagement, code_power_view } from "../process/power/PowerManagement.js";
 import { power_options, run_power_command, type PowerCommandOptions } from "./PowerCommandSupport.js";
 import { register_power_configuration } from "./PowerConfiguration.js";
-import type { ExtensionManager } from "@downcity/city/local";
+import type { PowerSourceManager } from "@downcity/city/local";
 import { resolve_cli_agent_target } from "@/city/agent/AgentSelection.js";
 import { callServer } from "@/city/process/daemon/Client.js";
 import { run_interactive_power_manager } from "@/city/process/power/InteractivePowerManager.js";
@@ -55,7 +55,7 @@ export function registerPowersCommand(program: Command): void {
       .action(async (power_id: string, options: PowerCommandOptions) => await run_power_command(options, async () => {
         const manager = new PowerManagement(options.root);
         const operation_id = options.operationId ?? randomUUID();
-        return { power: method === "uninstall" ? await manager.uninstall(power_id, operation_id) : await manager.refresh(power_id, operation_id) };
+        return { power: method === "uninstall" ? await manager.uninstall(power_id, operation_id) : await manager.refresh(power_id, operation_id, method === "update") };
       }));
   }
 
@@ -64,12 +64,12 @@ export function registerPowersCommand(program: Command): void {
 
   for (const method of ["definitions", "connections"] as const) {
     power_options(power.command(method))
-      .action(async (options: PowerCommandOptions) => await run_power_command(options, async () => await new PowerManagement(options.root).code.call(`extension.${method}`)));
+      .action(async (options: PowerCommandOptions) => await run_power_command(options, async () => await new PowerManagement(options.root).code.call(`power.${method}`)));
   }
   power_options(power.command("operation <operation_id>"))
     .action(async (operation_id: string, options: PowerCommandOptions) => await run_power_command(options, async () => {
-      const operation = await new PowerManagement(options.root).code.call("extension.operation", { operation_id }) as ReturnType<ExtensionManager["operation"]>;
-      return operation ? { operation_id: operation.operation_id, power_id: operation.extension_id, power: operation.result ? code_power_view(operation.result) : null } : { operation_id, found: false };
+      const operation = await new PowerManagement(options.root).code.call("power.operation", { operation_id }) as ReturnType<PowerSourceManager["operation"]>;
+      return operation ? { operation_id: operation.operation_id, power_id: operation.power_id, power: operation.result ? code_power_view(operation.result) : null } : { operation_id, found: false };
     }));
 
   register_power_configuration(power);
@@ -79,7 +79,6 @@ export function registerPowersCommand(program: Command): void {
 /** 注册运行中 Agent 的 Action 调用命令。 */
 function register_action_command(power: Command): void {
   power.command("action <power_id> <action_name> [agent_id]")
-    .option("--entry <entry_id>", "Runtime entry from power inspect")
     .option("--input <json>", t({ zh: "Action 输入 JSON", en: "Action input JSON" }))
     .option("--host <host>", t({ zh: "覆盖 Gateway host", en: "override Gateway host" }))
     .option("--port <port>", t({ zh: "覆盖 Gateway port", en: "override Gateway port" }), parsePort)

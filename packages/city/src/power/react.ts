@@ -135,3 +135,8 @@ export type {
 } from "./types/PowerRenderer.js";
 
 export { activity_error_reason, with_activity_error } from "./renderer/ActivityError.js";
+
+export { create_power_ui, power_ui_capabilities, get_power_ui_definition_error, power_ui_definition_identity } from "./PowerUi.js";
+export type { PowerUiRegistration, PowerUiOptions, PowerUiHostProps, PowerUiSlot } from "./PowerUi.js";
+
+export { mount_power_ui_styles } from "./PowerUiStyles.js";

@@ -172,7 +172,7 @@ export class CityPowerLifecycle {
   /** 同步分配唯一生命周期上下文，尚未运行 initialize。 */
   private create_record(registration: CityPowerRegistration, initialization_abort: AbortController): CityPowerRecord {
     const power_id = normalize_id(registration.power.name);
-    const scope = this.options.runtime.storage.open_scope(["powers", power_id]);
+    const scope = this.options.runtime.storage.open_scope(["powers", power_id, "data", "shared"]);
     const logger = get_logger();
     logger.bind_storage(scope.files, scope.root_path);
     const host_actions: CityPowerRecord["host_actions"] = new Map();

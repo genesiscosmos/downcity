@@ -25,6 +25,7 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
   const messages = new AgentSessionMessages(owner);
   const configuration = new AgentSessionConfiguration(owner);
   switch (operation.command) {
+    case "workspace_activity": return catalog.workspace_activity();
     case "ensure_creation": return catalog.ensure_creation(operation.operation_id, operation.input);
     case "variable_get": return read_agent_variable(owner, operation.key);
     case "lifecycle_evidence": return read_agent_session_lifecycle(owner);

@@ -1,7 +1,7 @@
 /** 已提交的低频资源变更；只传身份与版本，不携带秘密或编辑器状态。 */
 export interface ResourceChange {
   /** 变更资源所属领域；运行中消息、进度和 Session mutation 使用既有专用通道。 */
-  kind: "agent" | "workspace" | "environment" | "power" | "city_token" | "settings" | "group" | "town" | "extension" | "city_remote";
+  kind: "agent" | "workspace" | "environment" | "power" | "city_token" | "settings" | "group" | "town" | "city_remote";
   /** 领域内稳定身份；全局偏好或环境使用 global。 */
   id: string;
   /** 已提交的创建、更新或删除。 */

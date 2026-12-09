@@ -9,7 +9,7 @@ import {
   assert_current_data_layout,
   get_local_database_path,
   LocalDatabase,
-  ExtensionPlatform,
+  LocalPowerPlatform,
   resolve_local_root_path,
 } from "@downcity/city/local";
 import {
@@ -25,7 +25,7 @@ import { CityTokenRepository } from "@downcity/city/local";
 /** CLI 进程使用的一组本地数据依赖。 */
 export interface CliLocalData {
   /** 当前 root 唯一扩展目录和管理服务；不自行持有租约。 */
-  extensions: ExtensionPlatform;
+  power_sources: LocalPowerPlatform;
   /** 用户级数据根目录。 */
   root_path: string;
   /** 无业务语义的 SQLite Adapter。 */
@@ -56,8 +56,8 @@ export function create_cli_local_data(root_path_input?: string): CliLocalData {
   const powers = new PowerRepository(root_path);
   const city_tokens = new CityTokenRepository(database);
   const town_connections = new TownConnectionRepository(database);
-  const extensions = new ExtensionPlatform(database, root_path, agents);
-  return { root_path, database, agents, workspaces, powers, settings, city_tokens, town_connections, extensions };
+  const power_sources = new LocalPowerPlatform(root_path, agents);
+  return { root_path, database, agents, workspaces, powers, settings, city_tokens, town_connections, power_sources };
 }
 
 /** 在短连接本地数据依赖上执行同步操作。 */

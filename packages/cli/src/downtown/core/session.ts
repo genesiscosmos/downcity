@@ -3,12 +3,18 @@
  *
  * 关键说明（中文）
  * - downtown 的 server profile、管理员会话、Cloudflare account 与语言写入 `downcity.db`。
- * - 配置通过共享 LocalSettingRepository 保存，避免配置读写散落在业务模块。
+ * - 配置通过共享 LocalSettingRepository 保存；仅初始化设置表，不装配 City 或 Power。
  * - user session 由 `city` 维护，本模块只负责 Downtown admin 管理态。
  * - registry 不保存当前操作目标，每次操作由调用方显式指定或交互选择。
  */
 
-import { with_cli_local_data } from "@/city/runtime/LocalData.js";
+import {
+  ensure_local_settings_schema,
+  get_local_database_path,
+  LocalDatabase,
+  LocalSettingRepository,
+  resolve_local_root_path,
+} from "@downcity/city/local";
 import { normalizeBaseUrl } from "@/downtown/core/env.js";
 import type { CliLocale } from "@/shared/types/CliLocale.js";
 import type {
@@ -460,12 +466,23 @@ function deriveServerName(baseUrl: string): string {
   }
 }
 
+/** Downtown 管理态只依赖平台设置；连接在同步读写结束后立即关闭。 */
+function with_local_settings<TResult>(handler: (settings: LocalSettingRepository) => TResult): TResult {
+  const database = new LocalDatabase({ filename: get_local_database_path(resolve_local_root_path()) });
+  try {
+    ensure_local_settings_schema(database);
+    return handler(new LocalSettingRepository(database));
+  } finally {
+    database.close();
+  }
+}
+
 function readStoredConfig(): Record<string, unknown> | undefined {
-  return with_cli_local_data((data) =>
-    data.settings.get<Record<string, unknown>>(DOWNTOWN_CONFIG_KEY) ?? undefined
+  return with_local_settings((settings) =>
+    settings.get<Record<string, unknown>>(DOWNTOWN_CONFIG_KEY) ?? undefined
   );
 }
 
 function writeStoredConfig(config: ClientConfig): void {
-  with_cli_local_data((data) => data.settings.set(DOWNTOWN_CONFIG_KEY, config));
+  with_local_settings((settings) => settings.set(DOWNTOWN_CONFIG_KEY, config));
 }

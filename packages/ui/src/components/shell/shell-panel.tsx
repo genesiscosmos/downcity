@@ -11,7 +11,7 @@ import { PanelResizeHandle } from "./panel-resize-handle";
 const panel_transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** 两侧面板始终处于普通布局流，宽度动画与调宽把手复用同一宿主原语。 */
-export function ShellPanel({ side, collapsed, width, min_width, max_width, label, resize_label,
+export function ShellPanel({ side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
   on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: ShellPanelProps) {
   const target_width = collapsed ? 0 : width;
   const last_content_width = useRef(width);
@@ -44,7 +44,7 @@ export function ShellPanel({ side, collapsed, width, min_width, max_width, label
     const complete = () => {
       if (collapsed) complete_ref.current?.();
     };
-    if (remaining > 0 && !reduce_motion) {
+    if (remaining > 0 && !reduce_motion && animate_visibility) {
       const animation = animate(animated_width, target_width, {
         ...panel_transition,
         duration: remaining / 1000,
@@ -55,7 +55,7 @@ export function ShellPanel({ side, collapsed, width, min_width, max_width, label
     transition_deadline.current = 0;
     animated_width.set(target_width);
     complete();
-  }, [animated_width, collapsed, reduce_motion, target_width]);
+  }, [animated_width, collapsed, reduce_motion, target_width, animate_visibility]);
 
   return <div className="ui-shell-panel-host">
     <motion.aside ref={panel_ref} id={id} style={{ width: animated_width }}

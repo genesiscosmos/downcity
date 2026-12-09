@@ -1,0 +1,42 @@
+/**
+ * 扩展命令的本机路由。已有宿主只走其管理通道，禁止失败后离线越权；
+ * 无宿主时显式取得租约，只准备快照和登记，不执行入口或创建 City。
+ */
+import path from "node:path";
+import { create_cli_builtin_power_registrations } from "../runtime/AgentAssembly.js";
+import fs from "node:fs";
+import { read_city_host_state } from "@downcity/city";
+import { RootLease, LocalDatabase, PowerSourceRepository, PowerSourceManager, PowerSourceService, resolve_resource_root, LocalHostClient, resolve_power_source_host_modules, normalize_power_source, PowerSourceFailure } from "@downcity/city/local";
+
+/** 生命周期只覆盖单次 CLI 调用，在线状态由实际宿主投影。 */
+export class PowerSourceClient {
+  readonly root_path: string;
+
+  constructor(root?: string) { this.root_path = resolve_resource_root(root); }
+
+  async call(method: string, input: Record<string, unknown> = {}): Promise<unknown> {
+    if (method === "power.add" && typeof input.source === "string") {
+      const source = await normalize_power_source(input.source, process.cwd(), typeof input.ref === "string" ? input.ref : undefined);
+      if (source.kind === "local") input = { ...input, source: source.location, cwd: process.cwd() };
+    }
+    const client = await LocalHostClient.connect({ root_path: this.root_path });
+    if (client) {
+      try { return await client.call(method, input, { timeout_ms: 360000 }); }
+      finally { await client.close(); }
+    }
+    const readonly = ["power.list", "power.show", "power.operation", "power.configuration", "power.definitions", "power.connections", "power.powers"].includes(method);
+    if (readonly && !fs.existsSync(path.join(this.root_path, "powers"))) {
+      if (["power.list", "power.powers"].includes(method)) return [];
+      throw new PowerSourceFailure("power_not_found", "PowerSource project was not found", "source", 2);
+    }
+    if (["power.definitions", "power.connections", "power.select_connection"].includes(method)) throw new PowerSourceFailure("host_required", "Capability selection requires a running host; offline commands never execute entries", "host", 5);
+    const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
+    let database: LocalDatabase | undefined;
+    try {
+      if (await read_city_host_state(this.root_path)) throw new PowerSourceFailure("host_unreachable", "A host became active; retry through its management channel", "host", 5);
+      const repository = new PowerSourceRepository(this.root_path, !readonly);
+      const manager = new PowerSourceManager(repository, { root_path: this.root_path, assert_power_id: (power_id) => { if (create_cli_builtin_power_registrations().some((registration) => registration.power.name === power_id)) throw new Error(`Power ID conflict: ${power_id}`); }, host_modules: readonly ? {} : resolve_power_source_host_modules() });
+      return await new PowerSourceService(manager).dispatch(method, input);
+    } finally { database?.close(); lease.release(); }
+  }
+}

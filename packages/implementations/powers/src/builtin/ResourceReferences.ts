@@ -15,7 +15,7 @@ export function create_builtin_agent_reference_owners(root_path: string, immutab
     { id: "messenger", configuration_agent_ids: messenger_configuration_agent_ids, inspect: async (agent_id) => (await read_messenger_agent_references(messenger_storage_path(root_path), new PowerRepository(root_path).get_config("messenger"), agent_id, immutable)).map(details => finding("messenger", details)) },
     { id: "memory", configuration_agent_ids: memory_configuration_agent_ids, inspect: async (agent_id) => [
       ...(memory_configuration_agent_ids(new PowerRepository(root_path).get_config("memory")).includes(agent_id) ? [finding("memory", { kind: "memory_execution_agent", agent_id })] : []),
-      ...(await read_memory_agent_references(path.join(root_path, "powers", "memory"), agent_id)).map(details => finding("memory", details)),
+      ...(await read_memory_agent_references(path.join(root_path, "powers", "memory", "data", "shared"), agent_id)).map(details => finding("memory", details)),
     ] },
   ];
 }

@@ -128,7 +128,8 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
   tone = "default",
   leading,
   leading_shape,
-  leading_interactive = false,
+  icon_only = false,
+  leading_indicator,
   tree,
   description,
   trailing,
@@ -158,7 +159,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
         ? tree.leading
         : <span aria-hidden="true" className={sidebar_tree_chevron_placeholder_class_name} />)
     : leading !== undefined
-      ? <SidebarLeading shape={leading_shape ?? (variant === "agent" ? "avatar" : "icon")} interactive={leading_interactive}>{leading}</SidebarLeading>
+      ? <SidebarLeading shape={leading_shape ?? (variant === "agent" ? "avatar" : "icon")} class_name={leading_indicator ? "relative" : undefined}>{leading}{leading_indicator ? <span className="ui-sidebar-leading-indicator">{leading_indicator}</span> : null}</SidebarLeading>
       : null;
   /** 树行名字前的图标；不传就没有（占位是调用点的事）。 */
   const inline_icon = tree?.icon ?? null;
@@ -173,6 +174,8 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
    * 行底是 `<div>`，可点的是里面那个标签按钮——**永远如此**，不因“有没有菜单”而变。
    * 这样两条历史分支的分叉（丢 `w-full`、标题排成一行）在结构上就不可能再发生。
    */
+  // One label button survives both states. Its transparent hit area covers the passive leading
+  // slot in icon-only mode; text fades without scaling or removing the row's geometry.
   const content = <>
     {leading_node}
     <SidebarRowLabel
@@ -189,19 +192,20 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
       on_double_click={on_double_click}
       // 原生 button 属性与 ref 转给标签按钮：它才是行里那个可聚焦元素，
       // 也是 `asChild` 合并 onClick / ref 的目标。
+      aria-label={icon_only && typeof title === "string" ? title : undefined}
       {...rest}
       ref={ref}
     />
     {/* 树行的行内左右内边距是 4（箭头要四边等距），而 trailing 不是箭头：
         文字与状态点没有自带内边距，贴到 4px 就顶住了行缘。这里补回普通行的 8px。 */}
-    {trailing != null ? <span className={cn("shrink-0 text-2xs text-muted-foreground", tree !== undefined && sidebar_tree_trailing_class_name)}>{trailing}</span> : null}
-    {actions !== undefined || menu !== undefined ? <span data-sidebar-actions="" className="flex shrink-0 items-center gap-0.5">
+    {trailing != null ? <span className={cn("ui-sidebar-item-trailing shrink-0 text-2xs text-muted-foreground", tree !== undefined && sidebar_tree_trailing_class_name)}>{trailing}</span> : null}
+    {actions !== undefined || menu !== undefined ? <span data-sidebar-actions="" inert={icon_only} aria-hidden={icon_only || undefined} className="ui-sidebar-item-actions flex shrink-0 items-center gap-0.5">
       {actions}
       {menu !== undefined ? <SidebarRowAction>{menu}</SidebarRowAction> : null}
     </span> : null}
   </>;
 
-  const row = <SidebarRow variant={variant} active={active} multi_line={multi_line} tree={tree !== undefined} class_name={cn(disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
+  const row = <SidebarRow variant={variant} active={active} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
   /**
    * 树行的缩进包在外面。
    *

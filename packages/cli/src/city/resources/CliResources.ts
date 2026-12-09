@@ -9,7 +9,7 @@ import { create_cli_agent, create_cli_agent_model, create_cli_workspace, resolve
 
 /** 将产品装配能力注入共用用例，门禁由宿主懒解析同时使用。 */
 export function create_cli_resources(data: CliLocalData, city: City, coordinator: ResourceCoordinator, town_host: CliTownHost, agent_main_workspaces: AgentMainWorkspaces): ResourceService {
-  return new ResourceService({ extensions: data.extensions, root_path: data.root_path, agents: data.agents,
+  return new ResourceService({ power_sources: data.power_sources, root_path: data.root_path, agents: data.agents,
     town: { capabilities: CLI_TOWN_CAPABILITIES, dispatch: (method, input) => town_host.dispatch(method, input) },
     workspaces: data.workspaces, coordinator, immutable: false,
     power_configuration_agent_ids: (power_id, config) => read_power_configuration_agent_ids(data.root_path, power_id, config),
@@ -32,7 +32,7 @@ export function create_cli_resources(data: CliLocalData, city: City, coordinator
     ],
     host: {
       city,
-      create_agent: async (config) => await create_cli_agent({ config, extensions: data.extensions, root_path: data.root_path, town: city.town, city }),
+      create_agent: async (config) => await create_cli_agent({ config, power_sources: data.power_sources, root_path: data.root_path, town: city.town, city }),
       resolve_model: async (model_id, config) => config ? create_cli_agent_model(config, city.town) : model_id ? await resolve_cli_agent_model(model_id, city.town) : undefined,
       resolve_workspace: async (config) => {
         coordinator.assert_available(undefined, config.workspace_id);

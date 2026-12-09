@@ -9,6 +9,9 @@ import type { AgentSessionAppendMessage, AgentSessionMessagePageInput, AgentSess
 
 /** 仅读取 canonical 事实的命令。 */
 export type AgentSessionReadCommand = {
+  /** 按 Workspace 聚合活动 Work 的内容时间；仅返回 ID 到毫秒时间的索引。 */
+  command: "workspace_activity";
+} | {
   /** 仅投影非归档 User Turn 身份、streaming 状态与 pending 交互标识，不返回正文。 */
   command: "lifecycle_evidence";
 } | {

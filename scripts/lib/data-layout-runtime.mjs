@@ -29,7 +29,7 @@ export async function load_layout_runtime() {
     },
   });
   try {
-    const modules = await Promise.all(["local/resources/RootLease.ts", "local/database/LocalDatabase.ts", "local/database/LocalSchema.ts", "local/repositories/UserRepository.ts"]
+    const modules = await Promise.all(["local/resources/RootLease.ts", "local/database/LocalDatabase.ts", "local/database/LocalSchema.ts", "local/repositories/UserRepository.ts", "local/runtime/LocalDataLayout.ts"]
       .map(name => import(path_to_file_url(path.join(source_root, name)).href)));
     return Object.assign({}, ...modules);
   } finally { hook.deregister(); }

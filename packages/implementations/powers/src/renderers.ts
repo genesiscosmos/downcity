@@ -1,5 +1,6 @@
 /** Downcity 官方 Power 的浏览器安全 Renderer 注册表，组合 activity 与已有业务 UI 插槽。 */
 
+import { create_power_ui, CITY_POWER_RENDERERS, type PowerUiOptions } from "@downcity/city/power/react";
 import { power_model_config_view } from "./shared/renderer/PowerModelConfig.js";
 import type { PowerRendererDefinition } from "@downcity/city/power/react";
 import { TASK_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
@@ -38,3 +39,8 @@ export const BUILTIN_POWER_RENDERERS: Readonly<Record<string, PowerRendererDefin
   web: WEB_POWER_RENDERER,
   email: EMAIL_POWER_RENDERER,
 };
+
+/** Complete common UI host with official defaults and explicit product adaptations. */
+export function create_powers_ui(options: Omit<PowerUiOptions, "default_renderers">) {
+  return create_power_ui({ ...options, default_renderers: { ...CITY_POWER_RENDERERS, ...BUILTIN_POWER_RENDERERS } });
+}

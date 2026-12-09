@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["react"]
   },
-  "include": ["downcity.ts", "src/**/*.ts", "shared/**/*.ts", "ui/**/*.ts", "ui/**/*.tsx"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "ui/**/*.ts"]
 }

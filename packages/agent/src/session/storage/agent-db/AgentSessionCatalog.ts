@@ -88,6 +88,15 @@ export class AgentSessionCatalog {
     return row as unknown as AgentSessionConfigurationRow;
   }
 
+  /** 按 Workspace 聚合所有活动 Work 内容，不依赖目录分页，不加载消息正文或执行器。 */
+  workspace_activity(): Record<string, number> {
+    return this.owner.read((database) => Object.fromEntries(database.prepare(`
+      SELECT workspace_id, MAX(MAX(updated_at, COALESCE(last_turn_finished_at, 0))) AS activity_at
+      FROM sessions WHERE archived = 0 AND type = 'work' AND workspace_id IS NOT NULL
+        AND message_count > 0 GROUP BY workspace_id
+    `).all().map((row) => [String(row.workspace_id), Number(row.activity_at)])));
+  }
+
   /** 实时 keyset 分页，不保留全量列表快照，也不使用 OFFSET。 */
   list(input: AgentSessionListQuery): AgentSessionRecordPage {
     const type = normalize_session_type(input.type);

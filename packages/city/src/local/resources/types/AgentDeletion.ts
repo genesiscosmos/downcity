@@ -23,6 +23,8 @@ export interface AgentDeletionInspection {
 
 /** 删除操作持久化事实；同 operation_id 永远绑定原始目录实例。 */
 export interface AgentDeletionOperation {
+  /** Original Agent-isolated Power directories, frozen before runtime release and never rediscovered during cleanup. */
+  power_scopes?: readonly import("../PowerAgentData.js").PowerAgentDataScope[];
   /** 客户端在发送前分配的幂等 UUID。 */
   operation_id: string;
   /** 原 Agent ID；清理永远不能重新按此 ID 解析活动目录。 */

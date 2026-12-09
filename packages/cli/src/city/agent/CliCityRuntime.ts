@@ -5,6 +5,7 @@
  * 与一个 RPC Server。Agent 不拥有独立端口。
  */
 
+import path from "node:path";
 import { create_agent_profiles } from "@downcity/city/application";
 import { Agent } from "@downcity/agent";
 import { City } from "@downcity/city";
@@ -21,7 +22,7 @@ import { AuthService } from "@/city/runtime/auth/AuthService.js";
 import {
   create_cli_agent,
   create_cli_workspace,
-  create_cli_power_loader,
+  create_cli_builtin_power_registrations,
   reload_cli_workspace_env,
 } from "@/city/runtime/AgentAssembly.js";
 import { AgentMainWorkspaces, get_agent_main_workspace_id, resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
@@ -92,7 +93,7 @@ export class CliCityRuntime {
     results.push(...await Promise.allSettled([this.management.close()]));
     results.push(...await Promise.allSettled([this.resources.dispose()]));
     results.push(...await Promise.allSettled([this.town_host.close_responses()]));
-    results.push(...await Promise.allSettled([this.data.extensions.dispose()]));
+    results.push(...await Promise.allSettled([this.data.power_sources.dispose()]));
     results.push(...await Promise.allSettled([this.city.close()]));
     results.push(...await Promise.allSettled([this.town_host.dispose()]));
     results.push(...await Promise.allSettled([
@@ -132,11 +133,7 @@ export class CliCityRuntime {
     const coordinator = new ResourceCoordinator();
     let resources: ResourceService;
     const host_instance_id = String(process.env.DOWNCITY_DAEMON_INSTANCE_ID || "").trim() || create_city_host_instance_id();
-    const power_loader = create_cli_power_loader({
-      power_repository: data.powers,
-      get_city: (): City => city,
-    });
-    const power_registrations = await power_loader.list_registrations();
+    const power_registrations = create_cli_builtin_power_registrations((): City => city, root_path);
     const town_host = new CliTownHost(data);
     let agent_main_workspaces: AgentMainWorkspaces;
     const city = new City({
@@ -145,6 +142,7 @@ export class CliCityRuntime {
       town: town_host.options,
       powers: power_registrations,
       power_host: {
+        directory: data.power_sources,
         config: (power_id) => ({
           path: data.powers.config_path(power_id),
           get: () => structuredClone(data.powers.get_config(power_id)),
@@ -228,19 +226,23 @@ export class CliCityRuntime {
       },
     });
     town_host.attach(city.town);
-    data.extensions.attach(city, () => {});
+    data.power_sources.attach(city, () => {});
     agent_main_workspaces = new AgentMainWorkspaces(city, data.root_path, (config) => create_cli_workspace(config, data.root_path));
     resources = create_cli_resources(data, city, coordinator, town_host, agent_main_workspaces);
     const agents: Agent[] = [];
     try {
       await resources.agents.deletion.restore_admission();
-      await data.extensions.restore();
+      await city.powers.settled();
+      data.power_sources.reserve_power_ids(power_registrations.map((registration) => registration.power.name));
+      try { await city.powers.load_directory(path.join(data.root_path, "powers")); }
+      catch (error) { if (!(error instanceof AggregateError)) throw error; console.error("Power directory loading failed", error); }
+
       for (const config of data.agents.list()) {
         if (coordinator.blocked_agents.has(config.agent_id)) continue;
         const agent = await create_cli_agent({
           config,
           root_path,
-          extensions: data.extensions,
+          power_sources: data.power_sources,
           town: city.town,
           city,
         });

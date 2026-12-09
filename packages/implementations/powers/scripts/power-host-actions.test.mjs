@@ -803,7 +803,7 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     let changed;
     const requested = new Promise((resolve) => { changed = resolve; });
     const unsubscribe = agent.interactions.subscribe((event) => { if (event.type === "updated" && event.item.interaction.status === "pending") changed(); });
-    const session = await agent.sessions.create({ origin: { category: "work", type: "work" } });
+    const session = await agent.sessions.create({ type: "work", kind: "work" });
     session.dispose_title_generation();
     await session.rename("工程师报告");
     const turn = await session.prompt({ query: "Write a report" });
@@ -811,8 +811,8 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     const pending = await city.powers.invoke("notification", "notification.list", {});
     assert.equal(pending.interactions.length, 1);
     const item = pending.interactions[0];
-    assert.equal(item.interaction.origin.type, "work");
-    assert.equal(item.target.origin_type, "work");
+    assert.equal(item.interaction.kind, "work");
+    assert.equal(item.target.session_kind, "work");
     assert.equal(item.session_title, "工程师报告");
     assert.equal(inbox_entries(pending, "pending")[0].title, "工程师报告");
     await city.powers.invoke("notification", "notification.respond", {
@@ -839,7 +839,7 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     assert.equal(renamed.items[0].title, "报告审核");
     assert.equal(renamed.items[0].created_at, completed.items[0].created_at);
     assert.equal(renamed.items[0].read, false);
-    await agent.sessions.archive({ id: session.id, category: "work" });
+    await agent.sessions.archive({ id: session.id, type: "work" });
     const archived = await city.powers.invoke("notification", "notification.list", {});
     assert.equal(archived.items.length, 1);
     assert.equal(archived.items[0].availability, "archived");
@@ -848,7 +848,7 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     assert.equal(archived.badge_count, 0);
     unsubscribe();
     await city.close();
-    const saved = JSON.parse(fs.readFileSync(path.join(root, "powers", "notification", "notifications.json"), "utf8"));
+    const saved = JSON.parse(fs.readFileSync(path.join(root, "powers", "notification", "data", "shared", "notifications.json"), "utf8"));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].read, false);
   } finally { await city.close(); fs.rmSync(root, { recursive: true, force: true }); }

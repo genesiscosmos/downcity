@@ -21,6 +21,7 @@ import { registerGatewayCommands } from "@/city/command/GatewayCommand.js";
 import { registerPowersCommand } from "@/city/command/PowerCommand.js";
 import { runInteractiveCityManager } from "@/city/shared/CityManager.js";
 import { read_persisted_downcity_cli_locale } from "@/city/shared/DowncityConfigStore.js";
+import { report_cli_startup_error } from "@/city/runtime/StartupError.js";
 import { setCliVerbosity } from "@/shared/CliReporter.js";
 import {
   helpText,
@@ -118,6 +119,12 @@ export function registerCityCommands(program: Command): void {
  * - 无参数时进入全屏交互式 City 管理界面。
  */
 export async function runDowncityCli(): Promise<void> {
+  try { await run_downcity_cli(); }
+  catch (error) { if (!report_cli_startup_error(error)) throw error; }
+}
+
+/** 完整启动过程纳入进程边界，覆盖读取语言配置时尚未进入 commander 的失败。 */
+async function run_downcity_cli(): Promise<void> {
   const program = new Command();
   const argv = process.argv.slice(2);
   const invoked_name = resolveInvokedName();

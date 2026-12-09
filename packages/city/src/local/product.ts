@@ -5,12 +5,7 @@
  * Loader。基础数据库 Adapter 仍不理解这些产品概念。
  */
 
-export { ensure_local_schema } from "./database/LocalSchema.js";
-export {
-  LocalPowerLoader,
-  load_local_city_power,
-  verify_local_installed_power_integrity,
-} from "./runtime/LocalPowerLoader.js";
+export { ensure_local_schema, ensure_local_settings_schema } from "./database/LocalSchema.js";
 export {
   resolve_local_agent_env,
   resolve_local_global_env,
@@ -37,14 +32,8 @@ export type {
   LocalWorkspaceConfig,
 } from "./types/LocalConfig.js";
 export type {
-  LocalInstalledPowerDefinition,
-  LocalInstalledPowerListResult,
   LocalPowerConfig,
-  LocalPowerDefinition,
   LocalPowerLoadFailure,
   LocalPowerLoadResult,
   LocalPowerRegistration,
 } from "./types/LocalPower.js";
-export type {
-  LocalPowerLoaderOptions,
-} from "./types/LocalRuntime.js";

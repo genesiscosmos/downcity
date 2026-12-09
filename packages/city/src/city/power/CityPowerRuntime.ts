@@ -105,6 +105,16 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     this.public_api = Object.freeze({
       guard_membership: () => this.lifecycle.guard_membership(),
       add: (input) => this.lifecycle.add(input),
+      load_directory: async (directory) => {
+        const adapter = options.host?.directory;
+        if (!adapter) throw new Error("This City has no local Power directory adapter");
+        await adapter.load_directory(directory);
+      },
+      reload: async (power_id) => {
+        const adapter = options.host?.directory;
+        if (!adapter) throw new Error("This City has no local Power directory adapter");
+        await adapter.reload(power_id);
+      },
       prepare: (inputs) => this.lifecycle.prepare(inputs),
       refresh: (input) => this.lifecycle.refresh(input),
       remove: async (power_id) => await this.lifecycle.remove(power_id),
@@ -189,10 +199,11 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       ? this.options.runtime_access.require_workspace(agent_id, site.workspace.id)
       : undefined;
     const power_storage = this.options.storage.open_scope([
-      "agents",
-      agent_id,
       "powers",
       power_id,
+      "data",
+      "agents",
+      agent_id,
     ]);
     const call = create_power_call({
       ...(site.tool_call_id ? { tool_call_id: site.tool_call_id } : {}),

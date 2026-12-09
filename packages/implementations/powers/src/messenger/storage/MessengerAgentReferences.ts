@@ -30,7 +30,7 @@ export async function read_messenger_agent_references(storage_path: string, conf
 }
 
 /** 默认布局只属于 Messenger owner，宿主装配不解释具体表。 */
-export function messenger_storage_path(root_path: string): string { return path.join(root_path, "powers", "messenger"); }
+export function messenger_storage_path(root_path: string): string { return path.join(root_path, "powers", "messenger", "data", "shared"); }
 function is_missing(error: unknown): boolean { return error instanceof Error && "code" in error && error.code === "ENOENT"; }
 
 /** 配置提交只认账号绑定字段；凭据、消息和任意业务 JSON 都不参与引用提取。 */

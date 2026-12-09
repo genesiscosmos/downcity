@@ -25,6 +25,7 @@ const CITY_POWER_ACTIONS = {
   context: [
     "env.get",
     "execute",
+    "help",
     "sandbox.explain_path",
     "sandbox.get",
     "sandbox.list_mounts",

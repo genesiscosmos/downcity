@@ -24,5 +24,5 @@ export async function read_task_agent_references(storage_path: string, agent_id:
 }
 
 /** 离线装配沿用 Task 默认存储路径；不创建 Power。 */
-export function task_storage_path(root_path: string): string { return path.join(root_path, "powers", "task"); }
+export function task_storage_path(root_path: string): string { return path.join(root_path, "powers", "task", "data", "shared"); }
 function is_missing(error: unknown): boolean { return error instanceof Error && "code" in error && error.code === "ENOENT"; }

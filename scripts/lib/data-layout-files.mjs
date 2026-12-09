@@ -32,9 +32,9 @@ export function hash_file(filename) {
   return hash.digest("hex");
 }
 
-/** Include empty directories and reject links, sockets and other non-regular entries. */
-export function inventory(filename) {
-  assert_plain_path(filename);
+/** 清单包含空目录；显式允许时只记录链接目标，始终拒绝 socket 等不可备份条目。 */
+export function inventory(filename, { allow_links = false } = {}) {
+  assert_plain_path(allow_links ? path.dirname(filename) : filename);
   const entries = [];
   function visit(current, relative) {
     const stat = fs.lstatSync(current);
@@ -42,6 +42,7 @@ export function inventory(filename) {
       entries.push({ path: relative, kind: "directory" });
       for (const name of fs.readdirSync(current).sort()) visit(path.join(current, name), relative ? `${relative}/${name}` : name);
     } else if (stat.isFile()) entries.push({ path: relative, kind: "file", size: stat.size, sha256: hash_file(current) });
+    else if (allow_links && stat.isSymbolicLink()) entries.push({ path: relative, kind: "symlink", target: fs.readlinkSync(current) });
     else throw new Error("layout_non_regular_entry_refused");
   }
   visit(filename, "");
@@ -49,23 +50,24 @@ export function inventory(filename) {
 }
 
 /** Compare all names, sizes and byte digests, including manifests and record versions. */
-export function assert_inventory(filename, expected) {
-  if (JSON.stringify(inventory(filename)) !== JSON.stringify(expected)) throw new Error("layout_inventory_mismatch");
+export function assert_inventory(filename, expected, options) {
+  if (JSON.stringify(inventory(filename, options)) !== JSON.stringify(expected)) throw new Error("layout_inventory_mismatch");
 }
 
 /** Copy to a new private backup path, retaining exact bytes and verifying before mutation. */
-export function backup_entry(source, destination, expected) {
+export function backup_entry(source, destination, expected, options) {
   fs.mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });
-  fs.cpSync(source, destination, { recursive: true, errorOnExist: true, force: false });
+  fs.cpSync(source, destination, { recursive: true, errorOnExist: true, force: false, verbatimSymlinks: true });
   for (const entry of expected) {
     const filename = path.join(destination, entry.path);
+    if (entry.kind === "symlink") continue;
     fs.chmodSync(filename, entry.kind === "directory" ? 0o700 : 0o600);
     if (entry.kind === "file") {
       const descriptor = fs.openSync(filename, "r");
       try { fs.fsyncSync(descriptor); } finally { fs.closeSync(descriptor); }
     }
   }
-  assert_inventory(destination, expected);
+  assert_inventory(destination, expected, options);
   for (const entry of [...expected].reverse()) if (entry.kind === "directory") sync_directory(path.join(destination, entry.path));
   sync_directory(path.dirname(destination));
 }
@@ -97,10 +99,10 @@ export function sync_directory(directory) {
 }
 
 /** Stage recovery copies beside their final owner; interrupted copies never masquerade as a valid owner. */
-export function restore_entry(source, destination, expected) {
+export function restore_entry(source, destination, expected, options) {
   fs.mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });
   const temporary = `${destination}.layout-restore-${random_uuid()}`;
-  backup_entry(source, temporary, expected);
+  backup_entry(source, temporary, expected, options);
   fs.renameSync(temporary, destination);
   sync_directory(path.dirname(destination));
 }

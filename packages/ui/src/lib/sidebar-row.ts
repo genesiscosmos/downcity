@@ -78,6 +78,12 @@ export const SIDEBAR_LEADING_ICON = 16;
 /** 行首槽宽：头像，或两个 16px 字形。 */
 export const SIDEBAR_LEADING_AVATAR = 32;
 
+/** 图标列表沿用完整行的内容起点与头像槽，两侧等距，共 56px。 */
+export const SIDEBAR_ICON_LIST_WIDTH = 2 * (SIDEBAR_CONTENT_PADDING + SIDEBAR_ROW_PADDING) + SIDEBAR_LEADING_AVATAR;
+
+/** 图标列表不预留滚动槽，保留完整列表左侧 inset；滚动容器本身保持挂载。 */
+export const sidebar_icon_list_class_name = "ui-sidebar-icon-list";
+
 /** 行首槽与文字之间的间距；不放槽时不计。 */
 export const SIDEBAR_ROW_TEXT_GAP = 8;
 

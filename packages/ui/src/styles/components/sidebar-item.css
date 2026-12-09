@@ -29,6 +29,48 @@
   --surface-navigation-pressed: var(--theme-sidebar-pill-pressed);
 }
 
+/** Compact lists retain their scroll element and left inset, without a reserved scrollbar lane or horizontal scroll. */
+.ui-sidebar-icon-list {
+  --surface-container-inset: var(--spacing, 0.25rem);
+  --surface-container-scrollbar-width: 0px;
+  overflow-x: hidden;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+  padding-inline: var(--surface-container-inset);
+  overflow-anchor: none;
+}
+.ui-sidebar-icon-list::-webkit-scrollbar { display: none; }
+
+/** Text and actions keep their DOM and row height while the same list contracts. */
+.ui-sidebar-item { position: relative; }
+/** A passive avatar/icon and its text share the label button's hit area. Tree controls keep independent targets. */
+.ui-sidebar-item-primary > button::before { content: ""; position: absolute; inset: 0; }
+.ui-sidebar-item-primary > .ui-sidebar-item-actions { position: relative; z-index: 3; }
+.ui-sidebar-item > button > span, .ui-sidebar-item-trailing, .ui-sidebar-item-actions {
+  white-space: nowrap;
+}
+.ui-sidebar-item-icon-only > button > span,
+.ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { opacity: 0; pointer-events: none; }
+.ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { max-width: 0; overflow: hidden; }
+.ui-sidebar-item-icon-only > button {
+  position: absolute; inset: 0; z-index: 2; width: 100%; padding-inline-start: 3rem; overflow: hidden;
+}
+.ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { position: absolute; inset-inline-end: 0; }
+
+.ui-sidebar-leading-indicator {
+  position: absolute;
+  inset-inline-end: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0.625rem;
+  min-height: 0.625rem;
+  border-radius: 50%;
+  background: var(--background);
+  pointer-events: none;
+}
+
 /* Keep slot geometry only while a button is visible. Status-bearing buttons have no reveal marker. */
 [data-sidebar-item]:not(:hover):not(:focus-within):not(:has([data-popup-open])) {
   & [data-sidebar-action-reveal="true"],

@@ -42,19 +42,19 @@ export {
 } from "./runtime/LocalPaths.js";
 
 export * from "./product.js";
-export { ExtensionRepository } from "./repositories/ExtensionRepository.js";
-export { ExtensionManager } from "./extensions/ExtensionManager.js";
-export { ExtensionPlatform } from "./extensions/ExtensionPlatform.js";
-export { ExtensionService } from "./extensions/ExtensionService.js";
-export { ExtensionHost } from "./extensions/ExtensionHost.js";
-export { ExtensionModelRegistry } from "./extensions/ExtensionModelRegistry.js";
-export { extension_browser_runtime_source } from "./extensions/ExtensionBrowserRuntime.js";
-export type { ExtensionPowerView, ExtensionRendererArtifact } from "./types/ExtensionRenderer.js";
-export { ExtensionFailure } from "./extensions/ExtensionError.js";
-export { resolve_extension_host_modules } from "./extensions/ExtensionModules.js";
-export { normalize_extension_source } from "./extensions/ExtensionSource.js";
-export type { ExtensionSource, ExtensionResult, ExtensionConfigurationView, ExtensionRecord, ExtensionSnapshot, ExtensionRuntime, ExtensionManagerOptions } from "./types/Extension.js";
-export type { ExtensionCatalog, ExtensionHostOptions } from "./types/ExtensionHost.js";
+export { PowerSourceRepository } from "./repositories/PowerSourceRepository.js";
+export { PowerSourceManager } from "./powers/PowerSourceManager.js";
+export { LocalPowerPlatform } from "./powers/LocalPowerPlatform.js";
+export { PowerSourceService } from "./powers/PowerSourceService.js";
+export { PowerSourceHost } from "./powers/PowerSourceHost.js";
+export { PowerSourceModelRegistry } from "./powers/PowerSourceModelRegistry.js";
+export { power_source_browser_runtime_source } from "./powers/PowerSourceBrowserRuntime.js";
+export type { SourcePowerView, PowerSourceRendererArtifact } from "./types/PowerSourceRenderer.js";
+export { PowerSourceFailure } from "./powers/PowerSourceError.js";
+export { resolve_power_source_host_modules } from "./powers/PowerSourceModules.js";
+export { normalize_power_source } from "./powers/PowerOrigin.js";
+export type { PowerOrigin, PowerSourceResult, PowerSourceConfigurationView, PowerSourceRecord, PowerSourceSnapshot, PowerSourceRuntime, PowerSourceManagerOptions } from "./types/PowerSource.js";
+export type { PowerSourceCatalog, PowerSourceHostOptions } from "./types/PowerSourceHost.js";
 export { RootLease, resolve_resource_root, get_root_identity, resource_root_exists } from "./resources/RootLease.js";
 export { assert_session_storage_ready, SESSION_STORAGE_MARKER } from "./resources/SessionStorageReadiness.js";
 export { ResourceError, as_resource_error } from "./resources/ResourceError.js";
@@ -73,7 +73,9 @@ export type { TownResponseOpen, TownResponseChunk } from "./resources/TownServic
 
 export type { ResourceChange } from "./resources/types/ResourceChange.js";
 
-export { calculate_local_power_integrity, read_local_power_package_resource, power_package_files, resolve_power_package_file } from "./runtime/PowerPackageIntegrity.js";
 
 export type { AgentDeletionFinding, AgentDeletionOwner, AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResult, AgentDeletionOperationResult } from "./resources/types/AgentDeletion.js";
 export { create_agent_lifecycle_owner, create_shell_agent_owner, collect_power_agent_owners } from "./resources/AgentDeletionOwners.js";
+
+export { read_power_manifest, resolve_power_entry } from "./powers/PowerManifest.js";
+export type { PowerManifest } from "./powers/PowerManifest.js";

@@ -11,12 +11,10 @@ import type { WorkspaceRuntime } from "@downcity/type/workspace";
 
 
 import {
-  LocalPowerLoader,
   resolve_workspace_ssh_access,
   type LocalAgentConfig,
-  type ExtensionPlatform,
+  type LocalPowerPlatform,
   type LocalWorkspaceConfig,
-  type PowerRepository,
   type LocalPowerRegistration,
 } from "@downcity/city/local";
 import {
@@ -37,23 +35,10 @@ import { create_sandbox_provider } from "@/city/sandbox/PlatformSandbox.js";
 import os from "node:os";
 
 /** 创建 CLI 与 Desktop 可共享语义的官方 Power 注册集合。 */
-export function create_cli_builtin_power_registrations(get_city?: () => City): LocalPowerRegistration[] {
+export function create_cli_builtin_power_registrations(get_city?: () => City, root_path?: string): LocalPowerRegistration[] {
   return create_builtin_power_registrations({
-    platform_root_path: resolve_local_root_path(),
+    platform_root_path: resolve_local_root_path(root_path),
     get_city,
-  });
-}
-
-/** 创建 CLI 读取本地 Power 定义与入口的 Loader。 */
-export function create_cli_power_loader(input: {
-  /** 当前 CLI 进程读取 Power 数据使用的仓储。 */
-  power_repository: PowerRepository;
-  /** 运行 City 的延迟读取；后台模型恢复使用真实 Agent/Session SDK。 */
-  get_city: () => City;
-}): LocalPowerLoader {
-  return new LocalPowerLoader({
-    power_repository: input.power_repository,
-    power_registrations: create_cli_builtin_power_registrations(input.get_city),
   });
 }
 
@@ -68,14 +53,14 @@ export async function create_cli_agent(input: {
   /** 当前 City，用于解析统一的 Agent 与 Workspace 资源。 */
   city: City;
   /** 当前 root 共享扩展模型和行为目录。 */
-  extensions?: ExtensionPlatform;
+  power_sources?: LocalPowerPlatform;
 }): Promise<Agent> {
   resolve_local_root_path(input.root_path);
   const [model, tools] = await Promise.all([
     Promise.resolve(create_cli_agent_model(input.config, input.town)),
     Promise.resolve(create_cli_agent_tools()),
   ]);
-  const behavior = input.extensions?.agent_behavior(input.config, { model, tools }) ?? {};
+  const behavior = input.power_sources?.agent_behavior(input.config, { model, tools }) ?? {};
   return new Agent({
     ...behavior,
     acquire_execution: behavior.acquire_execution,

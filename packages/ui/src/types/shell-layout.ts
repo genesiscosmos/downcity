@@ -14,7 +14,7 @@ export interface ShellLayoutProps {
   sidebar?: ReactNode;
   /** Main page tree, mounted in the same host across modes. */
   children: ReactNode;
-  /** Right auxiliary panel with host-owned content lifecycle. */
+  /** Right auxiliary panel inside the window insets. A direct ShellPanel includes its left gap in its allocated width; the host owns content lifecycle. */
   baybar?: ReactNode;
   /** Overlay controls positioned by the host. */
   controls?: ReactNode;
@@ -26,7 +26,7 @@ export interface ShellLayoutProps {
   navigation_end_reserve?: string;
   /** Main minimum width allocated by host geometry, in CSS pixels. */
   main_min_width?: number;
-  /** Density-aware workspace inset; defaults to 0.25rem. */
+  /** Density-aware window insets and collapsible BayBar gap; defaults to 0.375rem. */
   workspace_padding?: string;
   /** Main surface corner radius; defaults to 0.75rem. */
   main_radius?: string;
@@ -110,6 +110,8 @@ export interface ShellPanelProps extends Omit<PanelResizeHandleProps, "label"> {
   side: "left" | "right";
   /** Hide accessibility immediately and animate allocated width to zero. */
   collapsed: boolean;
+  /** Animate visibility changes by default; false applies responsive viewport calibration immediately while retaining mounted content. */
+  animate_visibility?: boolean;
   /** Accessible complementary-region name. */
   label?: string;
   /** Accessible resize-control name. */

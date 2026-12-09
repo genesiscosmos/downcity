@@ -1,6 +1,6 @@
 /** Power CLI 的参数边界、唯一结果输出和安全错误处理。配置值不进入输出。 */
 import type { Command } from "commander";
-import { ExtensionFailure, ResourceError } from "@downcity/city/local";
+import { PowerSourceFailure, ResourceError } from "@downcity/city/local";
 import type { ManagedPower } from "../process/power/PowerManagement.js";
 
 /** Commander 的长选项属性；camelCase 仅对应其固定参数映射。 */
@@ -38,10 +38,10 @@ export async function run_power_command(options: PowerCommandOptions, execute: (
     process.stdout.write(`${options.json ? JSON.stringify(result) : format_power_result(result)}\n`);
     const power = result && typeof result === "object" && "power" in result ? result.power as ManagedPower : undefined;
     const error = power?.details?.error;
-    if (error) process.exitCode = error.code === "configuration_required" ? 3 : error.code === "project_busy" ? 4 : error.stage === "source" && /invalid|missing|conflict/u.test(error.code) ? 2 : 1;
+    if (error) process.exitCode = error.code === "configuration_required" ? 3 : error.code === "power_busy" ? 4 : error.stage === "source" && /invalid|missing|conflict/u.test(error.code) ? 2 : 1;
   } catch (error) {
-    const known = error instanceof ExtensionFailure || error instanceof ResourceError;
-    const message = (error instanceof Error ? error.message : "Power operation failed").replace(/extension/giu, "Power");
+    const known = error instanceof PowerSourceFailure || error instanceof ResourceError;
+    const message = (error instanceof Error ? error.message : "Power operation failed").replace(/power-source/giu, "Power");
     const failure = { error: { code: known ? error.code : "power_failed", message } };
     (options.json ? process.stdout : process.stderr).write(`${options.json ? JSON.stringify(failure) : message}\n`);
     process.exitCode = known ? error.exit_code : 1;

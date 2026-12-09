@@ -8,7 +8,7 @@ import { shell_header_context } from "./shell-context";
 export const ShellLayout = forwardRef<HTMLDivElement, Omit<ShellLayoutProps, "ref">>(function ShellLayout({
   mode, navigation, sidebar, children, baybar, controls, navigation_width = "3rem",
   navigation_start_reserve = "0px", navigation_end_reserve = "0px",
-  main_min_width = 0, workspace_padding = "0.25rem", main_radius = "0.75rem",
+  main_min_width = 0, workspace_padding = "0.375rem", main_radius = "0.75rem",
   header_height = "2.5rem", header_left_reserve, header_right_reserve, window_drag = false, className,
 }, ref) {
   const header_policy = useMemo(() => ({ window_drag, left_reserve: header_left_reserve, right_reserve: header_right_reserve }), [window_drag, header_left_reserve, header_right_reserve]);

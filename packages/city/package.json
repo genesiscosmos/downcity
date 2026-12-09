@@ -22,9 +22,9 @@
       "types": "./bin/application/index.d.ts",
       "import": "./bin/application/index.js"
     },
-    "./extensions": {
-      "types": "./bin/extensions.d.ts",
-      "import": "./bin/extensions.js"
+    "./powers": {
+      "types": "./bin/powers.d.ts",
+      "import": "./bin/powers.js"
     },
     "./browser": {
       "types": "./bin/browser.d.ts",

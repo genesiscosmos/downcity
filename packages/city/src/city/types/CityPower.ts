@@ -39,6 +39,12 @@ export interface CityPowers {
    */
   add(input: CityPowerInput): Promise<void>;
 
+  /** Prepare, verify and register a local Power directory, or scan an explicit powers root. */
+  load_directory(directory: string): Promise<void>;
+
+  /** Rebuild changed editable sources and switch the runtime after closing its call gate. */
+  reload(power_id: string): Promise<void>;
+
   /** 接管整批实例但保持不可见；调用方完成所有导出校验后初始化并同步发布。 */
   prepare(inputs: readonly CityPowerInput[]): CityPowerBatch;
 
@@ -108,6 +114,13 @@ export interface CityPowers {
 
 /** City Power 生命周期需要宿主提供的平台能力。 */
 export interface CityPowerHost {
+  /** Product-owned directory adapter; core never scans a user home implicitly. */
+  directory?: {
+    /** Load a Power or explicit collection root and complete registration. */
+    load_directory(directory: string): Promise<void>;
+    /** Build changed sources and replace the registered runtime safely. */
+    reload(power_id: string): Promise<void>;
+  };
   /** 返回指定 Power 的唯一配置存储端口。 */
   config?(power_id: string): PowerConfigStore;
   /** 使用系统默认应用打开 HTTP(S) URL。 */

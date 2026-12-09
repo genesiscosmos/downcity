@@ -5,6 +5,7 @@
  * 提交调用方持有既有 root 写租约与 ResourceCoordinator 事务；物理清理只要求 root
  * 写租约，在操作级去重边界内执行，绝不占用全局资源变更锁。
  */
+import { PowerAgentData } from "./PowerAgentData.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { write_file_atomically } from "../../workspace/file/FileAtomicWriter.js";
@@ -71,7 +72,7 @@ export class AgentDeletionStore {
       return current;
     }
     const now = new Date().toISOString();
-    const record: AgentDeletionOperation = { operation_id, agent_id, revision, incarnation: await this.incarnation(agent_id), state: "prepared", committed: false, cleanup_pending: false, created_at: now, updated_at: now };
+    const record: AgentDeletionOperation = { operation_id, agent_id, revision, incarnation: await this.incarnation(agent_id), power_scopes: await new PowerAgentData(this.root_path).inventory(agent_id), state: "prepared", committed: false, cleanup_pending: false, created_at: now, updated_at: now };
     await fs.mkdir(this.directory, { recursive: true, mode: 0o700 });
     await this.save(record, false);
     return record;
@@ -95,6 +96,7 @@ export class AgentDeletionStore {
       throw new ResourceError("needs_review", "Original Agent directory identity changed", 4, false, { operation: next });
     }
     await fs.mkdir(this.operation_path(record.operation_id), { recursive: true, mode: 0o700 });
+    await new PowerAgentData(this.root_path).quarantine(record.agent_id, record.operation_id, record.power_scopes ?? []);
     await fs.rename(this.source_path(record.agent_id), this.scope_path(record.operation_id));
     const committed: AgentDeletionOperation = { ...record, state: "committed", committed: true, cleanup_pending: true, updated_at: new Date().toISOString() };
     try { await this.sync_directory(path.join(this.root_path, "agents")); await this.sync_directory(this.operation_path(record.operation_id)); await this.save(committed); }
@@ -137,6 +139,7 @@ export class AgentDeletionStore {
     if (!record.committed || record.state === "completed") return record;
     try {
       await this.save({ ...record, state: "committed", cleanup_pending: true });
+      await new PowerAgentData(this.root_path).cleanup(record.operation_id, record.power_scopes ?? []);
       await fs.rm(this.scope_path(record.operation_id), { recursive: true, force: true });
       const completed: AgentDeletionOperation = { ...record, state: "completed", cleanup_pending: false, updated_at: new Date().toISOString() };
       delete completed.error;

@@ -41,6 +41,12 @@ export class AgentSessionBrowser {
     },
   };
 
+  /** 全部活动 Work 的 Workspace 内容时间摘要；空库返回空索引，读取错误继续上报。 */
+  async workspace_activity(): Promise<Record<string, number>> {
+    const lease = await this.collection_connection();
+    return lease ? await lease.read({ command: "workspace_activity" }) : {};
+  }
+
   /** 生命周期预检专用窄投影；旧库和读取故障继续抛出，不伪装成空闲。 */
   async lifecycle_evidence(): Promise<AgentSessionLifecycleEvidence[]> {
     const lease = await this.collection_connection();

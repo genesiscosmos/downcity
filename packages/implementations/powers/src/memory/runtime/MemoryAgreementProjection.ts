@@ -14,23 +14,28 @@ export class MemoryProfile {
     return scope.scope === "user" ? { authority: "local_user", user_id: LOCAL_USER_ID, city_memory_available: false }
       : { agent_id: scope.agent_id, city_memory_available: true };
   }
-  /** 分页读取所有有效约定，不按相关性抽样或截断。 */
+  /** 分页读取完整约定；并发提交使快照失效时从头重读，最多尝试三次。 */
   async records(scope: ProfileScope): Promise<MemoryRecord[]> {
     const access = this.access(scope);
     if (!this.provider.transactions) throw new Error("Agreement projection requires scope transactions");
-    const before = await this.provider.transactions.read_version({ access, scope: scope.scope });
-    const records: MemoryRecord[] = [];
-    let offset = 0;
-    while (true) {
-      const page = await this.provider.list({ access, scope: scope.scope, kind: "agreement", limit: 500, offset });
-      records.push(...page.items);
-      offset += page.items.length;
-      if (offset >= page.total) break;
-      if (!page.items.length) throw new Error("Incomplete Agreement projection page");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const before = await this.provider.transactions.read_version({ access, scope: scope.scope });
+      // 每次尝试独立收集全部分页，禁止把冲突前后的结果拼成一个 Profile。
+      const records: MemoryRecord[] = [];
+      let offset = 0;
+      while (true) {
+        const page = await this.provider.list({ access, scope: scope.scope, kind: "agreement", limit: 500, offset });
+        records.push(...page.items);
+        offset += page.items.length;
+        if (offset >= page.total) break;
+        if (!page.items.length) throw new Error("Incomplete Agreement projection page");
+      }
+      const after = await this.provider.transactions.read_version({ access, scope: scope.scope });
+      if (before.scope_version === after.scope_version) {
+        return records.sort((left, right) => left.memory_id.localeCompare(right.memory_id));
+      }
     }
-    const after = await this.provider.transactions.read_version({ access, scope: scope.scope });
-    if (before.scope_version !== after.scope_version) throw new Error("AGREEMENT_PROJECTION_CONFLICT: retry at a safe Session checkpoint");
-    return records.sort((left, right) => left.memory_id.localeCompare(right.memory_id));
+    throw new Error("AGREEMENT_PROJECTION_CONFLICT: scope changed during all 3 read attempts; retry at a safe Session checkpoint");
   }
   /** 版本来自当前有效条目的身份和版本；Knowledge 变化不制造约定更正。 */
   async read(scope: ProfileScope) {

@@ -139,6 +139,18 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     return await this.read_metadata_unlocked();
   }
 
+  /** 列表内容摘要只倒读最后一条消息；标题/配置元数据不能推进内容时间。 */
+  async read_content_metadata(): Promise<GroupSessionHistoryMeta> {
+    return await this.files.with_file_lock(this.transaction_lock_path, async () => {
+      const metadata = await this.read_metadata_unlocked();
+      if (metadata.message_count === 0) return { ...metadata, updated_at: 0 };
+      const page = await read_group_message_page(this.files, this.messages_file_path, this.group_id, this.session_id, metadata.message_count, { limit: 1 });
+      const activity_at = page.messages.at(-1)?.created_at;
+      if (activity_at === undefined) throw new Error("group_session_messages_not_found");
+      return { ...metadata, updated_at: activity_at };
+    });
+  }
+
   /** 精确只读元数据；缺失、旧格式或损坏明确失败，禁止创建或修复数据。 */
   async read_metadata_readonly(): Promise<GroupSessionHistoryMeta> {
     return await this.read_metadata_unlocked();
