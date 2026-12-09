@@ -212,6 +212,8 @@ export interface DowncityCodeBlockProps extends React.ComponentProps<"pre"> {
   language?: string;
   /** 代码块顶部展示的可选文件名或说明。 */
   label?: string;
+  /** 默认显示标题与复制按钮；设为 false 时由宿主提供文件导航和复制控制。 */
+  show_header?: boolean;
   /** MDX 编译器写入的原始代码内容。 */
   "data-raw"?: string;
   /** MDX 编译器写入的代码语言。 */

@@ -26,6 +26,7 @@ function code_block({
   code,
   language,
   label,
+  show_header = true,
   "data-raw": data_raw,
   "data-language": data_language,
   style,
@@ -68,8 +69,9 @@ function code_block({
     <div
       data-slot="code-block"
       className="dc-code-preview"
+      data-header-hidden={!show_header || undefined}
     >
-      <div className="dc-code-preview-header">
+      {show_header ? <div className="dc-code-preview-header">
         <span className="dc-code-preview-label">
           {label ?? resolved_language ?? "code"}
         </span>
@@ -87,7 +89,7 @@ function code_block({
           </button>
         ) : null}
         <span className="sr-only" role="status">{copy_state === "copied" ? "Code copied" : copy_state === "error" ? "Unable to copy code" : ""}</span>
-      </div>
+      </div> : null}
       <pre
         data-language={resolved_language}
         className={cn(

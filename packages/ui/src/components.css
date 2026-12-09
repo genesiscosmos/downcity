@@ -32,6 +32,8 @@
 @import "./styles/components/typography.css";
 
 @import "./styles/components/preview.css";
+@import "./styles/components/window-frame.css";
+@import "./styles/components/source-preview.css";
 
 @import "./styles/components/chat-composite.css";
 

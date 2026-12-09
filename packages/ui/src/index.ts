@@ -471,4 +471,9 @@ export { ShellPanel } from "./components/shell/shell-panel";
 export { PanelResizeHandle } from "./components/shell/panel-resize-handle";
 export { MainView, MainViewHeader, MainViewBody } from "./components/shell/main-view";
 export { BayBarLayout } from "./components/shell/baybar-layout";
+export { WindowFrame, WindowControls } from "./components/window-frame";
+export type { WindowFrameProps } from "./types/window-frame";
 export type { ShellLayoutMode, ShellLayoutProps, ShellPanelProps, PanelResizeHandleProps, MainViewProps, MainViewHeaderProps, BayBarLayoutProps } from "./types/shell-layout";
+
+export { SourcePreview } from "./components/source-preview";
+export type { SourcePreviewFile, SourcePreviewProps } from "./types/source-preview";
