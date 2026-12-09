@@ -22,7 +22,7 @@ export const ShellLayout = forwardRef<HTMLDivElement, Omit<ShellLayoutProps, "re
         <div data-shell-navigation-slot="true" data-shell-navigation="true" data-surface="subtle" className="ui-shell-navigation" inert={mode === "hidden"} aria-hidden={mode === "hidden"}>{navigation}</div>
         <div data-shell-workspace-body="true" data-shell-workspace-padding="true" className="ui-shell-workspace-body">
           {sidebar}
-          <main data-shell-mainview="true" data-shell-workspace-surface="true" className="ui-shell-main" style={{ minWidth: main_min_width }}>
+          <main data-shell-mainview="true" data-shell-workspace-surface="true" data-surface="raised" className="ui-shell-main" style={{ minWidth: main_min_width }}>
             <div data-shell-header-fallback="true" aria-hidden="true" className="ui-shell-header-fallback" />
             {children}
           </main>

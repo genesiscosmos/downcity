@@ -6,7 +6,7 @@
  */
 
 [data-theme="downcity"] {
-  --palette-surface-base: var(--palette-foundation-fbfbfb);
+  --palette-surface-base: var(--palette-foundation-ffffff);
   --palette-surface-subtle: var(--palette-foundation-f0f0f0);
   --palette-surface-raised: var(--palette-foundation-ffffff);
   --palette-surface-floating: var(--palette-foundation-ffffff);
@@ -210,7 +210,7 @@
 }
 
 [data-theme="downcity"].dark, [data-theme="downcity"][data-mode="dark"] {
-  --palette-surface-base: var(--palette-foundation-171717);
+  --palette-surface-base: var(--palette-foundation-000000);
   --palette-surface-subtle: var(--palette-foundation-292929);
   --palette-surface-raised: var(--palette-foundation-202020);
   --palette-surface-floating: var(--palette-foundation-202020);
