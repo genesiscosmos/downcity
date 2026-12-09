@@ -77,6 +77,7 @@ export function SidebarRow({ variant, active = false, multi_line, tree = false, 
  */
 export const SidebarRowLabel = React.forwardRef<HTMLButtonElement, SidebarRowLabelProps>(function SidebarRowLabel({ title, tag, icon, description, current = false, current_kind = "page", tone = "default", disabled = false, title_class_name, on_select, on_double_click, ...rest }, ref) {
   return <button
+    data-sidebar-label=""
     type="button"
     disabled={disabled}
     aria-current={current && !disabled ? current_kind : undefined}
@@ -128,6 +129,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
   tone = "default",
   leading,
   leading_shape,
+  leading_action,
   icon_only = false,
   leading_indicator,
   tree,
@@ -177,8 +179,13 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
   // One label button survives both states. Its transparent hit area covers the passive leading
   // slot in icon-only mode; text fades without scaling or removing the row's geometry.
   const content = <>
-    {leading_node}
+    {leading_action && !tree ? <button type="button" data-sidebar-leading-action="" disabled={disabled}
+      aria-label={leading_action.label} title={leading_action.label} aria-expanded={leading_action.expanded}
+      onClick={(event) => { event.stopPropagation(); leading_action.on_select(); }}
+      className={cn("relative z-3 flex shrink-0 items-center justify-center rounded-avatar bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button> : leading_node}
     <SidebarRowLabel
+      inert={icon_only && Boolean(leading_action)}
+      tabIndex={icon_only && leading_action ? -1 : undefined}
       title={title}
       icon={inline_icon}
       description={description}
@@ -205,7 +212,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     </span> : null}
   </>;
 
-  const row = <SidebarRow variant={variant} active={active} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
+  const row = <SidebarRow variant={variant} active={active} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && !leading_action && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
   /**
    * 树行的缩进包在外面。
    *

@@ -47,7 +47,7 @@ export interface SidebarRowLabelProps extends Omit<React.ComponentPropsWithoutRe
 
 /** 通用侧栏行，独立组合行首、标签、尾随状态与操作。 */
 export interface SidebarItemProps extends Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
-  /** 仅显示行首，保留原有行高和头像尺寸；行首必须无独立交互，整行由同一选择按钮打开。 */
+  /** 仅显示行首，保留行高与头像尺寸；提供 leading_action 时由独立行首按钮响应。 */
   readonly icon_only?: boolean;
   /** 行首右下角的非交互状态标记；适合在 icon_only 时继续表达实时状态。 */
   readonly leading_indicator?: React.ReactNode;
@@ -65,6 +65,12 @@ export interface SidebarItemProps extends Omit<React.ComponentPropsWithoutRef<"b
   readonly leading?: React.ReactNode;
   /** 行首节点的形状；不传时按变体取默认档（`agent` 是头像位，其余是单图标）。 */
   readonly leading_shape?: SidebarLeadingShape;
+  /** 独立行首按钮，与文字主操作互不覆盖；仅用于非树行。 */
+  readonly leading_action?: {
+    /** 明确说明行首操作的可访问名称。 */ readonly label: string;
+    /** 受控展开状态；操作无展开语义时省略。 */ readonly expanded?: boolean;
+    /** 点击、Enter 和 Space 共用的行首动作。 */ readonly on_select: () => void;
+  };
   /** 树形行。 */
   readonly tree?: SidebarTreeProps;
   /** 第二行；不传则整个描述行不渲染，行高随之退回单档。 */

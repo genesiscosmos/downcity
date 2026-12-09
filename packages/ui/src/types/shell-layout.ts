@@ -26,7 +26,7 @@ export interface ShellLayoutProps {
   navigation_end_reserve?: string;
   /** Main minimum width allocated by host geometry, in CSS pixels. */
   main_min_width?: number;
-  /** Density-aware window insets and collapsible BayBar gap; defaults to 0.375rem. */
+  /** Density-aware window insets and collapsible BayBar gap; defaults to 0.3125rem. */
   workspace_padding?: string;
   /** Main surface corner radius; defaults to 0.75rem. */
   main_radius?: string;

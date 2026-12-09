@@ -49,13 +49,16 @@
 .ui-sidebar-item > button > span, .ui-sidebar-item-trailing, .ui-sidebar-item-actions {
   white-space: nowrap;
 }
-.ui-sidebar-item-icon-only > button > span,
+.ui-sidebar-item-icon-only > button[data-sidebar-label] > span,
 .ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { opacity: 0; pointer-events: none; }
 .ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { max-width: 0; overflow: hidden; }
-.ui-sidebar-item-icon-only > button {
+.ui-sidebar-item-icon-only > button[data-sidebar-label] {
   position: absolute; inset: 0; z-index: 2; width: 100%; padding-inline-start: 3rem; overflow: hidden;
 }
 .ui-sidebar-item-icon-only :is(.ui-sidebar-item-trailing, .ui-sidebar-item-actions) { position: absolute; inset-inline-end: 0; }
+
+/** Independent leading actions own the visible avatar; the hidden label never covers them. */
+.ui-sidebar-item-icon-only:has(> [data-sidebar-leading-action]) > button[data-sidebar-label] { pointer-events: none; }
 
 .ui-sidebar-leading-indicator {
   position: absolute;
