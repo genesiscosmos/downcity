@@ -31,7 +31,7 @@ async function execute(channel, input = call, signal) {
   validator.finish(); return events;
 }
 const chat_text = frame({ choices: [{ delta: { content: "你好" }, finish_reason: "stop" }] }) + frame("[DONE]");
-function anthropic_fixture(usage = true) {
+function anthropic_fixture(usage = true, thinking_tokens) {
   return [
     { type: "message_start", message: { ...(usage ? { usage: { input_tokens: 3, cache_read_input_tokens: 5, cache_creation_input_tokens: 2, output_tokens: 1 } } : {}) } },
     { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "" } },
@@ -44,7 +44,7 @@ function anthropic_fixture(usage = true) {
     { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '{"q":' } },
     { type: "content_block_delta", index: 2, delta: { type: "input_json_delta", partial_json: '"你好"}' } },
     { type: "content_block_stop", index: 2 },
-    { type: "message_delta", delta: { stop_reason: "tool_use" }, ...(usage ? { usage: { output_tokens: 4 } } : {}) },
+    { type: "message_delta", delta: { stop_reason: "tool_use" }, ...(usage ? { usage: { output_tokens: 4, ...(thinking_tokens !== undefined ? { output_tokens_details: { thinking_tokens } } : {}) } } : {}) },
     { type: "message_stop" },
   ].map(frame).join("");
 }
@@ -152,6 +152,25 @@ test("Anthropic signed/redacted thinking replays and cache accounting uses cumul
     const stream = await model.runtime.prepare_stream(ctx, call);
     const result = await stream(ctx, call);
     for await (const _event of result.stream) {}
+  }
+});
+
+test("Anthropic thinking usage preserves missing and zero values without counting output twice", async () => {
+  for (const thinking_tokens of [undefined, 0, 3]) {
+    const events = await execute(new AnthropicChannel({ id: "a", api_key: "fixture", fetch: synthetic_fetch(anthropic_fixture(true, thinking_tokens)) }));
+    assert.deepEqual(events.find((event) => event.type === "model_usage").usage, {
+      input_tokens: 10, output_tokens: 4, total_tokens: 14, cached_input_tokens: 5, cache_write_tokens: 2,
+      ...(thinking_tokens !== undefined ? { reasoning_tokens: thinking_tokens } : {}),
+    });
+    assert.equal(events.at(-1).type, "model_finish");
+  }
+});
+
+test("Anthropic invalid thinking usage cannot become successful metering", async () => {
+  for (const thinking_tokens of [-1, 0.5, "3", 5, Number.MAX_SAFE_INTEGER + 1]) {
+    const events = await execute(new AnthropicChannel({ id: "a", api_key: "fixture", fetch: synthetic_fetch(anthropic_fixture(true, thinking_tokens)) }));
+    assert.equal(events.at(-1).type, "model_error");
+    assert.equal(events.some((event) => event.type === "model_usage" || event.type === "model_finish"), false);
   }
 });
 

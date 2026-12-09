@@ -121,7 +121,7 @@ export function anthropic_state(emit: EmitModelEvent, api_key: string, request_i
     },
   };
 }
-/** Anthropic input_tokens 不含缓存，先合并累计快照再统一计算；不可把每个 delta 相加。 */
+/** Anthropic input_tokens 不含缓存，先合并累计快照再统一计算；思考 token 属于输出子集，不重复计入总量。 */
 function anthropic_usage(raw: Record<string, any>): ModelUsage | undefined {
   const usage: ModelUsage = {};
   for (const key of ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]) if (raw[key] != null && (!Number.isSafeInteger(raw[key]) || raw[key] < 0)) throw new Error("Invalid Anthropic usage");
@@ -129,6 +129,12 @@ function anthropic_usage(raw: Record<string, any>): ModelUsage | undefined {
   if (raw.output_tokens != null) usage.output_tokens = raw.output_tokens;
   if (raw.cache_read_input_tokens != null) usage.cached_input_tokens = raw.cache_read_input_tokens;
   if (raw.cache_creation_input_tokens != null) usage.cache_write_tokens = raw.cache_creation_input_tokens;
+  const thinking_tokens = record(raw.output_tokens_details).thinking_tokens;
+  if (thinking_tokens != null) {
+    if (!Number.isSafeInteger(thinking_tokens) || thinking_tokens < 0
+      || usage.output_tokens !== undefined && thinking_tokens > usage.output_tokens) throw new Error("Invalid Anthropic reasoning usage");
+    usage.reasoning_tokens = thinking_tokens;
+  }
   if (usage.input_tokens !== undefined && usage.output_tokens !== undefined) usage.total_tokens = usage.input_tokens + usage.output_tokens;
   return Object.keys(usage).length ? usage : undefined;
 }
