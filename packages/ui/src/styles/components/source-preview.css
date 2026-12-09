@@ -5,8 +5,8 @@
   .dc-source-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); }
   .dc-source-actions { display: flex; flex: none; align-items: center; gap: 4px; }
   .dc-source-stage { min-width: 0; }
-  .dc-source-stage[data-preview] { padding: clamp(12px, 2vw, 24px); border: 1px solid var(--surface-border-subtle); border-radius: 14px; background: var(--muted); }
-  .dc-source-stage > .dc-window-frame { margin-inline: auto; max-width: 100%; }
+  .dc-source-stage[data-preview] { padding: 8px; border: 1px solid var(--surface-border-subtle); border-radius: 14px; background: var(--muted); }
+  .dc-source-stage > .dc-window-frame { margin-inline: auto; max-width: 100%; box-shadow: none; }
   .dc-source-stage[data-view="code"] { padding: 0; overflow: hidden; border: 1px solid var(--surface-border-subtle); border-radius: 14px; background: var(--muted); }
   .dc-source-stage[data-view="code"] > .dc-window-frame { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
   .dc-source-panes { position: relative; min-width: 0; min-height: 0; }
