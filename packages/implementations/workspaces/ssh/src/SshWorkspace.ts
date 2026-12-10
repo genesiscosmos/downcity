@@ -12,6 +12,7 @@ import { SshFileSystem } from "./SshFileSystem.js";
 import { initialize_ssh_dependencies } from "./SshInitialization.js";
 import { read_ssh_media } from "./SshMedia.js";
 import { SshShell } from "./SshShell.js";
+import { wait_ssh } from "./SshOperation.js";
 import type { SshRequestOptions, SshWorkspaceOptions, SshValidation } from "./types/Ssh.js";
 const range_schema = z.discriminatedUnion("type", [z.strictObject({ type: z.literal("lines"), offset: z.number().int().nonnegative().optional(), limit: z.number().int().min(1).max(2000).optional(), expected_version: z.string().optional() }), z.strictObject({ type: z.literal("bytes"), offset: z.number().int().nonnegative(), expected_version: z.string().optional() })]);
 const file_schemas = {
@@ -45,7 +46,7 @@ export class SshWorkspace implements WorkspaceRuntime {
         this.connection = new SshConnection(options.host);
         this.files = new SshFileSystem(this.connection, options.root_path);
         this.name = options.name || path.posix.basename(this.files.root_path) || options.host;
-        this.shell = new SshShell(this.connection, this.files);
+        this.shell = new SshShell(this.connection, this.files, signal => this.ready(signal));
         this.tools = {};
         for (const action of ["read", "write", "edit"] as const) {
             this.tools[action] = define_agent_tool({ description: `${action} a file on the SSH Workspace. Remote files are rooted; each complete text JSON page is bounded to 32 KiB. Text defaults to 500 lines; continue using next_byte_offset and file_version in a bytes range. Read before editing or replacing an existing file. This Session tracks successful project read/edit/write versions automatically; expected_version optionally checks the latest file_version. On file_changed read again and review the current content. overwrite=true cannot bypass conflicts. Group related edits and run dependent calls sequentially.`, result_budget: action === "read" ? "content" : "default", input_schema: file_schemas[action], execute: async (input, context) => {
@@ -55,7 +56,7 @@ export class SshWorkspace implements WorkspaceRuntime {
                         if (attachment)
                             return { output: attachment, messages: [] };
                     }
-                    await this.ready();
+                    await this.ready(context.abort_signal);
                     const effects: ToolEffect[] = [];
                     const result = await this.files.run_file_action({ action, input: parsed } as FileToolActionRequest, { on_file_mutation: (mutation) => { effects.push(create_workspace_file_mutation_effect(mutation)); } }, context.abort_signal, context.observed_file_versions);
                     if (action === "read" && result.success && "type" in result && result.type === "binary")
@@ -65,16 +66,11 @@ export class SshWorkspace implements WorkspaceRuntime {
         }
         for (const action of ["grep", "find"] as const) {
             this.tools[action] = define_agent_tool({ description: `${action} remote project files using ripgrep; respects ignore files and does not follow symbolic links.`, input_schema: search_schemas[action], execute: async (input, context) => {
-                    await this.ready();
+                    await this.ready(context.abort_signal);
                     return await this.files.run_search_action({ action, input: search_schemas[action].parse(input), abort_signal: context.abort_signal } as SearchToolActionRequest);
                 } });
         }
-        // Shell 工具在首次调用前装载远程环境，后续执行不注入 Desktop HOME 或全局凭据。
-        for (const tool of Object.values(this.shell.tools)) {
-            const execute = tool.execute;
-            if (execute)
-                Object.assign(tool, { execute: async (input: unknown, context: Parameters<typeof execute>[1]) => { await this.ready(); return await execute(input, context); } });
-        }
+        // Shell 只在启动远端命令时请求 ready；会话查询、读缓冲和停止始终留在本地。
     }
     /** 验证目录并加载远程环境；仅显式登记操作可请求主机确认。 */
     async validate(options: SshRequestOptions = {}): Promise<Pick<SshValidation, "root_path" | "platform">> {
@@ -92,14 +88,15 @@ export class SshWorkspace implements WorkspaceRuntime {
         this.canonical_root_required = true;
         return await this.validate({ signal: options.signal });
     }
-    private async ready(): Promise<void> {
+    private async ready(signal?: AbortSignal): Promise<void> {
+        signal?.throwIfAborted();
         if (!this.validation) {
             const pending = this.validate().then(() => { });
             this.validation = pending;
             pending.catch(() => { if (this.validation === pending)
                 this.validation = undefined; });
         }
-        await this.validation;
+        await wait_ssh(this.validation, signal);
     }
     get_env(): Record<string, string> { return { ...this.env }; }
     set_env(next: WorkspaceEnvPatch): void { this.env = {}; this.patch_env(next); }
@@ -116,5 +113,8 @@ export class SshWorkspace implements WorkspaceRuntime {
             subscriber(snapshot);
     }
     subscribe_env(subscriber: WorkspaceEnvSubscriber): () => void { this.subscribers.add(subscriber); return () => this.subscribers.delete(subscriber); }
-    async dispose(): Promise<void> { await this.shell.dispose(); await this.connection.dispose(); this.subscribers.clear(); }
+    async dispose(): Promise<void> {
+        try { await this.shell.dispose(); }
+        finally { try { await this.connection.dispose(); } finally { this.subscribers.clear(); } }
+    }
 }

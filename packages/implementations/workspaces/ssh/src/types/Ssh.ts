@@ -37,6 +37,39 @@ export interface SshRequestOptions {
     /** 用户已明确确认的原始主机提示；只匹配完全相同的提示。 */
     confirmed_prompt?: string;
 }
+/** 单个复用通道的启动约束；长期通道最多四个，为短请求预留容量。 */
+export interface SshChannelOptions extends SshRequestOptions {
+    /** 是否为长期 Shell 会话；一次性命令和文件 RPC 使用短请求队列。 */
+    persistent?: boolean;
+}
+/** 一个工作区独占的、由本地应用监督的 OpenSSH 主连接。 */
+export interface SshMaster {
+    /** 私有短路径目录，权限由 mkdtemp 设为 0700。 */
+    directory: string;
+    /** 本代连接独占的 Unix 控制 socket。 */
+    socket_path: string;
+    /** 前台运行的主连接进程，不后台 fork。 */
+    process: ChildProcessWithoutNullStreams;
+    /** 主连接进程完整关闭后完成，供释放时等待。 */
+    closed: Promise<void>;
+    /** 当前连接拥有的通道；关闭旧代连接不会影响新代。 */
+    channels: Set<ChildProcessWithoutNullStreams>;
+    /** 有界的主连接诊断尾部。 */
+    stderr: string;
+    /** 主连接是否已经关闭或被判定不可用。 */
+    dead: boolean;
+}
+/** 等待通道容量的单个请求；完成和取消都会移出队列。 */
+export interface SshChannelWaiter {
+    /** 是否占用长期会话额度。 */
+    persistent: boolean;
+    /** 分配成功后的资源归还函数。 */
+    resolve: (release: () => void) => void;
+    /** 取消或释放工作区时拒绝等待。 */
+    reject: (error: Error) => void;
+    /** 移除该等待者的取消监听。 */
+    cleanup: () => void;
+}
 /** SSH Shell 进程；显式区分一次性命令和后台会话，仅保留有界输出。 */
 export interface SshProcessSession {
     /** 由调用入口登记的执行方式；session 才作为活动后台会话展示。 */
@@ -65,6 +98,10 @@ export interface SshProcessSession {
     exit_code: number | null;
     /** 传输错误或退出原因。 */
     error?: string;
+    /** 脱敏后的标准输出尾部；PTY 模式下含合并输出。 */
+    stdout: string;
+    /** 脱敏后的标准错误尾部；PTY 模式下通常为空。 */
+    stderr: string;
     /** 进程退出时释放的清理函数。 */
     cleanup: () => void;
 }
