@@ -24,6 +24,7 @@
   }
   .dc-menu-group { display: flex; flex-direction: column; }
   .dc-menu-item {
+    min-height: var(--ui-control-height-28);
     position: relative;
     display: flex;
     width: 100%;
@@ -43,17 +44,17 @@
   .dc-menu-item > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); flex-shrink: 0; pointer-events: none; }
   .dc-menu-item:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
   .dc-menu-item-comfortable {
-    min-height: var(--ui-control-height-large);
+    min-height: var(--ui-control-height-36);
     gap: calc(var(--ui-spacing) * 1.5);
     padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3);
     font-size: var(--ui-font-size-sm);
     line-height: var(--ui-line-height-sm);
   }
   .dc-menu-item-comfortable:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 7); }
-  .dc-menu-item-comfortable > svg { width: 1rem; height: 1rem; }
+  .dc-menu-item-comfortable > svg { width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); }
   .dc-menu-item-trailing-indicator { padding-right: calc(var(--ui-spacing) * 8); }
   .dc-menu-item-indicator { position: absolute; right: calc(var(--ui-spacing) * 2); display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .dc-menu-item-indicator svg { width: 1rem; height: 1rem; }
+  .dc-menu-item-indicator svg { width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); }
   .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"], [data-popup-open], [data-open]) {
     background: var(--menu-item-selected-background, var(--surface-field-hover));
     color: var(--menu-item-selected-foreground, var(--surface-foreground));

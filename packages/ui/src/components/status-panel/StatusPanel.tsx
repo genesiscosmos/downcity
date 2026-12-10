@@ -218,7 +218,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
         set_selected_tab(open ? options.find((option) => `${panel_id}-${option.value}` === details.trigger?.id)?.value ?? "" : "");
       }}>
       <div data-surface="subtle" role="group" aria-label={translate("status_panel.label")}
-        className="chat-status-surface pill-switcher status-panel-tabs relative isolate inline-flex h-auto min-h-8 w-fit max-w-full flex-wrap items-center rounded-full p-1"
+        className="chat-status-surface pill-switcher status-panel-tabs relative isolate inline-flex h-auto min-h-(--ui-control-height-32) w-fit max-w-full flex-wrap items-center rounded-full p-1"
         onKeyDown={(event) => {
           const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
           if (!direction && event.key !== "Home" && event.key !== "End") return;
@@ -233,7 +233,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
         {options.map((option) => <PopoverTrigger key={option.value} id={`${panel_id}-${option.value}`}
           data-status-option={option.value}
           data-pill-option={option.value}
-          className="relative inline-flex h-6 min-w-0 max-w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none">
+          className="relative inline-flex h-(--ui-control-height-24) min-w-0 max-w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none">
           <span data-pill-label className="inline-flex min-w-0 max-w-full">{option.label}</span>
         </PopoverTrigger>)}
       </div>

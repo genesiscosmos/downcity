@@ -33,9 +33,9 @@
 
 /* 主操作独立于紧凑工具按钮：发送、加载与停止共用圆形轮廓及主题 primary 状态。 */
 .chat-composer-primary-action.dc-button {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
+  width: var(--ui-control-height-32);
+  min-width: var(--ui-control-height-32);
+  height: var(--ui-control-height-32);
   padding: 0;
   border-radius: 50%;
   transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;

@@ -52,10 +52,10 @@
   .dc-tooltip-arrow:where([data-side="top"]) { bottom: calc(var(--ui-spacing) * -2.5); }
   .dc-tooltip-arrow:where([data-side="right"], [data-side="inline-end"]) { top: 50% !important; left: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
   .dc-tooltip-arrow:where([data-side="left"], [data-side="inline-start"]) { top: 50% !important; right: calc(var(--ui-spacing) * -1); transform: translateY(-50%) rotate(45deg); }
-  .dc-floating-motion {
+  .dc-floating-motion:where(:not(.dc-floating-instant)) {
     transition: opacity var(--ui-duration-feedback-in) var(--ui-ease-out);
   }
-  .dc-floating-motion:where([data-starting-style], [data-ending-style]) { opacity: 0; }
+  .dc-floating-motion:where(:not(.dc-floating-instant)):where([data-starting-style], [data-ending-style]) { opacity: 0; }
   .dc-floating-motion:where([data-ending-style]) { transition: none; }
   @media (prefers-reduced-motion: reduce) {
     .dc-popover, .dc-hover-card, .dc-tooltip, .dc-floating-motion { animation: none !important; transition: none !important; }

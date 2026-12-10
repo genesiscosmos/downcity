@@ -26,7 +26,7 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  min-height: 32px;
+  min-height: var(--ui-control-height-32);
   flex-shrink: 0;
   align-items: center;
   gap: 8px;
@@ -43,7 +43,7 @@
 }
 
 .chat-status-panel .question-option {
-  min-height: 32px;
+  min-height: var(--ui-control-height-32);
   padding: 6px 8px;
   border-radius: var(--radius-item, 0.5rem);
 }
@@ -102,7 +102,7 @@
 .approval-note-input {
   width: 100%;
   min-width: 0;
-  height: 2rem;
+  height: var(--ui-control-height-32);
   font-size: var(--text-xs);
 }
 
@@ -215,7 +215,7 @@
 .approval-interaction[data-presentation="input"] .interaction-approval-actions { gap: 0.5rem; }
 .interaction-card[data-presentation="input"] .question-option {
   grid-template-columns: 1rem minmax(0, 1fr);
-  min-height: 2.5rem;
+  min-height: var(--ui-control-height-36);
   cursor: pointer;
   transition: background-color 120ms ease-out;
 }
@@ -235,8 +235,6 @@
   font-size: var(--text-xs);
   line-height: 1rem;
 }
-.interaction-card[data-presentation="input"] input.question-text-input,
-.interaction-card[data-presentation="input"] .interaction-note-input { height: 2rem; }
 .interaction-card[data-presentation="input"] textarea.question-text-input { min-height: 6rem; resize: vertical; line-height: 1.5; }
 .interaction-error { margin: 0; font-size: var(--text-2xs, 0.6875rem); overflow-wrap: anywhere; }
 .interaction-card[data-presentation="input"] .interaction-command { padding: 1rem; border-radius: var(--radius-surface, .75rem); line-height: 1.7; tab-size: 2; }
@@ -338,7 +336,7 @@
   overflow: hidden;
 }
 .chat-status-body > [hidden] { display: none; }
-.chat-status-composer > .chat-composer-actions { --status-control-size: 28px; --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5); --status-toolbar-inset: calc(var(--spacing, 0.25rem) * 1.5); --status-tab-curve: 10px; position: relative; display: flex; min-width: 0; flex: none; align-items: flex-start; gap: 0; border: 0; padding: var(--status-toolbar-inset); }
+.chat-status-composer > .chat-composer-actions { --status-control-size: var(--ui-control-height-32); --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5); --status-toolbar-inset: calc(var(--spacing, 0.25rem) * 1.5); --status-tab-curve: 10px; position: relative; display: flex; min-width: 0; flex: none; align-items: flex-start; gap: 0; border: 0; padding: var(--status-toolbar-inset); }
 .chat-status-composer > .chat-composer-actions::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none; }
 /* 两种入口共享固定正方形，包装层不创建 inline baseline 或额外行高。 */
 .chat-status-input-action { position: relative; z-index: 2; display: flex; width: var(--status-control-size); min-width: var(--status-control-size); height: var(--status-control-size); flex: 0 0 var(--status-control-size); line-height: 0; }
@@ -367,7 +365,7 @@
 /* 窄 composer 为页签完整轮廓让出空间；按钮仍有完整可访问名称和提示。 */
 @container chat-status (max-width: 340px) {
   .chat-status-queue-action .status-queue-pause-label { display: none; }
-  .chat-status-queue-action .dc-button { width: 24px; padding-inline: 0; gap: 0; }
+  .chat-status-queue-action .dc-button { width: var(--ui-control-height-24); padding-inline: 0; gap: 0; }
 }
 .chat-status-navigation[hidden], .chat-status-input-tools[hidden], .chat-status-input-submit[hidden] { display: none; }
 

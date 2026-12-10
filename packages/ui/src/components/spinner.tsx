@@ -12,9 +12,9 @@ import type { DowncitySpinnerProps, DowncitySpinnerSize } from "../types/compone
 import { cn } from "../lib/utils";
 
 const spinner_size_class_names: Record<DowncitySpinnerSize, string> = {
-  sm: "size-3.5",
-  default: "size-4",
-  lg: "size-5",
+  sm: "size-(--ui-control-icon-size)",
+  default: "size-(--ui-icon-size-16)",
+  lg: "size-(--ui-icon-size-20)",
 };
 
 function spinner({

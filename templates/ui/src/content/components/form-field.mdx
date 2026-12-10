@@ -1,6 +1,6 @@
 # FormField
 
-以无表单库方式组合标签、说明、错误信息和输入控件。
+为单个控件关联标签、说明和错误。默认上下排列；`horizontal` 将标签与控件并排，空间不足时换行。
 
 <ComponentDemo component_id="form-field" />
 
@@ -10,6 +10,6 @@
 import { FormField, Input } from "@downcity/ui";
 
 <FormField label="Project name" required>
-  <Input />
+  <Input required />
 </FormField>
 ```

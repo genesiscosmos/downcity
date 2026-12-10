@@ -44,9 +44,9 @@ export function SettingGroup({ children, class_name, variant = "raised", label, 
     {typeof count === "number" ? <span className="shrink-0 tabular-nums">{count}</span> : null}
     {collapsible ? <TbChevronDown className={cn("size-3.5 shrink-0 transition-transform", !expanded && "-rotate-90")} /> : null}
   </>;
-  const header_class_name = "flex min-h-10 min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs text-muted-foreground";
+  const header_class_name = "flex min-h-(--ui-control-height-40) min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs text-muted-foreground";
   return <div data-slot="setting-group" data-surface={variant} className={cn("min-w-0 overflow-hidden rounded-surface", variant === "raised" && "dc-setting-group", variant === "inset" && !label && "divide-y divide-border-subtle", class_name)}>
-    {label ? <div className="flex min-h-10 items-center">
+    {label ? <div className="flex min-h-(--ui-control-height-40) items-center">
       {collapsible ? <button type="button" aria-expanded={expanded} onClick={() => set_expanded((current) => !current)} className={cn(header_class_name, "outline-none transition-colors hover:bg-interaction-hover hover:text-foreground focus-visible:bg-interaction-hover")}>{header_content}</button> : <div className={header_class_name}>{header_content}</div>}
       {action ? <div className="flex shrink-0 items-center gap-1 pr-2">{action}</div> : null}
     </div> : null}
@@ -62,7 +62,7 @@ export function SettingItem({ label, description, leading, children, size = "def
     onKeyDown={(event) => {
       if (event.target === event.currentTarget && on_click && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); activate(); }
     }}
-    className={cn("group/item flex min-w-0 items-center justify-between px-3.5 py-2.5 outline-none", size === "compact" ? "min-h-12" : "min-h-14", trailing_layout === "constrained" ? "gap-6" : "gap-3", on_click && "dc-surface-row cursor-pointer transition-colors focus-visible:bg-interaction-hover", disabled && "pointer-events-none opacity-50", class_name)}>
+    className={cn("group/item flex min-w-0 items-center justify-between px-3.5 py-2.5 outline-none", size === "compact" ? "min-h-(--ui-control-height-48)" : "min-h-(--ui-control-height-56)", trailing_layout === "constrained" ? "gap-6" : "gap-3", on_click && "dc-surface-row cursor-pointer transition-colors focus-visible:bg-interaction-hover", disabled && "pointer-events-none opacity-50", class_name)}>
     {leading ? <span className="dc-surface-muted flex size-5 shrink-0 items-center justify-center [&_svg]:size-4">{leading}</span> : null}
     <div className="flex min-w-0 flex-1 flex-col gap-0.5"><div className="dc-surface-foreground text-base">{label}</div>{description ? <div className="dc-surface-muted text-xs leading-5">{description}</div> : null}</div>
     {children ? <div className={cn("flex shrink-0 items-center justify-end gap-2", trailing_layout === "constrained" ? "max-w-[55%]" : "min-w-0")} onClick={on_click ? (event) => event.stopPropagation() : undefined}>{children}</div> : null}
@@ -74,12 +74,12 @@ export function SettingItem({ label, description, leading, children, size = "def
  * 菜单打开后通过触发器状态维持目标高亮，不需要调用者同步额外开关。
  */
 export function SettingActionRow({ children, class_name }: DowncitySettingActionRowProps) {
-  return <div className={cn("dc-surface-row dc-surface-action-row flex min-h-14 w-full items-center", class_name)}>{children}</div>;
+  return <div className={cn("dc-surface-row dc-surface-action-row flex min-h-(--ui-control-height-56) w-full items-center", class_name)}>{children}</div>;
 }
 
 /** 可进入子配置页的标准动作行。 */
 export function SettingActionItem({ label, description, icon, trailing, active, on_select }: DowncitySettingActionItemProps) {
-  return <button type="button" onClick={on_select} aria-pressed={active} data-active={active ? "true" : undefined} className="dc-surface-row flex min-h-14 w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none">{icon ? <span className="dc-surface-muted flex size-5 shrink-0 items-center justify-center [&_svg]:size-4">{icon}</span> : null}<span className="min-w-0 flex-1"><span className="dc-surface-foreground block truncate text-base">{label}</span>{description ? <span className="dc-surface-muted mt-0.5 block truncate text-xs">{description}</span> : null}</span>{trailing ? <span className="dc-surface-muted flex max-w-[45%] shrink-0 items-center gap-1.5 text-xs">{trailing}</span> : null}</button>;
+  return <button type="button" onClick={on_select} aria-pressed={active} data-active={active ? "true" : undefined} className="dc-surface-row flex min-h-(--ui-control-height-56) w-full items-center gap-3 px-3.5 py-2.5 text-left outline-none">{icon ? <span className="dc-surface-muted flex size-5 shrink-0 items-center justify-center [&_svg]:size-4">{icon}</span> : null}<span className="min-w-0 flex-1"><span className="dc-surface-foreground block truncate text-base">{label}</span>{description ? <span className="dc-surface-muted mt-0.5 block truncate text-xs">{description}</span> : null}</span>{trailing ? <span className="dc-surface-muted flex max-w-[45%] shrink-0 items-center gap-1.5 text-xs">{trailing}</span> : null}</button>;
 }
 
 /** 设置页标题；Settings、Agent 配置、Group 配置共用同一层级。 */

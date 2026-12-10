@@ -3,7 +3,16 @@
   .dc-form-label { color: var(--form-label-foreground); }
   .dc-form-description { color: var(--form-description-foreground); }
   .dc-form-error, .dc-form-required { color: var(--form-error-foreground); }
-  .dc-form-row:hover { background: var(--form-row-hover-background); }
+  .dc-form-field, .dc-form-field-heading, .dc-form-field-content { display: flex; flex-direction: column; min-width: 0; }
+  .dc-form-field { gap: var(--ui-spacing); }
+  .dc-form-field-heading { gap: calc(var(--ui-spacing) * .5); }
+  .dc-form-field-content { gap: var(--ui-spacing); }
+  .dc-form-field .dc-form-label { font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); font-weight: 500; }
+  .dc-form-field :is(.dc-form-description, .dc-form-error) { margin: 0; font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-xs); overflow-wrap: anywhere; }
+  .dc-form-required { margin-inline-start: var(--ui-spacing); }
+  .dc-form-field:where([data-layout="horizontal"]) { flex-flow: row wrap; align-items: baseline; gap: var(--ui-spacing) var(--ui-gap-default); }
+  .dc-form-field:where([data-layout="horizontal"]) > .dc-form-field-heading { flex: 1 1 10rem; }
+  .dc-form-field:where([data-layout="horizontal"]) > .dc-form-field-content { flex: 0 1 12rem; max-inline-size: 100%; }
   .dc-upload-target { background: var(--upload-background); border-color: var(--upload-border); color: var(--upload-foreground); }
   .dc-upload-target:where(:not(:disabled):hover) { background: var(--upload-hover-background); }
   .dc-upload-target:where([data-dragging="true"]:not(:disabled)) { background: var(--upload-drag-background); border-color: var(--upload-drag-border); }
@@ -21,5 +30,5 @@
   .dc-empty-media { background: var(--empty-media-background, var(--surface-field-hover)); border-color: var(--empty-border, var(--surface-border-subtle)); color: var(--empty-description-foreground); }
   .dc-empty-title { color: var(--empty-foreground); }
   .dc-empty-description { color: var(--empty-description-foreground); }
-  @media (prefers-reduced-motion: reduce) { .dc-form-row, .dc-upload-target { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .dc-upload-target { transition: none; } }
 }

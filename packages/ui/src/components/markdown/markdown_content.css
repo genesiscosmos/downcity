@@ -38,7 +38,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-height: 1.5rem;
+  min-height: var(--ui-control-height-24);
   margin: 0;
   padding: 0.375rem 0.375rem 0 0.625rem;
   border: 0 !important;
@@ -62,8 +62,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--ui-control-height-24);
+  height: var(--ui-control-height-24);
   margin: 0;
   padding: 0;
   border: 0 !important;
@@ -78,7 +78,7 @@
 @media (hover: none) {
   .markdown-view [data-streamdown="code-block"] { --markdown-code-copy-opacity: 1; }
 }
-.markdown-view [data-streamdown="code-block-copy-button"] svg { width: 0.875rem; height: 0.875rem; }
+.markdown-view [data-streamdown="code-block-copy-button"] svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
 .markdown-view [data-streamdown="code-block-copy-button"]:hover { color: var(--surface-foreground) !important; background: var(--surface-object-hover); }
 .markdown-view [data-streamdown="code-block-copy-button"]:active { background: var(--surface-object-pressed); }
 .markdown-view [data-streamdown="code-block-copy-button"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

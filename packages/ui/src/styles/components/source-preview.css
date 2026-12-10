@@ -1,7 +1,7 @@
 /** Scoped interactive example presentation; ordinary CodeBlock, MDX and chat code retain their own appearance. */
 @layer components {
   .dc-source-preview { --source-preview-inset: 8px; min-width: 0; max-width: 100%; color: var(--foreground); }
-  .dc-source-toolbar { display: flex; min-width: 0; min-height: 32px; flex: none; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; }
+  .dc-source-toolbar { display: flex; min-width: 0; min-height: var(--ui-control-height-32); flex: none; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; }
   .dc-source-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); }
   .dc-source-actions { display: flex; flex: none; align-items: center; gap: 4px; }
   .dc-source-stage { min-width: 0; }
@@ -18,7 +18,7 @@
   .dc-source-code-pane[hidden], .dc-source-preview-pane[hidden] { display: none; }
   .dc-source-file-strip { flex: none; min-width: 0; overflow-x: auto; padding: 6px 8px; border-bottom: 1px solid var(--surface-border-subtle); scrollbar-width: thin; }
   .dc-source-file-strip .dc-tabs-list { flex: none; width: max-content; padding: 0; background: transparent; }
-  .dc-source-file-strip .dc-tabs-trigger { flex: none; height: 28px; padding-inline: 10px; font-size: 11px; }
+  .dc-source-file-strip .dc-tabs-trigger { flex: none; height: var(--ui-control-height-32); padding-inline: 10px; font-size: 11px; }
   .dc-source-scroll { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
   .dc-source-scroll > .dc-scroll-viewport { min-height: 0; flex: 1; }
   .dc-source-panes:not([data-fixed]) .dc-source-scroll > .dc-scroll-viewport { height: auto; max-height: inherit; }

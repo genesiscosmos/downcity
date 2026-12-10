@@ -25,7 +25,7 @@ export function SelectionQuoteButton({ label, viewport_x, viewport_y, on_quote }
   const theme_container = use_theme_portal_container();
   if (theme_container === null) return null;
   return createPortal(<div
-    className={`fixed z-50 inline-flex h-8 w-fit -translate-x-1/2 -translate-y-full items-center ${pill_action_surface_class_name}`}
+    className={`fixed z-50 inline-flex h-(--ui-control-height-32) w-fit -translate-x-1/2 -translate-y-full items-center ${pill_action_surface_class_name}`}
     style={{ left: viewport_x, top: viewport_y }}
     onPointerDown={(event) => event.preventDefault()}
   >

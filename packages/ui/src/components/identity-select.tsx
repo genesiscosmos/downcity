@@ -45,11 +45,12 @@ const IdentityContent = identity_content;
 /** 56px trigger, two-line choices, trailing check and anchor-width popup. */
 export function IdentitySelect({ value, options, on_value_change, aria_label, class_name }: IdentitySelectProps) {
   const selected_option = options.find(option => option.value === value) ?? { value, label: aria_label };
-  return <DropdownMenu>
+  // Keep the page scroll geometry stable while this anchored list is open.
+  return <DropdownMenu modal={false}>
     <DropdownMenuTrigger aria-label={aria_label} className={cn("dc-identity-trigger", class_name)} render={<Button variant="ghost" size="action" />}>
       <IdentityContent option={selected_option} /><ChevronDown aria-hidden="true" />
     </DropdownMenuTrigger>
-    <DropdownMenuContent className="dc-identity-menu" scroll_class_name="dc-identity-menu-scroll" side="bottom" sideOffset={6} align="start">
+    <DropdownMenuContent className="dc-identity-menu dc-floating-instant" scroll_class_name="dc-identity-menu-scroll" side="bottom" sideOffset={6} align="start">
       <DropdownMenuRadioGroup value={value} aria-label={aria_label} onValueChange={next_value => { if (next_value !== value) on_value_change(next_value); }}>
         {options.map(option => <DropdownMenuRadioItem key={option.value} value={option.value} disabled={option.disabled} className="dc-identity-option"><IdentityContent option={option} /></DropdownMenuRadioItem>)}
       </DropdownMenuRadioGroup>

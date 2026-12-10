@@ -1,6 +1,6 @@
 # ButtonGroup
 
-把一组相关操作组合成连续控件，同时保持每个 Button 自己的 variant 与行为。
+将相关按钮无间隙地连接起来。按钮沿用各自变体的底色、文字色和交互状态，相邻的 `outline` 按钮共享一道描边。
 
 ## Preview
 
@@ -22,4 +22,4 @@ export function Example() {
 }
 ```
 
-`orientation` 支持 `horizontal` 与 `vertical`。ButtonGroup 只处理布局和相邻边界，不覆盖 Button variant。
+`orientation` 支持 `horizontal` 与 `vertical`。首尾保留各自 Button 的外侧圆角，接缝为直角。默认文字按钮高 28px，外侧圆角为 8px。图文间距沿用 Button。各按钮保留按下与禁用行为；分组不管理选中状态，需要时由调用方设置 `aria-pressed`。

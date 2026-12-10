@@ -36,7 +36,7 @@ export function EmptyPlaceholder({ title, description, icon = <TbInbox />, actio
   )}>
     <span aria-hidden="true" className={cn(
       "dc-surface-subtle flex shrink-0 items-center justify-center [&_svg]:size-full",
-      compact ? "size-6" : "size-8",
+      compact ? "size-(--ui-avatar-size-24)" : "size-(--ui-media-size-32)",
     )}>{icon}</span>
     <div className={cn("dc-empty-description max-w-md text-pretty leading-5", compact ? "text-xs" : "text-base")}>{title}</div>
     {description ? <div className="dc-surface-subtle max-w-md text-pretty text-xs leading-5">{description}</div> : null}

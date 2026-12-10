@@ -34,7 +34,7 @@
   position: relative;
   display: block;
   min-width: 0;
-  min-height: 1.45rem;
+  min-height: var(--ui-activity-row-min-height);
   padding: 0.08rem 0;
   border-radius: var(--radius-chip);
   overflow: hidden;
@@ -57,7 +57,7 @@
   z-index: 1;
   display: flex;
   min-width: 0;
-  min-height: 1.25rem;
+  min-height: var(--ui-inline-height-20);
   align-items: center;
   gap: 0.38rem;
 }
@@ -257,7 +257,7 @@
 
 .activity-tool-edit-diff .activity-tool-diff-line {
   display: block;
-  min-height: 1.45rem;
+  min-height: var(--ui-activity-row-min-height);
   padding: 0.16rem 0.62rem;
   border-left: 3px solid transparent;
   font-size: var(--text-2xs);
@@ -291,6 +291,6 @@
 .activity-error-reason { width: 100%; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .activity-error-actions { display: flex; align-items: center; justify-content: flex-end; gap: .375rem; min-width: 0; }
 .activity-error-status { min-width: 0; overflow-wrap: anywhere; }
-.activity-error-copy { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.5rem; height: 1.5rem; border-radius: var(--radius-control); cursor: pointer; }
+.activity-error-copy { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--ui-control-height-24); height: var(--ui-control-height-24); border-radius: var(--radius-control); cursor: pointer; }
 .activity-error-copy > svg { width: .875rem; height: .875rem; }
 .activity-error-copy:disabled { cursor: default; opacity: .5; }

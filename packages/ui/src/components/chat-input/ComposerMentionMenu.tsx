@@ -33,7 +33,7 @@ export function ComposerMentionMenu(props: ComposerMentionMenuProps) {
     <div ref={props.menu_ref} role="listbox" aria-label={translate("composer.mention_candidates")} className="dc-container-section dc-container-scroll dc-menu-scroll chat-composer-candidate-scroll">
     {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-[var(--menu-label-foreground)]">{translate("composer.no_mention_match")}</p> : null}
     {props.agents.map((agent, index) => <button key={agent.agent_id} type="button" role="option" aria-selected={index === props.selected_index} onMouseEnter={() => props.set_index(index)} className={row_class_name(index)} onMouseDown={event => event.preventDefault()} onClick={() => props.select_agent(agent)}>
-      <AgentAvatar agent={agent} class_name="size-5" /><span className="min-w-0 flex-1 truncate">@{agent.name}{props.show_agent_id ? <span className="ml-2 text-2xs text-[var(--menu-shortcut-foreground)]">{agent.agent_id}</span> : null}</span>
+      <AgentAvatar agent={agent} class_name="size-(--ui-avatar-size-20)" /><span className="min-w-0 flex-1 truncate">@{agent.name}{props.show_agent_id ? <span className="ml-2 text-2xs text-[var(--menu-shortcut-foreground)]">{agent.agent_id}</span> : null}</span>
     </button>)}
     {props.files.map((file, file_index) => {
       const index = props.agents.length + file_index;

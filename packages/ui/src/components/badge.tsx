@@ -17,12 +17,12 @@ import type { BadgeProps } from "../types/badge";
 import { cn } from "../lib/utils";
 
 const badge_variants = cva(
-  "dc-tag group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors dc-tag-focus [&>svg]:pointer-events-none [&>svg]:size-3 [&>svg]:shrink-0",
+  "dc-tag group/badge inline-flex h-auto w-fit min-w-0 max-w-full shrink-0 items-center justify-center gap-1 rounded-full border-0 font-normal whitespace-nowrap align-middle transition-colors dc-tag-focus [&>svg]:pointer-events-none [&>svg]:size-(--ui-icon-size-12) [&>svg]:shrink-0",
   {
     variants: {
       size: {
-        sm: "min-h-5 px-2 py-0.5 text-[11px] leading-4",
-        default: "min-h-6 px-2.5 py-0.5 text-xs leading-5",
+        sm: "min-h-(--ui-badge-height-20) px-2 py-0.5 text-[11px] leading-4",
+        default: "min-h-(--ui-badge-height-24) px-2.5 py-0.5 text-xs leading-5",
       },
     },
     defaultVariants: {

@@ -28,6 +28,30 @@ test("规范地址重复登记和改名不改变 Downtown ID，另一个地址�
   assert.equal(repository.restore(first.downtown_id).name, "Renamed");
 }));
 
+test("永久移除只接受当前停用版本，清除账户与本机会话后可重新添加", async () => fixture(async (repository, settings) => {
+  const { downtown_id, url } = repository.add({ url: "https://example.com" });
+  const account = repository.save_account(downtown_id, { user_id: "user", user_token: "test-token", session_id: "test-session" });
+  const session_key = `user.session:${url}:test-session`;
+  settings.set(session_key, { downtown_url: url, session_id: "test-session", user_token: "test-token", refresh_token: "test-refresh" });
+  assert.throws(() => repository.delete_disabled(downtown_id, account.revision), /Disable/);
+  const removed = repository.remove(downtown_id);
+  assert.equal(repository.credentials(downtown_id), null);
+  repository.restore(downtown_id);
+  assert.equal(repository.credentials(downtown_id).user_token, "test-token");
+  const removed_again = repository.remove(downtown_id);
+  assert.throws(() => repository.delete_disabled(downtown_id, removed.revision), /changed/);
+  assert.equal(settings.get(session_key).refresh_token, "test-refresh");
+
+  repository.delete_disabled(downtown_id, removed_again.revision);
+  assert.equal(repository.get(downtown_id), null);
+  assert.deepEqual(repository.list({ include_removed: true }), []);
+  assert.equal(settings.get(session_key).user_token, "");
+  assert.equal(settings.get(session_key).refresh_token, "");
+  assert.equal(repository.add({ url }).downtown_id, downtown_id);
+  assert.deepEqual(repository.accounts(downtown_id), []);
+  assert.equal(repository.credentials(downtown_id), null);
+}));
+
 test("旧随机 ID 转为地址身份，保留账号、授权 scope 和凭据且迁移幂等", async () => fixture(async (repository, settings) => {
   const legacy = { version: 1, connections: { random: {
     connection_id: "random", name: "Saved", url: "https://example.com/", status: "active", revision: 7,

@@ -2,7 +2,7 @@
 
 /**
  * 菜单共享视觉外壳。圆角表面只裁剪，内部 presentation 层负责 padding 和滚动。
- * 普通项沿用 Desktop 的 12px 正文、6px 上下留白和 14px 图标，不增加高度或阴影。
+ * 普通项的高度和上下留白由共享菜单样式管理，保留 12px 正文和 14px 图标。
  */
 import { forwardRef } from "react";
 import { cn } from "../lib/utils";
@@ -12,8 +12,8 @@ import type { MenuItemShellProps, MenuSurfaceProps } from "../types/menu";
 export const menu_surface_class_name = "dc-container dc-menu-surface dc-floating-motion min-w-52";
 /** 内层：限制可用高度并滚动，滚动条由外层圆角裁剪。 */
 export const menu_scroll_class_name = "dc-container-section dc-container-scroll dc-menu-scroll";
-/** 菜单项保留 Desktop 既有工具类尺寸，支持宿主覆盖。 */
-export const menu_item_shell_class_name = "dc-surface-row dc-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 px-2 py-1.5 text-left text-xs outline-none [&>svg]:size-3.5 [&>svg]:shrink-0";
+/** 菜单项使用共享样式，宿主可显式调整布局。 */
+export const menu_item_shell_class_name = "dc-surface-row dc-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 px-2 text-left text-xs outline-none [&>svg]:size-3.5 [&>svg]:shrink-0";
 /** 基础菜单项类。 */
 export const menu_item_base_class_name = "dc-menu-item";
 /** 导航选中项类，与勾选状态独立。 */

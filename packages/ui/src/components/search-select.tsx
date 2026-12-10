@@ -56,7 +56,7 @@ function search_select({
             data-slot="search-select-content"
             data-surface="floating"
             initialFocus={input_ref}
-            className="dc-container dc-popover dc-floating-motion max-h-[var(--available-height)] max-w-[var(--available-width)]"
+            className="dc-container dc-popover dc-floating-instant max-h-[var(--available-height)] max-w-[var(--available-width)]"
           >
             <div className="dc-container-section">
               <Combobox.Input

@@ -3,7 +3,6 @@
   --form-label-foreground: var(--foreground);
   --form-description-foreground: var(--muted-foreground);
   --form-error-foreground: var(--tone-danger-text);
-  --form-row-hover-background: var(--tone-neutral-fill-subtle);
   --upload-background: var(--background);
   --upload-hover-background: var(--tone-neutral-fill-subtle);
   --upload-drag-background: var(--tone-info-fill);

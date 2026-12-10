@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { LocalDatabase } from "../database/LocalDatabase.js";
 import { create_downtown_id } from "../../town/DowntownId.js";
 import { LocalSettingRepository } from "./LocalSettingRepository.js";
+import { UserSessionRepository } from "./UserSessionRepository.js";
 import { migrate_town_connections, normalize_town_url, TOWN_CONNECTION_STATE_KEY } from "../runtime/TownConnectionMigration.js";
 import type { StoredTownAccount, TownAccount, TownAccountInput, TownConnection, TownConnectionInput, TownConnectionListOptions, TownConnectionState, TownCredentials } from "../types/TownConnection.js";
 
@@ -62,6 +63,26 @@ export class TownConnectionRepository {
   /** 停用来源、保留全部资料；宿主须先通过运行时门禁再调用。 */
   remove(downtown_id: string, expected_revision?: number): TownConnection {
     return this.update(downtown_id, expected_revision, (connection) => { connection.status = "removed"; });
+  }
+
+  /** 原子移除停用的连接及其账户，并清除未被其他连接共用的本机会话凭据。 */
+  delete_disabled(downtown_id: string, expected_revision: number): TownConnection {
+    return this.mutate((state) => {
+      const connection = this.require_connection(state, downtown_id);
+      if (connection.revision !== expected_revision) throw new TownConnectionConflictError();
+      if (connection.status !== "removed") throw new Error("Disable the service connection before deleting it");
+      const deleted_accounts = Object.values(state.accounts).filter((account) => account.downtown_id === downtown_id);
+      for (const account of deleted_accounts) delete state.accounts[account.account_id];
+      const remaining_accounts = Object.values(state.accounts);
+      const sessions = new UserSessionRepository(this.database);
+      for (const { url, session_id } of deleted_accounts) {
+        if (session_id && !remaining_accounts.some((account) => account.url === url && account.session_id === session_id)) {
+          sessions.invalidate(url, session_id);
+        }
+      }
+      delete state.connections[downtown_id];
+      return connection;
+    });
   }
 
   /** 明确恢复原 ID，使历史模型与任务引用能再次解析。 */

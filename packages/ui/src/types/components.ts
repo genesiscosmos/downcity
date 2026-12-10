@@ -17,10 +17,10 @@ import type { ToasterProps } from "sonner";
 /** ToggleGroup 支持的视觉尺寸。 */
 export type DowncityToggleGroupSize = "default" | "sm" | "lg";
 
-/** ToggleGroup 保留的视觉变体；两种变体共享同一套主题表面。 */
+/** ToggleGroup 整组的虚线边框强度。 */
 export type DowncityToggleGroupVariant = "default" | "outline";
 
-/** ToggleGroup 属性；组件固定为互斥单选，以支持唯一的移动激活层。 */
+/** ToggleGroup 属性；每项自行绘制状态，分组固定为互斥单选。 */
 export interface DowncityToggleGroupProps extends Omit<ToggleGroupPrimitive.Props<string>, "multiple"> {
   /** 根元素引用，用于宿主应用读取布局或控制焦点。 */
   ref?: React.Ref<HTMLDivElement>;
@@ -28,7 +28,7 @@ export interface DowncityToggleGroupProps extends Omit<ToggleGroupPrimitive.Prop
   spacing?: number;
   /** 组内项目的统一视觉尺寸。 */
   size?: DowncityToggleGroupSize;
-  /** 组内项目的统一视觉变体。 */
+  /** 外框变体；outline 加深整组外缘的虚线边框。 */
   variant?: DowncityToggleGroupVariant;
 }
 
@@ -431,8 +431,8 @@ export interface DowncityFormFieldProps {
   error?: React.ReactNode;
   /** 是否显示必填标识。 */
   required?: boolean;
-  /** 字段控件。 */
-  children: React.ReactNode;
+  /** 单个接收 id 和 ARIA 属性的控件；组合选择器应传入其触发控件。 */
+  children: React.ReactElement<Pick<React.HTMLAttributes<HTMLElement>, "id" | "aria-describedby" | "aria-invalid" | "aria-required">>;
   /** 是否使用标签与控件横向排列的紧凑布局。 */
   horizontal?: boolean;
   /** 宿主用于扩展字段布局的类名。 */

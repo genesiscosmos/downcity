@@ -47,7 +47,7 @@ function CommandInput({
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "dc-command-input h-10 min-w-0 flex-1 py-2 text-sm",
+          "dc-command-input h-(--ui-control-height-36) min-w-0 flex-1 py-2 text-sm",
           className,
         )}
         {...props}
@@ -106,7 +106,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "dc-command-item group/command-item relative flex cursor-default items-center gap-2.5 rounded-item px-2 py-1.5 text-xs select-none transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "dc-command-item group/command-item relative flex cursor-default items-center gap-2.5 rounded-item min-h-(--ui-control-height-32) px-2 py-1.5 text-xs select-none transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
         className,
       )}
       {...props}

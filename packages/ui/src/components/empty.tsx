@@ -38,7 +38,7 @@ function EmptyMedia({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="empty-media"
       className={cn(
-        "flex size-10 items-center justify-center rounded-xl border dc-empty-media [&_svg]:size-5",
+        "flex size-(--ui-media-size-40) items-center justify-center rounded-xl border dc-empty-media [&_svg]:size-5",
         className,
       )}
       {...props}

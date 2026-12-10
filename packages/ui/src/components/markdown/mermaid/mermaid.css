@@ -183,8 +183,8 @@
   box-sizing: border-box;
   display: flex;
   flex: none;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--ui-control-height-24);
+  height: var(--ui-control-height-24);
   align-items: center;
   justify-content: center;
   margin: 0;
@@ -231,8 +231,8 @@
 }
 
 .markdown-mermaid-overlay .markdown-mermaid-overlay-action {
-  width: 2rem;
-  height: 2rem;
+  width: var(--ui-control-height-32);
+  height: var(--ui-control-height-32);
   border: 1px solid var(--markdown-mermaid-border);
   background: var(--surface-object-hover);
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);

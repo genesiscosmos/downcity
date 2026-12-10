@@ -37,7 +37,7 @@ export function SidebarLayout({ header, children, footer, className, navigation,
     <div className="ui-sidebar-rail">{navigation}</div>
     <div className="ui-sidebar-directory" inert={only_navigation} aria-hidden={only_navigation}>
       <div data-surface="raised" className="ui-sidebar-directory-inner">
-        <div className="ui-sidebar-window-header ui-sidebar-directory-title">
+        <div className="ui-sidebar-window-header ui-sidebar-directory-title" data-window-drag={window_drag || undefined}>
           <div className="ui-sidebar-header-start" data-sidebar-header-start="true">{header_start}</div>
         </div>
         <div ref={header_content_ref} data-sidebar-header-content-host="true" className="ui-sidebar-header-content">{header}</div>
@@ -64,7 +64,7 @@ export function SidebarLayout({ header, children, footer, className, navigation,
       {header_controls ? <div className="ui-sidebar-window-controls">{header_controls}</div> : null}
       {business_header && window_actions ? <div className="ui-sidebar-window-actions">{window_actions}</div> : null}
     </div> : null}
-    <div className="ui-sidebar-window-header ui-sidebar-header-actions" data-window-drag={!business_header && window_drag || undefined} style={{
+    <div className="ui-sidebar-window-header ui-sidebar-header-actions" data-window-drag={window_drag && (!business_header || separate_business_header) || undefined} style={{
       gridColumn: separate_business_header ? "2 / -1" : business_header ? "3" : detached_header ? "1 / -1" : "3", gridRow: business_header ? "2" : "1",
       paddingInlineStart: separate_business_header ? "var(--surface-container-inset, 0.25rem)" : detached_header && !business_header ? `min(100%, ${header_inset})` : undefined,
       height: business_header && business_header_full_height ? "var(--shell-header-height, 2.5rem)" : undefined,

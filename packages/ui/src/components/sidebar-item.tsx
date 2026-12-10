@@ -99,7 +99,7 @@ export const SidebarRowLabel = React.forwardRef<HTMLButtonElement, SidebarRowLab
 });
 
 /**
- * 行右端的操作位：显示时宽度为 `size-6`；入口收起时由共享样式一起移出布局。
+ * 行右端的操作位：显示时宽度为 紧凑控件尺寸；入口收起时由共享样式一起移出布局。
  */
 export function SidebarRowAction({ children }: SidebarRowActionProps) {
   return <span data-sidebar-actions="" className={sidebar_row_action_class_name}>{children}</span>;
@@ -240,7 +240,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
 });
 
 /**
- * 树行的展开箭头：一个完整的小按钮（`size-6`、可悬停，不绘制焦点环）。
+ * 树行的展开箭头：一个完整的小按钮（紧凑控件尺寸、可悬停，不绘制焦点环）。
  *
  * 它比它所在的标签按钮先出现在行里，因此键盘 Tab 的顺序与视觉顺序一致。
  * 它带 `aria-expanded`——目录行的名字也能切换，但箭头是唯一暴露展开语义的元素。

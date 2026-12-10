@@ -9,11 +9,11 @@ import type { ChatInputButtonProps } from "../../types/chat-input";
 export const input_menu_item_class_name = "dc-menu-item";
 export const input_menu_item_selected_class_name = "dc-menu-item-selected";
 
-/** 输入栏按钮固定为 24px；主操作颜色来自宿主语义令牌，保留原生按钮的焦点与禁用行为。 */
+/** 输入栏按钮使用 SDK 紧凑高度；主操作颜色来自宿主语义令牌，保留原生按钮的焦点与禁用行为。 */
 export const InputButton = forwardRef<HTMLButtonElement, ChatInputButtonProps>(function InputButton({ className, variant = "default", size = "default", type = "button", ...props }, ref) {
   return <button ref={ref} type={type} data-variant={variant === "primary" ? "primary" : "ghost"} className={cn(
     "dc-button inline-flex flex-none items-center justify-center whitespace-nowrap rounded-control border-none transition-colors disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
-    size === "icon" ? "size-6 shrink-0 p-0 [&_svg]:size-3.5" : "h-6 w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-3.5",
+    size === "icon" ? "size-(--ui-control-height-24) shrink-0 p-0 [&_svg]:size-(--ui-control-icon-size)" : "h-(--ui-control-height-24) w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",
     variant === "primary" && "[&_svg]:text-current",
     className,
   )} {...props} />;

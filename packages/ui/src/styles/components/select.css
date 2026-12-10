@@ -52,15 +52,12 @@
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-xs);
   outline: none;
-  transform-origin: var(--transform-origin);
-  transition: opacity var(--ui-duration-feedback-in) var(--ui-ease-out);
 }
-.dc-select-popup:where([data-starting-style], [data-ending-style]) { opacity: 0; }
-.dc-select-popup:where([data-ending-style]) { transition: none; }
 .dc-select-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: none; }
 .dc-select-group { display: flex; flex-direction: column; }
 .dc-select-label { padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; color: var(--select-group-foreground, var(--menu-label-foreground, var(--surface-muted-foreground))); }
 .dc-select-item {
+  min-height: var(--ui-control-height-32);
   position: relative;
   display: flex;
   box-sizing: border-box;
@@ -83,7 +80,7 @@
 .dc-select-item:where([data-selected]) { background: var(--select-item-selected-background, transparent); color: var(--select-item-selected-foreground, var(--select-item-foreground, var(--menu-item-foreground, var(--surface-foreground)))); }
 .dc-select-item:where([data-highlighted]) { background: var(--select-item-highlighted-background, var(--menu-item-hover-background, var(--surface-field-background))); color: var(--select-item-highlighted-foreground, var(--menu-item-hover-foreground, var(--surface-foreground))); }
 .dc-select-item:where([data-disabled]) { pointer-events: none; background: var(--select-item-disabled-background); color: var(--select-item-disabled-foreground); }
-.dc-select-item-indicator { position: absolute; inset-inline-end: calc(var(--ui-spacing) * 2); display: flex; width: 1rem; height: 1rem; align-items: center; justify-content: center; color: currentColor; pointer-events: none; }
+.dc-select-item-indicator { position: absolute; inset-inline-end: calc(var(--ui-spacing) * 2); display: flex; width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); align-items: center; justify-content: center; color: currentColor; pointer-events: none; }
 .dc-select-item:where([data-description]) .dc-select-item-indicator { top: calc(var(--ui-spacing) * 2); }
 .dc-select-item-indicator > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); stroke-width: 1.75; }
 .dc-select-item-body { min-width: 0; flex: 1; }

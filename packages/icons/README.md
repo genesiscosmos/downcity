@@ -139,14 +139,15 @@ pnpm --filter @downcity/icons typecheck
 pnpm --filter @downcity/icons test
 ```
 
-联合开发仓库中的独立演示应用位于 `private/apps/icons`。在联合仓库根目录运行：
+官网[图标与头像](https://downcity.ai/resources/icons/)可搜索、预览与下载原创图标，也可用种子或随机生成头像并导出 SVG。UI 文档的[图形编辑器](https://downcity.ai/ui/components/icon-editor/)可编辑头像和创作图形，下载 SVG 或 PNG。
+
+交互工具使用公开包入口与 `@downcity/ui` 控件。具备联合开发仓库访问权限时，在联合仓库根目录检查 Homepage：
 
 ```sh
-pnpm dev:icons
-pnpm build:icons
-pnpm typecheck:icons
+pnpm -C private/apps/homepage check:docs-structure
+pnpm -C private/apps/homepage check:ui-catalog
+pnpm -C private/apps/homepage typecheck
+pnpm -C private/apps/homepage build
 ```
-
-`dev:icons` 先构建 UI 与图标包，再启动本地 Vite 应用；`build:icons` 构建依赖与应用，产物位于 `private/apps/icons/dist`。功能图标页支持搜索、单色/彩色、尺寸切换与定义支持的动画；头像页使用 `avatar.generate(seed?)`，提供随机生成和 SVG 下载；编辑器页提供头像与创作图形编辑。应用只消费 package exports，并使用 `@downcity/ui` 主题与控件。
 
 MIT。

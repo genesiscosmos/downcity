@@ -6,21 +6,21 @@
  */
 @layer components {
   :where(.dc-field, .dc-field-group) {
-    --dc-field-height: var(--ui-control-height-default);
+    --dc-field-height: var(--ui-control-height-32);
     --dc-field-padding-x: var(--ui-control-padding-x-default);
     --dc-field-padding-y: var(--ui-control-padding-y-default);
     --dc-field-font-size: var(--ui-font-size-xs);
     --dc-field-line-height: var(--ui-line-height-base);
   }
   :where(.dc-field, .dc-field-group)[data-control-size="compact"] {
-    --dc-field-height: var(--ui-control-height-compact);
+    --dc-field-height: var(--ui-control-height-24);
     --dc-field-padding-x: var(--ui-control-padding-x-compact);
     --dc-field-padding-y: var(--ui-control-padding-y-compact);
     --dc-field-font-size: var(--ui-font-size-2xs);
     --dc-field-line-height: var(--ui-line-height-xs);
   }
   :where(.dc-field, .dc-field-group)[data-control-size="large"] {
-    --dc-field-height: var(--ui-control-height-large);
+    --dc-field-height: var(--ui-control-height-36);
     --dc-field-padding-x: var(--ui-control-padding-x-large);
     --dc-field-padding-y: var(--ui-control-padding-y-large);
     --dc-field-font-size: var(--ui-font-size-sm);
@@ -63,10 +63,15 @@
     text-align: start;
     resize: none;
   }
+  /* An editor surface owns dimensions and typography for plain textareas. */
+  .dc-textarea-plain { min-width: 0; width: 100%; border: 0; background: transparent; color: var(--foreground); outline: none; box-shadow: none; }
+  .dc-textarea-plain::placeholder { color: var(--text-placeholder); opacity: 1; }
+  .dc-textarea-plain:where(:disabled) { cursor: not-allowed; opacity: .5; }
+  .dc-textarea-plain:where([aria-invalid="true"]) { background: var(--control-invalid); }
   .dc-field-trigger,
   .dc-field-group { display: inline-flex; align-items: center; gap: 0.5rem; }
   .dc-field-trigger { justify-content: space-between; text-align: start; cursor: pointer; user-select: none; }
-  .dc-field-trigger svg { flex-shrink: 0; width: 0.875rem; height: 0.875rem; }
+  .dc-field-trigger svg { flex-shrink: 0; width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
   .dc-field-addon { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; color: var(--muted-foreground); }
   .dc-field-addon:where([data-align="inline-end"]) { order: 1; }
   .dc-field::placeholder { color: var(--field-placeholder, var(--surface-field-placeholder)); opacity: 1; }

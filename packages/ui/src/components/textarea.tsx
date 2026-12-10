@@ -9,14 +9,14 @@ import { cn } from "../lib/utils";
 import type { FieldTextareaProps } from "../types/field";
 
 const textarea_control = React.forwardRef<HTMLTextAreaElement, FieldTextareaProps>(
-  ({ className: class_name, control_size = "default", ...props }, ref) => {
+  ({ className: class_name, control_size = "default", appearance = "field", ...props }, ref) => {
     return (
       <textarea
         ref={ref}
         data-slot="textarea"
         {...props}
         data-control-size={control_size}
-        className={cn("dc-field dc-field-textarea", class_name)}
+        className={cn(appearance === "plain" ? "dc-textarea-plain" : "dc-field dc-field-textarea", class_name)}
       />
     );
   },

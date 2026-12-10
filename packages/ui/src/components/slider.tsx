@@ -19,6 +19,7 @@ function Slider({
   value,
   min = 0,
   max = 100,
+  "aria-label": aria_label,
   ...props
 }: DowncitySliderProps) {
   const resolved_value = value ?? defaultValue ?? min;
@@ -42,6 +43,7 @@ function Slider({
           <SliderPrimitive.Thumb
             key={index}
             index={index}
+            aria-label={aria_label}
             className={(slider_state) => cn(
               "dc-slider-thumb",
               slider_state.dragging && slider_state.activeThumbIndex === index && "dc-slider-thumb-active",

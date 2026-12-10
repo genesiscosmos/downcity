@@ -1,6 +1,6 @@
 /**
  * Shared Button painting for SDK, Desktop adapters and StatusPanel.
- * Variants bind theme roles; geometry stays in the owning primitive. State precedence is
+ * Variants bind theme roles; default corners stay in this layer so groups can join them. State precedence is
  * rest → hover/open/selected → active → disabled. 焦点框由共享 foundations 策略统一关闭。
  */
 @import "../interaction-motion.css";
@@ -75,10 +75,21 @@
   .dc-button {
     /* 操作标签不参与拖动文字选择；内容区域保留自身选择行为。 */
     user-select: none;
+    border-radius: var(--ui-radius-control);
     background-color: var(--button-background);
     color: var(--button-foreground);
     box-shadow: inset 0 0 0 1px var(--button-outline-color, transparent);
   }
+  /* Icon order stays with the children; the marker identifies which logical edge to tighten. */
+  .dc-button-size-default {
+    border-radius: var(--ui-radius-item);
+    padding-inline: var(--ui-control-padding-x-large);
+    gap: calc(var(--ui-spacing) * 1.5);
+  }
+  .dc-button-size-default:where(:has(> [data-icon="start"])) { padding-inline-start: var(--ui-control-padding-x-default); }
+  .dc-button-size-default:where(:has(> [data-icon="end"])) { padding-inline-end: var(--ui-control-padding-x-default); }
+  .dc-button-size-sidebar { border-radius: var(--ui-radius-item); }
+  .dc-button-shape-pill { border-radius: 999px; }
   .dc-button:where(:hover, :focus-visible, [data-popup-open], [data-state="open"]) {
     background-color: var(--button-open-background);
     color: var(--button-state-foreground);

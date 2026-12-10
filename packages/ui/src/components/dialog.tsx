@@ -95,7 +95,7 @@ function DialogContent({
         {showCloseButton && !hide_close ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="dc-modal-close absolute right-3 top-3 size-6 p-0 [&_svg]:size-3.5"
+            className="dc-modal-close absolute right-3 top-3 size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
             aria-label={close_label}
           >
             <XIcon />
@@ -108,7 +108,7 @@ function DialogContent({
 
 function DialogHeader({ className, icon, icon_tone = "neutral", children, ...props }: DialogHeaderProps) {
   return <div data-slot="dialog-header" className={cn("flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 pr-12", className)} {...props}>
-    {icon ? <div aria-hidden="true" data-tone={icon_tone} className="dc-modal-icon flex size-9 shrink-0 items-center justify-center rounded-item [&_svg]:size-4.5">{icon}</div> : null}
+    {icon ? <div aria-hidden="true" data-tone={icon_tone} className="dc-modal-icon flex size-(--ui-media-size-36) shrink-0 items-center justify-center rounded-item [&_svg]:size-4.5">{icon}</div> : null}
     <div className="min-w-0 flex-1">{children}</div>
   </div>;
 }

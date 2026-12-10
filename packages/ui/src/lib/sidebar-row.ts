@@ -45,7 +45,7 @@ export const SIDEBAR_ROW_PADDING = 8;
 export const SIDEBAR_ROW_VERTICAL_PADDING = 4;
 
 /** 会话摘要行沿用 40px 最小高度；由共享契约拥有，业务不再写行高字面量。 */
-export const sidebar_session_row_class_name = "min-h-10";
+export const sidebar_session_row_class_name = "min-h-(--ui-control-height-40)";
 
 /**
  * 树行的左右内边距：**与纵向同值（4）**。
@@ -111,7 +111,7 @@ export const SIDEBAR_TREE_CHEVRON_GAP = 4;
  * [▶ 24]─8─名称                  无图标（Skill / Task 的树、Workspace 根）
  * ```
  *
- * 箭头 24 是**它的原始值**（`size-6`，可悬停）：一个小而完整的按钮，
+ * 箭头 24 是**它的原始值**（`size-(--ui-control-height-24)`，可悬停）：一个小而完整的按钮，
  * 不是一个为了塞进某个槽而被压窄的图标。
  *
  * ## 没有图标就不留位
@@ -124,7 +124,7 @@ export const SIDEBAR_TREE_CHEVRON_GAP = 4;
  */
 export const SIDEBAR_TREE_INDENT = 12;
 
-/** 树行的展开箭头按钮宽（`size-6`）。 */
+/** 树行的展开箭头按钮宽（`size-(--ui-control-height-24)`）。 */
 export const SIDEBAR_TREE_CHEVRON = 24;
 
 /** 树行的节点图标宽。 */
@@ -183,8 +183,8 @@ export const SIDEBAR_TREE_TEXT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_TREE_ROW_PAD
  * 行自身的内边距已经在 `px-2 py-1` 里，不重复计算。
  */
 export function sidebar_item_height_class_name(variant: SidebarItemVariant, multi_line = false): string {
-  if (variant === "agent") return multi_line ? "min-h-12" : "min-h-11";
-  return variant === "settings" ? "min-h-10" : "min-h-8";
+  if (variant === "agent") return multi_line ? "min-h-(--ui-control-height-48)" : "min-h-(--ui-control-height-44)";
+  return variant === "settings" ? "min-h-(--ui-control-height-40)" : "min-h-(--ui-control-height-32)";
 }
 
 /**
@@ -273,8 +273,8 @@ export function sidebar_item_class_name(options: {
  */
 export function sidebar_leading_class_name(width: Exclude<SidebarLeadingWidth, 0>): string {
   return width === SIDEBAR_LEADING_ICON
-    ? "flex h-8 w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
-    : "flex size-8 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4";
+    ? "flex h-(--ui-avatar-size-32) w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
+    : "flex size-(--ui-avatar-size-32) shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4";
 }
 
 
@@ -286,7 +286,7 @@ export function sidebar_leading_class_name(width: Exclude<SidebarLeadingWidth, 0
  * （优先级 0,2,0 对 0,1,0），于是「没配头像的 Agent 显示一个小图标」——
  * 同一个 Agent 配不配头像，左侧的视觉重量会差一倍。
  */
-export const sidebar_avatar_slot_class_name = "flex size-8 shrink-0 items-center justify-center";
+export const sidebar_avatar_slot_class_name = "flex size-(--ui-avatar-size-32) shrink-0 items-center justify-center";
 
 /**
  * 面板内容的左右内边距。
@@ -311,23 +311,23 @@ export const sidebar_heading_class_name = "px-3";
  * 两个占位都必须存在：没有箭头就不占位，叶子行的图标会比同级目录的图标左移一整个箭头宽；
  * 没有图标就不占位，根节点的名字会在图标列上左移。树的层级感就是靠这些列对齐读出来的。
  */
-export const sidebar_tree_chevron_placeholder_class_name = "size-6 shrink-0";
+export const sidebar_tree_chevron_placeholder_class_name = "size-(--ui-control-height-24) shrink-0";
 export const sidebar_tree_icon_placeholder_class_name = "size-4 shrink-0";
 
 /**
  * 树行行首的**静态图标**：叶子行自己带的一个图标（如「更多」的下箭头）。
  *
- * 它与展开箭头、归属头像**同格**（`size-6`），因此这类行的文字与同层其它树行落在同一条线上；
+ * 它与展开箭头、归属头像**同格**（`size-(--ui-control-height-24)`），因此这类行的文字与同层其它树行落在同一条线上；
  * 字形取 `size-3.5`——与展开箭头里的字形同尺寸，两种行首在同一格里重量一致。
  *
  * 它**不是按钮**：整行已经是可点的标签按钮，再放一个按钮就成了嵌套。
  * 这也是它不复用 `sidebar_disclosure_class_name` 的原因——那个类自带 hover 反馈，
  * 属于「自己就是一个动作」的箭头；这里的图标不承担任何动作，只是给这一行一个可辨认的行首。
  */
-export const sidebar_tree_leading_icon_class_name = "flex size-6 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-3.5";
+export const sidebar_tree_leading_icon_class_name = "flex size-(--ui-control-height-24) shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-3.5";
 
 /**
- * 树行的展开箭头：一个**完整的小按钮**（`size-6`、可悬停，不绘制焦点环）。
+ * 树行的展开箭头：一个**完整的小按钮**（`size-(--ui-control-height-24)`、可悬停，不绘制焦点环）。
  *
  * 尺寸与样式与重构前一致：它是行内唯一“自己就是一个动作”的元素，
  * 因此给定整格的命中区与悬停反馈，而不是被压成一条窄缝去迁就某个槽。
@@ -335,7 +335,7 @@ export const sidebar_tree_leading_icon_class_name = "flex size-6 shrink-0 items-
  * 它比它所在的标签按钮**先**出现在行里，因此键盘 Tab 会先经过它——这与视觉顺序一致。
  * 点击不停冒泡因为它就是行内最早的动作，而宿主（`SidebarItem`）已经保证了行底不是按钮。
  */
-export const sidebar_disclosure_class_name = "dc-button flex size-6 shrink-0 items-center justify-center rounded-control text-muted-foreground outline-none hover:text-foreground [&_svg]:size-3.5";
+export const sidebar_disclosure_class_name = "dc-button flex size-(--ui-control-height-24) shrink-0 items-center justify-center rounded-control text-muted-foreground outline-none hover:text-foreground [&_svg]:size-3.5";
 
 /** 行主标签：12px（侧栏的紧凑导航档，见 `desktop-type-scale-design.md` §4.1）。 */
 export const sidebar_row_title_class_name = "min-w-0 truncate text-xs text-foreground";
@@ -344,7 +344,7 @@ export const sidebar_row_title_class_name = "min-w-0 truncate text-xs text-foreg
 export const sidebar_row_description_class_name = "min-w-0 truncate text-2xs text-muted-foreground";
 
 /** 行的右侧动作列：宽度固定，因此各行的动作入口互相对齐。 */
-export const sidebar_row_action_class_name = "flex size-6 shrink-0 items-center justify-center";
+export const sidebar_row_action_class_name = "flex size-(--ui-control-height-24) shrink-0 items-center justify-center";
 
 /**
  * 行外副文本（空态 / 加载态说明）的文字档位。
@@ -389,6 +389,6 @@ export function sidebar_tree_indent_style(depth: number): { /** 行盒距父级�
  * 早先这里写的是 `SIDEBAR_TREE_TEXT_INSET − SIDEBAR_ROW_ORIGIN`，即按“有图标”算，
  * 而图标从“必需”变成“可选”之后，它就把副文本推到了描述对象右边 20px。
  */
-export function sidebar_text_indent_style(depth: number): { /** 行盒距父级左缘的缩进，单位为 px。 */ marginLeft: number } {
-  return { marginLeft: depth * SIDEBAR_TREE_INDENT + SIDEBAR_TREE_ROW_PADDING + SIDEBAR_TREE_CHEVRON + SIDEBAR_TREE_CHEVRON_GAP };
+export function sidebar_text_indent_style(depth: number): { /** CSS 缩进表达式，随紧凑控件尺寸同步变化。 */ marginLeft: string } {
+  return { marginLeft: `calc(${depth * SIDEBAR_TREE_INDENT + SIDEBAR_TREE_ROW_PADDING + SIDEBAR_TREE_CHEVRON_GAP}px + var(--ui-control-height-24))` };
 }

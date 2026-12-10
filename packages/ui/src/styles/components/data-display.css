@@ -16,7 +16,7 @@
   .dc-table-row:where(:hover) { background-color: var(--table-row-hover-background); color: var(--table-row-hover-foreground); }
   .dc-table-row:where([data-state="selected"], [aria-selected="true"]) { background-color: var(--table-row-selected-background); color: var(--table-row-selected-foreground); }
   .dc-table-row:where(:is([data-state="selected"], [aria-selected="true"]):hover) { background-color: var(--table-row-selected-hover-background); }
-  .dc-table-head { height: 2.25rem; padding-inline: 0.5rem; text-align: left; vertical-align: middle; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); font-weight: 500; }
+  .dc-table-head { height: var(--ui-control-height-36); padding-inline: 0.5rem; text-align: left; vertical-align: middle; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); font-weight: 500; }
   .dc-table-cell { padding: 0.5rem; vertical-align: middle; font-size: inherit; line-height: inherit; }
   .dc-table-caption { margin-top: 0.75rem; color: var(--table-muted-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
   .dc-data-table-head { padding-inline: 0.75rem; }
@@ -29,7 +29,7 @@
   .dc-pagination { display: flex; justify-content: center; }
   .dc-pagination-content { display: flex; list-style: none; align-items: center; gap: 0.25rem; padding: 0; }
   .dc-pagination-item { list-style: none; }
-  .dc-pagination-link, .dc-pagination-ellipsis { user-select: none; display: inline-flex; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); color: var(--pagination-foreground); }
+  .dc-pagination-link, .dc-pagination-ellipsis { user-select: none; display: inline-flex; width: var(--ui-control-height-24); height: var(--ui-control-height-24); align-items: center; justify-content: center; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); color: var(--pagination-foreground); }
   .dc-pagination-link { border-radius: var(--ui-radius-control); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-pagination-link:where(:not([aria-disabled="true"]):hover) { background-color: var(--pagination-hover-background); color: var(--pagination-hover-foreground); }
   .dc-pagination-link:where([aria-current="page"]) { background-color: var(--pagination-current-background); color: var(--pagination-current-foreground); }
@@ -38,10 +38,10 @@
   .dc-pagination-link:where([aria-disabled="true"]) { background-color: transparent; color: var(--pagination-disabled-foreground); cursor: not-allowed; }
   .dc-pagination-icon { width: 0.875rem; height: 0.875rem; }
 
-  .dc-avatar { position: relative; display: flex; width: 2rem; height: 2rem; flex-shrink: 0; overflow: hidden; border-radius: var(--ui-radius-avatar); background-color: var(--avatar-fallback-background); color: var(--avatar-fallback-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
+  .dc-avatar { position: relative; display: flex; width: var(--ui-avatar-size-32); height: var(--ui-avatar-size-32); flex-shrink: 0; overflow: hidden; border-radius: var(--ui-radius-avatar); background-color: var(--avatar-fallback-background); color: var(--avatar-fallback-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
   .dc-avatar-image { width: 100%; height: 100%; object-fit: cover; }
   .dc-avatar-fallback { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; background-color: var(--avatar-fallback-background); color: var(--avatar-fallback-foreground); }
-  .dc-kbd { pointer-events: none; display: inline-flex; min-height: 1.25rem; min-width: 1.25rem; align-items: center; justify-content: center; border: 1px solid var(--kbd-border); border-radius: var(--ui-radius-control); background-color: var(--kbd-background); padding-inline: 0.375rem; font-family: var(--ui-font-sans); font-size: var(--ui-font-size-3xs); font-weight: 500; line-height: var(--ui-line-height-3xs); color: var(--kbd-foreground); user-select: none; }
+  .dc-kbd { pointer-events: none; display: inline-flex; min-height: var(--ui-kbd-min-size); min-width: var(--ui-kbd-min-size); align-items: center; justify-content: center; border: 1px solid var(--kbd-border); border-radius: var(--ui-radius-control); background-color: var(--kbd-background); padding-inline: 0.375rem; font-family: var(--ui-font-sans); font-size: var(--ui-font-size-3xs); font-weight: 500; line-height: var(--ui-line-height-3xs); color: var(--kbd-foreground); user-select: none; }
   .dc-kbd-group { display: inline-flex; align-items: center; gap: 0.25rem; }
 
   .dc-resizable-group { display: flex; width: 100%; height: 100%; }
@@ -53,7 +53,7 @@
   .dc-resizable-handle:where([data-separator="active"]) { background-color: var(--resize-separator-active-background); }
   .dc-resizable-handle:where(:focus-visible) { background-color: var(--resize-separator-focus-background); outline: 2px solid var(--resize-separator-focus-ring); outline-offset: -1px; }
   .dc-resizable-handle:where([aria-disabled="true"], [data-separator="disabled"]) { background-color: var(--resize-separator-disabled-background); }
-  .dc-resizable-grip { position: relative; z-index: 1; display: flex; width: 1.25rem; height: 1.25rem; align-items: center; justify-content: center; border-radius: var(--ui-radius-chip); background-color: var(--resize-handle-background); color: var(--resize-handle-foreground); }
+  .dc-resizable-grip { position: relative; z-index: 1; display: flex; width: var(--ui-resize-grip-size); height: var(--ui-resize-grip-size); align-items: center; justify-content: center; border-radius: var(--ui-radius-chip); background-color: var(--resize-handle-background); color: var(--resize-handle-foreground); }
   .dc-resizable-grip-icon { width: 0.75rem; height: 0.75rem; }
   .dc-resizable-handle:where([aria-orientation="horizontal"]) .dc-resizable-grip-icon { transform: rotate(90deg); }
 

@@ -13,7 +13,7 @@ function CountBadge({ className, unread = false, render, ...props }: CountBadgeP
     defaultTagName: "span",
     props: mergeProps<"span">(
       {
-        className: cn("dc-count inline-flex min-h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1 text-[10px] leading-4 tabular-nums whitespace-nowrap align-middle", className),
+        className: cn("dc-count inline-flex min-h-(--ui-count-badge-size) min-w-(--ui-count-badge-size) shrink-0 items-center justify-center rounded-full px-1 text-[10px] leading-4 tabular-nums whitespace-nowrap align-middle", className),
       },
       props,
     ),

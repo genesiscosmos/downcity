@@ -6,7 +6,7 @@
 import { Children, cloneElement, isValidElement } from "react";
 import { cn } from "../lib/utils";
 import type { FieldAddonProps, FieldGroupProps, FieldInputProps, FieldTextareaProps } from "../types/field";
-import { Input, NativeInput } from "./input";
+import { Input } from "./input";
 import { Textarea } from "./textarea";
 
 function input_group({ className: class_name, control_size = "default", disabled = false, readOnly: read_only = false, children, ...props }: FieldGroupProps) {
@@ -15,7 +15,7 @@ function input_group({ className: class_name, control_size = "default", disabled
   let readonly_count = 0;
   let multiline = false;
   const content = Children.map(children, (child) => {
-    if (!isValidElement<FieldInputProps | FieldTextareaProps>(child) || (child.type !== Input && child.type !== NativeInput && child.type !== Textarea && child.type !== input_group_input && child.type !== input_group_textarea)) return child;
+    if (!isValidElement<FieldInputProps | FieldTextareaProps>(child) || (child.type !== Input && child.type !== Textarea && child.type !== input_group_input && child.type !== input_group_textarea)) return child;
     multiline ||= child.type === Textarea || child.type === input_group_textarea;
     const member_disabled = disabled || Boolean(child.props.disabled);
     const member_readonly = read_only || Boolean(child.props.readOnly);
@@ -43,7 +43,7 @@ function input_group_addon({ className: class_name, align = "inline-start", ...p
 }
 
 function input_group_input({ className: class_name, control_size = "default", ...props }: FieldInputProps) {
-  return <NativeInput {...props} data-slot="input-group-input" control_size={control_size} className={cn("dc-field-member", class_name)} />;
+  return <Input {...props} data-slot="input-group-input" control_size={control_size} className={cn("dc-field-member", class_name)} />;
 }
 
 function input_group_textarea({ className: class_name, control_size = "default", ...props }: FieldTextareaProps) {

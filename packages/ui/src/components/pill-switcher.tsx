@@ -35,7 +35,7 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
   const focus_value = props.options.find((option) => option.value === props.value && !option.disabled)?.value
     ?? props.options.find((option) => !option.disabled)?.value;
   const vertical = props.orientation === "vertical";
-  return <div ref={group_ref} role="radiogroup" aria-orientation={vertical ? "vertical" : "horizontal"} aria-label={props.aria_label} className={cn("relative isolate inline-flex max-w-full flex-none items-center pill-switcher rounded-full p-1", vertical ? "w-full flex-col gap-1" : "h-8 w-fit", props.class_name)}>
+  return <div ref={group_ref} role="radiogroup" aria-orientation={vertical ? "vertical" : "horizontal"} aria-label={props.aria_label} className={cn("relative isolate inline-flex max-w-full flex-none items-center pill-switcher rounded-full p-1", vertical ? "w-full flex-col gap-1" : "min-h-(--ui-control-height-32) w-fit", props.class_name)}>
     <span ref={indicator_ref} data-pill-indicator aria-hidden="true" />
     {props.options.map((option) => <button
       key={option.value}
@@ -49,7 +49,7 @@ export function PillSwitcher<const Value extends string>(props: PillSwitcherProp
       aria-controls={props.controlled_panel_id}
       aria-expanded={props.controlled_panel_id ? props.value === option.value : undefined}
       data-pill-option={option.value}
-      className={cn("relative inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full text-2xs leading-none outline-none disabled:pointer-events-none", vertical ? "h-8 w-full px-1" : "h-6 px-2.5")}
+      className={cn("relative inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full text-2xs leading-none outline-none disabled:pointer-events-none", vertical ? "h-(--ui-control-height-32) w-full px-1" : "h-(--ui-control-height-24) px-2.5")}
       onClick={() => props.on_value_change(option.value)}
       onKeyDown={(event) => handle_key_down(event, option.value)}
     ><span data-pill-label>{option.label}</span></button>)}

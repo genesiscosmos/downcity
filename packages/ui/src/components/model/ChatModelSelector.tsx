@@ -55,7 +55,7 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
 export function SelectorSubmenu({ label, value, children }: SelectorSubmenuProps) {
   const [open, set_open] = useState(false);
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<button type="button" className={cn("dc-menu-item min-h-10 gap-2 px-2.5", open && "dc-menu-item-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-current">{label}</span><span className="block truncate text-3xs text-[var(--menu-shortcut-foreground)]">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-current" /></button>} />
+    <PopoverTrigger render={<button type="button" className={cn("dc-menu-item min-h-(--ui-control-height-36) gap-2 px-2.5", open && "dc-menu-item-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-current">{label}</span><span className="block truncate text-3xs text-[var(--menu-shortcut-foreground)]">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-current" /></button>} />
     {/* 外层仅限高与裁剪；搜索区和滚动内容分别留白，让滚动条贴齐浮层内边缘。 */}
     <PopoverContent side="right" align="start" sideOffset={4} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-72 max-w-[calc(100vw-1rem)] flex-col")}>
       {children}
@@ -196,7 +196,7 @@ function ModelDetailsContent({ model }: ModelDetailsProps) {
   const default_effort = get_default_model_reasoning(model);
   return <div className="max-h-[min(60vh,var(--available-height,100vh))] overflow-y-auto overscroll-contain p-3">
         <div className="flex min-w-0 items-start gap-2.5">
-          <span className="dc-chat-model-detail flex size-8 shrink-0 items-center justify-center rounded-lg"><LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class="size-5" /></span>
+          <span className="dc-chat-model-detail flex size-(--ui-media-size-32) shrink-0 items-center justify-center rounded-lg"><LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class="size-5" /></span>
           <span className="min-w-0 flex-1"><span className="block truncate text-base font-medium">{model.name}</span><span className="mt-0.5 block truncate font-mono text-3xs text-[var(--chat-muted-foreground)]">{model.id}</span></span>
         </div>
         {model.description ? <p className="mt-3 text-xs leading-5 text-[var(--chat-muted-foreground)]">{model.description}</p> : null}

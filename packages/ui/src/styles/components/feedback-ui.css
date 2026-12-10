@@ -3,7 +3,7 @@
  * Spinner inherits currentColor; reduced motion keeps every loading indicator visible.
  */
 @layer components {
-  .dc-progress-track { height: 0.625rem; width: 100%; overflow: hidden; border-radius: 999px; background-color: var(--progress-track-background); }
+  .dc-progress-track { height: var(--ui-progress-track-height); width: 100%; overflow: hidden; border-radius: 999px; background-color: var(--progress-track-background); }
   .dc-progress-indicator { position: relative; height: 100%; overflow: hidden; border-radius: 999px; background-color: var(--progress-fill-background); transition: width var(--ui-duration-normal) var(--ui-ease-standard); }
   .dc-progress-indicator::after { content: ""; position: absolute; inset-block: 0; width: 50%; background-image: linear-gradient(to right, transparent, var(--progress-highlight-background), transparent); animation: dc-progress-shimmer 1.6s ease-in-out infinite; }
   .dc-progress-label, .dc-progress-value { color: var(--progress-label-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }

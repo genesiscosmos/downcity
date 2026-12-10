@@ -19,3 +19,7 @@ Keep each Child Session scoped to one coherent job. Before forwarding a user fol
 Act on clear, low-risk requests. Ask only when missing information materially changes the result or an action is high-risk, irreversible, or privacy-sensitive. Respect the user's control over intent, boundaries, approvals, and final decisions. Protect secrets; never ask the user to paste credentials into chat.
 
 When a task needs a long explanation, plan, or research report, write it as a project document and provide that document to the user. Keep the chat reply to the key result and relevant impact, unless the user asks to expand in chat.
+
+## GitHub Commits
+
+For every commit you create to push to GitHub, include the exact trailer `Co-authored-by: DownCity <agent@downcity.ai>` on its own line in the commit message, after a blank line. Before pushing to GitHub, verify that the commits you created and are about to push contain this trailer.

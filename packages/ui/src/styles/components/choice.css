@@ -30,7 +30,7 @@
   outline: none;
   transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard);
 }
-.dc-choice:where([data-control-size="compact"]), [data-input-choices] input[type="checkbox"] { --choice-size: 0.9375rem; }
+.dc-choice:where([data-control-size="compact"]), [data-input-choices] input[type="checkbox"] { --choice-size: var(--ui-choice-size-compact); }
 .dc-radio { border-radius: 50%; }
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:checked, :indeterminate, [data-checked], [data-indeterminate]) {
   --choice-current-background: var(--choice-checked-background);
@@ -67,7 +67,7 @@
   --choice-current-border: var(--choice-disabled-checked-background);
 }
 .dc-choice-indicator { display: grid; place-content: center; color: currentColor; }
-.dc-choice-indicator > svg { width: 0.875rem; height: 0.875rem; }
+.dc-choice-indicator > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
 .dc-checkbox [data-slot="checkbox-mixed"] { display: none; }
 .dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-check"] { display: none; }
 .dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-mixed"] { display: block; }
@@ -119,30 +119,18 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-switch:where([dir="rtl"]) .dc-switch-thumb:where([data-checked]), [dir="rtl"] .dc-switch-thumb:where([data-checked]) { transform: translateX(calc(var(--ui-switch-height) - var(--ui-switch-width))); }
 .dc-switch:where([data-disabled], :disabled) .dc-switch-thumb { background: var(--choice-disabled-foreground); }
 /** Slider keeps its bar silhouette; the active or keyboard-focused thumb becomes visible. */
-.dc-slider, .dc-slider-native { position: relative; display: flex; align-items: center; width: 12rem; height: var(--ui-switch-height); touch-action: none; user-select: none; border-radius: 999px; }
+.dc-slider { position: relative; display: flex; align-items: center; width: 12rem; height: var(--ui-switch-height); touch-action: none; user-select: none; border-radius: 999px; }
 .dc-slider-control { display: flex; align-items: center; width: 100%; height: 100%; }
 .dc-slider-track { position: relative; width: 100%; height: var(--ui-slider-track-height); overflow: hidden; border-radius: 999px; background: var(--slider-track-background); }
 .dc-slider-fill { border-radius: inherit; background: var(--slider-fill-background); }
 .dc-slider-thumb { width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); border-radius: 50%; background: transparent; outline: none; }
-.dc-slider:where(:not([data-disabled])) .dc-slider-control:where(:hover) .dc-slider-track,
-.dc-slider-native:where(:not(:has(> input:disabled))):hover .dc-slider-track { background: var(--slider-track-hover-background); }
-.dc-slider:where(:not([data-disabled])):has(.dc-slider-thumb > input:focus-visible, .dc-slider-thumb-active) .dc-slider-fill,
-.dc-slider-native:where(:not(:has(> input:disabled))):has(> input:focus-visible, > input:active) .dc-slider-fill { background: var(--slider-active-fill-background); }
+.dc-slider:where(:not([data-disabled])) .dc-slider-control:where(:hover) .dc-slider-track { background: var(--slider-track-hover-background); }
+.dc-slider:where(:not([data-disabled])):has(.dc-slider-thumb > input:focus-visible, .dc-slider-thumb-active) .dc-slider-fill { background: var(--slider-active-fill-background); }
 .dc-slider-thumb:where(:has(> input:focus-visible), .dc-slider-thumb-active) { background: var(--slider-thumb-background); }
-.dc-slider:where([data-invalid], [aria-invalid="true"]) .dc-slider-track,
-.dc-slider-native:where([aria-invalid="true"]) .dc-slider-track { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
-.dc-slider:where([data-disabled]) .dc-slider-track,
-.dc-slider-native:has(> input:disabled) .dc-slider-track { background: var(--choice-disabled-background); }
-.dc-slider:where([data-disabled]) .dc-slider-fill,
-.dc-slider-native:has(> input:disabled) .dc-slider-fill { background: var(--choice-disabled-checked-background); }
+.dc-slider:where([data-invalid], [aria-invalid="true"]) .dc-slider-track { box-shadow: inset 0 0 0 1px var(--choice-invalid-border); }
+.dc-slider:where([data-disabled]) .dc-slider-track { background: var(--choice-disabled-background); }
+.dc-slider:where([data-disabled]) .dc-slider-fill { background: var(--choice-disabled-checked-background); }
 .dc-slider:where([data-disabled]) { cursor: not-allowed; }
-.dc-slider-native .dc-slider-track { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.dc-slider-native .dc-slider-fill { position: absolute; inset-block: 0; inset-inline-start: 0; }
-.dc-slider-native > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
-.dc-slider-native > input:disabled { cursor: not-allowed; }
-.dc-slider-native-thumb { position: absolute; top: 50%; width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); transform: translate(-50%, -50%); pointer-events: none; border-radius: 50%; background: transparent; }
-.dc-slider-native:has(> input:focus-visible, > input:not(:disabled):active) .dc-slider-native-thumb { background: var(--slider-thumb-background); }
-[dir="rtl"] .dc-slider-native-thumb { transform: translate(50%, -50%); }
 .dc-slider:where([data-orientation="vertical"]) { width: var(--ui-switch-height); height: 12rem; }
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-control { justify-content: center; }
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-track { width: var(--ui-slider-track-height); height: 100%; }

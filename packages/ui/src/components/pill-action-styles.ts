@@ -4,7 +4,7 @@
 export const pill_action_surface_class_name = "dc-pill-action-surface rounded-full border p-[3px]";
 
 /** 内部可点击区域：固定高度，hover/focus 保持在胶囊外壳留白之内。 */
-export const pill_action_button_class_name = "dc-pill-action-button dc-hover-feedback inline-flex h-6 cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none";
+export const pill_action_button_class_name = "dc-pill-action-button dc-hover-feedback inline-flex h-(--ui-control-height-24) cursor-pointer items-center justify-center whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none";
 
 /** 胶囊每侧内边距，供无边框队列表面的宽度测量使用。 */
 export const pill_action_padding_px = 3;

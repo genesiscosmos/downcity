@@ -54,12 +54,7 @@ function Toggle({
       className={(control_state) => cn(toggleVariants({ variant, size }), typeof className === "function" ? className(control_state) : className)}
       {...props}
     >
-      <span
-        data-slot="toggle-active-layer"
-        className="dc-toggle-active-layer"
-      >
-        {children}
-      </span>
+      {children}
     </TogglePrimitive>
   );
 }

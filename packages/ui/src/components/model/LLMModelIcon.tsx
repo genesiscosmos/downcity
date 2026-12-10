@@ -49,7 +49,7 @@ function resolve_model_brand(model_id: string, model_name?: string, tags: readon
 }
 
 /** 从模型身份和目录元数据识别品牌，未知模型保留通用图标。 */
-export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "size-5" }: LLMModelIconProps) {
+export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "size-(--ui-icon-size-20)" }: LLMModelIconProps) {
   const brand = resolve_model_brand(model_id, model_name, tags);
   const icon_class = `${size_class} shrink-0`;
   if (brand === "openai") return <TbBrandOpenai className={icon_class} aria-label="OpenAI" />;

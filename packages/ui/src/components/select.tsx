@@ -74,7 +74,7 @@ function SelectContent({
           data-slot="select-content"
           data-surface="floating"
           className={(control_state) => cn(
-            "dc-select-popup",
+            "dc-select-popup dc-floating-instant",
             typeof className === "function" ? className(control_state) : className,
           )}
           {...props}

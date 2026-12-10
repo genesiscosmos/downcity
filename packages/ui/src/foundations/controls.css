@@ -5,16 +5,49 @@
 :where(:root) {
   /* Native overflow and SDK ScrollArea share the Desktop 4px geometry. */
   --ui-scrollbar-size: 4px;
-  --ui-control-height-compact: 1.5rem;
+  /* Shared control heights and row minimums. Numeric suffixes assume a 16px root font size. */
+  --ui-control-height-24: 1.5rem;
+  --ui-control-height-28: 1.75rem;
+  --ui-control-height-32: 2rem;
+  --ui-control-height-36: 2.25rem;
+  --ui-control-height-40: 2.5rem;
+  --ui-control-height-44: 2.75rem;
+  --ui-control-height-48: 3rem;
+  --ui-control-height-56: 3.5rem;
   --ui-control-padding-x-compact: .375rem;
   --ui-control-padding-y-compact: .25rem;
-  --ui-control-height-default: 2rem;
   --ui-control-padding-x-default: .625rem;
   --ui-control-padding-y-default: .5rem;
-  --ui-control-height-large: 2.5rem;
   --ui-control-padding-x-large: .75rem;
   --ui-control-padding-y-large: .625rem;
+  /* Media and inline geometry is independent from the outer control scale. */
   --ui-control-icon-size: .875rem;
+  --ui-icon-size-12: .75rem;
+  --ui-icon-size-16: 1rem;
+  --ui-icon-size-18: 1.125rem;
+  --ui-icon-size-20: 1.25rem;
+  --ui-avatar-size-20: 1.25rem;
+  --ui-avatar-size-24: 1.5rem;
+  --ui-avatar-size-32: 2rem;
+  --ui-media-size-28: 1.75rem;
+  --ui-media-size-32: 2rem;
+  --ui-media-size-36: 2.25rem;
+  --ui-media-size-40: 2.5rem;
+  --ui-media-size-44: 2.75rem;
+  --ui-badge-height-20: 1.25rem;
+  --ui-badge-height-24: 1.5rem;
+  --ui-count-badge-size: 1rem;
+  --ui-inline-height-20: 1.25rem;
+  --ui-inline-action-size: .875rem;
+  --ui-activity-row-min-height: 1.45rem;
+  --ui-identity-option-min-height: 52px;
+  --ui-kbd-min-size: 1.25rem;
+  --ui-resize-grip-size: 1.25rem;
+  --ui-resize-handle-length: 2rem;
+  --ui-chat-archive-action-size: 1.7rem;
+  --ui-chat-queue-action-size: 1.2rem;
+  --ui-progress-track-height: .625rem;
+  --ui-choice-size-compact: .9375rem;
   --ui-choice-size: 1rem;
   --ui-choice-indicator-size: .375rem;
   --ui-switch-width: 2.25rem;

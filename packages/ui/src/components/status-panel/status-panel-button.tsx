@@ -13,11 +13,11 @@ const status_panel_button_variants = cva(
   {
     variants: {
       size: {
-        compact: "h-6 w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-3.5",
-        icon: "size-6 shrink-0 p-0 [&_svg]:size-3.5",
-        "inline-icon": "size-5 shrink-0 rounded-chip p-0 [&_svg]:size-3",
-        "chat-action": "h-7 w-auto min-w-0 gap-1 rounded-full px-3 text-2xs leading-4 [&_svg]:size-3.5",
-        action: "h-8 w-auto min-w-0 gap-1.5 px-3 text-xs leading-4 [&_svg]:size-4",
+        compact: "h-(--ui-control-height-24) w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",
+        icon: "size-(--ui-control-height-24) shrink-0 p-0 [&_svg]:size-(--ui-control-icon-size)",
+        "inline-icon": "size-(--ui-control-height-24) shrink-0 rounded-chip p-0 [&_svg]:size-(--ui-icon-size-12)",
+        "chat-action": "h-(--ui-control-height-32) w-auto min-w-0 gap-1 rounded-full px-3 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",
+        action: "h-(--ui-control-height-32) w-auto min-w-0 gap-1.5 px-3 text-xs leading-4 [&_svg]:size-(--ui-icon-size-16)",
       },
     },
     defaultVariants: { size: "compact" },
