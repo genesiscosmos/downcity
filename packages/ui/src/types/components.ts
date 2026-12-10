@@ -397,6 +397,8 @@ export interface DowncitySidebarLayoutProps {
   header_height?: string;
   /** Window-level controls independent of the business header. */
   header_controls?: React.ReactNode;
+  /** Persistent trailing window-row actions, independent of business header placement and navigation_only. SDK owns the right inset. */
+  window_actions?: React.ReactNode;
   /** Flexible leading content in the action row, after header_inset and before trailing actions. Shrinks before the actions; applications should truncate labels. */
   header_start?: React.ReactNode;
   /** Fixed business actions or a portal mounted into header_actions_ref. */

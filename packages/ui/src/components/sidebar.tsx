@@ -5,7 +5,7 @@ import type { DowncitySidebarLayoutProps } from "../types/components";
 
 /** Header placement changes by grid coordinates without remounting content. */
 export function SidebarLayout({ header, children, footer, className, navigation, navigation_width = "3rem", navigation_in_hidden = false, navigation_only = false, mode = "top",
-  header_height, header_controls, header_start, header_actions, header_content_ref, header_actions_ref, header_inset = "0px",
+  header_height, header_controls, window_actions, header_start, header_actions, header_content_ref, header_actions_ref, header_inset = "0px",
   business_header = false, business_header_full_height = false, body_scroll = true, window_drag = false,
   navigation_variant = "plain",
 }: DowncitySidebarLayoutProps) {
@@ -16,7 +16,7 @@ export function SidebarLayout({ header, children, footer, className, navigation,
   useLayoutEffect(() => {
     const sidebar = sidebar_ref.current;
     if (!navigation_only || !sidebar || !(document.activeElement instanceof HTMLElement)
-      || !document.activeElement.closest(".ui-sidebar-directory, .ui-sidebar-split-actions[data-in-directory='true']")) return;
+      || !document.activeElement.closest(".ui-sidebar-directory, .ui-sidebar-split-actions")) return;
     const target = sidebar.querySelector<HTMLButtonElement>(".ui-sidebar-rail [data-active='true'] > button")
       ?? sidebar.querySelector<HTMLButtonElement>(".ui-sidebar-rail [data-sidebar-item] > button");
     target?.focus({ preventScroll: true });
@@ -32,6 +32,7 @@ export function SidebarLayout({ header, children, footer, className, navigation,
     } as CSSProperties}>
     <div className="ui-sidebar-window-header ui-sidebar-split-window" data-window-drag={window_drag || undefined}>
       {header_controls ? <div className="ui-sidebar-window-controls">{header_controls}</div> : null}
+      {window_actions ? <div className="ui-sidebar-window-actions">{window_actions}</div> : null}
     </div>
     <div className="ui-sidebar-rail">{navigation}</div>
     <div className="ui-sidebar-directory" inert={only_navigation} aria-hidden={only_navigation}>
@@ -46,8 +47,8 @@ export function SidebarLayout({ header, children, footer, className, navigation,
         <div className="ui-sidebar-footer">{footer}</div>
       </div>
     </div>
-    {/* The same action host stays mounted and moves between the window row and the directory header. */}
-    <div className="ui-sidebar-window-header ui-sidebar-header-actions ui-sidebar-split-actions" data-surface={header_start ? "raised" : undefined} data-in-directory={Boolean(header_start)} inert={only_navigation && Boolean(header_start)} aria-hidden={only_navigation && Boolean(header_start) || undefined}>
+    {/* Business actions use their own host; persistent window actions stay in the window row. */}
+    <div className="ui-sidebar-window-header ui-sidebar-header-actions ui-sidebar-split-actions" data-surface="raised" inert={only_navigation} aria-hidden={only_navigation || undefined}>
       <div ref={header_actions_ref} data-sidebar-header-actions-host="true" className="ui-sidebar-action-host">{header_actions}</div>
     </div>
   </aside>;
@@ -59,15 +60,16 @@ export function SidebarLayout({ header, children, footer, className, navigation,
       display: only_navigation ? "none" : undefined,
       gridColumn: separate_business_header || detached_header && !business_header ? "2 / -1" : "2", gridRow: separate_business_header ? "3" : detached_header ? "2" : "1",
     }}>{header}</div>
-    {header_controls ? <div data-sidebar-header-controls="true" className="ui-sidebar-window-header" data-window-drag={window_drag || undefined} style={{ gridColumn: "1 / -1", gridRow: "1", paddingInlineStart: `min(100%, ${header_inset})`, paddingInlineEnd: "var(--surface-container-inset, 0.75rem)" }}>
-      <div className="ui-sidebar-window-controls">{header_controls}</div>
+    {header_controls || business_header && window_actions ? <div data-sidebar-header-controls="true" className="ui-sidebar-window-header" data-window-drag={window_drag || undefined} style={{ gridColumn: "1 / -1", gridRow: "1", paddingInlineStart: `min(100%, ${header_inset})`, paddingInlineEnd: "var(--surface-container-inset, 0.75rem)" }}>
+      {header_controls ? <div className="ui-sidebar-window-controls">{header_controls}</div> : null}
+      {business_header && window_actions ? <div className="ui-sidebar-window-actions">{window_actions}</div> : null}
     </div> : null}
     <div className="ui-sidebar-window-header ui-sidebar-header-actions" data-window-drag={!business_header && window_drag || undefined} style={{
       gridColumn: separate_business_header ? "2 / -1" : business_header ? "3" : detached_header ? "1 / -1" : "3", gridRow: business_header ? "2" : "1",
       paddingInlineStart: separate_business_header ? "var(--surface-container-inset, 0.25rem)" : detached_header && !business_header ? `min(100%, ${header_inset})` : undefined,
       height: business_header && business_header_full_height ? "var(--shell-header-height, 2.5rem)" : undefined,
-      paddingInlineEnd: header_start ? "var(--surface-container-inset, 0.75rem)" : undefined,
-    }}><div className="ui-sidebar-header-start" data-sidebar-header-start="true" style={{ display: header_start ? undefined : "none" }}>{header_start}</div><div ref={header_actions_ref} data-sidebar-header-actions-host="true" className="ui-sidebar-action-host">{header_actions}</div></div>
+      paddingInlineEnd: header_start || window_actions && !business_header ? "var(--surface-container-inset, 0.75rem)" : undefined,
+    }}><div className="ui-sidebar-header-start" data-sidebar-header-start="true" style={{ display: header_start ? undefined : "none" }}>{header_start}</div><div ref={header_actions_ref} data-sidebar-header-actions-host="true" className="ui-sidebar-action-host">{header_actions}</div>{!business_header && window_actions ? <div className="ui-sidebar-window-actions">{window_actions}</div> : null}</div>
     <div className="ui-sidebar-rail" inert={!show_navigation} aria-hidden={!show_navigation} style={{ display: "flex", flexDirection: "column", gridColumn: "1", gridRow: separate_business_header ? "2 / 6" : detached_header ? "2 / 5" : "2 / 4" }}>{navigation}</div>
     <div data-sidebar-workspace="true" className="ui-sidebar-body" inert={only_navigation} data-scroll={body_scroll || undefined} style={{ display: only_navigation ? "none" : undefined, gridColumn: "2 / -1", gridRow: separate_business_header ? "4" : detached_header ? "3" : "2" }}>{children}</div>
     <div className="ui-sidebar-footer" inert={only_navigation} style={{ display: only_navigation ? "none" : undefined, gridColumn: "2 / -1", gridRow: separate_business_header ? "5" : detached_header ? "4" : "3" }}>{footer}</div>

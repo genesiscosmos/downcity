@@ -6,7 +6,14 @@
 
 <ComponentDemo component_id="sidebar-layout" />
 
-父容器需要有限高度。头部、底部与 rail 独立于正文滚动；业务列表和 portal 宿主在模式变化时保留身份。表面使用 SDK 的 subtle/sidebar token。
+父容器需要有限高度。头部、底部与 rail 独立于正文滚动；业务列表和 portal 宿主在模式变化时保留身份。资源列表使用 SDK 的 subtle/sidebar token，独立业务面板使用 raised 表面。`SidebarItem.active` 表达当前聊天，`panel_expanded` 表达业务面板展开；仅展开行采用与面板一致的 raised 背景和 1px 边框，保持头像尺寸和行高。窗口行右侧通过 `window_actions` 常驻应用加号菜单，`header_actions` 提供下方业务标题行操作。
+
+Work／Power 资源行使用 `SidebarItem.leading_shape="circle"`，32px 主题圆底与头像同外径，内部字形为 16px。收窄列表保留同一形态，`leading_indicator` 独立放置状态且不裁切；真实头像继续使用 `avatar`。
+
+Agent、Group、Work 与 Power（含 Task）统一支持菜单中的置顶／取消置顶，偏好以类型与稳定 ID 持久化。置顶资源跨类型排在全列表顶部；置顶组和未置顶组内部均按最近内容活动倒序，时间相同时按类型与稳定 ID 排序。置顶操作时间不参与排序。名称旁常显小 pin 标记；收窄态隐藏名称与标记，保留相同顺序和置顶读屏语义。Session 仍只在各自业务列表内置顶。
+
+
+业务面板内的 Session 使用独立局部置顶：置顶组在当前列表最前，两组内部均按真实内容活动降序、同时间按稳定身份排序，保存数组和 pin 操作先后不参与排名。不显示“置顶”分组标题，名称后复用 12px pin 并保留读屏语义。整棵会话树跟随根移动，根行按已加载整树的最新内容时间排序；后代计数使用 `title_suffix`，不挤占名称或 pin。Group Chat 只列固定主群聊，项目群会话仍在 Work；外部 Power 没有 pin 能力时不增加动作。
 
 ```tsx
 import { SidebarLayout } from "@downcity/ui";
@@ -21,6 +28,7 @@ import { SidebarLayout } from "@downcity/ui";
 | `mode` | top 默认；left/hidden 将业务头部放到窗口顶行下方。 |
 | `header_height` | top 模式固定头部行高，默认按内容高度。 |
 | `header_controls / header_inset` | 窗口顶行控件与原生窗口安全留白。 |
+| `window_actions` | 窗口行右端常驻操作，面板展开或关闭时保持挂载，右侧 inset 由 SDK 持有。 |
 | `header_actions` | 固定业务操作，不进入正文滚动。 |
 | `header_content_ref / header_actions_ref` | 稳定 DOM 宿主，便于应用 portal 在模式切换时保持挂载。 |
 | `business_header / business_header_full_height` | 将业务操作放在第二行，并可保留完整顶栏高度。 |

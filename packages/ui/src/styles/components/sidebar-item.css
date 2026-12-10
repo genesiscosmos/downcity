@@ -41,6 +41,29 @@
 }
 .ui-sidebar-icon-list::-webkit-scrollbar { display: none; }
 
+/** Expanded panels keep their raised surface through selected, hover and pressed states.
+ * The inset border paints inside the existing row without shifting its 32px leading slot.
+ */
+[data-sidebar-item][data-panel-expanded="true"] {
+  position: relative;
+  --surface-row-hover-background: var(--surface-background);
+  --surface-row-selected-background: var(--surface-background);
+  --surface-row-selected-hover-background: var(--surface-background);
+  --surface-row-pressed-background: var(--surface-background);
+  --surface-row-selected-pressed-background: var(--surface-background);
+  --surface-row-foreground: var(--surface-foreground);
+  --surface-row-selected-foreground: var(--surface-foreground);
+  background: var(--surface-background);
+}
+[data-sidebar-item][data-panel-expanded="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--surface-border);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 /** Text and actions keep their DOM and row height while the same list contracts. */
 .ui-sidebar-item { position: relative; }
 /** A passive avatar/icon and its text share the label button's hit area. Tree controls keep independent targets. */
@@ -59,6 +82,28 @@
 
 /** Independent leading actions own the visible avatar; the hidden label never covers them. */
 .ui-sidebar-item-icon-only:has(> [data-sidebar-leading-action]) > button[data-sidebar-label] { pointer-events: none; }
+
+/** Resource icons share the avatar's outer diameter; only the glyph is sized, never its status. */
+.ui-sidebar-leading-circle {
+  border-radius: 50%;
+  background: var(--avatar-fallback-background);
+  color: var(--avatar-fallback-foreground);
+}
+.ui-sidebar-leading-glyph {
+  display: flex;
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.ui-sidebar-leading-glyph > *,
+.ui-sidebar-leading-glyph :is(svg, img) {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  object-fit: contain;
+}
 
 .ui-sidebar-leading-indicator {
   position: absolute;

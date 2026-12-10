@@ -5,8 +5,8 @@ import type * as React from "react";
 /** 行的尺寸变体。 */
 export type SidebarItemVariant = "agent" | "default" | "settings";
 
-/** 图标与头像分别使用 16px 和 32px 槽。 */
-export type SidebarLeadingShape = "icon" | "avatar";
+/** icon 使用 16px 槽；avatar 保留 32px 头像；circle 在 32px 圆底中承载 16px 字形。 */
+export type SidebarLeadingShape = "icon" | "avatar" | "circle";
 
 /** 允许的行首槽宽。 */
 export type SidebarLeadingWidth = 0 | 16 | 32;
@@ -14,8 +14,18 @@ export type SidebarLeadingWidth = 0 | 16 | 32;
 /** 主导航项或弱化的次要动作。 */
 export type SidebarItemTone = "default" | "secondary";
 
+/** 名称旁的置顶语义；标记只负责展示，操作由宿主菜单提供。 */
+export interface SidebarPinProps {
+  /** 是否在名称后常显小 pin；icon_only 下随名称隐藏，仍保留可访问语义。 */
+  readonly pinned?: boolean;
+  /** 置顶状态的本地化读屏文本，默认 Pinned；不用于可见大标签。 */
+  readonly pinned_label?: string;
+}
+
 /** 可聚焦标签区；原生按钮属性转发到标签按钮。 */
-export interface SidebarRowLabelProps extends Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+export interface SidebarRowLabelProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  readonly title_suffix?: React.ReactNode;
   /** 主标签；字符串时会自动成为行的 `title` 属性。 */
   readonly title: React.ReactNode;
   /** 附属分类信息（如成员数）；悬停时才显形。 */
@@ -46,7 +56,9 @@ export interface SidebarRowLabelProps extends Omit<React.ComponentPropsWithoutRe
 }
 
 /** 通用侧栏行，独立组合行首、标签、尾随状态与操作。 */
-export interface SidebarItemProps extends Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
+  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  readonly title_suffix?: React.ReactNode;
   /** 仅显示行首，保留行高与头像尺寸；提供 leading_action 时由独立行首按钮响应。 */
   readonly icon_only?: boolean;
   /** 行首右下角的非交互状态标记；适合在 icon_only 时继续表达实时状态。 */
@@ -55,8 +67,10 @@ export interface SidebarItemProps extends Omit<React.ComponentPropsWithoutRef<"b
   readonly variant: SidebarItemVariant;
   /** 主标签。 */
   readonly title: React.ReactNode;
-  /** 是否是当前项。 */
+  /** 是否是主导航或聊天中的当前项；独立于业务面板展开状态。 */
   readonly active?: boolean;
+  /** 对应的独立业务面板是否展开；展开行采用 raised 表面与 1px 边框，保留原有内容几何。 */
+  readonly panel_expanded?: boolean;
   /** 是否禁用。 */
   readonly disabled?: boolean;
   /** 基调；见 `SidebarItemTone`。 */
@@ -142,7 +156,9 @@ export interface SidebarTreeProps {
 }
 
 /** SidebarRowTitleArea 展示参数。 */
-export interface SidebarRowTitleAreaProps {
+export interface SidebarRowTitleAreaProps extends SidebarPinProps {
+  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  readonly title_suffix?: React.ReactNode;
   /** 主标签。 */
   readonly title: React.ReactNode;
   /** 附属分类信息（如成员数）；悬停时才显形。 */
@@ -159,8 +175,10 @@ export interface SidebarRowTitleAreaProps {
 export interface SidebarRowProps {
   /** 行变体。 */
   readonly variant: SidebarItemVariant;
-  /** 是否是当前项。 */
+  /** 是否是主导航或聊天中的当前项。 */
   readonly active?: boolean;
+  /** 对应的独立业务面板是否展开；与 active 分开表达，使用 raised 表面与 1px 边框。 */
+  readonly panel_expanded?: boolean;
   /** 是否有第二行；只有 `agent` 变体的行高受它影响。 */
   readonly multi_line?: boolean;
   /** 是否是树行（左右内边距 4 + 行内间距 4）。 */
@@ -201,7 +219,8 @@ export interface SidebarRowActionProps {
 /** 行首展示参数。 */
 export interface SidebarLeadingProps {
   /** 图标或头像。 */ children?: React.ReactNode;
-  /** 图标槽 16px，头像槽 32px。 */ shape?: SidebarLeadingShape;
+  /** icon 槽 16px；avatar 槽 32px；circle 为 32px 主题圆底与 16px 字形。 */ shape?: SidebarLeadingShape;
+  /** 独立于字形尺寸的右下角状态标记，不参与圆底裁切。 */ indicator?: React.ReactNode;
   /** 是否保留独立交互入口的无障碍语义。 */ interactive?: boolean;
   /** 附加布局样式。 */ class_name?: string;
 }

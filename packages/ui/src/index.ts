@@ -359,7 +359,7 @@ export type { DowncitySettingActionRowProps, DowncitySettingActionItemProps, Dow
 export { SidebarItem, SidebarRow, SidebarRowLabel, SidebarRowAction, SidebarSubText } from "./components/sidebar-item";
 export { SidebarLeading } from "./components/sidebar-leading";
 export * from "./lib/sidebar-row";
-export type { SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarTreeProps } from "./types/sidebar-item";
+export type { SidebarPinProps, SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarTreeProps } from "./types/sidebar-item";
 export { SidebarLayout } from "./components/sidebar";
 export {
   Sheet,

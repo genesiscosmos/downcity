@@ -51,6 +51,7 @@
 .ui-sidebar-header-content { min-width: 0; overflow: hidden; }
 .ui-sidebar-window-header { display: flex; min-width: 0; align-items: center; justify-content: end; overflow: hidden; }
 .ui-sidebar-window-controls { min-width: 0; max-width: 100%; -webkit-app-region: no-drag; }
+.ui-sidebar-window-actions { display: flex; flex-shrink: 0; height: 100%; align-items: center; margin-inline-start: auto; -webkit-app-region: no-drag; }
 .ui-sidebar-header-actions { gap: 0.25rem; }
 .ui-sidebar-header-start { flex: 1; min-width: 0; overflow: hidden; -webkit-app-region: no-drag; }
 .ui-sidebar-action-host { height: 100%; flex-shrink: 0; }
@@ -94,8 +95,8 @@
 .ui-sidebar-directory-inner > .ui-sidebar-body { flex: 1; }
 .ui-sidebar-directory-title { flex-shrink: 0; height: var(--shell-header-height, 2.5rem); padding-inline: var(--surface-container-inset, 0.25rem) 4rem; }
 .ui-sidebar-directory-content { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-.ui-sidebar-split-actions { z-index: 1; grid-area: 1 / 1 / 2 / -1; justify-self: end; padding-inline-end: var(--surface-container-inset, 0.75rem); }
-.ui-sidebar-split-actions[data-in-directory="true"] { grid-area: 2 / 2; align-self: start; height: calc(var(--shell-header-height, 2.5rem) - 1px); margin-block-start: 1px; margin-inline-end: calc(var(--shell-workspace-padding, 0.3125rem) + 1px); padding-inline-end: var(--sidebar-directory-inset); background-color: transparent; }
-.ui-sidebar-split[data-navigation-only="true"] > .ui-sidebar-split-actions[data-in-directory="true"] { display: none; }
+/** Business portals stay in the directory row; an empty host never overlaps persistent window actions. */
+.ui-sidebar-split-actions { z-index: 1; grid-area: 2 / 2; justify-self: end; align-self: start; height: calc(var(--shell-header-height, 2.5rem) - 1px); margin-block-start: 1px; margin-inline-end: calc(var(--shell-workspace-padding, 0.3125rem) + 1px); padding-inline-end: var(--sidebar-directory-inset); background-color: transparent; }
+.ui-sidebar-split[data-navigation-only="true"] > .ui-sidebar-split-actions { display: none; }
 
 }
