@@ -4,14 +4,27 @@
  * Sidebar 只负责发出组件选择意图，不拥有右侧预览状态。
  */
 
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@downcity/ui";
+import { Select } from "@downcity/ui";
 import { theme_options } from "../lib/theme.js";
 import { component_groups } from "../data/component-catalog.js";
 import type { ShowcaseColorMode, ShowcaseSidebarProps, ShowcaseThemeId } from "../types/components.js";
 
 /** 主题色板选择器。 */
 export function ThemeSelector({ theme_id, on_theme_change, color_mode, on_color_mode_change }: { theme_id: ShowcaseThemeId; on_theme_change: (theme_id: ShowcaseThemeId) => void; color_mode: ShowcaseColorMode; on_color_mode_change: (color_mode: ShowcaseColorMode) => void }) {
-  return <div className="mt-3 flex flex-col gap-2"><Select value={theme_id} onValueChange={(value) => { if (theme_options.some((option) => option.id === value)) on_theme_change(value as ShowcaseThemeId); }}><SelectTrigger size="sm" className="w-full"><SelectValue placeholder="Color theme" /></SelectTrigger><SelectContent><SelectGroup><SelectLabel>Color theme</SelectLabel>{theme_options.map((option) => <SelectItem key={option.id} value={option.id}><span className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${option.swatch_class_name}`} />{option.label}</span></SelectItem>)}</SelectGroup></SelectContent></Select><Select value={color_mode} onValueChange={(value) => { if (value === "system" || value === "light" || value === "dark") on_color_mode_change(value); }}><SelectTrigger size="sm" className="w-full"><SelectValue placeholder="Appearance" /></SelectTrigger><SelectContent><SelectGroup><SelectLabel>Appearance</SelectLabel><SelectItem value="system">System</SelectItem><SelectItem value="light">Light</SelectItem><SelectItem value="dark">Dark</SelectItem></SelectGroup></SelectContent></Select></div>;
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      <Select
+        aria-label="Color theme" control_size="compact" className="w-full" value={theme_id}
+        options={theme_options.map(option => ({ value: option.id, label: option.label, icon: <span className={`size-2.5 rounded-full ${option.swatch_class_name}`} /> }))}
+        on_value_change={value => { const choice = theme_options.find(option => option.id === value); if (choice) on_theme_change(choice.id); }}
+      />
+      <Select
+        aria-label="Appearance" control_size="compact" className="w-full" value={color_mode}
+        options={[{ value: "system", label: "System" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]}
+        on_value_change={value => { if (value === "system" || value === "light" || value === "dark") on_color_mode_change(value); }}
+      />
+    </div>
+  );
 }
 
 /** 桌面端固定组件目录。 */

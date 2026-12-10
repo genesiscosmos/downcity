@@ -2,7 +2,7 @@
  * OpenUI SliderBlock 的 SDK 桥接：保留连续/离散、数值/范围编辑、200ms 延迟提交及字段校验。
  * SDK 提供滑轨、输入和浮层原语；此模块只承担原 SliderBlock 的组合行为。
  */
-import { Input, Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue, Slider } from "@downcity/ui";
+import { Input, Select, Slider } from "@downcity/ui";
 import type { ComponentRenderProps } from "@openuidev/react-lang";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { use_presentation_field, type PresentationFieldProps } from "./PresentationField.js";
@@ -114,13 +114,15 @@ export function presentation_slider({ props }: ComponentRenderProps<Presentation
             on_change: (next_value) => change_value(value.map((current, value_index) => value_index === index ? next_value : current)),
           });
           const available = options.filter((option) => !is_range || (index === 0 ? option < value[1]! : option > value[0]!));
-          return <Select key={index} value={String(value[index])} items={available.map((option) => ({ value: String(option), label: String(option) }))}
-            disabled={binding.is_streaming} onValueChange={(next_value) => {
-              if (next_value !== null) change_value(value.map((current, value_index) => value_index === index ? Number(next_value) : current).sort((left, right) => left - right));
-            }}>
-            <SelectTrigger size="compact" aria-label={value_label}><SelectValue /></SelectTrigger>
-            <SelectContent><SelectGroup>{available.map((option) => <SelectItem key={option} value={String(option)}>{String(option)}</SelectItem>)}</SelectGroup></SelectContent>
-          </Select>;
+          return <Select
+            key={index}
+            value={String(value[index])}
+            options={available.map(option => ({ value: String(option), label: String(option) }))}
+            disabled={binding.is_streaming}
+            control_size="compact"
+            aria-label={value_label}
+            on_value_change={next_value => change_value(value.map((current, value_index) => value_index === index ? Number(next_value) : current).sort((left, right) => left - right))}
+          />;
         })}
       </div> : null}
     </div>

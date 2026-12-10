@@ -107,12 +107,6 @@ import {
   PopoverContent,
   PopoverTrigger,
   Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
   Separator,
   SettingGroup,
   SettingItem,
@@ -544,17 +538,11 @@ function render_component_example(
     case "select":
       return (
         <PreviewCanvas compact>
-          <Select defaultValue="balanced">
-            <SelectTrigger className="mx-auto w-64"><SelectValue placeholder="Select style" /></SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectLabel>Response style</SelectLabel>
-                <SelectItem value="concise">Concise</SelectItem>
-                <SelectItem value="balanced" description="Clear answers with useful context.">Balanced</SelectItem>
-                <SelectItem value="detailed">Detailed</SelectItem>
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <Select aria-label="Response style" className="mx-auto w-64" defaultValue="balanced" options={[
+            { value: "concise", label: "Concise" },
+            { value: "balanced", label: "Balanced", description: "Clear answers with useful context." },
+            { value: "detailed", label: "Detailed" },
+          ]} />
         </PreviewCanvas>
       );
     case "slider":

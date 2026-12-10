@@ -4,8 +4,7 @@
  * Form/FormControl 继续使用上游上下文；外层 PresentationActions 保留激活快照和显式提交语义。
  */
 import {
-  Button, Checkbox, Input, RadioGroup, RadioGroupItem, Select, SelectContent,
-  SelectGroup, SelectItem, SelectTrigger, SelectValue, Switch, Textarea,
+  Button, Checkbox, Input, RadioGroup, RadioGroupItem, Select, Switch, Textarea,
 } from "@downcity/ui";
 import {
   ACTION_STEPS, useFormName, useFormValidation, useIsStreaming, useTriggerAction,
@@ -93,21 +92,22 @@ function presentation_textarea({ props }: ComponentRenderProps<PresentationTextP
     onBlur={(event) => binding.validate(event.target.value)} />;
 }
 
-/** Select 根提供标签映射，浮层放入 SDK SelectGroup，空值使用 Base UI 的 null。 */
+/** OpenUI 持有字段和校验状态，SDK Select 根据选项数据渲染。 */
 function presentation_select({ props }: ComponentRenderProps<PresentationChoiceProps>) {
   const binding = use_presentation_field(props);
   const items = (props.items ?? []).filter((item) => item?.props?.value);
-  return <Select name={binding.field.name} value={(binding.field.value as string | undefined) || null}
-    items={items.map(({ props: item }) => ({ value: item.value!, label: item.label || item.value! }))}
-    disabled={binding.is_streaming} onValueChange={(value) => { if (value !== null) binding.change_choice(value); }}>
-    <SelectTrigger id={binding.field.name} aria-invalid={!!binding.error} className="downcity-presentation-select-trigger"
-      size={props.size === "small" ? "compact" : props.size === "large" ? "large" : "default"}>
-      <SelectValue placeholder={props.placeholder || "Select..."} />
-    </SelectTrigger>
-    <SelectContent><SelectGroup>{items.map(({ props: item }, index) =>
-      <SelectItem key={index} value={item.value!}>{item.label || item.value}</SelectItem>,
-    )}</SelectGroup></SelectContent>
-  </Select>;
+  return <Select
+    name={binding.field.name}
+    id={binding.field.name}
+    value={(binding.field.value as string | undefined) || null}
+    options={items.map(({ props: item }) => ({ value: item.value!, label: item.label || item.value! }))}
+    disabled={binding.is_streaming}
+    on_value_change={binding.change_choice}
+    aria-invalid={!!binding.error}
+    className="downcity-presentation-select-trigger"
+    control_size={props.size === "small" ? "compact" : props.size === "large" ? "large" : "default"}
+    placeholder={props.placeholder || "Select..."}
+  />;
 }
 
 /** SDK variant 只负责皮肤；OpenUI primary 的校验条件另行保持。 */

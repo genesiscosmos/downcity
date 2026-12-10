@@ -48,6 +48,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
   alignOffset = 0,
   side,
   sideOffset = 4,
+  positionMethod,
   className,
   scroll_class_name,
   render,
@@ -61,6 +62,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
+        positionMethod={positionMethod}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"

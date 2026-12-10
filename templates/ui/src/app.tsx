@@ -8,12 +8,6 @@
 import { useEffect, useState } from "react";
 import {
   Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
   Toaster,
   TooltipProvider,
   ThemeContainer,
@@ -81,27 +75,13 @@ export function App() {
                 <p className="mt-1 truncate text-xs text-foreground">Component showcase</p>
               </div>
               <Select
+                aria-label="Select component"
+                className="w-44"
+                control_size="compact"
                 value={selected_component_id}
-                onValueChange={(value) => {
-                  if (value && is_showcase_component_id(value)) select_component(value);
-                }}
-              >
-                <SelectTrigger size="sm" className="w-44">
-                  <SelectValue placeholder="Select component" />
-                </SelectTrigger>
-                <SelectContent>
-                  {component_groups.map((group) => (
-                    <SelectGroup key={group.label}>
-                      <SelectLabel>{group.label}</SelectLabel>
-                      {group.items.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
+                options={component_groups.map(group => ({ label: group.label, options: group.items.map(item => ({ value: item.id, label: item.label })) }))}
+                on_value_change={(value) => { if (is_showcase_component_id(value)) select_component(value); }}
+              />
             </div>
             <ThemeSelector theme_id={theme_id} on_theme_change={set_theme_id} color_mode={color_mode} on_color_mode_change={set_color_mode} />
           </header>

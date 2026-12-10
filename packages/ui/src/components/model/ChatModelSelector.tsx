@@ -9,7 +9,7 @@ import type { ModelReference } from "@downcity/type";
 import type { KeyboardEvent } from "react";
 import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectGroup, SelectItem } from "../select";
+import { Select } from "../select";
 import { chat_model_trigger_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
 import { Button } from "../button";
@@ -129,7 +129,7 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
 
   return <>
     <div className="dc-container-section space-y-1">
-    {source_options.length ? <div><Select items={source_options} value={effective_source} onValueChange={(value) => { if (value) { set_source_filter(value); set_query(""); set_browse_all(false); } }}><SelectTrigger size="sm" className="w-full" aria-label={translate("model.source")}><SelectValue placeholder={translate("model.source")} /></SelectTrigger><SelectContent><SelectGroup>{source_options.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectGroup></SelectContent></Select></div> : null}
+    {source_options.length ? <div><Select options={source_options} value={effective_source} on_value_change={(value) => { set_source_filter(value); set_query(""); set_browse_all(false); }} control_size="compact" className="w-full" aria-label={translate("model.source")} placeholder={translate("model.source")} /></div> : null}
     <div>
       <InputGroup>
         <TbSearch className="size-3.5 shrink-0 text-[var(--chat-muted-foreground)]" aria-hidden="true" />

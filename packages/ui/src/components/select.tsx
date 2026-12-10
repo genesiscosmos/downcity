@@ -1,160 +1,162 @@
 "use client";
 
-/**
- * Downcity Select 选择器组件组。
- *
- * 关键说明（中文）
- * - 基于 Base UI 提供受控、非受控、键盘导航与表单能力。
- * - 选项必须放在 SelectGroup 中，保持分组语义和组合结构稳定。
- * - 触发器采用无边框胶囊按钮；选项以柔和底色和右侧勾选表示当前值。
- * - 浮层在当前主题容器中裁剪独立滚动的列表，沿用主题颜色与常规投影。
- */
-
+/** One data-driven Select. Base UI owns input, keyboard navigation and form submission. */
+import { Combobox } from "@base-ui/react/combobox";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { useMemo, useRef, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
-import type {
-  DowncitySelectContentProps,
-  DowncitySelectItemProps,
-  DowncitySelectTriggerProps,
-} from "../types/components";
+import type { SelectOption, SelectProps } from "../types/select";
 import { use_theme_portal_container } from "./theme-container";
 
-const Select = SelectPrimitive.Root;
-
-function SelectValue({ className, ...props }: SelectPrimitive.Value.Props) {
-  return <SelectPrimitive.Value data-slot="select-value" className={(control_state) => cn("dc-select-value", typeof className === "function" ? className(control_state) : className)} {...props} />;
+/** Keep ungrouped options in order alongside explicitly labelled sections. */
+function group_options(options: SelectProps["options"]) {
+  const groups: Array<{
+    /** Display label; an empty label denotes an unlabelled run. */
+    label: string;
+    /** Ordered entries consumed by Base UI's collection. */
+    items: readonly SelectOption[];
+  }> = [];
+  let unlabelled: SelectOption[] = [];
+  for (const option of options) {
+    if ("options" in option) {
+      groups.push({ label: option.label, items: option.options });
+      unlabelled = [];
+    } else {
+      if (!unlabelled.length) groups.push({ label: "", items: unlabelled });
+      unlabelled.push(option);
+    }
+  }
+  return groups.filter(group => group.items.length);
 }
 
-function SelectTrigger({
-  className,
-  children,
-  size = "default",
-  ...props
-}: DowncitySelectTriggerProps) {
+/** The same option text and leading icon render in both primitive lists. */
+function option_content(option: SelectOption, label: ReactNode) {
   return (
-    <SelectPrimitive.Trigger
-      data-slot="select-trigger"
-      data-size={size}
-      data-control-size={size === "sm" ? "compact" : size}
-      className={(control_state) => cn("dc-field dc-field-trigger dc-select-trigger", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    >
-      {children}
-      <SelectPrimitive.Icon className="dc-select-icon">
-        <ChevronDownIcon />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
+    <>
+      {option.icon ? <span className="dc-select-option-icon" aria-hidden="true">{option.icon}</span> : null}
+      <span className="dc-select-item-body">
+        {label}
+        {option.description ? <span className="dc-select-description" title={option.description}>{option.description}</span> : null}
+      </span>
+    </>
   );
 }
 
-function SelectContent({
-  className,
-  children,
-  align = "start",
-  alignOffset = 0,
-  side = "bottom",
-  sideOffset = 6,
-  positioner_class_name,
-  ...props
-}: DowncitySelectContentProps) {
+function matches_query(option: SelectOption, query: string) {
+  return `${option.label} ${option.description ?? ""}`.toLowerCase().includes(query.trim().toLowerCase());
+}
+
+function same_option(a: SelectOption, b: SelectOption) {
+  return a.value === b.value;
+}
+
+/** Plain and searchable modes share geometry, appearance and public string values. */
+function select({
+  options, value, defaultValue, on_value_change, searchable, placeholder, search_placeholder = "Search options",
+  empty_message = "No matching options", trigger, control_size = "default", className, side = "bottom", align = "start",
+  disabled, required, name, form, ...trigger_props
+}: SelectProps) {
   const theme_container = use_theme_portal_container();
-  return (
-    <SelectPrimitive.Portal container={theme_container}>
-      <SelectPrimitive.Positioner
-        align={align}
-        alignOffset={alignOffset}
-        side={side}
-        sideOffset={sideOffset}
-        alignItemWithTrigger={false}
-        className={cn("dc-select-positioner", positioner_class_name)}
+  const search_input = useRef<HTMLInputElement>(null);
+  const search_popup = useRef<HTMLDivElement>(null);
+  const groups = useMemo(() => group_options(options), [options]);
+  const items_by_value = useMemo(() => new Map(groups.flatMap(group => group.items.map(item => [item.value, item] as const))), [groups]);
+  const positioner = { positionMethod: "fixed", side, align, sideOffset: 6, className: "dc-select-positioner" } as const;
+  const popup = { "data-slot": "select-content", "data-surface": "floating", className: "dc-select-popup dc-floating-instant" };
+  const root_props = { disabled, required, name, form, modal: false } as const;
+  const button_props = {
+    ...trigger_props,
+    render: trigger,
+    "data-slot": "select-trigger",
+    "data-control-size": control_size,
+    className: cn(!trigger && "dc-field dc-field-trigger dc-select-trigger", className),
+  };
+
+  const render_selection = (item: SelectOption | undefined | null) => (
+    <span className="dc-select-value" data-placeholder={!item || undefined}>
+      {item?.icon ? <span className="dc-select-option-icon" aria-hidden="true">{item.icon}</span> : null}
+      <span className="dc-select-item-text">{item?.label ?? placeholder}</span>
+    </span>
+  );
+  const caret = <span className="dc-select-icon" aria-hidden="true"><ChevronDownIcon /></span>;
+
+  if (searchable) {
+    return (
+      <Combobox.Root<SelectOption>
+        {...root_props}
+        items={groups}
+        value={value === undefined ? undefined : value === null ? null : items_by_value.get(value) ?? null}
+        defaultValue={defaultValue == null ? null : items_by_value.get(defaultValue) ?? null}
+        itemToStringLabel={item => item.label}
+        itemToStringValue={item => item.value}
+        isItemEqualToValue={same_option}
+        filter={matches_query}
+        autoHighlight
+        onValueChange={item => { if (item) on_value_change?.(item.value); }}
       >
-        <SelectPrimitive.Popup
-          data-slot="select-content"
-          data-surface="floating"
-          className={(control_state) => cn(
-            "dc-select-popup dc-floating-instant",
-            typeof className === "function" ? className(control_state) : className,
-          )}
-          {...props}
-        >
-          <SelectPrimitive.List className="dc-select-list">
-            {children}
-          </SelectPrimitive.List>
-        </SelectPrimitive.Popup>
-      </SelectPrimitive.Positioner>
-    </SelectPrimitive.Portal>
-  );
-}
+        <Combobox.Trigger {...button_props}>
+          {trigger ? undefined : <><Combobox.Value>{render_selection}</Combobox.Value>{caret}</>}
+        </Combobox.Trigger>
+        <Combobox.Portal container={theme_container}>
+          <Combobox.Positioner {...positioner}>
+            <Combobox.Popup {...popup} ref={search_popup} initialFocus={interaction => {
+              // Touch users can scroll the list before opening the keyboard.
+              const target = interaction === "touch" ? search_popup.current : search_input.current;
+              target?.focus({ preventScroll: true });
+              return false;
+            }}>
+              <Combobox.Input ref={search_input} data-slot="select-search" data-control-size="default" className="dc-select-search dc-field dc-field-input" placeholder={search_placeholder} aria-label={search_placeholder} />
+              <Combobox.Empty className="dc-select-empty">{empty_message}</Combobox.Empty>
+              <Combobox.List className="dc-select-list">
+                {(group: (typeof groups)[number], index: number) => (
+                  <Combobox.Group key={index} items={group.items} className="dc-select-group">
+                    {group.label ? <Combobox.GroupLabel className="dc-select-label">{group.label}</Combobox.GroupLabel> : null}
+                    <Combobox.Collection>
+                      {(item: SelectOption) => (
+                        <Combobox.Item key={item.value} value={item} disabled={item.disabled} data-slot="select-item" data-description={item.description ? "" : undefined} className="dc-select-item">
+                          {option_content(item, <span className="dc-select-item-text">{item.label}</span>)}
+                          <Combobox.ItemIndicator className="dc-select-item-indicator"><CheckIcon /></Combobox.ItemIndicator>
+                        </Combobox.Item>
+                      )}
+                    </Combobox.Collection>
+                  </Combobox.Group>
+                )}
+              </Combobox.List>
+            </Combobox.Popup>
+          </Combobox.Positioner>
+        </Combobox.Portal>
+      </Combobox.Root>
+    );
+  }
 
-function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (
-    <SelectPrimitive.Group
-      data-slot="select-group"
-      className={(control_state) => cn("dc-select-group", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
+    <SelectPrimitive.Root<string> {...root_props} items={groups} value={value} defaultValue={defaultValue ?? null} onValueChange={item => { if (item !== null) on_value_change?.(item); }}>
+      <SelectPrimitive.Trigger {...button_props}>
+        {trigger ? undefined : <><SelectPrimitive.Value>{(key: string | null) => render_selection(key === null ? null : items_by_value.get(key))}</SelectPrimitive.Value>{caret}</>}
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal container={theme_container}>
+        <SelectPrimitive.Positioner {...positioner} alignItemWithTrigger={false}>
+          <SelectPrimitive.Popup {...popup}>
+            <SelectPrimitive.List className="dc-select-list">
+              {groups.map((group, index) => (
+                <SelectPrimitive.Group key={index} className="dc-select-group">
+                  {group.label ? <SelectPrimitive.GroupLabel className="dc-select-label">{group.label}</SelectPrimitive.GroupLabel> : null}
+                  {group.items.map(item => (
+                    <SelectPrimitive.Item key={item.value} value={item.value} disabled={item.disabled} data-slot="select-item" data-description={item.description ? "" : undefined} className="dc-select-item">
+                      {option_content(item, <SelectPrimitive.ItemText className="dc-select-item-text">{item.label}</SelectPrimitive.ItemText>)}
+                      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator"><CheckIcon /></SelectPrimitive.ItemIndicator>
+                    </SelectPrimitive.Item>
+                  ))}
+                </SelectPrimitive.Group>
+              ))}
+            </SelectPrimitive.List>
+          </SelectPrimitive.Popup>
+        </SelectPrimitive.Positioner>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }
 
-function SelectLabel({ className, ...props }: SelectPrimitive.GroupLabel.Props) {
-  return (
-    <SelectPrimitive.GroupLabel
-      data-slot="select-label"
-      className={(control_state) => cn("dc-select-label", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
-  );
-}
-
-function SelectItem({
-  className,
-  children,
-  description,
-  ...props
-}: DowncitySelectItemProps) {
-  return (
-    <SelectPrimitive.Item
-      data-slot="select-item"
-      data-description={description ? "" : undefined}
-      className={(control_state) => cn("dc-select-item", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    >
-      <div className="dc-select-item-body">
-        <SelectPrimitive.ItemText className="dc-select-item-text">
-          {children}
-        </SelectPrimitive.ItemText>
-        {description ? (
-          <span className="dc-select-description">
-            {description}
-          </span>
-        ) : null}
-      </div>
-      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator">
-        <CheckIcon />
-      </SelectPrimitive.ItemIndicator>
-    </SelectPrimitive.Item>
-  );
-}
-
-function SelectSeparator({ className, ...props }: SelectPrimitive.Separator.Props) {
-  return (
-    <SelectPrimitive.Separator
-      data-slot="select-separator"
-      className={(control_state) => cn("dc-select-separator", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
-  );
-}
-
-export {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-};
+export { select as Select };

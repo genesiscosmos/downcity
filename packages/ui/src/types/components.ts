@@ -7,7 +7,6 @@
  */
 
 import type { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
-import type { Select as SelectPrimitive } from "@base-ui/react/select";
 import type { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import type { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import type { Command as CommandPrimitive } from "cmdk";
@@ -254,35 +253,6 @@ export interface DowncityContextMenuItemProps
 
 /** Toaster 属性；实现会忽略 Sonner 的旧 theme 输入并继承 ThemeContainer。 */
 export type DowncityToasterProps = ToasterProps;
-
-/** Select 触发器的基础规格档位；sm 使用与 compact 相同的 24px 规格。 */
-export type DowncitySelectTriggerSize = "compact" | "default" | "large" | "sm";
-
-/** Select 触发器属性。 */
-export interface DowncitySelectTriggerProps extends SelectPrimitive.Trigger.Props {
-  /** 触发器的高度、内边距、字号档位，默认使用 default。 */
-  size?: DowncitySelectTriggerSize;
-}
-
-/** Select 浮层属性。 */
-export interface DowncitySelectContentProps extends SelectPrimitive.Popup.Props {
-  /** 浮层相对触发器的对齐方向。 */
-  align?: SelectPrimitive.Positioner.Props["align"];
-  /** 浮层与触发器对齐方向上的偏移量。 */
-  alignOffset?: SelectPrimitive.Positioner.Props["alignOffset"];
-  /** 浮层相对触发器出现的一侧。 */
-  side?: SelectPrimitive.Positioner.Props["side"];
-  /** 浮层与触发器之间的距离。 */
-  sideOffset?: SelectPrimitive.Positioner.Props["sideOffset"];
-  /** 定位层附加类，用于宿主已有的弹层层级与布局规则。 */
-  positioner_class_name?: string;
-}
-
-/** Select 选项属性。 */
-export interface DowncitySelectItemProps extends SelectPrimitive.Item.Props {
-  /** 选项标题下方的补充说明。 */
-  description?: React.ReactNode;
-}
 
 /** Slider 根组件属性，支持单值与范围值。 */
 export type DowncitySliderProps = SliderPrimitive.Root.Props<

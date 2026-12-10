@@ -24,6 +24,8 @@ export interface DropdownMenuContentProps extends Menu.Popup.Props {
   side?: Menu.Positioner.Props["side"];
   /** 与触发器的间距，默认 4px。 */
   sideOffset?: Menu.Positioner.Props["sideOffset"];
+  /** CSS 定位策略；fixed 用于需要与内部滚动容器解耦的锚点浮层。 */
+  positionMethod?: Menu.Positioner.Props["positionMethod"];
 }
 /** 普通菜单项。导航选中状态与勾选状态独立。 */
 export interface DropdownMenuItemProps extends Menu.Item.Props {
@@ -72,7 +74,7 @@ export interface ContextMenuTriggerProps extends ContextMenu.Trigger.Props {
   asChild?: boolean;
 }
 /** 右键浮层与下拉入口共用定位和滚动契约。 */
-export type ContextMenuContentProps = DropdownMenuContentProps;
+export type ContextMenuContentProps = Omit<DropdownMenuContentProps, "positionMethod">;
 /** 右键普通项与下拉入口共用动作契约。 */
 export type ContextMenuItemProps = DropdownMenuItemProps;
 /** 圆角菜单表面。 */

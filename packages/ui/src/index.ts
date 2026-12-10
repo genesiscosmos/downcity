@@ -127,10 +127,6 @@ export type {
   DowncityItemMediaVariant,
   DowncityItemSize,
   DowncityItemVariant,
-  DowncitySelectContentProps,
-  DowncitySelectItemProps,
-  DowncitySelectTriggerProps,
-  DowncitySelectTriggerSize,
   DowncitySettingGroupProps,
   DowncitySettingListProps,
   DowncitySettingItemProps,
@@ -267,11 +263,9 @@ export {
 export type { DialogContentProps, DialogHeaderProps, DialogIconTone, DialogSize } from "./components/dialog";
 export { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle, DrawerTrigger } from "./components/drawer";
 export { Input } from "./components/input";
-export { OptionsSelect } from "./components/options-select";
 export { ConfirmDialog } from "./components/confirm-dialog";
 export { input_control_class_name } from "./components/input_styles";
 export type { InputChoiceProps } from "./types/field";
-export type { OptionsSelectProps, SelectOption } from "./types/options-select";
 export type { ConfirmDialogProps } from "./types/confirm-dialog";
 export { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from "./components/input-group";
 export {
@@ -324,20 +318,8 @@ export { RadioGroup, RadioGroupItem } from "./components/radio-group";
 export { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./components/resizable";
 export { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaViewport } from "./components/scroll-area";
 export { Separator } from "./components/separator";
-export {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "./components/select";
-export { SearchSelect } from "./components/search-select";
-export { IdentitySelect } from "./components/identity-select";
-export type { IdentitySelectProps, IdentitySelectOption } from "./components/identity-select";
-export type { SearchSelectItem, SearchSelectProps } from "./types/search-select";
+export { Select } from "./components/select";
+export type { SelectOption, SelectOptionGroup, SelectProps } from "./types/select";
 export {
   CollapsibleSettingGroup,
   InfoRow,

@@ -1,24 +1,22 @@
 # Select
 
-从分组选项中选择单个值。
-
-## Preview
+给 `Select` 传入 `options` 即可渲染单选列表；加 `searchable` 可按名称和说明搜索。
 
 <ComponentDemo component_id="select" />
 
-## Usage
+## 用法
 
 ```tsx
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@downcity/ui";
+import { Select } from "@downcity/ui";
 
-export function Example() {
-  return (
-    <Select defaultValue="balanced">
-      <SelectTrigger><SelectValue placeholder="Select mode" /></SelectTrigger>
-      <SelectContent><SelectGroup><SelectItem value="balanced">Balanced</SelectItem></SelectGroup></SelectContent>
-    </Select>
-  );
-}
+<Select
+  aria-label="Visibility"
+  defaultValue="private"
+  options={[
+    { value: "private", label: "Private" },
+    { value: "team", label: "Team" },
+  ]}
+/>
 ```
 
-`SelectItem` 必须放在 `SelectGroup` 中。
+选择后通过 `on_value_change` 接收字符串值。选项可带 `icon`、`description`、`disabled`，也可用 `{ label, options: [...] }` 分组。
