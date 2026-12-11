@@ -22,7 +22,7 @@ export interface AgentDeletionOperation {
   incarnation: string;
   /** prepared 尚未提交；committed 仅待清理；completed 已清理；needs_review 无法确认。 */
   state: "prepared" | "committed" | "completed" | "needs_review";
-  /** 目录已原子移出活动 Agent scope 的事实。 */
+  /** Agent 登记和 Group 成员关系已从数据库移除。 */
   committed: boolean;
   /** 已提交但物理清理尚未完成。 */
   cleanup_pending: boolean;
@@ -38,7 +38,7 @@ export interface AgentDeletionOperation {
 export interface AgentDeletionResult {
   /** 原目标 Agent 稳定 ID。 */
   agent_id: string;
-  /** 仅目录已移出活动 scope 时为 true。 */
+  /** 仅数据库已取消登记时为 true。 */
   deleted: boolean;
   /** 可恢复的原操作提交及清理事实。 */
   operation: AgentDeletionOperation;

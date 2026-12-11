@@ -7,6 +7,8 @@
  * - `styles.css` 作为独立样式入口，由宿主应用按需引入。
  */
 
+export { Panel } from "./components/panel";
+export type { PanelProps, PanelPartProps, PanelBodyProps, PanelDensity } from "./components/panel";
 export { cn, font_size_scale } from "./lib/utils";
 export type { FieldSize, FieldSizing, FieldInputProps, FieldTextareaProps, FieldGroupProps, FieldAddonProps } from "./types/field";
 export { Activity } from "./components/activity";

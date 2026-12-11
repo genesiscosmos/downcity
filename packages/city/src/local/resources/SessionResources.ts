@@ -32,7 +32,7 @@ export class SessionResources {
       const config = type === "chat" ? undefined : await this.resolve_workspace(input);
       require_resource_value(input.agent !== undefined || config?.manager_agent_id !== undefined, "Select an Agent explicitly or configure the Workspace manager before creating work");
       const agent_id = this.agent_id({ ...input, agent: input.agent === undefined ? config?.manager_agent_id : input.agent });
-      const agent = host.city.agents.get(agent_id);
+      const agent = this.dependencies.agents.get_summary(agent_id) ? host.city.agents.get(agent_id) : null;
       if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}; select an available Agent explicitly`, 3);
       const workspace_id = config?.workspace_id ?? get_agent_main_workspace_id(agent_id);
       this.dependencies.coordinator.assert_available(agent_id, workspace_id);
@@ -186,7 +186,7 @@ export class SessionResources {
   }
 
   private browser(agent_id: string): AgentSessionBrowser {
-    if (!this.dependencies.agents.get(agent_id) && !this.dependencies.host?.city.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
+    if (!this.dependencies.agents.get_summary(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
     let browser = this.browsers.get(agent_id);
     if (!browser) {
       browser = new AgentSessionBrowser({ agent_id, storage_root_path: path.join(this.dependencies.root_path, "agents", agent_id), immutable: this.dependencies.immutable });

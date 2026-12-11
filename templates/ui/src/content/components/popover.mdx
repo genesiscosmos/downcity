@@ -16,7 +16,7 @@ export function Example() {
 }
 ```
 
-`PopoverContent` 是零 padding 外壳，内容显式使用 `dc-container-section`。同一浮层的分区共用根上的 `--section_padding`，默认读取 `--ui-spacing`。需要内部滚动时，约束浮层高度并在对应分区添加 `dc-container-scroll`；搜索框和底部操作可以放在同级固定分区。
+`PopoverContent` 是零 padding 外壳，内容显式使用 `dc-container-section`。同一浮层的分区共用根上的 `--section_padding`，默认读取 `--ui-spacing`。需要内部滚动时，约束浮层高度并在对应分区添加 `dc-container-scroll`；搜索框和底部操作放在同级固定分区，可分别添加 `dc-panel-header` 与 `dc-panel-footer`，正文使用 `dc-panel-body`。
 
 阻断式任务使用 `Dialog`。
 

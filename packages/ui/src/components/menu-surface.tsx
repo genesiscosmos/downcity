@@ -6,14 +6,15 @@
  */
 import { forwardRef } from "react";
 import { cn } from "../lib/utils";
+import { Panel } from "./panel";
 import type { MenuItemShellProps, MenuSurfaceProps } from "../types/menu";
 
 /** 浮层外层：宽度、描边、背景和关闭动画；不可在此增加滚动。 */
-export const menu_surface_class_name = "dc-container dc-menu-surface dc-floating-motion min-w-52";
+export const menu_surface_class_name = "dc-menu-surface dc-floating-motion min-w-52";
 /** 内层：限制可用高度并滚动，滚动条由外层圆角裁剪。 */
-export const menu_scroll_class_name = "dc-container-section dc-container-scroll dc-menu-scroll";
+export const menu_scroll_class_name = "dc-menu-scroll";
 /** 菜单项使用共享样式，宿主可显式调整布局。 */
-export const menu_item_shell_class_name = "dc-surface-row dc-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 px-2 text-left text-xs outline-none [&>svg]:size-3.5 [&>svg]:shrink-0";
+export const menu_item_shell_class_name = "dc-surface-row dc-menu-item relative flex w-full cursor-default select-none items-center gap-2.5 text-left text-xs outline-none [&>svg]:size-3.5 [&>svg]:shrink-0";
 /** 基础菜单项类。 */
 export const menu_item_base_class_name = "dc-menu-item";
 /** 导航选中项类，与勾选状态独立。 */
@@ -30,9 +31,9 @@ export const menu_shortcut_class_name = "dc-menu-shortcut";
 /** 复用菜单圆角裁剪和独立滚动结构；保留宿主表面的识别类。 */
 export const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(
   function menu_surface({ className, scroll_class_name, children, ...props }, ref) {
-    return <div ref={ref} data-surface="floating" className={cn("desktop-menu-surface", menu_surface_class_name, className)} {...props}>
-      <div role="presentation" className={cn(menu_scroll_class_name, scroll_class_name)}>{children}</div>
-    </div>;
+    return <Panel density="compact" ref={ref} data-surface="floating" className={cn("desktop-menu-surface", menu_surface_class_name, className)} {...props}>
+      <Panel.Body scroll role="presentation" className={cn(menu_scroll_class_name, scroll_class_name)}>{children}</Panel.Body>
+    </Panel>;
   },
 );
 MenuSurface.displayName = "MenuSurface";

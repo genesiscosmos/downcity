@@ -5,7 +5,7 @@
  *
  * 关键说明（中文）
  * - 用于承载轻量说明、操作补充和上下文提示。
- * - 外壳零 padding；自定义内容显式标记 dc-container-section，滚动分区再加 dc-container-scroll。
+ * - 外壳使用 Panel；正文通过 Panel.Body 配置布局和滚动。
  * - Portal 沿实际挂载节点继承，不继承触发者的局部 Surface；Popup 默认 floating，可用 DOM props 覆盖。
  * - 默认浮层风格与 Menu 保持一致，降低产品内视觉断裂。
  */
@@ -15,6 +15,7 @@ import * as React from "react";
 
 import type { PopoverProps, PopoverTriggerProps, PopoverContentProps } from "../types/popover";
 import { cn } from "../lib/utils";
+import { panel_popup_render } from "./panel";
 import { use_theme_portal_container } from "./theme-container";
 import { popover_preview } from "./popover-preview";
 
@@ -40,6 +41,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(fun
   keepMounted = false,
   anchor,
   collisionAvoidance,
+  render,
   ...props
 }, ref) {
   const theme_container = use_theme_portal_container();
@@ -56,10 +58,11 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(fun
       >
         <PopoverPrimitive.Popup
           ref={ref}
+          render={panel_popup_render("compact", render)}
           data-slot="popover-content"
           data-surface="floating"
           className={(state) => cn(
-            "desktop-popover-popup dc-container dc-popover dc-floating-motion",
+            "desktop-popover-popup dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,
           )}
           {...props}

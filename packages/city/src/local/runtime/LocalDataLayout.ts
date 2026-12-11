@@ -12,12 +12,6 @@ export function assert_current_data_layout(root_path: string): void {
     const directory = path.join(root_path, "powers", power_id);
     if (fs.existsSync(directory) && fs.readdirSync(directory).some((name) => !allowed.has(name))) throw new ResourceError("data_layout_migration_required", `Power ${power_id} data requires explicit offline migration into data/shared; no data was moved`, 5);
   }
-  const agents_path = path.join(root_path, "agents");
-  if (fs.existsSync(agents_path)) {
-    for (const agent_id of fs.readdirSync(agents_path)) {
-      if (fs.existsSync(path.join(agents_path, agent_id, "powers")) || fs.existsSync(path.join(agents_path, agent_id, "memory"))) throw new ResourceError("data_layout_migration_required", "Agent Power data requires explicit offline migration into powers/<id>/data; no data was moved", 5);
-    }
-  }
   for (const entry of entries) {
     try { fs.lstatSync(path.join(root_path, entry)); }
     catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") continue; throw error; }

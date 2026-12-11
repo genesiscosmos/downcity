@@ -30,13 +30,13 @@ export class ResourceStore {
     assert_current_data_layout(root_path);
     const filename = path.join(root_path, "downcity.db");
     this.database = writable || fs.existsSync(filename) ? new LocalDatabase({ filename, read_only: !writable, immutable: !writable && immutable }) : null;
-    this.agents = new AgentRepository(root_path);
+    this.agents = new AgentRepository(root_path, this.database);
     try {
       if (writable) {
         ensure_local_schema(this.database!);
         this.agents.recover_pending_commits();
       } else if (this.database) {
-        for (const table of ["workspaces", "groups", "city_tokens"]) {
+        for (const table of ["agents", "workspaces", "groups", "group_members", "agent_deletion_commits", "city_tokens"]) {
           if (!this.database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)) throw new ResourceError("migration_required", "Start a supported City host explicitly to initialize the current schema", 5);
         }
       }

@@ -7,22 +7,25 @@
 import type * as React from "react";
 import { AlertDialog as Primitive } from "@base-ui/react/alert-dialog";
 import { cn } from "../lib/utils";
+import { DialogBody } from "./dialog-parts";
+import { Panel, panel_popup_render } from "./panel";
 import { use_theme_portal_container } from "./theme-container";
 const AlertDialogTrigger = (props: Primitive.Trigger.Props) => <Primitive.Trigger data-slot="alert-dialog-trigger" {...props} />;
 const AlertDialogClose = (props: Primitive.Close.Props) => <Primitive.Close data-slot="alert-dialog-close" {...props} />;
-function AlertDialogContent({ className, children, ...props }: Primitive.Popup.Props) {
+function AlertDialogContent({ className, children, render, ...props }: Primitive.Popup.Props) {
   const theme_container = use_theme_portal_container();
   return (
     <Primitive.Portal container={theme_container}>
       <Primitive.Backdrop data-slot="alert-dialog-overlay" className="dc-modal-backdrop dc-dialog-backdrop" />
       <Primitive.Viewport className="dc-modal-viewport">
         <Primitive.Popup
+          render={panel_popup_render("comfortable", render)}
           data-slot="alert-dialog-content"
           data-surface="floating"
-          className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-alert-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
+          className={(modal_state) => cn("dc-dialog-panel dc-modal-surface dc-modal-popup dc-alert-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
           {...props}
         >
-          <div className="dc-modal-scroll dc-modal-padded-body">{children}</div>
+          {children}
         </Primitive.Popup>
       </Primitive.Viewport>
     </Primitive.Portal>
@@ -30,11 +33,16 @@ function AlertDialogContent({ className, children, ...props }: Primitive.Popup.P
 }
 
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-dialog-header" className={cn("dc-alert-dialog-header", className)} {...props} />;
+  return <Panel.Header data-slot="alert-dialog-header" className={cn("dc-alert-dialog-header", className)} {...props} />;
 }
 
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-dialog-footer" className={cn("dc-alert-dialog-footer", className)} {...props} />;
+/** Optional alert content scrolls independently of the heading and actions. */
+function alert_dialog_body(props: React.ComponentProps<"div">) {
+  return <DialogBody data-slot="alert-dialog-body" {...props} />;
+}
+
+function AlertDialogFooter(props: React.ComponentProps<"div">) {
+  return <Panel.Footer data-slot="alert-dialog-footer" {...props} />;
 }
 
 function AlertDialogTitle({ className, ...props }: Primitive.Title.Props) {
@@ -49,6 +57,7 @@ export const dialog_alert = Object.assign((props: Primitive.Root.Props) => <Prim
   Close: AlertDialogClose,
   Content: AlertDialogContent,
   Header: AlertDialogHeader,
+  Body: alert_dialog_body,
   Footer: AlertDialogFooter,
   Title: AlertDialogTitle,
   Description: AlertDialogDescription,

@@ -5,14 +5,14 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { AgentRepository, ResourceCoordinator, ResourceService, RootLease, ManagementChannel, request_management, MANAGEMENT_VERSION, get_root_identity } from "../bin/local/index.js";
+import { ResourceStore, ResourceCoordinator, ResourceService, RootLease, ManagementChannel, request_management, MANAGEMENT_VERSION, get_root_identity } from "../bin/local/index.js";
 
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
 
 test("timed-out execute continues to commit and result lookup never resubmits deletion", async context => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-disconnect-"));
   const lease = RootLease.acquire_write(root);
-  const agents = new AgentRepository(root);
+  const { agents, database } = new ResourceStore(root, true, false);
   agents.create({ agent_id: "fixture", name: "Fixture" });
   const entered = deferred();
   const proceed = deferred();
@@ -56,6 +56,6 @@ test("timed-out execute continues to commit and result lookup never resubmits de
   } finally {
     proceed.resolve();
     await channel?.close(); await service.dispose(); lease.release();
-    await fs.rm(root, { recursive: true, force: true });
+    database.close(); await fs.rm(root, { recursive: true, force: true });
   }
 });

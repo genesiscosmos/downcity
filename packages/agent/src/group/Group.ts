@@ -30,7 +30,6 @@ export class Group implements GroupContract {
   constructor(options: GroupOptions) {
     this.id = String(options.id || "").trim();
     if (!this.id) throw new Error("Group requires a non-empty id");
-    if (!options.members?.length) throw new Error("Group requires at least one member");
     const member_ids = new Set<string>();
     this.members = Object.freeze(options.members.map((member) => {
       if (!member?.id) throw new Error("Group member requires an Agent");

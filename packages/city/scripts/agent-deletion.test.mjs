@@ -5,19 +5,19 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { AgentRepository, ResourceCoordinator, ResourceService } from "../bin/local/index.js";
+import { ResourceStore, ResourceCoordinator, ResourceService } from "../bin/local/index.js";
 import { AgentDeletionStore } from "../bin/local/resources/AgentDeletionStore.js";
 
 async function fixture(run, host) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-deletion-"));
+  const { agents, database } = new ResourceStore(root, true, false);
   try {
-    const agents = new AgentRepository(root);
     agents.create({ agent_id: "example", name: "Example" });
     const coordinator = new ResourceCoordinator();
     const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false, agent_references: async () => { throw new Error("Deletion must not inspect external references"); }, ...(host ? { host } : {}) });
     try { await run({ root, agents, coordinator, service, deletion: service.agents.deletion }); }
     finally { await service.dispose(); }
-  } finally { await fs.rm(root, { recursive: true, force: true }); }
+  } finally { database.close(); await fs.rm(root, { recursive: true, force: true }); }
 }
 
 test("preflight is readonly and execute/retry has one durable commit", async () => fixture(async ({ root, service, agents }) => {
@@ -72,10 +72,12 @@ test("failed runtime release has prepared receipt and same UUID can recover", as
   }, host);
 });
 
-test("rename confirmation loss preserves commit and cannot delete same-name replacement", async () => fixture(async ({ root, agents }) => {
-  const store = new AgentDeletionStore(root);
+test("database commit confirmation loss preserves commit and cannot delete same-name replacement", async () => fixture(async ({ root, agents }) => {
+  const store = new AgentDeletionStore(root, agents);
   const operation_id = randomUUID();
   const prepared = await store.prepare("example", "fixture-revision", operation_id);
+  agents.unregister("example", operation_id);
+  assert.equal(agents.get("example"), null);
   const isolated = path.join(root, "runtimes", "city", "agent-deletions", operation_id);
   await fs.mkdir(isolated, { recursive: true });
   await fs.rename(path.join(root, "agents", "example"), path.join(isolated, "agent"));
@@ -93,18 +95,18 @@ test("rename confirmation loss preserves commit and cannot delete same-name repl
 }));
 
 test("directory reincarnation never follows a prepared operation into replacement", async () => fixture(async ({ root, agents }) => {
-  const store = new AgentDeletionStore(root);
+  const store = new AgentDeletionStore(root, agents);
   const prepared = await store.prepare("example", "revision", randomUUID());
   await fs.rename(path.join(root, "agents", "example"), path.join(root, "original"));
-  agents.create({ agent_id: "example", name: "Replacement" });
+  await fs.cp(path.join(root, "original"), path.join(root, "agents", "example"), { recursive: true });
   await assert.rejects(store.commit(prepared), error => error.code === "needs_review");
-  assert.equal(agents.get("example").name, "Replacement");
+  assert.equal(agents.get("example").name, "Example");
   assert.equal((await store.read(prepared.operation_id)).committed, false);
 }));
 
 
 test("physical cleanup failure returns committed receipt and recovers without touching replacement", async () => fixture(async ({ root, agents }) => {
-  const store = new AgentDeletionStore(root);
+  const store = new AgentDeletionStore(root, agents);
   const operation_id = randomUUID();
   const committed = await store.commit(await store.prepare("example", "revision", operation_id));
   const target = path.join(root, "runtimes", "city", "agent-deletions", operation_id, "agent");
@@ -166,6 +168,7 @@ test("new coordinator restores prepared admission without resuming deletion", as
 test("confirmation for an old directory cannot delete a same-name instance with the same revision", async () => fixture(async ({ root, agents, deletion }) => {
   const original = await deletion.inspect("example");
   await fs.rename(path.join(root, "agents", "example"), path.join(root, "previous"));
+  agents.unregister("example", randomUUID());
   agents.create({ agent_id: "example", name: "Example" });
   const replacement = await deletion.inspect("example");
   assert.equal(replacement.revision, original.revision);

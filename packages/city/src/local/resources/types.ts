@@ -28,6 +28,8 @@ export interface ResourceHost {
   release_workspace?: (workspace_id: string) => void | Promise<void>;
   /** Session 停止、Agent 运行实例移除后，释放其私有 main Workspace 与宿主订阅。 */
   release_agent: (agent_id: string) => Promise<void>;
+  /** 按数据库成员关系刷新受影响的 Group 运行实例。 */
+  sync_groups?: () => Promise<void>;
   /** 按宿主既有进程环境优先级重载 Workspace Env，不统一覆盖各产品身份边界。 */
   refresh_env?: (workspace_id?: string) => Promise<void>;
   /** 产品视图失效；在实际提交之后通知。 */
@@ -48,6 +50,8 @@ export interface ResourceDependencies {
   town?: import("./ManagementChannel.js").ResourceDispatcher;
   /** 无 DB 的空 root 用 null；任何创建请求由写适配先打开 DB。 */
   workspaces: WorkspaceRepository | null;
+  /** 持久群组登记；未初始化的数据根没有群组。 */
+  groups?: import("../repositories/GroupRepository.js").GroupRepository | null;
   /** root 生命周期级协调器，与懒解析入口共享。 */
   coordinator: ResourceCoordinator;
   /** 在线宿主；离线只读不能装配该对象。 */

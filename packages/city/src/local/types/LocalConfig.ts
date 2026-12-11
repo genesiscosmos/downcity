@@ -45,6 +45,8 @@ export interface LocalGroupConfig {
 
 /** 本地 Agent 的持久化管理视图。 */
 export interface LocalAgentConfig {
+  /** 登记仍存在，但私有定义文件缺失，无法加载执行。 */
+  data_missing?: true;
   /** 用户控制的 Agent 审批策略；未配置时为 ask，所有执行入口实时读取。 */
   approval_mode?: AgentApprovalMode;
   /** Agent 的全局稳定 ID。 */

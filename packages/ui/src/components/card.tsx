@@ -2,8 +2,8 @@
  * Downcity Card 组件组。
  *
  * 关键说明（中文）
- * - 零 padding 外壳；头部、正文、尾部各自使用相同的完整分区留白。
- * - 默认按内容展开；约束根高度并给正文 dc-container-scroll 时仅正文滚动。
+ * - 零 padding 外壳；头部、正文和操作使用共享分区与对齐。
+ * - 默认按内容展开；约束根高度并给正文启用 scroll 时仅正文滚动。
  * - 默认继承所在 Surface；需要独立表面时在现有根传 data-surface。
  * - 使用 `data-slot` 让宿主应用在不改结构的前提下继续扩展样式。
  */
@@ -11,6 +11,7 @@
 import type * as React from "react";
 
 import { cn } from "../lib/utils";
+import { Panel, type PanelBodyProps } from "./panel";
 
 function Card({
   className,
@@ -18,11 +19,12 @@ function Card({
   ...props
 }: React.ComponentProps<"div"> & { /** 容器内容间距，sm 使用紧凑节奏。 */ size?: "default" | "sm" }) {
   return (
-    <div
+    <Panel
+      density={size === "sm" ? "regular" : "comfortable"}
       data-slot="card"
       data-size={size}
       className={cn(
-        "group/card dc-container dc-card",
+        "group/card dc-card",
         className,
       )}
       {...props}
@@ -32,10 +34,10 @@ function Card({
 
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
+    <Panel.Header
       data-slot="card-header"
       className={cn(
-        "group/card-header dc-container-section dc-card-header",
+        "group/card-header dc-card-header",
         className,
       )}
       {...props}
@@ -79,12 +81,12 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
+function CardContent({ className, ...props }: PanelBodyProps) {
   return (
-    <div
+    <Panel.Body
       data-slot="card-content"
       className={cn(
-        "dc-container-section dc-card-content",
+        "dc-card-content",
         className,
       )}
       {...props}
@@ -94,10 +96,10 @@ function CardContent({ className, ...props }: React.ComponentProps<"div">) {
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
+    <Panel.Footer
       data-slot="card-footer"
       className={cn(
-        "dc-container-section dc-card-footer",
+        "dc-card-footer",
         className,
       )}
       {...props}

@@ -52,7 +52,7 @@ test("AgentRepository 与 WorkspaceRepository 独立维护产品配置", async (
     ensure_local_schema(database);
     const workspaces = new WorkspaceRepository(database);
     const settings = new LocalSettingRepository(database);
-    const agents = new AgentRepository(root_path);
+    const agents = new AgentRepository(root_path, database);
 
     const workspace = workspaces.ensure({ workspace_path: path.join(root_path, "project") });
     const agent = agents.create({
@@ -133,26 +133,12 @@ test("create_agent_id 将中英文名称转换为可读稳定 ID", () => {
   assert.throws(() => create_agent_id("   "), /Agent name is required/u);
 });
 
-test("AgentRepository 删除 Agent 的完整用户级目录", async () => {
-  const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-remove-"));
-  try {
-    const agents = new AgentRepository(root_path);
-    agents.create({ agent_id: "removable", name: "可删除 Agent", description: "测试删除", instruction: "test" });
-    const agent_path = path.join(root_path, "agents", "removable");
-    await fs.mkdir(path.join(agent_path, "sessions", "session-one"), { recursive: true });
-    await fs.writeFile(path.join(agent_path, "sessions", "session-one", "meta.json"), "{}", "utf8");
-    agents.remove("removable");
-    await assert.rejects(fs.access(agent_path));
-    assert.equal(agents.get("removable"), null);
-  } finally {
-    await fs.rm(root_path, { recursive: true, force: true });
-  }
-});
-
 test("GroupRepository 持久化并更新 Group 定义", async () => {
   const { root_path, database } = await create_local_data();
   try {
     ensure_local_schema(database);
+    const agents = new AgentRepository(root_path, database);
+    for (const agent_id of ["architect", "reviewer"]) agents.create({ agent_id });
     const groups = new GroupRepository(database);
     const created = groups.create({ group_id: "delivery-team", name: "Delivery", model: { downtown: "test", id: "gpt-5" }, member_agent_ids: ["architect", "reviewer"] });
     assert.deepEqual(created.model, { downtown: "test", id: "gpt-5" });
@@ -340,4 +326,36 @@ test("显式传入空环境时不读取宿主进程 Env", async () => {
     else process.env.DOWNCITY_TEST_HOST_ENV = previous_value;
     await fs.rm(root_path, { recursive: true, force: true });
   }
+});
+
+/** 旧目录只能显式入册，旧成员关系按导入选择恢复。 */
+test("City registry hides local directories until import and drops memberships when an Agent is unregistered", async () => {
+  const { root_path, database } = await create_local_data();
+  try {
+    ensure_local_schema(database);
+    const agents = new AgentRepository(root_path, database);
+    for (const agent_id of ["chosen", "unselected"]) {
+      const dir = path.join(root_path, "agents", agent_id);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, "agent.json"), JSON.stringify({ schema_version: 2, id: agent_id, name: agent_id, version: "1" }));
+    }
+    database.prepare("INSERT INTO groups VALUES (?, ?, ?, ?)").run("team", JSON.stringify({ member_agent_ids: ["unselected", "chosen"], name: "Team" }), "now", "now");
+    ensure_local_schema(database);
+    const groups = new GroupRepository(database);
+    assert.deepEqual(agents.list(), []);
+    assert.equal(agents.get("chosen"), null);
+    assert.deepEqual(agents.list_import_candidates().map(item => item.agent_id), ["chosen", "unselected"]);
+    assert.deepEqual(groups.get("team").member_agent_ids, []);
+    assert.throws(() => groups.create({ group_id: "invalid", member_agent_ids: ["unselected"], model: { downtown: "test", id: "decision" } }), /FOREIGN KEY/);
+    assert.equal(groups.get("invalid"), null);
+    agents.import_existing(["chosen"]);
+    assert.deepEqual(agents.registered_ids(), ["chosen"]);
+    assert.deepEqual(groups.get("team").member_agent_ids, ["chosen"]);
+    await fs.rename(path.join(root_path, "agents", "chosen", "agent.json"), path.join(root_path, "definition-backup.json"));
+    assert.equal((await agents.list_summaries())[0].data_missing, true);
+    agents.unregister("chosen", "fixture-deletion");
+    assert.equal(agents.deletion_committed("fixture-deletion"), true);
+    assert.deepEqual(groups.get("team").member_agent_ids, []);
+    assert.deepEqual(agents.registered_ids(), []);
+  } finally { database.close(); await fs.rm(root_path, { recursive: true, force: true }); }
 });

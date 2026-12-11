@@ -16,7 +16,7 @@ const cli_path = fileURLToPath(new URL("../bin/downcity.js", import.meta.url));
 test("CLI deletes an Agent with legacy history and preserves the associated Group, Power data and Shell snapshot", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-json-"));
   const call = (args, expected = 0) => {
-    const result = spawnSync(process.execPath, [cli_path, ...args, "--root", root, "--json"], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [cli_path, ...args, "--root", root, "--json"], { encoding: "utf8", env: { ...process.env, DC_PLATFORM_ROOT: root } });
     assert.equal(result.status, expected, result.stderr + result.stdout);
     assert.equal(result.stdout.trim().split("\n").length, 1, "诊断不能进入 stdout");
     return JSON.parse(result.stdout);
@@ -48,8 +48,9 @@ test("CLI deletes an Agent with legacy history and preserves the associated Grou
     await assert.rejects(fs.stat(path.join(root, "agents", "fixture")), { code: "ENOENT" });
     assert.equal(await fs.readFile(power_file, "utf8"), "power record");
     assert.equal(await fs.readFile(shell_file, "utf8"), "{} trailing text");
+    assert.deepEqual(call(["group", "list"]).data.items[0].member_agent_ids, []);
     const persisted = new ResourceStore(root, false, true);
-    try { assert.deepEqual(persisted.groups.get("team").member_agent_ids, ["fixture"]); }
+    try { assert.deepEqual(persisted.groups.get("team").member_agent_ids, []); }
     finally { persisted.close(); }
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });

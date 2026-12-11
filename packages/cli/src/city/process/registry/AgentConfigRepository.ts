@@ -101,10 +101,3 @@ export function save_agent_config(input: AgentConfig): AgentConfig {
     return saved;
   });
 }
-
-/** 删除 Agent 及其关联配置。 */
-export function remove_agent_config(agent_id: string): void {
-  with_cli_local_data((data) => {
-    data.agents.remove(agent_id);
-  });
-}

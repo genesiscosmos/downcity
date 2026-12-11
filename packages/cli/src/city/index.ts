@@ -16,7 +16,7 @@ import { resolve_resource_root } from "@downcity/city/local";
 import { register_city_token_command } from "@/city/command/TokenCommand.js";
 import { register_city_remote_command } from "@/city/command/RemoteCommand.js";
 import { registerAgentCommands } from "@/city/command/AgentCommand.js";
-import { register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
+import { register_group_commands, register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
 import { registerGatewayCommands } from "@/city/command/GatewayCommand.js";
 import { registerPowersCommand } from "@/city/command/PowerCommand.js";
 import { runInteractiveCityManager } from "@/city/shared/CityManager.js";
@@ -97,6 +97,7 @@ export function registerCityCommands(program: Command): void {
     cliPath: cli_path,
   });
   register_workspace_commands(program);
+  register_group_commands(program);
   register_session_commands(program);
   registerAgentCommands(program, {
     version: packageJson.version,

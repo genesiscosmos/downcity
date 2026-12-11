@@ -25,7 +25,7 @@ async function exists(file_path: string): Promise<boolean> {
 }
 
 /** 未迁移旧根及未完成批次拒绝执行；新建空根无需伪造迁移记录。 */
-export async function assert_session_storage_ready(root_path: string): Promise<void> {
+export async function assert_session_storage_ready(root_path: string, registered_ids?: readonly string[]): Promise<void> {
   const marker_path = path.join(root_path, SESSION_STORAGE_MARKER);
   let migrated = false;
   if (await exists(marker_path)) {
@@ -40,7 +40,9 @@ export async function assert_session_storage_ready(root_path: string): Promise<v
   const agents_path = path.join(root_path, "agents");
   if (!(await exists(agents_path))) return;
   const session_ids = new Set<string>();
+  const registered = registered_ids && new Set(registered_ids);
   for (const entry of await readdir(agents_path, { withFileTypes: true })) {
+    if (registered && !registered.has(entry.name)) continue;
     if (entry.isSymbolicLink()) throw new Error("session_storage_path_invalid");
     if (!entry.isDirectory()) continue;
     for (const partition of ["sessions", "archived-sessions"]) {
@@ -48,6 +50,9 @@ export async function assert_session_storage_ready(root_path: string): Promise<v
         if (migrated && await exists(path.join(agents_path, entry.name, "sessions.db"))) continue;
         throw new Error(`session_migration_required: 检测到旧 Session 分库，请先完成离线转换；agent_id=${entry.name}; expected_version=${AGENT_SESSION_SCHEMA_VERSION}`);
       }
+    }
+    for (const folder of ["powers", "memory"]) {
+      if (await exists(path.join(agents_path, entry.name, folder))) throw new Error(`data_layout_migration_required: Agent Power data must be migrated offline; agent_id=${entry.name}`);
     }
     const database_path = path.join(agents_path, entry.name, "sessions.db");
     if (!(await exists(database_path))) continue;

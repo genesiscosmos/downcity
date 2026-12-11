@@ -1,8 +1,7 @@
 /**
  * Downcity 本地产品 Schema。
  *
- * Schema 属于本地产品数据模型，不属于数据库 Adapter。这里仅按当前版本建表，
- * 不识别或迁移历史结构。
+ * Schema 属于本地产品数据模型；旧群成员转换只来自数据库，不从目录推断登记。
  */
 import type { LocalDatabase } from "@/local/database/LocalDatabase.js";
 
@@ -29,6 +28,15 @@ export function ensure_local_schema(database: LocalDatabase): void {
       updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS agents (
+      agent_id TEXT PRIMARY KEY NOT NULL,
+      registered_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS agent_deletion_commits (
+      operation_id TEXT PRIMARY KEY NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS workspaces (
       workspace_id TEXT PRIMARY KEY NOT NULL,
       workspace_path TEXT UNIQUE NOT NULL,
@@ -47,7 +55,34 @@ export function ensure_local_schema(database: LocalDatabase): void {
     );
     CREATE INDEX IF NOT EXISTS groups_updated_at_idx
     ON groups(updated_at);
+
+    CREATE TABLE IF NOT EXISTS group_members (
+      group_id TEXT NOT NULL REFERENCES groups(group_id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL REFERENCES agents(agent_id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      PRIMARY KEY (group_id, agent_id)
+    );
+    CREATE INDEX IF NOT EXISTS group_members_agent_idx ON group_members(agent_id);
+
+    CREATE TABLE IF NOT EXISTS group_import_members (
+      group_id TEXT NOT NULL REFERENCES groups(group_id) ON DELETE CASCADE,
+      agent_id TEXT NOT NULL,
+      position INTEGER NOT NULL,
+      PRIMARY KEY (group_id, agent_id)
+    );
   `);
+  // 旧配置的成员只用于显式导入时恢复；未登记成员不进入当前 City。
+  database.transaction(() => database.execute_script(`
+    INSERT OR IGNORE INTO group_import_members (group_id, agent_id, position)
+    SELECT g.group_id, j.value, j.key FROM groups g, json_each(g.config_json, '$.member_agent_ids') j
+    WHERE j.type = 'text';
+    INSERT OR IGNORE INTO group_members (group_id, agent_id, position)
+    SELECT g.group_id, j.value, j.key FROM groups g, json_each(g.config_json, '$.member_agent_ids') j
+    JOIN agents a ON a.agent_id = j.value WHERE j.type = 'text';
+    DELETE FROM group_import_members WHERE agent_id IN (SELECT agent_id FROM group_members WHERE group_members.group_id = group_import_members.group_id);
+    UPDATE groups SET config_json = json_remove(config_json, '$.member_agent_ids')
+    WHERE json_type(config_json, '$.member_agent_ids') IS NOT NULL;
+  `));
 }
 
 /** 仅初始化平台设置表，供不装配 City 业务资源的管理工具使用。 */

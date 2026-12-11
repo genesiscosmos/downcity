@@ -27,7 +27,7 @@ import {
 } from "@/city/runtime/AgentAssembly.js";
 import { AgentMainWorkspaces, get_agent_main_workspace_id, resolve_local_city_id, RootLease, resolve_resource_root, ResourceCoordinator, ManagementChannel, MANAGEMENT_VERSION, get_root_identity, assert_session_storage_ready, type ResourceService } from "@downcity/city/local";
 import { read_city_host_state } from "@downcity/city";
-import { create_cli_resources } from "../resources/CliResources.js";
+import { create_cli_resources, sync_cli_groups } from "../resources/CliResources.js";
 import { create_cli_local_data, type CliLocalData } from "@/city/runtime/LocalData.js";
 import { read_city_remote_settings } from "@/city/shared/CityRemoteConfig.js";
 
@@ -114,8 +114,8 @@ export class CliCityRuntime {
     const lease = RootLease.acquire_write(root_path);
     let data: CliLocalData | undefined;
     try {
-      await assert_session_storage_ready(root_path);
       data = create_cli_local_data(root_path);
+      await assert_session_storage_ready(root_path, data.agents.registered_ids());
       data.agents.recover_pending_commits();
       return await CliCityRuntime.start_owned(options, data, lease);
     } catch (error) { data?.database.close(); lease.release(); throw error; }
@@ -238,7 +238,7 @@ export class CliCityRuntime {
       catch (error) { if (!(error instanceof AggregateError)) throw error; console.error("Power directory loading failed", error); }
 
       for (const config of data.agents.list()) {
-        if (coordinator.blocked_agents.has(config.agent_id)) continue;
+        if (config.data_missing || coordinator.blocked_agents.has(config.agent_id)) continue;
         const agent = await create_cli_agent({
           config,
           root_path,
@@ -249,6 +249,7 @@ export class CliCityRuntime {
         agents.push(agent);
         city.agents.add(agent);
       }
+      await sync_cli_groups(data.groups, city);
       await Promise.all(agents.map(async (agent) => await agent.resume_work()));
     } catch (error) {
       await Promise.allSettled(agents.map(async (agent) => await city.agents.remove(agent.id)));

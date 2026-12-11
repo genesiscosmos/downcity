@@ -7,7 +7,8 @@
  * - 不包含交互菜单、输出渲染或用户身份校验逻辑。
  */
 
-import { with_cli_local_data } from "@/city/runtime/LocalData.js";
+import { existsSync } from "node:fs";
+import { LocalDatabase, LocalSettingRepository, ensure_local_settings_schema, get_local_database_path, resolve_local_root_path } from "@downcity/city/local";
 import type { DowntownProfile } from "@/city/types/DowntownMembership.js";
 import type { DowntownUserSession } from "@/city/types/DowntownSession.js";
 import type { CliLocale } from "@/shared/types/CliLocale.js";
@@ -52,18 +53,18 @@ export function normalize_downtown_url(value: string): string {
  * 读取当前 Downcity 本地安全配置。
  */
 export function read_downcity_config(): DowncityConfig {
-  return with_cli_local_data((data) =>
-    normalize_downcity_config(data.settings.get<DowncityConfig>(DOWNCITY_CONFIG_KEY))
-  );
+  return normalize_downcity_config(read_setting<DowncityConfig>(DOWNCITY_CONFIG_KEY));
 }
 
 /**
  * 写入 Downcity 本地配置。
  */
 export function write_downcity_config(state: DowncityConfig): void {
-  with_cli_local_data((data) =>
-    data.settings.set(DOWNCITY_CONFIG_KEY, normalize_downcity_config(state))
-  );
+  const database = new LocalDatabase({ filename: get_local_database_path(resolve_local_root_path()) });
+  try {
+    ensure_local_settings_schema(database);
+    new LocalSettingRepository(database).set(DOWNCITY_CONFIG_KEY, normalize_downcity_config(state));
+  } finally { database.close(); }
 }
 
 /**
@@ -232,9 +233,18 @@ function derive_downtown_name(downtown_url: string): string {
 }
 
 function read_downtown_admin_config(): DowntownAdminConfig {
-  return with_cli_local_data((data) =>
-    data.settings.get<DowntownAdminConfig>(DOWNTOWN_CONFIG_KEY) ?? {}
-  );
+  return read_setting<DowntownAdminConfig>(DOWNTOWN_CONFIG_KEY) ?? {};
+}
+
+/** CLI 语言与账户读取不初始化 City 登记，也无需写入用户目录。 */
+function read_setting<T>(key: string): T | null {
+  const filename = get_local_database_path(resolve_local_root_path());
+  if (!existsSync(filename)) return null;
+  const database = new LocalDatabase({ filename, read_only: true });
+  try {
+    if (!database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'platform_settings'").get()) return null;
+    return new LocalSettingRepository(database).get<T>(key);
+  } finally { database.close(); }
 }
 
 function read_downtown_admin_profiles(): DowntownProfile[] {

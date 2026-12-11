@@ -1,10 +1,13 @@
 /**
  * 容器分区布局：外壳裁切圆角，显式分区拥有留白，滚动与留白位于同一层。
- * 根节点设置 --section_padding；普通分区按内容展开，滚动分区仅在高度受限时收缩。
+ * 标题、正文和操作共享逻辑边距；各容器用 --section_padding 设置密度。
+ * 只有带 dc-container-scroll 的分区在受限高度下收缩并滚动。
  * 各组件样式独立引入，使完整样式与按需入口遵循相同规则。
  */
 @layer components {
   .dc-container {
+    --panel-header-trailing: 0px;
+    --panel-footer-padding: initial;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -13,10 +16,23 @@
     gap: 0;
     overflow: hidden;
   }
+  .dc-container:where([data-panel-density="compact"]) { --section_padding: var(--ui-spacing); }
+  .dc-container:where([data-panel-density="regular"]) { --section_padding: calc(var(--ui-spacing) * 2); }
+  .dc-container:where([data-panel-density="comfortable"]) { --section_padding: calc(var(--ui-spacing) * 4); }
   .dc-container-section {
     flex: 0 0 auto;
     min-width: 0;
     padding: var(--section_padding, var(--ui-spacing));
+  }
+  .dc-panel-header { padding-inline-end: max(var(--section_padding, var(--ui-spacing)), var(--panel-header-trailing, 0px)); }
+  .dc-panel-header + .dc-panel-body { padding-block-start: 0; }
+  .dc-panel-footer {
+    padding-block: var(--panel-footer-padding, var(--section_padding, var(--ui-spacing)));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: calc(var(--ui-spacing) * 2);
   }
   .dc-container-section.dc-container-scroll {
     flex: 1 1 auto;

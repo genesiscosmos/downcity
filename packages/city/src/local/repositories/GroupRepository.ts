@@ -49,7 +49,7 @@ export class GroupRepository {
       created_at: current_time,
       updated_at: current_time,
     };
-    this.write(config);
+    this.save_definition(config, false);
     return config;
   }
 
@@ -93,7 +93,7 @@ export class GroupRepository {
       member_agent_ids,
       updated_at: new Date().toISOString(),
     };
-    this.write(config);
+    this.save_definition(config, true);
     return config;
   }
 
@@ -102,7 +102,19 @@ export class GroupRepository {
     return this.database.prepare("DELETE FROM groups WHERE group_id = ?;").run(normalize_group_id(group_id_input)).changes > 0;
   }
 
-  private write(config: LocalGroupConfig): void {
+  /** 配置与成员关系同一事务发布，数据库外键拒绝未登记成员。 */
+  private save_definition(config: LocalGroupConfig, replacing: boolean): void {
+    const { member_agent_ids, ...definition } = config;
+    this.database.transaction(() => {
+      this.write(definition);
+      this.database.prepare("DELETE FROM group_members WHERE group_id = ?").run(config.group_id);
+      const insert = this.database.prepare("INSERT INTO group_members (group_id, agent_id, position) VALUES (?, ?, ?)");
+      member_agent_ids.forEach((agent_id, position) => insert.run(config.group_id, agent_id, position));
+      if (replacing) this.database.prepare("DELETE FROM group_import_members WHERE group_id = ?").run(config.group_id);
+    });
+  }
+
+  private write(config: Omit<LocalGroupConfig, "member_agent_ids">): void {
     this.database.prepare(`
       INSERT INTO groups (group_id, config_json, created_at, updated_at)
       VALUES (?, ?, ?, ?)
@@ -118,7 +130,7 @@ export class GroupRepository {
       model: is_model_reference(raw.model) ? { ...raw.model } : undefined,
       binding_id: typeof raw.binding_id === "string" && raw.binding_id ? raw.binding_id : undefined,
       instruction: String(raw.instruction || ""),
-      member_agent_ids: normalize_member_agent_ids(raw.member_agent_ids || []),
+      member_agent_ids: this.database.prepare("SELECT agent_id FROM group_members WHERE group_id = ? ORDER BY position, agent_id").all(row.group_id).map(member => String(member.agent_id)),
       created_at: String(raw.created_at || row.created_at),
       updated_at: String(raw.updated_at || row.updated_at),
     };

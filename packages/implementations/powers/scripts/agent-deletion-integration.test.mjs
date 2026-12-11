@@ -5,16 +5,16 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { Agent } from "@downcity/agent";
+import { Agent, Group } from "@downcity/agent";
 import { City, LocalStorageProvider, Workspace } from "@downcity/city";
-import { ResourceService, ResourceCoordinator, AgentRepository } from "@downcity/city/local";
+import { ResourceService, ResourceCoordinator, ResourceStore } from "@downcity/city/local";
 import { TaskPower } from "../bin/task/TaskPower.js";
 import { MemoryPower } from "../bin/memory/MemoryPower.js";
 import { MessengerPower } from "../bin/messenger/MessengerPower.js";
 
 test("deletion stops both active Sessions with Powers loaded and preserves a same-name replacement on retry", { timeout: 10000 }, async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-online-"));
-  const agents = new AgentRepository(root);
+  const { agents, database, groups } = new ResourceStore(root, true, false);
   agents.create({ agent_id: "target", name: "Target" });
   const running = Promise.withResolvers();
   const signals = [];
@@ -31,9 +31,17 @@ test("deletion stops both active Sessions with Powers loaded and preserves a sam
     await city.powers.add(new TaskPower());
     await city.powers.add(new MemoryPower({ platform_root_path: root }));
     await city.powers.add(new MessengerPower());
+    groups.create({ group_id: "team", model: { downtown: "test", id: "model" }, member_agent_ids: ["target"] });
+    const group = new Group({ id: "team", members: [agent], dispatch_strategy: { decide_dispatch: () => ({ member_ids: [] }) } });
+    city.groups.add(group);
+    const group_session = await group.sessions.create();
+    await group_session.prompt({ query: "Keep this conversation" });
     const coordinator = new ResourceCoordinator();
     service = new ResourceService({ root_path: root, agents, coordinator, immutable: false, workspaces: null, agent_references: async () => [],
-      host: { city, release_agent: async () => {}, invalidate: () => {} },
+      host: { city, release_agent: async () => {}, invalidate: () => {}, sync_groups: async () => {
+        const config = groups.get("team");
+        city.groups.add(new Group({ id: config.group_id, members: config.member_agent_ids.map(id => city.agents.get(id)) }));
+      } },
     });
     const inspection = await service.agents.deletion.inspect("target");
     const input = { actor: { kind: "user", user_id: "local" }, query: "Wait for cancellation" };
@@ -50,6 +58,13 @@ test("deletion stops both active Sessions with Powers loaded and preserves a sam
     assert.equal(city.workspaces.get(workspace.id), workspace);
     assert.equal(city.agents.get("target"), null);
     assert.equal(agents.get("target"), null);
+    const remaining_group = city.groups.get("team");
+    assert.deepEqual(remaining_group.members, []);
+    assert.equal((await remaining_group.sessions.list())[0].id, group_session.id);
+    const history = await remaining_group.get_session_store().session(group_session.id).list_messages_page();
+    assert.equal(history.messages[0].text, "Keep this conversation");
+    const reopened = await remaining_group.sessions.create();
+    await assert.rejects(reopened.prompt({ query: "Unsendable" }), /Add a Group member/);
     agents.create({ agent_id: "target", name: "Replacement" });
     city.agents.add(new Agent({ id: "target" }));
     await service.agents.deletion.execute("target", undefined, operation_id);
@@ -59,6 +74,6 @@ test("deletion stops both active Sessions with Powers loaded and preserves a sam
   } finally {
     await service?.dispose();
     await city.close();
-    await fs.rm(root, { recursive: true, force: true });
+    database.close(); await fs.rm(root, { recursive: true, force: true });
   }
 });

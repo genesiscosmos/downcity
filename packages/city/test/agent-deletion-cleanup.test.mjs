@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { syncBuiltinESMExports } from "node:module";
-import { AgentRepository, ResourceCoordinator, ResourceService } from "../bin/local/index.js";
+import { ResourceStore, ResourceCoordinator, ResourceService } from "../bin/local/index.js";
 import { AgentDeletionStore } from "../bin/local/resources/AgentDeletionStore.js";
 
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
@@ -17,14 +17,14 @@ async function within(promise) {
 }
 async function fixture(run) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-cleanup-"));
-  const agents = new AgentRepository(root);
+  const { agents, database } = new ResourceStore(root, true, false);
   agents.create({ agent_id: "example", name: "Example" });
   const coordinator = new ResourceCoordinator();
   const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false,
     agent_references: async () => [],
   });
   try { await run({ root, agents, coordinator, service, deletion: service.agents.deletion }); }
-  finally { await service.dispose(); await fs.rm(root, { recursive: true, force: true }); }
+  finally { await service.dispose(); database.close(); await fs.rm(root, { recursive: true, force: true }); }
 }
 
 test("blocked recursive cleanup releases mutation and admission while same UUID shares one cleanup", async () => {
@@ -53,7 +53,7 @@ test("blocked recursive cleanup releases mutation and admission while same UUID 
       await within(service.agents.create({ id: "example", name: "Replacement" }));
       assert.equal(agents.get("example").name, "Replacement");
       retry = deletion.execute("example", undefined, operation_id);
-      const second_store = new AgentDeletionStore(root);
+      const second_store = new AgentDeletionStore(root, agents);
       const joined = second_store.cleanup(snapshot);
       const settling = service.dispose();
       let disposed = false;
@@ -105,7 +105,7 @@ test("already committed retry never acquires global mutation lock and failed cle
     assert.equal(failed.operation.cleanup_pending, true);
     assert.equal(failed.operation.state, "committed");
   } finally { proceed.resolve(); await retry; fs.rm = original_rm; }
-  const recovered_store = new AgentDeletionStore(root);
+  const recovered_store = new AgentDeletionStore(root, agents);
   assert.deepEqual(await recovered_store.pending_agents(), [], "committed cleanup is not a prepared admission closure");
   const recovered = await recovered_store.cleanup(snapshot);
   assert.equal(recovered.state, "completed");
@@ -149,7 +149,7 @@ for (const failure_kind of ["before_publish", "after_publish"]) {
       assert.equal(result.cleanup_pending, true);
       assert.equal(persisted.state, "committed");
     }
-    const reopened = new AgentDeletionStore(root);
+    const reopened = new AgentDeletionStore(root, agents);
     assert.equal((await reopened.cleanup(snapshot)).state, "completed");
     assert.equal((await reopened.read(operation_id)).cleanup_pending, false);
     assert.equal(agents.get("example").name, "Replacement");

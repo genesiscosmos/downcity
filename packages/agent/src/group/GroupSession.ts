@@ -157,13 +157,14 @@ export class GroupSession implements GroupSessionContract {
     if (Object.keys(valid_member_session_ids).length !== Object.keys(member_session_ids).length) {
       await store.update_metadata({ member_session_ids: valid_member_session_ids });
     }
-    if (this.pending_message_ids.size > 0) this.request_dispatch();
+    if (this.members.length && this.pending_message_ids.size > 0) this.request_dispatch();
     return this;
   }
 
   /** 保存用户消息并唤醒循环；同步使尚未执行的旧判断失效。 */
   async prompt(input: GroupPromptInput): Promise<GroupPromptResult> {
     this.assert_available();
+    if (!this.members.length) throw new Error("Add a Group member before sending messages");
     const text = String(input?.query || "").trim();
     if (!text) throw new Error("group_session.prompt requires a non-empty query");
     const turn_id = input.request_id
@@ -317,7 +318,7 @@ export class GroupSession implements GroupSessionContract {
     this.dispatch_loop_promise = loop;
     void loop.then(() => {
       this.dispatch_loop_promise = null;
-      if (this.pending_message_ids.size > 0) this.request_dispatch();
+      if (this.members.length && this.pending_message_ids.size > 0) this.request_dispatch();
     }, () => {
       // 基础存储错误保留检查点，等待显式新输入或重启重试，避免后台无限重试。
       this.dispatch_loop_promise = null;

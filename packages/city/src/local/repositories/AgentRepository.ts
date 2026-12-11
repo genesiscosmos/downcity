@@ -1,8 +1,8 @@
 /**
- * 文件型 Agent 定义仓储。
+ * Agent 登记与私有文件仓储。
  *
  * `agent.json` 保存身份与默认执行配置，`SOUL.md` 保存 Agent 主体指令。
- * Agent、Workspace 与 Power 配置各自只有一个事实源。
+ * 是否属于 City 由数据库决定；目录仅作为已登记或待导入的数据。
  */
 
 import { normalize_agent_role } from "@downcity/type";
@@ -10,6 +10,7 @@ import path from "node:path";
 import fs from "fs-extra";
 import { pinyin } from "pinyin-pro";
 import type { AgentApprovalMode, JsonObject } from "@downcity/type";
+import type { LocalDatabase } from "../database/LocalDatabase.js";
 import type { LocalAgentConfig } from "@/local/types/LocalConfig.js";
 import {
   get_local_agent_path,
@@ -61,40 +62,100 @@ export class AgentRepository {
   /** Downcity 用户级数据根目录。 */
   readonly root_path: string;
 
-  constructor(root_path_input?: string) {
+  constructor(root_path_input: string, private readonly database: LocalDatabase | null) {
     this.root_path = resolve_local_root_path(root_path_input);
   }
 
-  /** 按 Agent ID 排序列出全部有效定义。 */
-  list(): LocalAgentConfig[] {
-    const root_path = get_local_agents_path(this.root_path);
-    if (!fs.pathExistsSync(root_path)) return [];
-    return fs.readdirSync(root_path, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => this.get(entry.name))
-      .filter((item): item is LocalAgentConfig => item !== null)
-      .sort((left, right) => left.agent_id.localeCompare(right.agent_id));
+  /** 仅数据库登记的 ID 属于此 City。 */
+  registered_ids(): string[] {
+    return this.database?.prepare("SELECT agent_id FROM agents ORDER BY agent_id").all().map(row => String(row.agent_id)) ?? [];
   }
 
-  /** 列出身份与执行配置摘要，不读取 SOUL.md；完整定义仍由 list/get 提供。 */
+  /** 按 Agent ID 排序；文件缺失的登记仍可见。 */
+  list(): LocalAgentConfig[] {
+    return this.registered_ids().map(agent_id => this.get(agent_id)!);
+  }
+
+  /** 目录摘要读取不加载 SOUL.md。 */
   async list_summaries(): Promise<Omit<LocalAgentConfig, "instruction">[]> {
-    const root_path = get_local_agents_path(this.root_path);
-    const entries = await fs.readdir(root_path, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT") return [];
-      throw error;
-    });
-    const summaries = await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async (entry) => {
-      const agent_id = normalize_agent_id(entry.name);
+    return await Promise.all(this.registered_ids().map(async agent_id => {
       const file_path = this.definition_path(agent_id);
+      const registered_at = this.registered_at(agent_id)!;
       if (await fs.pathExists(`${file_path}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
       const definition = await fs.readJson(file_path).catch((error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return null;
         throw error;
       }) as AgentDefinitionFile | null;
-      return definition ? this.to_summary(agent_id, definition) : null;
+      return definition ? this.to_summary(agent_id, definition) : this.missing_summary(agent_id, registered_at);
     }));
-    return summaries.filter((item): item is Omit<LocalAgentConfig, "instruction"> => item !== null)
-      .sort((left, right) => left.agent_id.localeCompare(right.agent_id));
+  }
+
+  /** 只有设置中的导入流程枚举未登记目录；无效候选不影响 City 目录。 */
+  list_import_candidates(): Pick<LocalAgentConfig, "agent_id" | "name">[] {
+    const root = get_local_agents_path(this.root_path);
+    if (!fs.existsSync(root)) return [];
+    const registered = new Set(this.registered_ids());
+    return fs.readdirSync(root, { withFileTypes: true }).flatMap(entry => {
+      if (!entry.isDirectory() || !/^[a-z0-9]+(?:_[a-z0-9]+)*$/u.test(entry.name) || registered.has(entry.name)) return [];
+      try { const { agent_id, name } = this.require_import_candidate(entry.name); return [{ agent_id, name }]; }
+      catch { return []; }
+    }).sort((a, b) => a.agent_id.localeCompare(b.agent_id));
+  }
+
+  /** 一次事务登记用户确认的目录，并恢复这些 Agent 在现存 Group 的旧成员关系。 */
+  import_existing(agent_ids: readonly string[]): void {
+    const database = this.require_database();
+    database.transaction(() => {
+      for (const agent_id of agent_ids) {
+        this.require_import_candidate(agent_id);
+        this.register(agent_id);
+        database.prepare(`INSERT OR IGNORE INTO group_members (group_id, agent_id, position)
+          SELECT group_id, agent_id, position FROM group_import_members WHERE agent_id = ?`).run(agent_id);
+        database.prepare("DELETE FROM group_import_members WHERE agent_id = ?").run(agent_id);
+      }
+    });
+  }
+
+  /** 取消登记与所有 Group 成员关系同一事务提交；记录操作 ID 供清理恢复。 */
+  unregister(agent_id: string, operation_id: string): void {
+    const database = this.require_database();
+    database.transaction(() => {
+      if (!database.prepare("DELETE FROM agents WHERE agent_id = ?").run(agent_id).changes) throw new Error(`Agent is not registered: ${agent_id}`);
+      database.prepare("INSERT INTO agent_deletion_commits (operation_id) VALUES (?)").run(operation_id);
+    });
+  }
+
+  deletion_committed(operation_id: string): boolean {
+    return Boolean(this.database?.prepare("SELECT 1 FROM agent_deletion_commits WHERE operation_id = ?").get(operation_id));
+  }
+
+  private register(agent_id: string): void {
+    this.require_database().prepare("INSERT INTO agents (agent_id, registered_at) VALUES (?, ?)").run(agent_id, new Date().toISOString());
+  }
+
+  private registered_at(agent_id: string): string | undefined {
+    return this.database?.prepare("SELECT registered_at FROM agents WHERE agent_id = ?").get(agent_id)?.registered_at as string | undefined;
+  }
+
+  private require_database(): LocalDatabase {
+    if (!this.database) throw new Error("Agent registration requires a City database");
+    return this.database;
+  }
+
+  private require_import_candidate(agent_id: string): Omit<LocalAgentConfig, "instruction"> {
+    if (agent_id !== normalize_agent_id(agent_id) || this.registered_at(agent_id)) throw new Error(`Invalid Agent import: ${agent_id}`);
+    for (const filename of [get_local_agent_path(this.root_path, agent_id), this.definition_path(agent_id)]) {
+      if (fs.lstatSync(filename).isSymbolicLink()) throw new Error(`Invalid Agent import path: ${agent_id}`);
+    }
+    for (const folder of ["powers", "memory"]) {
+      if (fs.existsSync(path.join(get_local_agent_path(this.root_path, agent_id), folder))) throw new Error(`Agent data requires offline migration: ${agent_id}`);
+    }
+    if (fs.existsSync(`${this.definition_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
+    return this.to_summary(agent_id, this.read_json<AgentDefinitionFile>(this.definition_path(agent_id)));
+  }
+
+  private missing_summary(agent_id: string, registered_at: string): Omit<LocalAgentConfig, "instruction"> {
+    return { agent_id, name: agent_id, description: "", version: "", created_at: registered_at, updated_at: registered_at, data_missing: true };
   }
 
   /** 创建一个不绑定 Workspace 的 Agent。 */
@@ -119,7 +180,8 @@ export class AgentRepository {
     instruction?: string;
   }): LocalAgentConfig {
     const agent_id = normalize_agent_id(input.agent_id);
-    if (this.get(agent_id)) throw new Error(`Agent already exists: ${agent_id}`);
+    if (this.registered_at(agent_id)) throw new Error(`Agent already exists: ${agent_id}`);
+    if (fs.lstatSync(get_local_agent_path(this.root_path, agent_id), { throwIfNoEntry: false })) throw new Error(`Agent directory already exists; import it from Settings: ${agent_id}`);
     const current_time = new Date().toISOString();
     const role = normalize_agent_role(input.role);
     this.commit_definition({
@@ -135,6 +197,11 @@ export class AgentRepository {
       created_at: current_time,
       updated_at: current_time,
     }, String(input.instruction || ""));
+    const database = this.require_database();
+    database.transaction(() => {
+      this.register(agent_id);
+      database.prepare("DELETE FROM group_import_members WHERE agent_id = ?").run(agent_id);
+    });
     return this.get(agent_id)!;
   }
 
@@ -143,6 +210,7 @@ export class AgentRepository {
     const agent_id = normalize_agent_id(input.agent_id);
     const existing = this.get(agent_id);
     if (!existing) return this.create(input);
+    if (existing.data_missing) throw new Error(`Agent definition is unavailable: ${agent_id}`);
     const role = normalize_agent_role(input.role);
     this.commit_definition({
       schema_version: 2,
@@ -163,15 +231,17 @@ export class AgentRepository {
   /** 按稳定 ID 读取完整定义，供运行时与 CLI 使用。 */
   get(agent_id_input: string): LocalAgentConfig | null {
     const summary = this.get_summary(agent_id_input);
-    return summary ? { ...summary, instruction: this.read_soul(summary.agent_id) } : null;
+    return summary ? { ...summary, instruction: summary.data_missing ? "" : this.read_soul(summary.agent_id) } : null;
   }
 
   /** 从唯一的 agent.json 读取摘要，沿用完整定义的提交恢复与身份校验。 */
   get_summary(agent_id_input: string): Omit<LocalAgentConfig, "instruction"> | null {
     const agent_id = normalize_agent_id(agent_id_input);
+    const registered_at = this.registered_at(agent_id);
+    if (!registered_at) return null;
     const file_path = this.definition_path(agent_id);
     if (fs.pathExistsSync(`${file_path}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
-    if (!fs.pathExistsSync(file_path)) return null;
+    if (!fs.pathExistsSync(file_path)) return this.missing_summary(agent_id, registered_at);
     const definition = this.read_json<AgentDefinitionFile>(file_path);
     return this.to_summary(agent_id, definition);
   }
@@ -281,11 +351,6 @@ export class AgentRepository {
     }
   }
 
-  /** 永久删除 Agent 自有目录，包含 Session、归档、附件、skills、日志及 scope 内 Power 数据。 */
-  remove(agent_id_input: string): void {
-    fs.removeSync(get_local_agent_path(this.root_path, normalize_agent_id(agent_id_input)));
-  }
-
   /** 读取固定的 Agent 主体文件。 */
   private read_soul(agent_id: string): string {
     const file_path = this.soul_path(agent_id);
@@ -304,9 +369,8 @@ export class AgentRepository {
     }
     const agents_path = get_local_agents_path(this.root_path);
     if (!fs.pathExistsSync(agents_path)) return;
-    for (const entry of fs.readdirSync(agents_path, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
-      const commit_path = `${this.definition_path(entry.name)}.commit`;
+    for (const agent_id of this.registered_ids()) {
+      const commit_path = `${this.definition_path(agent_id)}.commit`;
       if (!fs.pathExistsSync(commit_path)) continue;
       const pending = this.read_json<{
         /** 待恢复的结构化身份配置。 */
@@ -314,7 +378,7 @@ export class AgentRepository {
         /** 与该配置一同提交的完整主体指令。 */
         instruction: string;
       }>(commit_path);
-      if (pending.definition.id !== entry.name || pending.definition.schema_version !== 2 || typeof pending.instruction !== "string") throw new Error(`Invalid Agent commit record: ${entry.name}`);
+      if (pending.definition.id !== agent_id || pending.definition.schema_version !== 2 || typeof pending.instruction !== "string") throw new Error(`Invalid Agent commit record: ${agent_id}`);
       this.finish_commit(pending.definition, pending.instruction);
     }
   }

@@ -12,7 +12,6 @@
     color: var(--popover-text, var(--surface-foreground));
     outline: none;
   }
-  .dc-popover { --section_padding: var(--ui-spacing); }
   .dc-tooltip {
     z-index: 50;
     position: relative;

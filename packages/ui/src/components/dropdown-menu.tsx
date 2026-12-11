@@ -20,6 +20,7 @@ import type {
   DropdownMenuGroupProps, DropdownMenuSubmenuProps, DropdownMenuRadioGroupProps,
   DropdownMenuSeparatorProps, DropdownMenuShortcutProps,
 } from "../types/menu";
+import { panel_popup_render } from "./panel";
 import { MenuSurface, MenuItemShell, menu_surface_class_name, menu_item_shell_class_name } from "./menu-surface";
 import { use_theme_portal_container } from "./theme-container";
 
@@ -68,9 +69,9 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
           data-slot="dropdown-menu-content"
           data-surface="floating"
           ref={ref}
-          render={render ?? <MenuSurface scroll_class_name={scroll_class_name} />}
+          render={render ? panel_popup_render("compact", render) : <MenuSurface scroll_class_name={scroll_class_name} />}
           className={(control_state) => cn(
-            "desktop-menu-surface", menu_surface_class_name,
+            render && "desktop-menu-surface", render && menu_surface_class_name,
             typeof className === "function" ? className(control_state) : className,
           )}
           {...props}

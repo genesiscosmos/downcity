@@ -12,10 +12,10 @@
 import { Button, Dialog } from "@downcity/ui";
 
 export function Example() {
-  return <Dialog><Dialog.Trigger render={<Button />}>Publish</Dialog.Trigger><Dialog.Content><Dialog.Title>Publish?</Dialog.Title><Dialog.Description>This action is public.</Dialog.Description></Dialog.Content></Dialog>;
+  return <Dialog><Dialog.Trigger render={<Button />}>Publish</Dialog.Trigger><Dialog.Content><Dialog.Header><Dialog.Title>Publish?</Dialog.Title><Dialog.Description>This action is public.</Dialog.Description></Dialog.Header></Dialog.Content></Dialog>;
 }
 ```
 
-`Dialog.Content` 必须包含 `Dialog.Title`。
+`Dialog.Content` 必须包含 `Dialog.Title`。正文较长时放在 `Dialog.Body`，标题与 `Dialog.Footer` 保持可见。
 
 `Dialog.Alert` 用于需要明确回应的警示；`Dialog.Confirm` 负责异步确认、等待状态与失败提示。

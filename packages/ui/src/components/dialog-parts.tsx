@@ -6,7 +6,7 @@
  * 关键说明（中文）
  * - 用于确认、编辑、详情查看等需要阻断上下文的弹窗场景。
  * - 默认提供统一遮罩、容器、标题区与关闭按钮样式，颜色只消费 modal 契约。
- * - Popup 裁剪圆角，正文可使用 dc-modal-scroll 建立独立滚动区域。
+ * - Popup 裁剪圆角，Dialog.Body 在共享分区内独立滚动。
  * - 保留 Base UI 的状态 className、render、ref 和焦点生命周期。
  */
 
@@ -44,6 +44,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
+import { Panel, panel_popup_render } from "./panel";
 import { use_theme_portal_container } from "./theme-container";
 
 function Dialog(props: DialogPrimitive.Root.Props) {
@@ -80,22 +81,25 @@ function DialogContent({
   hide_close = false,
   close_label = "Close",
   size = "md",
+  render,
   ...props
 }: DialogContentProps) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        render={panel_popup_render("comfortable", render)}
         data-slot="dialog-content"
+        data-close-button={showCloseButton && !hide_close || undefined}
         data-surface="floating"
-        className={(modal_state) => cn("dc-modal-surface dc-dialog-motion fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden", dialog_sizes[size], typeof className === "function" ? className(modal_state) : className)}
+        className={(modal_state) => cn("dc-dialog-panel dc-modal-surface dc-dialog-motion fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2", dialog_sizes[size], typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >
         {children}
         {showCloseButton && !hide_close ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="dc-modal-close absolute right-3 top-3 size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
+            className="dc-modal-close absolute end-3 top-3 size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
             aria-label={close_label}
           >
             <XIcon />
@@ -107,25 +111,19 @@ function DialogContent({
 }
 
 function DialogHeader({ className, icon, icon_tone = "neutral", children, ...props }: DialogHeaderProps) {
-  return <div data-slot="dialog-header" className={cn("flex shrink-0 items-start gap-3 px-4 pb-3 pt-4 pr-12", className)} {...props}>
+  return <Panel.Header data-slot="dialog-header" className={cn("flex items-start gap-3", className)} {...props}>
     {icon ? <div aria-hidden="true" data-tone={icon_tone} className="dc-modal-icon flex size-(--ui-media-size-36) shrink-0 items-center justify-center rounded-item [&_svg]:size-4.5">{icon}</div> : null}
     <div className="min-w-0 flex-1">{children}</div>
-  </div>;
+  </Panel.Header>;
 }
 
 /** 弹窗唯一正文滚动层；外表面裁剪圆角。 */
 function DialogBody({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="dialog-body" className={cn("dc-modal-scroll min-h-0 flex flex-1 flex-col overflow-y-auto px-4 pb-4", className)} {...props} />;
+  return <Panel.Body scroll data-slot="dialog-body" className={cn("flex flex-col", className)} {...props} />;
 }
 
-function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="dialog-footer"
-      className={cn("flex shrink-0 items-center justify-end gap-2 px-4 py-3", className)}
-      {...props}
-    />
-  );
+function DialogFooter(props: React.ComponentProps<"div">) {
+  return <Panel.Footer data-slot="dialog-footer" {...props} />;
 }
 
 function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {

@@ -1,6 +1,7 @@
 /** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除交给独立编排。 */
 import { normalize_agent_role, is_model_reference } from "@downcity/type";
 import { create_agent_id } from "../repositories/AgentRepository.js";
+import { assert_session_storage_ready } from "./SessionStorageReadiness.js";
 import { AgentDeletion } from "./AgentDeletion.js";
 import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { ResourceDependencies } from "./types.js";
@@ -22,10 +23,9 @@ export class AgentResources {
     require_resource_value(!(input.loaded && input.unloaded), "loaded and unloaded are mutually exclusive");
     const { agents, host } = this.dependencies;
     if ((input.loaded || input.unloaded) && !host) throw new ResourceError("host_offline", "Runtime filtering requires a connected City host", 5);
-    const configs = new Map(agents.list().map((config) => [config.agent_id, config]));
-    const ids = new Set([...configs.keys(), ...(host?.city.agents.list().map((agent) => agent.id) ?? [])]);
+    const configs = agents.list();
     const query = String(input.query ?? "").toLowerCase();
-    const items = [...ids].sort().map((id) => this.project(id, configs.get(id))).filter((item) =>
+    const items = configs.map(config => this.project(config.agent_id, config)).filter((item) =>
       (!query || `${item.agent_id}\n${item.name}\n${item.role?.join(" ") ?? ""}\n${item.description}`.toLowerCase().includes(query)) &&
       (!input.loaded || item.runtime_state === "loaded") && (!input.unloaded || item.runtime_state === "unloaded"));
     return { items, total: items.length };
@@ -35,7 +35,7 @@ export class AgentResources {
   async get(agent_id: string, include_instruction = false) {
     require_agent_id(agent_id);
     const config = this.dependencies.agents.get(agent_id);
-    if (!config && !this.dependencies.host?.city.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
+    if (!config) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
     return { agent: { ...this.project(agent_id, config ?? undefined), ...(include_instruction ? { instruction: config?.instruction ?? null } : {}), references: await this.dependencies.agent_references(agent_id) } };
   }
 
@@ -117,16 +117,36 @@ export class AgentResources {
     return await this.dependencies.resolve_model?.(model_id);
   }
 
+  /** 仅设置导入入口使用：登记已确认的现有目录，再按登记装配运行实例。 */
+  async import_existing(agent_ids: readonly string[]): Promise<void> {
+    const { agents, coordinator, host } = this.dependencies;
+    const ids = [...new Set(agent_ids)];
+    for (const id of ids) require_agent_id(id);
+    await coordinator.mutate(async () => {
+      for (const id of ids) await this.deletion.store.assert_reusable(id);
+      await assert_session_storage_ready(this.dependencies.root_path, [...agents.registered_ids(), ...ids]);
+      agents.import_existing(ids);
+      const errors: unknown[] = [];
+      for (const id of ids) {
+        try { if (host) host.city.agents.add(await host.create_agent(agents.get(id)!)); }
+        catch (error) { errors.push(error); }
+        finally { host?.invalidate({ kind: "agent", id, operation: "created" }); }
+      }
+      await host?.sync_groups?.();
+      if (errors.length) throw new AggregateError(errors, "Agent registration saved, but runtime loading failed");
+    });
+  }
+
   /** 永久删除的事务与恢复语义由独立用例持有。 */
   async delete(agent_id: string, if_revision?: string, operation_id?: string, if_incarnation?: string) {
     return await this.deletion.execute(agent_id, if_revision, operation_id, if_incarnation);
   }
 
   private project(agent_id: string, config?: LocalAgentConfig) {
-    const runtime = this.dependencies.host?.city.agents.get(agent_id);
+    const runtime = config && !config.data_missing ? this.dependencies.host?.city.agents.get(agent_id) : undefined;
     const runtime_state: "loaded" | "unloaded" | "unknown" = this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown";
     const role = config ? config.role : runtime?.role;
-    return { agent_id, approval_mode: config?.approval_mode ?? runtime?.approval_mode ?? "ask", name: config?.name ?? runtime?.name ?? agent_id, ...(role ? { role } : {}), description: config?.description ?? runtime?.description ?? "", version: config?.version ?? null, model: read_model_reference(config?.execution?.model) ?? null, definition_id: typeof config?.execution?.definition_id === "string" ? config.execution.definition_id : null, registered: !!config, runtime_state, revision: config ? resource_revision(config) : null, created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null };
+    return { agent_id, approval_mode: config?.approval_mode ?? runtime?.approval_mode ?? "ask", name: config?.name ?? runtime?.name ?? agent_id, ...(role ? { role } : {}), description: config?.description ?? runtime?.description ?? "", version: config?.version ?? null, model: read_model_reference(config?.execution?.model) ?? null, definition_id: typeof config?.execution?.definition_id === "string" ? config.execution.definition_id : null, registered: !!config, ...(config?.data_missing ? { data_missing: true } : {}), runtime_state, revision: config ? resource_revision(config) : null, created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null };
   }
 
   private require_registered(agent_id: string): LocalAgentConfig {

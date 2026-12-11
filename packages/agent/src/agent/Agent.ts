@@ -531,7 +531,7 @@ export class Agent {
         this.agent_storage?.sessions.dispose() ?? Promise.resolve(),
       ]));
       // 存储关闭也会产生诊断；等待关闭后再排空独立日志文件。
-      results.push(...await Promise.allSettled([this.logger.save_all_logs()]));
+      results.push(...await Promise.allSettled([this.logger.close_storage()]));
       const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
       this.resources_disposed = true;
       this.agent_storage = undefined;

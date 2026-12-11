@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
+import { randomUUID } from "node:crypto";
 import { City } from "../bin/index.js";
 import { Power } from "../bin/power/index.js";
-import { AgentRepository, ResourceService, ResourceCoordinator } from "../bin/local/index.js";
+import { ResourceStore, ResourceService, ResourceCoordinator } from "../bin/local/index.js";
 
 class FixturePower extends Power {
   name = "fixture";
@@ -29,7 +30,7 @@ test("Power membership guard fixes the owner collection until release without st
 
 test("configuration queued behind deletion cannot save stale Agent binding", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-owner-config-"));
-  const agents = new AgentRepository(root);
+  const { agents, database } = new ResourceStore(root, true, false);
   agents.create({ agent_id: "target", name: "Target" });
   const coordinator = new ResourceCoordinator();
   const service = new ResourceService({ root_path: root, agents, coordinator, immutable: false, workspaces: null, agent_references: async () => [],
@@ -41,6 +42,7 @@ test("configuration queued behind deletion cannot save stale Agent binding", asy
     const entry = new Promise(resolve => { entered = resolve; });
     const remove = coordinator.mutate(async () => {
       entered(); await new Promise(resolve => { proceed = resolve; });
+      agents.unregister("target", randomUUID());
       await fs.rename(path.join(root, "agents", "target"), path.join(root, "removed"));
     });
     await entry;
@@ -48,5 +50,5 @@ test("configuration queued behind deletion cannot save stale Agent binding", asy
     const rejected = assert.rejects(saved, error => error.code === "resource_not_found");
     proceed(); await remove; await rejected;
     await assert.rejects(fs.stat(path.join(root, "powers", "fixture", "config.toml")), { code: "ENOENT" });
-  } finally { await service.dispose(); await fs.rm(root, { recursive: true, force: true }); }
+  } finally { await service.dispose(); database.close(); await fs.rm(root, { recursive: true, force: true }); }
 });

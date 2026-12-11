@@ -1,6 +1,6 @@
 /**
  * Agent 删除提交与恢复日志的唯一拥有者。
- * 活动目录 rename 是逻辑提交点；日志丢失确认时以操作专属隔离目录证明提交。
+ * 数据库取消登记是逻辑提交点，目录隔离和递归删除是可重试的清理。
  * 重试清理只访问 operation_id 隔离目录，永远不会重新删除同名活动 Agent。
  * 提交调用方持有既有 root 写租约与 ResourceCoordinator 事务；物理清理只要求 root
  * 写租约，在操作级去重边界内执行，绝不占用全局资源变更锁。
@@ -9,6 +9,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { write_file_atomically } from "../../workspace/file/FileAtomicWriter.js";
 import { ResourceError, require_agent_id, require_resource_value } from "./ResourceError.js";
+import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { AgentDeletionOperation } from "./types/AgentDeletion.js";
 
 /**
@@ -21,7 +22,7 @@ const active_cleanups = new Map<string, Promise<AgentDeletionOperation>>();
 export class AgentDeletionStore {
   private readonly directory: string;
 
-  constructor(private readonly root_path: string) {
+  constructor(private readonly root_path: string, private readonly agents: AgentRepository) {
     this.directory = path.join(root_path, "runtimes", "city", "agent-deletions");
   }
 
@@ -39,8 +40,8 @@ export class AgentDeletionStore {
     if (record.operation_id !== operation_id || !["prepared", "committed", "completed", "needs_review"].includes(record.state)) throw new ResourceError("needs_review", "Agent deletion journal is invalid", 4);
     require_agent_id(record.agent_id);
     if (typeof record.revision !== "string" || typeof record.incarnation !== "string" || typeof record.committed !== "boolean" || typeof record.cleanup_pending !== "boolean") throw new ResourceError("needs_review", "Agent deletion journal is invalid", 4);
-    // rename 已成功但 receipt 更新中断，隔离目录是肯定提交证据。
-    if (!record.committed && await exists(this.scope_path(operation_id))) return { ...record, state: "committed", committed: true, cleanup_pending: true };
+    // 数据库和成员关系已提交时，即使目录尚未隔离也能恢复肯定提交事实。
+    if (!record.committed && this.agents.deletion_committed(operation_id)) return { ...record, state: "committed", committed: true, cleanup_pending: true };
     return record;
   }
 
@@ -57,7 +58,8 @@ export class AgentDeletionStore {
 
   /** 活动目录身份，拒绝跟随符号链接；不读取任何会话正文。 */
   async incarnation(agent_id: string): Promise<string> {
-    const stat = await fs.lstat(this.source_path(agent_id));
+    const stat = await fs.lstat(this.source_path(agent_id)).catch(error => { if (is_missing(error)) return null; throw error; });
+    if (!stat) return "missing";
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new ResourceError("needs_review", "Agent scope must be an owned directory", 4);
     return `${stat.dev}:${stat.ino}:${stat.birthtimeMs}`;
   }
@@ -83,21 +85,21 @@ export class AgentDeletionStore {
     for (const entry of entries) {
       if (!entry.endsWith(".json")) continue;
       const record = await this.read(entry.slice(0, -5));
-      if (record?.agent_id === agent_id && !record.committed && record.operation_id !== except_operation_id) throw new ResourceError("resource_busy", "Agent has an unresolved deletion operation", 4, false, { operation_id: record.operation_id, state: record.state });
+      if (record?.agent_id === agent_id && record.operation_id !== except_operation_id && (!record.committed ||
+        (record.cleanup_pending && await this.incarnation(agent_id) === record.incarnation && record.incarnation !== "missing"))) throw new ResourceError("resource_busy", "Agent has an unresolved deletion operation", 4, false, { operation_id: record.operation_id, state: record.state });
     }
   }
 
-  /** 原子隔离原目录。即使提交后的日志写入失败，也返回肯定提交事实。 */
+  /** 先事务取消登记，然后隔离原目录；后续故障不倒退提交事实。 */
   async commit(record: AgentDeletionOperation): Promise<AgentDeletionOperation> {
     if (record.committed) return record;
     if (record.state !== "prepared" || await this.incarnation(record.agent_id) !== record.incarnation) {
       const next = await this.note_failure(record, "Original Agent directory identity changed", "needs_review");
       throw new ResourceError("needs_review", "Original Agent directory identity changed", 4, false, { operation: next });
     }
-    await fs.mkdir(this.operation_path(record.operation_id), { recursive: true, mode: 0o700 });
-    await fs.rename(this.source_path(record.agent_id), this.scope_path(record.operation_id));
+    this.agents.unregister(record.agent_id, record.operation_id);
     const committed: AgentDeletionOperation = { ...record, state: "committed", committed: true, cleanup_pending: true, updated_at: new Date().toISOString() };
-    try { await this.sync_directory(path.join(this.root_path, "agents")); await this.sync_directory(this.operation_path(record.operation_id)); await this.save(committed); }
+    try { await this.isolate(committed); await this.save(committed); }
     catch (error) { return { ...committed, error: safe_error(error) }; }
     return committed;
   }
@@ -137,6 +139,7 @@ export class AgentDeletionStore {
     if (!record.committed || record.state === "completed") return record;
     try {
       await this.save({ ...record, state: "committed", cleanup_pending: true });
+      await this.isolate(record);
       await fs.rm(this.scope_path(record.operation_id), { recursive: true, force: true });
       const completed: AgentDeletionOperation = { ...record, state: "completed", cleanup_pending: false, updated_at: new Date().toISOString() };
       delete completed.error;
@@ -153,6 +156,16 @@ export class AgentDeletionStore {
       }
       return await this.note_failure({ ...record, state: "committed", cleanup_pending: true }, safe_error(error));
     }
+  }
+
+  /** 只搬移原身份的未登记目录；重试不能跟进同 ID 的新登记。 */
+  private async isolate(record: AgentDeletionOperation): Promise<void> {
+    if (record.incarnation === "missing" || await exists(this.scope_path(record.operation_id))) return;
+    if (this.agents.get_summary(record.agent_id) || await this.incarnation(record.agent_id) !== record.incarnation) return;
+    await fs.mkdir(this.operation_path(record.operation_id), { recursive: true, mode: 0o700 });
+    await fs.rename(this.source_path(record.agent_id), this.scope_path(record.operation_id));
+    await this.sync_directory(path.join(this.root_path, "agents"));
+    await this.sync_directory(this.operation_path(record.operation_id));
   }
 
   /** 故障记录失败仍返回已有事实，不能把提交后错误解释为未删除。 */

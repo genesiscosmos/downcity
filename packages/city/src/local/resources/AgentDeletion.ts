@@ -18,7 +18,7 @@ export class AgentDeletion {
   private readonly active_requests = new Map<string, { /** 请求参数指纹。 */ key: string; /** 原请求的完整结果。 */ result: Promise<AgentDeletionResult> }>();
 
   constructor(private readonly dependencies: ResourceDependencies) {
-    this.store = new AgentDeletionStore(dependencies.root_path);
+    this.store = new AgentDeletionStore(dependencies.root_path, dependencies.agents);
   }
 
   /** 释放宿主资源前让已接受的删除完成，后续才释放 root 租约。 */
@@ -102,6 +102,7 @@ export class AgentDeletion {
         assert_resource_revision(this.require_registered(agent_id), prepared.revision);
         const committed = await this.store.commit(prepared);
         coordinator.blocked_agents.delete(agent_id);
+        await host?.sync_groups?.();
         try { host?.invalidate({ kind: "agent", id: agent_id, operation: "removed" }); } catch { /* 视图失败不改变提交事实。 */ }
         return committed;
       });

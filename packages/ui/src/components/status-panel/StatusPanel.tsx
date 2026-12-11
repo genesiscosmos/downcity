@@ -8,6 +8,7 @@
  */
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
+import { Panel } from "../panel";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Button } from "../button";
 import { ThemeContainer } from "../theme-container";
@@ -241,10 +242,10 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
         aria-label={translate("status_panel.label")} aria-hidden={!active_tab} inert={!active_tab}
         initialFocus={(interaction_type) => interaction_type === "keyboard"}
         className="chat-status-panel w-[32rem] max-w-[calc(100vw-1rem)] max-h-[min(70dvh,var(--available-height,100vh))]">
-        <div className="dc-container-section dc-container-scroll">
+        <Panel.Body scroll>
           {pages.map((page) => <div key={page.value} hidden={active_tab !== page.value}>{page.content}</div>)}
           {error_message}
-        </div>
+        </Panel.Body>
       </PopoverContent>
     </Popover>
   </section>;

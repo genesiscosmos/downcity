@@ -3,6 +3,8 @@
  * Desktop 继续拥有自身几何；scroll 用于独立正文滚动，避免滚动条越过外层圆角。
  * Base UI 继续拥有焦点、受控状态、关闭原因及键盘行为。
  */
+@import "../container.css";
+
 @layer components {
 .dc-modal-backdrop {
   position: fixed;
@@ -47,14 +49,24 @@
 :is(.dc-dialog-motion, .dc-dialog-backdrop):where([data-starting-style], [data-ending-style]) { opacity: 0; }
 :is(.dc-dialog-motion, .dc-dialog-backdrop):where([data-ending-style]) { transition-duration: var(--ui-duration-feedback-in); }
 .dc-modal-viewport { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.dc-dialog-panel {
+  --panel-footer-padding: calc(var(--ui-spacing) * 3);
+  gap: 0;
+}
+/* Form ownership stays with the caller; the body still needs a bounded flex parent. */
+.dc-dialog-panel > :where(form:has(> .dc-panel-body)) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.dc-dialog-panel:where([data-close-button]) { --panel-header-trailing: calc(var(--ui-spacing) * 12); }
 .dc-alert-dialog { width: 100%; max-width: 28rem; }
-.dc-modal-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
-.dc-modal-padded-body { padding: 1rem; }
 .dc-modal-header { display: flex; flex-shrink: 0; flex-direction: column; gap: .125rem; padding: 1rem; }
 .dc-dialog-header { padding-right: 3rem; }
 .dc-modal-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: flex-end; gap: .5rem; padding: 1rem; }
-.dc-alert-dialog-header { display: flex; flex-direction: column; gap: .25rem; }
-.dc-alert-dialog-footer { display: flex; align-items: center; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.dc-alert-dialog-header { display: flex; flex-direction: column; gap: var(--ui-spacing); }
 .dc-modal-title { color: var(--modal-title-foreground, var(--surface-foreground)); }
 .dc-modal-heading { margin: 0; font-size: var(--ui-font-size-base); line-height: var(--ui-line-height-base); font-weight: 500; }
 .dc-modal-description { color: var(--modal-description-foreground, var(--surface-muted-foreground)); }

@@ -6,7 +6,7 @@
  * 关键说明（中文）
  * - 用于侧边配置面板、移动端抽屉和上下文工具层。
  * - 基于 Dialog 实现，提供四向 `side` 语义和抽屉式入场动画。
- * - 与其他弹层共用 modal 颜色契约；正文可使用 dc-modal-scroll 独立滚动。
+ * - 与其他弹层共用 modal 颜色契约；正文可通过 dc-container-section 与 dc-container-scroll 独立滚动。
  * - Portal、状态 className、ref、焦点和关闭事件均保留 Base UI 语义。
  */
 

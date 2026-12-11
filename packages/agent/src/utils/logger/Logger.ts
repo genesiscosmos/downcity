@@ -198,6 +198,7 @@ export class Logger {
   private write_chain: Promise<void> = Promise.resolve();
   private readonly maxInMemoryEntries = 2000;
   private storage_files: FileSystem | null = null;
+  private storage_closed = false;
   private storage_root_path = "";
   private agent_id = "";
   private workspace_id = "";
@@ -292,6 +293,7 @@ export class Logger {
     }
     this.printLog(entry);
 
+    if (this.storage_closed) return;
     this.write_chain = this.write_chain
       .catch(() => {})
       .then(() => this.save_to_file(entry))
@@ -347,6 +349,13 @@ export class Logger {
 
   async save_all_logs(): Promise<void> {
     await this.write_chain.catch(() => {});
+  }
+
+  /** 先停止接收新的磁盘写入，再排空已排队的日志。旧句柄仍可写控制台。 */
+  async close_storage(): Promise<void> {
+    this.storage_closed = true;
+    await this.save_all_logs();
+    this.storage_files = null;
   }
 
   get_logs(): LogEntry[] {

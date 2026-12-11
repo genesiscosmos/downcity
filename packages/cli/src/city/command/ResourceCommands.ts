@@ -20,6 +20,13 @@ export function register_agent_resource_commands(agent: Command): void {
     .action(async (id, operation_id, options) => await execute_resource_command("agent.deletion.result", options, { id, operation_id }));
 }
 
+/** CLI 群组目录只列出数据库登记。 */
+export function register_group_commands(program: Command): void {
+  const group = program.command("group").description("View City Group registrations");
+  resource_options(group.command("list").description("List registered Groups and members"))
+    .action(async (options) => await execute_resource_command("group.list", options));
+}
+
 /** 项目登记树；移除保留项目、历史和附件。 */
 export function register_workspace_commands(program: Command): void {
   const workspace = program.command("workspace").description("Manage project Workspace registrations");

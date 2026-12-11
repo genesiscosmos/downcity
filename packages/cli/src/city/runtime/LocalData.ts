@@ -1,8 +1,7 @@
 /**
  * CLI 本地存储与 Repository 组合入口。
  *
- * Agent 与 Power 使用文件仓储，Workspace 等本地业务仍使用 SQLite。组合只发生在
- * CLI 产品层，各 Repository 直接暴露自己拥有的领域查询和写入能力。
+ * Agent、Group 与 Workspace 登记共享 SQLite；Agent 私有文件与 Power 各由其仓储管理。
  */
 
 import {
@@ -14,6 +13,7 @@ import {
 } from "@downcity/city/local";
 import {
   AgentRepository,
+  GroupRepository,
   ensure_local_schema,
   PowerRepository,
   LocalSettingRepository,
@@ -32,6 +32,8 @@ export interface CliLocalData {
   database: LocalDatabase;
   /** Agent 配置仓储。 */
   agents: AgentRepository;
+  /** 共享 City 群组登记。 */
+  groups: GroupRepository;
   /** Workspace 配置仓储。 */
   workspaces: WorkspaceRepository;
   /** Power 配置仓储。 */
@@ -52,12 +54,13 @@ export function create_cli_local_data(root_path_input?: string): CliLocalData {
   ensure_local_schema(database);
   const settings = new LocalSettingRepository(database);
   const workspaces = new WorkspaceRepository(database);
-  const agents = new AgentRepository(root_path);
+  const agents = new AgentRepository(root_path, database);
+  const groups = new GroupRepository(database);
   const powers = new PowerRepository(root_path);
   const city_tokens = new CityTokenRepository(database);
   const town_connections = new TownConnectionRepository(database);
   const power_sources = new LocalPowerPlatform(root_path, agents);
-  return { root_path, database, agents, workspaces, powers, settings, city_tokens, town_connections, power_sources };
+  return { root_path, database, agents, groups, workspaces, powers, settings, city_tokens, town_connections, power_sources };
 }
 
 /** 在短连接本地数据依赖上执行同步操作。 */

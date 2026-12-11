@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { Agent } from '@downcity/agent';
 import { MockModelClient } from '../../agent/scripts/ModelClientMock.mjs';
 import { Workspace } from '../bin/index.js';
-import { AgentRepository } from '../bin/local/repositories/AgentRepository.js';
+import { ResourceStore } from '../bin/local/index.js';
 import { AgentResources } from '../bin/local/resources/AgentResources.js';
 import { ResourceCoordinator } from '../bin/local/resources/ResourceCoordinator.js';
 import { create_agent_profiles } from '../bin/application/AgentProfiles.js';
@@ -22,7 +22,7 @@ import { ApprovalInteraction } from '../../agent/bin/session/messages/ApprovalIn
 
 const root_path = await fs.mkdtemp(path.join(os.tmpdir(), 'downcity-public-objects-'));
 let runtime;
-const agents = new AgentRepository(root_path);
+const { agents, database } = new ResourceStore(root_path, true, false);
 let model_entered;
 let model_gate;
 let release_model;
@@ -299,5 +299,6 @@ return {result, profile:await poet.profile.get(), directory:await downcity.agent
   if (runtime) await assert.rejects(runtime.help({}, context), /host_unavailable/);
   await target.dispose();
   await caller.dispose();
+  database.close();
   await fs.rm(root_path, { recursive: true, force: true });
 }

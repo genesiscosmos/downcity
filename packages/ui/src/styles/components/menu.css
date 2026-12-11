@@ -8,7 +8,7 @@
 
 @layer components {
   .dc-menu-surface {
-    --section_padding: var(--ui-spacing);
+    --menu-row-inset: calc(var(--ui-spacing) * 2);
     z-index: 50;
     min-width: 12rem;
     overflow: hidden;
@@ -31,7 +31,7 @@
     align-items: center;
     gap: calc(var(--ui-spacing) * 2.5);
     border-radius: var(--ui-radius-item);
-    padding: calc(var(--ui-spacing) * 1.5) calc(var(--ui-spacing) * 2);
+    padding: calc(var(--ui-spacing) * 1.5) var(--menu-row-inset, calc(var(--ui-spacing) * 2));
     background: transparent;
     color: var(--menu-item-foreground, var(--surface-foreground));
     font-size: var(--ui-font-size-xs);
@@ -69,7 +69,7 @@
     color: var(--menu-item-active-foreground, var(--surface-foreground));
   }
   .dc-menu-item:where(:focus-visible) { outline: none; }
-  .dc-menu-label { padding: calc(var(--ui-spacing) * 2); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
+  .dc-menu-label { padding: calc(var(--ui-spacing) * 2) var(--menu-row-inset, calc(var(--ui-spacing) * 2)); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
   .dc-menu-label:where([data-inset="true"]) { padding-left: calc(var(--ui-spacing) * 8); }
   .dc-menu-separator { height: 1px; margin: var(--ui-spacing) calc(var(--section_padding, var(--ui-spacing)) * -1); background: var(--menu-separator-background, var(--surface-divider)); }
   .dc-menu-sub-arrow { color: inherit; }
