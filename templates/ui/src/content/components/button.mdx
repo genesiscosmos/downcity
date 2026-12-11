@@ -36,3 +36,23 @@ export function Example() {
 所有 variant 都消费 `ThemeContainer` 提供的 `button-*` 主题变量；背景、文字、边框及 hover、pressed、open、disabled 和可见键盘焦点由共享 Button CSS 绘制。组件调用不需要传入主题 class。`@downcity/ui/styles.css` 与 `@downcity/ui/chat.css` 已包含按钮样式；可独立引入 `@downcity/ui/button.css`，或使用包含 `themes.css` 的共享组件绘制入口 `@downcity/ui/components.css`。
 
 仅传入一个 SVG 图标时，Button 会自动采用图标按钮尺寸；显式 `size` 始终优先。
+
+## ButtonGroup
+
+将相关按钮无间隙地连接起来。按钮沿用各自变体的底色、文字色和交互状态，相邻的 `outline` 按钮共享一道描边。
+
+```tsx
+import { Button, ButtonGroup } from "@downcity/ui";
+
+export function Example() {
+  return (
+    <ButtonGroup>
+      <Button variant="outline">Previous</Button>
+      <Button variant="outline">Current</Button>
+      <Button variant="outline">Next</Button>
+    </ButtonGroup>
+  );
+}
+```
+
+`orientation` 支持 `horizontal` 与 `vertical`。首尾保留各自 Button 的外侧圆角，接缝为直角。默认文字按钮高 28px，外侧圆角为 8px。图文间距沿用 Button。各按钮保留按下与禁用行为；分组不管理选中状态，需要时由调用方设置 `aria-pressed`。

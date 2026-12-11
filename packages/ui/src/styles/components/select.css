@@ -1,36 +1,18 @@
 /**
- * Borderless pill triggers use shared button colors and field validation/disabled behavior.
+ * The trigger reuses Button painting; these rules own label overflow and form validation.
  * The popup uses the same bordered, shadowless surface as DropdownMenu and ContextMenu.
  * The padded popup clips a flexible scrolling list within the available viewport.
  */
 @import "../interaction-motion.css";
 
 @layer components {
-.dc-select-trigger {
-  /* Resolve button roles on the trigger so local Surface colors remain authoritative. */
-  --field-background: var(--select-trigger-background, transparent);
-  --field-foreground: var(--select-trigger-foreground, var(--button-default-foreground, var(--surface-filled-foreground)));
-  --field-hover: var(--select-trigger-hover-background, var(--button-default-hover-background, var(--surface-filled-hover)));
-  --field-focus: var(--select-trigger-open-background, var(--button-default-pressed-background, var(--surface-filled-pressed)));
-  width: fit-content;
-  min-width: 0;
-  max-width: 100%;
-  gap: calc(var(--ui-spacing) * 2);
-  padding-inline: max(var(--dc-field-padding-x), calc(var(--ui-spacing) * 3));
-  border: 0;
-  border-radius: 999px;
-  box-shadow: none;
-  font-weight: 500;
-  cursor: pointer;
-  user-select: none;
+.dc-select-trigger:where(:is([aria-invalid="true"], [data-invalid]):not(:disabled, [data-disabled], [aria-disabled="true"])) {
+  --button-outline-color: var(--choice-invalid-border);
 }
-.dc-select-trigger:where(:active:not(:disabled):not([data-disabled]):not([aria-disabled="true"]):not([aria-invalid="true"]):not([data-invalid])) { background: var(--field-focus); }
-.dc-select-trigger:where([data-placeholder]) { color: var(--field-placeholder, var(--surface-field-placeholder)); }
-.dc-select-value { display: flex; align-items: center; gap: var(--ui-spacing); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
-.dc-select-value:where([data-placeholder]) { color: var(--field-placeholder, var(--surface-field-placeholder)); }
-.dc-select-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; color: currentColor; opacity: .55; transition: transform var(--ui-duration-fast) var(--ui-ease-standard), opacity var(--ui-duration-fast) var(--ui-ease-standard); }
-.dc-select-icon > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); stroke-width: 1.75; }
-.dc-select-trigger:where([data-popup-open]) .dc-select-icon { transform: rotate(180deg); opacity: 1; }
+.dc-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.dc-select-value:where([data-placeholder]) { color: var(--surface-field-placeholder); }
+.dc-select-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) .dc-select-value { color: inherit; }
+.dc-select-trigger-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; }
 .dc-select-positioner { z-index: 9999; max-width: var(--available-width); outline: none; }
 .dc-select-popup {
   box-sizing: border-box;
@@ -92,6 +74,6 @@
 .dc-select-description { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(var(--ui-spacing) * .5); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); color: var(--select-description-foreground, var(--surface-muted-foreground)); }
 .dc-select-item:where([data-disabled]) .dc-select-description { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
-  .dc-select-popup, .dc-select-icon, .dc-select-item { transition: none; }
+  .dc-select-popup, .dc-select-item { transition: none; }
 }
 }

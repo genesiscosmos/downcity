@@ -4,7 +4,7 @@ import type { FieldSizing } from "./field";
 
 /** One choice; its value is unique across the whole Select, including groups. */
 export interface SelectOption {
-  /** Stable value used for selection and form submission. */
+  /** Stable key used for selection and form submission. An empty string is selectable but fails native required validation. */
   value: string;
   /** User-visible name used for typeahead and optional search. */
   label: string;
@@ -12,7 +12,7 @@ export interface SelectOption {
   description?: string;
   /** Decorative leading content, shown in the list and the default trigger. */
   icon?: ReactNode;
-  /** Keep this option visible but unavailable for selection. */
+  /** Keep this option visible but exclude it from selection and form submission. */
   disabled?: boolean;
 }
 
@@ -28,23 +28,23 @@ export interface SelectOptionGroup {
 export interface SelectProps extends FieldSizing, Pick<AriaAttributes, "aria-label" | "aria-labelledby" | "aria-describedby" | "aria-invalid" | "aria-required"> {
   /** Ordered choices, optionally organized into labelled sections. */
   options: readonly (SelectOption | SelectOptionGroup)[];
-  /** Controlled value; null explicitly leaves the field empty. */
+  /** Controlled key; null, missing keys, and disabled options leave the selection empty. An available empty-string key selects its option. */
   value?: string | null;
-  /** Initial value for an uncontrolled field. */
+  /** Initial key restored on form reset; it becomes selectable whenever a matching enabled option exists. */
   defaultValue?: string | null;
-  /** Called after the user commits an available choice. */
+  /** Called with the exact key when the user selects a different available option, including an empty string. */
   on_value_change?: (value: string) => void;
-  /** Add a search input that matches option names and descriptions. */
+  /** Add search by label and description without changing the selection. */
   searchable?: boolean;
   /** Text shown in the default trigger when no choice is selected. */
   placeholder?: string;
   /** Label and placeholder of the optional search input. */
   search_placeholder?: string;
-  /** Message shown when search finds no matching choices. */
+  /** Message shown when the list is empty or search has no matches. */
   empty_message?: string;
   /** Custom trigger element that forwards button props and ref to its DOM node. */
   trigger?: ReactElement;
-  /** DOM ID forwarded to the focusable trigger, for labels and FormField. */
+  /** DOM ID forwarded to the focusable trigger, for a label’s htmlFor association. */
   id?: string;
   /** Reference to the focusable trigger button. */
   ref?: Ref<HTMLButtonElement>;
@@ -60,6 +60,6 @@ export interface SelectProps extends FieldSizing, Pick<AriaAttributes, "aria-lab
   side?: "top" | "bottom";
   /** Popup alignment relative to the trigger; defaults to start. */
   align?: "start" | "center" | "end";
-  /** Layout classes applied to the trigger. */
+  /** Layout classes applied to the trigger; the built-in trigger follows the shared Button appearance. */
   className?: string;
 }

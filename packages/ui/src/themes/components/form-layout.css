@@ -1,7 +1,5 @@
 /** Form layout, upload and empty-state roles; products supply content and lifecycle. */
 :where(:root), [data-theme] {
-  --form-label-foreground: var(--foreground);
-  --form-description-foreground: var(--muted-foreground);
   --form-error-foreground: var(--tone-danger-text);
   --upload-background: var(--background);
   --upload-hover-background: var(--tone-neutral-fill-subtle);

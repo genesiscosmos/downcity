@@ -29,6 +29,8 @@ export interface AgentInteractionProps extends InteractionPresentation, ChatCont
 
 /** 单个问题的可控输入字段。 */
 export interface QuestionFieldProps {
+  /** Use the input density when rendered in the standalone Inbox form. */
+  presentation?: InteractionPresentation["presentation"];
   /** 普通文字提示，不用于私密字段。 */ placeholder?: string;
   /** 共享问题定义。 */ question: SessionInteractionQuestion;
   /** 当前回答，多选使用数组。 */ value?: string | string[];

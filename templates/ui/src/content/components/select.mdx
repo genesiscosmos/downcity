@@ -19,4 +19,10 @@ import { Select } from "@downcity/ui";
 />
 ```
 
-选择后通过 `on_value_change` 接收字符串值。选项可带 `icon`、`description`、`disabled`，也可用 `{ label, options: [...] }` 分组。
+选项的 `value` 必须是字符串且在整个列表中唯一。选项可带 `icon`、`description`、`disabled`，也可用 `{ label, options: [...] }` 分组。用 `value` 控制选择，用 `defaultValue` 设置非受控初始值；用户改选其他可用选项时触发 `on_value_change`。`defaultValue` 支持异步选项，切换 `searchable` 会保留选择。列表为空或搜索无匹配时显示 `empty_message`。
+
+可用 `value: ""` 提供「全部」或「清空」选项。用户选中它时，默认按钮显示该标签，`on_value_change` 收到 `""`。有 `name` 时仍序列化为空字符串，`required` 会阻止提交。
+
+当前选项缺失或被禁用时，默认按钮显示占位文字，表单也按空值处理。选项恢复可用后会重新显示；原生表单重置会恢复非受控初始值，受控 Select 仍读取 `value`。选项变化和重置均不会触发 `on_value_change`。字段被 `disabled` 时不参与提交或校验，可通过 `form` 关联外部表单。
+
+用鼠标或键盘打开可搜索列表时，焦点移到搜索框；用触摸打开时，先聚焦浮层，点搜索框才会弹出软键盘。

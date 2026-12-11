@@ -7,7 +7,6 @@
 /** 展示页支持选择的组件标识。 */
 export type ShowcaseComponentId =
   | "button"
-  | "button-group"
   | "badge"
   | "toggle"
   | "spinner"
@@ -45,13 +44,11 @@ export type ShowcaseComponentId =
   | "panel-resize-handle"
   | "main-view"
   | "baybar-layout"
-  | "form-field"
   | "accordion"
   | "alert"
   | "alert-dialog"
   | "avatar"
   | "drawer"
-  | "input-group"
   | "pagination"
   | "progress"
   | "radio-group"

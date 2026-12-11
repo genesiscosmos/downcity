@@ -3,6 +3,8 @@
  * State precedence: rest, selected, hover, press, invalid, disabled; focus is independent.
  * Disabled colors replace opacity, so a disabled option container never dims a control twice.
  */
+@import "./choice-option.css";
+
 @layer components {
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])) {
   --choice-size: var(--ui-choice-size);
@@ -31,7 +33,17 @@
   transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), border-color var(--ui-duration-fast) var(--ui-ease-standard);
 }
 .dc-choice:where([data-control-size="compact"]), [data-input-choices] input[type="checkbox"] { --choice-size: var(--ui-choice-size-compact); }
+/* Light edges and surface-relative fills for checkboxes and radios. */
+:is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])) {
+  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 3%, var(--surface-background));
+  --choice-current-border: color-mix(in srgb, var(--surface-foreground) 16%, transparent);
+  border-radius: calc(var(--ui-radius-chip) * 1.2);
+}
 .dc-radio { border-radius: 50%; }
+/* The inner highlight belongs to the idle surface, independent of keyboard focus. */
+:is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:checked, :indeterminate, [data-checked], [data-indeterminate], :disabled, [data-disabled], [aria-disabled="true"], [aria-invalid="true"], [data-invalid])) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--surface-background) 88%, transparent);
+}
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:checked, :indeterminate, [data-checked], [data-indeterminate]) {
   --choice-current-background: var(--choice-checked-background);
   --choice-current-border: var(--choice-checked-background);
@@ -45,6 +57,13 @@
 }
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
   --choice-current-background: var(--choice-pressed-background);
+}
+:is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"], :checked, :indeterminate, [data-checked], [data-indeterminate]):is(:hover, :focus-visible)) {
+  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 6%, var(--surface-background));
+  --choice-current-border: color-mix(in srgb, var(--surface-foreground) 24%, transparent);
+}
+:is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"], :checked, :indeterminate, [data-checked], [data-indeterminate]):active) {
+  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 10%, var(--surface-background));
 }
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
   --choice-current-background: var(--choice-checked-pressed-background);
@@ -67,7 +86,7 @@
   --choice-current-border: var(--choice-disabled-checked-background);
 }
 .dc-choice-indicator { display: grid; place-content: center; color: currentColor; }
-.dc-choice-indicator > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
+.dc-choice-indicator > svg { width: var(--ui-icon-size-12); height: var(--ui-icon-size-12); stroke-width: 3; }
 .dc-checkbox [data-slot="checkbox-mixed"] { display: none; }
 .dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-check"] { display: none; }
 .dc-checkbox:where([data-indeterminate]) [data-slot="checkbox-mixed"] { display: block; }
@@ -78,8 +97,8 @@
   width: 0.4375rem;
   height: 0.25rem;
   margin-top: -0.125rem;
-  border-left: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
   transform: rotate(-45deg);
 }
 :is(input.dc-checkbox, :where([data-input-choices] input[type="checkbox"])):where(:indeterminate)::before {
@@ -134,6 +153,13 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-slider:where([data-orientation="vertical"]) { width: var(--ui-switch-height); height: 12rem; }
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-control { justify-content: center; }
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-track { width: var(--ui-slider-track-height); height: 100%; }
+/* Keep the nested list compact and use logical indentation for RTL. */
+.dc-checkbox-tree-list { display: grid; gap: var(--ui-spacing); margin: 0; padding: 0; list-style: none; }
+.dc-checkbox-tree-branch { margin-block-start: var(--ui-spacing); margin-inline-start: calc(var(--ui-choice-size) / 2); padding-inline-start: var(--ui-gap-default); border-inline-start: 1px solid var(--surface-divider); }
+.dc-checkbox-tree-row { display: flex; align-items: baseline; gap: var(--ui-gap-default); }
+.dc-checkbox-tree-row > .dc-checkbox { align-self: start; margin-block-start: max(0px, calc((var(--ui-line-height-xs) - var(--ui-choice-size)) / 2)); }
+.dc-checkbox-tree-row > .dc-label { flex: 1; min-width: 0; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); cursor: pointer; overflow-wrap: anywhere; }
+.dc-checkbox-tree-row:where([data-disabled]) > .dc-label { color: var(--surface-muted-foreground); cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .dc-choice, [data-input-choices] input[type="checkbox"], .dc-switch-thumb { transition: none; }
 }

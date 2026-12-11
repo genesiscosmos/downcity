@@ -46,8 +46,8 @@
   --ui-chat-archive-action-size: 1.7rem;
   --ui-chat-queue-action-size: 1.2rem;
   --ui-progress-track-height: .625rem;
-  --ui-choice-size-compact: .9375rem;
   --ui-choice-size: 1rem;
+  --ui-choice-size-compact: var(--ui-choice-size);
   --ui-choice-indicator-size: .375rem;
   --ui-switch-width: 2.25rem;
   --ui-switch-height: 1.25rem;

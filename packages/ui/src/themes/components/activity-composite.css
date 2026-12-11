@@ -27,7 +27,6 @@
   --interaction-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
   --interaction-muted-foreground: var(--surface-muted-foreground);
   --interaction-error-foreground: var(--status-failed-foreground);
-  --interaction-choice-accent: var(--field-foreground, var(--surface-field-foreground));
 }
 
 /* Resolve secondary text where Activity is rendered, including custom Surface hosts. */

@@ -9,9 +9,9 @@
 ## Usage
 
 ```tsx
-import { RadioGroup, RadioGroupItem } from "@downcity/ui";
+import { RadioGroup } from "@downcity/ui";
 
 export function Example() {
-  return <RadioGroup defaultValue="balanced"><label><RadioGroupItem value="balanced" /> Balanced</label></RadioGroup>;
+  return <RadioGroup aria-label="Response style" defaultValue="balanced" options={[{ value: "balanced", label: "Balanced" }]} />;
 }
 ```

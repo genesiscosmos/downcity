@@ -70,7 +70,6 @@ import {
   EmptyMedia,
   EmptyTitle,
   Emphasis,
-  FormField,
   FootnoteItem,
   FootnoteReference,
   Footnotes,
@@ -82,6 +81,9 @@ import {
   ImagePreview,
   InfoRow,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
   Item,
   ItemActions,
   ItemContent,
@@ -408,7 +410,6 @@ function render_component_example(
     case "alert-dialog":
     case "avatar":
     case "drawer":
-    case "input-group":
     case "pagination":
     case "progress":
     case "radio-group":
@@ -437,21 +438,9 @@ function render_component_example(
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </PreviewCanvas>
-      );
-    case "button-group":
-      return (
-        <PreviewCanvas compact>
-          <div className="flex flex-col items-center gap-4">
-            <ButtonGroup>
+            <ButtonGroup aria-label="Pages">
               <Button variant="outline">Previous</Button>
-              <Button variant="outline">Current</Button>
               <Button variant="outline">Next</Button>
-            </ButtonGroup>
-            <ButtonGroup>
-              <Button variant="default"><SearchIcon />Inspect</Button>
-              <Button variant="primary">Create<ArrowRightIcon /></Button>
             </ButtonGroup>
           </div>
         </PreviewCanvas>
@@ -506,11 +495,14 @@ function render_component_example(
           <div className="mx-auto flex max-w-sm flex-col gap-2">
             <Label htmlFor="project_name">Project name</Label>
             <Input id="project_name" defaultValue="downcity-ui" />
+            <Label htmlFor="project_url" className="mt-2">Project URL</Label>
+            <InputGroup>
+              <InputGroupAddon>https://</InputGroupAddon>
+              <InputGroupInput id="project_url" defaultValue="downcity.ai" />
+            </InputGroup>
           </div>
         </PreviewCanvas>
       );
-    case "form-field":
-      return <PreviewCanvas compact><div className="mx-auto max-w-sm"><FormField label="Project name" description="Used in navigation and shared links." required><Input defaultValue="downcity-ui" /></FormField></div></PreviewCanvas>;
     case "textarea":
       return (
         <PreviewCanvas compact>

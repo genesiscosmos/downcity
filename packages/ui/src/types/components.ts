@@ -391,24 +391,6 @@ export interface DowncitySidebarLayoutProps {
   className?: string;
 }
 
-/** FormField 属性。 */
-export interface DowncityFormFieldProps {
-  /** 字段名称。 */
-  label: React.ReactNode;
-  /** 字段的可选说明。 */
-  description?: React.ReactNode;
-  /** 字段校验失败时展示的错误内容。 */
-  error?: React.ReactNode;
-  /** 是否显示必填标识。 */
-  required?: boolean;
-  /** 单个接收 id 和 ARIA 属性的控件；组合选择器应传入其触发控件。 */
-  children: React.ReactElement<Pick<React.HTMLAttributes<HTMLElement>, "id" | "aria-describedby" | "aria-invalid" | "aria-required">>;
-  /** 是否使用标签与控件横向排列的紧凑布局。 */
-  horizontal?: boolean;
-  /** 宿主用于扩展字段布局的类名。 */
-  className?: string;
-}
-
 /** CollapsibleSettingGroup 属性。 */
 export interface DowncityCollapsibleSettingGroupProps {
   /** 分组标题。 */

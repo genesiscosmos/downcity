@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { RespondSessionInteractionInput, SessionAgentInteraction, SessionInteractionQuestion } from "@downcity/type";
 import { TbCheck, TbChevronLeft, TbChevronRight, TbLoader2, TbX } from "react-icons/tb";
 import { StatusPanelButton } from "./status-panel-button";
+import { CheckboxGroup } from "../checkbox-group";
 import { Input } from "../input";
+import { RadioGroup } from "../radio-group";
 import { Textarea } from "../textarea";
 
 import { ControlMessagesProvider, use_control_translation, default_control_translate } from "../../lib/control-messages";
@@ -37,7 +39,7 @@ function AgentInteractionContent({ part, respond, read_only = false, answer_plac
   const form = part.request.type === "approval"
     ? <ApprovalCard key={part.interaction_id} part={part} respond={submit_response} presentation={presentation} external_heading={external_heading} approval_identity={approval_identity} />
     : part.request.type === "question"
-      ? <QuestionCard key={part.interaction_id} part={part} respond={submit_response} answer_placeholder={answer_placeholder} presentation={presentation} external_heading={external_heading} />
+      ? <QuestionCard key={part.interaction_id} part={part} respond={submit_response} answer_placeholder={answer_placeholder} presentation={presentation} external_heading={external_heading} disabled={disabled} />
       : <GenericInteractionCard part={part} />;
   // 临时不可用只禁用原表单，不卸载输入；display: contents 沿用气泡和面板原有几何。
   return disabled === undefined ? form : <fieldset className="contents" disabled={disabled} aria-disabled={disabled || undefined}>{form}</fieldset>;
@@ -110,7 +112,7 @@ function ApprovalCard({ part, respond, presentation, external_heading, approval_
 }
 
 /** 多问题逐题导航卡片。 */
-function QuestionCard({ part, respond, answer_placeholder, presentation, external_heading }: AgentInteractionProps) {
+function QuestionCard({ part, respond, answer_placeholder, presentation, external_heading, disabled }: AgentInteractionProps) {
   const translate = use_control_translation();
   const [answers, set_answers] = useState<Record<string, string | string[]>>(() => read_question_answers(part));
   const [note, set_note] = useState(() => read_interaction_note(part));
@@ -164,7 +166,7 @@ function QuestionCard({ part, respond, answer_placeholder, presentation, externa
         <StatusPanelButton size="icon" aria-label={translate("chat:activity.next")} disabled={submitting || last} onClick={() => set_current_index((value) => value + 1)}><TbChevronRight /></StatusPanelButton>
       </nav> : null}
     </header> : null}
-    <QuestionField question={question} placeholder={answer_placeholder} value={answers[question.question_id]} disabled={submitting} labelled_by={prompt_id} set_value={(value) => set_answers((current) => ({ ...current, [question.question_id]: value }))} />
+    <QuestionField question={question} presentation={presentation} placeholder={answer_placeholder} value={answers[question.question_id]} disabled={Boolean(disabled || submitting)} labelled_by={prompt_id} set_value={(value) => set_answers((current) => ({ ...current, [question.question_id]: value }))} />
     </div>
     <div className="interaction-card-footer">
     {presentation === "input" && !private_question ? <InteractionNote collapsible value={note} disabled={submitting} set_value={set_note} /> : null}
@@ -185,20 +187,18 @@ function QuestionCard({ part, respond, answer_placeholder, presentation, externa
 }
 
 /** 单个问题的文本、单选或多选输入；只有 multi_select 提交数组，与 Session 的校验一致。 */
-export function QuestionField({ question, value, disabled, labelled_by, set_value, placeholder }: QuestionFieldProps) {
+export function QuestionField({ question, value, disabled, labelled_by, set_value, placeholder, presentation }: QuestionFieldProps) {
   if (question.type === "text" || question.type === "secret") {
     return question.type === "secret"
       ? <Input className="question-text-input" aria-labelledby={labelled_by} autoComplete="off" type="password" disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(event) => set_value(event.target.value)} />
       : <Textarea placeholder={placeholder} className="question-text-input" aria-labelledby={labelled_by} disabled={disabled} value={typeof value === "string" ? value : ""} onChange={(event) => set_value(event.target.value)} />;
   }
-  return <fieldset className="question-options" aria-labelledby={labelled_by}><legend className="sr-only">{question.question}</legend>{question.options?.map((option) => {
-    const checked = Array.isArray(value) ? value.includes(option.value) : value === option.value;
-
-    return <label key={option.value} className="question-option"><input type={question.type === "multi_select" ? "checkbox" : "radio"} className="interaction-choice" disabled={disabled} name={labelled_by} checked={checked} onChange={() => {
-      if (question.type !== "multi_select") set_value(option.value);
-      else { const current = Array.isArray(value) ? value : []; set_value(checked ? current.filter((item) => item !== option.value) : [...current, option.value]); }
-    }} /><span><span className="question-option-label">{option.label}</span>{option.description ? <span className="question-option-description">{option.description}</span> : null}</span></label>;
-  })}</fieldset>;
+  const options = question.options ?? [];
+  const density = presentation === "input" ? "comfortable" : "compact";
+  const group = { type: "item", options, density, className: "question-options", "aria-labelledby": labelled_by, disabled } as const;
+  return question.type === "multi_select"
+    ? <CheckboxGroup {...group} value={Array.isArray(value) ? value : []} onValueChange={set_value} />
+    : <RadioGroup {...group} value={typeof value === "string" ? value : ""} onValueChange={set_value} />;
 }
 
 /** Inbox 补充说明按需展开，内容留在同一表单中，提交失败不会卸载输入。 */

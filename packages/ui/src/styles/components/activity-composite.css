@@ -186,7 +186,6 @@ button.status-panel-item:focus-visible {
 .interaction-card { color: var(--interaction-foreground); }
 .interaction-card-meta,
 .approval-card-message,
-.question-option-description,
 .interaction-page,
 .interaction-command,
 .interaction-answer-list dt { color: var(--interaction-muted-foreground); }
@@ -197,12 +196,3 @@ button.status-panel-item:focus-visible {
 .interaction-command > summary:focus-visible { outline: none; background: var(--interaction-command-focus-background, var(--menu-item-active-background, var(--surface-field-focus))); }
 /* 审批代码与参数在聊天、浮层和 Inbox 中共用宿主的内容底色。 */
 .interaction-command { background: var(--interaction-command-background, var(--surface-object-background)); }
-.interaction-choice { accent-color: var(--interaction-choice-accent); }
-/* Both presentations share native :disabled matching, including fieldset disabling.
- * Disabled options retain their checked state without label hover/press feedback.
- */
-.question-option:not(:has(input:disabled)):hover { background: var(--surface-item-hover); }
-.question-option:has(input:checked) { background: var(--surface-item-selected); color: var(--surface-item-selected-foreground); }
-.question-option:has(input:checked):not(:has(input:disabled)):hover { background: var(--surface-item-selected-hover); }
-.question-option:not(:has(input:disabled)):active { background: var(--surface-item-pressed); }
-.question-option:has(input:checked):not(:has(input:disabled)):active { background: var(--surface-item-selected-pressed); }

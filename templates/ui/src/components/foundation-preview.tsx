@@ -33,9 +33,6 @@ import {
   DrawerHeader,
   DrawerTitle,
   DrawerTrigger,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
   Pagination,
   PaginationContent,
   PaginationEllipsis,
@@ -49,7 +46,6 @@ import {
   ProgressTrack,
   ProgressValue,
   RadioGroup,
-  RadioGroupItem,
   ScrollArea,
   ScrollAreaContent,
   ScrollAreaScrollbar,
@@ -88,14 +84,12 @@ export function FoundationPreview({ component_id }: { component_id: ShowcaseComp
       return <PreviewCanvas compact><div className="flex justify-center gap-3"><Avatar><AvatarImage src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=96&q=80" alt="Avery Stone" /><AvatarFallback>AS</AvatarFallback></Avatar><Avatar className="size-10"><AvatarFallback>DC</AvatarFallback></Avatar><Avatar className="size-12"><AvatarFallback>UI</AvatarFallback></Avatar></div></PreviewCanvas>;
     case "drawer":
       return <PreviewCanvas compact><div className="flex justify-center"><Drawer><DrawerTrigger render={<Button variant="outline" />}>Open drawer</DrawerTrigger><DrawerContent><DrawerHeader><DrawerTitle>Quick settings</DrawerTitle><DrawerDescription>Drawers keep lightweight mobile actions close to the viewport.</DrawerDescription></DrawerHeader><DrawerFooter><DrawerClose render={<Button />}>Done</DrawerClose></DrawerFooter></DrawerContent></Drawer></div></PreviewCanvas>;
-    case "input-group":
-      return <PreviewCanvas compact><InputGroup className="mx-auto max-w-md"><InputGroupAddon>https://</InputGroupAddon><InputGroupInput defaultValue="downcity.dev/components" aria-label="Component URL" /><InputGroupAddon align="inline-end">⌘K</InputGroupAddon></InputGroup></PreviewCanvas>;
     case "pagination":
       return <PreviewCanvas compact><Pagination><PaginationContent><PaginationItem><PaginationPrevious href="#previous" /></PaginationItem><PaginationItem><PaginationLink href="#one">1</PaginationLink></PaginationItem><PaginationItem><PaginationLink href="#two" isActive>2</PaginationLink></PaginationItem><PaginationItem><PaginationLink href="#three">3</PaginationLink></PaginationItem><PaginationItem><PaginationEllipsis /></PaginationItem><PaginationItem><PaginationNext href="#next" /></PaginationItem></PaginationContent></Pagination></PreviewCanvas>;
     case "progress":
       return <PreviewCanvas compact><Progress value={68} className="mx-auto flex max-w-md flex-col gap-2"><div className="flex items-center justify-between"><ProgressLabel>Component coverage</ProgressLabel><ProgressValue /></div><ProgressTrack><ProgressIndicator /></ProgressTrack></Progress></PreviewCanvas>;
     case "radio-group":
-      return <PreviewCanvas compact><RadioGroup value={selected_value} onValueChange={set_selected_value} className="mx-auto flex max-w-md flex-col gap-3"><label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="concise" />Concise</label><label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="balanced" />Balanced</label><label className="flex cursor-pointer items-center gap-2 text-sm"><RadioGroupItem value="detailed" />Detailed</label></RadioGroup></PreviewCanvas>;
+      return <PreviewCanvas compact><RadioGroup aria-label="Response style" value={selected_value} onValueChange={set_selected_value} className="mx-auto max-w-md" options={[{ value: "concise", label: "Concise" }, { value: "balanced", label: "Balanced" }, { value: "detailed", label: "Detailed" }]} /></PreviewCanvas>;
     case "scroll-area":
       return <PreviewCanvas compact><ScrollArea className="mx-auto h-44 max-w-md overflow-hidden rounded-lg border border-divider"><ScrollAreaViewport><ScrollAreaContent className="p-3"><div className="flex flex-col gap-2">{["A compact surface", "Independent scrolling", "Native keyboard access", "Shared semantic tokens", "Composable content"].map((item, index) => <div key={item} className="rounded-md bg-surface-subtle px-3 py-2 text-sm"><span className="mr-2 text-muted-foreground">{index + 1}.</span>{item}</div>)}</div></ScrollAreaContent></ScrollAreaViewport><ScrollAreaScrollbar orientation="vertical" /></ScrollArea></PreviewCanvas>;
     case "table":

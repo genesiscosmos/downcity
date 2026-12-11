@@ -4,7 +4,7 @@
  * Form/FormControl 继续使用上游上下文；外层 PresentationActions 保留激活快照和显式提交语义。
  */
 import {
-  Button, Checkbox, Input, RadioGroup, RadioGroupItem, Select, Switch, Textarea,
+  Button, Checkbox, Input, RadioGroup, Select, Switch, Textarea,
 } from "@downcity/ui";
 import {
   ACTION_STEPS, useFormName, useFormValidation, useIsStreaming, useTriggerAction,
@@ -184,21 +184,13 @@ function presentation_boolean_group({ props, switch_mode }: ComponentRenderProps
 /** 单选组继续保留原始默认值、组选中事件和即时校验。 */
 function presentation_radio_group({ props }: ComponentRenderProps<PresentationChoiceProps>) {
   const binding = use_presentation_field(props);
-  const group_id = useId();
-  if (!props.items?.length) return null;
-  return <RadioGroup id={binding.field.name} name={binding.field.name}
+  const options = (props.items ?? []).flatMap(({ props: item }) => item.value === undefined ? [] : [{
+    value: item.value, label: item.label || item.value, description: item.description,
+  }]);
+  if (!options.length) return null;
+  return <RadioGroup id={binding.field.name} name={binding.field.name} options={options}
     value={(binding.field.value as string | undefined) ?? props.defaultValue ?? ""}
-    disabled={binding.is_streaming} onValueChange={binding.change_choice} className="downcity-presentation-choice-group">
-    {props.items.map(({ props: item }, index) => {
-      const item_id = `${group_id}-${index}`;
-      return <label key={index} htmlFor={item_id} className="downcity-presentation-choice-row">
-        <RadioGroupItem id={item_id} value={item.value!} aria-describedby={item.description ? `${item_id}-description` : undefined} />
-        <span className="downcity-presentation-choice-copy">{item.label ? <span>{item.label}</span> : null}
-          {item.description ? <span id={`${item_id}-description`} className="downcity-presentation-choice-description">{item.description}</span> : null}
-        </span>
-      </label>;
-    })}
-  </RadioGroup>;
+    disabled={binding.is_streaming} onValueChange={binding.change_choice} className="downcity-presentation-choice-group" />;
 }
 
 /** 只替换已逐项核对的原语，复杂日期/卡片/Chips 继续由上游管理。 */

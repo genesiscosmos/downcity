@@ -10,6 +10,7 @@ import type { KeyboardEvent } from "react";
 import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
 import { Select } from "../select";
+import { RadioGroup } from "../radio-group";
 import { chat_model_trigger_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
 import { Button } from "../button";
@@ -223,16 +224,20 @@ function ModelDetail({ label, value }: ModelDetailProps) {
   return <div className="min-w-0"><dt className="text-[var(--chat-muted-foreground)]">{label}</dt><dd className="mt-0.5 truncate text-[var(--chat-foreground)]" title={value}>{value}</dd></div>;
 }
 
-/** 推理强度列表；留白放在滚动内容内，滚动条与模型目录保持相同对齐。 */
-export function ReasoningOptions({ efforts, selected_effort, on_select }: ReasoningOptionsProps) {
-  return <div className="dc-container-section dc-container-scroll">{efforts.map((effort) => {
-    const active = effort.id === selected_effort;
-    return <button key={effort.id} type="button" aria-pressed={active} onClick={() => void on_select(effort.id)} className={cn(model_menu_item_class_name, active && model_menu_selected_class_name)}>
-      <span className="min-w-0 flex-1 truncate">{effort.name}</span>
-      {effort.description ? <span className="sr-only">{effort.description}</span> : null}
-      {active ? <TbCheck className="ml-auto text-current" /> : null}
-    </button>;
-  })}</div>;
+/** Shared reasoning options; undefined maps to the model's own default. */
+function ReasoningOptionsContent({ efforts, selected_effort, on_select }: ReasoningOptionsProps) {
+  const translate = use_translation("chat");
+  const active = efforts.find(effort => effort.id === selected_effort)?.id ?? null;
+  return <div className="dc-container-section dc-container-scroll">
+    <RadioGroup<string | null> type="list" aria-label={translate("model.reasoning")} value={active}
+      options={[{ value: null, label: translate("model.follow_default") }, ...efforts.map(effort => ({ value: effort.id, label: effort.name, description: effort.description }))]}
+      onValueChange={value => { void on_select(value ?? undefined); }} />
+  </div>;
+}
+
+/** Render the same localized list in the form and chat model menus. */
+export function ReasoningOptions(props: ReasoningOptionsProps) {
+  return <ControlMessagesProvider translate={props.translate}><ReasoningOptionsContent {...props} /></ControlMessagesProvider>;
 }
 
 /** 聊天菜单与表单共用目录、搜索和选中逻辑。 */

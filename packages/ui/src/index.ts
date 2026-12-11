@@ -113,7 +113,6 @@ export type {
   DowncityButtonGroupOrientation,
   DowncityButtonGroupProps,
   DowncityCollapsibleSettingGroupProps,
-  DowncityFormFieldProps,
   DowncityFileUploadProps,
   DowncityDataTableColumn,
   DowncityDataTableProps,
@@ -201,8 +200,13 @@ export {
   CardTitle,
 } from "./components/card";
 export { Checkbox, NativeCheckbox, NativeRadio } from "./components/checkbox";
+export type { CheckboxProps } from "./components/checkbox";
+export { CheckboxGroup } from "./components/checkbox-group";
+export type { CheckboxGroupProps } from "./components/checkbox-group";
+export type { ChoiceContent, ChoiceOption, ChoiceType, ChoiceDensity, ChoiceGroupLayout } from "./types/choice-option";
+export { CheckboxTree } from "./components/checkbox-tree";
+export type { CheckboxTreeItem, CheckboxTreeProps } from "./types/checkbox-tree";
 export { CodeBlock } from "./components/code-block";
-export { FormField } from "./components/form-field";
 export { DataTable } from "./components/data-table";
 export { FileUpload } from "./components/file-upload";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/hover-card";
@@ -314,7 +318,8 @@ export {
 } from "./components/popover";
 export { Pagination, PaginationContent, PaginationEllipsis, PaginationItem, PaginationLink, PaginationNext, PaginationPrevious } from "./components/pagination";
 export { Progress, ProgressIndicator, ProgressLabel, ProgressTrack, ProgressValue } from "./components/progress";
-export { RadioGroup, RadioGroupItem } from "./components/radio-group";
+export { RadioGroup } from "./components/radio-group";
+export type { RadioGroupProps } from "./components/radio-group";
 export { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "./components/resizable";
 export { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaViewport } from "./components/scroll-area";
 export { Separator } from "./components/separator";

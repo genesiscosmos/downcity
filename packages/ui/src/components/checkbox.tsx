@@ -1,47 +1,65 @@
-/**
- * Downcity Checkbox 基础组件。
- *
- * 关键说明（中文）
- * - 用于多选开关、权限选择和配置项勾选。
- * - 默认保留较清晰的选中态、焦点态与错误态反馈。
- */
+"use client";
 
+/** Standalone, grouped, and native checkboxes share the same marker and state colors. */
 import type { ComponentPropsWithRef } from "react";
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { Checkbox as Primitive } from "@base-ui/react/checkbox";
 import { CheckIcon, MinusIcon } from "lucide-react";
 
 import { cn } from "../lib/utils";
+import type { ChoiceContent, ChoiceType } from "../types/choice-option";
+import { choice_option as ChoiceOption } from "./choice-option";
 
-function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
+/** One boolean field, optionally presented as a titled option. */
+export type CheckboxProps = Omit<Primitive.Root.Props, "children"> & (
+  | {
+    /** Standalone 16px control; use an external label if needed. */
+    type?: "inline";
+    /** A bare control does not render a title. */
+    label?: undefined;
+    /** A bare control does not render supporting copy. */
+    description?: never;
+    /** A bare control does not render a decorative icon. */
+    icon?: never;
+    /** A bare control does not render a trailing action. */
+    action?: never;
+  }
+  | (ChoiceContent & {
+    /** Use an inline labeled control, a compact item or an outlined block. */
+    type?: Exclude<ChoiceType, "list">;
+  })
+);
+
+/** Internal primitive adapter also used by CheckboxGroup; geometry belongs to its row. */
+export function checkbox_control({ className, ...props }: Primitive.Root.Props) {
   return (
-    <CheckboxPrimitive.Root
-      data-slot="checkbox"
-      data-control-size="compact"
-      className={(control_state) => cn(
-        "peer dc-choice dc-checkbox",
-        typeof className === "function" ? className(control_state) : className,
-      )}
-      {...props}
-    >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="dc-choice-indicator"
-      >
+    <Primitive.Root data-slot="checkbox" data-control-size="compact"
+      className={state => cn("peer dc-choice dc-checkbox", typeof className === "function" ? className(state) : className)} {...props}>
+      <Primitive.Indicator data-slot="checkbox-indicator" className="dc-choice-indicator">
         <CheckIcon data-slot="checkbox-check" />
         <MinusIcon data-slot="checkbox-mixed" />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      </Primitive.Indicator>
+    </Primitive.Root>
   );
 }
 
-/** 原生表单适配，保留 input ref/change 与浏览器勾选行为，外观与 Base UI Checkbox 同源。 */
-function NativeCheckbox({ className, ...props }: Omit<ComponentPropsWithRef<"input">, "type">) {
+const CheckboxControl = checkbox_control;
+
+function checkbox({ type = "inline", label, description, icon, action, ...props }: CheckboxProps) {
+  if (label === undefined) return <CheckboxControl {...props} />;
+  return <ChoiceOption type={type} label={label} description={description} icon={icon} action={action} id={props.id}
+    render_control={association => <CheckboxControl {...props} {...association}
+      aria-labelledby={props["aria-labelledby"] ?? (props["aria-label"] ? undefined : association["aria-labelledby"])}
+      aria-describedby={[props["aria-describedby"], association["aria-describedby"]].filter(Boolean).join(" ") || undefined} />} />;
+}
+
+/** Preserve native checkbox events, form ownership and browser reset. */
+function native_checkbox({ className, ...props }: Omit<ComponentPropsWithRef<"input">, "type">) {
   return <input {...props} type="checkbox" data-control-size="compact" className={cn("dc-choice dc-checkbox", className)} />;
 }
 
-/** 原生单选通过 name 分组；与 RadioGroupItem 共用 choice 皮肤。 */
-function NativeRadio({ className, ...props }: Omit<ComponentPropsWithRef<"input">, "type">) {
+/** Preserve native radio grouping by form and name. */
+function native_radio({ className, ...props }: Omit<ComponentPropsWithRef<"input">, "type">) {
   return <input {...props} type="radio" data-control-size="compact" className={cn("dc-choice dc-radio", className)} />;
 }
 
-export { Checkbox, NativeCheckbox, NativeRadio };
+export { checkbox as Checkbox, native_checkbox as NativeCheckbox, native_radio as NativeRadio };

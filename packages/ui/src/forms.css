@@ -3,6 +3,7 @@
 @import "./foundations/index.css";
 @import "./themes/index.css";
 @import "./styles/theme-container.css";
+@import "./styles/components/button.css";
 @import "./styles/components/field.css";
 @import "./styles/components/choice.css";
 @import "./styles/components/select.css";

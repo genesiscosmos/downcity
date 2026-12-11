@@ -1,14 +1,28 @@
 "use client";
-/** Base UI 单选组保留原生分组与表单语义，SDK choice 皮肤负责全部视觉状态。 */
+
+/** Single selection using the shared option layout and Base UI radio semantics. */
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup as Primitive } from "@base-ui/react/radio-group";
+
 import { cn } from "../lib/utils";
-const RadioGroup = Primitive;
-function RadioGroupItem<Value>({ className, ...props }: Radio.Root.Props<Value>) {
+import type { ChoiceGroupLayout } from "../types/choice-option";
+import { choice_option as ChoiceOption } from "./choice-option";
+
+/** A named choice of one string value, with null available as an explicit option. */
+export interface RadioGroupProps<Value extends string | null = string> extends Omit<Primitive.Props<Value>, "children" | "render">, ChoiceGroupLayout<Value> {}
+
+function radio_group<Value extends string | null>({ options, type = "inline", density, className, ...props }: RadioGroupProps<Value>) {
   return (
-    <Radio.Root data-slot="radio-group-item" className={(control_state) => cn("dc-choice dc-radio", typeof className === "function" ? className(control_state) : className)} {...props}>
-      <Radio.Indicator className="dc-radio-indicator" />
-    </Radio.Root>
+    <Primitive<Value> {...props} data-slot="radio-group" data-choice-type={type}
+      className={state => cn("dc-choice-group", typeof className === "function" ? className(state) : className)}>
+      {options.map(({ value, disabled, ...content }) => (
+        <ChoiceOption key={JSON.stringify(value)} type={type} density={density} {...content}
+          render_control={association => <Radio.Root {...association} data-slot="radio-group-item" className="dc-choice dc-radio" value={value} disabled={disabled}>
+            {type !== "list" ? <Radio.Indicator className="dc-radio-indicator" /> : null}
+          </Radio.Root>} />
+      ))}
+    </Primitive>
   );
 }
-export { RadioGroup, RadioGroupItem };
+
+export { radio_group as RadioGroup };

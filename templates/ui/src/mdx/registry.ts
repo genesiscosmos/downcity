@@ -10,7 +10,6 @@ import AlertDocument from "../content/components/alert.mdx";
 import AlertDialogDocument from "../content/components/alert-dialog.mdx";
 import AvatarDocument from "../content/components/avatar.mdx";
 import ButtonDocument from "../content/components/button.mdx";
-import ButtonGroupDocument from "../content/components/button-group.mdx";
 import CardDocument from "../content/components/card.mdx";
 import ChatDocument from "../content/components/chat.mdx";
 import CheckboxDocument from "../content/components/checkbox.mdx";
@@ -23,8 +22,6 @@ import DrawerDocument from "../content/components/drawer.mdx";
 import DropdownMenuDocument from "../content/components/dropdown-menu.mdx";
 import EmptyDocument from "../content/components/empty.mdx";
 import InputDocument from "../content/components/input.mdx";
-import InputGroupDocument from "../content/components/input-group.mdx";
-import FormFieldDocument from "../content/components/form-field.mdx";
 import FileUploadDocument from "../content/components/file-upload.mdx";
 import HoverCardDocument from "../content/components/hover-card.mdx";
 import ImagePreviewDocument from "../content/components/image-preview.mdx";
@@ -69,7 +66,6 @@ export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentCompo
   avatar: AvatarDocument,
   badge: BadgeDocument,
   button: ButtonDocument,
-  "button-group": ButtonGroupDocument,
   card: CardDocument,
   chat: ChatDocument,
   checkbox: CheckboxDocument,
@@ -81,12 +77,10 @@ export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentCompo
   drawer: DrawerDocument,
   "dropdown-menu": DropdownMenuDocument,
   empty: EmptyDocument,
-  "form-field": FormFieldDocument,
   "file-upload": FileUploadDocument,
   "hover-card": HoverCardDocument,
   "image-preview": ImagePreviewDocument,
   input: InputDocument,
-  "input-group": InputGroupDocument,
   item: ItemDocument,
   kbd: KbdDocument,
   menu: MenuDocument,

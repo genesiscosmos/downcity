@@ -17,3 +17,15 @@ export function Example() {
 ```
 
 `Label.htmlFor` 应与 `Input.id` 对应，错误状态同时设置 `aria-invalid`。
+
+## InputGroup
+
+需要前后缀时，使用 `InputGroup` 共用一个输入表面。
+
+```tsx
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@downcity/ui";
+
+export function Example() {
+  return <InputGroup><InputGroupAddon>https://</InputGroupAddon><InputGroupInput aria-label="URL" /></InputGroup>;
+}
+```
