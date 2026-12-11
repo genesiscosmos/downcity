@@ -242,10 +242,8 @@ export {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  dropdown_menu_sub as DropdownMenuSub,
   dropdown_menu_sub as DropdownMenuSubmenu,
   DropdownMenuSubContent,
   DropdownMenuSubmenuTrigger,
-  DropdownMenuSubmenuTrigger as DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 };

@@ -6,7 +6,6 @@
  * - 这里只放跨组件共享或对外公开的类型，不放实现细节。
  */
 
-import type { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import type { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import type { ToggleGroup as ToggleGroupPrimitive } from "@base-ui/react/toggle-group";
 import type { Command as CommandPrimitive } from "cmdk";
@@ -178,9 +177,6 @@ export type DowncityCardSize = "default" | "sm";
  */
 export type DowncityDropdownMenuItemVariant = "default" | "destructive";
 
-/** ContextMenu 菜单项支持的视觉变体。 */
-export type DowncityContextMenuItemVariant = "default" | "destructive";
-
 /** Item 通用内容项支持的视觉变体。 */
 export type DowncityItemVariant = "default" | "outline" | "muted";
 
@@ -226,30 +222,6 @@ export type DowncityCommandInputProps = React.ComponentPropsWithoutRef<
   /** 搜索输入框左侧展示的可选自定义内容。 */
   leading?: React.ReactNode;
 };
-
-/** ContextMenu 浮层属性。 */
-export interface DowncityContextMenuContentProps
-  extends ContextMenuPrimitive.Popup.Props {
-  /** 内层滚动区样式；内容高度上限应放在这里，圆角 Popup 只负责裁剪。 */
-  scroll_class_name?: string;
-  /** 浮层相对指针锚点的对齐方向。 */
-  align?: ContextMenuPrimitive.Positioner.Props["align"];
-  /** 浮层与对齐位置之间的横向偏移量。 */
-  alignOffset?: ContextMenuPrimitive.Positioner.Props["alignOffset"];
-  /** 浮层相对指针锚点出现的一侧。 */
-  side?: ContextMenuPrimitive.Positioner.Props["side"];
-  /** 浮层与指针锚点之间的距离。 */
-  sideOffset?: ContextMenuPrimitive.Positioner.Props["sideOffset"];
-}
-
-/** ContextMenu 普通菜单项属性。 */
-export interface DowncityContextMenuItemProps
-  extends ContextMenuPrimitive.Item.Props {
-  /** 是否增加左侧缩进，以便与带图标的菜单项对齐。 */
-  inset?: boolean;
-  /** 菜单项的视觉语义。 */
-  variant?: DowncityContextMenuItemVariant;
-}
 
 /** Toaster 属性；实现会忽略 Sonner 的旧 theme 输入并继承 ThemeContainer。 */
 export type DowncityToasterProps = ToasterProps;

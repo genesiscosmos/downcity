@@ -8,7 +8,6 @@ export const chat_model_trigger_class_name = "h-(--ui-control-height-24) w-auto 
 
 // Portal 根显式选择 Surface，字段直接消费该根的共享契约。
 export const model_popover_class_name = "dc-menu-surface";
-export const model_preview_class_name = "dc-hover-card dc-floating-motion rounded-surface p-0";
 
 export const model_menu_item_class_name = "dc-menu-item";
 export const model_menu_selected_class_name = "dc-menu-item-selected";

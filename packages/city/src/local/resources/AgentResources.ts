@@ -1,4 +1,4 @@
-/** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除受执行和引用门禁保护。 */
+/** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除交给独立编排。 */
 import { normalize_agent_role, is_model_reference } from "@downcity/type";
 import { create_agent_id } from "../repositories/AgentRepository.js";
 import { AgentDeletion } from "./AgentDeletion.js";
@@ -14,7 +14,7 @@ export class AgentResources {
   readonly deletion: AgentDeletion;
 
   constructor(private readonly dependencies: ResourceDependencies) {
-    this.deletion = new AgentDeletion(dependencies, dependencies.agent_deletion_owners ?? []);
+    this.deletion = new AgentDeletion(dependencies);
   }
 
   /** 登记与运行实例的并集，运行状态只从当前宿主取得。 */

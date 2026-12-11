@@ -74,8 +74,7 @@ export type { TownResponseOpen, TownResponseChunk } from "./resources/TownServic
 export type { ResourceChange } from "./resources/types/ResourceChange.js";
 
 
-export type { AgentDeletionFinding, AgentDeletionOwner, AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResult, AgentDeletionOperationResult } from "./resources/types/AgentDeletion.js";
-export { create_agent_lifecycle_owner, create_shell_agent_owner, collect_power_agent_owners } from "./resources/AgentDeletionOwners.js";
+export type { AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResult, AgentDeletionOperationResult } from "./resources/types/AgentDeletion.js";
 
 export { read_power_manifest, resolve_power_entry } from "./powers/PowerManifest.js";
 export type { PowerManifest } from "./powers/PowerManifest.js";

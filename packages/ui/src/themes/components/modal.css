@@ -1,5 +1,5 @@
 /**
- * 弹层颜色契约：Dialog、AlertDialog、Sheet、Drawer 与 Desktop 共用。
+ * 弹层颜色契约：Dialog、Dialog.Alert、Sheet 与 Desktop 共用。
  * 主题只声明角色变量；布局、绘制和交互状态由 styles/components/modal.css 拥有。
  */
 :where(:root), [data-theme] {

@@ -413,6 +413,12 @@ export class Agent {
     await this.resolve_delegations().resume();
   }
 
+  /** 删除前永久关闭新 Session 执行，收口所有已受理的 Session 后才允许释放 Agent。 */
+  async stop_sessions_for_removal(): Promise<void> {
+    this.session_manager.close_for_removal();
+    await this.session_manager.stop_executing_sessions();
+  }
+
   /** 停止绑定到指定 Workspace 的运行中 Session，并释放后台标题任务。 */
   async release_workspace(workspace_id: string): Promise<void> {
     await this.session_manager.stop_executing_sessions(workspace_id);

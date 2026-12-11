@@ -1,7 +1,7 @@
 /** Nonmodal popup skins; shared short fade-in and immediate exit preserve Base UI lifecycle semantics. */
 @import "../container.css";
 @layer components {
-  .dc-popover, .dc-hover-card {
+  .dc-popover {
     z-index: 50;
     width: 18rem;
     overflow: hidden;
@@ -13,14 +13,6 @@
     outline: none;
   }
   .dc-popover { --section_padding: var(--ui-spacing); }
-  .dc-hover-card {
-    padding: calc(var(--ui-spacing) * 3);
-    border-color: var(--hover-card-border, var(--surface-border));
-    background: var(--hover-card-background, var(--surface-background));
-    color: var(--hover-card-foreground, var(--surface-foreground));
-    font-size: var(--ui-font-size-sm);
-    line-height: var(--ui-line-height-sm);
-  }
   .dc-tooltip {
     z-index: 50;
     position: relative;
@@ -58,6 +50,6 @@
   .dc-floating-motion:where(:not(.dc-floating-instant)):where([data-starting-style], [data-ending-style]) { opacity: 0; }
   .dc-floating-motion:where([data-ending-style]) { transition: none; }
   @media (prefers-reduced-motion: reduce) {
-    .dc-popover, .dc-hover-card, .dc-tooltip, .dc-floating-motion { animation: none !important; transition: none !important; }
+    .dc-popover, .dc-tooltip, .dc-floating-motion { animation: none !important; transition: none !important; }
   }
 }

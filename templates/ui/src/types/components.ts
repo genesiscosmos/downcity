@@ -25,8 +25,6 @@ export type ShowcaseComponentId =
   | "skeleton"
   | "separator"
   | "settings"
-  | "dropdown-menu"
-  | "context-menu"
   | "popover"
   | "dialog"
   | "sheet"
@@ -46,9 +44,7 @@ export type ShowcaseComponentId =
   | "baybar-layout"
   | "accordion"
   | "alert"
-  | "alert-dialog"
   | "avatar"
-  | "drawer"
   | "pagination"
   | "progress"
   | "radio-group"
@@ -56,8 +52,7 @@ export type ShowcaseComponentId =
   | "table"
   | "file-upload"
   | "data-table"
-  | "resizable"
-  | "hover-card";
+  | "resizable";
 
 /** Sidebar 中的单个组件入口。 */
 export interface ShowcaseComponentEntry {

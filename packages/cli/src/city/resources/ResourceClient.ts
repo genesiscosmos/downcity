@@ -5,8 +5,8 @@
 import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
 import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
-import { validate_resource_input, create_agent_lifecycle_owner, create_shell_agent_owner, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
-import { read_power_agent_references, create_builtin_agent_reference_owners, read_power_configuration_agent_ids } from "@downcity/powers";
+import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
+import { read_power_agent_references, read_power_configuration_agent_ids } from "@downcity/powers";
 import { CliTownHost } from "../runtime/CliTownHost.js";
 import { resolve_cli_agent_model } from "../runtime/AgentAssembly.js";
 
@@ -93,12 +93,6 @@ export class ResourceClient {
       service = new ResourceService({ root_path: this.root_path, agents: store.agents, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
         resolve_model: selection_town ? (model_id) => resolve_cli_agent_model(model_id, selection_town) : undefined,
         power_configuration_agent_ids: (power_id, config) => read_power_configuration_agent_ids(this.root_path, power_id, config),
-        agent_deletion_owners: [
-          create_agent_lifecycle_owner(this.root_path, current_store.agents),
-          { id: "registry", inspect: async (agent_id) => current_store.agent_references(agent_id).map(details => ({ owner: "registry", status: "blocked" as const, kind: String(details.kind), details })) },
-          ...create_builtin_agent_reference_owners(this.root_path, readonly),
-          create_shell_agent_owner(this.root_path),
-        ],
         agent_references: async (agent_id) => [...current_store.agent_references(agent_id), ...await read_power_agent_references(this.root_path, agent_id, readonly)],
       });
       await service.agents.deletion.restore_admission();

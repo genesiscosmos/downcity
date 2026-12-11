@@ -2,8 +2,6 @@
 import { same_model } from "@downcity/type";
 /** 聊天与 Agent 创建共用的模型菜单；仅在场景提供保存能力时展示推理强度。 */
 
-import { PreviewCard } from "@base-ui/react/preview-card";
-import { use_theme_portal_container } from "../theme-container";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelReference } from "@downcity/type";
 import type { KeyboardEvent } from "react";
@@ -11,7 +9,7 @@ import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
 import { Select } from "../select";
 import { RadioGroup } from "../radio-group";
-import { chat_model_trigger_class_name, model_popover_class_name, model_preview_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
+import { chat_model_trigger_class_name, model_popover_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
 import { Button } from "../button";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
@@ -151,14 +149,14 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
       {filtered_models.map((model) => {
         const active = same_model(model.model, selected_model);
         return <div key={JSON.stringify(model.model)}>
-          <PreviewCard.Root>
-          <PreviewCard.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name), variant === "field" && "focus-visible:ring-2 focus-visible:ring-[var(--menu-item-focus-ring)]")} onClick={() => void on_select(model.model)} />}>
+          <Popover.Preview>
+          <Popover.Preview.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name), variant === "field" && "focus-visible:ring-2 focus-visible:ring-[var(--menu-item-focus-ring)]")} onClick={() => void on_select(model.model)} />}>
             <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class={variant === "field" ? "size-4" : "size-3.5"} />
             <span className="min-w-0 flex-1 truncate">{model.name}</span>
             {active ? <TbCheck className="ml-auto text-current" /> : null}
-          </PreviewCard.Trigger>
+          </Popover.Preview.Trigger>
           <ModelPreview model={model} />
-        </PreviewCard.Root></div>;
+        </Popover.Preview></div>;
       })}
     </div>}
     {has_shortlist ? <div className="dc-container-section"><button type="button" disabled={!effective_source} className="dc-menu-item rounded-control px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button></div> : null}
@@ -179,14 +177,9 @@ function filter_models(models: readonly ModelSummary[], query: string): readonly
 
 /** 模型条目悬停或聚焦时展示的只读详情卡。 */
 function ModelPreview({ model }: ModelDetailsProps) {
-  const container = use_theme_portal_container();
-  return <PreviewCard.Portal container={container}>
-    <PreviewCard.Positioner side="right" align="start" sideOffset={8} collisionPadding={12} className="z-[60] outline-none">
-      <PreviewCard.Popup data-surface="floating" className={cn("w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border outline-none", model_preview_class_name)}>
-        <ModelDetails model={model} />
-      </PreviewCard.Popup>
-    </PreviewCard.Positioner>
-  </PreviewCard.Portal>;
+  return <Popover.Preview.Content>
+    <ModelDetails model={model} />
+  </Popover.Preview.Content>;
 }
 /** 不依赖浮层的完整模型详情。 */
 function ModelDetailsContent({ model }: ModelDetailsProps) {

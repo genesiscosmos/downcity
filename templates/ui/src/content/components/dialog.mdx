@@ -9,11 +9,13 @@
 ## Usage
 
 ```tsx
-import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@downcity/ui";
+import { Button, Dialog } from "@downcity/ui";
 
 export function Example() {
-  return <Dialog><DialogTrigger render={<Button />}>Publish</DialogTrigger><DialogContent><DialogTitle>Publish?</DialogTitle><DialogDescription>This action is public.</DialogDescription></DialogContent></Dialog>;
+  return <Dialog><Dialog.Trigger render={<Button />}>Publish</Dialog.Trigger><Dialog.Content><Dialog.Title>Publish?</Dialog.Title><Dialog.Description>This action is public.</Dialog.Description></Dialog.Content></Dialog>;
 }
 ```
 
-`DialogContent` 必须包含 `DialogTitle`。
+`Dialog.Content` 必须包含 `Dialog.Title`。
+
+`Dialog.Alert` 用于需要明确回应的警示；`Dialog.Confirm` 负责异步确认、等待状态与失败提示。

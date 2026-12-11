@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import { TbAlertTriangle } from "react-icons/tb";
 import type { ConfirmDialogProps } from "../types/confirm-dialog";
 import { Button } from "./button";
-import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog-parts";
 
 function confirm_dialog({
   open, set_open, title, description, confirm_label, pending_label,

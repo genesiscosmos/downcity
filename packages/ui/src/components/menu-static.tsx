@@ -1,0 +1,36 @@
+/**
+ * Downcity Menu 纯展示基础原语。
+ *
+ * 关键说明（中文）
+ * - 复用 Vibecape 的菜单 surface、分组、空态与加载态。
+ * - 不替代 Base UI DropdownMenu 或 ContextMenu 的焦点管理。
+ */
+
+import type * as React from "react";
+
+import { cn } from "../lib/utils";
+
+export { MenuSurface } from "./menu-surface";
+
+function menu_group({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("dc-menu-group", className)} {...props} />;
+}
+
+function menu_label({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="menu-label" className={cn("dc-menu-label", className)} {...props} />;
+}
+
+function menu_separator({ className, ...props }: React.ComponentProps<"div">) {
+  return <div role="separator" className={cn("dc-menu-separator", className)} {...props} />;
+}
+
+function menu_empty({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("dc-menu-empty", className)} {...props} />;
+}
+
+export {
+  menu_empty as MenuEmpty,
+  menu_group as MenuGroup,
+  menu_label as MenuLabel,
+  menu_separator as MenuSeparator,
+};

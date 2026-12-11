@@ -114,7 +114,7 @@ export class Session implements AgentSession {
   /** 原地重写期间阻止新的 Prompt 进入执行队列。 */
   private replacing_history = false;
   /** 归档中的会话同步拒绝新输入，归档成功后旧句柄保持封闭。 */
-  private archive_state: "active" | "archiving" | "archived" = "active";
+  private archive_state: "active" | "archiving" | "archived" | "releasing" = "active";
   /** 集合拥有者提供的唯一归档入口，fork 继续沿用。 */
   private readonly archive_session: SessionOptions["archive_session"];
 
@@ -392,7 +392,13 @@ export class Session implements AgentSession {
 
   /** 失败可以重试；成功后旧引用不能重新执行已归档会话。 */
   finish_archive(success: boolean): void {
-    this.archive_state = success ? "archived" : "active";
+    if (this.archive_state === "archiving") this.archive_state = success ? "archived" : "active";
+  }
+
+  /** Agent 删除时永久关闭已持有句柄的输入，也拦截从异步准备返回的请求。 */
+  close_for_removal(): void {
+    this.archive_state = "releasing";
+    this.session_loop.model_retry.notify_input("released");
   }
 
   /**

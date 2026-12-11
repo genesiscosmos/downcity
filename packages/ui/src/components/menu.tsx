@@ -1,36 +1,44 @@
-/**
- * Downcity Menu 纯展示基础原语。
- *
- * 关键说明（中文）
- * - 复用 Vibecape 的菜单 surface、分组、空态与加载态。
- * - 不替代 Base UI DropdownMenu 或 ContextMenu 的焦点管理。
- */
+"use client";
 
-import type * as React from "react";
+/** Menu entry points differ only in how a shared action list is opened. */
+import { ContextMenu, ContextMenuContent, ContextMenuPortal, ContextMenuTrigger } from "./context-menu";
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
+  DropdownMenuLabel, DropdownMenuPortal, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuSubmenu, DropdownMenuSubmenuTrigger,
+  DropdownMenuSubContent, DropdownMenuTrigger,
+} from "./dropdown-menu";
+import { MenuEmpty, MenuGroup, MenuLabel, MenuSeparator } from "./menu-static";
+import { MenuItemShell, MenuSurface } from "./menu-surface";
 
-import { cn } from "../lib/utils";
+const menu_context = Object.assign(ContextMenu, {
+  Trigger: ContextMenuTrigger,
+  Content: ContextMenuContent,
+  Portal: ContextMenuPortal,
+});
 
-export { MenuSurface } from "./menu-surface";
+const menu_submenu = Object.assign(DropdownMenuSubmenu, {
+  Trigger: DropdownMenuSubmenuTrigger,
+  Content: DropdownMenuSubContent,
+});
 
-function menu_group({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("dc-menu-group", className)} {...props} />;
-}
+const Menu = Object.assign(DropdownMenu, {
+  Trigger: DropdownMenuTrigger,
+  Content: DropdownMenuContent,
+  Portal: DropdownMenuPortal,
+  Context: menu_context,
+  Submenu: menu_submenu,
+  Item: DropdownMenuItem,
+  Group: DropdownMenuGroup,
+  Label: DropdownMenuLabel,
+  Separator: DropdownMenuSeparator,
+  Shortcut: DropdownMenuShortcut,
+  CheckboxItem: DropdownMenuCheckboxItem,
+  RadioGroup: DropdownMenuRadioGroup,
+  RadioItem: DropdownMenuRadioItem,
+  Surface: MenuSurface,
+  ItemShell: MenuItemShell,
+  Static: { Group: MenuGroup, Label: MenuLabel, Separator: MenuSeparator, Empty: MenuEmpty },
+});
 
-function menu_label({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="menu-label" className={cn("dc-menu-label", className)} {...props} />;
-}
-
-function menu_separator({ className, ...props }: React.ComponentProps<"div">) {
-  return <div role="separator" className={cn("dc-menu-separator", className)} {...props} />;
-}
-
-function menu_empty({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("dc-menu-empty", className)} {...props} />;
-}
-
-export {
-  menu_empty as MenuEmpty,
-  menu_group as MenuGroup,
-  menu_label as MenuLabel,
-  menu_separator as MenuSeparator,
-};
+export { Menu };

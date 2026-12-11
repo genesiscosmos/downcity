@@ -7,7 +7,6 @@
 import BadgeDocument from "../content/components/badge.mdx";
 import AccordionDocument from "../content/components/accordion.mdx";
 import AlertDocument from "../content/components/alert.mdx";
-import AlertDialogDocument from "../content/components/alert-dialog.mdx";
 import AvatarDocument from "../content/components/avatar.mdx";
 import ButtonDocument from "../content/components/button.mdx";
 import CardDocument from "../content/components/card.mdx";
@@ -15,15 +14,11 @@ import ChatDocument from "../content/components/chat.mdx";
 import CheckboxDocument from "../content/components/checkbox.mdx";
 import CodeBlockDocument from "../content/components/code-block.mdx";
 import CommandDocument from "../content/components/command.mdx";
-import ContextMenuDocument from "../content/components/context-menu.mdx";
 import DialogDocument from "../content/components/dialog.mdx";
 import DataTableDocument from "../content/components/data-table.mdx";
-import DrawerDocument from "../content/components/drawer.mdx";
-import DropdownMenuDocument from "../content/components/dropdown-menu.mdx";
 import EmptyDocument from "../content/components/empty.mdx";
 import InputDocument from "../content/components/input.mdx";
 import FileUploadDocument from "../content/components/file-upload.mdx";
-import HoverCardDocument from "../content/components/hover-card.mdx";
 import ImagePreviewDocument from "../content/components/image-preview.mdx";
 import ItemDocument from "../content/components/item.mdx";
 import KbdDocument from "../content/components/kbd.mdx";
@@ -62,7 +57,6 @@ import type { MdxDocumentComponent } from "../types/mdx.js";
 export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentComponent> = {
   accordion: AccordionDocument,
   alert: AlertDocument,
-  "alert-dialog": AlertDialogDocument,
   avatar: AvatarDocument,
   badge: BadgeDocument,
   button: ButtonDocument,
@@ -71,14 +65,10 @@ export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentCompo
   checkbox: CheckboxDocument,
   "code-block": CodeBlockDocument,
   command: CommandDocument,
-  "context-menu": ContextMenuDocument,
   dialog: DialogDocument,
   "data-table": DataTableDocument,
-  drawer: DrawerDocument,
-  "dropdown-menu": DropdownMenuDocument,
   empty: EmptyDocument,
   "file-upload": FileUploadDocument,
-  "hover-card": HoverCardDocument,
   "image-preview": ImagePreviewDocument,
   input: InputDocument,
   item: ItemDocument,

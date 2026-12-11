@@ -66,19 +66,14 @@ export const component_groups: readonly ShowcaseComponentGroup[] = [
   {
     label: "Overlays",
     items: [
-      { id: "dropdown-menu", label: "DropdownMenu", description: "通过按钮打开操作菜单。" },
-      { id: "context-menu", label: "ContextMenu", description: "为目标区域提供右键操作。" },
       { id: "popover", label: "Popover", description: "展示轻量上下文与辅助设置。" },
       { id: "dialog", label: "Dialog", description: "承载需要确认的阻断式任务。" },
       { id: "sheet", label: "Sheet", description: "从页面边缘承载较长工作流。" },
       { id: "tooltip", label: "Tooltip", description: "提供简短的悬停或聚焦提示。" },
       { id: "command", label: "Command", description: "提供搜索、键盘导航与快速执行。" },
       { id: "toaster", label: "Toaster", description: "承载非阻断式全局反馈。" },
-      { id: "menu", label: "Menu", description: "提供无需行为依赖的菜单展示原语。" },
+      { id: "menu", label: "Menu", description: "通过按钮或右键打开共享操作菜单。" },
       { id: "image-preview", label: "ImagePreview", description: "使用任意 URL 或 data URL 预览图片。" },
-      { id: "alert-dialog", label: "AlertDialog", description: "在高风险操作前请求明确确认。" },
-      { id: "drawer", label: "Drawer", description: "以底部抽屉承载移动端的轻量操作。" },
-      { id: "hover-card", label: "HoverCard", description: "在悬停时展示非阻断式的上下文摘要。" },
     ],
   },
   {

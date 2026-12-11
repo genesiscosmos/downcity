@@ -18,7 +18,7 @@ test("timed-out execute continues to commit and result lookup never resubmits de
   const proceed = deferred();
   const completed = deferred();
   const service = new ResourceService({ root_path: root, agents, coordinator: new ResourceCoordinator(), immutable: false, workspaces: null,
-    agent_references: async () => [], agent_deletion_owners: [{ id: "fixture", inspect: async () => [] }],
+    agent_references: async () => [],
     host: { city: { agents: { get: () => null } }, release_agent: async () => { entered.resolve(); await proceed.promise; }, invalidate: () => {} },
   });
   const state = { owner: "cli", pid: process.pid, instance_id: randomUUID(), started_at: new Date().toISOString(), state: "ready", management_version: MANAGEMENT_VERSION, root_identity: get_root_identity(root) };

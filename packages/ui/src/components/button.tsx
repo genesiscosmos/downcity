@@ -11,6 +11,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
 import { cn } from "../lib/utils";
+import type { DowncityButtonVariant } from "../types/components";
 
 const button_variants = cva(
   "dc-button inline-flex flex-none items-center justify-center whitespace-nowrap border-none disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -24,7 +25,7 @@ const button_variants = cva(
         destructive: "",
         "destructive-solid": "[&_svg]:text-current",
         link: "",
-      },
+      } satisfies Record<DowncityButtonVariant, string>,
       // Shape only changes corners; it does not affect the size or variant.
       shape: {
         rounded: "",

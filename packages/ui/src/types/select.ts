@@ -1,5 +1,6 @@
 /** Data and trigger contracts shared by both Select interaction modes. */
 import type { AriaAttributes, ReactElement, ReactNode, Ref } from "react";
+import type { DowncityButtonVariant } from "./components";
 import type { FieldSizing } from "./field";
 
 /** One choice; its value is unique across the whole Select, including groups. */
@@ -42,6 +43,8 @@ export interface SelectProps extends FieldSizing, Pick<AriaAttributes, "aria-lab
   search_placeholder?: string;
   /** Message shown when the list is empty or search has no matches. */
   empty_message?: string;
+  /** Shared Button variant for the built-in trigger; defaults to ghost. A custom trigger owns its own style. */
+  trigger_variant?: DowncityButtonVariant;
   /** Custom trigger element that forwards button props and ref to its DOM node. */
   trigger?: ReactElement;
   /** DOM ID forwarded to the focusable trigger, for a label’s htmlFor association. */

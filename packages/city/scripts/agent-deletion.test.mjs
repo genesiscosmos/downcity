@@ -8,13 +8,13 @@ import { randomUUID } from "node:crypto";
 import { AgentRepository, ResourceCoordinator, ResourceService } from "../bin/local/index.js";
 import { AgentDeletionStore } from "../bin/local/resources/AgentDeletionStore.js";
 
-async function fixture(run, owners = [{ id: "fixture", inspect: async () => [] }], host) {
+async function fixture(run, host) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-deletion-"));
   try {
     const agents = new AgentRepository(root);
     agents.create({ agent_id: "example", name: "Example" });
     const coordinator = new ResourceCoordinator();
-    const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false, agent_references: async () => [], agent_deletion_owners: owners, ...(host ? { host } : {}) });
+    const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false, agent_references: async () => { throw new Error("Deletion must not inspect external references"); }, ...(host ? { host } : {}) });
     try { await run({ root, agents, coordinator, service, deletion: service.agents.deletion }); }
     finally { await service.dispose(); }
   } finally { await fs.rm(root, { recursive: true, force: true }); }
@@ -22,7 +22,7 @@ async function fixture(run, owners = [{ id: "fixture", inspect: async () => [] }
 
 test("preflight is readonly and execute/retry has one durable commit", async () => fixture(async ({ root, service, agents }) => {
   const inspect = await service.dispatch("agent.deletion.inspect", { id: "example" });
-  assert.equal(inspect.status, "ready");
+  assert.deepEqual(Object.keys(inspect).sort(), ["agent_id", "incarnation", "revision"]);
   await assert.rejects(fs.stat(path.join(root, "runtimes", "city", "agent-deletions")), { code: "ENOENT" });
   const operation_id = randomUUID();
   const first = await service.dispatch("agent.deletion.execute", { id: "example", operation_id, if_revision: inspect.revision });
@@ -34,28 +34,27 @@ test("preflight is readonly and execute/retry has one durable commit", async () 
   assert.deepEqual(retry, first);
 }));
 
-test("real references and evidence gaps remain distinct and never prepare deletion", async () => fixture(async ({ deletion, agents, root }) => {
-  const inspection = await deletion.inspect("example");
-  assert.equal(inspection.status, "needs_review");
-  assert.deepEqual(inspection.findings.map(item => item.status), ["blocked", "unknown"]);
-  await assert.rejects(deletion.execute("example", undefined, randomUUID()), error => error.code === "needs_review");
-  assert.ok(agents.get("example"));
-  await assert.rejects(fs.stat(path.join(root, "runtimes", "city", "agent-deletions")), { code: "ENOENT" });
-}, [{ id: "fixture", inspect: async () => [
-  { owner: "fixture", status: "blocked", kind: "pending_completion", details: { record_id: "real" } },
-  { owner: "fixture", status: "unknown", kind: "unknown_turn", details: { turn_id: "legacy" } },
-] }]));
-
-test("same owner report is rechecked after guard and raced reference prevents commit", async () => {
-  let guarded = false;
-  let released = false;
-  await fixture(async ({ deletion, coordinator, agents }) => {
-    assert.equal((await deletion.inspect("example")).status, "ready");
-    await assert.rejects(deletion.execute("example", undefined, randomUUID()), error => error.code === "dependency_conflict");
-    assert.equal(released, true);
-    assert.equal(coordinator.blocked_agents.has("example"), false);
-    assert.ok(agents.get("example"));
-  }, [{ id: "fixture", inspect: async () => guarded ? [{ owner: "fixture", status: "blocked", kind: "raced_reference", details: {} }] : [], guard: async () => { guarded = true; return () => { released = true; }; } }]);
+test("directory commit waits for Sessions to stop without blocking unrelated mutations", async () => {
+  const started = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  const calls = [];
+  const agent = { stop_sessions_for_removal: async () => { started.resolve(); await resume.promise; calls.push("stopped"); } };
+  const host = { city: { agents: { get: () => agent, remove: async () => { calls.push("removed"); } } },
+    release_agent: async () => { calls.push("released"); }, invalidate: () => { calls.push("committed"); } };
+  await fixture(async ({ deletion, agents, coordinator }) => {
+    const operation_id = randomUUID();
+    const pending = deletion.execute("example", undefined, operation_id);
+    try {
+      await started.promise;
+      assert.ok(agents.get("example"));
+      assert.equal((await deletion.operation_result("example", operation_id)).operation.state, "prepared");
+      assert.throws(() => coordinator.assert_available("example"), error => error.code === "resource_busy");
+      await coordinator.mutate(() => coordinator.assert_available("other"));
+    } finally { resume.resolve(); }
+    assert.equal((await pending).deleted, true);
+    assert.equal(agents.get("example"), null);
+    assert.deepEqual(calls, ["stopped", "removed", "released", "committed"]);
+  }, host);
 });
 
 test("failed runtime release has prepared receipt and same UUID can recover", async () => {
@@ -70,7 +69,7 @@ test("failed runtime release has prepared receipt and same UUID can recover", as
     fail = false;
     assert.equal((await deletion.execute("example", undefined, operation_id)).deleted, true);
     assert.equal(coordinator.blocked_agents.has("example"), false);
-  }, undefined, host);
+  }, host);
 });
 
 test("rename confirmation loss preserves commit and cannot delete same-name replacement", async () => fixture(async ({ root, agents }) => {
@@ -152,7 +151,7 @@ test("new coordinator restores prepared admission without resuming deletion", as
   const inspection = await deletion.inspect("example");
   await deletion.store.prepare("example", inspection.revision, operation_id);
   const coordinator = new ResourceCoordinator();
-  const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false, agent_references: async () => [], agent_deletion_owners: [{ id: "fixture", inspect: async () => [] }] });
+  const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false, agent_references: async () => [] });
   try {
     await service.agents.deletion.restore_admission();
     assert.equal(coordinator.blocked_agents.has("example"), true);

@@ -235,6 +235,14 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   /** 宿主资源释放期间关闭新建/恢复入口，键 * 表示整个 Agent。 */
   private readonly resource_guards = new Map<string, number>();
+  private closed_for_removal = false;
+
+  /** 同步关闭集合及现有句柄的入口，然后由调用方停止已受理的执行。 */
+  close_for_removal(): void {
+    if (this.closed_for_removal) return;
+    this.closed_for_removal = true;
+    for (const session of this.sessions_by_id.values()) session.close_for_removal();
+  }
 
   /** 同步关闭已有空闲节点的输入；任一忙碌立即拒绝，释放函数恢复尚存活节点。 */
   guard_idle(workspace_id?: string): () => void {
@@ -264,7 +272,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   /** 释放门禁同时覆盖未缓存 Session 的并发创建/恢复。 */
   private assert_resource_available(workspace_id?: string): void {
-    if (this.resource_guards.has("*") || (workspace_id && this.resource_guards.has(workspace_id))) throw Object.assign(new Error("Session resource is being released"), { code: "session_busy" });
+    if (this.closed_for_removal || this.resource_guards.has("*") || (workspace_id && this.resource_guards.has(workspace_id))) throw Object.assign(new Error("Session resource is being released"), { code: "session_busy" });
   }
 
   /** 观察已有内存实例；不打开存储、不恢复 Workspace 或 executor。 */
@@ -303,7 +311,9 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       session.has_live_execution()
       && (!workspace_id || session.workspace_id === workspace_id)
     );
-    await Promise.all(executing_sessions.map(async (session) => await session.stop()));
+    const results = await Promise.allSettled(executing_sessions.map(session => session.stop()));
+    const failures = results.flatMap((result, index) => result.status === "rejected" ? [{ id: executing_sessions[index]!.id, error: result.reason }] : []);
+    if (failures.length) throw new AggregateError(failures.map(item => item.error), `Could not stop Sessions: ${failures.map(item => item.id).join(", ")}`);
   }
 
   /** 释放全部缓存 Session 的标题后台任务。 */
@@ -853,6 +863,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
 
   /** 接管 fork 产生的 Session，确保后续读取与执行使用同一运行时实例。 */
   private register_forked_session(session: AgentManagedSession): void {
+    this.assert_resource_available(session.workspace_id);
     if (session.agent_id !== this.agent_id) {
       throw new Error(`Cannot register Session "${session.id}" for another Agent`);
     }

@@ -88,11 +88,11 @@ export class ResourceService implements ResourceDispatcher {
     }
   }
 
-  /** 收口已接受的清理并释放浏览快照；City/DB/root 租约随后由组合根逆序释放。 */
+  /** 收口已接受的删除并释放浏览快照；City/DB/root 租约随后由组合根逆序释放。 */
   async dispose(): Promise<void> {
     try { await this.dependencies.town?.dispose?.(); }
     finally {
-      try { await this.agents.deletion.store.settle_cleanup(); }
+      try { await this.agents.deletion.settle(); }
       finally { await this.sessions.dispose(); }
     }
   }

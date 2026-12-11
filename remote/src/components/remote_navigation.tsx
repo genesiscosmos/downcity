@@ -1,5 +1,5 @@
 /** Connected navigation: shared Agent menu, stable conversation rows, and connection actions. */
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@downcity/ui";
+import { Menu } from "@downcity/ui";
 import { ChevronDown, LoaderCircle, LogOut, MessageSquare, Plus, X } from "lucide-react";
 import type { Remote_workspace_props } from "../types/components";
 
@@ -18,17 +18,17 @@ export function Remote_navigation({ controller, locale, showcase, on_navigate, m
       <a className="sidebar-brand" href="https://downcity.ai" aria-label="Downcity homepage"><img src="/icon.png" alt="" width="24" height="24" /><span>Remote</span></a>
       {mobile ? <button className="icon-button" onClick={on_navigate} aria-label={text("Close navigation", "关闭导航")}><X size={18} /></button> : null}
     </div>
-    <DropdownMenu>
-      <DropdownMenuTrigger className="agent-selector" disabled={state.busy || !state.agents.length} aria-label={text("Choose agent", "选择 Agent")}>
+    <Menu>
+      <Menu.Trigger className="agent-selector" disabled={state.busy || !state.agents.length} aria-label={text("Choose agent", "选择 Agent")}>
         <span className="agent-avatar" aria-hidden="true">{(agent?.name || "A").slice(0, 1)}</span>
         <span className="agent-selector-name">{agent?.name || text("No agents available", "暂无可访问的 Agent")}</span><ChevronDown size={15} />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="remote-agent-menu" align="start" sideOffset={6}>
-        <DropdownMenuRadioGroup value={state.agent_id || ""} onValueChange={value => { on_navigate(); void controller.select_agent(value); }}>
-          {state.agents.map(item => <DropdownMenuRadioItem key={item.id} value={item.id}><span className="agent-menu-copy"><span>{item.name || item.id}</span>{item.description ? <small>{item.description}</small> : null}</span></DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </Menu.Trigger>
+      <Menu.Content className="remote-agent-menu" align="start" sideOffset={6}>
+        <Menu.RadioGroup value={state.agent_id || ""} onValueChange={value => { on_navigate(); void controller.select_agent(value); }}>
+          {state.agents.map(item => <Menu.RadioItem key={item.id} value={item.id}><span className="agent-menu-copy"><span>{item.name || item.id}</span>{item.description ? <small>{item.description}</small> : null}</span></Menu.RadioItem>)}
+        </Menu.RadioGroup>
+      </Menu.Content>
+    </Menu>
     <button className="new-conversation" disabled={state.busy || !agent} onClick={() => { on_navigate(); void controller.create_session(); }}><Plus size={16} />{text("New conversation", "新对话")}</button>
     <div className="sidebar-section-label">{text("Conversations", "会话")}{state.busy ? <LoaderCircle size={12} className="spin" aria-label={text("Loading conversations", "正在加载会话")} /> : null}</div>
     <nav className="session-list" aria-label={text("Conversations", "会话列表")}>

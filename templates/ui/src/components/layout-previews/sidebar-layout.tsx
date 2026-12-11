@@ -1,8 +1,9 @@
 /** SidebarLayout 真实组合预览：资源列表原地收窄，独立收纳 Works/Powers 并保留集合导航。 */
 import { BusinessSessionList } from "./business-session-list";
+import { SidebarExampleActions } from "./sidebar-example-actions";
 import { useState } from "react";
 import { ChevronLeft, BookOpen, ClipboardCheck, Cloud, Folder, Folders, LayoutGrid, MessageCircle, MoreHorizontal, Pin, PinOff, Plus } from "lucide-react";
-import { ActionMenu, DropdownMenuItem, Avatar, AvatarFallback, SidebarLayout, SidebarItem, Button, Switch, SIDEBAR_ICON_LIST_WIDTH, sidebar_icon_list_class_name, type ShellLayoutMode } from "@downcity/ui";
+import { Menu, Avatar, AvatarFallback, SidebarLayout, SidebarItem, Button, Switch, SIDEBAR_ICON_LIST_WIDTH, sidebar_icon_list_class_name, type ShellLayoutMode } from "@downcity/ui";
 
 /** 资源身份固定；只有模拟内容提交改变活动时间。Power 无统一内容摘要时为零。 */
 const resource_samples = [
@@ -74,7 +75,7 @@ export default function sidebar_layout_preview() {
       if (item.id !== "notes") set_work_history(current => ({ ...current, [item.id]: target }));
     }
   };
-  const resource_row = (item: typeof resources[number], icon_only: boolean) => <ActionMenu key={resource_key(item)}
+  const resource_row = (item: typeof resources[number], icon_only: boolean) => <SidebarExampleActions key={resource_key(item)}
     trigger={<Button size="icon" aria-label={`${item.name} actions`}><MoreHorizontal /></Button>}
     render_target={menu => <SidebarItem variant="agent" icon_only={icon_only} menu={menu}
     pinned={resource_pins.includes(resource_key(item))} pinned_label="Pinned" title={item.name} description={is_chat(item) ? "Chat" : item.kind === "work" ? "Work" : "Power"}
@@ -82,8 +83,8 @@ export default function sidebar_layout_preview() {
     leading={is_chat(item) ? <Avatar className="size-8"><AvatarFallback>{item.kind === "agent" ? "A" : "P"}</AvatarFallback></Avatar> : <item.icon />}
     leading_action={is_chat(item) ? { label: `Open ${item.name} panel`, expanded: directory_id === item.id, on_select: () => open_panel(item) } : undefined}
     active={is_chat(item) && mainview === `${item.name} · Chat` || Boolean(collection && selected_resource_id === item.id)} panel_expanded={directory_id === item.id} on_select={() => open_resource(item)} />}>
-    <DropdownMenuItem onClick={() => toggle_pin(resource_key(item))}>{resource_pins.includes(resource_key(item)) ? <PinOff /> : <Pin />}{resource_pins.includes(resource_key(item)) ? "Unpin" : "Pin to top"}</DropdownMenuItem>
-  </ActionMenu>;
+    <Menu.Item onClick={() => toggle_pin(resource_key(item))}>{resource_pins.includes(resource_key(item)) ? <PinOff /> : <Pin />}{resource_pins.includes(resource_key(item)) ? "Unpin" : "Pin to top"}</Menu.Item>
+  </SidebarExampleActions>;
   return (
     <div className="space-y-3">
     <div className="flex flex-wrap items-center gap-3"><Button size="compact" onClick={() => { set_mode(value => value === "hidden" ? "left" : value === "left" ? "top" : "hidden"); set_directory_id(null); }}>Layout: {mode}</Button>
@@ -94,11 +95,14 @@ export default function sidebar_layout_preview() {
       <SidebarLayout mode={mode} navigation_in_hidden navigation_only={mode === "hidden" && !has_directory} navigation_variant="panel" business_header={has_directory} business_header_full_height={has_directory}
         navigation_width={mode === "hidden" ? `${SIDEBAR_ICON_LIST_WIDTH / 16}rem` : undefined}
         header_start={has_directory ? <div className="flex min-w-0 items-center gap-1"><Button size="icon" aria-label="Collapse directory" onClick={close_directory}><ChevronLeft /></Button><span className="truncate text-xs">{directory_title}</span></div> : undefined}
-        window_actions={<ActionMenu trigger={<Button size="icon" aria-label="Add resource"><Plus /></Button>}>
-          <DropdownMenuItem onClick={() => set_mainview("Create Agent")}><MessageCircle />New Agent</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => set_mainview("Create Work")}><Folder />New Work</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => set_mainview("Create Power")}><BookOpen />New Power</DropdownMenuItem>
-        </ActionMenu>}
+        window_actions={<Menu>
+          <Menu.Trigger render={<Button size="icon" aria-label="Add resource"><Plus /></Button>} />
+          <Menu.Content align="end" sideOffset={5}>
+            <Menu.Item onClick={() => set_mainview("Create Agent")}><MessageCircle />New Agent</Menu.Item>
+            <Menu.Item onClick={() => set_mainview("Create Work")}><Folder />New Work</Menu.Item>
+            <Menu.Item onClick={() => set_mainview("Create Power")}><BookOpen />New Power</Menu.Item>
+          </Menu.Content>
+        </Menu>}
         header_actions={has_directory ? <Button size="icon" aria-label="Add directory item" onClick={() => { set_document_count(value => value + 1); set_mainview(`${directory_title} · New item`); }}><Plus /></Button> : undefined}
         header_inset={mode === "hidden" ? "4.75rem" : "4rem"} window_drag body_scroll={false}
         navigation={mode === "hidden" ? <div className={`min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1 pb-2 ${compact ? sidebar_icon_list_class_name : ""}`}>

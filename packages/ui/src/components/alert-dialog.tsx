@@ -8,7 +8,6 @@ import type * as React from "react";
 import { AlertDialog as Primitive } from "@base-ui/react/alert-dialog";
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
-const AlertDialog = Primitive.Root;
 const AlertDialogTrigger = (props: Primitive.Trigger.Props) => <Primitive.Trigger data-slot="alert-dialog-trigger" {...props} />;
 const AlertDialogClose = (props: Primitive.Close.Props) => <Primitive.Close data-slot="alert-dialog-close" {...props} />;
 function AlertDialogContent({ className, children, ...props }: Primitive.Popup.Props) {
@@ -45,4 +44,12 @@ function AlertDialogTitle({ className, ...props }: Primitive.Title.Props) {
 function AlertDialogDescription({ className, ...props }: Primitive.Description.Props) {
   return <Primitive.Description data-slot="alert-dialog-description" className={(modal_state) => cn("dc-modal-description dc-modal-copy", typeof className === "function" ? className(modal_state) : className)} {...props} />;
 }
-export { AlertDialog, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger };
+export const dialog_alert = Object.assign((props: Primitive.Root.Props) => <Primitive.Root {...props} />, {
+  Trigger: AlertDialogTrigger,
+  Close: AlertDialogClose,
+  Content: AlertDialogContent,
+  Header: AlertDialogHeader,
+  Footer: AlertDialogFooter,
+  Title: AlertDialogTitle,
+  Description: AlertDialogDescription,
+});

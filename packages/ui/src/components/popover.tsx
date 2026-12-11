@@ -7,7 +7,7 @@
  * - 用于承载轻量说明、操作补充和上下文提示。
  * - 外壳零 padding；自定义内容显式标记 dc-container-section，滚动分区再加 dc-container-scroll。
  * - Portal 沿实际挂载节点继承，不继承触发者的局部 Surface；Popup 默认 floating，可用 DOM props 覆盖。
- * - 默认浮层风格与 DropdownMenu 保持一致，降低产品内视觉断裂。
+ * - 默认浮层风格与 Menu 保持一致，降低产品内视觉断裂。
  */
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
@@ -16,6 +16,7 @@ import * as React from "react";
 import type { PopoverProps, PopoverTriggerProps, PopoverContentProps } from "../types/popover";
 import { cn } from "../lib/utils";
 import { use_theme_portal_container } from "./theme-container";
+import { popover_preview } from "./popover-preview";
 
 function popover<payload = unknown>({ ...props }: PopoverProps<payload>) {
   return <PopoverPrimitive.Root data-slot="popover" {...props} />;
@@ -69,4 +70,6 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(fun
 });
 PopoverContent.displayName = "PopoverContent";
 
-export { popover as Popover, PopoverContent, PopoverTrigger };
+export const Popover = Object.assign(popover, { Preview: popover_preview });
+export { PopoverContent, PopoverTrigger };
+export type { PopoverPreviewContentProps } from "./popover-preview";

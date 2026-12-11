@@ -26,7 +26,7 @@ export interface ResourceHost {
   assert_workspace_idle: (workspace_id: string) => Promise<void>;
   /** Workspace 预检成功后、释放之前注销宿主订阅，保留所有持久化快照/覆盖。 */
   release_workspace?: (workspace_id: string) => void | Promise<void>;
-  /** 释放 Agent 私有 main Workspace 和宿主订阅，不能停止工作。 */
+  /** Session 停止、Agent 运行实例移除后，释放其私有 main Workspace 与宿主订阅。 */
   release_agent: (agent_id: string) => Promise<void>;
   /** 按宿主既有进程环境优先级重载 Workspace Env，不统一覆盖各产品身份边界。 */
   refresh_env?: (workspace_id?: string) => Promise<void>;
@@ -54,10 +54,8 @@ export interface ResourceDependencies {
   host?: ResourceHost;
   /** 持有离线共享租约，只读 SQLite 使用 immutable 模式。 */
   immutable: boolean;
-  /** 强引用预检；返回公开地址摘要，不能返回 Power 私密配置。 */
+  /** Agent 详情与 ID 复用检查使用的外部引用摘要，不参与删除。 */
   agent_references: (agent_id: string) => Promise<Record<string, unknown>[]>;
-  /** 宿主注册的所有者报告与关入口端口；删除算法不识别具体 Power。 */
   /** 离线配置同样复用领域所有者的结构化引用提取，不在控制面搜索任意 JSON。 */
   power_configuration_agent_ids?: (power_id: string, config: Record<string, unknown>) => readonly string[];
-  agent_deletion_owners?: readonly import("./types/AgentDeletion.js").AgentDeletionOwner[];
 }

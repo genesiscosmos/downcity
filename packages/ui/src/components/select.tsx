@@ -6,6 +6,7 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { cn } from "../lib/utils";
 import type { SelectOption, SelectProps } from "../types/select";
 import { button_variants } from "./button";
 import { use_theme_portal_container } from "./theme-container";
@@ -54,7 +55,7 @@ const trigger_sizes = { compact: "compact", default: "default", large: "plus" } 
 /** Plain and searchable modes share geometry, appearance and public string values. */
 function select({
   options, value, defaultValue, on_value_change, searchable, placeholder, search_placeholder = "Search options",
-  empty_message = "No matching options", trigger, control_size = "default", className, side = "bottom", align = "start",
+  empty_message = "No matching options", trigger, trigger_variant = "ghost", control_size = "default", className, side = "bottom", align = "start",
   disabled, required, name, form, ...trigger_props
 }: SelectProps) {
   const theme_container = use_theme_portal_container();
@@ -117,8 +118,8 @@ function select({
     "data-control-size": control_size,
     "data-placeholder": placeholder_attribute,
     ...(trigger ? { className } : {
-      "data-variant": "ghost",
-      className: button_variants({ variant: "ghost", size: trigger_sizes[control_size], className: ["dc-select-trigger max-w-full", className] }),
+      "data-variant": trigger_variant,
+      className: cn(button_variants({ variant: trigger_variant, size: trigger_sizes[control_size] }), "dc-select-trigger max-w-full", className),
     }),
   };
 

@@ -55,6 +55,8 @@ export interface AgentManagedSession extends AgentSession {
   begin_archive(): void;
   /** 归档失败时恢复输入，成功时保持实例不可执行。 */
   finish_archive(success: boolean): void;
+  /** Agent 删除时永久关闭此缓存会话的新输入，不打断已接受的停止收尾。 */
+  close_for_removal(): void;
 
 }
 

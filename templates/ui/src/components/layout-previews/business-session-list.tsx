@@ -1,6 +1,7 @@
 /** 业务 Session 列表演示：局部 pin、内容时间与名称标记；示例状态不写入主资源偏好。 */
 import { useState } from "react";
-import { ActionMenu, Button, DropdownMenuItem, SidebarItem } from "@downcity/ui";
+import { SidebarExampleActions } from "./sidebar-example-actions";
+import { Menu, Button, SidebarItem } from "@downcity/ui";
 import { MessageCircle, MoreHorizontal, Pin, PinOff } from "lucide-react";
 
 /** 一条演示业务 Session 的稳定内容。 */
@@ -24,13 +25,13 @@ export function BusinessSessionList({ entries, selected, on_select, locale = "en
     || right.activity - left.activity || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
   return <>{rows.map(entry => {
     const pinned = pins.includes(entry.id);
-    return <ActionMenu key={entry.id} trigger={<Button size="icon" aria-label={is_zh ? `${entry.title} 操作` : `${entry.title} actions`}><MoreHorizontal /></Button>}
+    return <SidebarExampleActions key={entry.id} trigger={<Button size="icon" aria-label={is_zh ? `${entry.title} 操作` : `${entry.title} actions`}><MoreHorizontal /></Button>}
       render_target={menu => <SidebarItem variant="default" title={entry.title} pinned={pinned} pinned_label={is_zh ? "已置顶" : "Pinned"}
         leading={<MessageCircle />} menu={menu} active={selected === entry.id} on_select={() => on_select(entry)}
         title_suffix={entry.child_count ? <span className="dc-count rounded-chip px-1.5 py-0.5 text-2xs tabular-nums" aria-label={is_zh ? `${entry.child_count} 个后代会话` : `${entry.child_count} descendant Sessions`}>{entry.child_count}</span> : undefined} />}>
-      <DropdownMenuItem onClick={() => set_pins(current => current.includes(entry.id) ? current.filter(id => id !== entry.id) : [...current, entry.id])}>
+      <Menu.Item onClick={() => set_pins(current => current.includes(entry.id) ? current.filter(id => id !== entry.id) : [...current, entry.id])}>
         {pinned ? <PinOff /> : <Pin />}{is_zh ? pinned ? "取消置顶" : "置顶" : pinned ? "Unpin" : "Pin to top"}
-      </DropdownMenuItem>
-    </ActionMenu>;
+      </Menu.Item>
+    </SidebarExampleActions>;
   })}</>;
 }

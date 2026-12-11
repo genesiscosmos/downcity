@@ -9,7 +9,7 @@
 
 import { TbCornerDownRight, TbDots, TbLoader2, TbPencil, TbPinned, TbTrash } from "react-icons/tb";
 import { StatusPanelButton } from "./status-panel-button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../dropdown-menu";
+import { Menu } from "../menu";
 import { count_chat_composer_atoms, read_chat_composer_visible_text } from "../chat-input/chatComposerCodec";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
 import type { MessageQueueProps } from "../../types/status-panel";
@@ -36,14 +36,14 @@ function MessageQueueContent(props: MessageQueueProps) {
         </span>
           <div className="downcity-writing-text chat-text-size-content min-w-0 flex-1"><span className="chat-queued-message-text block whitespace-pre-wrap break-words">{text || translate("queue.contents", { count: atom_count })}</span>{atom_count ? (props.render_resources?.(message.input) ?? <QueuedMessageResources input={message.input} />) : null}</div>
           <StatusPanelButton size="inline-icon" aria-label={translate("queue.send_now")} title={translate("queue.send_now")} disabled={message.sending || editing} onClick={() => void props.send_queued_message(message.message_id)}><TbCornerDownRight /></StatusPanelButton>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<StatusPanelButton size="inline-icon" aria-label={translate("queue.more")} title={translate("queue.more")} disabled={message.sending || editing}><TbDots /></StatusPanelButton>} />
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={message.sending || editing} onClick={() => props.edit_queued_message(message.message_id)}><TbPencil /><span>{translate("queue.edit")}</span></DropdownMenuItem>
-              <DropdownMenuItem disabled={editing || message.sending || index <= first_pending_index} onClick={() => props.pin_queued_message(message.message_id)}><TbPinned /><span>{translate("queue.pin")}</span></DropdownMenuItem>
-              <DropdownMenuItem disabled={editing || message.sending} onClick={() => props.remove_queued_message(message.message_id)}><TbTrash /><span>{translate("queue.delete")}</span></DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Menu>
+            <Menu.Trigger render={<StatusPanelButton size="inline-icon" aria-label={translate("queue.more")} title={translate("queue.more")} disabled={message.sending || editing}><TbDots /></StatusPanelButton>} />
+            <Menu.Content align="end">
+              <Menu.Item disabled={message.sending || editing} onClick={() => props.edit_queued_message(message.message_id)}><TbPencil /><span>{translate("queue.edit")}</span></Menu.Item>
+              <Menu.Item disabled={editing || message.sending || index <= first_pending_index} onClick={() => props.pin_queued_message(message.message_id)}><TbPinned /><span>{translate("queue.pin")}</span></Menu.Item>
+              <Menu.Item disabled={editing || message.sending} onClick={() => props.remove_queued_message(message.message_id)}><TbTrash /><span>{translate("queue.delete")}</span></Menu.Item>
+            </Menu.Content>
+          </Menu>
       </div>;
     })}</div>
   </div>;

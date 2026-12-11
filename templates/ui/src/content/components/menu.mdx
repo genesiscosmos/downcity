@@ -1,11 +1,22 @@
 # Menu
 
-用于不需要焦点管理的静态菜单、加载态与空态组合；交互菜单请使用 DropdownMenu 或 ContextMenu。
+按钮菜单用 `Menu`，右键菜单用 `Menu.Context`。它们共享菜单项和 `Menu.Submenu`。
 
 <ComponentDemo component_id="menu" />
 
-## Usage
-
 ```tsx
-<MenuSurface><MenuGroup><MenuLabel>Actions</MenuLabel></MenuGroup></MenuSurface>
+import { Button, Menu } from "@downcity/ui";
+
+<Menu>
+  <Menu.Trigger render={<Button variant="outline" />}>Actions</Menu.Trigger>
+  <Menu.Content>
+    <Menu.Item onClick={rename}>Rename</Menu.Item>
+    <Menu.Submenu>
+      <Menu.Submenu.Trigger>Export</Menu.Submenu.Trigger>
+      <Menu.Submenu.Content>
+        <Menu.Item onClick={export_markdown}>Markdown</Menu.Item>
+      </Menu.Submenu.Content>
+    </Menu.Submenu>
+  </Menu.Content>
+</Menu>
 ```

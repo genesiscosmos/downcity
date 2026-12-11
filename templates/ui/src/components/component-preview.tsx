@@ -13,6 +13,8 @@ import BaybarLayoutPreview from "./layout-previews/baybar-layout.js";
 import SidebarLayoutPreview from "./layout-previews/sidebar-layout.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  Menu,
+  Dialog,
   Anchor,
   Badge,
   Annotation,
@@ -37,32 +39,9 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuShortcut,
-  ContextMenuTrigger,
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
   DefinitionDescription,
   DefinitionList,
   DefinitionTerm,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -97,11 +76,6 @@ import {
   InlineCode,
   Lead,
   ListItem,
-  MenuEmpty,
-  MenuGroup,
-  MenuLabel,
-  MenuSeparator,
-  MenuSurface,
   Muted,
   OrderedList,
   Paragraph,
@@ -403,13 +377,10 @@ function render_component_example(
     case "file-upload":
     case "data-table":
     case "resizable":
-    case "hover-card":
       return <AdvancedPreview component_id={component_id} />;
     case "accordion":
     case "alert":
-    case "alert-dialog":
     case "avatar":
-    case "drawer":
     case "pagination":
     case "progress":
     case "radio-group":
@@ -427,17 +398,17 @@ function render_component_example(
             <Button variant="destructive-solid">Delete permanently</Button>
             <Button variant="link">Details</Button>
             <Button variant="ghost" aria-label="Continue"><ArrowRightIcon /></Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger render={<Button variant="outline" aria-label="Theme actions" />}>
+            <Menu>
+              <Menu.Trigger render={<Button variant="outline" aria-label="Theme actions" />}>
                 Actions
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Environment</DropdownMenuLabel>
-                  <DropdownMenuItem>Open details</DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </Menu.Trigger>
+              <Menu.Content>
+                <Menu.Group>
+                  <Menu.Label>Environment</Menu.Label>
+                  <Menu.Item>Open details</Menu.Item>
+                </Menu.Group>
+              </Menu.Content>
+            </Menu>
             <ButtonGroup aria-label="Pages">
               <Button variant="outline">Previous</Button>
               <Button variant="outline">Next</Button>
@@ -622,28 +593,16 @@ function render_component_example(
       return <PreviewCanvas><BaybarLayoutPreview /></PreviewCanvas>;
     case "sidebar-layout":
       return <PreviewCanvas><SidebarLayoutPreview /></PreviewCanvas>;
-    case "dropdown-menu":
-      return (
-        <PreviewCanvas compact>
-          <div className="flex justify-center"><DropdownMenu><DropdownMenuTrigger render={<Button variant="outline" />}>Open menu</DropdownMenuTrigger><DropdownMenuContent><DropdownMenuGroup><DropdownMenuLabel>Project</DropdownMenuLabel><DropdownMenuItem>Open preview<DropdownMenuShortcut>⌘O</DropdownMenuShortcut></DropdownMenuItem><DropdownMenuItem>Duplicate</DropdownMenuItem></DropdownMenuGroup><DropdownMenuSeparator /><DropdownMenuGroup><DropdownMenuItem variant="destructive">Delete</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent></DropdownMenu></div>
-        </PreviewCanvas>
-      );
-    case "context-menu":
-      return (
-        <PreviewCanvas compact>
-          <ContextMenu><ContextMenuTrigger render={<div tabIndex={0} className="mx-auto flex min-h-36 max-w-sm cursor-context-menu items-center justify-center rounded-xl border border-dashed border-border-subtle text-sm text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30" />}>Right click this area</ContextMenuTrigger><ContextMenuContent><ContextMenuGroup><ContextMenuItem>Open component<ContextMenuShortcut>↵</ContextMenuShortcut></ContextMenuItem><ContextMenuItem>Copy import</ContextMenuItem></ContextMenuGroup><ContextMenuSeparator /><ContextMenuGroup><ContextMenuItem variant="destructive">Remove</ContextMenuItem></ContextMenuGroup></ContextMenuContent></ContextMenu>
-        </PreviewCanvas>
-      );
     case "popover":
       return (
         <PreviewCanvas compact>
-          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 [--section_padding:calc(var(--ui-spacing)*4)]"><section className="dc-container-section"><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></section></PopoverContent></Popover></div>
+          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 [--section_padding:calc(var(--ui-spacing)*4)]"><section className="dc-container-section"><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></section></PopoverContent></Popover><Popover.Preview><Popover.Preview.Trigger render={<Button variant="ghost" className="ml-3" />}>Preview profile</Popover.Preview.Trigger><Popover.Preview.Content><div className="space-y-1 p-3"><strong>UI Builder</strong><p className="text-xs text-muted-foreground">Maintains reusable components and public documentation.</p></div></Popover.Preview.Content></Popover.Preview></div>
         </PreviewCanvas>
       );
     case "dialog":
       return (
         <PreviewCanvas compact>
-          <div className="flex justify-center"><Dialog><DialogTrigger render={<Button variant="outline" />}>Open dialog</DialogTrigger><DialogContent><DialogHeader><DialogTitle>Publish showcase?</DialogTitle><DialogDescription>This action makes the latest component examples available.</DialogDescription></DialogHeader><DialogFooter><DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose><DialogClose render={<Button />}>Publish</DialogClose></DialogFooter></DialogContent></Dialog></div>
+          <div className="flex flex-wrap justify-center gap-2"><Dialog><Dialog.Trigger render={<Button variant="outline" />}>Open dialog</Dialog.Trigger><Dialog.Content><Dialog.Header><Dialog.Title>Publish showcase?</Dialog.Title><Dialog.Description>This action makes the latest component examples available.</Dialog.Description></Dialog.Header><Dialog.Footer><Dialog.Close render={<Button variant="ghost" />}>Cancel</Dialog.Close><Dialog.Close render={<Button />}>Publish</Dialog.Close></Dialog.Footer></Dialog.Content></Dialog><Dialog.Alert><Dialog.Alert.Trigger render={<Button variant="destructive" />}>Delete draft</Dialog.Alert.Trigger><Dialog.Alert.Content><Dialog.Alert.Header><Dialog.Alert.Title>Delete this draft?</Dialog.Alert.Title><Dialog.Alert.Description>This cannot be undone after confirmation.</Dialog.Alert.Description></Dialog.Alert.Header><Dialog.Alert.Footer><Dialog.Alert.Close render={<Button variant="ghost" />}>Cancel</Dialog.Alert.Close><Dialog.Alert.Close render={<Button variant="destructive" />}>Delete</Dialog.Alert.Close></Dialog.Alert.Footer></Dialog.Alert.Content></Dialog.Alert></div>
         </PreviewCanvas>
       );
     case "sheet":
@@ -671,7 +630,7 @@ function render_component_example(
         </PreviewCanvas>
       );
     case "menu":
-      return <PreviewCanvas compact><MenuSurface className="mx-auto w-56"><MenuGroup><MenuLabel>Project</MenuLabel><button type="button" className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-interaction-hover">Open preview</button><button type="button" className="w-full rounded-lg px-2 py-1.5 text-left text-xs hover:bg-interaction-hover">Duplicate</button></MenuGroup><MenuSeparator /><MenuEmpty>More actions appear here.</MenuEmpty></MenuSurface></PreviewCanvas>;
+      return <PreviewCanvas compact><div className="grid gap-3"><Menu><Menu.Trigger render={<Button variant="outline" />}>Open menu</Menu.Trigger><Menu.Content><Menu.Group><Menu.Label>Project</Menu.Label><Menu.Item>Open preview<Menu.Shortcut>⌘O</Menu.Shortcut></Menu.Item><Menu.Item>Duplicate</Menu.Item></Menu.Group><Menu.Separator /><Menu.Group><Menu.Item variant="destructive">Delete</Menu.Item></Menu.Group></Menu.Content></Menu><Menu.Context><Menu.Context.Trigger render={<div tabIndex={0} className="mx-auto flex min-h-36 max-w-sm cursor-context-menu items-center justify-center rounded-xl border border-dashed border-border-subtle text-sm text-muted-foreground outline-none" />}>Right click this area</Menu.Context.Trigger><Menu.Context.Content><Menu.Group><Menu.Item>Open component<Menu.Shortcut>↵</Menu.Shortcut></Menu.Item><Menu.Item>Copy import</Menu.Item></Menu.Group><Menu.Separator /><Menu.Group><Menu.Item variant="destructive">Remove</Menu.Item></Menu.Group></Menu.Context.Content></Menu.Context></div></PreviewCanvas>;
     case "image-preview":
       return <PreviewCanvas compact><ImagePreviewDemo /></PreviewCanvas>;
     case "chat":

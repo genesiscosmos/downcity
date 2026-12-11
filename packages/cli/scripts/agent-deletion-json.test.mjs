@@ -1,4 +1,4 @@
-/** CLI 删除证据隔离回归：四个历史 Turn 缺日志，stdout 仍严格为一个 JSON，Agent 保留。 */
+/** CLI 删除隔离回归：旧会话、损坏快照和外部引用都不影响 Agent 自有目录删除。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -9,9 +9,11 @@ import { randomUUID } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { AgentSessionDatabase } from "../../agent/bin/session/storage/agent-db/AgentSessionDatabase.js";
 
+import { ResourceStore } from "../../city/bin/local/index.js";
+
 const cli_path = fileURLToPath(new URL("../bin/downcity.js", import.meta.url));
 
-test("unknown Turn identities survive CLI JSON inspection without a synthetic host blocker", async () => {
+test("CLI deletes an Agent with legacy history and preserves the associated Group, Power data and Shell snapshot", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-json-"));
   const call = (args, expected = 0) => {
     const result = spawnSync(process.execPath, [cli_path, ...args, "--root", root, "--json"], { encoding: "utf8" });
@@ -28,15 +30,26 @@ test("unknown Turn identities survive CLI JSON inspection without a synthetic ho
       for (let sequence = 1; sequence <= 4; sequence++) owner.database.prepare("INSERT INTO messages(session_key,message_id,turn_id,sequence,role,state,created_at,updated_at) VALUES (?,?,?,?,'user',NULL,1,1)")
         .run(row.session_key, randomUUID(), `legacy-${sequence}`, sequence);
     } finally { owner.close(); }
+    const group_store = new ResourceStore(root, true, false);
+    try { group_store.groups.create({ group_id: "team", member_agent_ids: ["fixture"], model: { downtown: "test", id: "model" } }); }
+    finally { group_store.close(); }
+    const power_file = path.join(root, "powers", "fixture_power", "data", "agents", "fixture", "record.txt");
+    const shell_file = path.join(root, "workspaces", "shared", "shell", "broken", "snapshot.json");
+    for (const [file, content] of [[power_file, "power record"], [shell_file, "{} trailing text"]]) {
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, content);
+    }
     const inspection = call(["agent", "inspect-delete", "fixture"]).data;
-    assert.equal(inspection.status, "needs_review");
-    assert.equal(inspection.findings.length, 4);
-    assert.ok(inspection.findings.every(finding => finding.kind === "unknown_turn" && finding.details.session_id === session_id
-      && finding.details.turn_id.startsWith("legacy-") && finding.details.reason === "completion_record_missing"));
-    const denied = call(["agent", "delete", "fixture", "--yes"], 4);
-    assert.equal(denied.error.code, "needs_review");
-    assert.ok(denied.error.details.operation_id);
-    assert.equal(inspection.findings.some(finding => finding.kind === "write_gates_unverified"), false);
-    assert.equal(call(["agent", "get", "fixture"]).data.agent.registered, true);
+    assert.deepEqual(Object.keys(inspection).sort(), ["agent_id", "incarnation", "revision"]);
+    assert.equal(call(["agent", "get", "fixture"]).data.agent.references[0].group_id, "team");
+    const result = call(["agent", "delete", "fixture", "--yes", "--if-incarnation", inspection.incarnation]).data;
+    assert.equal(result.deleted, true);
+    assert.equal(result.operation.state, "completed");
+    await assert.rejects(fs.stat(path.join(root, "agents", "fixture")), { code: "ENOENT" });
+    assert.equal(await fs.readFile(power_file, "utf8"), "power record");
+    assert.equal(await fs.readFile(shell_file, "utf8"), "{} trailing text");
+    const persisted = new ResourceStore(root, false, true);
+    try { assert.deepEqual(persisted.groups.get("team").member_agent_ids, ["fixture"]); }
+    finally { persisted.close(); }
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });

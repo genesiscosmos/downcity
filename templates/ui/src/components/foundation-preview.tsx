@@ -12,27 +12,11 @@ import {
   AccordionTrigger,
   Alert,
   AlertDescription,
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
   AlertTitle,
   Avatar,
   AvatarFallback,
   AvatarImage,
   Button,
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
   Pagination,
   PaginationContent,
   PaginationEllipsis,
@@ -78,12 +62,8 @@ export function FoundationPreview({ component_id }: { component_id: ShowcaseComp
       return <PreviewCanvas compact><Accordion className="mx-auto max-w-lg" defaultValue={["runtime"]}><AccordionItem value="runtime"><AccordionTrigger>Runtime ownership</AccordionTrigger><AccordionContent className="px-2 pb-3">The host application owns state, data, and side effects.</AccordionContent></AccordionItem><AccordionItem value="styling"><AccordionTrigger>Shared styling</AccordionTrigger><AccordionContent className="px-2 pb-3">The UI package supplies tokens and composable primitives.</AccordionContent></AccordionItem></Accordion></PreviewCanvas>;
     case "alert":
       return <PreviewCanvas compact><div className="mx-auto flex max-w-lg flex-col gap-3"><Alert><div><AlertTitle>Changes saved</AlertTitle><AlertDescription>Your local component preview is up to date.</AlertDescription></div></Alert><Alert variant="destructive"><div><AlertTitle>Publish blocked</AlertTitle><AlertDescription>Resolve the required fields before continuing.</AlertDescription></div></Alert></div></PreviewCanvas>;
-    case "alert-dialog":
-      return <PreviewCanvas compact><div className="flex justify-center"><AlertDialog><AlertDialogTrigger render={<Button variant="destructive" />}>Delete draft</AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Delete this draft?</AlertDialogTitle><AlertDialogDescription>This cannot be undone after confirmation.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogClose render={<Button variant="ghost" />}>Cancel</AlertDialogClose><AlertDialogClose render={<Button variant="destructive" />}>Delete</AlertDialogClose></AlertDialogFooter></AlertDialogContent></AlertDialog></div></PreviewCanvas>;
     case "avatar":
       return <PreviewCanvas compact><div className="flex justify-center gap-3"><Avatar><AvatarImage src="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=96&q=80" alt="Avery Stone" /><AvatarFallback>AS</AvatarFallback></Avatar><Avatar className="size-10"><AvatarFallback>DC</AvatarFallback></Avatar><Avatar className="size-12"><AvatarFallback>UI</AvatarFallback></Avatar></div></PreviewCanvas>;
-    case "drawer":
-      return <PreviewCanvas compact><div className="flex justify-center"><Drawer><DrawerTrigger render={<Button variant="outline" />}>Open drawer</DrawerTrigger><DrawerContent><DrawerHeader><DrawerTitle>Quick settings</DrawerTitle><DrawerDescription>Drawers keep lightweight mobile actions close to the viewport.</DrawerDescription></DrawerHeader><DrawerFooter><DrawerClose render={<Button />}>Done</DrawerClose></DrawerFooter></DrawerContent></Drawer></div></PreviewCanvas>;
     case "pagination":
       return <PreviewCanvas compact><Pagination><PaginationContent><PaginationItem><PaginationPrevious href="#previous" /></PaginationItem><PaginationItem><PaginationLink href="#one">1</PaginationLink></PaginationItem><PaginationItem><PaginationLink href="#two" isActive>2</PaginationLink></PaginationItem><PaginationItem><PaginationLink href="#three">3</PaginationLink></PaginationItem><PaginationItem><PaginationEllipsis /></PaginationItem><PaginationItem><PaginationNext href="#next" /></PaginationItem></PaginationContent></Pagination></PreviewCanvas>;
     case "progress":

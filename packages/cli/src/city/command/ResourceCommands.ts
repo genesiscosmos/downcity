@@ -12,9 +12,9 @@ export function register_agent_resource_commands(agent: Command): void {
     .action(async (id, options) => await execute_resource_command("agent.get", options, { id }));
   resource_options(agent.command("update <agent_id>").option("--name <name>").option("--role <role...>", "Identities or roles; pass an empty string to clear").option("--description <text>").option("--model <model_id>").option("--approval-mode <mode>", "Agent approval policy: ask or always-allow").option("--unset-model").option("--instruction-file <path>").option("--if-revision <hash>"))
     .action(async (id, options) => await execute_resource_command("agent.update", options, { id }));
-  resource_options(agent.command("delete <agent_id>").description("Permanently delete Agent-owned data after reference and execution checks").option("--if-revision <hash>").option("--if-incarnation <identity>", "Delete only the inspected Agent instance").option("--operation-id <uuid>", "Resume the same deletion operation").option("--yes"))
+  resource_options(agent.command("delete <agent_id>").description("Stop the Agent's sessions and permanently delete its private data").option("--if-revision <hash>").option("--if-incarnation <identity>", "Delete only the inspected Agent instance").option("--operation-id <uuid>", "Resume the same deletion operation").option("--yes"))
     .action(async (id, options) => await execute_resource_command("agent.delete", options, { id }));
-  resource_options(agent.command("inspect-delete <agent_id>").description("Inspect references, execution and lifecycle evidence without deleting"))
+  resource_options(agent.command("inspect-delete <agent_id>").description("Read the Agent revision and directory identity for deletion"))
     .action(async (id, options) => await execute_resource_command("agent.deletion.inspect", options, { id }));
   resource_options(agent.command("deletion-result <agent_id> <operation_id>").description("Read the actual deletion commit and cleanup result"))
     .action(async (id, operation_id, options) => await execute_resource_command("agent.deletion.result", options, { id, operation_id }));

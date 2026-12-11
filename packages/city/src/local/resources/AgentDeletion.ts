@@ -1,22 +1,30 @@
 /**
- * 薄的 Agent 永久删除编排：同源预检、关入口复核、空闲 runtime 释放、提交与恢复。
- * 所有者提供引用和占用报告；本模块不解释 Power 类型、业务表或消息 JSON。
- * root 租约由宿主持有，短提交复用 ResourceCoordinator，UI 与网络超时不参与事务。
+ * Agent 永久删除：确认本地身份、关闭并停止自身会话、隔离私有目录后清理。
+ * 只在登记与提交时持有 City 变更锁；停止和清理期间其他资源可继续操作。
+ * 外部消费者保留自己的记录，不参与删除判定或存储清理。
  */
 import { randomUUID } from "node:crypto";
 import { AgentDeletionStore } from "./AgentDeletionStore.js";
 import { ResourceError, require_agent_id } from "./ResourceError.js";
 import { assert_resource_revision, resource_revision } from "./ResourceCoordinator.js";
 import type { ResourceDependencies } from "./types.js";
-import type { AgentDeletionFinding, AgentDeletionInspection, AgentDeletionOperation, AgentDeletionOwner, AgentDeletionResult, AgentDeletionOperationResult } from "./types/AgentDeletion.js";
+import type { AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResult, AgentDeletionOperationResult } from "./types/AgentDeletion.js";
 
 /** 只拥有删除顺序与操作事实，不拥有各领域资源。 */
 export class AgentDeletion {
   readonly store: AgentDeletionStore;
 
-  constructor(private readonly dependencies: ResourceDependencies, private readonly owners: readonly AgentDeletionOwner[]) {
+  /** 每个请求的独立收尾；同一请求断开重试时复用原操作。 */
+  private readonly active_requests = new Map<string, { /** 请求参数指纹。 */ key: string; /** 原请求的完整结果。 */ result: Promise<AgentDeletionResult> }>();
+
+  constructor(private readonly dependencies: ResourceDependencies) {
     this.store = new AgentDeletionStore(dependencies.root_path);
-    if (new Set(owners.map(owner => owner.id)).size !== owners.length) throw new Error("Duplicate Agent deletion owner");
+  }
+
+  /** 释放宿主资源前让已接受的删除完成，后续才释放 root 租约。 */
+  async settle(): Promise<void> {
+    await Promise.allSettled([...this.active_requests.values()].map(request => request.result));
+    await this.store.settle_cleanup();
   }
 
   /** 宿主启动先恢复未提交操作的门禁；不隐式继续删除或清理。 */
@@ -24,18 +32,11 @@ export class AgentDeletion {
     for (const agent_id of await this.store.pending_agents()) this.dependencies.coordinator.blocked_agents.add(agent_id);
   }
 
-  /** 常规预检不关入口、不释放资源；执行时仍须在入口关闭后复核。 */
+  /** 仅绑定即将确认的文件定义和目录身份，不打开 Session 库。 */
   async inspect(agent_id: string): Promise<AgentDeletionInspection> {
     require_agent_id(agent_id);
     const config = this.require_registered(agent_id);
-    const incarnation = await this.store.incarnation(agent_id);
-    const findings: AgentDeletionFinding[] = [];
-    for (const owner of this.owners) {
-      try { findings.push(...await owner.inspect(agent_id)); }
-      catch (error) { findings.push({ owner: owner.id, status: "unknown", kind: "inspection_failed", details: { reason: error instanceof Error ? error.message : "Owner inspection failed" } }); }
-    }
-    if (!this.owners.length) findings.push({ owner: "host", status: "unknown", kind: "owners_unavailable", details: {} });
-    return { agent_id, revision: resource_revision(config), incarnation, status: findings.some(item => item.status === "unknown") ? "needs_review" : findings.length ? "blocked" : "ready", findings };
+    return { agent_id, revision: resource_revision(config), incarnation: await this.store.incarnation(agent_id) };
   }
 
   /** 只读查询操作，不恢复执行、不隐式启动宿主或执行清理。 */
@@ -50,73 +51,66 @@ export class AgentDeletion {
   async execute(agent_id: string, if_revision?: string, operation_id: string = randomUUID(), if_incarnation?: string): Promise<AgentDeletionResult> {
     require_agent_id(agent_id);
     this.store.assert_operation_id(operation_id);
-    const previous = (await this.operation_result(agent_id, operation_id)).operation;
-    if (previous && if_revision !== undefined && previous.revision !== if_revision) throw new ResourceError("operation_conflict", "operation_id has a different revision", 4);
-    if (previous?.committed) return { agent_id, deleted: true, operation: await this.cleanup_committed(previous) };
-    if (previous?.state === "needs_review") throw new ResourceError("needs_review", "Deletion operation requires review", 4, false, { operation: previous });
-    const preflight = await this.inspect(agent_id);
-    if (if_incarnation !== undefined && preflight.incarnation !== if_incarnation) throw new ResourceError("revision_conflict", "Agent instance changed; inspect it before confirming deletion", 4);
-    this.assert_ready(preflight, operation_id);
-    const committed_result = await this.dependencies.coordinator.mutate(async () => {
-      // 排队期间另一个同 UUID 请求可能已经提交，先查 receipt，绝不再次解析活动目录。
+    const key = JSON.stringify([agent_id, if_revision, if_incarnation]);
+    const active = this.active_requests.get(operation_id);
+    if (active) {
+      if (active.key !== key) throw new ResourceError("operation_conflict", "operation_id belongs to a different deletion request", 4);
+      return await active.result;
+    }
+    const result = this.run(agent_id, operation_id, if_revision, if_incarnation);
+    this.active_requests.set(operation_id, { key, result });
+    try { return await result; }
+    finally { this.active_requests.delete(operation_id); }
+  }
+
+  private async run(agent_id: string, operation_id: string, if_revision?: string, if_incarnation?: string): Promise<AgentDeletionResult> {
+    const { coordinator, host } = this.dependencies;
+    let operation = await this.operation_result(agent_id, operation_id).then(result => result.operation);
+    if (operation) this.assert_request_identity(operation, if_revision, if_incarnation);
+    if (operation?.committed) return { agent_id, deleted: true, operation: await this.cleanup_committed(operation) };
+    operation = await coordinator.mutate(async () => {
       const existing = (await this.operation_result(agent_id, operation_id)).operation;
-      if (existing?.committed) return { agent_id, deleted: true, operation: existing };
+      if (existing) {
+        this.assert_request_identity(existing, if_revision, if_incarnation);
+        if (existing.committed) return existing;
+        if (existing.state === "needs_review") throw new ResourceError("needs_review", "Deletion operation requires review", 4, false, { operation: existing });
+      }
       await this.store.assert_reusable(agent_id, operation_id);
       const config = this.require_registered(agent_id);
-      assert_resource_revision(config, if_revision ?? preflight.revision);
-      if (await this.store.incarnation(agent_id) !== preflight.incarnation) throw new ResourceError("revision_conflict", "Agent instance changed before deletion", 4);
-      if (existing && (existing.revision !== resource_revision(config) || existing.incarnation !== await this.store.incarnation(agent_id))) throw new ResourceError("needs_review", "Original Agent identity changed", 4, false, { operation: existing });
-      const releases: (() => void)[] = [];
-      let operation = existing;
-      let committed = false;
-      const coordinator = this.dependencies.coordinator;
-      const was_blocked = coordinator.blocked_agents.has(agent_id);
+      assert_resource_revision(config, if_revision);
+      const revision = resource_revision(config);
+      const incarnation = await this.store.incarnation(agent_id);
+      if (if_incarnation !== undefined && incarnation !== if_incarnation) throw new ResourceError("revision_conflict", "Agent instance changed; inspect it before confirming deletion", 4);
+      if (existing && (existing.revision !== revision || existing.incarnation !== incarnation)) throw new ResourceError("needs_review", "Original Agent identity changed", 4, false, { operation: existing });
+      const prepared = existing ?? await this.store.prepare(agent_id, revision, operation_id);
       coordinator.blocked_agents.add(agent_id);
-      try {
-        for (const owner of this.owners) if (owner.guard) {
-          try { releases.push(await owner.guard(agent_id)); }
-          catch (error) {
-            if (error instanceof ResourceError) throw new ResourceError(error.code, error.message, error.exit_code, error.retryable, { ...error.details, operation_id, owner: owner.id });
-            throw new ResourceError("resource_busy", "Agent owner could not close its admission gate", 4, true, {
-              operation_id, owner: owner.id, reason: error instanceof Error ? error.message : "Owner guard failed",
-            });
-          }
-        }
-        const final_check = await this.inspect(agent_id);
-        this.assert_ready(final_check, operation_id);
-        if (final_check.incarnation !== preflight.incarnation) throw new ResourceError("revision_conflict", "Agent instance changed during inspection", 4);
-        assert_resource_revision(this.require_registered(agent_id), final_check.revision);
-        operation = await this.store.prepare(agent_id, final_check.revision, operation_id);
-        const host = this.dependencies.host;
-        if (host) {
-          await host.release_agent(agent_id);
-          if (host.city.agents.get(agent_id)) await host.city.agents.remove(agent_id);
-        }
-        operation = await this.store.commit(operation);
-        committed = operation.committed;
-        if (committed) {
-          try { host?.invalidate({ kind: "agent", id: agent_id, operation: "removed" }); } catch { /* 视图失败不改变提交事实。 */ }
-        }
-        return { agent_id, deleted: committed, operation };
-      } catch (error) {
-        if (operation) {
-          // rename 后确认丢失时重新读提交证据；不能根据异常猜测未提交。
-          operation = await this.store.read(operation_id) ?? operation;
-          committed = operation.committed;
-          operation = await this.store.note_failure(operation, error instanceof Error ? error.message : "Agent deletion failed");
-          throw new ResourceError("partial_failure", operation.error ?? "Agent deletion failed", 9, false, { operation_id, committed, deleted: committed, cleanup_pending: operation.cleanup_pending, operation });
-        }
-        throw error;
-      } finally {
-        for (const release of releases.reverse()) release();
-        // 未提交日志保留阻止新执行；同操作可恢复。预检拒绝不遗留门禁。
-        if (committed || (!operation && !was_blocked)) coordinator.blocked_agents.delete(agent_id);
-      }
+      return prepared;
     });
-    // 目录已隔离且旧 runtime 已释放；大目录递归清理仅持有原操作的去重边界。
-    // 这里必须在 mutate 返回之后执行，不能把清理 Promise 带回全局变更事务。
-    if (!committed_result.deleted) return committed_result;
-    return { ...committed_result, operation: await this.cleanup_committed(committed_result.operation) };
+    if (operation.committed) return { agent_id, deleted: true, operation: await this.cleanup_committed(operation) };
+
+    try {
+      if (host) {
+        const agent = host.city.agents.get(agent_id);
+        if (agent) {
+          await agent.stop_sessions_for_removal();
+          await host.city.agents.remove(agent_id);
+        }
+        await host.release_agent(agent_id);
+      }
+      const prepared = operation;
+      operation = await coordinator.mutate(async () => {
+        assert_resource_revision(this.require_registered(agent_id), prepared.revision);
+        const committed = await this.store.commit(prepared);
+        coordinator.blocked_agents.delete(agent_id);
+        try { host?.invalidate({ kind: "agent", id: agent_id, operation: "removed" }); } catch { /* 视图失败不改变提交事实。 */ }
+        return committed;
+      });
+    } catch (error) {
+      operation = await this.store.read(operation_id) ?? operation;
+      operation = await this.store.note_failure(operation, error instanceof Error ? error.message : "Agent deletion failed");
+      throw new ResourceError("partial_failure", operation.error ?? "Agent deletion failed", 9, false, { operation_id, committed: operation.committed, deleted: operation.committed, cleanup_pending: operation.cleanup_pending, operation });
+    }
+    return { agent_id, deleted: true, operation: await this.cleanup_committed(operation) };
   }
 
   /** 清理脱离提交事务后，读取/校验失败仍必须向调用方保留肯定提交事实。 */
@@ -131,9 +125,10 @@ export class AgentDeletion {
     }
   }
 
-  private assert_ready(inspection: AgentDeletionInspection, operation_id: string): void {
-    if (inspection.status === "ready") return;
-    throw new ResourceError(inspection.status === "needs_review" ? "needs_review" : "dependency_conflict", "Agent deletion is blocked by owner reports", 4, false, { operation_id, inspection });
+  private assert_request_identity(operation: AgentDeletionOperation, revision?: string, incarnation?: string): void {
+    if ((revision !== undefined && operation.revision !== revision) || (incarnation !== undefined && operation.incarnation !== incarnation)) {
+      throw new ResourceError("operation_conflict", "operation_id belongs to a different Agent revision or instance", 4);
+    }
   }
 
   private require_registered(agent_id: string) {

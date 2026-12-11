@@ -15,20 +15,19 @@ async function within(promise) {
   try { return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Unrelated mutation is blocked by physical cleanup")), 2000); })]); }
   finally { clearTimeout(timer); }
 }
-async function fixture(run, owner) {
+async function fixture(run) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-cleanup-"));
   const agents = new AgentRepository(root);
   agents.create({ agent_id: "example", name: "Example" });
   const coordinator = new ResourceCoordinator();
   const service = new ResourceService({ root_path: root, agents, coordinator, workspaces: null, immutable: false,
-    agent_references: async () => [], agent_deletion_owners: [owner ?? { id: "fixture", inspect: async () => [] }],
+    agent_references: async () => [],
   });
   try { await run({ root, agents, coordinator, service, deletion: service.agents.deletion }); }
   finally { await service.dispose(); await fs.rm(root, { recursive: true, force: true }); }
 }
 
-test("blocked recursive cleanup releases global mutation and owner gates while same UUID shares one cleanup", async () => {
-  let guarded = false;
+test("blocked recursive cleanup releases mutation and admission while same UUID shares one cleanup", async () => {
   await fixture(async ({ root, agents, coordinator, service, deletion }) => {
     const operation_id = randomUUID();
     const target = path.join(root, "runtimes", "city", "agent-deletions", operation_id, "agent");
@@ -45,7 +44,6 @@ test("blocked recursive cleanup releases global mutation and owner gates while s
       };
       deleting = deletion.execute("example", undefined, operation_id);
       await entered.promise;
-      assert.equal(guarded, false, "owner guard should end after old runtime invalidation and commit");
       assert.equal(coordinator.blocked_agents.has("example"), false);
       const snapshot = (await deletion.operation_result("example", operation_id)).operation;
       assert.equal(snapshot.committed, true);
@@ -78,7 +76,7 @@ test("blocked recursive cleanup releases global mutation and owner gates while s
       await Promise.allSettled([deleting, retry].filter(Boolean));
       fs.rm = original_rm;
     }
-  }, { id: "fixture", inspect: async () => [], guard: async () => { guarded = true; return () => { guarded = false; }; } });
+  });
 });
 
 test("already committed retry never acquires global mutation lock and failed cleanup can recover with a fresh store", async () => fixture(async ({ root, agents, coordinator, deletion }) => {
