@@ -325,22 +325,14 @@ export interface DowncitySidebarLayoutProps {
   footer?: React.ReactNode;
   /** Navigation rail inside the panel, displayed in left mode. */
   navigation?: React.ReactNode;
-  /** Opt into the navigation rail in hidden mode; spans the business header, body, and footer. Defaults to false. */
-  navigation_in_hidden?: boolean;
-  /** Show only navigation below the window row, filling the panel without remounting its list. Defaults to false. */
-  navigation_only?: boolean;
-  /** Rail width beside business content; defaults to 3rem, constrained to half the panel width. */
+  /** Rail width in left mode; defaults to 3rem, constrained to half the panel width. */
   navigation_width?: string;
-  /** Independent raised directory Surface beside the compact rail in hidden mode; defaults to plain. Keeps one navigation DOM mounted and switches directly without multi-stage motion. */
-  navigation_variant?: "plain" | "panel";
   /** Header placement policy; defaults to top. */
   mode?: import("./shell-layout").ShellLayoutMode;
-  /** Optional fixed top-mode header row height; defaults to content height. */
+  /** Optional fixed header row height; defaults to content height in top mode and the shell header height otherwise. */
   header_height?: string;
   /** Window-level controls independent of the business header. */
   header_controls?: React.ReactNode;
-  /** Persistent trailing window-row actions, independent of business header placement and navigation_only. SDK owns the right inset. */
-  window_actions?: React.ReactNode;
   /** Flexible leading content in the action row, after header_inset and before trailing actions. Shrinks before the actions; applications should truncate labels. */
   header_start?: React.ReactNode;
   /** Fixed business actions or a portal mounted into header_actions_ref. */
@@ -351,10 +343,8 @@ export interface DowncitySidebarLayoutProps {
   header_actions_ref?: React.Ref<HTMLDivElement>;
   /** Window controls' inline safe inset; defaults to zero. */
   header_inset?: string;
-  /** Keep business actions in the second row in hidden mode. */
-  business_header?: boolean;
-  /** Ensure the detached business action row has a full header height. */
-  business_header_full_height?: boolean;
+  /** Stable body element for application-owned focus and scroll restoration. */
+  body_ref?: React.Ref<HTMLDivElement>;
   /** Whether the body owns vertical scrolling; defaults to true. */
   body_scroll?: boolean;
   /** Enable native window dragging on window header rows. */

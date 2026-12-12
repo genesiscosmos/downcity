@@ -2,14 +2,14 @@
 
 /** Panel owns layout and scrolling; its host supplies the surface, dimensions, and behavior. */
 import { useRender } from "@base-ui/react/use-render";
-import type { ComponentPropsWithRef } from "react";
+import { forwardRef, type ComponentPropsWithRef, type ComponentPropsWithoutRef } from "react";
 import { cn } from "../lib/utils";
 
 /** The section inset, from dense lists to spacious panels. */
 export type PanelDensity = "compact" | "regular" | "comfortable";
 
 /** DOM props shared by the Panel root and its sections. */
-export interface PanelPartProps extends ComponentPropsWithRef<"div"> {
+export interface PanelPartProps extends ComponentPropsWithoutRef<"div"> {
   /** Replace the default div with an element that receives the section's props and ref. */
   render?: useRender.RenderProp;
 }
@@ -26,29 +26,29 @@ export interface PanelBodyProps extends PanelPartProps {
   scroll?: boolean;
 }
 
-function panel({ density = "regular", className, render, ref, ...props }: PanelProps) {
+const panel = forwardRef<HTMLDivElement, PanelProps>(function panel({ density = "regular", className, render, ...props }, ref) {
   return useRender({ render, ref, props: {
     "data-slot": "panel", "data-panel-density": density, className: cn("dc-container", className), ...props,
   } });
-}
+});
 
-function panel_header({ render, ref, className, ...props }: PanelPartProps) {
+const panel_header = forwardRef<HTMLDivElement, PanelPartProps>(function panel_header({ render, className, ...props }, ref) {
   return useRender({ render, ref, props: {
     "data-slot": "panel-header", className: cn("dc-container-section dc-panel-header", className), ...props,
   } });
-}
+});
 
-function panel_body({ scroll, render, ref, className, ...props }: PanelBodyProps) {
+const panel_body = forwardRef<HTMLDivElement, PanelBodyProps>(function panel_body({ scroll, render, className, ...props }, ref) {
   return useRender({ render, ref, props: {
     "data-slot": "panel-body", className: cn("dc-container-section dc-panel-body", scroll && "dc-container-scroll", className), ...props,
   } });
-}
+});
 
-function panel_footer({ render, ref, className, ...props }: PanelPartProps) {
+const panel_footer = forwardRef<HTMLDivElement, PanelPartProps>(function panel_footer({ render, className, ...props }, ref) {
   return useRender({ render, ref, props: {
     "data-slot": "panel-footer", className: cn("dc-container-section dc-panel-footer", className), ...props,
   } });
-}
+});
 
 export const Panel = Object.assign(panel, { Header: panel_header, Body: panel_body, Footer: panel_footer });
 

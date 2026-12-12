@@ -1,6 +1,7 @@
 "use client";
 
 /** 悬停和键盘聚焦预览浮层：SDK 拥有 Portal、浮层表面和定位，业务只提供内容。 */
+import { forwardRef } from "react";
 import { PreviewCard as Primitive } from "@base-ui/react/preview-card";
 import { cn } from "../lib/utils";
 import { panel_popup_render } from "./panel";
@@ -29,14 +30,14 @@ export interface PopoverPreviewContentProps extends Primitive.Popup.Props {
 }
 
 /** 有边框、无投影的详情表面，挂载到当前主题容器。 */
-function preview_content({ className, side = "right", align = "start", side_offset = 8, collision_padding = 12, render, ...props }: PopoverPreviewContentProps) {
+const preview_content = forwardRef<HTMLDivElement, PopoverPreviewContentProps>(function preview_content({ className, side = "right", align = "start", side_offset = 8, collision_padding = 12, render, ...props }, ref) {
   const theme_container = use_theme_portal_container();
   return <Primitive.Portal container={theme_container}>
     <Primitive.Positioner side={side} align={align} sideOffset={side_offset} collisionPadding={collision_padding} className="z-[60] outline-none">
-      <Primitive.Popup render={panel_popup_render("compact", render)} data-slot="popover-preview-content" data-surface="floating" className={(state) => cn("dc-popover dc-floating-motion w-80 max-w-[calc(100vw-1.5rem)]", typeof className === "function" ? className(state) : className)} {...props} />
+      <Primitive.Popup ref={ref} render={panel_popup_render("compact", render)} data-slot="popover-preview-content" data-surface="floating" className={(state) => cn("dc-popover dc-floating-motion w-80 max-w-[calc(100vw-1.5rem)]", typeof className === "function" ? className(state) : className)} {...props} />
     </Primitive.Positioner>
   </Primitive.Portal>;
-}
+});
 
 /** Keep hover behavior separate from the card or other content rendered inside the surface. */
 export const popover_preview = Object.assign(preview, { Trigger: preview_trigger, Content: preview_content });

@@ -16,13 +16,13 @@ export const ShellLayout = forwardRef<HTMLDivElement, Omit<ShellLayoutProps, "re
     <div ref={ref} data-shell-row="true" data-shell-layout={mode} data-window-drag={window_drag || undefined}
       className={cn("ui-shell-layout", className)} style={{
         "--shell-header-height": header_height, "--shell-workspace-padding": workspace_padding,
-        "--shell-main-radius": main_radius, "--shell-navigation-start-reserve": navigation_start_reserve, "--shell-navigation-end-reserve": navigation_end_reserve, "--shell-navigation-width": typeof navigation_width === "number" ? `${navigation_width}px` : navigation_width,
+        "--shell-navigation-start-reserve": navigation_start_reserve, "--shell-navigation-end-reserve": navigation_end_reserve, "--shell-navigation-width": typeof navigation_width === "number" ? `${navigation_width}px` : navigation_width,
       } as CSSProperties}>
       <div data-shell-workspace="true" className="ui-shell-workspace">
         <div data-shell-navigation-slot="true" data-shell-navigation="true" data-surface="subtle" className="ui-shell-navigation" inert={mode === "hidden"} aria-hidden={mode === "hidden"}>{navigation}</div>
         <div data-shell-workspace-body="true" data-shell-workspace-padding="true" className="ui-shell-workspace-body">
           {sidebar}
-          <main data-shell-mainview="true" data-shell-workspace-surface="true" data-surface="raised" className="ui-shell-main" style={{ minWidth: main_min_width }}>
+          <main data-shell-mainview="true" data-shell-workspace-surface="true" data-surface="raised" className="ui-shell-main" style={{ minWidth: main_min_width, "--shell-main-radius": main_radius } as CSSProperties}>
             <div data-shell-header-fallback="true" aria-hidden="true" className="ui-shell-header-fallback" />
             {children}
           </main>

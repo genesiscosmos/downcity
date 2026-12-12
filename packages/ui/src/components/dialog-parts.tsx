@@ -10,6 +10,7 @@
  * - 保留 Base UI 的状态 className、render、ref 和焦点生命周期。
  */
 
+import { forwardRef } from "react";
 import type * as React from "react";
 
 /** 弹窗宽度由 SDK 明确管理，业务只选择档位。 */
@@ -74,7 +75,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   );
 }
 
-function DialogContent({
+const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(function dialog_content({
   className,
   children,
   showCloseButton = true,
@@ -83,11 +84,12 @@ function DialogContent({
   size = "md",
   render,
   ...props
-}: DialogContentProps) {
+}, ref) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Popup
+        ref={ref}
         render={panel_popup_render("comfortable", render)}
         data-slot="dialog-content"
         data-close-button={showCloseButton && !hide_close || undefined}
@@ -108,7 +110,7 @@ function DialogContent({
       </DialogPrimitive.Popup>
     </DialogPortal>
   );
-}
+});
 
 function DialogHeader({ className, icon, icon_tone = "neutral", children, ...props }: DialogHeaderProps) {
   return <Panel.Header data-slot="dialog-header" className={cn("flex items-start gap-3", className)} {...props}>

@@ -79,6 +79,7 @@ import {
   Muted,
   OrderedList,
   Paragraph,
+  Panel,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -596,7 +597,7 @@ function render_component_example(
     case "popover":
       return (
         <PreviewCanvas compact>
-          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 [--section_padding:calc(var(--ui-spacing)*4)]"><section className="dc-container-section"><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></section></PopoverContent></Popover><Popover.Preview><Popover.Preview.Trigger render={<Button variant="ghost" className="ml-3" />}>Preview profile</Popover.Preview.Trigger><Popover.Preview.Content><div className="space-y-1 p-3"><strong>UI Builder</strong><p className="text-xs text-muted-foreground">Maintains reusable components and public documentation.</p></div></Popover.Preview.Content></Popover.Preview></div>
+          <div className="flex justify-center"><Popover><PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger><PopoverContent className="w-72 [--section_padding:calc(var(--ui-spacing)*4)]"><Panel.Body><p className="font-medium">Lightweight context</p><p className="mt-1 text-sm leading-6 text-muted-foreground">Suitable for filters, explanations, and small settings.</p></Panel.Body></PopoverContent></Popover><Popover.Preview><Popover.Preview.Trigger render={<Button variant="ghost" className="ml-3" />}>Preview profile</Popover.Preview.Trigger><Popover.Preview.Content><div className="space-y-1 p-3"><strong>UI Builder</strong><p className="text-xs text-muted-foreground">Maintains reusable components and public documentation.</p></div></Popover.Preview.Content></Popover.Preview></div>
         </PreviewCanvas>
       );
     case "dialog":

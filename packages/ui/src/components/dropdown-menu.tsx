@@ -21,7 +21,7 @@ import type {
   DropdownMenuSeparatorProps, DropdownMenuShortcutProps,
 } from "../types/menu";
 import { panel_popup_render } from "./panel";
-import { MenuSurface, MenuItemShell, menu_surface_class_name, menu_item_shell_class_name } from "./menu-surface";
+import { MenuSurface, menu_surface_class_name, menu_item_shell_class_name } from "./menu-surface";
 import { use_theme_portal_container } from "./theme-container";
 
 function dropdown_menu<payload = unknown>({ ...props }: DropdownMenuProps<payload>) {
@@ -82,8 +82,8 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
 });
 DropdownMenuContent.displayName = "DropdownMenuContent";
 
-const DropdownMenuGroup = React.forwardRef<HTMLDivElement, DropdownMenuGroupProps>(function dropdown_menu_group(props, ref) {
-  return <MenuPrimitive.Group ref={ref} data-slot="dropdown-menu-group" {...props} />;
+const DropdownMenuGroup = React.forwardRef<HTMLDivElement, DropdownMenuGroupProps>(function dropdown_menu_group({ className, ...props }, ref) {
+  return <MenuPrimitive.Group ref={ref} data-slot="dropdown-menu-group" className={state => cn("dc-menu-group", typeof className === "function" ? className(state) : className)} {...props} />;
 });
 DropdownMenuGroup.displayName = "DropdownMenuGroup";
 
@@ -115,10 +115,10 @@ const DropdownMenuItem = React.forwardRef<HTMLDivElement, DropdownMenuItemProps>
     ref={ref}
     data-slot="dropdown-menu-item"
     data-inset={inset}
-    data-selected={is_selected ? "" : undefined}
+    data-selected={is_selected || undefined}
     data-variant={variant}
-    render={render ?? <MenuItemShell />}
-    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    render={render}
+    className={(control_state) => cn(menu_item_shell_class_name, typeof className === "function" ? className(control_state) : className)}
     {...props}
   />;
 });
@@ -136,12 +136,12 @@ const DropdownMenuSubmenuTrigger = React.forwardRef<HTMLDivElement, DropdownMenu
     ref={ref}
     data-slot="dropdown-menu-sub-trigger"
     data-inset={inset}
-    render={render ?? <MenuItemShell />}
-    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    render={render}
+    className={(control_state) => cn(menu_item_shell_class_name, typeof className === "function" ? className(control_state) : className)}
     {...props}
   >
     {children}
-    <TbChevronRight className="dc-menu-sub-arrow ml-auto" aria-hidden />
+    <TbChevronRight className="dc-menu-sub-arrow" aria-hidden />
   </MenuPrimitive.SubmenuTrigger>;
 });
 DropdownMenuSubmenuTrigger.displayName = "DropdownMenuSubmenuTrigger";
@@ -160,20 +160,20 @@ const DropdownMenuCheckboxItem = React.forwardRef<HTMLDivElement, DropdownMenuCh
     ref={ref}
     data-slot="dropdown-menu-checkbox-item"
     data-inset={inset}
-    render={render ?? <MenuItemShell />}
-    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    render={render}
+    className={(control_state) => cn(menu_item_shell_class_name, typeof className === "function" ? className(control_state) : className)}
     {...props}
   >
-    <MenuPrimitive.CheckboxItemIndicator keepMounted className="flex size-3.5 shrink-0 items-center justify-center data-[unchecked]:opacity-0">
-      <TbCheck className="size-3.5" aria-hidden />
+    <MenuPrimitive.CheckboxItemIndicator keepMounted className="dc-menu-check">
+      <TbCheck aria-hidden />
     </MenuPrimitive.CheckboxItemIndicator>
     {children}
   </MenuPrimitive.CheckboxItem>;
 });
 DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
 
-const DropdownMenuRadioGroup = React.forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(function dropdown_menu_radio_group(props, ref) {
-  return <MenuPrimitive.RadioGroup ref={ref} data-slot="dropdown-menu-radio-group" {...props} />;
+const DropdownMenuRadioGroup = React.forwardRef<HTMLDivElement, DropdownMenuRadioGroupProps>(function dropdown_menu_radio_group({ className, ...props }, ref) {
+  return <MenuPrimitive.RadioGroup ref={ref} data-slot="dropdown-menu-radio-group" className={state => cn("dc-menu-group", typeof className === "function" ? className(state) : className)} {...props} />;
 });
 DropdownMenuRadioGroup.displayName = "DropdownMenuRadioGroup";
 
@@ -184,12 +184,12 @@ const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadio
     ref={ref}
     data-slot="dropdown-menu-radio-item"
     data-inset={inset}
-    render={render ?? <MenuItemShell />}
-    className={(control_state) => cn(menu_item_shell_class_name, inset && "pl-8", typeof className === "function" ? className(control_state) : className)}
+    render={render}
+    className={(control_state) => cn(menu_item_shell_class_name, typeof className === "function" ? className(control_state) : className)}
     {...props}
   >
-    <MenuPrimitive.RadioItemIndicator keepMounted className="flex size-3.5 shrink-0 items-center justify-center data-[unchecked]:opacity-0">
-      <TbCheck className="size-3.5" aria-hidden />
+    <MenuPrimitive.RadioItemIndicator keepMounted className="dc-menu-check">
+      <TbCheck aria-hidden />
     </MenuPrimitive.RadioItemIndicator>
     {children}
   </MenuPrimitive.RadioItem>;

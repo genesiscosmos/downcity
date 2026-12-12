@@ -4,6 +4,7 @@
  * 共享 modal 皮肤与主题 Portal，Base UI 保留警示语义、焦点和关闭约束。
  * 外层 Popup 裁剪圆角，内部正文单独滚动，表单和 ref 继续由 Popup 接收。
  */
+import { forwardRef } from "react";
 import type * as React from "react";
 import { AlertDialog as Primitive } from "@base-ui/react/alert-dialog";
 import { cn } from "../lib/utils";
@@ -12,13 +13,14 @@ import { Panel, panel_popup_render } from "./panel";
 import { use_theme_portal_container } from "./theme-container";
 const AlertDialogTrigger = (props: Primitive.Trigger.Props) => <Primitive.Trigger data-slot="alert-dialog-trigger" {...props} />;
 const AlertDialogClose = (props: Primitive.Close.Props) => <Primitive.Close data-slot="alert-dialog-close" {...props} />;
-function AlertDialogContent({ className, children, render, ...props }: Primitive.Popup.Props) {
+const AlertDialogContent = forwardRef<HTMLDivElement, Primitive.Popup.Props>(function alert_dialog_content({ className, children, render, ...props }, ref) {
   const theme_container = use_theme_portal_container();
   return (
     <Primitive.Portal container={theme_container}>
       <Primitive.Backdrop data-slot="alert-dialog-overlay" className="dc-modal-backdrop dc-dialog-backdrop" />
       <Primitive.Viewport className="dc-modal-viewport">
         <Primitive.Popup
+          ref={ref}
           render={panel_popup_render("comfortable", render)}
           data-slot="alert-dialog-content"
           data-surface="floating"
@@ -30,7 +32,7 @@ function AlertDialogContent({ className, children, render, ...props }: Primitive
       </Primitive.Viewport>
     </Primitive.Portal>
   );
-}
+});
 
 function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <Panel.Header data-slot="alert-dialog-header" className={cn("dc-alert-dialog-header", className)} {...props} />;

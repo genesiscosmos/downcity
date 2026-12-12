@@ -12,7 +12,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva } from "class-variance-authority";
 import { Children } from "react";
-import type { BadgeProps } from "../types/badge";
+import type { BadgeCountProps, BadgeProps } from "../types/badge";
 
 import { cn } from "../lib/utils";
 
@@ -31,7 +31,7 @@ const badge_variants = cva(
   },
 );
 
-function Badge({
+function badge({
   className,
   tone = "neutral",
   emphasis = "default",
@@ -68,4 +68,24 @@ function Badge({
   });
 }
 
-export { Badge, badge_variants };
+/** Keeps numeric markers compact while retaining the Surface's count and unread colors. */
+function badge_count({ className, unread = false, render, ...props }: BadgeCountProps) {
+  return useRender({
+    defaultTagName: "span",
+    props: mergeProps<"span">(
+      {
+        className: cn("dc-count inline-flex min-h-(--ui-count-badge-size) min-w-(--ui-count-badge-size) shrink-0 items-center justify-center rounded-full px-1 text-[10px] leading-4 tabular-nums whitespace-nowrap align-middle", className),
+      },
+      props,
+    ),
+    render,
+    state: { slot: "count-badge", unread },
+    // CSS 使用显式 true 值；保留 render state 中的原生布尔语义。
+    stateAttributesMapping: {
+      unread: (value) => value ? { "data-unread": "true" } : null,
+    },
+  });
+}
+
+export const Badge = Object.assign(badge, { Count: badge_count });
+export { badge_variants };

@@ -79,7 +79,7 @@ export type ContextMenuContentProps = Omit<DropdownMenuContentProps, "positionMe
 export type ContextMenuItemProps = DropdownMenuItemProps;
 /** 圆角菜单表面。 */
 export interface MenuSurfaceProps extends HTMLAttributes<HTMLDivElement> {
-  /** 仅作用于内层滚动区的样式，默认高度不超过可用空间与 20rem。 */
+  /** 仅作用于内层列表的样式；浮层超出定位器的可用高度时自动滚动。 */
   scroll_class_name?: string;
 }
 /** 菜单项视觉外壳；交互和 ARIA 由菜单组件注入。 */

@@ -12,8 +12,8 @@
 .ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-navigation:empty { width: 0; }
 .ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-workspace-body { grid-area: 1 / 2; }
 .ui-shell-layout[data-shell-layout="hidden"] > .ui-shell-workspace > .ui-shell-navigation { display: none; }
-/** 主页面与业务目录共用表面和外框，明暗配色由各自的 raised 角色解析。 */
-.ui-shell-main, .ui-sidebar-directory-inner {
+/** 主页面的表面与外框由 MainView 持有，颜色来自当前主题。 */
+.ui-shell-main {
   background: var(--surface-background); color: var(--surface-foreground);
   border: 1px solid var(--surface-border);
 }
@@ -48,55 +48,14 @@
 :is(.ui-main-view-header, .ui-baybar-header, .ui-sidebar-window-header)[data-window-drag] :is(button, input, textarea, select, a, [role="button"], [contenteditable="true"]) { -webkit-app-region: no-drag; }
 @media (prefers-reduced-motion: reduce) { .ui-panel-resize-handle > span { transition: none; } }
 .ui-sidebar-layout { display: grid; flex: 1; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
-.ui-sidebar-header-content { min-width: 0; overflow: hidden; }
-.ui-sidebar-window-header { display: flex; min-width: 0; align-items: center; justify-content: end; overflow: hidden; }
+.ui-sidebar-header-content { flex: 1; min-width: 0; overflow: hidden; }
+.ui-sidebar-window-header { display: flex; min-width: 0; align-items: center; justify-content: end; gap: 0.25rem; overflow: hidden; }
 .ui-sidebar-window-controls { min-width: 0; max-width: 100%; -webkit-app-region: no-drag; }
-.ui-sidebar-window-actions { display: flex; flex-shrink: 0; height: 100%; align-items: center; margin-inline-start: auto; -webkit-app-region: no-drag; }
-.ui-sidebar-header-actions { gap: 0.25rem; }
 .ui-sidebar-header-start { flex: 1; min-width: 0; overflow: hidden; }
-.ui-sidebar-action-host { height: 100%; flex-shrink: 0; -webkit-app-region: no-drag; }
-.ui-sidebar-rail { min-width: 0; min-height: 0; overflow: hidden; }
+.ui-sidebar-action-host { display: flex; align-items: center; gap: 0.25rem; margin-inline-start: auto; height: 100%; flex-shrink: 0; -webkit-app-region: no-drag; }
+.ui-sidebar-rail { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .ui-sidebar-body { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .ui-sidebar-body[data-scroll] { overflow-y: auto; }
 .ui-sidebar-footer { min-width: 0; }
-
-/** Split hidden navigation: switches directly between full list and compact rail + independent raised directory panel. */
-.ui-sidebar-split {
-  --sidebar-directory-inset: calc(0.25rem + var(--ui-scrollbar-size, 4px));
-  grid-template-columns: minmax(0, var(--sidebar-navigation-width)) minmax(0, 1fr);
-  grid-template-rows: var(--shell-header-height, 2.5rem) minmax(0, 1fr);
-}
-.ui-sidebar-split[data-navigation-only="true"] { grid-template-columns: minmax(0, 1fr) 0px; }
-.ui-sidebar-split-window { grid-area: 1 / 1 / 2 / -1; padding-inline-start: var(--sidebar-header-inset); padding-inline-end: var(--surface-container-inset, 0.75rem); }
-.ui-sidebar-split > .ui-sidebar-rail { display: flex; flex-direction: column; grid-area: 2 / 1; }
-.ui-sidebar-directory {
-  grid-area: 2 / 2; min-width: 0; min-height: 0; overflow: hidden;
-  padding-inline-end: var(--shell-workspace-padding, 0.3125rem);
-  padding-block-end: var(--shell-workspace-padding, 0.3125rem);
-  box-sizing: border-box;
-}
-.ui-sidebar-split[data-navigation-only="true"] > .ui-sidebar-directory { display: none; }
-/** Fixed controls use the total inset; stable native scroll lanes are counted once by scroll content. */
-.ui-sidebar-directory-inner {
-  --surface-container-inset: var(--sidebar-directory-inset);
-  --surface-container-scrollbar-width: var(--ui-scrollbar-size, 4px);
-  display: flex; flex-direction: column; width: 100%; height: 100%; min-width: 0; min-height: 0;
-  border-radius: var(--shell-main-radius, 0.75rem);
-  overflow: hidden;
-}
-/** Mark a nested scrolling directory list to share the fixed controls' visible content edges. */
-.ui-sidebar-directory-inner [data-sidebar-scrollable="true"] {
-  scrollbar-gutter: stable;
-  padding-inline-start: var(--surface-container-inset);
-  padding-inline-end: max(0px, calc(var(--surface-container-inset) - var(--surface-container-scrollbar-width)));
-}
-.ui-sidebar-directory-inner > .ui-sidebar-header-content,
-.ui-sidebar-directory-inner > .ui-sidebar-footer { flex-shrink: 0; }
-.ui-sidebar-directory-inner > .ui-sidebar-body { flex: 1; }
-.ui-sidebar-directory-title { flex-shrink: 0; height: var(--shell-header-height, 2.5rem); padding-inline: var(--surface-container-inset, 0.25rem) 4rem; }
-.ui-sidebar-directory-content { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
-/** Business portals stay in the directory row; an empty host never overlaps persistent window actions. */
-.ui-sidebar-split-actions { z-index: 1; grid-area: 2 / 2; justify-self: end; align-self: start; height: calc(var(--shell-header-height, 2.5rem) - 1px); margin-block-start: 1px; margin-inline-end: calc(var(--shell-workspace-padding, 0.3125rem) + 1px); padding-inline-end: var(--sidebar-directory-inset); background-color: transparent; }
-.ui-sidebar-split[data-navigation-only="true"] > .ui-sidebar-split-actions { display: none; }
 
 }

@@ -11,3 +11,9 @@ export type BadgeProps = useRender.ComponentProps<"span"> & {
   /** 统一的排版尺寸；sm 最小高度 20px、文字行高 16px，default 最小高度 24px、文字行高 20px。 */
   size?: "sm" | "default";
 };
+
+/** Compact numeric marker with native span props and render composition. */
+export type BadgeCountProps = useRender.ComponentProps<"span"> & {
+  /** Uses the unread count colors when true. Defaults to false. */
+  unread?: boolean;
+};

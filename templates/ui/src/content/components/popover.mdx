@@ -9,14 +9,14 @@
 ## Usage
 
 ```tsx
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@downcity/ui";
+import { Button, Panel, Popover, PopoverContent, PopoverTrigger } from "@downcity/ui";
 
 export function Example() {
-  return <Popover><PopoverTrigger render={<Button />}>Filters</PopoverTrigger><PopoverContent><section className="dc-container-section">Filter controls</section></PopoverContent></Popover>;
+  return <Popover><PopoverTrigger render={<Button />}>Filters</PopoverTrigger><PopoverContent><Panel.Body>Filter controls</Panel.Body></PopoverContent></Popover>;
 }
 ```
 
-`PopoverContent` 是零 padding 外壳，内容显式使用 `dc-container-section`。同一浮层的分区共用根上的 `--section_padding`，默认读取 `--ui-spacing`。需要内部滚动时，约束浮层高度并在对应分区添加 `dc-container-scroll`；搜索框和底部操作放在同级固定分区，可分别添加 `dc-panel-header` 与 `dc-panel-footer`，正文使用 `dc-panel-body`。
+`PopoverContent` 使用 Panel 作为外壳。标题、正文和操作分别使用 `Panel.Header`、`Panel.Body` 和 `Panel.Footer`。长内容需先限制浮层高度，再用 `Panel.Body scroll` 让正文单独滚动。
 
 阻断式任务使用 `Dialog`。
 

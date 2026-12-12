@@ -185,9 +185,7 @@ export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/avatar";
 export { Badge, badge_variants } from "./components/badge";
-export type { BadgeProps } from "./types/badge";
-export { CountBadge } from "./components/count-badge";
-export type { CountBadgeProps } from "./types/count-badge";
+export type { BadgeProps, BadgeCountProps } from "./types/badge";
 export {
   Card,
   CardAction,
