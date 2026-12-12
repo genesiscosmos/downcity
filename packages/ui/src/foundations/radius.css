@@ -2,6 +2,8 @@
 :where(:root) {
   --ui-radius-chip: .25rem;
   --ui-radius-control: .375rem;
+  --ui-radius-action: .5625rem;
+  --ui-radius-dialog: 1rem;
   --ui-radius-item: .5rem;
   --ui-radius-surface: .75rem;
   --ui-radius-shell: 1rem;

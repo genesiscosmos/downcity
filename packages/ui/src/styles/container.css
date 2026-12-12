@@ -8,6 +8,9 @@
   .dc-container {
     --panel-header-trailing: 0px;
     --panel-footer-padding: initial;
+    --panel-body-gap: initial;
+    --panel-action-gap: initial;
+    --panel-bottom: initial;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -25,9 +28,13 @@
     padding: var(--section_padding, var(--ui-spacing));
   }
   .dc-panel-header { padding-inline-end: max(var(--section_padding, var(--ui-spacing)), var(--panel-header-trailing, 0px)); }
+  /* Adjacent sections share a single gap. The final section owns the bottom inset. */
+  .dc-panel-header:has(+ .dc-panel-body) { padding-block-end: var(--panel-body-gap, var(--section_padding)); }
   .dc-panel-header + .dc-panel-body { padding-block-start: 0; }
+  :is(.dc-panel-header, .dc-panel-body):has(+ .dc-panel-footer) { padding-block-end: var(--panel-action-gap, var(--section_padding)); }
+  :is(.dc-panel-header, .dc-panel-body):not(:has(~ .dc-container-section)) { padding-block-end: var(--panel-bottom, var(--section_padding)); }
   .dc-panel-footer {
-    padding-block: var(--panel-footer-padding, var(--section_padding, var(--ui-spacing)));
+    padding-block: var(--panel-footer-padding, var(--section_padding, var(--ui-spacing))) var(--panel-bottom, var(--panel-footer-padding, var(--section_padding, var(--ui-spacing))));
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;

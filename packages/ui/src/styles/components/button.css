@@ -88,6 +88,13 @@
   }
   .dc-button-size-default:where(:has(> [data-icon="start"])) { padding-inline-start: var(--ui-control-padding-x-default); }
   .dc-button-size-default:where(:has(> [data-icon="end"])) { padding-inline-end: var(--ui-control-padding-x-default); }
+  .dc-button-size-action {
+    min-inline-size: min(100%, var(--ui-action-min-width));
+    max-inline-size: 100%;
+    min-block-size: var(--ui-control-height-34);
+    padding: .4375rem 1rem;
+    border-radius: var(--ui-radius-action);
+  }
   .dc-button-size-sidebar { border-radius: var(--ui-radius-item); }
   .dc-button-shape-pill { border-radius: 999px; }
   .dc-button:where(:hover, :focus-visible, [data-popup-open], [data-state="open"]) {

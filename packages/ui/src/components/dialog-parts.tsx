@@ -36,9 +36,9 @@ export interface DialogHeaderProps extends React.ComponentProps<"div"> {
   icon_tone?: DialogIconTone;
 }
 const dialog_sizes: Record<DialogSize, string> = {
-  sm: "w-[min(25rem,calc(100vw-2rem))]",
-  md: "w-[min(32rem,calc(100vw-2rem))]",
-  lg: "w-[min(48rem,calc(100vw-2rem))]",
+  sm: "w-(--ui-dialog-width-sm)",
+  md: "w-(--ui-dialog-width-md)",
+  lg: "w-(--ui-dialog-width-lg)",
   fullscreen: "h-[min(52rem,calc(100vh-2rem))] w-[min(72rem,calc(100vw-2rem))]",
 };
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -101,7 +101,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(function di
         {showCloseButton && !hide_close ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="dc-modal-close absolute end-3 top-3 size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
+            className="dc-modal-close absolute end-(--ui-dialog-close-inset) top-(--ui-dialog-close-inset) size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
             aria-label={close_label}
           >
             <XIcon />
@@ -132,7 +132,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={(modal_state) => cn("dc-modal-title text-base font-semibold", typeof className === "function" ? className(modal_state) : className)}
+      className={(modal_state) => cn("dc-modal-title", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );
@@ -142,7 +142,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
   return (
     <DialogPrimitive.Description
       data-slot="dialog-description"
-      className={(modal_state) => cn("dc-modal-description mt-1 text-2xs leading-4", typeof className === "function" ? className(modal_state) : className)}
+      className={(modal_state) => cn("dc-modal-description", typeof className === "function" ? className(modal_state) : className)}
       {...props}
     />
   );

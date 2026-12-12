@@ -9,6 +9,7 @@
   --ui-control-height-24: 1.5rem;
   --ui-control-height-28: 1.75rem;
   --ui-control-height-32: 2rem;
+  --ui-control-height-34: 2.125rem;
   --ui-control-height-36: 2.25rem;
   --ui-control-height-40: 2.5rem;
   --ui-control-height-44: 2.75rem;
@@ -20,6 +21,15 @@
   --ui-control-padding-y-default: .5rem;
   --ui-control-padding-x-large: .75rem;
   --ui-control-padding-y-large: .625rem;
+  /* Dialog panels keep their own dimensions without changing menu or sheet geometry. */
+  --ui-action-min-width: 4.5rem;
+  --ui-dialog-width-sm: 22.5rem;
+  --ui-dialog-width-md: 27.5rem;
+  --ui-dialog-width-lg: 40rem;
+  --ui-dialog-inset: 1.5rem;
+  --ui-dialog-body-gap: 1.25rem;
+  --ui-dialog-bottom: 1.25rem;
+  --ui-dialog-close-inset: 1rem;
   /* Media and inline geometry is independent from the outer control scale. */
   --ui-control-icon-size: .875rem;
   --ui-icon-size-12: .75rem;

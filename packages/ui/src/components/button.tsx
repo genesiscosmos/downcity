@@ -2,7 +2,7 @@
  * Downcity Button 基础组件。
  *
  * 关键说明（中文）
- * - Desktop、Power 与生成界面共用同一组件及尺寸：default 28px、compact 24px、action 32px、plus 36px、big 48px、large 56px。
+ * - Desktop、Power 与生成界面共用同一组件及尺寸：default 28px、compact 24px、action 34px、plus 36px、big 48px、large 56px。
  * - 默认 ghost；variant 选择颜色职责，size 选择尺寸，shape 选择轮廓，原生状态由 Base UI 提供。
  */
 
@@ -34,7 +34,7 @@ const button_variants = cva(
       size: {
         default: "dc-button-size-default h-(--ui-control-height-28) w-auto min-w-0 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",
         compact: "h-(--ui-control-height-24) w-auto min-w-0 gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",
-        action: "h-(--ui-control-height-32) w-auto min-w-0 gap-1.5 px-3 text-xs leading-4 [&_svg]:size-(--ui-icon-size-16)",
+        action: "dc-button-size-action w-auto whitespace-normal wrap-anywhere gap-1.5 text-sm font-medium leading-5 [&_svg]:size-(--ui-control-icon-size)",
         plus: "h-(--ui-control-height-36) w-auto min-w-0 gap-1.5 px-3 text-xs leading-4 [&_svg]:size-(--ui-icon-size-16)",
         big: "h-(--ui-control-height-48) w-auto min-w-0 gap-2 px-4 text-sm font-medium leading-4 [&_svg]:size-(--ui-icon-size-16)",
         full: "h-(--ui-control-height-24) w-full min-w-0 justify-start gap-1 px-1.5 text-2xs leading-4 [&_svg]:size-(--ui-control-icon-size)",

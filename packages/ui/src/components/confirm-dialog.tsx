@@ -3,7 +3,6 @@
  * hosts supply the operation and localized labels. Pending work prevents every close path.
  */
 import { useRef, useState } from "react";
-import { TbAlertTriangle } from "react-icons/tb";
 import type { ConfirmDialogProps } from "../types/confirm-dialog";
 import { Button } from "./button";
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./dialog-parts";
@@ -35,7 +34,7 @@ function confirm_dialog({
 
   return <Dialog open={open} onOpenChange={(next_open) => { if (!pending_ref.current) set_open(next_open); }}>
     <DialogContent size="sm" close_label={close_label}>
-      <DialogHeader icon={destructive ? <TbAlertTriangle /> : undefined} icon_tone={destructive ? "danger" : "neutral"}>
+      <DialogHeader>
         <DialogTitle>{title}</DialogTitle>
         {description ? <DialogDescription>{description}</DialogDescription> : null}
       </DialogHeader>
@@ -46,7 +45,7 @@ function confirm_dialog({
         </DialogBody>
         : null}
       <DialogFooter>
-        <Button size="action" disabled={pending} onClick={() => { if (!pending_ref.current) set_open(false); }}>{cancel_label}</Button>
+        <Button size="action" variant="default" disabled={pending} onClick={() => { if (!pending_ref.current) set_open(false); }}>{cancel_label}</Button>
         <Button size="action" variant={destructive ? "destructive-solid" : "primary"} disabled={pending} onClick={() => void confirm()}>{pending && pending_label ? pending_label : confirm_label}</Button>
       </DialogFooter>
     </DialogContent>

@@ -23,6 +23,6 @@ export interface ConfirmDialogProps {
   on_confirm(): Promise<void> | void;
   /** Optional contextual details, such as a target path or blocking reason. */
   children?: ReactNode;
-  /** Use warning icon and destructive confirmation colors; defaults to true. */
+  /** Use destructive confirmation colors; defaults to true. */
   destructive?: boolean;
 }

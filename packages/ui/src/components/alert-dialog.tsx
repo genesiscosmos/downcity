@@ -48,11 +48,11 @@ function AlertDialogFooter(props: React.ComponentProps<"div">) {
 }
 
 function AlertDialogTitle({ className, ...props }: Primitive.Title.Props) {
-  return <Primitive.Title data-slot="alert-dialog-title" className={(modal_state) => cn("dc-modal-title dc-modal-heading", typeof className === "function" ? className(modal_state) : className)} {...props} />;
+  return <Primitive.Title data-slot="alert-dialog-title" className={(modal_state) => cn("dc-modal-title", typeof className === "function" ? className(modal_state) : className)} {...props} />;
 }
 
 function AlertDialogDescription({ className, ...props }: Primitive.Description.Props) {
-  return <Primitive.Description data-slot="alert-dialog-description" className={(modal_state) => cn("dc-modal-description dc-modal-copy", typeof className === "function" ? className(modal_state) : className)} {...props} />;
+  return <Primitive.Description data-slot="alert-dialog-description" className={(modal_state) => cn("dc-modal-description", typeof className === "function" ? className(modal_state) : className)} {...props} />;
 }
 export const dialog_alert = Object.assign((props: Primitive.Root.Props) => <Primitive.Root {...props} />, {
   Trigger: AlertDialogTrigger,
