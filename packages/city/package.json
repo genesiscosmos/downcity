@@ -32,6 +32,10 @@
     }
   },
   "exports": {
+    "./cloudflare": {
+      "types": "./bin/cloudflare.d.ts",
+      "import": "./bin/cloudflare.js"
+    },
     "./worker": {
       "types": "./bin/worker.d.ts",
       "import": "./bin/worker.js"

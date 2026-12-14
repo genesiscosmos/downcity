@@ -184,6 +184,7 @@ export { ThemeContainer, use_theme_portal_container } from "./components/theme-c
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/avatar";
+export { color } from "./lib/color";
 export { Badge, badge_variants } from "./components/badge";
 export type { BadgeProps, BadgeCountProps } from "./types/badge";
 export {
@@ -387,7 +388,7 @@ export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-
 export { ShellLayout } from "./components/shell/shell-layout";
 export { ShellPanel } from "./components/shell/shell-panel";
 export { PanelResizeHandle } from "./components/shell/panel-resize-handle";
-export { MainView, MainViewHeader, MainViewBody, MainViewNavigation, type MainViewNavigationProps } from "./components/shell/main-view";
+export { MainView, MainViewHeader, MainViewBody } from "./components/shell/main-view";
 export { BayBarLayout } from "./components/shell/baybar-layout";
 export { WindowFrame, WindowControls } from "./components/window-frame";
 export type { WindowFrameProps } from "./types/window-frame";

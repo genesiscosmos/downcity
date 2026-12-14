@@ -48,6 +48,8 @@ export interface DropdownMenuRadioItemProps extends Menu.RadioItem.Props {
 }
 /** 子菜单触发项使用普通菜单项的尺寸和交互状态。 */
 export interface DropdownMenuSubmenuTriggerProps extends Menu.SubmenuTrigger.Props {
+  /** 子菜单当前选项的显示文本，位于箭头前，过长时截断并保留完整提示。 */
+  current_value?: string;
   /** 是否增加左侧缩进。 */
   inset?: boolean;
 }

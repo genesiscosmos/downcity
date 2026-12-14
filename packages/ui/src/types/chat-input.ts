@@ -253,7 +253,7 @@ export interface PromptInputProps {
 }
 
 /** 连续聊天输入；提交立即清空，消息级回执和重试由宿主拥有。 */
-export type ChatInputProps = Omit<PromptInputProps, "submission_mode" | "clear_on_submit" | "can_queue" | "has_pending_queue" | "edit_mode" | "send_message"> & {
+export type ChatInputProps = Omit<PromptInputProps, "busy" | "stopping" | "stop_session" | "submission_mode" | "clear_on_submit" | "can_queue" | "has_pending_queue" | "edit_mode" | "send_message"> & {
   /** 将独立消息快照交给宿主；Promise 表示接收回执，不等待 Agent 回复，失败由消息状态展示。 */
   send_message(input: JSONContent): Promise<void>;
 };

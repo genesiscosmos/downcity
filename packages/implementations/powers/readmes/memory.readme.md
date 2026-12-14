@@ -58,7 +58,7 @@ The original calling Session/Turn receives a completion summary only while it ca
 
 ## Desktop management
 
-The Memory Sidebar contains only User agreements, User knowledge and Project knowledge, followed by a divider, Processing records and Settings. Mainview shows the selected category's collection. Its heading and count are on the left; the authorized Workspace selector for Project knowledge, Recently updated / Recently created sorting, New and More → Refresh are on the right. Filter the full authorized collection by category and project, sort newest first, then paginate with 30 records per page. Token counts are hidden by default.
+Memory tabs include User agreements, User knowledge, Project knowledge, Processing records and Settings. Mainview shows the selected category's collection. Its heading and count are on the left; the authorized Workspace selector for Project knowledge, Recently updated / Recently created sorting, New and More → Refresh are on the right. Filter the full authorized collection by category and project, sort newest first, then paginate with 30 records per page. Token counts are hidden by default.
 
 Collections reuse the grouped-row style of Settings and Agent Info → Skills: one subtly shaded surface, shared rounded corners and light dividers. Knowledge shows a title and body summary; Agreements preview up to two lines of content directly. Each row has a short update time on the right with the full timestamp on hover.
 

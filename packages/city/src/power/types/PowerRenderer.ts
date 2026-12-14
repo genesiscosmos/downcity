@@ -1,5 +1,5 @@
 /**
- * Power Sidebar、Mainview、Config、Agent Profile、独立视图、Message 与宿主 UI 注入协议。
+ * Power Mainview、Config、Agent Profile、独立视图、Message 与宿主 UI 注入协议。
  *
  * Agent Profile 通过可选 agent_config 声明单个页签。宿主按已启用 Power 收集，
  * 为页签 ID 添加 Power 命名空间，并注入当前 Agent、业务网关与统一 UI。
@@ -31,7 +31,7 @@ export interface PowerConfigGateway {
   ): Promise<Result>;
 }
 
-/** Power 业务侧栏与主内容共享的宿主导航。 */
+/** Power 主页面的宿主导航。 */
 export interface PowerRendererNavigation {
   /** 当前 Power 工作区的 JSON 路由状态。 */
   readonly route: PowerJsonObject;
@@ -143,24 +143,6 @@ export interface PowerRendererListProps {
 
   /** 固定在操作区下方、滚动列表之外的搜索或筛选控件，与列表共用左右对齐线。 */
   readonly toolbar?: ReactNode;
-
-  /** 固定在列表底部、独立于内容滚动区的次要入口，如设置。 */
-  readonly footer?: ReactNode;
-}
-
-/** Sidebar 的业务布局属性；分类筛选与操作由宿主统一排版。 */
-export interface PowerRendererSidebarProps {
-  /** 可滚动的资源列表与导航内容。 */
-  readonly children: ReactNode;
-
-  /** 顶部行右侧的独立操作入口，如创建按钮或创建类型菜单；更多操作使用 menu_actions。 */
-  readonly actions?: ReactNode;
-
-  /** 侧栏级更多操作；宿主与当前 Power 的管理操作合并为一个菜单，保留顺序、禁用态和执行回调。 */
-  readonly menu_actions?: readonly PowerRendererItemMenuAction[];
-
-  /** 顶部行左侧的分类或范围筛选，不随资源列表滚动。 */
-  readonly filters?: ReactNode;
 
   /** 固定在列表底部、独立于内容滚动区的次要入口，如设置。 */
   readonly footer?: ReactNode;
@@ -663,8 +645,6 @@ export interface PowerRendererUiComponents extends PowerRendererUiControls {
   /** 通用列表根布局，持有操作区、工具栏、滚动内容与底部入口。 */
   readonly List: (props: PowerRendererListProps) => ReactNode;
 
-  /** 填满宿主 Sidebar；顶部分类筛选、操作和底部入口独立于列表滚动。 */
-  readonly Sidebar: (props: PowerRendererSidebarProps) => ReactNode;
   /** 通用列表的标准分区。 */
   readonly ListSection: (props: PowerRendererListSectionProps) => ReactNode;
   /** 通用列表的标准项。 */
@@ -764,7 +744,7 @@ export interface PowerRendererUi {
   readonly components: PowerRendererUiComponents;
 }
 
-/** Power 主内容接收的业务属性；与资源侧栏共享相同的宿主状态。 */
+/** Power 主内容接收的业务属性。 */
 export interface PowerMainviewComponentProps {
   /** 已绑定当前 Power 的业务 action 网关。 */
   readonly power: PowerActionGateway;
@@ -778,12 +758,6 @@ export interface PowerMainviewComponentProps {
   /** 宿主提供的反馈能力和 UI 组件。 */
   readonly ui: PowerRendererUi;
 }
-
-/** Power 业务侧栏与主内容共享路由、网关和刷新语义。 */
-export interface PowerSidebarComponentProps extends PowerMainviewComponentProps {}
-
-/** Power 的业务资源列表或筛选组件。 */
-export type PowerSidebarComponent = (props: PowerSidebarComponentProps) => ReactNode;
 
 /** Power Config 接收的属性。 */
 export interface PowerConfigComponentProps {
@@ -922,10 +896,7 @@ export interface PowerRendererDefinition {
   /** 操作过程的纯文本描述与按需挂载的详情；允许单独注册。 */
   readonly activity?: import("./PowerActivityRenderer.js").PowerActivityRenderer;
 
-  /** Power 业务资源侧栏；必须与 mainview 成对注册。 */
-  readonly sidebar?: PowerSidebarComponent;
-
-  /** 与业务侧栏成对注册的主内容。 */
+  /** 全宽业务主页面。 */
   readonly mainview?: PowerMainviewComponent;
 
   /** 设置中心内由宿主绑定当前 Power 的独立配置界面。 */

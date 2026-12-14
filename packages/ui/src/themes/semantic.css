@@ -1,12 +1,20 @@
 /** Full semantic color vocabulary; every theme root rebinds locally to its own palette. */
 /* Solid actions use a narrow continuous range, separate from readable text emphasis. */
 :where(:root), [data-theme] {
+  --identity-background-lightness: 95%;
+  --identity-tile-lightness: 90%;
+  --identity-text-lightness: 41%;
+  --identity-icon-lightness: 50%;
   --tone-neutral-action: var(--palette-foundation-333333);
   --tone-neutral-action-hover: var(--palette-foundation-262626);
   --tone-neutral-action-pressed: var(--palette-foundation-111111);
   --tone-neutral-action-foreground: var(--palette-foreground-light);
 }
 :where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --identity-background-lightness: 29%;
+  --identity-tile-lightness: 35%;
+  --identity-text-lightness: 83%;
+  --identity-icon-lightness: 77%;
   --tone-neutral-action: var(--palette-foundation-d4d4d4);
   --tone-neutral-action-hover: var(--palette-foundation-e0e0e0);
   --tone-neutral-action-pressed: var(--palette-foundation-ededed);

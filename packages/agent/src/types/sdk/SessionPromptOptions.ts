@@ -5,4 +5,6 @@
 export interface SessionPromptOptions {
   /** 是否允许隐式恢复已接收的中断请求；可靠自动投递必须明确传 false。 */
   resume_interrupted?: boolean;
+  /** 新命令进入 Session FIFO 后同步通知本地宿主；不代表已写入历史，也不提供尚未确定的 Turn ID。 */
+  on_queued?: () => void;
 }

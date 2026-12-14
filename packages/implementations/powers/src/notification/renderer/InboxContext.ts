@@ -1,4 +1,4 @@
-/** Inbox Sidebar 与 Mainview 共用的快照订阅和刷新生命周期。 */
+/** Inbox 主页面的快照订阅和刷新生命周期。 */
 import { useEffect, useSyncExternalStore } from "react";
 import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import { InboxStore } from "./InboxStore.js";

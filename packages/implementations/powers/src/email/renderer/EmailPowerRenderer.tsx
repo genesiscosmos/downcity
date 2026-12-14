@@ -23,13 +23,13 @@ function route_text(value: unknown): string {
 }
 
 /** 账号列表只展示配置，不触发联网收取，也不自行推断连接状态。 */
-function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
+function Email_accounts({ power, navigation, ui }: PowerMainviewComponentProps) {
   const {
     Button,
     Callout,
     EmptyState,
     LoadingState,
-    Sidebar,
+    Page, List,
     CreateMenu,
     ListItem,
     ListSection,
@@ -55,7 +55,7 @@ function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
   const agent_id = route_text(navigation.route.agent_id);
   const open_account = (account_id: string, title: string, view = "inbox") => navigation.navigate({ account_id, agent_id, view });
   return (
-    <Sidebar
+    <Page><List
       actions={
         <CreateMenu
           label="添加邮箱"
@@ -95,7 +95,7 @@ function email_sidebar({ power, navigation, ui }: PowerMainviewComponentProps) {
           </Button>
         </Callout>
       ) : null}
-    </Sidebar>
+    </List></Page>
   );
 }
 
@@ -241,8 +241,16 @@ function Email_account_content({
 export function create_email_power_renderer(options?: EmailRendererOptions) {
   return define_power_renderer({
     activity: EMAIL_ACTIVITY_RENDERER,
-    sidebar: email_sidebar,
-    mainview: function email_mainview(props) { return <Email_account_content {...props} options={options} />; },
+    mainview: function email_mainview(props) {
+      const { navigation, ui } = props;
+      const { Button } = ui.components;
+      const { account_id, view, agent_id } = navigation.route;
+      if (!account_id && view !== "create") return <Email_accounts {...props} />;
+      return <>
+        <div className="px-4 pt-3"><Button on_click={() => navigation.navigate({ agent_id: route_text(agent_id) })}>返回邮箱账号</Button></div>
+        <Email_account_content {...props} options={options} />
+      </>;
+    },
     views: [{ id: "email_account", label: "Email", component: function email_account_view({ input, power, ui }) {
       const [route, set_route] = useState(input);
       return <Email_account_content power={power} ui={ui} navigation={{ route, navigate: set_route }} options={options} />;

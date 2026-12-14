@@ -109,8 +109,19 @@
   .dc-menu-label:where([data-inset="true"]) { padding-inline-start: calc(var(--ui-spacing) * 8); }
   .dc-menu-separator { height: 1px; margin: var(--ui-spacing) 0; background: var(--menu-separator-background, var(--surface-border-subtle)); }
   .dc-menu-sub-arrow, .dc-menu-shortcut { margin-inline-start: auto; flex-shrink: 0; color: var(--menu-shortcut-foreground, var(--surface-muted-foreground)); }
+  /* Keep the label and arrow in place while the current selection shrinks. */
+  .dc-menu-current-value {
+    min-inline-size: 0;
+    max-inline-size: 10rem;
+    margin-inline-start: auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--menu-shortcut-foreground, var(--surface-muted-foreground));
+  }
+  .dc-menu-current-value + .dc-menu-sub-arrow { margin-inline-start: 0; }
   .dc-menu-shortcut { font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-xs); letter-spacing: .025em; }
-  .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-menu-shortcut, .dc-menu-sub-arrow) { color: inherit; }
+  .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-menu-shortcut, .dc-menu-sub-arrow, .dc-menu-current-value) { color: inherit; }
   .dc-menu-empty { padding: calc(var(--ui-spacing) * 6) calc(var(--ui-spacing) * 3); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); text-align: center; }
   @media (prefers-reduced-motion: reduce) {
     .dc-menu-surface, .dc-menu-item { animation: none !important; transition: none !important; }

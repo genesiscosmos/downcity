@@ -14,7 +14,7 @@ export function InboxList({ entries, selected_key, busy, choose, update_notifica
   /** 普通通知动作正在进行，防止重复整理。 */ busy: boolean;
   /** 经过草稿离开确认的详情选择动作。 */ choose: (entry: InboxEntry) => Promise<void>;
   /** 由共享 Store 执行的版本化通知动作。 */ update_notifications: (operation: "read" | "clear", entry: InboxEntry) => Promise<void>;
-  /** 宿主提供统一侧栏行、菜单和基础控件。 */ props: PowerMainviewComponentProps;
+  /** 宿主提供统一列表行、菜单和基础控件。 */ props: PowerMainviewComponentProps;
 }) {
   const { ListItem, ItemMenu } = props.ui.components;
   return <>{entries.map((entry) => {

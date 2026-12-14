@@ -1,7 +1,7 @@
 /** Memory 主页面的分类与集合路由；稳定资源身份和集合位置分别保存，返回不重置筛选。 */
 import type { PowerJsonObject } from "@downcity/city/power";
 
-/** 侧栏只展示业务分类，不枚举记忆记录。 */
+/** 顶部只展示业务分类，不枚举记忆记录。 */
 export const memory_categories = [
   { value: "agreement", label: "用户约定" },
   { value: "knowledge", label: "用户知识" },

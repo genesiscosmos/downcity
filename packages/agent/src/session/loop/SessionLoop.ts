@@ -384,7 +384,7 @@ export class SessionLoop {
     if (!request_identity) {
       if (this.closing && this.active_turn) await this.active_turn.deferred_finished.promise;
       if (this.stopping || stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
-      return await this.enqueue_prompt(input);
+      return await this.enqueue_prompt(input, undefined, undefined, options?.on_queued);
     }
     const pending_handle = this.pending_request_handles.get(request_identity.turn_id);
     const powers_descriptors = describe_prompt_powers(input.powers ?? []);
@@ -439,7 +439,7 @@ export class SessionLoop {
     // 稳定身份属于输入；检查点合并可能把它绑定到另一条实际 Turn。
     return await this.enqueue_prompt(lost_powers ? { ...input, powers: undefined } : input, persisted_message
       ? { ...request_identity, turn_id: persisted_message.message.turn_id ?? request_identity.turn_id }
-      : request_identity, persisted_message ?? undefined);
+      : request_identity, persisted_message ?? undefined, options?.on_queued);
   }
 
   /** 把一个已校验的 Prompt 加入 Session FIFO。 */
@@ -447,6 +447,7 @@ export class SessionLoop {
     input: NormalizedAgentSessionPromptInput,
     request_identity?: PromptRequestIdentity,
     persisted_message?: SessionInputFact,
+    on_queued?: () => void,
   ): Promise<AgentSessionTurnHandle> {
     input.abort_signal?.throwIfAborted();
     const deferred_handle = create_deferred<AgentSessionTurnHandle>();
@@ -471,6 +472,8 @@ export class SessionLoop {
         deferred_handle.reject(new Error(QUEUED_PROMPT_CANCELLED_MESSAGE));
       },
     });
+    // 已交给 FIFO 的命令不可因宿主观察者抛错而被判为拒收。
+    try { on_queued?.(); } catch { /* 仍以真实接收结果结算 prompt。 */ }
     return await deferred_handle.promise;
   }
 

@@ -17,11 +17,27 @@ const create_route = (provider: MessengerProvider) => ({ view: "create", provide
 /** Messenger Power Renderer 定义。 */
 export const MESSENGER_POWER_RENDERER = define_power_renderer({
   activity: MESSENGER_ACTIVITY_RENDERER,
-  sidebar: function messenger_sidebar({ power, navigation, ui }) {
-    const { Callout, EmptyState, LoadingState, Sidebar, CreateMenu, ListItem, ListSection, Status } = ui.components;
+  mainview: function Messenger_mainview(props) {
+    const [provider_filter, set_provider_filter] = useState("");
+    const { Button } = props.ui.components;
+    const { account_id, view } = props.navigation.route;
+    if (!account_id && view !== "create") return <Messenger_accounts {...props} provider_filter={provider_filter} set_provider_filter={set_provider_filter} />;
+    return <>
+      <div className="px-4 pt-3"><Button on_click={() => props.navigation.navigate({})}>返回 Bot Accounts</Button></div>
+      <Messenger_account_content {...props} />
+    </>;
+  },
+  views: [{ id: "account", label: "Bot Account", component: messenger_account_view }],
+});
+
+/** 只在列表可见时轮询账号状态。 */
+function Messenger_accounts({ power, navigation, ui, provider_filter, set_provider_filter }: PowerMainviewComponentProps & {
+    /** 返回列表时恢复的平台。 */ provider_filter: string;
+    /** 切换平台筛选。 */ set_provider_filter: (value: string) => void;
+  }) {
+    const { Callout, EmptyState, LoadingState, Page, List, CreateMenu, ListItem, ListSection, Status } = ui.components;
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [error, set_error] = useState("");
-    const [provider_filter, set_provider_filter] = useState("");
     const { Select } = ui.components;
     const open_account = (input: { /** 账号身份；创建时省略。 */ account_id?: string; /** 管理页签。 */ view: string; /** 创建账号的平台。 */ provider?: MessengerProvider }, title: string) => navigation.navigate(input);
 
@@ -42,8 +58,8 @@ export const MESSENGER_POWER_RENDERER = define_power_renderer({
       on_select: () => open_account(create_route(provider.value), "添加 Bot Account"),
     }))} />;
 
-    return <Sidebar
-      filters={<Select fill value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} />}
+    return <Page><List
+      toolbar={<Select fill value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} />}
       actions={create_menu}
     >
       <ListSection label="Bot Accounts">
@@ -59,13 +75,8 @@ export const MESSENGER_POWER_RENDERER = define_power_renderer({
         {snapshot && snapshot.accounts.length === 0 ? <EmptyState size="compact" title="还没有 Bot Account" /> : null}
       </ListSection>
       {error ? <Callout tone="danger">{error}</Callout> : null}
-    </Sidebar>;
-  },
-
-  mainview: Messenger_account_content,
-
-  views: [{ id: "account", label: "Bot Account", component: messenger_account_view }],
-});
+    </List></Page>;
+}
 
 /** 每个账号 tab 持有自己的页签与创建流程，不影响列表筛选。 */
 function messenger_account_view({ input, power, ui }: PowerViewComponentProps) {

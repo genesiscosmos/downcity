@@ -4,7 +4,7 @@
 
 ## 使用方式
 
-在 `hidden` 模式下，将资源列表或当前业务页传给 `children`。业务页用 `header_start` 显示返回键和名称，`header_actions` 显示当前页操作。返回时由应用恢复资源列表、滚动和焦点，Mainview 可以保持当前页面。
+使用 `hidden` 模式展示单列混合列表。`header` 放搜索与筛选，`children` 放资源行，`header_actions` 放常驻设置按钮，用 `aria-pressed` 标识当前是否显示设置。Workspace 和工作会话在列表中平级显示，打开设置时在同一列显示分类。
 
 父容器需要有限高度。`left` 模式可选择提供独立导航列；`left` 和 `hidden` 模式的筛选位于窗口顶栏下方。使用 `header_inset` 避让原生控件，使用 `window_drag` 启用原生窗口拖动。
 

@@ -29,8 +29,6 @@ export interface PowerUiRegistration {
   readonly renderer_url?: string;
   /** Styles owned by the mounted generation. */
   readonly renderer_styles?: readonly string[];
-  /** Declared sidebar capability for external ESM validation. */
-  readonly has_sidebar?: boolean;
   /** Declared mainview capability for external ESM validation. */
   readonly has_mainview?: boolean;
   /** Declared config capability for external ESM validation. */
@@ -55,7 +53,7 @@ export interface PowerUiOptions {
 }
 
 /** UI surfaces supported by the common host. */
-export type PowerUiSlot = "sidebar" | "mainview" | "config" | "agent_config" | "view";
+export type PowerUiSlot = "mainview" | "config" | "agent_config" | "view";
 
 /** Common host props; product state stays in the injected UI and navigation ports. */
 export interface PowerUiHostProps {
@@ -85,13 +83,11 @@ export interface PowerUiHostProps {
   readonly loading_label?: string;
   /** Product-localized missing surface text. */
   readonly missing_label?: string;
-  /** Product navigation header retained when a sidebar cannot render. */
-  readonly sidebar_fallback?: ReactNode;
 }
 
 /** Derive visible surface flags from the final selected UI, including product overrides. */
 export function power_ui_capabilities(definition: PowerRendererDefinition) {
-  return { has_sidebar: Boolean(definition.sidebar), has_mainview: Boolean(definition.mainview), has_config: Boolean(definition.config), has_message: Boolean(definition.view) };
+  return { has_mainview: Boolean(definition.mainview), has_config: Boolean(definition.config), has_message: Boolean(definition.view) };
 }
 
 /** Check declared external slots after loading the exact ESM entry. */
@@ -100,7 +96,7 @@ export function get_power_ui_definition_error(value: unknown, declaration?: Powe
   if (error) return error;
   if (!declaration) return undefined;
   const actual = power_ui_capabilities(value as PowerRendererDefinition);
-  for (const key of ["has_sidebar", "has_mainview", "has_config", "has_message"] as const) {
+  for (const key of ["has_mainview", "has_config", "has_message"] as const) {
     if (declaration[key] !== undefined && declaration[key] !== actual[key]) return `${key} does not match its renderer declaration`;
   }
   return undefined;
@@ -164,14 +160,14 @@ export function create_power_ui(options: PowerUiOptions) {
     else {
       const View = definition.views?.find((view) => view.id === props.view_id)?.component;
       const AgentConfig = definition.agent_config?.component;
-      const Workspace = props.slot === "sidebar" ? definition.sidebar : definition.mainview;
+      const Workspace = definition.mainview;
       if (props.slot === "view" && View) content = createElement(View, { power, ui, input: props.view_input ?? {}, visible: props.view_visible });
       else if (props.slot === "agent_config" && AgentConfig && props.agent_id) content = createElement(AgentConfig, { power, ui, agent_id: props.agent_id });
       else if (props.slot === "config" && definition.config) content = createElement(definition.config, { config, ui });
-      else if ((props.slot === "sidebar" || props.slot === "mainview") && Workspace) content = createElement(Workspace, { power, ui, navigation, notifications: props.notifications ?? [] });
+      else if (props.slot === "mainview" && Workspace) content = createElement(Workspace, { power, ui, navigation, notifications: props.notifications ?? [] });
       else content = createElement(ui.components.EmptyState, { title: props.missing_label ?? props.slot, size: "compact" });
     }
-    return createElement("div", { className: "relative flex min-h-0 min-w-0 flex-1 flex-col" }, props.slot === "sidebar" && (error || !definition?.sidebar) ? props.sidebar_fallback : null, content);
+    return createElement("div", { className: "relative flex min-h-0 min-w-0 flex-1 flex-col" }, content);
   }
 
   function power_ui_host(props: PowerUiHostProps) {

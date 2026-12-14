@@ -1,5 +1,6 @@
 /** Notification 主工作区：根据列表路由直接展示完整详情，统一管理离开保护和可见已读。 */
-import { useEffect, useRef } from "react";
+import { Inbox_directory } from "./InboxDirectory.js";
+import { useEffect, useRef, useState } from "react";
 import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { NotificationRendererOptions } from "../types/NotificationRenderer.js";
 import type { InboxEntry } from "../types/Inbox.js";
@@ -15,6 +16,7 @@ export function NotificationMainview({ store, options, ...props }: PowerMainview
   /** 宿主的表单、来源导航和离开保护适配。 */ options: NotificationRendererOptions;
 }) {
   const { state } = use_inbox(store, props);
+  const [filter, set_filter] = useState("all");
   const detail_region = useRef<HTMLDivElement>(null);
   const entry_key = props.navigation.route.entry_key;
   const entries = inbox_entries(state.data, "all");
@@ -48,7 +50,13 @@ export function NotificationMainview({ store, options, ...props }: PowerMainview
   const next = inbox_entries(state.data, "pending").find((entry) => entry.key !== selected?.key);
   const unavailable = !!state.error || !!state.data?.unavailable_agents.includes(selected?.pending?.agent_id ?? "");
   const loading_failed = !state.data && !!state.error;
-  return <div ref={detail_region} tabIndex={-1} className="inbox-workspace" role="region" aria-label="收件箱主页面">
+  if (!entry_key) return <Inbox_directory {...props} store={store} options={options} filter={filter} set_filter={set_filter} />;
+  const back = async () => {
+    if (options.register_leave_guard || await store.can_leave(props.ui)) props.navigation.navigate({});
+  };
+  return <>
+    <div className="px-4 pt-3"><Button on_click={back}>返回收件箱</Button></div>
+    <div ref={detail_region} tabIndex={-1} className="inbox-workspace" role="region" aria-label="收件箱主页面">
     {selected ? <InboxEntryDetail key={selected.key} entry={selected} current={entries.find((entry) => entry.key === selected.key)}
       handled={state.handled.has(selected.key)} store={store} options={options} props={props}
       unavailable={unavailable} next={next} choose={choose} can_read />
@@ -59,5 +67,6 @@ export function NotificationMainview({ store, options, ...props }: PowerMainview
           action={loading_failed ? <Button on_click={() => void store.refresh()}>重试</Button> : undefined}
         />}
       </div></Page>}
-  </div>;
+    </div>
+  </>;
 }

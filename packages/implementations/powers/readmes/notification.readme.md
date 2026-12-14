@@ -2,9 +2,9 @@
 
 Notification 是 Desktop 默认内置的 City 级统一通知事实源。一个 City 持有一个实例，Inbox、会话列表提示、导航红点和应用图标角标读取同一快照，并通过 Power 数据变更事件刷新。
 
-Inbox 的 Sidebar 提供“需要处理”、“通知”和“全部”筛选及整理操作。列表展示来源、时间、标题和摘要。选择事项后，Mainview 直接展示完整详情和响应表单。普通通知在用户查看详情时标记已读，清除通知不自动打开下一项。
+Inbox 顶部 提供“需要处理”、“通知”和“全部”筛选及整理操作。列表展示来源、时间、标题和摘要。选择事项后，Mainview 直接展示完整详情和响应表单。普通通知在用户查看详情时标记已读，清除通知不自动打开下一项。
 
-页面复用 Downcity 的列表、菜单、留白和主题配色。Sidebar 使用一个统一列表，顶部提供分类筛选与整理菜单。所有事项使用同一两行样式：第一行左侧为标题，右侧为时间胶囊；第二行为小尺寸 Agent 头像或业务图标及内容摘要，没有摘要时显示来源名称。标题与摘要过长时单行省略。头像来自宿主当前 Agent 目录，缺失时使用默认图标。摘要只使用公开问题、描述或正文，私密输入与原始审批参数不进入摘要。Session 和群聊事项使用来源会话标题，Task 使用业务标题；来源改名不改变通知版本或阅读状态。行菜单统一承载详情与普通通知的已读、清除操作，注意力圆点显示在菜单按钮内。
+页面复用 Downcity 的列表、菜单、留白和主题配色。页面使用一个统一列表，顶部提供分类筛选与整理菜单。所有事项使用同一两行样式：第一行左侧为标题，右侧为时间胶囊；第二行为小尺寸 Agent 头像或业务图标及内容摘要，没有摘要时显示来源名称。标题与摘要过长时单行省略。头像来自宿主当前 Agent 目录，缺失时使用默认图标。摘要只使用公开问题、描述或正文，私密输入与原始审批参数不进入摘要。Session 和群聊事项使用来源会话标题，Task 使用业务标题；来源改名不改变通知版本或阅读状态。行菜单统一承载详情与普通通知的已读、清除操作，注意力圆点显示在菜单按钮内。
 
 Mainview 详情使用居中的阅读列，依次显示标题、来源和完整内容。缺少正文时省略，相同问题或审批标题只显示一次，多问题保留逐题提示。刷新保留输入，切换事项、离开通知页或查看来源前确认未提交修改，提交中阻止导航；提交成功原位确认，可主动处理下一项。
 
@@ -24,9 +24,9 @@ Session、Group 目标使用稳定身份，与 Workspace 绑定无关。归档�
 
 Notification is Desktop's built-in City-level source of truth for Inbox, conversation indicators, navigation dots, and the application badge. All consumers use one event-driven snapshot. Pending requests retain their original Session identity and remain pending when viewed. Private answers use the original dedicated submission channel. Unreachable sources remain unknown rather than being treated as resolved.
 
-The Inbox Sidebar provides Needs attention, Notifications, and All filters and organization actions. Entries show source, time, title, and summary. Selecting an item shows its full details and response form directly in Mainview. Ordinary notifications are marked read when their details are viewed. Clearing a notification does not open the next entry.
+The Inbox page provides Needs attention, Notifications, and All filters and organization actions. Entries show source, time, title, and summary. Selecting an item shows its full details and response form directly in Mainview. Ordinary notifications are marked read when their details are viewed. Clearing a notification does not open the next entry.
 
-Inbox reuses Downcity's shared list rows, menus, spacing, and theme. Sidebar shows one uniform list with filters and organization actions at the top. Every item uses two rows: a title on the left and a time pill on the right, followed by a small Agent avatar or business icon and the content summary. Missing summaries fall back to the source name. Long titles and summaries truncate to one line. Avatars come from the host's Agent directory with a default icon for missing images. Summaries use only public prompts, descriptions, or body text, never private answers or raw approval parameters. Session and group entries use source conversation titles; Task retains its business title. Renaming sources preserves notification versions and read state. Shared row menus contain detail, read, and clear actions, with attention dots inside the menu button.
+Inbox reuses Downcity's shared list rows, menus, spacing, and theme. The page shows one uniform list with filters and organization actions at the top. Every item uses two rows: a title on the left and a time pill on the right, followed by a small Agent avatar or business icon and the content summary. Missing summaries fall back to the source name. Long titles and summaries truncate to one line. Avatars come from the host's Agent directory with a default icon for missing images. Summaries use only public prompts, descriptions, or body text, never private answers or raw approval parameters. Session and group entries use source conversation titles; Task retains its business title. Renaming sources preserves notification versions and read state. Shared row menus contain detail, read, and clear actions, with attention dots inside the menu button.
 
 Mainview details use a centered reading column for the title, source identity, and full content. Missing body content is omitted. Matching question or approval titles appear once, and multiple questions retain their prompts. Refresh preserves input. Switching items, leaving Notification, or viewing the source confirms unsubmitted edits; navigation is blocked during submission. Successful submission confirms in place with an explicit next action.
 

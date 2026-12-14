@@ -130,7 +130,7 @@ function dropdown_menu_sub({ ...props }: DropdownMenuSubmenuProps) {
 
 /** 子菜单触发器与普通项同尺寸，默认悬停和键盘右键打开。 */
 const DropdownMenuSubmenuTrigger = React.forwardRef<HTMLDivElement, DropdownMenuSubmenuTriggerProps>(function dropdown_menu_sub_trigger({
-  className, inset, children, render, ...props
+  className, inset, children, current_value, render, ...props
 }, ref) {
   return <MenuPrimitive.SubmenuTrigger
     ref={ref}
@@ -141,6 +141,7 @@ const DropdownMenuSubmenuTrigger = React.forwardRef<HTMLDivElement, DropdownMenu
     {...props}
   >
     {children}
+    {current_value && <span className="dc-menu-current-value" title={current_value}>{current_value}</span>}
     <TbChevronRight className="dc-menu-sub-arrow" aria-hidden />
   </MenuPrimitive.SubmenuTrigger>;
 });

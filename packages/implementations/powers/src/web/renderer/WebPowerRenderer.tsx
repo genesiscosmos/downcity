@@ -12,13 +12,14 @@ export const WEB_POWER_RENDERER = create_web_power_renderer();
 export function create_web_power_renderer(options: WebRendererOptions = {}) {
   return define_power_renderer({
     activity: WEB_ACTIVITY_RENDERER,
-    sidebar: function web_sidebar({ navigation, ui }) {
-      const { Sidebar, ListItem } = ui.components;
-      const selected = read_web_category(navigation.route.capability);
-      return <Sidebar>{web_categories.map(({ key, label }) => <ListItem key={key} label={label} active={key === selected} on_select={() => navigation.navigate({ capability: key })} />)}</Sidebar>;
-    },
     mainview: function web_mainview(props) {
-      return <WebSettingsPage {...props} options={options} />;
+      const { Tabs } = props.ui.components;
+      return <>
+        <div className="shrink-0 overflow-x-auto px-4 pt-3"><Tabs label="Web 设置" value={read_web_category(props.navigation.route.capability)}
+          items={web_categories.map(({ key, label }) => ({ value: key, label }))}
+          on_value_change={(capability) => props.navigation.navigate({ capability })} /></div>
+        <WebSettingsPage {...props} options={options} />
+      </>;
     },
   });
 }

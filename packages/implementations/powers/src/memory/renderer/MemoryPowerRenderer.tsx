@@ -2,7 +2,7 @@
 import { MEMORY_INPUT_RENDERER } from "./MemoryInput.js";
 import { define_power_renderer } from "@downcity/city/power/react";
 import { MEMORY_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
-import { MemorySidebar } from "./MemorySidebar.js";
+import { memory_categories, memory_category, memory_list_route } from "./MemoryNavigation.js";
 import { memory_detail_view } from "./MemoryDetailView.js";
 import { memory_job_resource } from "./MemoryJobResource.js";
 import { memory_agent_view } from "./MemoryAgentView.js";
@@ -18,9 +18,14 @@ export function create_memory_power_renderer() {
   return define_power_renderer({
     activity: MEMORY_ACTIVITY_RENDERER,
     input: MEMORY_INPUT_RENDERER,
-    sidebar: MemorySidebar,
     mainview: function memory_mainview(props) {
-      return <MemoryMainview {...props} scroll_positions={scroll_positions} />;
+      const { Tabs } = props.ui.components;
+      const { route, navigate } = props.navigation;
+      return <>
+        <div className="shrink-0 overflow-x-auto px-4 pt-3"><Tabs label="记忆分类" value={memory_category(route)} items={memory_categories}
+          on_value_change={(view) => navigate(memory_list_route(route, memory_category({ view })))} /></div>
+        <MemoryMainview {...props} scroll_positions={scroll_positions} />
+      </>;
     },
     views: [{ id: "memory_detail", label: "记忆", component: memory_detail_view }, { id: "memory_job_detail", label: "处理记录", component: memory_job_resource }],
     agent_config: { id: "knowledge", label: "记忆", component: memory_agent_view },

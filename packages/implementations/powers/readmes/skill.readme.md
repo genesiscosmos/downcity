@@ -15,7 +15,7 @@ Each Agent owns `~/.downcity/agents/<agent-id>/skills`. A skill is a directory c
 
 ## Desktop
 
-The Skill Power Sidebar lists resources and places its Skills / MCP capsule in the upper-right action slot. Selecting a resource displays its document or connection status directly in Mainview. MCP server files are managed through the Power's configuration page.
+The Skill page lists resources below the Skills / MCP switch. Selecting a resource displays its document or connection status directly in Mainview. MCP server files are managed through the Power's configuration page.
 
 Skill documents show a standalone title with actions on the right. The description and metadata each use a subtle rounded theme surface with matching padding. Available author, version, and license values appear as compact property rows; other metadata, source paths, and Agent usage sit inside a More information disclosure, collapsed by default within the metadata surface. Empty containers are omitted. Nested metadata retains its hierarchy and long values wrap. Invalid YAML remains available as source text. The heading and Markdown body share a centered reading column.
 
