@@ -15,8 +15,8 @@ export interface AgentMessageProps {
   /** 覆盖默认正文，用于宿主的业务 Part renderer。 */ children?: ReactNode;
   /** 是否展示名称与身份信息行；单聊可隐藏，群聊通常在回复组首显示。 */ show_identity?: boolean;
   /** 是否展示头像；缺省在连续回复组尾显示，独立于名称行开关。 */ show_avatar?: boolean;
-  /** 是否承接上一条同 Turn 消息。 */ continues_previous?: boolean;
-  /** 是否仍有后续同 Turn 消息。 */ continues_next?: boolean;
+  /** 是否承接上一条同组消息。 */ continues_previous?: boolean;
+  /** 是否仍有后续同组消息。 */ continues_next?: boolean;
   /** 创建时间，毫秒时间戳。 */ created_at?: number;
   /** 宿主头像，省略时使用身份中的 URL 或默认首字母。 */ avatar?: ReactNode;
   /** 宿主时间显示，省略时使用本地时间。 */ timestamp?: ReactNode;
@@ -38,6 +38,9 @@ export interface AgentMessageProps {
 }
 /** 用户气泡与编辑表面的通用展示。 */
 export interface UserMessageProps {
+  /** 同一发送者的连续气泡收紧顶部间距。 */ continues_previous?: boolean;
+  /** 当前组还有下一条气泡时移除底部留白。 */ continues_next?: boolean;
+  /** 气泡悬停显示的本地时间，毫秒时间戳。 */ created_at?: number;
   /** 规范化用户消息；自定义编辑表面可以省略。 */ message?: DowncityChatMessage;
   /** 自定义正文或编辑器。 */ children?: ReactNode;
   /** 下方元信息，时间、已读和宿主操作。 */ meta?: ReactNode;
