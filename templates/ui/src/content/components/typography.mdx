@@ -7,16 +7,16 @@
 ## Usage
 
 ```tsx
-import { Annotation, Blockquote, H2, Paragraph } from "@downcity/ui";
+import { Typography } from "@downcity/ui";
 
 export function Content() {
   return (
-    <>
-      <H2>Project overview</H2>
-      <Paragraph>Stable semantic hierarchy for product content.</Paragraph>
-      <Blockquote>Structure should remain predictable.</Blockquote>
-      <Annotation title="Note">ThemeContainer supplies the complete visual context.</Annotation>
-    </>
+    <Typography>
+      <h2>Project overview</h2>
+      <p>Stable semantic hierarchy for product content.</p>
+      <blockquote>Structure should remain predictable.</blockquote>
+      <Typography.Annotation title="Note">ThemeContainer supplies the complete visual context.</Typography.Annotation>
+    </Typography>
   );
 }
 ```

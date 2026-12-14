@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID as random_uuid } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { prepare_agent_session_storage, AgentSessionBrowser } from "../bin/index.js";
+import { prepare_agent_session_storage } from "../bin/local.js";
+import { AgentSessionBrowser } from "../bin/index.js";
 import { AgentSessionDatabase } from "../bin/session/storage/agent-db/AgentSessionDatabase.js";
 import { AgentSessionFileLease } from "../bin/session/storage/agent-db/AgentSessionFileLease.js";
 

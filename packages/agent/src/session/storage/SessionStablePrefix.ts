@@ -6,7 +6,7 @@
  * 使模型投影与实际持久化内容不一致。完整 Step 的提交边界由 Writer 决定。
  */
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
-import type { DatabaseSync } from "node:sqlite";
+import type { SessionSql } from "@/types/store/SessionSql.js";
 import type { SessionAgentMessagePart, SessionMessage } from "@downcity/type";
 import { encode_session_part_row, type SessionMessagePartRow } from "./SessionStorageCodec.js";
 
@@ -49,7 +49,7 @@ function same_part_content(row: SessionMessagePartRow, message: SessionMessage, 
 
 /** 拒绝修改或省略已有稳定 Part；也用于提交后核对新增稳定前缀与数据库一致。 */
 export function assert_persisted_stable_prefix(
-  database: DatabaseSync,
+  database: SessionSql,
   message: SessionMessage,
   watermark: number,
 ): void {

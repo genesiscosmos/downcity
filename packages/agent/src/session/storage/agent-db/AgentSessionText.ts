@@ -5,14 +5,14 @@
  * 工具 JSON 不经过解码、Worker 或 City；Input 身份只使用自身的可信 meta。
  * 分页固定消息与稳定 Part 水位，长正文按 Unicode 字符切分，公开范围使用 UTF-16。
  */
-import type { SQLInputValue } from "node:sqlite";
+import type { SessionSqlValue } from "@/types/store/SessionSql.js";
 import type { SessionText, SessionTextRead, SessionTextRow, SessionTextBoundary, SessionTextCursor, SessionTextPage, SessionTextPageInput } from "@/types/store/SessionText.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 
 /** 只在存储拥有者线程执行，不自行创建连接或维护另一份事实源。 */
 export class AgentSessionText {
-  constructor(private readonly owner: AgentSessionDatabase) {}
+  constructor(private readonly owner: SessionSqlOwner) {}
 
   /** 精确读取指定正文；不会先读最近消息，也不会返回原始 Message 聚合。 */
   read(session_id: string, input: SessionTextRead): SessionText | null {
@@ -27,7 +27,7 @@ export class AgentSessionText {
       const session_key = new AgentSessionCatalog(this.owner).by_session_id(session_id).session_key;
       const query = this.bodies(session_key, input.message_id, undefined, undefined, input.part_id);
       const filters = `${input.part_id ? " AND part_id = ?" : ""}${input.field ? " AND field = ?" : ""}`;
-      const args: SQLInputValue[] = [...query.args, ...(input.part_id ? [input.part_id] : []), ...(input.field ? [input.field] : [])];
+      const args: SessionSqlValue[] = [...query.args, ...(input.part_id ? [input.part_id] : []), ...(input.field ? [input.field] : [])];
       const rows = this.owner.database.prepare(`${query.sql} SELECT ${this.columns()} FROM bodies WHERE 1 = 1${filters} LIMIT 2`).all(...args) as unknown as SessionTextRow[];
       if (!rows.length) return null;
       if (rows.length !== 1) throw new Error("session_text_field_required");
@@ -130,7 +130,7 @@ export class AgentSessionText {
           AND json_type(p.content, '$.meta.from.user_id') = 'text' AND length(trim(json_extract(p.content, '$.meta.from.user_id'))) > 0
           AND json_extract(item.value, '$.type') = 'text'
       )`,
-      args: [session_key, message_id, ...(stable_part_sequence === undefined ? [] : [stable_part_sequence]), ...(through_part_sequence === undefined ? [] : [through_part_sequence]), ...(part_id === undefined ? [] : [part_id])] as SQLInputValue[],
+      args: [session_key, message_id, ...(stable_part_sequence === undefined ? [] : [stable_part_sequence]), ...(through_part_sequence === undefined ? [] : [through_part_sequence]), ...(part_id === undefined ? [] : [part_id])] as SessionSqlValue[],
     };
   }
 

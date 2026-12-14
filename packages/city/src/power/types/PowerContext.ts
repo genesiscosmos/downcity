@@ -199,6 +199,8 @@ export interface PowerTurnHandle {
 
 /** City 为当前 Power 提供的私有存储。 */
 export interface PowerStorage {
+  /** 可选结构化记录，仅限宿主授予的共享域或当前 Agent 私有域。 */
+  readonly records?: import("@downcity/type/workspace").StorageRecords;
   /** 当前作用域的绝对根路径。 */
   readonly path: string;
   /** 受当前作用域根目录约束的文件端口。 */

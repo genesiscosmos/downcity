@@ -5,7 +5,7 @@
  * 完成。消息页只加载当前页 Parts；无目录扫描、无第二份摘要库。此同步引擎只在
  * Worker 或内存库唯一拥有者线程运行，不给 Electron main 暴露同步数据库工作。
  */
-import type { DatabaseSync } from "node:sqlite";
+import type { SessionSql } from "@/types/store/SessionSql.js";
 import type { SessionMessage } from "@downcity/type";
 import type { AgentSessionRecord } from "@/types/store/AgentSessionDatabase.js";
 import type {
@@ -15,7 +15,7 @@ import type {
 import { decode_session_message, encode_session_message_row, encode_session_part_row,
   type SessionMessageRow, type SessionMessagePartRow } from "../SessionStorageCodec.js";
 import { resolve_session_message_preview } from "../SessionMessagePreview.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { commit_session_model_usage, copy_session_model_usage, is_committed_usage_replay } from "./AgentSessionModelUsage.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import { validate_agent_db_message, validate_agent_db_update } from "./AgentSessionMessageValidation.js";
@@ -23,7 +23,7 @@ import { validate_agent_db_message, validate_agent_db_update } from "./AgentSess
 /** 单个引擎复用 Agent 数据库，不自行打开 Session 连接。 */
 export class AgentSessionMessages {
   private readonly catalog: AgentSessionCatalog;
-  constructor(private readonly owner: AgentSessionDatabase) {
+  constructor(private readonly owner: SessionSqlOwner) {
     this.catalog = new AgentSessionCatalog(owner);
   }
 
@@ -200,13 +200,13 @@ export class AgentSessionMessages {
     return record;
   }
 
-  private message_unsafe(database: DatabaseSync, record: AgentSessionRecord, message_id: string): SessionMessage | null {
+  private message_unsafe(database: SessionSql, record: AgentSessionRecord, message_id: string): SessionMessage | null {
     const row = database.prepare("SELECT * FROM messages WHERE session_key = ? AND message_id = ?").get(record.session_key, message_id);
     return row ? this.aggregates(database, record, [row as unknown as SessionMessageRow])[0] : null;
   }
 
   /** Parts 只聚合本页 ID，绑定参数最多 202 个，不随全历史增长。 */
-  private aggregates(database: DatabaseSync, record: AgentSessionRecord, rows: readonly SessionMessageRow[]): SessionMessage[] {
+  private aggregates(database: SessionSql, record: AgentSessionRecord, rows: readonly SessionMessageRow[]): SessionMessage[] {
     if (!rows.length) return [];
     // 恢复可能包含超过一页的 streaming Message；分块保持绑定参数有界。
     const parts = new Map<string, SessionMessagePartRow[]>();
@@ -223,7 +223,7 @@ export class AgentSessionMessages {
     return rows.map(row => decode_session_message(row, parts.get(row.message_id) ?? [], record.session_id));
   }
 
-  private insert_part(database: DatabaseSync, session_key: number, message: SessionMessage, part: SessionMessage["parts"][number]): void {
+  private insert_part(database: SessionSql, session_key: number, message: SessionMessage, part: SessionMessage["parts"][number]): void {
     const row = encode_session_part_row(message, part);
     database.prepare(`INSERT INTO message_parts(session_key, part_id, message_id, sequence, step_id, type, content, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -231,7 +231,7 @@ export class AgentSessionMessages {
   }
 
   /** 每次提交维护 revision/预览；仅用户消息创建或 Agent 首次进入终态推进会话时间。 */
-  private update_projection(database: DatabaseSync, record: AgentSessionRecord, message: SessionMessage, increment: number, previous?: SessionMessage): void {
+  private update_projection(database: SessionSql, record: AgentSessionRecord, message: SessionMessage, increment: number, previous?: SessionMessage): void {
     const activity_at = message.role === "user" ? message.created_at
       : message.state !== "streaming" && (!previous || previous.role === "agent" && previous.state === "streaming")
         ? message.updated_at : record.updated_at;

@@ -10,13 +10,13 @@ import { randomBytes as random_bytes, randomUUID as random_uuid } from "node:cry
 import { AgentSessionFileLease } from "./AgentSessionFileLease.js";
 import { DatabaseSync } from "node:sqlite";
 import type {
-  AgentSessionDatabaseMetadata, AgentSessionDatabaseOptions, AgentSessionOperationReceipt,
+  AgentSessionDatabaseMetadata, AgentSessionDatabaseOptions,
 } from "@/types/store/AgentSessionDatabase.js";
 import { AGENT_SESSION_SCHEMA_SQL, AGENT_SESSION_SCHEMA_VERSION, assert_agent_session_schema } from "./AgentSessionSchema.js";
-import { storage_digest } from "./AgentSessionCursor.js";
+import { SessionSqlOwner } from "./SessionSqlOwner.js";
 
 /** 一个 Agent 唯一写连接；只读租约可以独立创建只读实例。 */
-export class AgentSessionDatabase {
+export class AgentSessionDatabase extends SessionSqlOwner<DatabaseSync> {
   /** 仅存储引擎内部可用的同步连接，不能注入 Session 或宿主 Renderer。 */
   readonly database: DatabaseSync;
   /** 数据库的稳定拥有者与游标签名材料，不作为业务响应导出。 */
@@ -30,6 +30,7 @@ export class AgentSessionDatabase {
   private transaction_active = false;
 
   constructor(readonly options: AgentSessionDatabaseOptions) {
+    super();
     if (!options.agent_id.trim() || (!options.database_path.startsWith("/") && options.database_path !== ":memory:" && !/^[A-Za-z]:[\\/]/u.test(options.database_path))) {
       throw new Error("session_storage_address_invalid");
     }
@@ -69,48 +70,11 @@ export class AgentSessionDatabase {
     } catch (error) { database.close(); this.file_lease?.release(); throw error; }
   }
 
-  /** 目录页、COUNT 和当前页 Parts 必须在一个短读事务中读取。 */
-  read<T>(operation: (database: DatabaseSync) => T): T {
-    return this.transaction(false, operation);
-  }
-
-  /** 幂等写入；receipt 内容仅保存小型结果，不能复制 canonical 正文。 */
-  write<T>(operation_id: string, request: unknown, operation: (database: DatabaseSync) => T, session_id?: string): T {
-    if (this.options.readonly) throw new Error("session_storage_readonly");
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(operation_id)) {
-      throw new Error("session_storage_operation_id_invalid");
-    }
-    const request_hash = storage_digest(request);
-    return this.transaction(true, (database) => {
-      this.assert_current_operation(operation_id);
-      const existing = database.prepare("SELECT request_hash, result FROM operation_receipts WHERE operation_id = ?").get(operation_id);
-      if (existing) {
-        if (existing.request_hash !== request_hash) throw new Error("session_storage_operation_conflict");
-        return JSON.parse(String(existing.result)) as T;
-      }
-      const result = operation(database);
-      const serialized = JSON.stringify(result);
-      if (serialized === undefined || Buffer.byteLength(serialized) > 64 * 1024) {
-        throw new Error("session_storage_receipt_invalid");
-      }
-      const committed_at = Date.now();
-      // ensure 的实际目标可能是另一并发请求选中的会话，确认绑定已提交结果而非候选。
-      const result_session_id = result && typeof result === "object" && "session_id" in result
-        && typeof result.session_id === "string" ? result.session_id : session_id;
-      database.prepare("INSERT INTO operation_receipts(operation_id, request_hash, session_id, result, committed_at) VALUES (?, ?, ?, ?, ?)")
-        .run(operation_id, request_hash, result_session_id ?? null, serialized, committed_at);
-      database.prepare("UPDATE storage_metadata SET first_business_write_at = COALESCE(first_business_write_at, ?) WHERE singleton_id = 1")
-        .run(committed_at);
-      return result;
-    });
-  }
-
-  /** 查询幂等提交事实；缺失只表示当前快照未见 receipt，不能推断失联写者已回滚。 */
-  receipt(operation_id: string): AgentSessionOperationReceipt | null {
-    this.assert_open();
-    this.assert_current_operation(operation_id);
-    const row = this.database.prepare("SELECT request_hash, result, committed_at FROM operation_receipts WHERE operation_id = ?").get(operation_id);
-    return row ? { request_hash: String(row.request_hash), result: JSON.parse(String(row.result)), committed_at: Number(row.committed_at) } : null;
+  /** 内存数据不占文件；磁盘占用取 SQLite 自身页统计。 */
+  get storage_bytes(): number {
+    if (this.options.database_path === ":memory:") return 0;
+    return Number(this.database.prepare("PRAGMA page_count").get()?.page_count ?? 0)
+      * Number(this.database.prepare("PRAGMA page_size").get()?.page_size ?? 0);
   }
 
   /** 显式维护时推进世代；已有浏览租约必须关闭并重新打开，禁止继续使用旧签名材料。 */
@@ -133,7 +97,7 @@ export class AgentSessionDatabase {
   }
 
   /** 不允许 async callback 跨线程或跨外部 I/O 保持事务。 */
-  private transaction<T>(write: boolean, operation: (database: DatabaseSync) => T): T {
+  protected transaction<T>(write: boolean, operation: (database: DatabaseSync) => T): T {
     this.assert_open();
     if (this.transaction_active) throw new Error("session_storage_nested_transaction");
     this.database.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
@@ -149,14 +113,7 @@ export class AgentSessionDatabase {
     } finally { this.transaction_active = false; }
   }
 
-  /** 旧协议摘要只属于审计记录，不能恢复为新格式操作。 */
-  private assert_current_operation(operation_id: string): void {
-    if (this.database.prepare("SELECT 1 FROM legacy_operation_ids WHERE operation_id = ?").get(operation_id)) {
-      throw new Error("session_operation_legacy_audit");
-    }
-  }
-
-  private assert_open(): void {
+  protected assert_open(): void {
     if (this.closed) throw new Error("session_storage_closed");
   }
 }

@@ -13,8 +13,34 @@
   ],
   "main": "./bin/index.js",
   "types": "./bin/index.d.ts",
+  "imports": {
+    "#http-listener": {
+      "workerd": "./bin/city/transport/UnavailableListeners.js",
+      "default": "./bin/city/transport/http/NodeHttpAdapter.js"
+    },
+    "#rpc-listener": {
+      "workerd": "./bin/city/transport/UnavailableListeners.js",
+      "default": "./bin/city/transport/rpc/RpcServer.js"
+    },
+    "#media-http": {
+      "workerd": "./bin/http/WorkerMediaHttp.js",
+      "default": "./bin/http/OutboundHttp.js"
+    },
+    "#context-engine": {
+      "workerd": "./bin/city/power/builtin/runtime/engine/UnavailableEngine.js",
+      "default": "./bin/city/power/builtin/runtime/engine/LocalEngine.js"
+    }
+  },
   "exports": {
+    "./worker": {
+      "types": "./bin/worker.d.ts",
+      "import": "./bin/worker.js"
+    },
     ".": {
+      "workerd": {
+        "types": "./bin/worker.d.ts",
+        "import": "./bin/worker.js"
+      },
       "types": "./bin/index.d.ts",
       "import": "./bin/index.js"
     },

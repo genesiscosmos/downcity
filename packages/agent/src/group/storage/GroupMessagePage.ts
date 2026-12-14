@@ -6,8 +6,6 @@
  * 单条消息可能跨块，必须先拼齐原始字节再解码 UTF-8。调用方持有消息事务锁，
  * 因此不会观察到追加和 metadata 更新之间的中间状态。
  */
-import fs from "node:fs/promises";
-import path from "node:path";
 import type { FileSystem } from "@downcity/type";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type { GroupMessagePageInput } from "@/types/group/GroupSessionStore.js";
@@ -16,14 +14,9 @@ import type { GroupMessagePageInput } from "@/types/group/GroupSessionStore.js";
 export async function read_group_message_page(files: FileSystem, file_path: string, group_id: string, session_id: string, message_count: number, input: GroupMessagePageInput) {
   const limit = input.limit ?? 64;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid Group message page limit");
-  // LocalGroupSessionStore 使用 City 本地 StorageScope；真实路径仍须处于其根目录内。
-  const root_path = await fs.realpath(files.root_path);
-  const resolved_path = await fs.realpath(files.resolve_path(file_path));
-  const relative_path = path.relative(root_path, resolved_path);
-  if (relative_path === ".." || relative_path.startsWith(`..${path.sep}`) || path.isAbsolute(relative_path)) throw new Error("Group message file outside storage root");
-  const file = await fs.open(resolved_path, "r");
-  try {
-    const size = (await file.stat()).size;
+  if (!files.with_file_reader) throw new Error("Group history requires bounded file reads");
+  return files.with_file_reader(file_path, async file => {
+    const size = file.size;
     let end = size;
     let sequence = message_count;
     if (input.before) {
@@ -34,18 +27,16 @@ export async function read_group_message_page(files: FileSystem, file_path: stri
       end = cursor.before;
       sequence = cursor.before_sequence - 1;
       if (end > 0) {
-        const boundary = Buffer.alloc(1);
-        await file.read(boundary, 0, 1, end - 1);
+        const boundary = await file.read(end - 1, 1);
         if (boundary[0] !== 10) throw new Error("Invalid Group message cursor boundary");
       }
     }
     const rows: { /** 完整共享消息。 */ message: GroupMessage; /** 本条 JSONL 行的字节起点。 */ start: number }[] = [];
-    let pending_chunks: Buffer[] = [];
+    let pending_chunks: Uint8Array[] = [];
     while (end > 0 && rows.length <= limit) {
       const start = Math.max(0, end - 65536);
-      const chunk = Buffer.alloc(end - start);
-      const { bytesRead: bytes_read } = await file.read(chunk, 0, chunk.length, start);
-      if (bytes_read !== chunk.length) throw new Error("Group message file changed during page read");
+      const chunk = await file.read(start, end - start);
+      if (chunk.length !== end - start) throw new Error("Incomplete Group history chunk");
       let line_end = chunk.length;
       for (let index = chunk.length - 1; index >= 0; index -= 1) {
         if (chunk[index] !== 10) continue;
@@ -70,7 +61,7 @@ export async function read_group_message_page(files: FileSystem, file_path: stri
       has_more,
       next_before: has_more ? Buffer.from(JSON.stringify({ v: 1, group_id, session_id, before: page_rows[0].start, before_sequence: page_rows[0].message.sequence })).toString("base64url") : undefined,
     };
-  } finally { await file.close(); }
+  });
 }
 
 /** 防止跨群或损坏的持久记录进入页面。 */

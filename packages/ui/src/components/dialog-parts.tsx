@@ -101,7 +101,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(function di
         {showCloseButton && !hide_close ? (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="dc-modal-close absolute end-(--ui-dialog-close-inset) top-(--ui-dialog-close-inset) size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
+            className="dc-modal-close absolute end-(--ui-dialog-inset) top-(--ui-dialog-inset) size-(--ui-control-height-24) p-0 [&_svg]:size-3.5"
             aria-label={close_label}
           >
             <XIcon />

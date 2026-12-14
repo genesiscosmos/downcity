@@ -1,8 +1,7 @@
 /**
- * Agent 与 Group 无宿主模式使用的私有进程内存储。
+ * Agent、Group 与内存 City 共用的进程内存储。
  *
- * 该实现只保证 Agent/Group Store 所需的文件原语，不作为 SDK 资源公开。正式 City
- * 运行时会在创建 Session 前注入 City 持有的 StorageProvider。
+ * 同一 Provider 内每个作用域独立持有文件和锁；宿主与独立运行模式使用同一套语义。
  */
 
 import type {
@@ -51,6 +50,16 @@ class AgentMemoryFileSystem implements FileSystem {
     const content = this.files_by_path.get(this.normalize(file_path));
     if (!content) throw Object.assign(new Error("File not found"), { code: "ENOENT" });
     return Buffer.from(content);
+  }
+
+  /** 持有打开时的字节引用；写操作替换整个 Buffer，读取只复制当前块。 */
+  async with_file_reader<T>(file_path: string, action: (reader: import("@downcity/type/workspace").FileRangeReader) => Promise<T>): Promise<T> {
+    const content = this.files_by_path.get(this.normalize(file_path));
+    if (!content) throw Object.assign(new Error("File not found"), { code: "ENOENT" });
+    return action({ size: content.length, read: async (offset, length) => {
+      if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 1 || length > 65536 || offset + length > content.length) throw new RangeError("Invalid file range");
+      return Buffer.from(content.subarray(offset, offset + length));
+    } });
   }
 
   /** 返回文件字节大小。 */
@@ -152,7 +161,7 @@ class AgentMemoryFileSystem implements FileSystem {
   /** 规范化并校验当前作用域内的逻辑路径。 */
   private normalize(file_path: string): string {
     const normalized_path = String(file_path || "").replace(/\/+/g, "/");
-    const relative_path = normalized_path.startsWith(this.root_path)
+    const relative_path = normalized_path === this.root_path || normalized_path.startsWith(`${this.root_path}/`)
       ? normalized_path.slice(this.root_path.length)
       : normalized_path;
     const parts = relative_path.split("/").filter(Boolean);
@@ -195,6 +204,7 @@ export class AgentMemoryStorageProvider implements StorageProvider {
 
   /** 打开或复用一个受路径片段约束的内存作用域。 */
   open_scope(segments: readonly string[]): StorageScope {
+    if (!segments.length) throw new Error("Storage scope requires at least one segment");
     const normalized_segments = segments.map((segment) => normalize_scope_segment(segment));
     const scope_key = normalized_segments.join("/");
     const existing = this.scopes_by_key.get(scope_key);

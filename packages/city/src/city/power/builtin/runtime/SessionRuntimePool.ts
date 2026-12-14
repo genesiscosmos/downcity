@@ -1,5 +1,5 @@
 /** 有界 Session 引擎池：同 Session FIFO、跨 Session 轮转、空闲淘汰和显式关闭。 */
-import { WorkerEngine } from "./engine/WorkerEngine.js";
+import { load_engine } from "#context-engine";
 import type { RuntimeEntry, RuntimeJob } from "./types/Pool.js";
 
 /** 引擎池不理解任何 SDK 业务方法。 */
@@ -11,9 +11,8 @@ export class SessionRuntimePool {
   private readonly running = new Set<Promise<void>>();
   private closed = false;
   private last_scheduled_key = "";
-  private readonly idle_timer = setInterval(() => { void this.reap(); }, 60_000);
-
-  constructor() { this.idle_timer.unref(); }
+  /** 只有持有解释器时才需要回收定时器；创建普通 City 不启动后台轮询。 */
+  private idle_timer?: ReturnType<typeof setInterval>;
 
   /** 排队时只持有闭包，不创建 Worker；全 City 最多四个活动 cell。 */
   async schedule<T>(key: string, run: (entry: RuntimeEntry, signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -26,8 +25,16 @@ export class SessionRuntimePool {
         try {
           let entry = this.entries.get(key);
           if (!entry) {
-            entry = { engine: new WorkerEngine(), generation: this.generations.get(key) ?? 1, touched_at: Date.now() };
+            const create_engine = await load_engine();
+            // 加载期间可能已关闭或释放；不能为已取消的 Session 再创建线程。
+            controller.signal.throwIfAborted();
+            if (this.closed) throw new Error("host_unavailable: runtime closed");
+            entry = { engine: create_engine(), generation: this.generations.get(key) ?? 1, touched_at: Date.now() };
             this.entries.set(key, entry);
+            if (!this.idle_timer) {
+              this.idle_timer = setInterval(() => { void this.reap(); }, 60_000);
+              this.idle_timer.unref?.();
+            }
           }
           resolve(await run(entry, controller.signal));
         } catch (error) { reject(error); }
@@ -63,6 +70,7 @@ export class SessionRuntimePool {
   async reset(key: string): Promise<void> {
     const entry = this.entries.get(key);
     this.entries.delete(key);
+    if (!this.entries.size) { clearInterval(this.idle_timer); this.idle_timer = undefined; }
     this.generations.set(key, (entry?.generation ?? this.generations.get(key) ?? 1) + 1);
     await entry?.engine.dispose();
   }

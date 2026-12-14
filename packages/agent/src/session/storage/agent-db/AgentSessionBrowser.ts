@@ -13,7 +13,6 @@ import type { AgentSessionRuntimeLease } from "@/types/store/AgentSessionRuntime
 import type { AgentSessionRecord, AgentSessionRecordPage, AgentSessionConfigurationRow } from "@/types/store/AgentSessionDatabase.js";
 import type { AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { SessionReadView } from "@/types/store/SessionReadView.js";
-import { acquire_agent_session_storage } from "./AgentSessionRuntime.js";
 import { agent_session_read_view, project_agent_session_record } from "./AgentSessionReadView.js";
 import { resolve_prompt_request_identity } from "../../loop/SessionTurnHandles.js";
 import { read_session_completion } from "../AgentPendingReferences.js";
@@ -164,7 +163,7 @@ export class AgentSessionBrowser {
         }
         throw new Error("session_storage_not_found");
       }
-      return await acquire_agent_session_storage({ agent_id: this.options.agent_id, database_path }, true);
+      return await (await import("#session-runtime")).acquire_agent_session_storage({ agent_id: this.options.agent_id, database_path }, true);
     })().catch(error => { this.lease = undefined; throw error; });
     return this.lease;
   }

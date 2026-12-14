@@ -10,10 +10,28 @@
   "description": "Downcity 单 Agent SDK 与执行运行时",
   "main": "./bin/index.js",
   "types": "./bin/index.d.ts",
+  "imports": {
+    "#session-runtime": {
+      "workerd": "./bin/session/storage/RequireSessionPersistence.js",
+      "default": "./bin/session/storage/agent-db/AgentSessionRuntime.js"
+    }
+  },
   "exports": {
     ".": {
       "import": "./bin/index.js",
       "types": "./bin/index.d.ts"
+    },
+    "./durable": {
+      "types": "./bin/durable.d.ts",
+      "import": "./bin/durable.js"
+    },
+    "./local": {
+      "types": "./bin/local.d.ts",
+      "import": "./bin/local.js"
+    },
+    "./memory-storage": {
+      "types": "./bin/agent/AgentMemoryStorage.d.ts",
+      "import": "./bin/agent/AgentMemoryStorage.js"
     },
     "./agent": {
       "import": "./bin/agent/index.js",

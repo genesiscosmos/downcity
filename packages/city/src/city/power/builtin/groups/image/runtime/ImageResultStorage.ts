@@ -10,7 +10,6 @@
  */
 
 import path from "node:path";
-import { outbound_http_fetch } from "@/http/OutboundHttp.js";
 import type { AIActionFilePart, AIActionMessagePart } from "@downcity/downtown";
 import type {
   ImageResultStorageInput,
@@ -191,6 +190,7 @@ async function persist_remote_image(input: {
   source_url: string;
   part_index: number;
 }): Promise<string> {
+  const { outbound_http_fetch } = await import("#media-http");
   const response = await outbound_http_fetch(input.source_url, {
     ...(input.context.abort_signal ? { signal: input.context.abort_signal } : {}),
   });

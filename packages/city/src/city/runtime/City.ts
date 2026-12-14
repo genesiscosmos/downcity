@@ -7,8 +7,7 @@
  */
 
 import { Agent, Group } from "@downcity/agent";
-import path from "node:path";
-import { randomUUID } from "node:crypto";
+import { create_city_user } from "../power/CityLocalUser.js";
 import { Town } from "@/town/Town.js";
 import { create_shell_completion_handler } from "./ShellCompletionBridge.js";
 import { CityPowerRuntime } from "@/city/power/CityPowerRuntime.js";
@@ -21,10 +20,9 @@ import { ShellPower } from "@/city/power/builtin/shell/ShellPower.js";
 import type { Power } from "@/power/index.js";
 import type { CityPowers } from "@/city/types/CityPower.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import type { StorageProvider } from "@/workspace/index.js";
 import type { CityRuntime, PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
-import { MemoryStorageProvider } from "@/workspace/index.js";
+import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
 import { CityHTTP } from "@/city/transport/http/CityHTTP.js";
 import { SessionPower } from "@/city/power/builtin/session/SessionPower.js";
 import { CityRPC } from "@/city/transport/rpc/CityRPC.js";
@@ -43,7 +41,7 @@ export class City implements CityRuntime {
   /** 当前 City 的稳定来源标签，不承担身份或权限证明。 */
   readonly city_id: string;
   /** City 持有的底层 Storage；默认是进程内存储。 */
-  readonly storage: StorageProvider;
+  readonly storage: NonNullable<CityOptions["storage"]>;
 
   /** City 持有的 Power 查询入口。 */
   readonly powers: CityPowers;
@@ -106,8 +104,14 @@ export class City implements CityRuntime {
   /** City 关闭流程；并发调用共享同一个 Promise。 */
   private close_promise?: Promise<void>;
 
+  /** 运行环境中的工作区绑定策略与会话持久化入口，构造后不再切换。 */
+  private readonly workspace_binding: CityOptions["workspace_binding"];
+  private readonly open_sessions: import("../types/CityEnvironment.js").CityPersistence["sessions"];
+
   constructor(options: CityOptions = {}) {
-    this.city_id = options.city_id ?? `city_${randomUUID()}`;
+    this.workspace_binding = options.workspace_binding;
+    this.open_sessions = options.persistence?.sessions;
+    this.city_id = options.city_id ?? `city_${globalThis.crypto.randomUUID()}`;
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u.test(this.city_id)) throw new TypeError("Invalid city_id");
     this.storage = options.storage || new MemoryStorageProvider();
     this.town = new Town(this.city_id, options.town);
@@ -139,6 +143,7 @@ export class City implements CityRuntime {
     this.power_runtime = new CityPowerRuntime({
       city_id: this.city_id,
       storage: this.storage,
+      user: options.persistence?.user ?? create_city_user(this.storage),
       town: this.town,
       runtime_access: this.runtime_access,
       ...(options.power_host ? { host: options.power_host } : {}),
@@ -538,7 +543,9 @@ export class City implements CityRuntime {
     if (this.agents_by_id.has(agent.id)) {
       throw new Error(`Agent already exists in City: ${agent.id}`);
     }
+    const open_sessions = this.open_sessions;
     agent.bind(this, {
+      ...(open_sessions ? { open_sessions: () => open_sessions(agent.id) } : {}),
       list_agents: () => [...this.agents_by_id.values()],
       resolve_agent: (agent_id) => this.require_agent(agent_id),
       resolve_workspace: async (workspace_id) => await this.enter_workspace(agent.id, workspace_id),
@@ -681,24 +688,10 @@ export class City implements CityRuntime {
     }
   }
 
-  /**
-   * 将 City 分配的私有运行目录绑定到 Workspace。
-   *
-   * 关键点（中文）
-   * - 额外授权 `<downcity_root>/agents`：Agent 需要把 skill 安装进自己的技能目录，
-   *   而 shell 是按 Workspace 绑定的，拿不到 agent 身份，因此只能授权整个 Agent 目录树。
-   * - 这是有意的取舍：同一台机器、同一个用户下的 Agent 之间不互相隔离技能目录。
-   */
+  /** 目录与挂载策略来自环境，City 只负责绑定生命周期和后台通知。 */
   private bind_workspace(workspace: WorkspaceRuntime): void {
-    workspace.bind_runtime?.({
+    workspace.bind_runtime?.(this.workspace_binding?.(workspace.id) ?? {
       runtime_path: this.storage.open_scope(["workspaces", workspace.id]).root_path,
-      granted_mounts: [
-        {
-          host_path: path.join(this.storage.root_path, "agents"),
-          access: "rw",
-          reason: "Agent skill directories are written by the agent itself",
-        },
-      ],
     });
     workspace.shell?.set_completion_handler?.(create_shell_completion_handler(
       (agent_id) => this.agents_by_id.get(agent_id),

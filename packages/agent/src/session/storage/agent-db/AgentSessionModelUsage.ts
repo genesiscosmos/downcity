@@ -3,13 +3,13 @@
  * Session revision 排序新增和删除事实；commit_order 固定单次请求的提交顺序。
  */
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
-import type { DatabaseSync } from "node:sqlite";
+import type { SessionSql } from "@/types/store/SessionSql.js";
 import type { SessionContextSourceEstimate, SessionContextUsage, SessionContextUsageState, SessionMessage } from "@downcity/type";
-import type { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 
 /** 原子响应事务内调用；实际计量与可选来源估算共享请求身份。 */
-export function commit_session_model_usage(database: DatabaseSync, session_key: number, message: SessionMessage,
+export function commit_session_model_usage(database: SessionSql, session_key: number, message: SessionMessage,
   usage: Omit<SessionContextUsage, "commit_order">, commit_order: number, retained_boundary?: number): void {
   if (message.role !== "agent" || usage.source !== "provider_usage" || message.turn_id !== usage.turn_id) {
     throw new Error("session_model_usage_identity_conflict");
@@ -38,7 +38,7 @@ export function commit_session_model_usage(database: DatabaseSync, session_key: 
 }
 
 /** 不同派发操作重送同一请求时仅接受完全相同的已提交快照，拒绝重绑定或覆盖。 */
-export function is_committed_usage_replay(database: DatabaseSync, session_key: number, current: SessionMessage,
+export function is_committed_usage_replay(database: SessionSql, session_key: number, current: SessionMessage,
   candidate: SessionMessage, usage: Omit<SessionContextUsage, "commit_order">): boolean {
   const row = database.prepare("SELECT * FROM session_model_usage WHERE session_key = ? AND request_id = ?").get(session_key, usage.request_id);
   if (!row) return false;
@@ -50,7 +50,7 @@ export function is_committed_usage_replay(database: DatabaseSync, session_key: n
 }
 
 /** 分支消息提交时复制明确保留边界内的事实，重绑定 Session/Message/Turn。 */
-export function copy_session_model_usage(database: DatabaseSync, session_key: number, message: SessionMessage): void {
+export function copy_session_model_usage(database: SessionSql, session_key: number, message: SessionMessage): void {
   if (message.role !== "agent" || !message.origin) return;
   const turn_id = message.turn_id;
   if (!turn_id) return;
@@ -72,7 +72,7 @@ export function copy_session_model_usage(database: DatabaseSync, session_key: nu
 }
 
 /** 索引读取最近事实和当前 Session revision，同一短事务保持一致。 */
-export function read_session_context_usage(owner: AgentSessionDatabase, session_id: string): SessionContextUsageState {
+export function read_session_context_usage(owner: SessionSqlOwner, session_id: string): SessionContextUsageState {
   return owner.read(database => {
     const record = new AgentSessionCatalog(owner).by_session_id(session_id);
     const row = database.prepare("SELECT * FROM session_model_usage WHERE session_key = ? ORDER BY commit_order DESC LIMIT 1").get(record.session_key);

@@ -3,18 +3,18 @@
  * 首次prepare在短事务内冻结权威目录的后序UUID列表；重入只读取原计划。节点归档、
  * 进度与根完成时刻同事务提交，即使后续进程退出也不会把新活动记录当作旧计划目标。
  */
-import type { DatabaseSync } from "node:sqlite";
+import type { SessionSql } from "@/types/store/SessionSql.js";
 import { normalize_session_type } from "@downcity/type";
 import type { AgentArchivePlan, AgentArchivePlanInput, AgentArchivePlanNode, AgentArchiveNodeCommit } from "@/types/store/AgentArchivePlan.js";
 import type { SessionDescriptor } from "@downcity/type";
 import type { AgentSessionRecord } from "@/types/store/AgentSessionDatabase.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { storage_digest } from "./AgentSessionCursor.js";
 import { decode_session_record } from "./AgentSessionRelations.js";
 
 /** 该引擎只在Agent唯一写连接中运行，不调用执行器或外部I/O。 */
 export class AgentArchivePlans {
-  constructor(private readonly owner: AgentSessionDatabase) {}
+  constructor(private readonly owner: SessionSqlOwner) {}
 
   read(operation_id: string): AgentArchivePlan | null {
     return this.owner.read(database => this.read_unsafe(database, operation_id));
@@ -105,7 +105,7 @@ export class AgentArchivePlans {
     return plan;
   }
 
-  private read_unsafe(database: DatabaseSync, operation_id: string): AgentArchivePlan | null {
+  private read_unsafe(database: SessionSql, operation_id: string): AgentArchivePlan | null {
     const row = database.prepare("SELECT * FROM archive_operations WHERE operation_id = ?").get(operation_id);
     if (!row) return null;
     const nodes = database.prepare("SELECT position,session_id,type,kind,workspace_id,committed_at FROM archive_operation_nodes WHERE operation_id = ? ORDER BY position")

@@ -69,28 +69,6 @@ body { background: rgb(255, 255, 255); }
   color: var(--muted-foreground);
 }
 
-.mdx-content h2 {
-  margin: 2rem 0 0.75rem;
-}
-
-.mdx-content ul,
-.mdx-content ol {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 1rem 0;
-  padding-left: 1.25rem;
-}
-
-.mdx-content :not(pre) > code {
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.375rem;
-  background: var(--control-surface);
-  padding: 0.1rem 0.35rem;
-  color: var(--foreground);
-  font-size: 0.8em;
-}
-
 .mdx-content .contains-task-list,
 .mdx-content .task-list-item {
   list-style: none;

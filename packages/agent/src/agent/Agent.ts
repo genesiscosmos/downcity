@@ -384,7 +384,7 @@ export class Agent {
   unbind(): void {
     this.delegations?.suspend();
     // 解绑前绑定旧存储，停止中的 Turn 仍需把完成事件写到原 Agent 私有目录。
-    this.resolve_completions().suspend();
+    if (this.agent_storage) this.resolve_completions().suspend();
     this.host = undefined;
     this.work_host = undefined;
     this.storage_provider = new AgentMemoryStorageProvider();
@@ -551,7 +551,8 @@ export class Agent {
       files: scope.files,
       database_location: scope.database_location,
       delegations: new LocalSessionDelegationStore(scope.files, (allow_stopping) => this.acquire_background_write(allow_stopping)),
-      sessions: new AgentSessionStore({
+      sessions: this.work_host?.open_sessions ? this.work_host.open_sessions() : new AgentSessionStore({
+        variable_records: this.storage_provider.records?.("agents", this.id, "variables"),
         files: scope.files,
         storage_root_path: scope.root_path,
         agent_id: this.id,

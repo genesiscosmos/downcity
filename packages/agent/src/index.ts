@@ -22,19 +22,10 @@ export type {
 export { read_agent_pending_references, has_delivered_session_turn } from "./session/storage/AgentPendingReferences.js";
 export { read_agent_lifecycle_references } from "./session/storage/AgentLifecycleReferences.js";
 export type { AgentPendingReference, AgentLifecycleReference } from "./types/agent/AgentLifecycleReference.js";
-/** 显式离线维护；调用方负责根独占维护权，不由会话生命周期自动触发。 */
-export { cleanup_agent_session_attachments } from "./session/storage/agent-db/AgentAttachmentCleanup.js";
-export type {
-  AgentAttachmentCleanupInput,
-  AgentAttachmentCleanupResult,
-  AgentAttachmentCleanupFailure,
-} from "./types/store/AgentAttachmentCleanup.js";
 export type { SessionMetadataAddress, SessionMetadataResult } from "./types/agent/SessionMetadata.js";
 export { AgentSessionBrowser } from "./session/storage/AgentSessionBrowser.js";
-export { prepare_agent_session_storage } from "./session/storage/agent-db/AgentSessionPreparation.js";
 /** 宿主只读门禁复用存储拥有者的版本与身份规则，不初始化或迁移数据库。 */
 export { AGENT_SESSION_SCHEMA_VERSION, assert_agent_session_schema } from "./session/storage/agent-db/AgentSessionSchema.js";
-export type { AgentSessionPreparationInput } from "./types/store/AgentSessionPreparation.js";
 export type { AgentSessionBrowserOptions, AgentArchivedSessionAddress } from "./types/store/AgentSessionBrowser.js";
 export type { SessionReadView } from "./types/store/SessionReadView.js";
 export type { SessionReadConfiguration } from "./types/store/SessionReadConfiguration.js";
@@ -129,7 +120,7 @@ export type {
 } from "./group/index.js";
 export { DecisionDispatchStrategy } from "./group/index.js";
 export type { SessionStore } from "./types/store/SessionStore.js";
-export type { SessionDerivedStore } from "./types/store/SessionStorage.js";
+export type { SessionStorage, SessionDerivedStore } from "./types/store/SessionStorage.js";
 export type { SessionAttachmentStore } from "./types/store/SessionAttachmentStore.js";
 export type { AgentStorage } from "./types/agent/AgentStorage.js";
 export { Session } from "./session/Session.js";

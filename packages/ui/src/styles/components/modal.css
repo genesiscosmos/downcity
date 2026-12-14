@@ -52,10 +52,7 @@
 .dc-dialog-backdrop { background: var(--scrim); }
 .dc-container.dc-dialog-panel {
   --section_padding: var(--ui-dialog-inset);
-  --panel-body-gap: var(--ui-dialog-body-gap);
   --panel-action-gap: 0px;
-  --panel-footer-padding: var(--ui-dialog-inset);
-  --panel-bottom: var(--ui-dialog-bottom);
   gap: 0;
   border-radius: var(--ui-radius-dialog);
   box-shadow: 0 .5rem 2rem color-mix(in srgb, var(--scrim) 32%, transparent);
@@ -63,8 +60,6 @@
   line-height: var(--ui-line-height-base);
 }
 .dc-dialog-panel :where([data-slot="dialog-header"], [data-slot="alert-dialog-header"]) {
-  /* Align the first title line with the 24px close control, even with a description. */
-  padding-block-start: var(--ui-dialog-close-inset);
   overflow-wrap: anywhere;
 }
 .dc-dialog-panel :where([data-slot="dialog-title"], [data-slot="alert-dialog-title"]) {
@@ -89,7 +84,7 @@
   min-height: 0;
   min-width: 0;
 }
-.dc-container.dc-dialog-panel:where([data-close-button]) { --panel-header-trailing: calc(var(--ui-dialog-close-inset) + var(--ui-control-height-24) + .75rem); }
+.dc-container.dc-dialog-panel:where([data-close-button]) { --panel-header-trailing: calc(var(--ui-dialog-inset) + var(--ui-control-height-24) + .75rem); }
 .dc-alert-dialog { width: 100%; max-width: var(--ui-dialog-width-sm); }
 .dc-modal-header { display: flex; flex-shrink: 0; flex-direction: column; gap: .125rem; padding: 1rem; }
 .dc-dialog-header { padding-right: 3rem; }

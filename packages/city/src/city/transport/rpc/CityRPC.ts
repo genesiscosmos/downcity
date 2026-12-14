@@ -6,7 +6,7 @@
  */
 
 import type { AgentSessions, AgentSessionCollection } from "@downcity/agent";
-import { start_rpc_server, type RpcServerInstance } from "@/city/transport/rpc/RpcServer.js";
+import { start_rpc_server, type RpcServerInstance } from "#rpc-listener";
 import type {
   AgentRpcBinding,
   AgentRpcListenOptions,

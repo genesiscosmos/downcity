@@ -4,17 +4,17 @@
  * 活动和归档均按永久 session_id 定位；分页直接使用关系索引，COUNT 和页
  * 同事务读取。文件删除仅登记清理日志，数据库提交失败时不会先删附件。
  */
-import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import type { SessionSql, SessionSqlValue } from "@/types/store/SessionSql.js";
 import { assert_session_id } from "../../SessionIdentity.js";
 import { normalize_session_descriptor, normalize_session_type, normalize_session_kind } from "@downcity/type";
 import type { AgentSessionAddress, AgentSessionConfigurationRow, AgentSessionCreateRecord, AgentSessionListQuery, AgentSessionRecord, AgentSessionRecordPage, AgentSessionEnsureCreationInput } from "@/types/store/AgentSessionDatabase.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { decode_agent_session_cursor, encode_agent_session_cursor, storage_digest } from "./AgentSessionCursor.js";
 import { decode_session_record, encode_session_relations } from "./AgentSessionRelations.js";
 
 /** AgentStorage 和只读浏览租约共享的同库目录能力。 */
 export class AgentSessionCatalog {
-  constructor(private readonly owner: AgentSessionDatabase) {}
+  constructor(private readonly owner: SessionSqlOwner) {}
 
   /** 创建活动记录；重试使用 operation_id，不能复用归档或已删除身份。 */
   create(operation_id: string, input: AgentSessionCreateRecord): { session_id: string } {
@@ -49,7 +49,7 @@ export class AgentSessionCatalog {
     });
   }
 
-  private insert(database: DatabaseSync, input: AgentSessionCreateRecord): void {
+  private insert(database: SessionSql, input: AgentSessionCreateRecord): void {
     const descriptor = normalize_session_descriptor(input);
     if (database.prepare("SELECT 1 FROM retired_session_ids WHERE session_id = ?").get(input.session_id)) {
       throw new Error("session_identity_retired");
@@ -109,7 +109,7 @@ export class AgentSessionCatalog {
     const filter_hash = storage_digest(filter);
     const cursor = input.cursor ? decode_agent_session_cursor(input.cursor, this.owner.metadata, filter_hash) : undefined;
     const clauses = ["type = ?", "archived = ?"];
-    const parameters: SQLInputValue[] = [type, filter.archived ? 1 : 0];
+    const parameters: SessionSqlValue[] = [type, filter.archived ? 1 : 0];
     if (kind) { clauses.push("kind = ?"); parameters.push(kind); }
     if (workspace_id) { clauses.push("workspace_id = ?"); parameters.push(workspace_id); }
     if (query) {

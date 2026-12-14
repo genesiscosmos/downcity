@@ -8,7 +8,7 @@
  * - 同一个实例多次取 router/server 都返回缓存对象，避免重复注册。
  */
 
-import http from "node:http";
+import type http from "node:http";
 import { Hono } from "hono";
 import type { Agent, AgentSessionCollection } from "@downcity/agent";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
@@ -16,7 +16,7 @@ import type { AgentPowerRuntime } from "@/power/types/PowerExecutionRuntime.js";
 import { register_sdk_session_routes } from "@/city/transport/http/routes/SessionRoutes.js";
 import { register_runtime_routes } from "@/city/transport/http/routes/RuntimeRoutes.js";
 import { register_sdk_interaction_routes } from "@/city/transport/http/routes/InteractionsRoutes.js";
-import { create_node_http_server } from "@/city/transport/http/NodeHttpAdapter.js";
+import { create_node_http_server } from "#http-listener";
 import { format_http_address } from "./HttpAddress.js";
 import { SerializedTransport } from "@/city/transport/SerializedTransport.js";
 import type {

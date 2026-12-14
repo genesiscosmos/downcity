@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL as path_to_file_url } from "node:url";
 import { RootLease, assert_session_storage_ready } from "../packages/city/bin/local/index.js";
-import { cleanup_agent_session_attachments } from "../packages/agent/bin/index.js";
+import { cleanup_agent_session_attachments } from "../packages/agent/bin/local.js";
 
 const help_text = `Offline Agent attachment maintenance (build Agent and City first)
 node scripts/cleanup-session-attachments.mjs --root PATH --agent ID --writers-stopped [--limit 20] [--max-entries 10000]

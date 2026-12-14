@@ -6,6 +6,7 @@
 /* 只继承混合权重，在代码节点现算颜色，保证局部 Surface 覆盖仍然有效。 */
 :where(:root, [data-surface="base"]) { --markdown-code-object-weight: 60%; }
 :where([data-surface]:not([data-surface="base"])) { --markdown-code-object-weight: 100%; }
+@scope (.markdown-view-layout) to ([data-typography-isolate], [data-panel-density], [data-slot="theme-portal-container"], .dc-typography) {
 .markdown-view code:not(pre code) {
   display: inline;
   max-width: 100%;
@@ -189,8 +190,9 @@
   word-break: normal;
 }
 .markdown-view pre.markdown-svg-source > code { font: inherit; white-space: inherit; }
-.markdown-view pre.markdown-svg-source:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.markdown-view pre.markdown-svg-source:focus-visible { outline: none; }
 
 /* 必须在具体块规则之后，清除文档首尾代码、表格和图片的额外外边距。 */
 .markdown-view > :first-child { margin-top: 0 !important; }
 .markdown-view > :last-child { margin-bottom: 0 !important; }
+}

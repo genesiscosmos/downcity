@@ -36,7 +36,7 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
   const budget_error = (reason = step_timeout_reason, has_partial_output = false) =>
     new ModelStreamFailure(timeout_error(reason).model_error, has_partial_output);
   const timer = setTimeout(() => controller.abort(timeout_error()), recovery_timeout_ms);
-  timer.unref();
+  timer.unref?.();
   /** 通知也受恢复生命周期约束，日志或订阅端阻塞不能延长模型恢复预算。 */
   const report_failure = async (failure: ModelStreamFailure, attempt: number, can_retry: boolean, next_retry_at_ms?: number): Promise<void> => {
     const pending = Promise.resolve().then(() => input.on_failure?.({

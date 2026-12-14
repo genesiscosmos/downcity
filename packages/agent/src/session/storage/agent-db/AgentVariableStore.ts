@@ -48,3 +48,32 @@ export class AgentVariableStore implements AgentVariables {
     return await (await this.connection()).write<boolean>("variables", { command: "variable_mutate", input });
   }
 }
+
+/** 宿主路由的变量复用相同 JSON 和键约束；比较替换必须由记录后端原子完成。 */
+export function record_variables(records: import("@downcity/type/workspace").StorageRecords, disposed: () => boolean): AgentVariables {
+  const validate = (key: string) => {
+    if (disposed()) throw new Error("session_storage_closed");
+    assert_agent_variable_key(key);
+  };
+  return {
+    async get(key) {
+      validate(key);
+      return records.get("variables", key);
+    },
+    async set(key, value) {
+      validate(key);
+      encode_agent_variable(value);
+      await records.atomic([{ table: "variables", mutation: { type: "set", key, value } }]);
+    },
+    async delete(key) {
+      validate(key);
+      return records.remove("variables", key);
+    },
+    async compare_exchange(key, expected, next) {
+      validate(key);
+      if (expected !== undefined) encode_agent_variable(expected);
+      if (next !== undefined) encode_agent_variable(next);
+      return records.compare_exchange("variables", key, expected, next);
+    },
+  };
+}

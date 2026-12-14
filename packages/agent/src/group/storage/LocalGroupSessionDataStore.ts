@@ -6,7 +6,6 @@
  * 活动/归档目录由集合层选择，数据视图不改变永久 Session 标识。
  */
 
-import path from "node:path";
 import { read_group_message_page } from "@/group/storage/GroupMessagePage.js";
 import { assert_group_session_metadata } from "@/group/storage/GroupSessionMetadata.js";
 import type { FileSystem } from "@downcity/type";
@@ -60,17 +59,17 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     }
     this.session_id = String(options.session_id || "").trim();
     if (!this.session_id) throw new Error("GroupSession store requires a non-empty session_id");
-    this.session_root_path = path.join(
-      path.resolve(options.storage_root_path),
+    this.session_root_path = this.files.resolve_path(
+      options.storage_root_path,
       options.area === "archived" ? "archived-sessions" : "sessions",
       encodeURIComponent(this.session_id),
     );
-    this.metadata_file_path = path.join(this.session_root_path, "meta.json");
-    this.messages_file_path = path.join(this.session_root_path, "messages.jsonl");
-    this.transaction_lock_path = path.join(this.session_root_path, ".lock");
-    this.dispatch_root_path = path.join(this.session_root_path, "dispatch");
-    this.dispatch_turns_file_path = path.join(this.dispatch_root_path, "turns.jsonl");
-    this.dispatch_lock_path = path.join(this.dispatch_root_path, ".lock");
+    this.metadata_file_path = this.files.resolve_path(this.session_root_path, "meta.json");
+    this.messages_file_path = this.files.resolve_path(this.session_root_path, "messages.jsonl");
+    this.transaction_lock_path = this.files.resolve_path(this.session_root_path, ".lock");
+    this.dispatch_root_path = this.files.resolve_path(this.session_root_path, "dispatch");
+    this.dispatch_turns_file_path = this.files.resolve_path(this.dispatch_root_path, "turns.jsonl");
+    this.dispatch_lock_path = this.files.resolve_path(this.dispatch_root_path, ".lock");
   }
 
   /** 初始化当前 GroupSession 目录与 metadata。 */

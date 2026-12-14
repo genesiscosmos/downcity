@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import { archive_receipt_uuid } from "./AgentSessionOperation.js";
-import { AgentVariableStore } from "./AgentVariableStore.js";
+import { AgentVariableStore, record_variables } from "./AgentVariableStore.js";
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import { randomUUID as random_uuid } from "node:crypto";
 import { normalize_session_descriptor, normalize_session_type } from "@downcity/type";
@@ -19,21 +19,24 @@ import type { AgentListSessionsInput, AgentSessionSummaryPage, AgentArchiveSessi
 import type { AgentInteraction } from "@/types/agent/AgentInteractions.js";
 import { project_agent_session_metadata, agent_session_read_view } from "./AgentSessionReadView.js";
 import { collect_pending_interactions, project_agent_interaction } from "../SessionInteractionReader.js";
-import { acquire_agent_session_storage } from "./AgentSessionRuntime.js";
 import { AgentSessionStorage } from "./AgentSessionStorage.js";
 import { decode_session_record } from "./AgentSessionRelations.js";
 
 /** SessionStorage 视图连接同 Agent 的共享数据库。 */
 export class AgentSessionStore implements SessionStore {
-  /** 变量与 Session 共用唯一写租约；不持有独立连接或生命周期。 */
-  readonly variables = new AgentVariableStore(() => this.connection());
+  /** 变量绑定到宿主指定的记录域或本地 Session 库，生命周期与集合一致。 */
+  readonly variables: SessionStore["variables"];
   private lease?: Promise<AgentSessionRuntimeLease>;
   private reader?: Promise<AgentSessionRuntimeLease>;
   private readonly sessions = new Map<string, AgentSessionStorage>();
   private disposed = false;
   private readonly memory_scope = random_uuid();
 
-  constructor(private readonly options: AgentSessionStoreOptions) {}
+  constructor(private readonly options: AgentSessionStoreOptions) {
+    this.variables = options.variable_records
+      ? record_variables(options.variable_records, () => this.disposed)
+      : new AgentVariableStore(() => this.connection());
+  }
 
   /** 完成日志为事实源；重复恢复只投影时间最大值，不以恢复时间替代。 */
   async record_turn_finished(session_id: string, finished_at: number): Promise<void> {
@@ -241,6 +244,7 @@ export class AgentSessionStore implements SessionStore {
   /** 浏览者获得独立引用，执行 Store 退出后已有浏览者仍可读取同一内存库。 */
   async acquire_read_lease(): Promise<AgentSessionRuntimeLease> {
     if (this.disposed) throw new Error("session_storage_closed");
+    if (this.options.acquire_lease) return this.options.acquire_lease(true);
     const memory = this.options.database_location.type === "memory";
     const database_path = path.join(this.options.storage_root_path, "sessions.db");
     if (memory) await this.connection();
@@ -250,7 +254,7 @@ export class AgentSessionStore implements SessionStore {
       }
       throw new Error("session_storage_not_found");
     }
-    return await acquire_agent_session_storage({ agent_id: this.options.agent_id,
+    return await (await import("#session-runtime")).acquire_agent_session_storage({ agent_id: this.options.agent_id,
       database_path: memory ? ":memory:" : database_path, memory_scope: this.memory_scope,
       on_diagnostic: this.options.on_diagnostic }, true);
   }
@@ -270,6 +274,7 @@ export class AgentSessionStore implements SessionStore {
   private connection(): Promise<AgentSessionRuntimeLease> {
     if (this.disposed) return Promise.reject(new Error("session_storage_closed"));
     if (!this.lease) this.lease = (async () => {
+      if (this.options.acquire_lease) return this.options.acquire_lease(false);
       const database_path = path.join(this.options.storage_root_path, "sessions.db");
       if (this.options.database_location.type === "file") {
         if (!(await this.options.files.path_exists(database_path))) {
@@ -281,7 +286,7 @@ export class AgentSessionStore implements SessionStore {
         }
         await this.options.files.ensure_directory(this.options.storage_root_path);
       }
-      return await acquire_agent_session_storage({ agent_id: this.options.agent_id,
+      return await (await import("#session-runtime")).acquire_agent_session_storage({ agent_id: this.options.agent_id,
         database_path: this.options.database_location.type === "memory" ? ":memory:" : database_path,
         memory_scope: this.memory_scope, allow_create: true, on_diagnostic: this.options.on_diagnostic }, false);
     })().catch(error => { this.lease = undefined; throw error; });

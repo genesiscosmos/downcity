@@ -1,6 +1,5 @@
 /** LocalGroupSessionStore：基于 City StorageScope 的 GroupSession 集合存储。 */
 
-import path from "node:path";
 import type { FileSystem } from "@downcity/type";
 import type {
   GroupSessionHistoryMeta,
@@ -162,7 +161,7 @@ export class LocalGroupSessionStore implements GroupSessionStore {
 
   /** 一个存储区的根目录。 */
   private area_path(area: SessionArea): string {
-    return path.join(path.resolve(this.storage_root_path), area_directory_name[area]);
+    return this.files.resolve_path(this.storage_root_path, area_directory_name[area]);
   }
 
   /**
@@ -172,7 +171,7 @@ export class LocalGroupSessionStore implements GroupSessionStore {
    * 表现是「归档后找不到了」——极难归因。
    */
   private session_path(session_id: string, area: SessionArea): string {
-    return path.join(this.area_path(area), encodeURIComponent(String(session_id || "").trim()));
+    return this.files.resolve_path(this.area_path(area), encodeURIComponent(String(session_id || "").trim()));
   }
 
   /** 列出某个区的内容摘要，按真实消息时间倒序；每条仅读消息日志尾页。 */

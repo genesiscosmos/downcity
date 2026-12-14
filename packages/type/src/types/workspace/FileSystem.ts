@@ -26,6 +26,14 @@ export interface WorkspaceDirectoryEntry {
   is_file: boolean;
 }
 
+/** 在一次有界读取回调期间保持同一文件视图；不得将句柄传出回调。 */
+export interface FileRangeReader {
+  /** 打开时的文件总字节数。 */
+  readonly size: number;
+  /** 从零基偏移精确读取 1 至 65536 字节；越界或提前结束必须失败。 */
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+
 /** 受单一根目录约束的文件能力。 */
 export interface FileSystem {
   /** 已解析且不可变的受控根目录。 */
@@ -42,6 +50,9 @@ export interface FileSystem {
 
   /** 在同一受控文件边界内读取普通文件；超出预算、取消或越界必须拒绝，不返回截断内容。 */
   read_file_bounded?(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Buffer>;
+
+  /** 固定文件视图分段读取，供大文件分页使用；操作返回或失败时释放底层资源。 */
+  with_file_reader?<T>(file_path: string, action: (reader: FileRangeReader) => Promise<T>): Promise<T>;
 
   /** 读取 Workspace 内普通文件的字节大小。 */
   file_size(file_path: string): Promise<number>;

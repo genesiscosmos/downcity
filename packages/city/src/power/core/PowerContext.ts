@@ -33,6 +33,8 @@ export interface CreatePowerContextInput {
   readonly data_path: string;
   /** 当前 Power 私有数据文件端口。 */
   readonly data_files: FileSystem;
+  /** 从本次 Power 作用域投影的受限记录接口。 */
+  readonly data_records?: import("@downcity/type/workspace").StorageRecords;
   /** 当前调用所属 Session 句柄；非 Session 调用时为空。 */
   readonly session?: PowerSessionHandle;
   /** 当前调用所属 Turn 句柄；非 Turn 调用时为空。 */
@@ -62,7 +64,7 @@ export function create_power_context(input: CreatePowerContextInput): PowerConte
     snapshot: input.snapshot,
     data_root_path: input.data_root_path,
     call: input.call,
-    storage: { path: input.data_path, files: input.data_files },
+    storage: { path: input.data_path, files: input.data_files, ...(input.data_records ? { records: input.data_records } : {}) },
     config: input.config,
     // Redact before calling the Agent logger, which may persist immediately.
     logger: {

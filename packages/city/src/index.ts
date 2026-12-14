@@ -6,6 +6,7 @@
  * 和 Shell 的专业 API 由本 package 的稳定子路径提供。
  */
 
+export type { CityEnvironment, CityPersistence, CityUserProfile } from "./city/types/CityEnvironment.js";
 export { City } from "./city/runtime/City.js";
 export type { CityCreateAgent, CityCreateAgentInput } from "./city/types/CityCreateAgent.js";
 export { Agent, Group } from "@downcity/agent";
@@ -26,6 +27,7 @@ export { TownError, create_downtown_id, normalize_downtown_url } from "./town/in
 export type { RemoteAgentOptions } from "./types/remote/RemoteAgentOptions.js";
 export {
   LocalFileSystem,
+  StorageRouter,
   LocalStorageProvider,
   MemoryStorageProvider,
   Workspace,
@@ -34,6 +36,11 @@ export { Shell } from "@/shell/index.js";
 export type {
   LocalFileSystemOptions,
   StorageProvider,
+  StorageRouterOptions,
+  StorageRecords,
+  StorageRecord,
+  StorageChange,
+  RecordDatabase,
   WorkspaceOptions,
 } from "@/workspace/index.js";
 export type { ShellOptions } from "@/shell/index.js";

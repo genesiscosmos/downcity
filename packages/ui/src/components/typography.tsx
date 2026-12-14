@@ -2,7 +2,7 @@
  * Downcity Typography 内容排版原语。
  *
  * 关键说明（中文）
- * - 提供稳定的语义标签、文字层级与内容结构，不拥有页面级间距。
+ * - 提供稳定的语义标签、文字层级与内容结构，正文的阅读间距仅在 Typography 内生效。
  * - 所有颜色、边界和注释表面均消费 ThemeContainer 主题变量。
  * - InlineCode 只用于行内源码；围栏代码继续交给 CodeBlock 与构建期高亮。
  */
@@ -158,7 +158,15 @@ const DefinitionDescription = React.forwardRef<HTMLElement, DowncityDefinitionDe
   ({ className, ...props }, ref) => <dd ref={ref} className={cn("dc-type-muted", className)} {...props} />,
 );
 
-export {
+/** Opt into article typography on a single content subtree. */
+const typography = React.forwardRef<HTMLDivElement, React.ComponentPropsWithoutRef<"div">>(
+  function typography({ className, ...props }, ref) {
+    return <div ref={ref} data-slot="typography" className={cn("dc-typography", className)} {...props} />;
+  },
+);
+
+/** Standalone semantic parts share the same namespace as the article container. */
+export const Typography = Object.assign(typography, {
   Anchor,
   Annotation,
   Blockquote,
@@ -186,4 +194,4 @@ export {
   Strong,
   TaskListItem,
   UnorderedList,
-};
+});

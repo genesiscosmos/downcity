@@ -7,7 +7,7 @@
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import type { AgentVariableValue } from "@/types/agent/AgentVariables.js";
 import type { AgentVariableMutation } from "@/types/store/AgentVariables.js";
-import type { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 
 /** 拒绝不能无损表达为 JSON 的值；键保留宿主原始语义。 */
 export function encode_agent_variable(value: AgentVariableValue): string {
@@ -47,7 +47,7 @@ export function assert_agent_variable_key(key: string): void {
 }
 
 /** 固定命令使用字符串封装缺失语义，避免 Worker JSON 丢失 undefined。 */
-export function read_agent_variable(owner: AgentSessionDatabase, key: string): { value: string | null } {
+export function read_agent_variable(owner: SessionSqlOwner, key: string): { value: string | null } {
   assert_agent_variable_key(key);
   return owner.read(database => {
     const row = database.prepare("SELECT value FROM agent_variables WHERE key = ?").get(key);
@@ -56,7 +56,7 @@ export function read_agent_variable(owner: AgentSessionDatabase, key: string): {
 }
 
 /** CAS 比较已解码 JSON，因此对象字段顺序不影响相等性。 */
-export function mutate_agent_variable(owner: AgentSessionDatabase, input: AgentVariableMutation): boolean {
+export function mutate_agent_variable(owner: SessionSqlOwner, input: AgentVariableMutation): boolean {
   assert_agent_variable_key(input.key);
   return owner.write(input.operation_id, { command: "variable_mutate", ...input }, database => {
     const row = database.prepare("SELECT value FROM agent_variables WHERE key = ?").get(input.key);

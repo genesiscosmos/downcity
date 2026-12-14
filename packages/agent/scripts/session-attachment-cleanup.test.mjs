@@ -10,7 +10,7 @@ import { Worker } from "node:worker_threads";
 import { once } from "node:events";
 import { AgentSessionBrowser } from "../bin/session/storage/AgentSessionBrowser.js";
 import { AgentSessionDatabase } from "../bin/session/storage/agent-db/AgentSessionDatabase.js";
-import { cleanup_agent_session_attachments as cleanup } from "../bin/index.js";
+import { cleanup_agent_session_attachments as cleanup } from "../bin/local.js";
 import { RootLease } from "../../city/bin/local/index.js";
 import { parse_arguments, run } from "../../../scripts/cleanup-session-attachments.mjs";
 
@@ -25,8 +25,8 @@ function fixture(context) {
   const record = (archived = false) => {
     const storage_id = random_uuid();
     owner.write(random_uuid(), { action: "create", storage_id }, database => {
-      database.prepare(`INSERT INTO sessions(session_id,category,origin,timezone,created_at,updated_at,archived,archived_at)
-        VALUES(?,'work','{"category":"work","type":"work"}','UTC',1,1,?,?)`).run(storage_id, archived ? 1 : 0, archived ? 1 : null);
+      database.prepare(`INSERT INTO sessions(session_id,type,kind,timezone,created_at,updated_at,archived,archived_at)
+        VALUES(?,'work','work','UTC',1,1,?,?)`).run(storage_id, archived ? 1 : 0, archived ? 1 : null);
       return {};
     });
     const directory = path.join(storage_root_path, "session-files", storage_id, "attachments");
@@ -191,7 +191,7 @@ test("清理Worker删除一项后强退，OS释放租约且原日志可重试完
         paused = true; parentPort.postMessage('partial'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
       } };
       cleanup_agent_session_attachments(workerData.input);
-    })();`, { eval: true, workerData: { module: new URL("../bin/index.js", import.meta.url).href, directory: old.directory, input: f.input } });
+    })();`, { eval: true, workerData: { module: new URL("../bin/local.js", import.meta.url).href, directory: old.directory, input: f.input } });
   try {
     await once(worker, "message");
     assert.equal(f.logs()[0].attempts, 1); assert.equal(fs.readdirSync(old.directory).length, 1);

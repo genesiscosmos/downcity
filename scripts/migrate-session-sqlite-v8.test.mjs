@@ -486,7 +486,7 @@ test("migrated arbitrary attachment names have exact cleanup ownership and sourc
   const database = new DatabaseSync(target_path);
   const storage_id = database.prepare("SELECT storage_id FROM sessions").get().storage_id;
   database.exec("PRAGMA foreign_keys=ON; DELETE FROM sessions;"); database.close();
-  const { cleanup_agent_session_attachments } = await import("../packages/agent/bin/index.js");
+  const { cleanup_agent_session_attachments } = await import("../packages/agent/bin/local.js");
   const result = cleanup_agent_session_attachments({ agent_id: "sample", storage_root_path: path.dirname(target_path) });
   assert.deepEqual(result.completed, [storage_id]);
   assert(fs.existsSync(path.join(path.dirname(source), "attachments/fixture.txt")));

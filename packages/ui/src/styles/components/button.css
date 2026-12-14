@@ -92,7 +92,7 @@
     min-inline-size: min(100%, var(--ui-action-min-width));
     max-inline-size: 100%;
     min-block-size: var(--ui-control-height-34);
-    padding: .4375rem 1rem;
+    padding: .4375rem var(--ui-control-padding-x-large);
     border-radius: var(--ui-radius-action);
   }
   .dc-button-size-sidebar { border-radius: var(--ui-radius-item); }

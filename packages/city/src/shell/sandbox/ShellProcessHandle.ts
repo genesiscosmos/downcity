@@ -6,7 +6,7 @@
  * - shell runtime 只需要统一的输出、退出、写入和关闭协议；这里把差异收敛掉。
  */
 
-import { spawn as spawn_pty } from "node-pty";
+import { createRequire as create_require } from "node:module";
 import type { IPty } from "node-pty";
 import type { ChildProcess } from "node:child_process";
 import type {
@@ -176,6 +176,8 @@ export function spawn_pty_process_handle(params: {
     if (typeof value !== "string") continue;
     env[key] = value;
   }
+  // PTY 是可选的本机原生能力。同步启动接口只在真正分配终端时解析驱动。
+  const { spawn: spawn_pty } = create_require(import.meta.url)("node-pty") as typeof import("node-pty");
   const pty = spawn_pty(params.command, params.args, {
     name: "xterm-256color",
     cwd: params.cwd,

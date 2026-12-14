@@ -11,16 +11,14 @@ import type { CityRpcRuntimeOptions } from "@/city/transport/types/CityRpcRuntim
 import type { Agent } from "@downcity/agent";
 import type { TownOptions } from "@/town/types/Town.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import type { StorageProvider } from "@/workspace/index.js";
+import type { CityEnvironment } from "./CityEnvironment.js";
 import type { Group } from "@downcity/agent";
 import type { CityPowerCollection, CityPowerHost } from "@/city/types/CityPower.js";
 
 /** City 的资源容器构造参数。 */
-export interface CityOptions {
+export interface CityOptions extends CityEnvironment {
   /** 宿主提供的稳定来源 ID；持久宿主应从 root 恢复，内存 City 省略时生成临时 ID。仅用于记录。 */
   city_id?: string;
-  /** City 为 Agent 提供的底层存储；省略时使用进程内存储。 */
-  storage?: StorageProvider;
 
   /** Town 的多 Downtown 连接、模型/Service 聚合与宿主登录适配器。 */
   town?: TownOptions;

@@ -177,7 +177,7 @@ export class CityPowerLifecycle {
     logger.bind_storage(scope.files, scope.root_path);
     const host_actions: CityPowerRecord["host_actions"] = new Map();
     const config_actions: CityPowerRecord["config_actions"] = new Map();
-    const lifecycle_context = this.options.create_context({ power_id, logger, host_actions, config_actions, initialization_abort }, Object.freeze({ path: scope.root_path, files: scope.files }));
+    const lifecycle_context = this.options.create_context({ power_id, logger, host_actions, config_actions, initialization_abort }, Object.freeze({ path: scope.root_path, files: scope.files, ...(scope.records ? { records: scope.records } : {}) }));
     const current_time = Date.now();
     return { power_id, registration, power: registration.power, logger, lifecycle_context, host_actions, config_actions, initialization_abort, ready: Promise.resolve(), active_host_calls: 0, lifecycle_active: true, state: "initializing", registered_at: current_time, updated_at: current_time };
   }

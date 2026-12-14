@@ -8,7 +8,6 @@
  * 不预读、不并行回调。预算不是全局延迟保证，也不能抢占单次同步 read/回调工作。
  */
 
-import { setImmediate as yield_to_event_loop } from "node:timers/promises";
 import {
   ModelStreamValidator,
   guard_model_stream,
@@ -74,7 +73,7 @@ export async function consume_model_stream(
   const timer = on_diagnostic
     ? setInterval(() => { void report("waiting"); }, 30_000)
     : undefined;
-  timer?.unref();
+  timer?.unref?.();
   try {
     await report("request_start");
     const validator = new ModelStreamValidator();
@@ -97,7 +96,7 @@ export async function consume_model_stream(
         if (performance.now() >= yield_deadline) {
           // 连续完成的 read/accept Promise 只排微任务；让控制、取消和 I/O 有机会运行。
           stage = "reading";
-          await yield_to_event_loop();
+          await new Promise<void>(resolve => setTimeout(resolve, 0));
           abort_signal?.throwIfAborted();
           yield_deadline = performance.now() + STREAM_CONSUMPTION_BUDGET_MS;
         }

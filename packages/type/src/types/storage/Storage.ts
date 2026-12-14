@@ -15,6 +15,8 @@ export type StorageDatabaseLocation =
 
 /** City 存储中的一个受控作用域。 */
 export interface StorageScope {
+  /** 可选的结构化记录端口；只有明确装配记录适配器时才提供。 */
+  readonly records?: import("./Records.js").StorageRecords;
   /** 当前作用域稳定且不可越界的逻辑根路径。 */
   readonly root_path: string;
 
@@ -27,6 +29,8 @@ export interface StorageScope {
 
 /** 不理解业务语义的底层存储后端。 */
 export interface StorageProvider {
+  /** 直接打开宿主指定的记录域，不需要创建文件目录。 */
+  records?(...segments: string[]): import("./Records.js").StorageRecords;
   /**
    * 当前存储的根目录。
    *

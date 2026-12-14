@@ -15,6 +15,7 @@ import { SandboxGroup } from "@/city/power/builtin/groups/SandboxGroup.js";
 import { UsageGroup } from "@/city/power/builtin/groups/UsageGroup.js";
 import { WorkspacesGroup } from "@/city/power/builtin/groups/WorkspacesGroup.js";
 
+import { can_execute } from "#context-engine";
 import { create_execute_action } from "./runtime/ExecuteAction.js";
 import { create_help_action } from "./runtime/HelpAction.js";
 import type { RuntimeService } from "./runtime/RuntimeService.js";
@@ -23,18 +24,19 @@ import type { RuntimeService } from "./runtime/RuntimeService.js";
 export class ContextPower extends CityGroupPower {
   readonly name = "context";
   readonly title = "Context";
-  readonly description =
+  readonly description = !can_execute ? "Runtime identity, Workspace, sandbox facts, usage and application help." :
     "Runtime identity, Workspace, sandbox facts and token usage; execute JavaScript/TypeScript "
     + "against the public downcity application SDK. Discover mounted objects with help first.";
 
   constructor(private readonly runtime: RuntimeService) {
     super(create_context_action_groups());
     this.actions.help = create_help_action(runtime);
-    this.actions.execute = create_execute_action(runtime);
+    if (can_execute) this.actions.execute = create_execute_action(runtime);
   }
 
   /** 明确局部作用域、发现入口和非事务性效果；身份从可信调用绑定。 */
   override system(): string {
+    if (!can_execute) return super.system();
     return `${super.system()}\nContext execute runs JS/TS with top-level await and return. Preloaded: downcity, state, console. Discover live exports with context.help first (read-only, no script approval or engine). Scripts may also call await downcity.help() with the same query, symbol and cursor arguments. Each cell has local variables; only state persists in this Session while its engine lives. No Node globals, imports, raw filesystem or network. Each exact script requires user approval before any code runs, including scripts that only call downcity.help(). Public objects are bound to this execution; host-side caller and target checks remain active. Calls inside an approved script do not ask for approval again. A cell is not a transaction: inspect calls/receipts after partial failure; never replay unknown effects automatically. Secret writes are unavailable. Timeouts/cancellation reclaim state; check runtime_generation and state_reset.`;
   }
 

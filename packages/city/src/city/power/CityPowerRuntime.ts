@@ -10,8 +10,6 @@
  * - 不存在 execution lease：Power 被移除时正在执行的调用按各自实现收口。
  */
 
-import { access_local_user } from "./CityLocalUser.js";
-import { assert_current_data_layout } from "../../local/runtime/LocalDataLayout.js";
 import { create_power_town } from "@/power/core/PowerTown.js";
 import type { Hono } from "hono";
 import type { Agent, Group, Logger } from "@downcity/agent";
@@ -91,7 +89,6 @@ export class CityPowerRuntime implements PowerRuntimeHost {
   private readonly interaction_management: CityInteractionManagement;
 
   constructor(private readonly options: CityPowerRuntimeOptions) {
-    assert_current_data_layout(options.storage.root_path);
     this.interaction_management = new CityInteractionManagement( (agent_id) => options.runtime_access.get_agent(agent_id));
     this.lifecycle = new CityPowerLifecycle({
       runtime: options,
@@ -222,6 +219,7 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       data_path: power_storage.root_path,
       data_root_path: this.options.storage.root_path,
       data_files: power_storage.files,
+      ...(power_storage.records ? { data_records: power_storage.records } : {}),
       session: this.resolve_session_handle(agent, site),
       ...(site.turn_id ? { turn: Object.freeze({ id: site.turn_id, execution_id: site.execution_id, abort_signal: call.abort_signal }) } : {}),
       snapshot: this.resolve_snapshot(site, workspace, agent),
@@ -491,10 +489,10 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       logger,
       notifications,
       system: Object.freeze({
-        read_local_user: async () => access_local_user(options.storage.root_path),
+        read_local_user: async () => options.user.read(),
         update_local_user: async (input) => {
           if (power_id !== "memory") throw new Error("Local user updates are Memory management-only");
-          return access_local_user(options.storage.root_path, input);
+          return options.user.update(input.display_name.trim());
         },
         ...create_power_session_host(power_id, this.options.runtime_access, this.execution_profiles),
         register_interaction_management: (authority) => {

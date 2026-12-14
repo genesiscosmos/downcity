@@ -1,4 +1,5 @@
 /** Typography painting without global selectors; annotations pair foreground and fill. */
+@import "../reading.css";
 @layer components {
   .dc-type-text { color: var(--typography-foreground); }
   .dc-type-muted { color: var(--typography-muted-foreground); }
@@ -7,7 +8,7 @@
   .dc-type-code { background: var(--typography-code-background, var(--surface-field-background)); color: var(--typography-code-foreground); }
   .dc-type-link { color: var(--typography-link-foreground); text-decoration-color: var(--typography-border, var(--surface-divider)); }
   .dc-type-link:where(:hover, :active) { color: var(--typography-link-hover-foreground); text-decoration-color: currentColor; }
-  .dc-type-link:focus-visible { outline: 2px solid var(--typography-focus-ring); outline-offset: 2px; }
+  .dc-type-link:focus-visible { text-decoration-thickness: 2px; }
   .dc-annotation { background: var(--annotation-background); border-color: var(--annotation-border); color: var(--annotation-foreground); }
   .dc-annotation[data-tone="note"] { --annotation-background: var(--alert-neutral-background); --annotation-foreground: var(--alert-neutral-foreground); --annotation-border: var(--alert-neutral-border); }
   .dc-annotation[data-tone="info"] { --annotation-background: var(--alert-info-background); --annotation-foreground: var(--alert-info-foreground); --annotation-border: var(--alert-info-border); }
@@ -18,4 +19,42 @@
   .dc-task-marker { border-color: var(--choice-border); background: var(--choice-background); color: var(--choice-checked-foreground); }
   .dc-task-text[data-checked="true"] .dc-task-marker { border-color: var(--choice-checked-background); background: var(--choice-checked-background); }
   @media (prefers-reduced-motion: reduce) { .dc-type-link { transition: none; } }
+}
+
+/* Native tags have reading styles only within an explicit article. */
+@layer components {
+  .dc-typography {
+    --typography-h2-size: 1.5rem;
+    --typography-flow-gap: 1.3rem;
+    display: flow-root;
+    min-width: 0;
+    color: var(--typography-foreground);
+    font-size: 1rem;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+  }
+  .dc-typography > * + :where(:not([data-slot="theme-portal-container"])) { margin-block-start: var(--typography-flow-gap); }
+  @scope (.dc-typography) to ([data-typography-isolate], [data-panel-density], [data-slot="theme-portal-container"], [data-slot="source-preview"], .downcity-writing-text, .markdown-view-layout, .dc-typography) {
+    :where(h1,h2,h3,h4,h5,h6) { color: var(--foreground); line-height: 1.5; text-wrap: balance; }
+    :where(h1) { font-size: 2rem; font-weight: 600; line-height: 1.25; letter-spacing: -.035em; }
+    :where(h2) { font-size: var(--typography-h2-size); line-height: 1.4; letter-spacing: -.025em; }
+    :where(h3) { font-size: 1.125rem; }
+    :where(h4) { font-size: .9375rem; font-weight: 600; }
+    :where(h5) { font-size: .875rem; font-weight: 600; }
+    :where(h6) { font-size: .8125rem; color: var(--typography-muted-foreground); }
+    :scope > :is(h1,h2):not(:first-child) { margin-block-start: 2.5rem; }
+    :scope > :is(h3,h4,h5,h6):not(:first-child) { margin-block-start: 1.75rem; }
+    :where(strong,b) { color: var(--foreground); font-weight: 600; }
+    :where(a) { color: var(--foreground); font-weight: 500; text-decoration-color: var(--surface-divider); text-underline-offset: .25rem; }
+    :where(a:hover) { text-decoration-color: currentColor; }
+    :where(ul,ol) { padding-inline-start: 1.15rem; }
+    :where(li + li) { margin-block-start: .5rem; }
+    :where(blockquote) { padding-block: .5rem; padding-inline-start: 1.25rem; }
+    :where(hr) { margin-block: 2.5rem; border: 0; border-block-start: 1px solid var(--surface-divider); }
+    :where(img) { border: 1px solid var(--surface-border); border-radius: var(--ui-radius-item); }
+    :where(table) { width: 100%; border-collapse: collapse; }
+    :where(th,td) { padding: .875rem .85rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--surface-divider); font-size: .8125rem; line-height: 1.8; }
+    :where(th) { padding-block: .6rem; color: var(--foreground); background: var(--surface-object-background); font-weight: 500; font-size: .75rem; }
+    :where(code:not(pre code)) { padding: .1rem .35rem; border: 1px solid var(--surface-border-subtle); border-radius: var(--ui-radius-chip); background: var(--typography-code-background, var(--surface-object-background)); color: var(--typography-code-foreground, var(--foreground)); }
+  }
 }

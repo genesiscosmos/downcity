@@ -26,10 +26,7 @@
   --ui-dialog-width-sm: 22.5rem;
   --ui-dialog-width-md: 27.5rem;
   --ui-dialog-width-lg: 40rem;
-  --ui-dialog-inset: 1.5rem;
-  --ui-dialog-body-gap: 1.25rem;
-  --ui-dialog-bottom: 1.25rem;
-  --ui-dialog-close-inset: 1rem;
+  --ui-dialog-inset: 1rem;
   /* Media and inline geometry is independent from the outer control scale. */
   --ui-control-icon-size: .875rem;
   --ui-icon-size-12: .75rem;

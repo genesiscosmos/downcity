@@ -5,7 +5,8 @@ export type {
   StorageProvider,
   StorageScope,
 } from "./types/storage/Storage.js";
-export type { FileSystem, WorkspaceDirectoryEntry } from "./types/workspace/FileSystem.js";
+export type * from "./types/storage/Records.js";
+export type { FileSystem, FileRangeReader, WorkspaceDirectoryEntry } from "./types/workspace/FileSystem.js";
 export type * from "./types/workspace/FileTool.js";
 export { expected_file_version, observe_file_version } from "./types/workspace/FileObservation.js";
 export { estimate_image_tokens, read_image_dimensions, image_header_bytes, unknown_image_tokens, type ImageDimensions } from "./types/workspace/ImageBudget.js";

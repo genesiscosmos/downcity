@@ -330,35 +330,7 @@ export { Toaster } from "./components/sonner";
 export { Toggle, toggleVariants } from "./components/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group";
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, create_tooltip_handle } from "./components/tooltip";
-export {
-  Anchor,
-  Annotation,
-  Blockquote,
-  DefinitionDescription,
-  DefinitionList,
-  DefinitionTerm,
-  Emphasis,
-  FootnoteItem,
-  FootnoteReference,
-  Footnotes,
-  H1,
-  H2,
-  H3,
-  H4,
-  H5,
-  H6,
-  Hr,
-  InlineCode,
-  Lead,
-  ListItem,
-  Muted,
-  OrderedList,
-  Paragraph,
-  Small,
-  Strong,
-  TaskListItem,
-  UnorderedList,
-} from "./components/typography";
+export { Typography } from "./components/typography";
 export { Workboard } from "./components/workboard";
 export { buildWorkboardGameMapConfig } from "./components/workboard-game-map";
 
@@ -415,7 +387,7 @@ export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-
 export { ShellLayout } from "./components/shell/shell-layout";
 export { ShellPanel } from "./components/shell/shell-panel";
 export { PanelResizeHandle } from "./components/shell/panel-resize-handle";
-export { MainView, MainViewHeader, MainViewBody } from "./components/shell/main-view";
+export { MainView, MainViewHeader, MainViewBody, MainViewNavigation, type MainViewNavigationProps } from "./components/shell/main-view";
 export { BayBarLayout } from "./components/shell/baybar-layout";
 export { WindowFrame, WindowControls } from "./components/window-frame";
 export type { WindowFrameProps } from "./types/window-frame";

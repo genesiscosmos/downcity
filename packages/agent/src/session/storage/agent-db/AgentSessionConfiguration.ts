@@ -10,12 +10,12 @@ import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js"
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "../../input/composer/ContextStableUnits.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 
 /** Agent 配置和 Composer 状态的短事务实现。 */
 export class AgentSessionConfiguration {
   private readonly catalog: AgentSessionCatalog;
-  constructor(private readonly owner: AgentSessionDatabase) { this.catalog = new AgentSessionCatalog(owner); }
+  constructor(private readonly owner: SessionSqlOwner) { this.catalog = new AgentSessionCatalog(owner); }
 
   /** 指定字段才提交；配置事实与目录投影只在这个入口维护。 */
   update(input: AgentSessionConfigurationUpdate): { revision: number } {

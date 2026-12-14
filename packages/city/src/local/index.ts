@@ -5,6 +5,7 @@
  * 数据库、路径、配置 Repository、环境装配与 Power Loader 由同一入口提供。
  */
 
+export { local } from "./runtime/LocalCityEnvironment.js";
 export { TownConnectionRepository, TownConnectionConflictError } from "./repositories/TownConnectionRepository.js";
 export { TownImageJobRepository } from "./repositories/TownImageJobRepository.js";
 export { normalize_town_url } from "./runtime/TownConnectionMigration.js";

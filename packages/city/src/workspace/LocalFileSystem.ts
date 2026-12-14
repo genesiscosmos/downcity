@@ -124,6 +124,27 @@ export class LocalFileSystem implements FileSystem {
     } finally { await file.close(); }
   }
 
+  /** 在固定的受控文件描述符上分页，短读继续补齐，异常时同样关闭。 */
+  async with_file_reader<T>(file_path: string, action: (reader: import("@downcity/type/workspace").FileRangeReader) => Promise<T>): Promise<T> {
+    const resolved = await resolve_file_tool_path({ root_path: this.root_path, file_path, allow_missing: false });
+    const file = await open(resolved.file_path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const metadata = await file.stat();
+      if (!metadata.isFile()) throw new Error("Expected a regular file");
+      return await action({ size: metadata.size, read: async (offset, length) => {
+        if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) || offset < 0 || length < 1 || length > 65536 || offset + length > metadata.size) throw new RangeError("Invalid file range");
+        const bytes = Buffer.alloc(length);
+        let filled = 0;
+        while (filled < length) {
+          const { bytesRead: count } = await file.read(bytes, filled, length - filled, offset + filled);
+          if (!count) throw new Error("File changed during range read");
+          filled += count;
+        }
+        return bytes;
+      } });
+    } finally { await file.close(); }
+  }
+
   /** 读取普通文件的字节大小。 */
   async file_size(file_path: string): Promise<number> {
     return (await stat(this.resolve_path(file_path))).size;

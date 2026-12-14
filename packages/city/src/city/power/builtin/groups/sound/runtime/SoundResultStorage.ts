@@ -5,7 +5,6 @@
  */
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { outbound_http_fetch } from "@/http/OutboundHttp.js";
 import type { PowerContext } from "@/power/types/PowerContext.js";
 import type { SoundTtsOutput, SoundTtsResult } from "../types/Sound.js";
 
@@ -54,6 +53,7 @@ export async function localize_sound_result(context: PowerContext, result: Sound
       if (match[1]!.length * 3 / 4 > MAX_AUDIO_BYTES) throw new Error("Audio result exceeds 50 MiB");
       bytes = Buffer.from(match[1]!, "base64");
     } else if (/^https?:\/\//u.test(source)) {
+      const { outbound_http_fetch } = await import("#media-http");
       bytes = await read_audio_response(await outbound_http_fetch(source, { signal: context.abort_signal }));
     } else {
       throw new Error("Audio result must provide an HTTP(S) or data URL");

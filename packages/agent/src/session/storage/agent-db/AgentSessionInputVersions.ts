@@ -7,7 +7,7 @@
  * 其唯一拥有者调度；摘要计算本身不执行文件访问或改变数据库。
  */
 import { createHash as create_hash } from "node:crypto";
-import type { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import type { SessionInputVersions, SessionInputMessageVersion } from "@/types/store/SessionInputVersions.js";
 
@@ -26,7 +26,7 @@ function collect_attachment_paths(value: unknown, paths: Set<string>): void {
 }
 
 /** 用当前 canonical 内容生成版本，摘要和引用提取都不跨越读事务。 */
-export function read_session_input_versions(owner: AgentSessionDatabase, session_id: string): SessionInputVersions {
+export function read_session_input_versions(owner: SessionSqlOwner, session_id: string): SessionInputVersions {
   return owner.read(database => {
     const record = new AgentSessionCatalog(owner).by_session_id(session_id);
     const messages: SessionInputMessageVersion[] = [];

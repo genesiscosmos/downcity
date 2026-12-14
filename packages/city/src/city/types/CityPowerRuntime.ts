@@ -24,6 +24,8 @@ export interface CityPowerRuntimeOptions {
   readonly city_id: string;
   /** City 为 Power 私有数据提供的底层存储。 */
   readonly storage: StorageProvider;
+  /** 由组合根选定的用户资料端口，不向 Power 暴露数据库。 */
+  readonly user: import("./CityEnvironment.js").CityUserProfile;
   /** City 提供的受限 Town 模型与 Service 路由；执行时由 Town 验证来源绑定。 */
   readonly town?: PowerTown;
   /** Power Runtime 所需的 City 内部事实源访问能力。 */

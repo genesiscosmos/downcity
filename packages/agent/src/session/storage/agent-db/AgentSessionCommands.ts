@@ -4,7 +4,7 @@
  */
 import type { AgentSessionReadCommand, AgentSessionWriteCommand } from "@/types/store/AgentSessionWorker.js";
 import { AgentArchivePlans } from "./AgentArchivePlan.js";
-import { AgentSessionDatabase } from "./AgentSessionDatabase.js";
+import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import { AgentSessionMessages } from "./AgentSessionMessages.js";
 import { AgentSessionText } from "./AgentSessionText.js";
@@ -20,7 +20,7 @@ export function is_agent_session_write_command(operation: AgentSessionReadComman
 }
 
 /** 分发单个语义命令；所有数据库工作同步结束后返回。 */
-export function execute_agent_session_command(owner: AgentSessionDatabase, operation: AgentSessionReadCommand | AgentSessionWriteCommand): unknown {
+export function execute_agent_session_command(owner: SessionSqlOwner, operation: AgentSessionReadCommand | AgentSessionWriteCommand): unknown {
   const catalog = new AgentSessionCatalog(owner);
   const messages = new AgentSessionMessages(owner);
   const configuration = new AgentSessionConfiguration(owner);
@@ -45,10 +45,8 @@ export function execute_agent_session_command(owner: AgentSessionDatabase, opera
     case "latest_agent": return messages.latest_agent(operation.session_id, operation.turn_id);
     case "message_stats": {
       const page = messages.page(operation.session_id, { limit: 1 });
-      const page_count = Number(owner.database.prepare("PRAGMA page_count").get()?.page_count ?? 0);
-      const page_size = Number(owner.database.prepare("PRAGMA page_size").get()?.page_size ?? 0);
       return { message_count: page.total, latest_message: page.items.at(-1) ?? null,
-        storage_bytes: owner.options.database_path === ":memory:" ? 0 : page_count * page_size };
+        storage_bytes: owner.storage_bytes };
     }
     case "pending_records": return owner.read(database => database.prepare(`SELECT * FROM sessions WHERE archived = 0
       AND EXISTS (SELECT 1 FROM messages WHERE messages.session_key = sessions.session_key AND role = 'agent' AND state = 'streaming')`).all());

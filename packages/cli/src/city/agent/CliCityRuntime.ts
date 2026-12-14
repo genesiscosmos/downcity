@@ -9,7 +9,7 @@ import path from "node:path";
 import { create_agent_profiles } from "@downcity/city/application";
 import { Agent } from "@downcity/agent";
 import { City } from "@downcity/city";
-import { LocalStorageProvider } from "@downcity/city";
+import { local } from "@downcity/city/local";
 import {
   create_city_host_instance_id,
   register_city_host,
@@ -138,7 +138,7 @@ export class CliCityRuntime {
     let agent_main_workspaces: AgentMainWorkspaces;
     const city = new City({
       city_id: resolve_local_city_id(root_path),
-      storage: new LocalStorageProvider(data.root_path),
+      ...local(data.root_path),
       town: town_host.options,
       powers: power_registrations,
       power_host: {

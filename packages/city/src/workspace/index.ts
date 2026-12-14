@@ -7,6 +7,8 @@
 
 export { Workspace } from "./Workspace.js";
 export { LocalFileSystem } from "./LocalFileSystem.js";
+export { StorageRouter } from "./storage/StorageRouter.js";
+export type { StorageRouterOptions, RecordDatabase } from "../types/workspace/StorageRouter.js";
 export { LocalStorageProvider } from "./storage/LocalStorageProvider.js";
 export { MemoryStorageProvider } from "./storage/MemoryStorageProvider.js";
 export {

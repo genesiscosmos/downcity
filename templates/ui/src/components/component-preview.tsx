@@ -15,10 +15,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Menu,
   Dialog,
-  Anchor,
+  Typography,
   Badge,
-  Annotation,
-  Blockquote,
   Button,
   ButtonGroup,
   Card,
@@ -39,24 +37,12 @@ import {
   CommandItem,
   CommandList,
   CommandShortcut,
-  DefinitionDescription,
-  DefinitionList,
-  DefinitionTerm,
   Empty,
   EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-  Emphasis,
-  FootnoteItem,
-  FootnoteReference,
-  Footnotes,
-  H1,
-  H2,
-  H3,
-  H4,
-  Hr,
   ImagePreview,
   InfoRow,
   Input,
@@ -73,12 +59,6 @@ import {
   Kbd,
   KbdGroup,
   Label,
-  InlineCode,
-  Lead,
-  ListItem,
-  Muted,
-  OrderedList,
-  Paragraph,
   Panel,
   Popover,
   PopoverContent,
@@ -100,14 +80,11 @@ import {
   Skeleton,
   Slider,
   Spinner,
-  Small,
-  Strong,
   Switch,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-  TaskListItem,
   Textarea,
   Toggle,
   ToggleGroup,
@@ -116,7 +93,6 @@ import {
   TooltipContent,
   TooltipTrigger,
   ThemeContainer,
-  UnorderedList,
   Workboard,
   type DowncityChatMessage,
   type DowncityChatStatus,
@@ -276,7 +252,7 @@ function TypographyArticlePreview() {
   return (
     <ThemeContainer mode={article_mode} variant="neutral" className="overflow-hidden rounded-xl border border-divider">
       <header className="flex items-center justify-between gap-4 px-5 py-3">
-        <Muted>Typography article</Muted>
+        <Typography.Muted>Typography article</Typography.Muted>
         <ToggleGroup value={[article_mode]} onValueChange={(value) => {
           const next_mode = value[0];
           if (next_mode === "light" || next_mode === "dark") set_article_mode(next_mode);
@@ -288,79 +264,79 @@ function TypographyArticlePreview() {
 
       <article className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10 sm:px-10 sm:py-12">
         <div className="flex flex-col gap-3">
-          <Muted>Design systems · 8 min read</Muted>
-          <H1>Coherence is a product feature</H1>
-          <Lead>A coherent interface does not ask every component to make its own visual decisions. It gives the whole component tree one shared environment.</Lead>
+          <Typography.Muted>Design systems · 8 min read</Typography.Muted>
+          <Typography.H1>Coherence is a product feature</Typography.H1>
+          <Typography.Lead>A coherent interface does not ask every component to make its own visual decisions. It gives the whole component tree one shared environment.</Typography.Lead>
         </div>
 
-        <Paragraph>When controls define colors, borders, and interaction states independently, a product slowly becomes a collection of unrelated screens.<FootnoteReference id="reference-1" href="#footnote-1" label="1" /> The individual pieces may look acceptable, but the system no longer communicates a recognizable point of view.</Paragraph>
+        <Typography.Paragraph>When controls define colors, borders, and interaction states independently, a product slowly becomes a collection of unrelated screens.<Typography.FootnoteReference id="reference-1" href="#footnote-1" label="1" /> The individual pieces may look acceptable, but the system no longer communicates a recognizable point of view.</Typography.Paragraph>
 
-        <Blockquote>Consistency is not repetition. It is the confidence that the same decision will produce the same visual result wherever it appears.</Blockquote>
+        <Typography.Blockquote>Consistency is not repetition. It is the confidence that the same decision will produce the same visual result wherever it appears.</Typography.Blockquote>
 
         <section className="flex flex-col gap-3">
-          <H2>Start with one source of truth</H2>
-          <Paragraph>A theme boundary should own the environment for the complete component tree. In Downcity UI, <InlineCode>ThemeContainer</InlineCode> provides semantic surfaces, foregrounds, borders, selection colors, and floating layers without requiring theme props on individual components.</Paragraph>
-          <Annotation title="Note">A theme is an environment contract, not a collection of component-specific class names.</Annotation>
+          <Typography.H2>Start with one source of truth</Typography.H2>
+          <Typography.Paragraph>A theme boundary should own the environment for the complete component tree. In Downcity UI, <Typography.InlineCode>ThemeContainer</Typography.InlineCode> provides semantic surfaces, foregrounds, borders, selection colors, and floating layers without requiring theme props on individual components.</Typography.Paragraph>
+          <Typography.Annotation title="Note">A theme is an environment contract, not a collection of component-specific class names.</Typography.Annotation>
           <CodeBlock
             language="tsx"
             label="app-shell.tsx"
             code={'import { Button, ThemeContainer } from "@downcity/ui";\n\nexport function AppShell() {\n  return (\n    <ThemeContainer variant="neutral" mode="dark">\n      <Button>Open project</Button>\n    </ThemeContainer>\n  );\n}'}
           />
-          <Annotation title="Implementation note" tone="info">Portal content is mounted inside the same theme boundary, so a menu or dialog receives exactly the environment seen by its trigger.</Annotation>
+          <Typography.Annotation title="Implementation note" tone="info">Portal content is mounted inside the same theme boundary, so a menu or dialog receives exactly the environment seen by its trigger.</Typography.Annotation>
         </section>
 
         <section className="flex flex-col gap-3">
-          <H2>Design relationships, not isolated values</H2>
-          <Paragraph>A useful system describes how elements relate to one another. A control surface is quieter than a primary action. A divider is visible enough to explain structure without becoming the structure itself.</Paragraph>
-          <H3>Three practical checks</H3>
-          <OrderedList className="flex flex-col gap-2">
-            <ListItem><Strong>Hierarchy:</Strong> can a reader identify the primary action without reading every label?</ListItem>
-            <ListItem><Strong>Continuity:</Strong> does the same component remain recognizable across light and dark environments?</ListItem>
-            <ListItem><Strong>Restraint:</Strong> can a border, shadow, or color be removed without losing meaning?</ListItem>
-          </OrderedList>
+          <Typography.H2>Design relationships, not isolated values</Typography.H2>
+          <Typography.Paragraph>A useful system describes how elements relate to one another. A control surface is quieter than a primary action. A divider is visible enough to explain structure without becoming the structure itself.</Typography.Paragraph>
+          <Typography.H3>Three practical checks</Typography.H3>
+          <Typography.OrderedList className="flex flex-col gap-2">
+            <Typography.ListItem><Typography.Strong>Hierarchy:</Typography.Strong> can a reader identify the primary action without reading every label?</Typography.ListItem>
+            <Typography.ListItem><Typography.Strong>Continuity:</Typography.Strong> does the same component remain recognizable across light and dark environments?</Typography.ListItem>
+            <Typography.ListItem><Typography.Strong>Restraint:</Typography.Strong> can a border, shadow, or color be removed without losing meaning?</Typography.ListItem>
+          </Typography.OrderedList>
         </section>
 
-        <Annotation title="A common failure" tone="warning">Wrapping every preview in several decorative surfaces makes it difficult to judge the component itself. One clear boundary is usually enough.</Annotation>
+        <Typography.Annotation title="A common failure" tone="warning">Wrapping every preview in several decorative surfaces makes it difficult to judge the component itself. One clear boundary is usually enough.</Typography.Annotation>
 
         <section className="flex flex-col gap-3">
-          <H2>Let content prove the system</H2>
-          <Paragraph>A typography layer should be tested as an article, not as a list of font specimens. Headings need paragraphs beneath them; annotations need a reason to interrupt the flow; links should appear inside real sentences.</Paragraph>
-          <UnorderedList className="flex flex-col gap-2">
-            <ListItem>Use <Anchor href="#typography">semantic components</Anchor> instead of page-specific text classes.</ListItem>
-            <ListItem>Keep <Emphasis>emphasis</Emphasis> distinct from <Strong>importance</Strong>.
-              <UnorderedList className="mt-1"><ListItem>Emphasis changes voice.</ListItem><ListItem>Strong marks importance.</ListItem></UnorderedList>
-            </ListItem>
-            <ListItem>Reserve <InlineCode>CodeBlock</InlineCode> for fenced code and use InlineCode within prose.</ListItem>
-          </UnorderedList>
+          <Typography.H2>Let content prove the system</Typography.H2>
+          <Typography.Paragraph>A typography layer should be tested as an article, not as a list of font specimens. Headings need paragraphs beneath them; annotations need a reason to interrupt the flow; links should appear inside real sentences.</Typography.Paragraph>
+          <Typography.UnorderedList className="flex flex-col gap-2">
+            <Typography.ListItem>Use <Typography.Anchor href="#typography">semantic components</Typography.Anchor> instead of page-specific text classes.</Typography.ListItem>
+            <Typography.ListItem>Keep <Typography.Emphasis>emphasis</Typography.Emphasis> distinct from <Typography.Strong>importance</Typography.Strong>.
+              <Typography.UnorderedList className="mt-1"><Typography.ListItem>Emphasis changes voice.</Typography.ListItem><Typography.ListItem>Strong marks importance.</Typography.ListItem></Typography.UnorderedList>
+            </Typography.ListItem>
+            <Typography.ListItem>Reserve <Typography.InlineCode>CodeBlock</Typography.InlineCode> for fenced code and use InlineCode within prose.</Typography.ListItem>
+          </Typography.UnorderedList>
         </section>
 
         <section className="flex flex-col gap-3">
-          <H3>Operational checklist</H3>
-          <UnorderedList className="flex list-none flex-col gap-2 pl-0">
-            <TaskListItem checked>Define one theme boundary</TaskListItem>
-            <TaskListItem checked>Move floating layers into that boundary</TaskListItem>
-            <TaskListItem>Review the complete article in both modes</TaskListItem>
-          </UnorderedList>
-          <DefinitionList>
-            <DefinitionTerm>Surface</DefinitionTerm><DefinitionDescription>The visual plane occupied by a component.</DefinitionDescription>
-            <DefinitionTerm>State</DefinitionTerm><DefinitionDescription>The visible result of hover, focus, selection, or disabled behavior.</DefinitionDescription>
-            <DefinitionTerm>Boundary</DefinitionTerm><DefinitionDescription>The owner of theme variables and Portal inheritance.</DefinitionDescription>
-          </DefinitionList>
+          <Typography.H3>Operational checklist</Typography.H3>
+          <Typography.UnorderedList className="flex list-none flex-col gap-2 pl-0">
+            <Typography.TaskListItem checked>Define one theme boundary</Typography.TaskListItem>
+            <Typography.TaskListItem checked>Move floating layers into that boundary</Typography.TaskListItem>
+            <Typography.TaskListItem>Review the complete article in both modes</Typography.TaskListItem>
+          </Typography.UnorderedList>
+          <Typography.DefinitionList>
+            <Typography.DefinitionTerm>Surface</Typography.DefinitionTerm><Typography.DefinitionDescription>The visual plane occupied by a component.</Typography.DefinitionDescription>
+            <Typography.DefinitionTerm>State</Typography.DefinitionTerm><Typography.DefinitionDescription>The visible result of hover, focus, selection, or disabled behavior.</Typography.DefinitionDescription>
+            <Typography.DefinitionTerm>Boundary</Typography.DefinitionTerm><Typography.DefinitionDescription>The owner of theme variables and Portal inheritance.</Typography.DefinitionDescription>
+          </Typography.DefinitionList>
         </section>
 
-        <Annotation title="Do not bypass the contract" tone="danger">A component with fixed light or dark colors cannot adapt safely when it is moved into another environment.</Annotation>
+        <Typography.Annotation title="Do not bypass the contract" tone="danger">A component with fixed light or dark colors cannot adapt safely when it is moved into another environment.</Typography.Annotation>
 
-        <Hr />
+        <Typography.Hr />
 
         <footer className="flex flex-col gap-2">
-          <H4>The quiet test</H4>
-          <Paragraph>If the article remains calm, readable, and structurally clear in both modes, the typography system is doing its job.</Paragraph>
-          <Small>Written as a live specimen for the Downcity UI theme system.</Small>
+          <Typography.H4>The quiet test</Typography.H4>
+          <Typography.Paragraph>If the article remains calm, readable, and structurally clear in both modes, the typography system is doing its job.</Typography.Paragraph>
+          <Typography.Small>Written as a live specimen for the Downcity UI theme system.</Typography.Small>
         </footer>
 
-        <Footnotes>
-          <FootnoteItem id="footnote-1" back_href="#reference-1">A recognizable point of view emerges from repeated relationships between surfaces, borders, type, and interaction states.</FootnoteItem>
-        </Footnotes>
+        <Typography.Footnotes>
+          <Typography.FootnoteItem id="footnote-1" back_href="#reference-1">A recognizable point of view emerges from repeated relationships between surfaces, borders, type, and interaction states.</Typography.FootnoteItem>
+        </Typography.Footnotes>
       </article>
     </ThemeContainer>
   );
@@ -650,7 +626,7 @@ export function ComponentDemo({ component_id }: ComponentDemoProps) {
 
   if (component_id === "typography" || component_id === "chat") {
     return (
-      <div className="not-prose">
+      <div data-typography-isolate="" className="not-prose">
         {render_component_example(
           component_id,
           editor_width,
@@ -663,7 +639,7 @@ export function ComponentDemo({ component_id }: ComponentDemoProps) {
   }
 
   return (
-    <div className="not-prose grid gap-3 xl:grid-cols-2">
+    <div data-typography-isolate="" className="not-prose grid gap-3 xl:grid-cols-2">
       {([
         { label: "Neutral light", variant: "neutral", mode: "light" },
         { label: "Neutral dark", variant: "neutral", mode: "dark" },

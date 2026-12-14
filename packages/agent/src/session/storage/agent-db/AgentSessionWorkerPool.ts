@@ -5,7 +5,6 @@
  * 以请求数和序列化字节拒绝过载。失联线程先隔离并等待终止，再允许重建，绝不自动
  * 重放已经派发的事务；调用方查询 operation receipt 确认未知提交结果。
  */
-import { Worker } from "node:worker_threads";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { AgentSessionWorkerDiagnostic } from "@/types/store/AgentSessionDiagnostic.js";
 import { AgentSessionStorageError } from "./AgentSessionErrors.js";
@@ -71,7 +70,16 @@ export class AgentSessionWorkerPool {
     let slot: AgentSessionWorkerSlot;
     while (true) {
       if (this.disposed) throw new Error("session_storage_closed");
-      try { slot = this.slots.get(index) ?? this.create_slot(index); }
+      try {
+        const current = this.slots.get(index);
+        if (current) slot = current;
+        else {
+          // 只有文件库首次派发才需要线程。加载后重新检查槽位，避免并发请求创建两个拥有者。
+          const { Worker } = await import("node:worker_threads");
+          if (this.disposed) throw new Error("session_storage_closed");
+          slot = this.slots.get(index) ?? this.create_slot(index, Worker);
+        }
+      }
       catch (error) {
         this.publish_diagnostic(request.database_path, { pool: this.readonly ? "reader" : "writer",
           slot: index, worker_id: -1, event: "request_failed", reason: "worker_create_failed",
@@ -125,7 +133,7 @@ export class AgentSessionWorkerPool {
     return hash % 4;
   }
 
-  private create_slot(index: number): AgentSessionWorkerSlot {
+  private create_slot(index: number, Worker: typeof import("node:worker_threads").Worker): AgentSessionWorkerSlot {
     const worker = new Worker(new URL("./AgentSessionWorker.js", import.meta.url));
     const slot: AgentSessionWorkerSlot = { worker, worker_id: worker.threadId, diagnostic_targets: new Set(),
       pending: new Map(), state: "ready", termination_waiters: new Set() };

@@ -8,6 +8,8 @@
  */
 
 import path from "node:path";
+import { assert_current_data_layout } from "../../local/runtime/LocalDataLayout.js";
+import { local_user_profile } from "../../local/runtime/LocalUserProfile.js";
 import fs from "fs-extra";
 import { LocalFileSystem } from "@/workspace/LocalFileSystem.js";
 import type {
@@ -19,7 +21,16 @@ import type {
 export class LocalStorageProvider implements StorageProvider {
   private readonly opened_scopes = new Map<string, StorageScope>();
 
-  constructor(readonly root_path: string) {}
+  /** 本机产品的使用者资料与数据根一起选择。 */
+  readonly user_profile: ReturnType<typeof local_user_profile>;
+  readonly root_path: string;
+
+  constructor(root_path: string) {
+    if (!root_path.trim()) throw new TypeError("Local storage root is required");
+    this.root_path = path.resolve(root_path);
+    assert_current_data_layout(this.root_path);
+    this.user_profile = local_user_profile(this.root_path);
+  }
 
   /** 打开一个只能访问用户级根目录内的逻辑作用域。 */
   open_scope(segments: readonly string[]): StorageScope {

@@ -9,7 +9,6 @@
 import { downtown_model_schema } from "../../model-reference.js";
 import { same_model } from "@downcity/type";
 import { z } from "zod";
-import { setTimeout as wait_for_poll } from "node:timers/promises";
 import type { PowerJsonValue } from "@/power/index.js";
 import type { PowerTown } from "@/power/types/PowerTown.js";
 import type { PowerContext } from "@/power/types/PowerContext.js";
@@ -56,7 +55,18 @@ function is_terminal_status(status: string | undefined): boolean {
 
 /** 等待下一次查询时也接受 Turn 取消，避免停止后继续轮询。 */
 function delay_ms(ms: number, signal?: AbortSignal): Promise<void> {
-  return wait_for_poll(Math.max(0, ms), undefined, { signal });
+  return new Promise<void>((resolve, reject) => {
+    signal?.throwIfAborted();
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", cancel);
+      resolve();
+    }, Math.max(0, ms));
+    function cancel(): void {
+      clearTimeout(timer);
+      reject(signal?.reason);
+    }
+    signal?.addEventListener("abort", cancel, { once: true });
+  });
 }
 
 /** 把等待参数夹到合法区间。 */
