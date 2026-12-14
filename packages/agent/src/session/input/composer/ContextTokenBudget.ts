@@ -21,12 +21,11 @@ export function estimate_context_tokens(text: string): number {
   return Math.ceil(ascii_count / 3 + other_tokens + encoded_extra);
 }
 
-/** 在完整单元边界选择接近 65% 的前缀；强制推进时放宽 10k 保留软目标。 */
-export function select_compaction_target(texts: readonly string[], force = false): number {
-  const sizes = texts.map(estimate_context_tokens);
+/** 在固定快照内选择最接近目标比例的完整前缀；强制推进时放宽 10k 保留软目标。 */
+export function select_compaction_target(sizes: readonly number[], ratio: number, force: boolean): number {
   const total = sizes.reduce((sum, size) => sum + size, 0);
   if (!force && total <= MIN_RETAINED_HISTORY_TOKENS) return 0;
-  const desired = total * 0.65;
+  const desired = total * ratio;
   let prefix = 0;
   let best_count = 0;
   let best_distance = Infinity;

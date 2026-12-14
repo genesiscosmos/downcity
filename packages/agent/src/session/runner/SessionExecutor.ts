@@ -167,8 +167,8 @@ export class SessionExecutor implements SessionExecutorPort {
     try {
       const context_retry = new ContextRetry({
         session_id: this.session_id,
-        advance_context: async (error, signal) => this.is_context_limit(error)
-          ? await this.advance_context("provider_context_limit", input.turn_context.model, signal) : false,
+        advance_context: async error => this.is_context_limit(error)
+          && await this.advance_for_request("provider_context_limit", input.turn_context, checkpoint),
         logger: this.logger,
       });
       return await context_retry.execute_with_retry({
@@ -184,6 +184,25 @@ export class SessionExecutor implements SessionExecutorPort {
       });
     } finally {
       this.entered = false;
+    }
+  }
+
+  /** 强制推进后旧压力信号已失效；由重建后的请求决定轮末是否还要压缩。 */
+  private async advance_for_request(
+    trigger: "provider_context_limit" | "request_budget",
+    turn: SessionTurnContext,
+    checkpoint: SessionStepCheckpoint,
+  ): Promise<boolean> {
+    try {
+      const advanced = await this.advance_context(trigger, turn.model, turn.lifecycle.abort_signal);
+      if (advanced) checkpoint.compact_required = false;
+      return advanced;
+    } catch (error) {
+      // 摘要自身被拒绝不代表本次普通请求已发出，不能再套一层 Provider 超限恢复。
+      if (trigger === "request_budget" && this.is_context_limit(error)) {
+        throw new Error("Context compaction request exceeded the provider input limit", { cause: error });
+      }
+      throw error;
     }
   }
 
@@ -241,7 +260,7 @@ export class SessionExecutor implements SessionExecutorPort {
         if (!input.has_initial_step()) await input.turn_context.input.checkpoint();
         const step_input = input.take_initial_step() ?? await fit_request({
           resolve: input.resolve_step_input,
-          advance: () => this.advance_context("request_budget", input.turn_context.model, input.turn_context.lifecycle.abort_signal),
+          advance: () => this.advance_for_request("request_budget", input.turn_context, checkpoint),
           signal: input.turn_context.lifecycle.abort_signal,
           report: diagnostic => this.logger.log("info", "[agent] context.request_budget", { session_id, ...diagnostic }),
         });
@@ -270,22 +289,6 @@ export class SessionExecutor implements SessionExecutorPort {
           checkpoint.assistant_parts,
           step_assistant_parts,
         );
-
-        const usage_ratio = resolve_usage_ratio(
-          step_result.usage,
-          step_input.context_window,
-        );
-        if (usage_ratio !== null) {
-          const pressure_detected = is_context_pressured(usage_ratio);
-          if (pressure_detected) checkpoint.compact_required = true;
-          await this.logger.log("info", "[agent] context.usage", {
-            session_id: session_id,
-            step_index: checkpoint.step_count,
-            usageRatio: usage_ratio,
-            contextWindow: step_input.context_window,
-            compactPending: pressure_detected,
-          });
-        }
 
         const incomplete_response = detect_incomplete_response({
           step_result,
@@ -533,6 +536,20 @@ export class SessionExecutor implements SessionExecutorPort {
 
     let step_assistant_parts = result.assistant_parts;
     await input.on_step_finish(result.step_result);
+    // 正常步骤与无工具收尾共用压力判断。估算只用于安排维护，不替代 Provider usage。
+    const context_window = step_input.context_window ?? step_input.model.context_window;
+    const usage_ratio = resolve_usage_ratio(result.step_result.usage, context_window);
+    const budget_ratio = step_input.input_budget_ratio ?? null;
+    if (is_context_pressured(usage_ratio) || is_context_pressured(budget_ratio)) {
+      input.checkpoint.compact_required = true;
+    }
+    if (usage_ratio !== null || budget_ratio !== null) {
+      await this.logger.log("info", "[agent] context.usage", {
+        session_id: this.session_id, step_index: input.checkpoint.step_count,
+        usageRatio: usage_ratio, input_budget_ratio: budget_ratio, contextWindow: context_window,
+        compactPending: input.checkpoint.compact_required,
+      });
+    }
     for (const batch of turn_context.output.take_assistant_parts()) {
       const persisted_parts = batch.published_parts ?? (turn_context.output.assistant
         ? await turn_context.output.assistant.append_result_parts(batch.parts, batch.source_tool_call_id)
@@ -583,7 +600,7 @@ export class SessionExecutor implements SessionExecutorPort {
       turn_context: input.turn_context,
       step_input: await fit_request({
         resolve: async () => ({ ...await input.resolve_step_input(), tools: {} }),
-        advance: () => this.advance_context("request_budget", input.turn_context.model, input.turn_context.lifecycle.abort_signal),
+        advance: () => this.advance_for_request("request_budget", input.turn_context, input.checkpoint),
         signal: input.turn_context.lifecycle.abort_signal,
         report: diagnostic => this.logger.log("info", "[agent] context.request_budget", { session_id: this.session_id, ...diagnostic }),
       }),

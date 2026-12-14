@@ -11,7 +11,7 @@ import { MockModelClient } from "../../agent/scripts/ModelClientMock.mjs";
 import { Agent, DefaultSessionComposer, Session } from "@downcity/agent";
 import { Workspace } from "@downcity/city";
 
-/** 构造 usage 达到上下文窗口 95% 的模型流，用于触发上下文推进。 */
+/** 构造 usage 达到上下文窗口 85% 的模型流，用于触发上下文推进。 */
 function create_pressure_stream(text) {
   return {
     stream: new ReadableStream({
@@ -23,7 +23,7 @@ function create_pressure_stream(text) {
         controller.enqueue({
           type: "finish",
           finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: { total: 115_200 }, outputTokens: { total: 6_400 } },
+          usage: { inputTokens: { total: 102_400 }, outputTokens: { total: 6_400 } },
         });
         controller.close();
       },
@@ -124,10 +124,11 @@ test("没有可压缩区间时不产生 Action", async () => {
   assert.deepEqual(actions, []);
 });
 
-test("上下文压缩失败时记录 failed Action Part", async () => {
+test("主动压缩失败时记录 failed Action Part，保留已完成的 Turn", async () => {
   const { result, recover_calls, actions } = await run_pressure_turn("throw");
 
-  assert.equal(result.success, false);
+  assert.equal(result.success, true, result.error);
+  assert.equal(result.text, "done");
   assert.equal(recover_calls, 1);
   assert.equal(actions.length, 1);
   assert.equal(actions[0].state, "failed");

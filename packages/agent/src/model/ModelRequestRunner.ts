@@ -22,6 +22,10 @@ const MODEL_RECOVERY_TIMEOUT_MS = 900_000;
 
 /** 执行一次有限模型恢复；模型信号与工具信号由调用方明确分开。 */
 export async function execute_model_request<TResult>(input: ExecuteModelRequestInput<TResult>): Promise<TResult> {
+  const max_attempts = input.max_attempts ?? MAX_MODEL_REQUEST_ATTEMPTS;
+  if (!Number.isSafeInteger(max_attempts) || max_attempts < 1 || max_attempts > MAX_MODEL_REQUEST_ATTEMPTS) {
+    throw new Error("Invalid model request attempt limit");
+  }
   const recovery_timeout_ms = input.recovery_timeout_ms ?? MODEL_RECOVERY_TIMEOUT_MS;
   if (!Number.isSafeInteger(recovery_timeout_ms) || recovery_timeout_ms < 1 || recovery_timeout_ms > 2_147_483_647) {
     throw new Error("Invalid model recovery timeout");
@@ -41,7 +45,7 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
   const report_failure = async (failure: ModelStreamFailure, attempt: number, can_retry: boolean, next_retry_at_ms?: number): Promise<void> => {
     const pending = Promise.resolve().then(() => input.on_failure?.({
       request_kind: input.request_kind, ...read_model_error(failure)!, message: failure.message,
-      attempt, max_attempts: can_retry ? MAX_MODEL_REQUEST_ATTEMPTS : attempt, will_retry: can_retry,
+      attempt, max_attempts: can_retry ? max_attempts : attempt, will_retry: can_retry,
       ...(can_retry ? { next_retry_at_ms } : {}),
     }, failure)).catch(() => { /* 诊断失败不能覆盖真实失败。 */ });
     if (signal.aborted) return;
@@ -52,24 +56,27 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
     finally { signal.removeEventListener("abort", on_abort); }
   };
   try {
-    for (let attempt = 1; attempt <= MAX_MODEL_REQUEST_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; attempt <= max_attempts; attempt += 1) {
       try {
         if (input.abort_signal?.aborted) throw new ModelStreamFailure({ code: "cancelled", message: "Model request cancelled", retryable: false }, false);
         if (performance.now() >= deadline) throw budget_error();
-        return await input.execute_attempt(signal);
+        return await input.execute_attempt(signal, attempt);
       } catch (caught) {
         if (!(caught instanceof ModelStreamFailure)) throw caught;
         const error = controller.signal.aborted && !input.abort_signal?.aborted
           ? budget_error(step_timeout_reason, caught.has_partial_output)
           : caught;
-        const eligible_for_retry = !signal.aborted && is_retryable_empty_model_stream_failure(error)
-          && (input.should_retry?.(error) ?? true);
+        // 摘要流在完整校验前不会对外发布，丢弃部分内容不会重复用户已见的输出。
+        const recoverable = input.request_kind === "history_compaction"
+          ? error.retryable && error.code !== "cancelled"
+          : is_retryable_empty_model_stream_failure(error);
+        const eligible_for_retry = !signal.aborted && recoverable && (input.should_retry?.(error) ?? true);
         const retry_delay_ms = error.retry_at_ms !== undefined
           ? Math.max(0, error.retry_at_ms - Date.now()) : resolve_model_request_retry_delay(attempt);
         const next_retry_at_ms = error.retry_at_ms ?? Date.now() + retry_delay_ms;
         const remaining_ms = deadline - performance.now();
         const retry_fits_budget = retry_delay_ms < remaining_ms;
-        const attempts_remaining = attempt < MAX_MODEL_REQUEST_ATTEMPTS;
+        const attempts_remaining = attempt < max_attempts;
         const can_retry = eligible_for_retry && attempts_remaining && retry_fits_budget;
         // 无法遵守上游等待建议时立即以预算不足收口，绝不提前重发。
         const failure = eligible_for_retry && attempts_remaining && !retry_fits_budget

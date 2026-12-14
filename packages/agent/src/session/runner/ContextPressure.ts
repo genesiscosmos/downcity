@@ -1,12 +1,12 @@
 /**
  * ContextPressure：上下文压力阈值判断。
  *
- * 本模块只判断真实 Provider usage 是否接近上下文窗口上限；具体选择、摘要和持久化
- * 全部归属于 SessionComposer 的上下文推进实现。
+ * 实际用量以模型窗口为分母，预检估算以可用输入预算为分母。两者共用轮末维护阈值，
+ * 不改变发送请求前的硬预算，也不负责选择历史或提交摘要。
  */
 
-/** usage 达到模型上下文窗口 95% 时安排下一 step 压缩。 */
-export const CONTEXT_PRESSURE_RATIO = 0.95;
+/** 任一占比达到 85% 时，在当前轮结束后串行压缩。 */
+export const CONTEXT_PRESSURE_RATIO = 0.85;
 
 /** 读取 Provider usage 中的实际总 token。 */
 export function resolve_usage_tokens(usage: unknown): number | null {
@@ -30,7 +30,7 @@ export function resolve_usage_ratio(
   return used_tokens === null ? null : used_tokens / Number(context_window);
 }
 
-/** 判断一次真实 usage 是否已接近上下文窗口上限。 */
+/** 判断实际用量或预检估算是否达到主动压缩阈值。 */
 export function is_context_pressured(
   usage_ratio: number | null,
 ): boolean {

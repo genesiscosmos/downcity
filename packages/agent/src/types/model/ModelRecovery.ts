@@ -10,8 +10,10 @@ import type { ModelRequestFailureReporter } from "./ModelRequest.js";
 export interface ExecuteModelRequestInput<TResult> {
   /** 模型请求用途，用于失败通知和诊断。 */
   request_kind: ModelRequestKind;
-  /** 执行一次调用；接收模型专用的取消/恢复期限信号，不能替代工具执行信号。 */
-  execute_attempt: (signal: AbortSignal) => Promise<TResult>;
+  /** 执行一次调用；接收模型专用信号和从 1 开始的尝试序号，不能替代工具执行信号。 */
+  execute_attempt: (signal: AbortSignal, attempt: number) => Promise<TResult>;
+  /** 包含首次调用的尝试次数上限；只能收紧默认模型恢复预算。 */
+  max_attempts?: number;
   /** 用户或 turn 的取消信号。 */
   abort_signal?: AbortSignal;
   /** 本 step 所有模型尝试及等待的总墙钟预算，默认 900000 毫秒。 */

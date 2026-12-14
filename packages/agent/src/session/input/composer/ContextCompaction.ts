@@ -1,12 +1,13 @@
 /**
  * 单次 Session 摘要执行器。
- * 一次选择稳定历史并生成摘要，成功后一次提交 checkpoint；失败不改变原边界。
- * 已知模型窗口不足时只缩小本次选择范围，不分批重写累计摘要。
+ * 固定旧摘要与稳定历史，在同一恢复预算内逐次缩小目标前缀。仅成功尝试的完整边界
+ * 和非空摘要一起提交，失败、取消、未完成输出都不推进 checkpoint。
  * 窗口未知时只响应手动压缩或 Provider 超限恢复，不进行窗口预算裁剪。
  */
 import { ModelStreamFailure } from "@/model/ModelStreamFailure.js";
 import { project_summary_part } from "@/model/messages/SessionModelMessages.js";
-import { generate_model } from "@/model/ModelGenerate.js";
+import { generate_model_once } from "@/model/ModelGenerate.js";
+import { execute_model_request } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
 import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
 import { render_summary_text } from "./ContextSummaryText.js";
@@ -19,7 +20,10 @@ import { estimate_context_tokens, select_compaction_target } from "./ContextToke
 /** 单次输入在实际模型窗口之外预留的协议余量。 */
 const CONTEXT_SAFETY_TOKENS = 2_048;
 
-/** 目标压缩约 65%，保留 10k 为软目标；预算恢复允许消费更短尾部。 */
+/** 每档均相对于同一份稳定历史的估算 token 总量，不按上一次选区递减。 */
+const COMPACTION_RATIOS = [0.65, 0.60, 0.55] as const;
+
+/** 近期 10k 为保留软目标；预算恢复允许消费更短尾部。 */
 export async function compact_context(input: SessionContextAdvanceInput, composer_name: string): Promise<boolean> {
   const model = input.model;
   if (!model) return false;
@@ -33,6 +37,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   const checkpoint = await read_latest_checkpoint(input.derived);
   const units: ContextSummaryUnit[] = [];
   for (const candidate of collect_stable_units(input.history, checkpoint)) {
+    input.abort_signal?.throwIfAborted();
     const records: string[] = [];
     for (const part of candidate.parts) {
       const projected = await project_summary_part(candidate.message, part);
@@ -43,78 +48,84 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     if (records.length) units.push({ ...candidate, text: records.join("\n\n") });
   }
   if (units.length === 0) return false;
-  let target_count = select_compaction_target(units.map(unit => unit.text),
-    input.trigger === "request_budget" || input.trigger === "provider_context_limit");
-  if (target_count === 0) return false;
   const summary = checkpoint?.summary ?? "";
-  const overhead = build_session_summary_messages(summary, []).reduce((sum, message) =>
-    sum + message.content.reduce((total, part) => total + (part.type === "text" ? estimate_context_tokens(part.text) : 0), 0) + 16, 0);
-  let used = overhead;
-  let fitting_count = 0;
-  for (const unit of units.slice(0, target_count)) {
-    used += estimate_context_tokens(unit.text) + 16;
-    if (budget !== null && used > budget) break;
-    fitting_count++;
-  }
-  target_count = fitting_count;
-  if (!target_count) throw complete_unit_budget_error(units[0]!);
-  let messages = build_session_summary_messages(summary, units.slice(0, target_count).map(unit => unit.text));
-  // 最终序列化预算含摘要 system、累计摘要、消息结构与输出余量；不依赖上面的单元近似。
-  while (budget !== null && estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16 > budget) {
-    if (--target_count === 0) throw complete_unit_budget_error(units[0]!);
-    messages = build_session_summary_messages(summary, units.slice(0, target_count).map(unit => unit.text));
-  }
-  const boundary = units[target_count - 1]!;
-  const texts = messages.flatMap(message => message.content.flatMap(part => part.type === "text" ? [part.text] : []));
-  const input_characters = texts.reduce((sum, text) => sum + text.length, 0);
-  const estimated_input_tokens = texts.reduce((sum, text) => sum + estimate_context_tokens(text), messages.length * 16);
+  const force = input.trigger === "request_budget" || input.trigger === "provider_context_limit";
+  const sizes = units.map(unit => estimate_context_tokens(unit.text));
+  const targets = COMPACTION_RATIOS.map(ratio => select_compaction_target(sizes, ratio, force));
+  if (!targets[0]) return false;
   input.abort_signal?.throwIfAborted();
   await input.on_advance_start?.();
-  // 仅传输中断允许原请求重试一次；部分摘要未提交，也可以安全丢弃重做。
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const diagnostic: ContextCompactionDiagnostic = {
-      model_id: model.id,
-      phase: "request",
-      input_characters,
-      estimated_input_tokens,
-      input_message_count: messages.length,
-      input_budget: budget ?? null,
-      attempt,
-      from_message_sequence: units[0]!.message.sequence,
-      through_message_sequence: boundary.message.sequence,
-      through_part_sequence: boundary.part.sequence,
-
-    };
-    await report(input, diagnostic);
-    try {
-      const result = await generate_model(model, {
-        messages,
-      }, { request_kind: "history_compaction", retry: false, signal: input.abort_signal, on_failure: input.on_model_request_failure });
-      input.abort_signal?.throwIfAborted();
-      if (result.finish_reason !== "stop") throw new Error(`Context summary was not completed (finish_reason=${result.finish_reason})`);
-      const next_summary = result.text.trim();
-      if (!next_summary) {
-        throw new Error(`Context summary model returned an empty result (finish_reason=${String(result.finish_reason)}, usage=${JSON.stringify(result.usage ?? null)})`);
+  const { boundary, diagnostic, text } = await execute_model_request({
+    request_kind: "history_compaction",
+    abort_signal: input.abort_signal,
+    on_failure: input.on_model_request_failure,
+    max_attempts: COMPACTION_RATIOS.length,
+    should_retry: error => error.status_code === undefined
+      ? !/\b(?:HTTP|status)\s*:?\s*(?:400|401|403|404|422)\b/i.test(error.message)
+      : ![400, 401, 403, 404, 422].includes(error.status_code),
+    execute_attempt: async (signal, attempt) => {
+      const { messages, boundary, estimated_input_tokens } = fit_summary(summary, units, targets[attempt - 1]!, budget);
+      const diagnostic: ContextCompactionDiagnostic = {
+        model_id: model.id, phase: "request", attempt, target_ratio: COMPACTION_RATIOS[attempt - 1]!,
+        input_characters: messages.flatMap(message => message.content)
+          .reduce((count, part) => count + (part.type === "text" ? part.text.length : 0), 0),
+        estimated_input_tokens, input_message_count: messages.length, input_budget: budget,
+        from_message_sequence: units[0]!.message.sequence,
+        through_message_sequence: boundary.message.sequence,
+        through_part_sequence: boundary.part.sequence,
+      };
+      await report(input, diagnostic);
+      try {
+        signal.throwIfAborted();
+        const result = await generate_model_once(model, { messages }, signal);
+        signal.throwIfAborted();
+        if (result.finish_reason !== "stop") throw new Error(`Context summary was not completed (finish_reason=${result.finish_reason})`);
+        const text = result.text.trim();
+        if (!text) throw new Error("Context summary model returned an empty result");
+        return { boundary, diagnostic, text };
+      } catch (error) {
+        await report(input, {
+          ...diagnostic, phase: "failed", error: String(error),
+          ...(error instanceof ModelStreamFailure ? { error_code: error.code, provider_request_id: error.provider_request_id } : {}),
+        });
+        throw error;
       }
-      // 生成完整摘要后一次提交；任何请求失败都保持旧 checkpoint。
-      await insert_checkpoint(input.derived, {
-          through_message_id: boundary.message.message_id,
-          through_message_sequence: boundary.message.sequence,
-          through_part_sequence: boundary.part.sequence,
-          summary: next_summary,
-      });
-      await report(input, { ...diagnostic, phase: "completed" });
-      return true;
-    } catch (error) {
-      await report(input, {
-        ...diagnostic, phase: "failed", error: String(error),
-        ...(error instanceof ModelStreamFailure ? { error_code: error.code, provider_request_id: error.provider_request_id } : {}),
-      });
-      if (attempt === 2 || !(error instanceof ModelStreamFailure) || error.code !== "transport_error"
-        || !error.retryable || /\b(?:400|401|403|404|422)\b/.test(error.message)) throw error;
-    }
+    },
+  });
+  // 写入不在模型重试范围内，存储失败不能触发重新生成。
+  input.abort_signal?.throwIfAborted();
+  await insert_checkpoint(input.derived, {
+    through_message_id: boundary.message.message_id,
+    through_message_sequence: boundary.message.sequence,
+    through_part_sequence: boundary.part.sequence,
+    summary: text,
+  });
+  await report(input, { ...diagnostic, phase: "completed" });
+  return true;
+}
+
+/** 先尝试完整目标；确实超预算才二分查找可容纳的最长前缀，避免逐条裁剪并重复序列化。 */
+function fit_summary(summary: string, units: readonly ContextSummaryUnit[], target: number, budget: number | null) {
+  const build = (count: number) => {
+    const messages = build_session_summary_messages(summary, units.slice(0, count).map(unit => unit.text));
+    const estimated_input_tokens = estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16;
+    return { messages, estimated_input_tokens, boundary: units[count - 1]! };
+  };
+  const preferred = build(target);
+  if (budget === null || preferred.estimated_input_tokens <= budget) return preferred;
+  let low = 1;
+  let high = target - 1;
+  let best: typeof preferred | undefined;
+  while (low <= high) {
+    const count = Math.floor((low + high) / 2);
+    const candidate = build(count);
+    if (candidate.estimated_input_tokens <= budget) {
+      best = candidate;
+      low = count + 1;
+    } else high = count - 1;
   }
-  throw new Error("Context summary request attempts exhausted");
+  if (!best) throw complete_unit_budget_error(units[0]!);
+  return best;
 }
 
 /** 预算不足时报告完整单元位置，不降级为截断 Tool 结果或半个 Step。 */

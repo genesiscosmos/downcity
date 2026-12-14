@@ -21,7 +21,9 @@ export interface ContextCompactionDiagnostic {
   estimated_input_tokens: number;
   /** 实际模型窗口扣除输出及余量后的预算；窗口未知时为 null，不设置固定上限。 */
   input_budget: number | null;
-  /** 当前请求尝试序号；传输中断最多重试一次。 */
+  /** 本次尝试目标占原始稳定历史估算量的比例，实际边界受完整单元和模型窗口约束。 */
+  target_ratio: number;
+  /** 从 1 开始的尝试序号，首次调用计入三次总预算。 */
   attempt: number;
   /** 本次请求起始源 Message 序号。 */
   from_message_sequence: number;

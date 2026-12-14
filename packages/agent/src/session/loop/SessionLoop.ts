@@ -654,13 +654,7 @@ export class SessionLoop {
     }
   }
 
-  /**
-   * 在 Turn 收口前抽干尚未处理的 Maintenance Command。
-   *
-   * 关键点（中文）
-   * - 收尾窗口内到达的配置变更 Action 借此与当前 Agent Message 共享同一条 Message。
-   * - 只抽 Maintenance；Prompt 继续留在 FIFO 里由下一 Turn 消费。
-   */
+  /** 收尾只执行维护命令，配置 Action 归当前消息，排队的 Prompt 留给下一轮。 */
   private async drain_queued_maintenance_commands(): Promise<void> {
     for (const command of this.queue.snapshot()) {
       if (command.kind !== "maintenance" || !this.queue.take(command)) continue;
@@ -860,7 +854,16 @@ export class SessionLoop {
       await finalize_session_execution(this.turn_completion_options(), input.active_turn, result,
         this.get_workspace_path(), async () => {
           await this.drain_queued_maintenance_commands();
-          if (result.compact_required) await this.maintain_context(turn_context);
+          if (!result.success || !result.compact_required || turn_context.lifecycle.abort_signal.aborted) return;
+          // Session 单独记录主动压缩的失败 Action；不能把已经完成的工作改判为失败。
+          try {
+            await this.maintain_context(turn_context);
+          } catch (error) {
+            await this.logger.log("warn", "[agent] context.maintenance_failed", {
+              session_id: this.session_id, turn_id: input.active_turn.turn_id,
+              error: error instanceof Error ? error.message : String(error),
+            }).catch(() => {});
+          }
         });
 
       return {

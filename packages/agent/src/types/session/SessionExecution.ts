@@ -48,8 +48,8 @@ export interface SessionTurnExecutionResult {
    * 本轮结束后是否需要把已完成的 canonical 历史持久化压缩。
    *
    * 关键点（中文）
-   * - 真实 usage 达到 95% 或本轮已经执行过内存 compact 时为 true。
-   * - 上层必须等 Assistant writer 收口后再执行，避免压缩流式草稿。
+   * - 实际用量或最终输入估算达到压力阈值时标记。
+   * - 成功轮次在模型与工具退出后串行维护，只选择稳定历史。
    */
   compact_required?: boolean;
 }
@@ -104,6 +104,9 @@ export interface SessionStepExecutionInput {
 
   /** 校验当前配置仍与该步骤绑定一致；只校验静态语义，不重装动态上下文。 */
   validate_retry?: () => Promise<void>;
+
+  /** 最终通过预检的估算输入与可用预算的比值；窗口未知时省略，不发送给模型。 */
+  input_budget_ratio?: number;
 
   /** 当前模型支持的上下文窗口长度。 */
   context_window?: number;

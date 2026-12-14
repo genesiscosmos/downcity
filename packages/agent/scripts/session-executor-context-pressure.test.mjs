@@ -1,5 +1,5 @@
 /**
- * @file 验证 SessionExecutor 只根据真实 usage 判断是否需要推进上下文。
+ * @file 验证 SessionExecutor 的上下文压力判断、模型错误恢复和输入重建。
  */
 
 import assert from "node:assert/strict";
@@ -89,16 +89,16 @@ test("usage 优先读取 totalTokens，并在缺失时回退 input + output", ()
   assert.equal(resolve_usage_tokens({}), null);
 });
 
-test("真实 usage 达到 95% 时请求 Context Policy 恢复", () => {
-  assert.equal(resolve_usage_ratio({ totalTokens: 94 }, 100), 0.94);
-  assert.equal(is_context_pressured(0.94), false);
-  assert.equal(is_context_pressured(0.95), true);
+test("占比达到 85% 时标记上下文压力", () => {
+  assert.equal(resolve_usage_ratio({ totalTokens: 84 }, 100), 0.84);
+  assert.equal(is_context_pressured(0.8499), false);
+  assert.equal(is_context_pressured(0.85), true);
 });
 
-test("最终 Step 达到 95% 时通过 Turn 结果请求 writer 收口后持久化 compact", async () => {
+test("实际用量达到 85% 时通过 Turn 结果请求轮末压缩", async () => {
   const model = new MockModelClient({
     modelId: "usage-trigger-model",
-    doStream: async () => create_stream_text_result("done", 115_200, 6_400),
+    doStream: async () => create_stream_text_result("done", 102_400, 6_400),
   });
   const result = await create_runner().execute(create_turn_input(model, [{
     role: "user",
