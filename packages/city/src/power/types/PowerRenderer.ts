@@ -153,7 +153,7 @@ export interface PowerRendererListSectionProps {
   /** 分区的用户可见名称。 */
   readonly label?: ReactNode;
 
-  /** 列表密度；默认使用紧凑行距，comfortable 为单行资源列表保留舒适间距。 */
+  /** 列表密度；默认使用紧凑行高，comfortable 使用标准行高。 */
   readonly spacing?: "compact" | "comfortable";
 
   /** 分区内的导航项。 */
@@ -180,7 +180,7 @@ export interface PowerRendererListHintProps {
 
 /** 通用列表项属性。 */
 export interface PowerRendererListItemProps {
-  /** 资源类型；提供时使用宿主单行资源样式与对应单色图标，省略时使用常规导航行。 */
+  /** 资源类型；提供时由宿主选择对应的单色图标，省略时使用 leading。 */
   readonly resource_kind?: "skill" | "mcp";
 
   /** 导航项名称。 */
@@ -192,13 +192,13 @@ export interface PowerRendererListItemProps {
   /** 可选的左侧视觉元素。 */
   readonly leading?: ReactNode;
 
-  /** 可选的右侧状态或数量。 */
+  /** 随主操作一起点击的只读状态或数量。 */
   readonly trailing?: ReactNode;
 
-  /** 常规导航行独立于选择按钮的快捷操作槽，内部控件不会嵌套在选择按钮中。 */
+  /** 列表行独立于选择按钮的快捷操作槽，内部控件不会嵌套在选择按钮中。 */
   readonly actions?: ReactNode;
 
-  /** 常规导航行独立的菜单槽，通常使用 ItemMenu。 */
+  /** 列表行独立的菜单槽，通常使用 ItemMenu。 */
   readonly menu?: ReactNode;
 
   /** 当前导航项是否被选中。 */

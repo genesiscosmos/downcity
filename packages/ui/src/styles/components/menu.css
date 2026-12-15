@@ -76,8 +76,9 @@
     flex-shrink: 0;
     pointer-events: none;
   }
-  .dc-menu-check { display: inline-flex; align-items: center; justify-content: center; }
+  .dc-menu-check { inline-size: var(--menu-row-icon-size, var(--ui-icon-size-16)); block-size: var(--menu-row-icon-size, var(--ui-icon-size-16)); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
   .dc-menu-check > svg { inline-size: 100%; block-size: 100%; }
+  .dc-menu-radio-dot { inline-size: 6px; block-size: 6px; border-radius: 50%; background: currentColor; }
   .dc-menu-check:where([data-unchecked]) { visibility: hidden; }
 
   /* A naked list is one group. Explicit groups and nested popups are independent. */
@@ -106,9 +107,6 @@
     --menu-row-ink: var(--menu-item-disabled-foreground, var(--surface-disabled-foreground));
     pointer-events: none;
   }
-  .dc-menu-item-trailing-indicator { padding-inline-end: calc(var(--ui-spacing) * 8); }
-  .dc-menu-item-indicator { position: absolute; inset-inline-end: calc(var(--ui-spacing) * 2); display: flex; align-items: center; justify-content: center; pointer-events: none; }
-  .dc-menu-item-indicator svg { width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); }
   .dc-menu-label { padding: calc(var(--ui-spacing) * 1.5) var(--menu-row-inset, calc(var(--ui-spacing) * 2)); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
   .dc-menu-label:where([data-inset="true"]) { padding-inline-start: calc(var(--ui-spacing) * 8); }
   .dc-menu-separator { height: 1px; margin: var(--ui-spacing) 0; background: var(--menu-separator-background, var(--surface-border-subtle)); }

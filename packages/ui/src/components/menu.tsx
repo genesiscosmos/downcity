@@ -22,6 +22,11 @@ const menu_submenu = Object.assign(DropdownMenuSubmenu, {
   Content: DropdownMenuSubContent,
 });
 
+/** 自定义单选行复用菜单的前导占位，选中语义由宿主控件提供。 */
+function MenuRadioIndicator({ selected }: { selected: boolean }) {
+  return <span aria-hidden className="dc-menu-check">{selected && <span className="dc-menu-radio-dot" />}</span>;
+}
+
 const Menu = Object.assign(DropdownMenu, {
   Trigger: DropdownMenuTrigger,
   Content: DropdownMenuContent,
@@ -36,6 +41,7 @@ const Menu = Object.assign(DropdownMenu, {
   CheckboxItem: DropdownMenuCheckboxItem,
   RadioGroup: DropdownMenuRadioGroup,
   RadioItem: DropdownMenuRadioItem,
+  RadioIndicator: MenuRadioIndicator,
   Surface: MenuSurface,
   ItemShell: MenuItemShell,
   Static: { Group: MenuGroup, Label: MenuLabel, Separator: MenuSeparator, Empty: MenuEmpty },

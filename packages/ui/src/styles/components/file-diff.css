@@ -2,74 +2,24 @@
  * Turn File Diff：消息与侧栏消费所在 Surface，展开标题与正文保持连续底色。
  * 增删色只在本组件内减轻填充；语义文字与侧标继续使用主题配对的 Diff 角色。
  */
-.file-diff-card,
-.file-diff-review-panel {
-  --file-diff-header-background: color-mix(in srgb, var(--surface-background) 60%, var(--surface-object-background));
+.file-diff-file {
   --file-diff-divider: color-mix(in srgb, var(--surface-divider) 60%, var(--surface-background));
   --file-diff-muted-foreground: color-mix(in srgb, var(--surface-muted-foreground) 80%, var(--surface-foreground));
-  min-width: 0;
-  color: var(--surface-foreground);
 }
 
-.file-diff-card,
-.file-diff-file-header {
-  background: var(--file-diff-header-background);
-}
-
-.file-diff-card {
-  border: 1px solid var(--file-diff-divider);
-}
-
-/* Open files form one continuous header/code block inside the existing outline. */
-[data-expanded="true"] > .file-diff-file-header {
+/* 展开时用文件容器衔接补丁底色，行交互仍由 List.Action 管理。 */
+.file-diff-file[data-expanded="true"] {
   background: var(--surface-background);
 }
 
-.file-diff-secondary,
-.file-diff-action {
-  color: var(--file-diff-muted-foreground);
-}
-
-.file-diff-file-list,
-.file-diff-file-list > * + * {
-  border-top: 1px solid var(--file-diff-divider);
-}
-
-.file-diff-action:is(:hover, :focus-visible),
-.file-diff-file-header:is(:hover, :focus-within),
-[data-expanded="true"] > .file-diff-file-header:is(:hover, :focus-within),
 .file-diff-omitted:hover {
   background: var(--surface-object-hover);
 }
 
-/* Focus uses Surface background feedback without an outline or focus-only shadow. */
-:is(.file-diff-card, .file-diff-review-panel) button:focus-visible {
-  outline: none;
-  box-shadow: none;
-}
-
-:is(.file-diff-card, .file-diff-review-panel) .dc-button:focus-visible {
-  background: var(--surface-item-action-hover);
-  color: var(--surface-foreground);
-}
-
-/* Nested actions stay distinct from the hovered row using its Surface action pair. */
-.file-diff-file-header .dc-button {
-  color: var(--file-diff-muted-foreground);
-}
-
-.file-diff-file-header .dc-button:is(:hover, :focus-visible, [data-popup-open], [aria-expanded="true"]) {
-  color: var(--surface-foreground);
-  background: var(--surface-item-action-hover);
-}
-
-.file-diff-file-header .dc-button:active {
-  color: var(--surface-foreground);
-  background: var(--surface-item-action-pressed);
-}
-
 /* BayBar owns vertical scrolling; only code panes create their own scroll boundary. */
 .file-diff-review-panel {
+  min-width: 0;
+  color: var(--surface-foreground);
   flex-shrink: 0;
   font-size: var(--text-2xs);
 }
@@ -80,14 +30,6 @@
   align-items: center;
   gap: 0.625rem;
   padding: 0 0.75rem;
-}
-
-.file-diff-review-files {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0 0.75rem 0.75rem;
 }
 
 .file-diff-review-stats {
@@ -101,11 +43,6 @@
   border: 1px solid var(--file-diff-divider);
   border-radius: var(--radius-surface);
   corner-shape: var(--ui-corner-shape);
-}
-
-.file-diff-review-file > .file-diff-file-header {
-  min-height: var(--ui-control-height-40);
-  padding-inline: 0.75rem;
 }
 
 .file-diff-review-file > .file-diff-patch {
@@ -199,7 +136,3 @@
   color: var(--file-diff-muted-foreground);
   white-space: pre-wrap;
 }
-
-/* 整行可展开，文件操作在其上层独立接收鼠标和键盘事件。 */
-.file-diff-toggle::after { content: ""; position: absolute; inset: 0; }
-.file-diff-toggle { cursor: pointer; }

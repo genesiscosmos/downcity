@@ -100,6 +100,22 @@
   background: var(--theme-sidebar-tile-background);
   color: var(--avatar-fallback-foreground);
 }
+/* 叠层只覆盖可操作图块，图片、身份色和已选背景都能得到反馈。角标位于裁切层外。 */
+[data-sidebar-leading-action] .ui-sidebar-leading-tile {
+  position: relative;
+  isolation: isolate;
+}
+[data-sidebar-leading-action]:enabled:is(:hover, :focus-visible, [data-popup-open], :active) .ui-sidebar-leading-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--theme-sidebar-tile-hover);
+  pointer-events: none;
+}
+[data-sidebar-leading-action]:enabled:active .ui-sidebar-leading-tile::after {
+  background: var(--theme-sidebar-tile-pressed);
+}
 /* 只强调当前行的默认字形；头像、工作区身份色和独立的展开面板保留原样。 */
 [data-sidebar-item][data-active="true"]:not([data-panel-expanded]) [data-sidebar-leading]:not([data-sidebar-leading="avatar"]) > .ui-sidebar-leading-tile {
   background: var(--theme-sidebar-tile-selected-background);

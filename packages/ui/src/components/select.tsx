@@ -3,7 +3,7 @@
 /** A single string selection across plain and searchable lists. Base UI owns navigation and native form controls. */
 import { Combobox } from "@base-ui/react/combobox";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../lib/utils";
@@ -40,7 +40,7 @@ function option_props(item: SelectOption) {
     "data-slot": "select-item",
     "data-description": item.description ? "" : undefined,
     render: <MenuItemShell />,
-    className: "dc-select-item dc-menu-item-trailing-indicator",
+    className: "dc-select-item",
   };
 }
 
@@ -172,8 +172,10 @@ function select({
                         if (!item) return null;
                         return (
                           <Combobox.Item key={key} value={key} disabled={item.disabled} {...option_props(item)}>
+                            <span className="dc-menu-check" aria-hidden>
+                              <Combobox.ItemIndicator className="dc-menu-radio-dot">{null}</Combobox.ItemIndicator>
+                            </span>
                             {option_content(item, <span className="dc-select-item-text">{item.label}</span>)}
-                            <Combobox.ItemIndicator className="dc-menu-item-indicator"><CheckIcon /></Combobox.ItemIndicator>
                           </Combobox.Item>
                         );
                       }}
@@ -203,8 +205,10 @@ function select({
                   {group.label ? <SelectPrimitive.GroupLabel className={cn(menu_label_class_name, "dc-select-label")}>{group.label}</SelectPrimitive.GroupLabel> : null}
                   {group.items.map(item => (
                     <SelectPrimitive.Item key={item.value} value={item.value} disabled={item.disabled} {...option_props(item)}>
+                      <span className="dc-menu-check" aria-hidden>
+                        <SelectPrimitive.ItemIndicator className="dc-menu-radio-dot">{null}</SelectPrimitive.ItemIndicator>
+                      </span>
                       {option_content(item, <SelectPrimitive.ItemText className="dc-select-item-text">{item.label}</SelectPrimitive.ItemText>)}
-                      <SelectPrimitive.ItemIndicator className="dc-menu-item-indicator"><CheckIcon /></SelectPrimitive.ItemIndicator>
                     </SelectPrimitive.Item>
                   ))}
                 </SelectPrimitive.Group>

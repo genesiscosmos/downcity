@@ -19,25 +19,25 @@ export function InboxList({ entries, selected_key, busy, choose, update_notifica
   const { ListItem, ItemMenu } = props.ui.components;
   return <>{entries.map((entry) => {
     const needs_attention = entry.unread && (!entry.pending || entry.pending.interaction.can_respond);
-    return <div className="inbox-list-row" key={entry.key}><ListItem
-    label={<span className="inbox-list-heading">
-      <span className="inbox-item-title" title={entry.title}>{entry.title}</span>
-      <time className="inbox-item-time" dateTime={new Date(entry.created_at).toISOString()} title={full_time(entry.created_at)}>{relative_time(entry.created_at)}</time>
-    </span>}
-    description={<span className="inbox-item-preview">
-      <InboxAvatar entry={entry} size="detail" options={options} />
-      <span className="inbox-item-summary" title={entry.summary || entry.source}>{entry.summary || entry.source}</span>
-    </span>}
-    active={selected_key === entry.key}
-    on_select={() => void choose(entry)}
-    menu={<ItemMenu label={`事项操作：${entry.title}${needs_attention ? `，${inbox_attention_label(entry)}` : ""}`} reveal_on_hover
-      indicator={needs_attention ? <InboxAttention entry={entry} options={options} presentation="dot" /> : undefined} actions={[
-        { action_id: "view_detail", label: "查看详情", on_select: () => choose(entry) },
-        ...(entry.update ? [
-          ...(entry.unread ? [{ action_id: "read_update", label: "标为已读", separator_before: true, disabled: busy, on_select: () => update_notifications("read", entry) }] : []),
-          { action_id: "clear_update", label: "清除此通知", separator_before: !entry.unread, disabled: busy, on_select: () => update_notifications("clear", entry) },
-        ] : []),
-      ]} />}
-    /></div>;
+    return <ListItem key={entry.key}
+      label={<span className="inbox-list-heading">
+        <span className="inbox-item-title" title={entry.title}>{entry.title}</span>
+        <time className="inbox-item-time" dateTime={new Date(entry.created_at).toISOString()} title={full_time(entry.created_at)}>{relative_time(entry.created_at)}</time>
+      </span>}
+      description={<span className="inbox-item-preview">
+        <InboxAvatar entry={entry} size="detail" options={options} />
+        <span className="inbox-item-summary" title={entry.summary || entry.source}>{entry.summary || entry.source}</span>
+      </span>}
+      active={selected_key === entry.key}
+      on_select={() => void choose(entry)}
+      menu={<ItemMenu label={`事项操作：${entry.title}${needs_attention ? `，${inbox_attention_label(entry)}` : ""}`} reveal_on_hover
+        indicator={needs_attention ? <InboxAttention entry={entry} options={options} presentation="dot" /> : undefined} actions={[
+          { action_id: "view_detail", label: "查看详情", on_select: () => choose(entry) },
+          ...(entry.update ? [
+            ...(entry.unread ? [{ action_id: "read_update", label: "标为已读", separator_before: true, disabled: busy, on_select: () => update_notifications("read", entry) }] : []),
+            { action_id: "clear_update", label: "清除此通知", separator_before: !entry.unread, disabled: busy, on_select: () => update_notifications("clear", entry) },
+          ] : []),
+        ]} />}
+    />;
   })}</>;
 }

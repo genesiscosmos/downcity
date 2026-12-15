@@ -55,6 +55,27 @@ export interface SidebarRowLabelProps extends SidebarPinProps, Omit<React.Compon
   on_double_click?: React.MouseEventHandler<HTMLButtonElement>;
 }
 
+/** 通过 SDK Trigger 的 render 属性复用原生按钮，保留其点击区域、焦点和状态标记。 */
+type SidebarLeadingTrigger = (button: React.ReactElement) => React.ReactElement;
+
+/** 行首必须有可执行的动作或弹层触发器；提示可与普通点击动作组合。 */
+export type SidebarLeadingAction = {
+  /** 行首按钮的可访问名称；不使用自定义触发器时也用作原生提示。 */
+  readonly label: string;
+  /** 控制独立面板的展开语义；由 Menu 或 Popover 管理展开状态时省略。 */
+  readonly expanded?: boolean;
+} & ({
+  /** 点击、Enter 和 Space 共用的独立操作，不调用行的主选择回调。 */
+  readonly on_select: () => void;
+  /** 可用 TooltipTrigger 等组合已有按钮，不另加可交互的 DOM 外层。 */
+  readonly render_trigger?: SidebarLeadingTrigger;
+} | {
+  /** 由 Menu.Trigger 或 PopoverTrigger 接管操作时无需提供点击回调。 */
+  readonly on_select?: never;
+  /** 将按钮传给触发器的 render 属性，返回包含触发器及弹层的组合。 */
+  readonly render_trigger: SidebarLeadingTrigger;
+});
+
 /** 通用侧栏行，独立组合行首、标签、尾随状态与操作。 */
 export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
   /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
@@ -79,12 +100,8 @@ export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentP
   readonly leading?: React.ReactNode;
   /** 行首图块内容。`agent` 默认使用 avatar，其余行默认使用紧凑 icon。 */
   readonly leading_shape?: SidebarLeadingShape;
-  /** 独立行首按钮，与文字主操作互不覆盖；仅用于非树行。 */
-  readonly leading_action?: {
-    /** 明确说明行首操作的可访问名称。 */ readonly label: string;
-    /** 受控展开状态；操作无展开语义时省略。 */ readonly expanded?: boolean;
-    /** 点击、Enter 和 Space 共用的行首动作。 */ readonly on_select: () => void;
-  };
+  /** 非树行的独立行首操作；省略时图块属于主标签的点击区域。 */
+  readonly leading_action?: SidebarLeadingAction;
   /** 树形行。 */
   readonly tree?: SidebarTreeProps;
   /** 第二行；不传则整个描述行不渲染，行高随之退回单档。 */

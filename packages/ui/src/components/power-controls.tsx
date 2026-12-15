@@ -1,5 +1,6 @@
 /** Power 页面共用的紧凑组合。只依赖 SDK 的视觉组件和 React，路由、动作和数据由宿主传入。 */
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
+import { List } from "./list";
 import { TbExternalLink } from "react-icons/tb";
 import { Alert } from "./alert";
 import { CodeBlock as Code } from "./code-block";
@@ -35,7 +36,7 @@ function Tabs({ value, label, items, on_value_change, variant = "line" }: {
 }
 
 /** 可滚动的资源集合；筛选和底部操作不随内容滚动。 */
-function List({ children, actions, toolbar, footer }: Content & {
+function PowerList({ children, actions, toolbar, footer }: Content & {
   /** 靠右排列的列表操作。 */ actions?: ReactNode;
   /** 与操作并排的搜索或导航控件。 */ toolbar?: ReactNode;
   /** 固定于滚动区域之后的内容。 */ footer?: ReactNode;
@@ -45,50 +46,58 @@ function List({ children, actions, toolbar, footer }: Content & {
       {toolbar && <div className="min-w-0 flex-1">{toolbar}</div>}
       {actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
     </div> : null}
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-y-auto">{children}</div>
+    <List className="min-h-0 flex-1 gap-3 overflow-y-auto">{children}</List>
     {footer && <div className="shrink-0">{footer}</div>}
   </div>;
 }
 
-/** 可选标题的资源分组，不干预具体导航行。 */
+/** 通过分组传递行密度，允许列表项由业务子组件动态生成。 */
+const list_density = createContext<"compact" | "default">("compact");
+
+/** 列表面板不参与纵向压缩，长列表由外层滚动。 */
 function ListSection({ label, children, spacing = "compact" }: Content & {
   /** 分组标题，省略时不留标题空位。 */ label?: ReactNode;
   /** 紧凑行距或资源行的舒适行距。 */ spacing?: "compact" | "comfortable";
 }) {
-  return <section className="mb-[var(--sidebar-section-gap,1rem)] min-w-0 last:mb-0">
-    {label && <h3 className="px-2 pb-1 text-2xs text-muted-foreground">{label}</h3>}
-    <div className={spacing === "comfortable" ? "space-y-1" : "space-y-0.5"}>{children}</div>
-  </section>;
+  return <list_density.Provider value={spacing === "comfortable" ? "default" : "compact"}>
+    <List.Panel label={label} class_name="shrink-0">{children}</List.Panel>
+  </list_density.Provider>;
 }
 
-/** 整行一个按钮，名称、可选说明和行尾只读状态共用一次导航。 */
-function ResourceItem({ label, description, icon, trailing, active, disabled, on_select }: {
-  /** 资源名称，同时作为默认可访问名称。 */ label: ReactNode;
-  /** 单行辅助说明。 */ description?: ReactNode;
-  /** 由宿主根据资源类型选定的装饰图标。 */ icon: ReactNode;
-  /** 无交互的行尾状态。 */ trailing?: ReactNode;
-  /** 标识当前页面。 */ active?: boolean;
-  /** 禁用导航并取消当前页标记。 */ disabled?: boolean;
-  /** 打开该资源。 */ on_select(): void;
+/** 只读状态属于主按钮；快捷操作和菜单与主按钮并列，互不触发。 */
+function PowerListItem({ label, description, leading, trailing, actions, menu, active, disabled, on_select }: {
+  /** 主操作的名称，文本过长时单行截断。 */ label: ReactNode;
+  /** 名称下方的可选说明。 */ description?: ReactNode;
+  /** 资源图标或其他行首内容。 */ leading?: ReactNode;
+  /** 随主操作一起点击的只读状态或计数。 */ trailing?: ReactNode;
+  /** 独立响应点击和键盘操作的快捷按钮。 */ actions?: ReactNode;
+  /** 行尾菜单入口。 */ menu?: ReactNode;
+  /** 当前路由是否选中本项。 */ active?: boolean;
+  /** 禁用行和所有附加操作。 */ disabled?: boolean;
+  /** 用户打开列表项时调用。 */ on_select(): void;
 }) {
-  return <button
-    type="button"
-    disabled={disabled}
-    aria-current={active && !disabled ? "page" : undefined}
-    title={typeof label === "string" ? label : undefined}
-    onClick={on_select}
-    className={cn(
-      "group/resource flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-item px-3 py-2 text-left outline-none dc-selection-feedback disabled:pointer-events-none disabled:opacity-50",
-      active ? "bg-interaction-selected text-foreground hover:bg-interaction-active focus-visible:bg-interaction-active" : "text-foreground hover:bg-interaction-hover hover:text-foreground focus-visible:bg-interaction-hover focus-visible:text-foreground",
-    )}
-  >
-    <span aria-hidden="true" className={cn("flex size-4 shrink-0 dc-selection-feedback [&>svg]:size-4", active ? "text-muted-foreground" : "text-muted-foreground group-hover/resource:text-foreground")}>{icon}</span>
-    <span className="min-w-0 flex-1">
-      <span className={cn("block truncate text-xs leading-5", active ? "font-medium" : "font-normal")}>{label}</span>
-      {description ? <span className="block truncate text-2xs leading-4 text-muted-foreground">{description}</span> : null}
-    </span>
-    {trailing != null ? <span className="flex shrink-0 items-center justify-center">{trailing}</span> : null}
-  </button>;
+  const size = useContext(list_density);
+  const title = typeof label === "string" ? label : undefined;
+  const name = <span className="block truncate">{label}</span>;
+  const detail = description != null ? <span className="block truncate">{description}</span> : null;
+  const has_controls = actions != null || menu != null;
+  if (trailing == null && !has_controls) {
+    return <List.Item size={size} leading={leading} label={name} description={detail} title={title}
+      selected={active} disabled={disabled} on_click={on_select} trailing_layout="content" />;
+  }
+  return <List.Action size={size} selected={active} disabled={disabled} class_name={has_controls ? "gap-2 pr-2" : undefined}>
+    <button type="button" disabled={disabled} aria-pressed={active} title={title} onClick={on_select}
+      className={cn("flex min-w-0 flex-1 self-stretch items-center gap-3 py-2.5 pl-3.5 text-left outline-none",
+        !has_controls && "pr-3.5", size === "compact" && "min-h-(--ui-control-height-48)")}>
+      {leading != null && <span className="dc-surface-muted shrink-0 [&>svg]:size-4">{leading}</span>}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="dc-surface-foreground text-base">{name}</span>
+        {detail && <span className="dc-surface-muted text-xs leading-5">{detail}</span>}
+      </span>
+      {trailing != null && <span className="flex max-w-[55%] shrink-0 items-center">{trailing}</span>}
+    </button>
+    {actions}{menu}
+  </List.Action>;
 }
 
 /** 垂直内容组；嵌套组保留更紧凑的间距。 */
@@ -178,4 +187,4 @@ function Link({ children, on_click, external, disabled }: Content & {
 }
 
 /** 可直接注入 Power 渲染器，所有组件身份在模块加载后保持稳定。 */
-export const PowerControls = { Tabs, List, ListSection, ResourceItem, Stack, Inline, Toolbar, Field, CodeBlock, LoadingState, Callout, Status, StatusDot, Link };
+export const PowerControls = { Tabs, List: PowerList, ListSection, ListItem: PowerListItem, Stack, Inline, Toolbar, Field, CodeBlock, LoadingState, Callout, Status, StatusDot, Link };

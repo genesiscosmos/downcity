@@ -3,12 +3,16 @@
 /* 图块以半透明暗色贴在行上，跟随实际绘制的悬停、选中和展开背景。 */
 :where(:root), [data-theme] {
   --theme-sidebar-tile-background: color-mix(in srgb, var(--palette-foundation-000000) 2%, transparent);
+  --theme-sidebar-tile-hover: color-mix(in srgb, var(--palette-foundation-000000) 6%, transparent);
+  --theme-sidebar-tile-pressed: color-mix(in srgb, var(--palette-foundation-000000) 12%, transparent);
   --theme-sidebar-tile-selected-background: var(--theme-sidebar-tile-background);
   --theme-sidebar-tile-selected-foreground: var(--avatar-fallback-foreground);
   --theme-sidebar-row-selected: var(--theme-sidebar-item-selected);
 }
 :is(:root, [data-theme]):is(.dark, [data-mode="dark"]) {
   --theme-sidebar-tile-background: color-mix(in srgb, var(--palette-foundation-000000) 12%, transparent);
+  --theme-sidebar-tile-hover: color-mix(in srgb, var(--palette-foundation-000000) 15%, transparent);
+  --theme-sidebar-tile-pressed: color-mix(in srgb, var(--palette-foundation-000000) 28%, transparent);
 }
 
 /* Only light Downcity strengthens the current row; menu and toolbar buttons keep their own selection colors. */

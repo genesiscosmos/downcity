@@ -1,7 +1,8 @@
 /** 模型设置目录。共享选择、收藏与详情的排列，模型可用性、筛选与持久化由调用方决定。 */
 import { useMemo, useState } from "react";
 import { same_model } from "@downcity/type";
-import { TbCheck, TbChevronRight, TbCoin, TbInfoCircle, TbStar, TbStarFilled } from "react-icons/tb";
+import { Menu } from "../menu";
+import { TbChevronRight, TbCoin, TbInfoCircle, TbStar, TbStarFilled } from "react-icons/tb";
 import type { ModelCatalogProps, ModelSummary } from "../../types/model-controls";
 import { ControlMessagesProvider, use_control_translation } from "../../lib/control-messages";
 import { format_token_count } from "../../lib/model/model_format";
@@ -42,6 +43,7 @@ function CatalogRow({ model, selected_model, on_select, on_info, ...favorites }:
   return <div data-active={active || undefined} className="dc-surface-row dc-surface-action-row group flex min-h-10 w-full items-center gap-2 px-3.5 py-1">
     <button type="button" onClick={on_select ? () => on_select(model.model) : on_info} aria-pressed={on_select ? active : undefined}
       className="flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-control text-left">
+      {(on_select || selected_model) && <Menu.RadioIndicator selected={active} />}
       <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class="size-4" />
       <span className="min-w-0 flex-1">
         <span className="dc-surface-foreground block truncate text-xs font-medium" title={model.name}>{model.name}</span>
@@ -53,7 +55,6 @@ function CatalogRow({ model, selected_model, on_select, on_info, ...favorites }:
       <Favorite model={model} {...favorites} compact />
       {model.context_window ? <span className="dc-count rounded-chip px-1.5 text-3xs leading-4 tabular-nums">{format_token_count(model.context_window)}</span> : null}
       <Button size="icon" aria-label={t("model_catalog.details_for", { name: model.name })} title={t("model_catalog.details")} onClick={on_info}><TbInfoCircle className="size-3.5" /></Button>
-      <TbCheck className={cn("dc-surface-foreground size-4 dc-hover-reveal", active ? "opacity-100" : "opacity-0")} aria-hidden />
     </div>
   </div>;
 }

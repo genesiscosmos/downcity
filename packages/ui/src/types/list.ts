@@ -37,6 +37,9 @@ export interface ListItemProps {
 
 /** List.Action 的展示参数。 */
 export interface ListActionProps {
+  /** 主操作对应的项目是否选中；按钮的可访问选中状态由调用方声明。 */ selected?: boolean;
+  /** 禁用整行，包括所有快捷操作和菜单入口。 */ disabled?: boolean;
+  /** 默认最小行高 56px；紧凑的单行操作使用 compact，最小行高 36px。 */ size?: "default" | "compact";
   /** 同一行内的主体标签按钮与操作入口，禁止在标签按钮中嵌套其他按钮。 */ children: ReactNode;
   /** 仅补充操作位留白等布局，不在内部按钮上重复绘制行底色。 */ class_name?: string;
 }

@@ -5,7 +5,8 @@ import { same_model } from "@downcity/type";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ModelReference } from "@downcity/type";
 import type { KeyboardEvent } from "react";
-import { TbCheck, TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
+import { Menu } from "../menu";
+import { TbChevronRight, TbLoader2, TbSearch } from "react-icons/tb";
 import { InputGroup, InputGroupInput } from "../input-group";
 import { Select } from "../select";
 import { Panel } from "../panel";
@@ -150,9 +151,9 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
         return <div key={JSON.stringify(model.model)}>
           <Popover.Preview>
           <Popover.Preview.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name))} onClick={() => void on_select(model.model)} />}>
+            <Menu.RadioIndicator selected={active} />
             <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class={variant === "field" ? "size-4" : "size-3.5"} />
             <span className="min-w-0 flex-1 truncate">{model.name}</span>
-            {active ? <TbCheck className="ml-auto text-current" /> : null}
           </Popover.Preview.Trigger>
           <ModelPreview model={model} />
         </Popover.Preview></div>;

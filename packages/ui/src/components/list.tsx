@@ -97,8 +97,13 @@ function ListItem({
  * 多操作列表行的统一交互表面。主体与菜单分别作为子按钮，底色只由本行持有；
  * 菜单打开后通过触发器状态维持目标高亮，不需要调用者同步额外开关。
  */
-function ListAction({ children, class_name }: ListActionProps) {
-  return <div data-slot="list-action" className={cn("dc-surface-row dc-surface-action-row flex min-h-(--ui-control-height-56) w-full items-center", class_name)}>{children}</div>;
+function ListAction({ children, class_name, size = "default", selected, disabled }: ListActionProps) {
+  return <div data-slot="list-action" data-selected={selected} aria-disabled={disabled} inert={disabled} className={cn(
+    "group/item dc-surface-row dc-surface-action-row flex w-full items-center",
+    disabled && "pointer-events-none opacity-50",
+    size === "compact" ? "min-h-(--ui-control-height-36)" : "min-h-(--ui-control-height-56)",
+    class_name,
+  )}>{children}</div>;
 }
 
 /** 具有选中反馈的标准动作行。 */

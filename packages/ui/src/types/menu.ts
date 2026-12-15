@@ -41,7 +41,7 @@ export interface DropdownMenuCheckboxItemProps extends Menu.CheckboxItem.Props {
   /** 是否额外增加左侧缩进。 */
   inset?: boolean;
 }
-/** Radio 菜单项使用固定宽度前导勾选。 */
+/** Radio 菜单项在固定宽度的前导位置用实心圆点表示选中。 */
 export interface DropdownMenuRadioItemProps extends Menu.RadioItem.Props {
   /** 是否额外增加左侧缩进。 */
   inset?: boolean;

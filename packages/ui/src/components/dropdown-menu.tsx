@@ -190,7 +190,7 @@ const DropdownMenuRadioItem = React.forwardRef<HTMLDivElement, DropdownMenuRadio
     {...props}
   >
     <MenuPrimitive.RadioItemIndicator keepMounted className="dc-menu-check">
-      <TbCheck aria-hidden />
+      <span className="dc-menu-radio-dot" aria-hidden />
     </MenuPrimitive.RadioItemIndicator>
     {children}
   </MenuPrimitive.RadioItem>;

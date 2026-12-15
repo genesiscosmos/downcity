@@ -169,9 +169,20 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
       : tree.leading !== undefined
         ? tree.leading
         : <span aria-hidden="true" className={sidebar_tree_chevron_placeholder_class_name} />)
-    : leading !== undefined
+    : leading != null && leading !== false
       ? <SidebarLeading shape={leading_shape ?? (variant === "agent" ? "avatar" : "icon")} indicator={leading_indicator}>{leading}</SidebarLeading>
       : null;
+  // 树箭头自带动作；没有可见图块时不创建空按钮，也不禁用收窄后的主标签。
+  const action = !tree && leading_node ? leading_action : undefined;
+  let leading_content = leading_node;
+  if (action) {
+    const button = <button type="button" data-sidebar-leading-action="" disabled={disabled}
+      aria-label={pinned ? action.label + ", " + pinned_label : action.label}
+      title={action.render_trigger ? undefined : action.label} aria-expanded={action.expanded}
+      onClick={event => { event.stopPropagation(); action.on_select?.(); }}
+      className={cn("relative z-3 flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button>;
+    leading_content = action.render_trigger && !disabled ? action.render_trigger(button) : button;
+  }
   /** 树行名字前的图标；不传就没有（占位是调用点的事）。 */
   const inline_icon = tree?.icon ?? null;
 
@@ -188,13 +199,10 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
   // One label button survives both states. Its transparent hit area covers the passive leading
   // slot in icon-only mode; text fades without scaling or removing the row's geometry.
   const content = <>
-    {leading_action && !tree ? <button type="button" data-sidebar-leading-action="" disabled={disabled}
-      aria-label={`${leading_action.label}${pinned ? `, ${pinned_label}` : ""}`} title={leading_action.label} aria-expanded={leading_action.expanded}
-      onClick={(event) => { event.stopPropagation(); leading_action.on_select(); }}
-      className={cn("relative z-3 flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button> : leading_node}
+    {leading_content}
     <SidebarRowLabel
-      inert={icon_only && Boolean(leading_action)}
-      tabIndex={icon_only && leading_action ? -1 : undefined}
+      inert={icon_only && Boolean(action)}
+      tabIndex={icon_only && action ? -1 : undefined}
       title={title}
       title_suffix={title_suffix}
       pinned={pinned}
@@ -204,7 +212,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
       tag={tag}
       current={active}
       current_kind={current_kind}
-      aria-expanded={!leading_action ? panel_expanded : undefined}
+      aria-expanded={!action ? panel_expanded : undefined}
       tone={tone}
       disabled={disabled}
       title_class_name={title_class_name}
@@ -225,7 +233,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     </span> : null}
   </>;
 
-  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && !leading_action && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
+  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && !action && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
   /**
    * 树行的缩进包在外面。
    *

@@ -212,6 +212,8 @@ export type { EmptyPlaceholderProps } from "./components/empty-placeholder";
 export { SelectionQuoteButton } from "./components/selection-quote-button";
 export type { SelectionQuoteButtonProps } from "./components/selection-quote-button";
 export { pill_action_surface_class_name, pill_action_button_class_name, pill_action_padding_px } from "./components/pill-action-styles";
+export { FilterMenu } from "./components/filter-menu";
+export type { FilterMenuGroup, FilterMenuProps } from "./types/filter-menu";
 export { Menu } from "./components/menu";
 export { menu_surface_class_name, menu_scroll_class_name, menu_item_shell_class_name, menu_item_base_class_name, menu_item_highlighted_class_name, menu_item_interaction_class_name, menu_label_class_name, menu_separator_class_name, menu_shortcut_class_name } from "./components/menu-surface";
 export type {
@@ -292,7 +294,7 @@ export type { DowncitySettingsHeaderProps, DowncitySettingsMainContentProps } fr
 export { SidebarItem, SidebarRow, SidebarRowLabel, SidebarRowAction, SidebarSubText } from "./components/sidebar-item";
 export { SidebarLeading } from "./components/sidebar-leading";
 export * from "./lib/sidebar-row";
-export type { SidebarPinProps, SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarTreeProps } from "./types/sidebar-item";
+export type { SidebarPinProps, SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarLeadingAction, SidebarTreeProps } from "./types/sidebar-item";
 export {
   Sheet,
   SheetTrigger,

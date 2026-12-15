@@ -1,4 +1,4 @@
-/** Composer state/control pairs. Each painted shell state selects nearby fixed neutral fills. */
+/** Composer state/control pairs. Each shell state supplies its own action feedback. */
 
 [data-theme="downcity"] {
   --theme-composer-normal-control-hover: var(--palette-foundation-e5e5e5);
@@ -12,16 +12,37 @@
   --theme-composer-focus-control-selected-pressed: var(--palette-foundation-d8d8d8);
 }
 
-[data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
-  --theme-composer-normal-control-hover: var(--palette-foundation-3e3e3e);
-  --theme-composer-normal-control-pressed: var(--palette-control-464646);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-4a4a4a);
-  --theme-composer-hover-control-hover: var(--palette-foundation-424242);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-484848);
-  --theme-composer-hover-control-selected-pressed: var(--palette-control-4c4c4c);
-  --theme-composer-focus-control-hover: var(--palette-control-464646);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-4a4a4a);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-505050);
+/* 深色输入框本身是 subtle Surface。先在宿主解析控件色，避免外壳读到自己的底色。
+ * 内嵌 StatusPanel 也会建主题根；它与普通输入一样继承外层已解析的三档颜色。 */
+@scope ([data-theme="downcity"]:is(.dark, [data-mode="dark"])) to ([data-theme]) {
+  :where([data-surface]:not(.chat-composer)) {
+    --composer-host-background: var(--surface-object-background);
+    --composer-host-hover: var(--surface-object-hover);
+    --composer-host-focus: var(--surface-object-pressed);
+  }
+  :where([data-surface="raised"]) {
+    --composer-host-hover: var(--palette-foundation-424242);
+  }
+  /* 新主题和 base 表面回到主题默认档；StatusPanel 外壳本身就是作用域根。 */
+  :scope:not(.chat-composer), [data-surface="base"] {
+    --composer-host-background: initial;
+    --composer-host-hover: initial;
+    --composer-host-focus: initial;
+  }
+  :scope.chat-composer, .chat-composer[data-surface="subtle"] {
+    --composer-background: var(--composer-host-background, var(--palette-surface-composer));
+    --composer-hover: var(--composer-host-hover, var(--palette-surface-composer-hover));
+    --composer-focus: var(--composer-host-focus, var(--palette-surface-composer-focus));
+    --composer-edit-background: var(--composer-background);
+    --composer-edit-hover: var(--composer-hover);
+    --composer-edit-focus: var(--composer-focus);
+    --composer-placeholder: var(--palette-text-secondary);
+
+    /* 透明工具按钮的反馈随当前外壳提亮；主操作仍由 Button 的语义颜色绘制。 */
+    --composer-control-hover: color-mix(in srgb, var(--chat-composer-surface-background), var(--palette-foundation-ffffff) 5%);
+    --composer-control-pressed: color-mix(in srgb, var(--chat-composer-surface-background), var(--palette-foundation-ffffff) 8%);
+    --composer-control-selected-pressed: color-mix(in srgb, var(--chat-composer-surface-background), var(--palette-foundation-ffffff) 11%);
+  }
 }
 
 
