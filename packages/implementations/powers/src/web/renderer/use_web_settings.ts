@@ -1,21 +1,18 @@
-/** Web 分类页共享表单生命周期：分类切换保留草稿，保存和测试只处理本页，秘密输入不落浏览器存储。 */
+/** Web 单页表单：所有能力共享提交锁和编辑基线；测试只针对指定能力，凭据只保留在内存中。 */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
-import type { PowerJsonObject } from "@downcity/city/power";
 import type { WebConfigView, WebConfigTestResult } from "../types/WebPowerConfig.js";
 import type { WebPageSnapshot, WebPageSessionsResult, WebProviderCapability } from "../types/WebPage.js";
-import { create_web_draft, reconcile_web_draft, web_draft_dirty, web_settings_patch, type WebSettingsDraft, type WebSecretKey } from "./WebSettingsModel.js";
-
-import type { WebSettingsCategory } from "./WebSettingsOptions.js";
+import { create_web_draft, pending_web_secrets, web_draft_dirty, web_settings_patch, type WebSettingsDraft, type WebSecretKey } from "./WebSettingsModel.js";
 
 /** 受信宿主在导航提交前等待检查；表单只暴露是否允许离开，不传递秘密值。 */
 export interface WebRendererOptions {
-  /** leaving=false 表示工作区内切分类，只检查提交锁；真正离开时再检查未保存内容。 */
-  register_leave_guard?: (guard: (leaving: boolean) => boolean | Promise<boolean>) => () => void;
+  /** 宿主离开联网工作区前，检查提交锁与整页未保存输入。 */
+  register_leave_guard?: (guard: () => boolean | Promise<boolean>) => () => void;
 }
 
 /** 快照与编辑基线分开：正在编辑时只更新已保存状态，不擅自覆盖本轮补丁基线。 */
-export function use_web_settings({ power, ui }: Pick<PowerMainviewComponentProps, "power" | "ui">, options: WebRendererOptions, category: WebSettingsCategory) {
+export function use_web_settings({ power, ui }: Pick<PowerMainviewComponentProps, "power" | "ui">, options: WebRendererOptions) {
   const [snapshot, set_snapshot] = useState<WebPageSnapshot>();
   const [sessions, set_sessions] = useState<WebPageSessionsResult>();
   const [draft, set_draft] = useState<WebSettingsDraft>();
@@ -49,28 +46,38 @@ export function use_web_settings({ power, ui }: Pick<PowerMainviewComponentProps
     }).catch(() => { if (request === generation.current && mounted.current) set_error("暂时无法读取 Web 配置，请重试。"); })
       .finally(() => { if (request === generation.current && mounted.current) set_loading(false); });
   }, [power, ui.revision, revision]);
+  // 只跟踪已保存的浏览器服务商，草稿中的切换不改变会话来源。
+  const browser_provider = snapshot?.config.browser_provider;
   useEffect(() => {
-    if (category !== "browser") return;
+    set_sessions(undefined);
+    set_session_error("");
+  }, [browser_provider]);
+  useEffect(() => {
+    if (!browser_provider || browser_provider === "disabled") return;
     let disposed = false;
+    let reading = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
-      if (document.hidden) return;
+      if (document.hidden || reading) return;
+      reading = true;
       try {
         const result = await power.invoke<WebPageSessionsResult>("web.sessions");
         if (disposed) return;
         set_sessions(result); set_session_error("");
       } catch { if (!disposed) set_session_error("浏览器会话暂未更新"); }
-      finally { if (!disposed) timer = setTimeout(() => void load(), 5000); }
+      finally {
+        reading = false;
+        if (!disposed && !document.hidden) timer = setTimeout(load, 5000);
+      }
     };
-    const visible = () => { if (document.hidden) return; if (timer) clearTimeout(timer); void load(); };
+    const visible = () => { if (timer) clearTimeout(timer); void load(); };
     void load();
     document.addEventListener("visibilitychange", visible);
     return () => { disposed = true; if (timer) clearTimeout(timer); document.removeEventListener("visibilitychange", visible); };
-  }, [power, category, ui.revision, revision]);
-  useEffect(() => { set_error(""); }, [category]);
-  useEffect(() => options.register_leave_guard?.((leaving) => {
+  }, [power, browser_provider, ui.revision, revision]);
+  useEffect(() => options.register_leave_guard?.(() => {
     if (busy_ref.current) return false;
-    if (!leaving || !is_dirty()) return true;
+    if (!is_dirty()) return true;
     return confirm.current({ title: "放弃未保存的 Web 配置？", description: "离开后将清除当前未保存的输入。", action: "放弃并离开" })
       .then((allowed) => allowed && !busy_ref.current);
   }), [options]);
@@ -88,29 +95,37 @@ export function use_web_settings({ power, ui }: Pick<PowerMainviewComponentProps
     set_draft(next); set_test_results({}); set_error("");
   };
   const execute = async (capability?: WebProviderCapability) => {
-    if (busy_ref.current || !current.current.draft || !current.current.baseline) return;
-    const pending = web_draft_dirty(current.current.draft, current.current.baseline, category);
+    const { draft: editing, baseline } = current.current;
+    if (busy_ref.current || !editing || !baseline || loading) return;
+    if (capability && !editing.capabilities[capability].enabled) return;
+    const pending = web_draft_dirty(editing, baseline);
     if (!capability && !pending) return;
+    let patch;
+    try {
+      if (pending) patch = web_settings_patch(editing, baseline);
+    } catch (reason) {
+      set_error(reason instanceof Error ? reason.message : "请检查 Web 配置。");
+      return;
+    }
     busy_ref.current = true; set_busy(capability ?? "save"); set_error("");
     try {
-      const patch = web_settings_patch(current.current.draft, current.current.baseline, category);
-      if (pending) {
+      if (patch) {
         set_saving(true);
-        const saved = await power.invoke<WebConfigView>("web.config.save", patch as unknown as PowerJsonObject);
+        const saved = await power.invoke<WebConfigView>("web.config.save", { ...patch });
         if (!mounted.current) return;
         generation.current++;
-        const next = reconcile_web_draft(current.current.draft, current.current.baseline, saved, category);
-        current.current = next;
+        const next = create_web_draft(saved);
+        current.current = { draft: next, baseline: saved };
         set_saving(false);
+        const committed = pending_web_secrets(editing);
         set_secret_commits((previous) => {
           const revisions = { ...previous };
-          for (const key of Object.keys(next.draft.secrets) as WebSecretKey[]) {
-            if (Object.hasOwn(patch, key) || Object.hasOwn(patch, `clear_${key}`)) revisions[key] = (previous[key] ?? 0) + 1;
-          }
+          for (const key of committed) revisions[key] = (previous[key] ?? 0) + 1;
           return revisions;
         });
-        const pending_status = { provider: "", available: false, note: "配置已保存，状态更新中" };
-        set_draft(next.draft); set_snapshot((previous) => previous ? { ...previous, config: saved, search: pending_status, document: pending_status, browser: pending_status } : previous); set_test_results({});
+        set_draft(next);
+        set_snapshot((previous) => previous ? { ...previous, config: saved, warnings: [] } : previous);
+        set_test_results({});
         ui.toast({ type: "success", message: "Web 配置已保存" });
       }
       if (capability) {
@@ -120,14 +135,15 @@ export function use_web_settings({ power, ui }: Pick<PowerMainviewComponentProps
         } catch { if (mounted.current) set_test_results((previous) => ({ ...previous, [capability]: { success: false, message: "连接测试失败，请重试。" } })); }
       }
       if (mounted.current) ui.invalidate();
-    } catch (reason) {
-      // 只显示本地校验错误；网关异常可能带有提交 payload，固定文案避免回显凭据。
-      if (mounted.current) set_error(reason instanceof Error && /需为|请选择有效服务商/.test(reason.message) ? reason.message : "未能保存 Web 配置，请重试。输入仍保留在当前页面。");
+    } catch {
+      // 网关异常可能带有提交内容，固定文案避免回显凭据。
+      if (mounted.current) set_error("未能保存 Web 配置，请重试。输入仍保留在当前页面。");
     } finally {
       busy_ref.current = false;
       if (mounted.current) { set_busy(undefined); set_saving(false); set_loading(false); }
     }
   };
   const refresh = useCallback(() => set_revision((value) => value + 1), []);
-  return { snapshot, sessions, session_error, draft, update, loading, error, busy, saving, secret_commits, dirty: !!draft && !!current.current.baseline && web_draft_dirty(draft, current.current.baseline, category), test_results, save: () => execute(), test: (capability: WebProviderCapability) => execute(capability), refresh };
+  return { snapshot, sessions, session_error, draft, update, loading, error, busy, saving, secret_commits,
+    dirty: is_dirty(), test_results, save: () => execute(), test: (capability: WebProviderCapability) => execute(capability), refresh };
 }

@@ -7,6 +7,21 @@
 @import "./card.css";
 @import "./accordion.css";
 
+/* 行尾菜单只在显示时参与排版。移出布局但保留 Tab 入口，兼顾没有主按钮的行。
+ * 仅有菜单时连同尾部容器一起收起，避免空容器继续产生 flex gap。 */
+@media (hover: hover) {
+  :is([data-slot="list-item"], [data-slot="list-action"]):not(:hover, :focus-within, :has([data-popup-open])) {
+    & > [data-slot="dropdown-menu-trigger"]:not(:first-child, [data-list-menu="always"]),
+    & > [data-slot="list-trailing"] > [data-slot="dropdown-menu-trigger"]:not([data-list-menu="always"]),
+    & > [data-slot="list-trailing"]:has(> [data-slot="dropdown-menu-trigger"]:only-child:not([data-list-menu="always"])) {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      transition: none;
+    }
+  }
+}
+
 @layer components {
   .dc-list { display: flex; min-width: 0; flex-direction: column; gap: var(--ui-spacing); }
   .dc-list > :where([data-slot="list-item"], [data-slot="list-button"], [data-slot="list-action"]) { border-radius: var(--ui-radius-surface); corner-shape: var(--ui-corner-shape); }

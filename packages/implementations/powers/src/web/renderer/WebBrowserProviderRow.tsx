@@ -3,16 +3,16 @@ import { useState } from "react";
 import type { PowerRendererUiComponents } from "@downcity/city/power/react";
 import { WebProviderRow } from "./WebProviderRow.js";
 
-/** 一个连接方式的参数与主选择，同一页共用列表和组名。 */
+/** 一个连接方式的参数与主选择，浏览器组共用单选名称。 */
 interface WebBrowserProviderRowProps {
   /** 连接方式稳定枚举。 */ value: "local" | "cdp";
   /** 与后端选项对应的展示名称。 */ label: string;
-  /** 当前分类的原生单选组名称。 */ group_name: string;
+  /** 当前能力的原生单选组名称。 */ group_name: string;
   /** 是否选中本连接方式。 */ selected: boolean;
   /** 写入或测试时禁止操作。 */ disabled: boolean;
   /** 本连接方式待保存的路径或地址。 */ input_value: string;
   /** 选择连接方式，不打开参数。 */ on_select(): void;
-  /** 输入修改当前分类草稿。 */ on_value_change(value: string): void;
+  /** 输入修改整页草稿。 */ on_value_change(value: string): void;
   /** 宿主统一行和输入组件。 */ components: PowerRendererUiComponents;
 }
 

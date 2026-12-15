@@ -6,30 +6,52 @@ import { useEffect, useState } from "react";
 import { define_power_renderer } from "@downcity/city/power/react";
 import type {
   PowerMainviewComponentProps,
+  PowerRendererUi,
+  PowerViewComponentProps,
 } from "@downcity/city/power/react";
 import type {
   EmailAgentSnapshot,
   EmailConfigSnapshot,
   EmailRendererOptions,
+  EmailMessageView,
 } from "../types/EmailDesktop.js";
+import { EmailCompose } from "./EmailCompose.js";
+import { EmailMessage, EmailReader } from "./EmailMessage.js";
+import { EmailTabs, use_email_scope } from "./EmailTabs.js";
 import { EmailInbox } from "./EmailInbox.js";
 import { EmailSettings } from "./EmailSettings.js";
 import { email_error } from "./EmailShared.js";
 import { EMAIL_ACTIVITY_RENDERER } from "./EmailActivity.js";
 
-/** 只接受字符串路由值，避免把不可信 JSON 直接用作账号或 Agent 身份。 */
-function route_text(value: unknown): string {
-  return typeof value === "string" ? value : "";
+/** 账号是收件箱的稳定身份，Agent 选择与文件夹筛选留在这个标签里。 */
+function open_account(ui: PowerRendererUi, account_id: string, title: string) {
+  ui.open_view({
+    view_id: "email_account",
+    resource_key: account_id,
+    title,
+    input: { account_id },
+  });
+}
+
+/** 新建表单使用独立的单例身份，不与任意账号的设置冲突。 */
+function open_create(ui: PowerRendererUi) {
+  ui.open_view({
+    view_id: "email_create",
+    resource_key: "create",
+    title: "添加邮箱",
+    input: {},
+  });
 }
 
 /** 账号列表只展示配置，不触发联网收取，也不自行推断连接状态。 */
-function Email_accounts({ power, navigation, ui }: PowerMainviewComponentProps) {
+function Email_accounts({ power, ui }: PowerMainviewComponentProps) {
   const {
     Button,
     Callout,
     EmptyState,
     LoadingState,
-    Page, List,
+    Page,
+    List,
     CreateMenu,
     ListItem,
     ListSection,
@@ -52,72 +74,71 @@ function Email_accounts({ power, navigation, ui }: PowerMainviewComponentProps) 
       disposed = true;
     };
   }, [power, ui.revision, revision]);
-  const agent_id = route_text(navigation.route.agent_id);
-  const open_account = (account_id: string, title: string, view = "inbox") => navigation.navigate({ account_id, agent_id, view });
   return (
-    <Page><List
-      actions={
-        <CreateMenu
-          label="添加邮箱"
-          actions={[
-            {
-              action_id: "create",
-              label: "添加邮箱",
-              on_select: () =>
-                open_account("", "添加邮箱", "create"),
-            },
-          ]}
-        />
-      }
-    >
-      <ListSection label="邮箱账号">
-        {snapshot?.accounts.map((account) => (
-          <ListItem
-            key={account.id}
-            active={navigation.route.account_id === account.id}
-            label={account.label}
-            description={account.address}
-            on_select={() => open_account(account.id, account.label)}
+    <Page>
+      <List
+        actions={
+          <CreateMenu
+            label="添加邮箱"
+            actions={[
+              {
+                action_id: "create",
+                label: "添加邮箱",
+                on_select: () => open_create(ui),
+              },
+            ]}
           />
-        ))}
-        {!snapshot && !error ? (
-          <LoadingState label="正在读取邮箱账号…" />
+        }
+      >
+        <ListSection label="邮箱账号">
+          {snapshot?.accounts.map((account) => (
+            <ListItem
+              key={account.id}
+              label={account.label}
+              description={account.address}
+              on_select={() => open_account(ui, account.id, account.label)}
+            />
+          ))}
+          {!snapshot && !error ? (
+            <LoadingState label="正在读取邮箱账号…" />
+          ) : null}
+          {snapshot && !snapshot.accounts.length ? (
+            <EmptyState size="compact" title="还没有邮箱账号" />
+          ) : null}
+        </ListSection>
+        {error ? (
+          <Callout tone="danger">
+            {error}
+            <Button on_click={() => set_revision((value) => value + 1)}>
+              重试
+            </Button>
+          </Callout>
         ) : null}
-        {snapshot && !snapshot.accounts.length ? (
-          <EmptyState size="compact" title="还没有邮箱账号" />
-        ) : null}
-      </ListSection>
-      {error ? (
-        <Callout tone="danger">
-          {error}
-          <Button on_click={() => set_revision((value) => value + 1)}>
-            重试
-          </Button>
-        </Callout>
-      ) : null}
-    </List></Page>
+      </List>
+    </Page>
   );
 }
 
 /** 独立账号视图先选执行身份，再挂载该身份和账号拥有的邮箱工作区。 */
-function Email_account_content({
+function Email_account({
   power,
-  navigation,
+  input,
   ui,
-  options,
-}: Pick<PowerMainviewComponentProps, "power" | "navigation" | "ui"> & {
-  /** 宿主注入的 Chat 导航，普通只读 Renderer 可以省略。 */
-  options?: EmailRendererOptions;
+  tabs,
+}: PowerViewComponentProps & {
+  /** 收件箱与独立详情、写信标签共用的临时下载和标记。 */
+  tabs: EmailTabs;
 }) {
+  const [agent_id, set_agent_id] = useState("");
   const {
     Button,
     Callout,
     EmptyState,
-    Field, Inline,
+    Field,
+    Inline,
     LoadingState,
     Page,
     Select,
-    Toolbar,
   } = ui.components;
   const [snapshot, set_snapshot] = useState<EmailConfigSnapshot>();
   const [agents, set_agents] = useState<EmailAgentSnapshot>();
@@ -142,23 +163,9 @@ function Email_account_content({
       disposed = true;
     };
   }, [power, ui.revision, revision]);
-  const agent_id = route_text(navigation.route.agent_id);
-  const creating = navigation.route.view === "create";
-  const account_id =
-    route_text(navigation.route.account_id);
-  const account = snapshot?.accounts.find((item) => item.id === account_id);
-  const on_saved = (next_id: string) =>
-    navigation.navigate({ account_id: next_id, agent_id });
-  if (creating || navigation.route.view === "settings")
-    return (
-      <EmailSettings
-        key={creating ? "create" : account_id}
-        power={power}
-        ui={ui}
-        account_id={creating ? "" : account_id}
-        on_saved={on_saved}
-      />
-    );
+  const account = snapshot?.accounts.find(
+    (item) => item.id === input.account_id,
+  );
   if (error)
     return (
       <Page>
@@ -173,55 +180,50 @@ function Email_account_content({
   if (!account)
     return (
       <Page>
-        <Toolbar
-          title="Email"
-          actions={
-            <Button
-              variant="primary"
-              on_click={() => navigation.navigate({ view: "create", agent_id })}
-            >
-              添加邮箱
-            </Button>
-          }
-        />
-        <EmptyState
-          title={
-            snapshot.accounts.length
-              ? "请选择邮箱账号"
-              : "添加邮箱后开始收发邮件"
-          }
-        />
+        <EmptyState title="邮箱账号已被移除" />
       </Page>
     );
   const selected_agent = agents.agents.some(
     (agent) => agent.agent_id === agent_id,
   );
   const scope_control = (
-    <Inline><Button on_click={() => ui.open_view({ view_id: "email_account", resource_key: account_id, title: account.label, input: { account_id, agent_id, view: "inbox" } })}>在详情栏打开</Button><Button on_click={() => navigation.navigate({ account_id, agent_id, view: "settings" })}>邮箱设置</Button><Field label="执行 Agent">
-      <Select
-        value={selected_agent ? agent_id : ""}
-        options={[
-          { value: "", label: "选择执行邮件操作的 Agent", disabled: true },
-          ...agents.agents.map((agent) => ({
-            value: agent.agent_id,
-            label: agent.name,
-          })),
-        ]}
-        on_value_change={(value) =>
-          navigation.navigate({ account_id, agent_id: value })
+    <Inline>
+      <Button
+        on_click={() =>
+          ui.open_view({
+            view_id: "email_settings",
+            resource_key: account.id,
+            title: "邮箱设置",
+            input: { account_id: account.id },
+          })
         }
-      />
-    </Field></Inline>
+      >
+        邮箱设置
+      </Button>
+      <Field label="执行 Agent">
+        <Select
+          value={selected_agent ? agent_id : ""}
+          options={[
+            { value: "", label: "选择执行邮件操作的 Agent", disabled: true },
+            ...agents.agents.map((agent) => ({
+              value: agent.agent_id,
+              label: agent.name,
+            })),
+          ]}
+          on_value_change={set_agent_id}
+        />
+      </Field>
+    </Inline>
   );
   return selected_agent ? (
     <EmailInbox
-      key={`${agent_id}:${account.id}`}
+      key={JSON.stringify([account.id, agent_id])}
       power={power}
       ui={ui}
       agent_id={agent_id}
       account={account}
       scope_control={scope_control}
-      open_session={options?.open_session}
+      tabs={tabs}
     />
   ) : (
     <Page>
@@ -237,24 +239,159 @@ function Email_account_content({
   );
 }
 
+/** 草稿只在首次加载时读取发件账号；普通标签切换和其他账号的保存不会重建表单。 */
+function Email_draft({
+  power,
+  input,
+  ui,
+  tabs,
+  reply,
+  options,
+}: PowerViewComponentProps & {
+  /** 同一账号和 Agent 标签之间共享下载记录。 */
+  tabs: EmailTabs;
+  /** 回复标签自行读取的原邮件，写新邮件时没有该值。 */
+  reply?: EmailMessageView;
+  /** Desktop 在工厂注入的真实会话导航。 */
+  options?: EmailRendererOptions;
+}) {
+  const { Button, Callout, LoadingState, Page } = ui.components;
+  const account_id =
+    typeof input.account_id === "string" ? input.account_id : "";
+  const agent_id = typeof input.agent_id === "string" ? input.agent_id : "";
+  const scope = use_email_scope(tabs, account_id, agent_id);
+  const [account, set_account] =
+    useState<EmailConfigSnapshot["accounts"][number]>();
+  const [error, set_error] = useState("");
+  const [revision, set_revision] = useState(0);
+  useEffect(() => {
+    if (account) return;
+    let disposed = false;
+    set_error("");
+    void power
+      .invoke<EmailConfigSnapshot>("email.config.read")
+      .then((snapshot) => {
+        if (disposed) return;
+        const current = snapshot.accounts.find(
+          (entry) => entry.id === account_id,
+        );
+        if (!current || !agent_id) throw new Error("发件账号或 Agent 不可用");
+        set_account(current);
+      })
+      .catch((reason) => {
+        if (!disposed) set_error(email_error(reason));
+      });
+    return () => {
+      disposed = true;
+    };
+  }, [account, account_id, agent_id, power, revision]);
+  if (error)
+    return (
+      <Page>
+        <Callout tone="danger">{error}</Callout>
+        <Button on_click={() => set_revision((value) => value + 1)}>
+          重试
+        </Button>
+      </Page>
+    );
+  if (!account) return <LoadingState label="正在读取发件账号…" />;
+  return (
+    <EmailCompose
+      power={power}
+      ui={ui}
+      agent_id={agent_id}
+      account={account}
+      reply={reply}
+      attachments={scope?.downloads ?? []}
+      open_session={options?.open_session}
+      on_close={() => void ui.close_view?.()}
+    />
+  );
+}
+
 /** Desktop 使用该工厂注入会话导航，保持 Power 与具体宿主解耦。 */
 export function create_email_power_renderer(options?: EmailRendererOptions) {
+  const tabs = new EmailTabs();
   return define_power_renderer({
     activity: EMAIL_ACTIVITY_RENDERER,
-    mainview: function email_mainview(props) {
-      const { navigation, ui } = props;
-      const { Button } = ui.components;
-      const { account_id, view, agent_id } = navigation.route;
-      if (!account_id && view !== "create") return <Email_accounts {...props} />;
-      return <>
-        <div className="px-4 pt-3"><Button on_click={() => navigation.navigate({ agent_id: route_text(agent_id) })}>返回邮箱账号</Button></div>
-        <Email_account_content {...props} options={options} />
-      </>;
-    },
-    views: [{ id: "email_account", label: "Email", component: function email_account_view({ input, power, ui }) {
-      const [route, set_route] = useState(input);
-      return <Email_account_content power={power} ui={ui} navigation={{ route, navigate: set_route }} options={options} />;
-    } }],
+    mainview: Email_accounts,
+    views: [
+      {
+        id: "email_account",
+        label: "邮箱",
+        component: (props) => <Email_account {...props} tabs={tabs} />,
+      },
+      {
+        id: "email_message",
+        label: "邮件",
+        component: (props) => (
+          <EmailReader {...props}>
+            {(message) => (
+              <EmailMessage
+                power={props.power}
+                ui={props.ui}
+                agent_id={String(props.input.agent_id)}
+                message={message}
+                tabs={tabs}
+              />
+            )}
+          </EmailReader>
+        ),
+      },
+      {
+        id: "email_compose",
+        label: "写邮件",
+        component: (props) => (
+          <Email_draft {...props} tabs={tabs} options={options} />
+        ),
+      },
+      {
+        id: "email_reply",
+        label: "回复邮件",
+        component: (props) => (
+          <EmailReader {...props}>
+            {(reply) => (
+              <Email_draft
+                {...props}
+                tabs={tabs}
+                options={options}
+                reply={reply}
+              />
+            )}
+          </EmailReader>
+        ),
+      },
+      {
+        id: "email_settings",
+        label: "邮箱设置",
+        component: ({ power, ui, input }) =>
+          typeof input.account_id === "string" && input.account_id ? (
+            <EmailSettings
+              power={power}
+              ui={ui}
+              account_id={input.account_id}
+              on_saved={() => ui.close_view?.()}
+            />
+          ) : (
+            <ui.components.EmptyState title="邮箱账号不可用" />
+          ),
+      },
+      {
+        id: "email_create",
+        label: "添加邮箱",
+        component: ({ power, ui }) => (
+          <EmailSettings
+            power={power}
+            ui={ui}
+            account_id=""
+            on_saved={async (account_id) => {
+              await ui.close_view?.();
+              if (account_id) open_account(ui, account_id, "邮箱");
+            }}
+          />
+        ),
+      },
+    ],
   });
 }
 

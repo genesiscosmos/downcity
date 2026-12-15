@@ -1,7 +1,7 @@
 /**
  * Skill Power 资源浏览界面。
  * 完整资源列表按 Skills / MCP 分类展示。
- * Mainview 直接展示正文、来源和使用信息；宿主资源视图复用相同内容。
+ * Mainview 只切换集合；正文、来源和使用信息由独立标签展示。
  */
 import { useEffect, useState } from "react";
 import type { PowerMainviewComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
@@ -12,7 +12,7 @@ import { collect_skills, find_skill_resource } from "./SkillResourceModel.js";
 import { Skill_document } from "./SkillDocument.js";
 
 /** Load each resource family independently so one unavailable source does not hide the other. */
-function Skill_list({ power, navigation, ui }: PowerMainviewComponentProps) {
+export function skill_resource_mainview({ power, navigation, ui }: PowerMainviewComponentProps) {
   const { Page, List, ListSection, ListItem, EmptyState, Tabs, StatusDot, Callout, LoadingState } = ui.components;
   const [snapshot, set_snapshot] = useState<SkillPageSnapshot>();
   const [mcp, set_mcp] = useState<McpStatusResult>();
@@ -32,11 +32,14 @@ function Skill_list({ power, navigation, ui }: PowerMainviewComponentProps) {
   const resource_kind = route.resource_kind === "mcp" ? "mcp" : "skill";
   const resources = collect_skills(snapshot);
   const servers = (mcp?.servers ?? []).slice().sort((left, right) => left.id.localeCompare(right.id));
-  const select_resource = (selected_id: string, title: string) => navigate({ ...route, resource_kind, resource_id: selected_id, title });
+  const select_resource = (resource_id: string, title: string) => ui.open_view({
+    view_id: "skill_resource", resource_key: JSON.stringify([resource_kind, resource_id]),
+    title: title || resource_id, input: { resource_kind, resource_id },
+  });
   const switch_kind = (value: string) => {
     const next_kind = value === "mcp" ? "mcp" : "skill";
     if (next_kind === resource_kind) return;
-    navigate({ ...route, resource_kind: next_kind, resource_id: "", title: "" });
+    navigate({ resource_kind: next_kind });
   };
   return <Page><List
     toolbar={<Tabs variant="segmented" label="资源类型" value={resource_kind} items={[{ value: "skill", label: "Skills" }, { value: "mcp", label: "MCP" }]} on_value_change={switch_kind} />}
@@ -45,33 +48,17 @@ function Skill_list({ power, navigation, ui }: PowerMainviewComponentProps) {
       {resource_kind === "skill" ? <>
         {!snapshot && !skill_error ? <LoadingState label="正在读取 Skills…" /> : null}
         {skill_error ? <Callout tone="danger">{skill_error}</Callout> : null}
-        {resources.map((item) => <ListItem key={item.route_id} resource_kind="skill" active={route.resource_id === item.route_id} label={item.name} description={item.description} on_select={() => select_resource(item.route_id, item.name)} />)}
+        {resources.map((item) => <ListItem key={item.route_id} resource_kind="skill" label={item.name} description={item.description} on_select={() => select_resource(item.route_id, item.name)} />)}
         {snapshot && !resources.length ? <EmptyState size="compact" title="还没有 Skill" /> : null}
       </> : <>
         {!mcp && !mcp_error ? <LoadingState label="正在读取 MCP…" /> : null}
         {mcp_error ? <Callout tone="danger">{mcp_error}</Callout> : null}
-        {servers.map((server) => <ListItem key={server.id} resource_kind="mcp" active={route.resource_id === server.id} label={server.id} trailing={<StatusDot tone={server.state === "ready" ? "success" : server.state === "error" ? "danger" : server.state === "idle" || server.state === "disabled" ? "muted" : "warning"} label={server.state} />} on_select={() => select_resource(server.id, server.id)} />)}
+        {servers.map((server) => <ListItem key={server.id} resource_kind="mcp" label={server.id} trailing={<StatusDot tone={server.state === "ready" ? "success" : server.state === "error" ? "danger" : server.state === "idle" || server.state === "disabled" ? "muted" : "warning"} label={server.state} />} on_select={() => select_resource(server.id, server.id)} />)}
         {mcp && !servers.length ? <EmptyState size="compact" title="还没有 MCP Server" /> : null}
       </>}
     </ListSection>
   </List></Page>;
 }
-
-/** 选中资源直接阅读完整内容，路由只保存资源身份。 */
-export function skill_resource_mainview(props: PowerMainviewComponentProps) {
-  const { power, navigation, ui } = props;
-  const { Button } = ui.components;
-  const resource_id = typeof navigation.route.resource_id === "string" ? navigation.route.resource_id : "";
-  const resource_kind = navigation.route.resource_kind === "mcp" ? "mcp" : "skill";
-  if (!resource_id) return <Skill_list {...props} />;
-  return <>
-    <div className="px-4 pt-3"><Button on_click={() => navigation.navigate({ resource_kind })}>返回资源列表</Button></div>
-    <SkillResourceContent power={power} ui={ui} input={{ resource_kind, resource_id }} />
-  </>;
-}
-
-/** 用稳定组件身份复用业务详情。 */
-const SkillResourceContent = skill_resource_view;
 
 /** Dispatch detail rendering by resource kind; each detail owns its own asynchronous reads. */
 export function skill_resource_view(props: PowerViewComponentProps) {

@@ -31,12 +31,12 @@ export interface PowerConfigGateway {
   ): Promise<Result>;
 }
 
-/** Power 主页面的宿主导航。 */
+/** Power 首页的集合状态；资源详情通过 ui.open_view 打开。 */
 export interface PowerRendererNavigation {
-  /** 当前 Power 工作区的 JSON 路由状态。 */
+  /** 当前集合的分类、筛选、排序和分页条件。 */
   readonly route: PowerJsonObject;
 
-  /** 原子替换当前 Power 工作区路由。 */
+  /** 替换集合条件，不改变已打开的独立标签。 */
   navigate(route: PowerJsonObject): void;
 }
 
@@ -734,6 +734,12 @@ export interface PowerRendererUi {
   /** 在宿主管理的独立 tab 中打开所属 Power 的视图，不改变工作区或配置路由。 */
   open_view(input: PowerOpenViewInput): void;
 
+  /** 仅在独立视图提供：请求关闭当前标签。关闭被取消时返回 false。 */
+  close_view?(): Promise<boolean>;
+
+  /** 仅在独立视图提供：注册当前标签的关闭确认，返回注销函数。切换标签不触发确认。 */
+  register_close_guard?(guard: () => boolean | Promise<boolean>): () => void;
+
   /** 显示非阻塞反馈。 */
   toast(input: PowerRendererToastInput): void;
 
@@ -749,7 +755,7 @@ export interface PowerMainviewComponentProps {
   /** 已绑定当前 Power 的业务 action 网关。 */
   readonly power: PowerActionGateway;
 
-  /** 由宿主持有的当前 Power 页面路由。 */
+  /** 由宿主持有的首页集合条件。 */
   readonly navigation: PowerRendererNavigation;
 
   /** 当前 Power 命名空间内的只读未读通知。 */

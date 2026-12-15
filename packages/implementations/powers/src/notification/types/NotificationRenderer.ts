@@ -104,20 +104,18 @@ export interface NotificationAttentionDisplay {
   label: string;
 }
 
-/** 来源按钮的展示状态；宿主复用自身控件，导航与草稿确认仍由 Inbox 持有。 */
+/** 来源按钮的展示状态；宿主复用自身控件，导航不会清除详情标签中的草稿。 */
 export interface NotificationSourceAction {
   /** 打开来源正在进行时为 true；按钮保留稳定文案并展示加载图标。 */
   opening: boolean;
   /** 打开来源或提交响应时禁用按钮，阻止重复操作。 */
   disabled: boolean;
-  /** 经过草稿确认的来源导航动作；不向宿主授予独立业务权限。 */
+  /** 在保留当前标签的情况下查看来源；不向宿主授予独立业务权限。 */
   on_click: () => void;
 }
 
 /** 宿主可选注入现有 Interaction 控件、Agent 头像及专用私密传输。 */
 export interface NotificationRendererOptions {
-  /** 注册离开通知工作区或切换事项前的检查；宿主须在导航提交前等待结果，返回注销函数。 */
-  register_leave_guard?: (guard: () => boolean | Promise<boolean>) => () => void;
   /** 身份行右侧的来源操作；宿主可复用状态面板按钮，未提供时使用标准图文按钮。 */
   render_source_action?: (action: NotificationSourceAction) => ReactNode;
   /** 用户明确查看时打开原Session；只传引用，不提供新执行权限。 */

@@ -84,7 +84,7 @@ function ListItem({
         {description != null && <div id={description_id} className="dc-surface-muted text-xs leading-5">{description}</div>}
       </div>
       {children != null && (
-        <div className={cn("flex shrink-0 items-center justify-end gap-2",
+        <div data-slot="list-trailing" className={cn("flex shrink-0 items-center justify-end gap-2",
           trailing_layout === "constrained" ? "max-w-[55%]" : "min-w-0",
           on_click && "relative z-2",
         )}>{children}</div>

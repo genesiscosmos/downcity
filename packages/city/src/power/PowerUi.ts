@@ -65,9 +65,9 @@ export interface PowerUiHostProps {
   readonly renderer?: PowerRendererDefinition;
   /** Shared UI SDK component adapters and product services. */
   readonly ui: PowerRendererUi;
-  /** Current product route within this Power. */
+  /** Collection state of the Power home, such as filters and pagination. */
   readonly route?: PowerJsonObject;
-  /** Navigate within this Power; the product retains actual routing ownership. */
+  /** Replace home collection state. Resource views open through ui.open_view. */
   navigate?(route: PowerJsonObject): void;
   /** Current read-only notification collection. */
   readonly notifications?: readonly PowerRendererNotification[];

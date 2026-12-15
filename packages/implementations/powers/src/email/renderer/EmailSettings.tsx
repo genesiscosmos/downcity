@@ -3,6 +3,7 @@
  * 保存前重新读取账号集合，避免编辑单个账号时覆盖其他账号的已保存变更。
  */
 import { useEffect, useState } from "react";
+import { use_draft_guard } from "./EmailTabs.js";
 import type {
   EmailAccountDraft,
   EmailConfigSnapshot,
@@ -28,7 +29,6 @@ export function EmailSettings({
     Callout,
     Field,
     Group,
-    Inline,
     Input,
     LoadingState,
     Page,
@@ -39,15 +39,29 @@ export function EmailSettings({
   } = ui.components;
   const [draft, set_draft] = useState<EmailAccountDraft>();
   const [busy, set_busy] = useState(false);
+  const [removed, set_removed] = useState(false);
+  const [original, set_original] = useState<EmailAccountDraft>();
+  const dirty = JSON.stringify(draft) !== JSON.stringify(original);
+  const release_guard = use_draft_guard(
+    ui,
+    dirty,
+    busy,
+    "放弃未保存的邮箱设置？",
+  );
+  const reset = (value?: EmailAccountDraft) => {
+    set_original(value);
+    set_draft(value);
+  };
   const [error, set_error] = useState("");
   const [test_result, set_test_result] = useState<EmailConnectionResult>();
   useEffect(() => {
+    // 标签的账号身份固定；宿主刷新网关时不覆盖已经开始编辑的表单。
+    if (draft || removed) return;
     let disposed = false;
-    set_draft(undefined);
     set_error("");
     set_test_result(undefined);
     if (!account_id) {
-      set_draft(empty_account());
+      reset(empty_account());
       return;
     }
     void power
@@ -58,7 +72,7 @@ export function EmailSettings({
           (item) => item.id === account_id,
         );
         if (!account) throw new Error("邮箱账号已被移除");
-        set_draft(account_draft(account));
+        reset(account_draft(account));
       })
       .catch((reason) => {
         if (!disposed) set_error(email_error(reason));
@@ -66,7 +80,7 @@ export function EmailSettings({
     return () => {
       disposed = true;
     };
-  }, [account_id, power]);
+  }, [account_id, power, draft, removed]);
 
   const save = async () => {
     if (!draft) return;
@@ -86,10 +100,11 @@ export function EmailSettings({
       );
       const account = saved.accounts.find((item) => item.id === draft.id);
       if (!account) throw new Error("保存后的账号不可用，请重新读取配置");
-      set_draft(account_draft(account));
+      reset(account_draft(account));
       ui.invalidate();
       ui.toast({ type: "success", message: "邮箱账号已保存" });
-      on_saved(account.id);
+      release_guard();
+      await on_saved(account.id);
     } catch (reason) {
       set_error(email_error(reason));
     } finally {
@@ -118,7 +133,10 @@ export function EmailSettings({
           .map(account_patch),
       });
       ui.invalidate();
-      on_saved("");
+      set_removed(true);
+      reset();
+      release_guard();
+      await on_saved("");
     } catch (reason) {
       set_error(email_error(reason));
     } finally {
@@ -141,6 +159,12 @@ export function EmailSettings({
       set_busy(false);
     }
   };
+  if (removed)
+    return (
+      <Page>
+        <ui.components.EmptyState title="邮箱账号已移除" />
+      </Page>
+    );
   if (!draft)
     return (
       <Page>
@@ -165,20 +189,13 @@ export function EmailSettings({
       <Toolbar
         title={account_id ? "邮箱设置" : "添加邮箱"}
         actions={
-          <Inline>
-            {account_id ? (
-              <Button disabled={busy} on_click={() => on_saved(account_id)}>
-                返回邮件
-              </Button>
-            ) : null}
-            <Button
-              variant="primary"
-              disabled={busy}
-              on_click={() => void save()}
-            >
-              {busy ? "处理中…" : "保存"}
-            </Button>
-          </Inline>
+          <Button
+            variant="primary"
+            disabled={busy}
+            on_click={() => void save()}
+          >
+            {busy ? "处理中…" : "保存"}
+          </Button>
         }
       />
       {error ? <Callout tone="danger">{error}</Callout> : null}

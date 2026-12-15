@@ -6,7 +6,7 @@ import type { PowerRendererUiComponents } from "@downcity/city/power/react";
 interface WebProviderRowProps {
   /** 服务商持久枚举，亦用于稳定行身份。 */ value: string;
   /** 用户可见的简短服务商名称。 */ label: string;
-  /** 当前分类所有单选控件共用的名称，不与其他挂载页串组。 */ group_name: string;
+  /** 当前能力所有单选控件共用的名称，不与其他能力串组。 */ group_name: string;
   /** 当前草稿是否选用该服务商，不代表已保存。 */ selected: boolean;
   /** 保存和测试期间禁用选择与配置。 */ disabled?: boolean;
   /** 当前是否展示该服务商的参数。 */ expanded?: boolean;

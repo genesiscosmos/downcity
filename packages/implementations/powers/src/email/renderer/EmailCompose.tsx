@@ -9,6 +9,7 @@ import type {
   EmailComposeSession,
   EmailMessageView,
 } from "../types/EmailDesktop.js";
+import { use_draft_guard } from "./EmailTabs.js";
 import { email_error, email_size } from "./EmailShared.js";
 
 /** 用明确分隔符解析邮箱地址，格式和人数上限仍由核心 schema 校验。 */
@@ -79,6 +80,12 @@ export function EmailCompose({
   const [busy, set_busy] = useState(false);
   const [error, set_error] = useState("");
   const [submitted, set_submitted] = useState<EmailComposeSession>();
+  const dirty =
+    !submitted &&
+    Boolean(
+      to || cc || bcc || subject || text || reply_all || attachment_ids.length,
+    );
+  use_draft_guard(ui, dirty, busy, "放弃邮件草稿？");
   const recipients = reply
     ? reply_recipients(reply, account.address, reply_all)
     : undefined;
@@ -141,9 +148,11 @@ export function EmailCompose({
         description={`发件账号：${account.address}`}
         actions={
           <Inline>
-            <Button disabled={busy} on_click={on_close}>
-              返回
-            </Button>
+            {submitted && ui.close_view ? (
+              <Button disabled={busy} on_click={on_close}>
+                关闭
+              </Button>
+            ) : null}
             <Button
               variant="primary"
               disabled={

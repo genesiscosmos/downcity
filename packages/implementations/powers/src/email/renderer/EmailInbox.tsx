@@ -1,23 +1,21 @@
 /**
- * 邮箱的手动读取工作区。账号、Agent、邮箱、搜索与 UIDVALIDITY 共同限定消息身份。
- * 请求切换时丢弃过期结果；读取正文不隐式标记已读，邮件只以纯文本展示。
+ * 邮箱的手动读取工作区。搜索和分页保留在当前账号标签，详情和草稿单独打开。
+ * 请求切换时丢弃过期结果，切换标签不重置查询。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { EmailIdentity, EmailListInput } from "../types/Email.js";
+import type { EmailListInput } from "../types/Email.js";
 import type {
-  EmailDownloadedAttachment,
   EmailInboxProps,
   EmailMailboxSnapshot,
   EmailMessagePage,
-  EmailMessageView,
 } from "../types/EmailDesktop.js";
-import { EmailCompose } from "./EmailCompose.js";
 import {
-  email_date,
-  email_error,
-  email_size,
-  invoke_email,
-} from "./EmailShared.js";
+  type EmailTabs,
+  message_key,
+  open_message,
+  use_email_scope,
+} from "./EmailTabs.js";
+import { email_date, email_error, invoke_email } from "./EmailShared.js";
 
 /** 手动浏览、搜索和操作当前邮箱；写信转交真实 Agent 会话。 */
 export function EmailInbox({
@@ -26,12 +24,14 @@ export function EmailInbox({
   agent_id,
   account,
   scope_control,
-  open_session,
-}: EmailInboxProps) {
+  tabs,
+}: EmailInboxProps & {
+  /** 当前 Renderer 内各邮箱标签共享的已读标记和下载记录。 */
+  tabs: EmailTabs;
+}) {
   const {
     Button,
     Callout,
-    CodeBlock,
     EmptyState,
     Field,
     Group,
@@ -53,20 +53,11 @@ export function EmailInbox({
   const [search_subject, set_search_subject] = useState("");
   const [unseen, set_unseen] = useState(false);
   const [query, set_query] = useState<EmailListInput["query"]>({});
-  const [selected, set_selected] = useState<EmailIdentity>();
-  const [message, set_message] = useState<EmailMessageView>();
-  const [attachments, set_attachments] = useState<EmailDownloadedAttachment[]>(
-    [],
-  );
-  const [downloaded, set_downloaded] = useState<EmailDownloadedAttachment>();
-  const [compose, set_compose] = useState<"new" | "reply">();
+  const scope = use_email_scope(tabs, account.id, agent_id);
   const [loading, set_loading] = useState(false);
-  const [reading, set_reading] = useState(false);
-  const [busy, set_busy] = useState(false);
   const [error, set_error] = useState("");
   const [mailbox_error, set_mailbox_error] = useState("");
   const list_generation = useRef(0);
-  const read_generation = useRef(0);
   const [mailbox_revision, set_mailbox_revision] = useState(0);
 
   useEffect(() => {
@@ -115,6 +106,7 @@ export function EmailInbox({
           },
         );
         if (generation !== list_generation.current) return;
+        scope?.sync_page(mailbox, next);
         set_page((current) =>
           cursor && current?.uid_validity === next.uid_validity
             ? {
@@ -136,190 +128,14 @@ export function EmailInbox({
         if (generation === list_generation.current) set_loading(false);
       }
     },
-    [power, agent_id, account.id, mailbox, query],
+    [power, agent_id, account.id, mailbox, query, scope],
   );
   useEffect(() => {
-    set_selected(undefined);
-    set_message(undefined);
     void load();
     return () => {
       list_generation.current++;
     };
   }, [load]);
-  useEffect(() => {
-    const generation = ++read_generation.current;
-    set_message(undefined);
-    set_downloaded(undefined);
-    if (!selected) {
-      set_reading(false);
-      return;
-    }
-    set_reading(true);
-    set_error("");
-    void invoke_email<EmailMessageView>(power, "read", agent_id, selected)
-      .then((next) => {
-        if (generation === read_generation.current) set_message(next);
-      })
-      .catch((reason) => {
-        if (generation === read_generation.current)
-          set_error(email_error(reason));
-      })
-      .finally(() => {
-        if (generation === read_generation.current) set_reading(false);
-      });
-    return () => {
-      read_generation.current++;
-    };
-  }, [selected, power, agent_id]);
-
-  const mark_read = async (read: boolean) => {
-    if (!selected) return;
-    set_busy(true);
-    set_error("");
-    try {
-      await invoke_email(power, "mark_read", agent_id, { ...selected, read });
-      set_page((current) =>
-        current
-          ? {
-              ...current,
-              messages: current.messages.map((item) =>
-                item.uid === selected.uid ? { ...item, read } : item,
-              ),
-            }
-          : current,
-      );
-      ui.toast({
-        type: "success",
-        message: read ? "已标为已读" : "已标为未读",
-      });
-    } catch (reason) {
-      set_error(email_error(reason));
-    } finally {
-      set_busy(false);
-    }
-  };
-  const download = async (attachment_index: number) => {
-    if (!selected) return;
-    set_busy(true);
-    set_error("");
-    try {
-      const result = await invoke_email<EmailDownloadedAttachment>(
-        power,
-        "download_attachment",
-        agent_id,
-        { ...selected, attachment_index },
-      );
-      set_downloaded(result);
-      set_attachments((current) => [...current, result]);
-      ui.toast({ type: "success", message: "附件已保存到 Email" });
-    } catch (reason) {
-      set_error(email_error(reason));
-    } finally {
-      set_busy(false);
-    }
-  };
-  if (compose)
-    return (
-      <EmailCompose
-        power={power}
-        ui={ui}
-        agent_id={agent_id}
-        account={account}
-        reply={compose === "reply" ? message : undefined}
-        attachments={attachments}
-        open_session={open_session}
-        on_close={() => set_compose(undefined)}
-      />
-    );
-  if (selected) {
-    const summary = page?.messages.find((item) => item.uid === selected.uid);
-    return (
-      <Page>
-        <Toolbar
-          title={message?.subject || "邮件"}
-          actions={
-            <Inline>
-              <Button disabled={busy} on_click={() => set_selected(undefined)}>
-                返回列表
-              </Button>
-              <Button
-                disabled={busy || !message}
-                on_click={() => set_compose("reply")}
-              >
-                回复
-              </Button>
-              <Button
-                disabled={busy || !message || !summary}
-                on_click={() => void mark_read(!summary?.read)}
-              >
-                {summary?.read ? "标为未读" : "标为已读"}
-              </Button>
-            </Inline>
-          }
-        />
-        {error ? <Callout tone="danger">{error}</Callout> : null}
-        {reading ? <LoadingState label="正在读取邮件…" /> : null}
-        {!reading && !message ? (
-          <Button on_click={() => set_selected({ ...selected })}>
-            重新读取
-          </Button>
-        ) : null}
-        {message ? (
-          <>
-            <Section>
-              <Group>
-                <Row label="发件人" trailing={message.from.join(", ")} />
-                <Row label="收件人" trailing={message.to.join(", ")} />
-                {message.cc.length ? (
-                  <Row label="抄送" trailing={message.cc.join(", ")} />
-                ) : null}
-                <Row label="日期" trailing={email_date(message.date)} />
-              </Group>
-            </Section>
-            <Section>
-              <CodeBlock>{message.text || "（无纯文本正文）"}</CodeBlock>
-              {message.truncated ? (
-                <Callout tone="warning">正文已达到展示上限。</Callout>
-              ) : null}
-            </Section>
-            {message.attachments.length ? (
-              <Section title="附件">
-                <Group>
-                  {message.attachments.map((attachment) => (
-                    <Row
-                      key={attachment.attachment_index}
-                      label={attachment.filename}
-                      description={`${email_size(attachment.size)} · ${attachment.content_type}`}
-                      trailing={
-                        <Button
-                          disabled={busy || attachment.size > 20 * 1024 * 1024}
-                          on_click={() =>
-                            void download(attachment.attachment_index)
-                          }
-                        >
-                          下载
-                        </Button>
-                      }
-                    />
-                  ))}
-                </Group>
-              </Section>
-            ) : null}
-            {downloaded ? (
-              <Section title="已下载">
-                <Group>
-                  <Row
-                    label={downloaded.filename}
-                    description={downloaded.file_path}
-                  />
-                </Group>
-              </Section>
-            ) : null}
-          </>
-        ) : null}
-      </Page>
-    );
-  }
   return (
     <Page>
       {scope_control}
@@ -331,7 +147,17 @@ export function EmailInbox({
             <Button disabled={loading || !mailbox} on_click={() => void load()}>
               刷新
             </Button>
-            <Button variant="primary" on_click={() => set_compose("new")}>
+            <Button
+              variant="primary"
+              on_click={() =>
+                ui.open_view({
+                  view_id: "email_compose",
+                  resource_key: JSON.stringify([account.id, agent_id]),
+                  title: "写邮件",
+                  input: { account_id: account.id, agent_id },
+                })
+              }
+            >
               写邮件
             </Button>
           </Inline>
@@ -428,31 +254,36 @@ export function EmailInbox({
           </Section>
           <Section title="邮件">
             <Group>
-              {page?.messages.map((item) => (
-                <Row
-                  key={item.uid}
-                  label={
-                    item.read ? (
-                      item.subject || "（无主题）"
-                    ) : (
-                      <strong>{item.subject || "（无主题）"}</strong>
-                    )
-                  }
-                  description={`${item.from
-                    .map((sender) => sender.name || sender.address || "")
-                    .filter(Boolean)
-                    .join(", ")} · ${email_date(item.date)}`}
-                  trailing={item.read ? undefined : "未读"}
-                  on_click={() =>
-                    set_selected({
-                      account_id: account.id,
-                      mailbox,
-                      uid: item.uid,
-                      uid_validity: page.uid_validity,
-                    })
-                  }
-                />
-              ))}
+              {page?.messages.map((item) => {
+                const key = message_key(mailbox, page.uid_validity, item.uid);
+                const read = scope?.flags.get(key) ?? item.read;
+                return (
+                  <Row
+                    key={item.uid}
+                    label={
+                      read ? (
+                        item.subject || "（无主题）"
+                      ) : (
+                        <strong>{item.subject || "（无主题）"}</strong>
+                      )
+                    }
+                    description={`${item.from
+                      .map((sender) => sender.name || sender.address || "")
+                      .filter(Boolean)
+                      .join(", ")} · ${email_date(item.date)}`}
+                    trailing={read ? undefined : "未读"}
+                    on_click={() => {
+                      scope?.set_read(key, read);
+                      open_message(ui, agent_id, {
+                        account_id: account.id,
+                        mailbox,
+                        uid: item.uid,
+                        uid_validity: page.uid_validity,
+                      });
+                    }}
+                  />
+                );
+              })}
             </Group>
             {loading ? <LoadingState label="正在读取邮件…" /> : null}
             {page && !page.messages.length && !loading ? (

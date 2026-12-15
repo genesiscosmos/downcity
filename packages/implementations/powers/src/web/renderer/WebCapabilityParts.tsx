@@ -1,6 +1,6 @@
 /**
- * Web 分类设置的折叠凭据项：列表只显示状态和入口，密码在展开详情内编辑。
- * 新增、替换、移除均留在草稿中，分类保存回执明确推进状态；已保存秘密永不回显。
+ * Web 设置的折叠凭据项：列表只显示状态和入口，密码在展开详情内编辑。
+ * 新增、替换、移除均留在草稿中，整页保存回执明确推进状态；已保存秘密永不回显。
  */
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -12,9 +12,9 @@ import type { WebCredentialTarget } from "@/web/types/WebPowerConfig.js";
 export interface WebSecretRowProps {
   /** 字段的用户可见名称。 */
   readonly label: string;
-  /** 服务商稳定枚举，与当前分类的单选值对应。 */
+  /** 服务商稳定枚举，与当前能力的单选值对应。 */
   readonly provider_value: string;
-  /** 当前挂载分类的单选组名称。 */
+  /** 当前能力的单选组名称。 */
   readonly group_name: string;
   /** 当前草稿是否使用该服务商。 */
   readonly selected: boolean;
@@ -26,7 +26,7 @@ export interface WebSecretRowProps {
   readonly value: string;
   /** 保存或测试期间暂停编辑与清除操作。 */
   readonly disabled?: boolean;
-  /** 当前分类正在提交该凭据，区别于仅测试或保存其他字段。 */
+  /** 整页正在提交该凭据，区别于仅测试或保存其他字段。 */
   readonly saving?: boolean;
   /** 该凭据成功提交的递增序号；仅明确保存回执触发折叠。 */
   readonly commit_revision: number;
@@ -64,10 +64,11 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
     set_expanded(false);
   };
   useLayoutEffect(() => {
-    if (committed.current === props.commit_revision) return;
+    // 另一组标记移除时，同一凭据的编辑框也应同步收起。
+    if (!props.cleared && committed.current === props.commit_revision) return;
     committed.current = props.commit_revision;
     collapse();
-  }, [props.commit_revision]);
+  }, [props.commit_revision, props.cleared]);
   return <div ref={container} data-web-credential={props.target}>
     <WebProviderRow value={props.provider_value} label={props.label} group_name={props.group_name} selected={props.selected} disabled={props.disabled}
       status={status} action={action || undefined} expanded={expanded} action_ref={trigger} components={props.components} on_select={props.select}
@@ -85,7 +86,7 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
         <Button size="compact" disabled={props.disabled} on_click={() => { props.cancel(); collapse(); }}>取消</Button>
         {props.configured ? <ItemMenu label={`${props.label} 凭据操作`} actions={[{
           action_id: "remove", label: "移除 API Key", disabled: props.disabled, destructive: true,
-          on_select: () => { props.clear(); collapse(); },
+          on_select: props.clear,
         }]} /> : null}
       </Inline>
     </WebProviderRow>

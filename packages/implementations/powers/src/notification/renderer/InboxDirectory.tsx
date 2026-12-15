@@ -7,7 +7,7 @@ import { inbox_entries } from "./InboxEntries.js";
 import { InboxList } from "./InboxList.js";
 import { InboxIcon } from "./InboxIcon.js";
 
-/** 列表只更新事项路由，表单由 Mainview 挂载；切换前检查未提交状态。 */
+/** 首页只展示集合，切换或关闭详情标签不改变当前筛选。 */
 export function Inbox_directory({ store, options, filter, set_filter, ...props }: PowerMainviewComponentProps & {
   /** 当前分类。 */ filter: string;
   /** 切换分类。 */ set_filter: (value: string) => void;
@@ -15,11 +15,6 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
   /** 与详情共用的宿主头像和关注状态适配。 */ options: NotificationRendererOptions;
 }) {
   const state = store.get_snapshot();
-  const choose = async (entry: InboxEntry) => {
-    if (props.navigation.route.entry_key === entry.key) return;
-    if (!options.register_leave_guard && !await store.can_leave(props.ui)) return;
-    props.navigation.navigate({ entry_key: entry.key });
-  };
   const { List, Page, ItemMenu, Tabs, ListSection, ListHint, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
   const entries = inbox_entries(data, "all").filter((entry) => {
@@ -46,7 +41,7 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
           : !data ? <EmptyState size="compact" title="暂时无法读取" action={<Button on_click={() => void store.refresh()}>重试</Button>} icon={<span className="inbox-empty-icon"><InboxIcon kind="failure" /></span>} />
             : <EmptyState size="compact" title="暂无事项" icon={<span className="inbox-empty-icon"><InboxIcon kind="inbox" /></span>} />}
       </div> : <ListSection spacing="comfortable">
-        <InboxList entries={entries} selected_key={typeof props.navigation.route.entry_key === "string" ? props.navigation.route.entry_key : undefined} busy={busy} choose={choose} update_notifications={update_notifications} props={props} options={options} />
+        <InboxList entries={entries} busy={busy} update_notifications={update_notifications} props={props} options={options} />
       </ListSection>}
     </div>
   </List></Page>;

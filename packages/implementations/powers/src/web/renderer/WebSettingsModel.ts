@@ -1,7 +1,7 @@
-/** Web 分类表单模型：各页保存自己的字段，共享凭据同步草稿，切换分类不丢输入。 */
+/** Web 设置模型：整页共享编辑基线，一次校验所有修改，每个凭据只提交一次。 */
 import type { WebConfigPatch, WebConfigView, WebCredentialTarget } from "../types/WebPowerConfig.js";
 import type { WebProviderCapability } from "../types/WebPage.js";
-import { DEFAULT_PROVIDER, PROVIDER_FIELD, PROVIDER_OPTIONS, type WebSettingsCategory } from "./WebSettingsOptions.js";
+import { DEFAULT_PROVIDER, PROVIDER_FIELD, PROVIDER_OPTIONS, web_capabilities } from "./WebSettingsOptions.js";
 
 /** 共享凭据的有限标识，CDP 地址属于普通连接字段。 */
 export type WebSecretKey = Exclude<WebCredentialTarget, "cdp_url">;
@@ -32,15 +32,10 @@ export interface WebSettingsDraft {
   /** 页面观察字符上限的原始数字输入。 */ max_observation_chars: string;
 }
 
-/** 凭据顺序与已保存状态字段的唯一映射。 */
-export const web_credentials = [
-  { key: "tavily_api_key", label: "Tavily API Key", configured: "tavily_api_key_configured" },
-  { key: "exa_api_key", label: "Exa API Key", configured: "exa_api_key_configured" },
-  { key: "deepseek_api_key", label: "DeepSeek API Key", configured: "deepseek_api_key_configured" },
-  { key: "firecrawl_api_key", label: "Firecrawl API Key", configured: "firecrawl_api_key_configured" },
-  { key: "context_dev_api_key", label: "Context.dev API Key", configured: "context_dev_api_key_configured" },
-  { key: "kernel_api_key", label: "Kernel API Key", configured: "kernel_api_key_configured" },
-] as const;
+/** 遍历唯一的凭据草稿，搜索与网页读取共享的字段只会出现一次。 */
+export function pending_web_secrets(draft: WebSettingsDraft): WebSecretKey[] {
+  return (Object.keys(draft.secrets) as WebSecretKey[]).filter((key) => draft.secrets[key].value || draft.secrets[key].clear);
+}
 
 /** 读取快照只填普通字段，所有密码输入从空值开始。 */
 export function create_web_draft(config: WebConfigView): WebSettingsDraft {
@@ -55,85 +50,52 @@ export function create_web_draft(config: WebConfigView): WebSettingsDraft {
   };
 }
 
-/** 每类所有凭据集中出现，DeepSeek 与 Context.dev 分别在两个页面引用同一草稿和保存值。 */
-export function web_capability_credentials(category: WebSettingsCategory): readonly WebSecretKey[] {
-  return category === "search" ? ["tavily_api_key", "exa_api_key", "deepseek_api_key", "context_dev_api_key"]
-    : category === "document" ? ["firecrawl_api_key", "deepseek_api_key", "context_dev_api_key"] : category === "browser" ? ["kernel_api_key"] : [];
+/** 浏览器普通字段可以直接比较，数值输入则要保留未完成的编辑。 */
+const browser_fields = ["cdp_url", "browser_executable_path", "default_url", "kernel_headless", "kernel_captcha_solver", "kernel_proxy_mode"] as const;
+
+/** 关闭时只持久化 disabled，保留草稿内的服务商选择，方便重新开启。 */
+function selected_provider(value: WebCapabilityDraft) {
+  return value.enabled ? value.provider : "disabled";
 }
 
-/** 当前分类拥有的普通输入字段；Provider 与秘密输入单独处理。 */
-function category_fields(category: WebSettingsCategory) {
-  return category === "browser" ? ["cdp_url", "browser_executable_path", "default_url", "kernel_headless", "kernel_captcha_solver", "kernel_proxy_mode"] as const
-    : category === "general" ? ["timeout_ms", "max_observation_chars"] as const : [];
+/** 离开和保存共用同一判断，尚未通过校验的输入也受保护。 */
+export function web_draft_dirty(draft: WebSettingsDraft, baseline: WebConfigView): boolean {
+  return web_capabilities.some(({ key }) => selected_provider(draft.capabilities[key]) !== baseline[PROVIDER_FIELD[key]])
+    || pending_web_secrets(draft).length > 0
+    || browser_fields.some((key) => draft[key] !== baseline[key])
+    || draft.timeout_ms !== String(baseline.timeout_ms)
+    || draft.max_observation_chars !== String(baseline.max_observation_chars);
 }
 
-/** 草稿比较不做验证，非法或空输入仍算修改；省略分类时检查整个工作区。 */
-export function web_draft_dirty(draft: WebSettingsDraft, baseline: WebConfigView, category?: WebSettingsCategory): boolean {
-  if (!category) return (["search", "document", "browser", "general"] as const).some((key) => web_draft_dirty(draft, baseline, key));
-  const original = create_web_draft(baseline);
-  const value = category !== "general" ? draft.capabilities[category] : undefined;
-  return !!value && category !== "general" && (value.enabled !== original.capabilities[category].enabled || (value.enabled && value.provider !== original.capabilities[category].provider))
-    || web_capability_credentials(category).some((key) => !!draft.secrets[key].value || draft.secrets[key].clear)
-    || category_fields(category).some((key) => draft[key] !== original[key]);
+/** 限制通用参数的整数范围，空输入不能隐式转换为零。 */
+function numeric(value: string, minimum: number, maximum: number, label: string) {
+  const parsed = Number(value);
+  if (!value.trim() || !Number.isInteger(parsed) || parsed < minimum || parsed > maximum) throw new Error(`${label}需为 ${minimum} 到 ${maximum} 的整数`);
+  return parsed;
 }
 
-/** 只校验和提交当前分类；其他分类的非法输入或草稿不影响本页保存。 */
-export function web_settings_patch(draft: WebSettingsDraft, baseline: WebConfigView, category: WebSettingsCategory): WebConfigPatch {
+/** 只提交相对编辑基线变化的字段，避免覆盖其他地方更新的配置。 */
+export function web_settings_patch(draft: WebSettingsDraft, baseline: WebConfigView): WebConfigPatch {
   const patch: WebConfigPatch = {};
-  if (category !== "general") {
-    const value = draft.capabilities[category];
-    if (!PROVIDER_OPTIONS[category].some((option) => option.value === value.provider)) throw new Error("请选择有效服务商");
-    const provider = value.enabled ? value.provider : "disabled";
-    if (provider !== baseline[PROVIDER_FIELD[category]]) Object.assign(patch, { [PROVIDER_FIELD[category]]: provider });
-  }
-  for (const key of web_capability_credentials(category)) {
-    const secret = draft.secrets[key];
-    if (secret.clear) Object.assign(patch, { [`clear_${key}`]: true });
-    else if (secret.value) Object.assign(patch, { [key]: secret.value });
-  }
-  if (category === "browser") {
-    if (draft.kernel_proxy_mode === "default" && !draft.kernel_captcha_solver) throw new Error("Kernel 默认代理需要开启自动验证码");
-    for (const key of category_fields(category)) {
-      if (draft[key] !== baseline[key]) Object.assign(patch, { [key]: draft[key] });
-    }
-  }
-  if (category === "general") {
-    const numeric = (value: string, minimum: number, maximum: number, label: string) => {
-      const parsed = Number(value);
-      if (!value.trim() || !Number.isInteger(parsed) || parsed < minimum || parsed > maximum) throw new Error(`${label}需为 ${minimum} 到 ${maximum} 的整数`);
-      return parsed;
-    };
-    const timeout = numeric(draft.timeout_ms, 1000, 60000, "操作超时");
-    const maximum = numeric(draft.max_observation_chars, 1, 100000, "观察字符上限");
-    if (timeout !== baseline.timeout_ms) patch.timeout_ms = timeout;
-    if (maximum !== baseline.max_observation_chars) patch.max_observation_chars = maximum;
-  }
-  return patch;
-}
-
-/** 保存回执只清除本页字段；其他分类保留原草稿与基线，空闲字段吸收最新配置。 */
-export function reconcile_web_draft(draft: WebSettingsDraft, baseline: WebConfigView, saved: WebConfigView, category: WebSettingsCategory) {
-  const next = create_web_draft(saved);
-  const next_baseline = { ...saved };
-  const original = create_web_draft(baseline);
-  for (const key of ["search", "document", "browser"] as const) {
-    if (key === category) continue;
+  for (const { key } of web_capabilities) {
     const value = draft.capabilities[key];
-    if (value.enabled !== original.capabilities[key].enabled || (value.enabled && value.provider !== original.capabilities[key].provider)) {
-      next.capabilities[key] = value;
-      Object.assign(next_baseline, { [PROVIDER_FIELD[key]]: baseline[PROVIDER_FIELD[key]] });
-    }
+    if (!PROVIDER_OPTIONS[key].some((option) => option.value === value.provider)) throw new Error("请选择有效服务商");
+    const provider = selected_provider(value);
+    const field = PROVIDER_FIELD[key];
+    if (provider !== baseline[field]) Object.assign(patch, { [field]: provider });
   }
-  for (const { key, configured } of web_credentials) {
-    if (web_capability_credentials(category).includes(key)) continue;
-    if (draft.secrets[key].value || draft.secrets[key].clear) { next.secrets[key] = draft.secrets[key]; next_baseline[configured] = baseline[configured]; }
+  for (const key of pending_web_secrets(draft)) {
+    const secret = draft.secrets[key];
+    if (secret.clear) patch[`clear_${key}`] = true;
+    else patch[key] = secret.value;
   }
-  for (const group of ["browser", "general"] as const) {
-    if (group === category) continue;
-    for (const key of category_fields(group)) if (draft[key] !== original[key]) {
-      Object.assign(next, { [key]: draft[key] });
-      Object.assign(next_baseline, { [key]: baseline[key] });
-    }
+  if (draft.kernel_proxy_mode === "default" && !draft.kernel_captcha_solver) throw new Error("Kernel 默认代理需要开启自动验证码");
+  for (const key of browser_fields) {
+    if (draft[key] !== baseline[key]) Object.assign(patch, { [key]: draft[key] });
   }
-  return { draft: next, baseline: next_baseline };
+  const timeout = numeric(draft.timeout_ms, 1000, 60000, "操作超时");
+  const maximum = numeric(draft.max_observation_chars, 1, 100000, "观察字符上限");
+  if (timeout !== baseline.timeout_ms) patch.timeout_ms = timeout;
+  if (maximum !== baseline.max_observation_chars) patch.max_observation_chars = maximum;
+  return patch;
 }

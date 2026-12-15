@@ -11,36 +11,29 @@ import type { MessengerAccountDraft, MessengerAccountView, MessengerProvider } f
 import type { MessengerAccountDetailSnapshot, MessengerDesktopSnapshot } from "@/messenger/types/MessengerDesktop.js";
 import type { FeishuAppRegistrationView } from "@/messenger/types/FeishuAppRegistration.js";
 
-const account_route = (account_id: string, view = "overview") => ({ account_id, view });
-const create_route = (provider: MessengerProvider) => ({ view: "create", provider });
-
-/** Messenger Power Renderer 定义。 */
+/** 新建按平台去重；已保存账号始终按账号身份打开。 */
 export const MESSENGER_POWER_RENDERER = define_power_renderer({
   activity: MESSENGER_ACTIVITY_RENDERER,
-  mainview: function Messenger_mainview(props) {
-    const [provider_filter, set_provider_filter] = useState("");
-    const { Button } = props.ui.components;
-    const { account_id, view } = props.navigation.route;
-    if (!account_id && view !== "create") return <Messenger_accounts {...props} provider_filter={provider_filter} set_provider_filter={set_provider_filter} />;
-    return <>
-      <div className="px-4 pt-3"><Button on_click={() => props.navigation.navigate({})}>返回 Bot Accounts</Button></div>
-      <Messenger_account_content {...props} />
-    </>;
-  },
-  views: [{ id: "account", label: "Bot Account", component: messenger_account_view }],
+  mainview: Messenger_accounts,
+  views: [
+    { id: "account", label: "Bot Account", component: Messenger_account },
+    { id: "create_account", label: "添加 Bot Account", component: Messenger_create },
+  ],
 });
 
-/** 只在列表可见时轮询账号状态。 */
-function Messenger_accounts({ power, navigation, ui, provider_filter, set_provider_filter }: PowerMainviewComponentProps & {
-    /** 返回列表时恢复的平台。 */ provider_filter: string;
-    /** 切换平台筛选。 */ set_provider_filter: (value: string) => void;
-  }) {
+/** 传给宿主的快照只包含账号身份。 */
+function open_account(ui: PowerViewComponentProps["ui"], account: MessengerAccountView) {
+  ui.open_view({ view_id: "account", resource_key: account.account_id, title: account.name || account.account_id,
+    input: { account_id: account.account_id } });
+}
+
+/** 平台筛选、列表与刷新周期独立于右侧标签。 */
+function Messenger_accounts({ power, ui }: PowerMainviewComponentProps) {
+    const [provider_filter, set_provider_filter] = useState("all");
     const { Callout, EmptyState, LoadingState, Page, List, CreateMenu, ListItem, ListSection, Status } = ui.components;
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [error, set_error] = useState("");
-    const { Select } = ui.components;
-    const open_account = (input: { /** 账号身份；创建时省略。 */ account_id?: string; /** 管理页签。 */ view: string; /** 创建账号的平台。 */ provider?: MessengerProvider }, title: string) => navigation.navigate(input);
-
+    const { Tabs } = ui.components;
     useEffect(() => {
       let disposed = false;
       set_error("");
@@ -55,41 +48,42 @@ function Messenger_accounts({ power, navigation, ui, provider_filter, set_provid
     const create_menu = <CreateMenu label="添加 Bot Account" actions={provider_options().map((provider) => ({
       action_id: provider.value,
       label: provider.label,
-      on_select: () => open_account(create_route(provider.value), "添加 Bot Account"),
+      on_select: () => ui.open_view({ view_id: "create_account", resource_key: provider.value, title: `添加 ${provider.label}`, input: { provider: provider.value } }),
     }))} />;
 
+    const accounts = snapshot?.accounts.filter(account => provider_filter === "all" || account.provider === provider_filter);
     return <Page><List
-      toolbar={<Select fill value={provider_filter} options={[{ value: "", label: "全部平台" }, ...provider_options()]} on_value_change={set_provider_filter} />}
+      toolbar={<Tabs variant="segmented" label="平台" value={provider_filter}
+        items={[{ value: "all", label: "全部" }, ...provider_options()]} on_value_change={set_provider_filter} />}
       actions={create_menu}
     >
-      <ListSection label="Bot Accounts">
-        {snapshot?.accounts.filter((account) => !provider_filter || account.provider === provider_filter).map((account) => <ListItem
+      <ListSection>
+        {accounts?.map((account) => <ListItem
           key={account.account_id}
-          active={navigation.route.account_id === account.account_id}
           label={account.name}
           description={provider_label(account.provider)}
           trailing={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>}
-          on_select={() => open_account(account_route(account.account_id), account.name)}
+          on_select={() => open_account(ui, account)}
         />)}
         {!snapshot ? <LoadingState label="正在读取 Messengers…" /> : null}
-        {snapshot && snapshot.accounts.length === 0 ? <EmptyState size="compact" title="还没有 Bot Account" /> : null}
+        {accounts?.length === 0 ? <EmptyState size="compact" title="还没有 Bot Account" /> : null}
       </ListSection>
       {error ? <Callout tone="danger">{error}</Callout> : null}
     </List></Page>;
 }
 
-/** 每个账号 tab 持有自己的页签与创建流程，不影响列表筛选。 */
-function messenger_account_view({ input, power, ui }: PowerViewComponentProps) {
-  const [route, set_route] = useState(input);
-  return <Messenger_account_content power={power} ui={ui} navigation={{ route, navigate: set_route }} />;
+/** 创建表单与已保存账号不会复用同一标签。 */
+function Messenger_create(props: PowerViewComponentProps) {
+  return <Messenger_account {...props} create_provider={read_provider(props.input.provider)} />;
 }
 
-/** 独立账号管理内容，包含配置、路由、授权及活动。 */
-function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainviewComponentProps, "power" | "navigation" | "ui">) {
+/** 管理分区是账号内的局部状态，不改变首页或标签身份。 */
+function Messenger_account({ power, input, ui, visible = true, create_provider }: PowerViewComponentProps & {
+  /** 仅创建标签提供；已保存的账号从 input 读取稳定 ID。 */ create_provider?: MessengerProvider;
+}) {
     const { Button, Callout, EmptyState, Group, Inline, Input, LoadingState, Page, Row, Section, Select, Stack, Status, Switch, Tabs, Toolbar } = ui.components;
-    const account_id = read_route(navigation.route.account_id);
-    const view = read_route(navigation.route.view) || "overview";
-    const create_provider = read_provider_route(navigation.route.provider);
+    const account_id = create_provider ? "" : read_text(input.account_id);
+    const [view, set_view] = useState("overview");
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [detail, set_detail] = useState<MessengerAccountDetailSnapshot>();
     const [draft, set_draft] = useState<MessengerAccountDraft>(() => empty_draft(create_provider));
@@ -100,7 +94,25 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
     const [manual_credential_mode, set_manual_credential_mode] = useState(false);
     const committed_registration_id = useRef("");
 
+    const committed = useRef(false);
+    const [baseline, set_baseline] = useState<MessengerAccountDraft>();
+    const dirty = create_provider
+      ? JSON.stringify(draft) !== JSON.stringify(empty_draft(create_provider)) || feishu_registration?.state === "pending"
+      : JSON.stringify(edit_draft) !== JSON.stringify(baseline);
+    useEffect(() => ui.register_close_guard?.(() => {
+      if (committed.current) return true;
+      if (busy) return false;
+      return !dirty || ui.confirm({ title: "放弃未保存的账号修改？", action: "放弃并关闭", destructive: true });
+    }), [ui, busy, dirty]);
+
+    const finish_create = (created: MessengerAccountView) => {
+      committed.current = true;
+      open_account(ui, created);
+      void ui.close_view?.();
+    };
+
     useEffect(() => {
+      if (!visible) return;
       let disposed = false;
       set_error("");
       const refresh = () => void power.invoke<MessengerDesktopSnapshot>("accounts.snapshot")
@@ -109,13 +121,14 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
       refresh();
       const timer = setInterval(refresh, 5_000);
       return () => { disposed = true; clearInterval(timer); };
-    }, [power, ui.revision]);
+    }, [power, ui.revision, visible]);
 
     useEffect(() => {
       if (!account_id) {
         set_detail(undefined);
         return;
       }
+      if (!visible) return;
       let disposed = false;
       const refresh = () => void power.invoke<MessengerAccountDetailSnapshot>("accounts.detail", { account_id })
         .then((value) => { if (!disposed) set_detail(value); })
@@ -123,23 +136,15 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
       refresh();
       const timer = setInterval(refresh, 5_000);
       return () => { disposed = true; clearInterval(timer); };
-    }, [account_id, power, ui.revision]);
+    }, [account_id, power, ui.revision, visible]);
 
+    // 轮询只刷新只读状态，切回标签时不覆盖编辑中的表单。
     useEffect(() => {
-      if (!detail) {
-        set_edit_draft(undefined);
-        return;
-      }
-      set_edit_draft(account_view_to_draft(detail.account));
-    }, [detail?.account.account_id]);
-
-    useEffect(() => {
-      if (view !== "create") return;
-      set_draft(empty_draft(create_provider));
-      set_feishu_registration(undefined);
-      set_manual_credential_mode(false);
-      committed_registration_id.current = "";
-    }, [create_provider, view]);
+      if (!detail || baseline) return;
+      const initial = account_view_to_draft(detail.account);
+      set_baseline(initial);
+      set_edit_draft(initial);
+    }, [detail, baseline]);
 
     const mutate = async <TResult,>(action_id: string, input: object, message: string): Promise<TResult | undefined> => {
       set_busy(true);
@@ -193,7 +198,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           app_secret,
           ...(feishu_registration.domain ? { domain: feishu_registration.domain } : {}),
         }, "飞书 Bot Account 已创建");
-        if (created) navigation.navigate(account_route(created.account_id));
+        if (created) finish_create(created);
       })();
     }, [feishu_registration?.state]);
 
@@ -220,10 +225,10 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
 
     if (!snapshot) return error ? <Page><Callout tone="danger">{error}</Callout></Page> : <LoadingState label="正在读取 Messenger 工作区…" />;
     const agent_options = snapshot.agents.map((agent) => ({ value: agent.agent_id, label: agent.name }));
-    if (view === "create") {
+    if (create_provider) {
       const save = async () => {
         const created = await mutate<MessengerAccountView>("accounts.create", draft, "Bot Account 已创建");
-        if (created) navigation.navigate(account_route(created.account_id));
+        if (created) finish_create(created);
       };
       return <Page>
         <Toolbar title="添加 Bot Account" actions={draft.provider === "wechat" ? undefined : <Button variant="primary" disabled={busy || (draft.provider === "feishu" && !manual_credential_mode)} on_click={() => void save()}>创建并启动</Button>} />
@@ -236,7 +241,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           </Group>
         </Section>
         <Section title="Credentials" description={draft.provider === "feishu" && !manual_credential_mode ? "扫码后凭据自动写入并立即启用，不需要手动复制 App ID 与 App Secret。" : undefined}>
-          {draft.provider === "wechat" ? <Wechat_login_panel power={power} ui={ui} draft={draft} on_saved={(created) => navigation.navigate(account_route(created.account_id))} /> : draft.provider === "feishu" && !manual_credential_mode
+          {draft.provider === "wechat" ? <Wechat_login_panel power={power} ui={ui} draft={draft} on_saved={finish_create} /> : draft.provider === "feishu" && !manual_credential_mode
             ? feishu_registration?.state === "pending"
               ? <Group>
                 <div className="flex flex-col items-center gap-3 py-5">
@@ -281,24 +286,33 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
     }
 
     if (!account_id || !detail) {
-      return <Page><EmptyState title="选择一个 Bot Account" description="在 Messengers 页面选择或添加 Bot Account。" /></Page>;
+      return <Page>{error ? <Callout tone="danger">{error}</Callout> : snapshot.accounts.some(item => item.account_id === account_id)
+        ? <LoadingState label="正在读取 Bot Account…" /> : <EmptyState title="Bot Account 已不存在" />}</Page>;
     }
 
+    const save_changes = async (message: string) => {
+      if (!edit_draft) return;
+      const saved = await mutate<MessengerAccountView>("accounts.update", edit_draft, message);
+      if (!saved) return;
+      const next = account_view_to_draft(saved);
+      set_baseline(next);
+      set_edit_draft(current => current === edit_draft ? next : current);
+    };
     const account = detail.account;
     const tabs = [
-      { value: "overview", label: "Overview" },
-      { value: "settings", label: "Settings" },
-      { value: "routing", label: "Routing" },
-      { value: "access", label: "Access" },
-      { value: "conversations", label: "Conversations", count: detail.conversations.length },
-      { value: "reliability", label: "Reliability", count: detail.reliability_failures.length },
-      { value: "activity", label: "Activity", count: detail.activity.length },
+      { value: "overview", label: "概览" },
+      { value: "settings", label: "设置" },
+      { value: "routing", label: "路由" },
+      { value: "access", label: "授权" },
+      { value: "conversations", label: "会话", count: detail.conversations.length || undefined },
+      { value: "reliability", label: "可靠性", count: detail.reliability_failures.length || undefined },
+      { value: "activity", label: "活动", count: detail.activity.length || undefined },
     ];
     const remove = async () => {
       const confirmed = await ui.confirm({ title: `删除 ${account.name}？`, description: "Connector 和凭据将被删除，Conversation 数据默认保留。", action: "删除", destructive: true });
       if (!confirmed) return;
       const result = await mutate("accounts.delete", { account_id }, "Bot Account 已删除");
-      if (result) navigation.navigate({});
+      if (result) { committed.current = true; await ui.close_view?.(); }
     };
 
     return <Page>
@@ -306,9 +320,9 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
         title={account.name}
         description={provider_label(account.provider)}
         leading={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>}
-        actions={<><Button on_click={() => ui.open_view({ view_id: "account", resource_key: account_id, title: account.name, input: account_route(account_id, view) })}>在详情栏打开</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.test", { account_id }, "连接测试已完成")}>测试连接</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.restart", { account_id }, "Bot 已重连")}>重连</Button><Button variant="destructive" disabled={busy} on_click={() => void remove()}>删除</Button></>}
+        actions={<><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.test", { account_id }, "连接测试已完成")}>测试连接</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.restart", { account_id }, "Bot 已重连")}>重连</Button><Button variant="destructive" disabled={busy} on_click={() => void remove()}>删除</Button></>}
       />
-      <Tabs value={view} label="Bot Account 管理页面" items={tabs} on_value_change={(next) => navigation.navigate(account_route(account_id, next))} />
+      <Tabs variant="segmented" value={view} label="Bot Account 管理页面" items={tabs} on_value_change={set_view} />
       {error ? <Callout tone="danger">{error}</Callout> : null}
       {account.last_error ? <Callout tone="danger">{account.last_error}</Callout> : null}
       {view === "overview" ? <Stack>
@@ -318,7 +332,7 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
           <Row label="Credentials" trailing={account.credential_configured ? "已配置" : "未配置"} />
           {account.app_id ? <Row label="App ID" trailing={account.app_id} /> : null}
           {account.bot_id ? <Row label="微信 Bot" trailing={account.bot_id} /> : null}
-          {account.provider === "wechat" ? <Row label="登录" trailing={<Button on_click={() => navigation.navigate(account_route(account_id, "settings"))}>重新登录</Button>} /> : null}
+          {account.provider === "wechat" ? <Row label="登录" trailing={<Button on_click={() => set_view("settings")}>重新登录</Button>} /> : null}
         </Group></Section>
         <Section title="Default routing"><Group>
           <Row label="Agent" trailing={display_agent(snapshot, account.agent_id)} />
@@ -340,11 +354,11 @@ function Messenger_account_content({ power, navigation, ui }: Pick<PowerMainview
             </>}
           {edit_draft.provider === "feishu" ? <Row label="API Domain" trailing={<Input value={edit_draft.domain ?? ""} placeholder="https://open.feishu.cn" on_value_change={(domain) => set_edit_draft({ ...edit_draft, domain })} />} /> : null}
         </Group>}</Section>
-        <div><Button variant="primary" disabled={busy} on_click={() => void mutate("accounts.update", edit_draft, "Bot Account 已更新")}>保存并应用</Button></div>
+        <div><Button variant="primary" disabled={busy} on_click={() => void save_changes("Bot Account 已更新")}>保存并应用</Button></div>
       </Stack> : null}
       {view === "routing" ? <Section title="Default routing" description="只影响之后首次建立的 Conversation；已有 Conversation 保持自己的路由。"><Group>
         <Row label="Agent" trailing={<Select value={edit_draft?.agent_id ?? account.agent_id ?? ""} options={agent_options} on_value_change={(agent_id) => set_edit_draft({ ...(edit_draft ?? account_view_to_draft(account)), agent_id })} />} />
-        <Row label="Apply" trailing={<Button variant="primary" disabled={busy || !edit_draft} on_click={() => edit_draft && void mutate("accounts.update", edit_draft, "默认路由已更新")}>保存默认路由</Button>} />
+        <Row label="Apply" trailing={<Button variant="primary" disabled={busy || !edit_draft} on_click={() => void save_changes("默认路由已更新")}>保存默认路由</Button>} />
       </Group></Section> : null}
       {view === "access" ? <Stack>
         <Messenger_interaction_management power={power} ui={ui} detail={detail} agents={snapshot.agents} />
@@ -425,14 +439,14 @@ function account_view_to_draft(account: MessengerAccountView): MessengerAccountD
 function provider_options(): Array<{ readonly value: MessengerProvider; readonly label: string }> {
   return [
     { value: "telegram", label: "Telegram" },
-    { value: "feishu", label: "飞书 / Lark" },
+    { value: "feishu", label: "飞书" },
     { value: "wechat", label: "微信" },
   ];
 }
 
-/** 从创建路由读取受支持的平台，未知值回退到 Telegram。 */
-function read_provider_route(value: PowerJsonValue | undefined): MessengerProvider {
-  const provider = read_route(value);
+/** 从创建标签读取受支持的平台，未知值回退到 Telegram。 */
+function read_provider(value: PowerJsonValue | undefined): MessengerProvider {
+  const provider = read_text(value);
   return provider === "feishu" || provider === "wechat" ? provider : "telegram";
 }
 
@@ -473,7 +487,7 @@ function display_agent(snapshot: MessengerDesktopSnapshot, agent_id: string | un
 }
 
 /** 读取 Power 路由字符串。 */
-function read_route(value: PowerJsonValue | undefined): string {
+function read_text(value: PowerJsonValue | undefined): string {
   return typeof value === "string" ? value.trim() : "";
 }
 

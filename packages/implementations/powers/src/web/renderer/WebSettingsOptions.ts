@@ -1,4 +1,4 @@
-/** Web 设置按分类导航，每类集中展示所有 Provider；当前选择不影响可编辑参数的可见性。 */
+/** Web 单页设置的能力顺序与服务商选项。各组独立选择，共享凭据按字段名关联。 */
 import type { WebProviderCapability } from "../types/WebPage.js";
 import type { WebCredentialTarget } from "../types/WebPowerConfig.js";
 
@@ -14,19 +14,6 @@ export const web_capabilities: readonly { /** 能力稳定键。 */ key: WebProv
   { key: "search", label: "搜索" }, { key: "document", label: "网页读取" }, { key: "browser", label: "浏览器" },
 ];
 
-/** 一项分类对应一个 Mainview 页面，服务商不形成子页。 */
-export type WebSettingsCategory = WebProviderCapability | "general";
-
-/** 分类导航只保存有限类别，不携带草稿和凭据。 */
-export const web_categories: readonly { /** 分类稳定键。 */ key: WebSettingsCategory; /** 分类名称。 */ label: string }[] = [
-  ...web_capabilities, { key: "general", label: "通用" },
-];
-
-/** 空路由默认搜索，未知分类同样回到搜索页。 */
-export function read_web_category(value: unknown): WebSettingsCategory {
-  return web_categories.find((item) => item.key === value)?.key ?? "search";
-}
-
 /** 各能力自己的 Provider 字段。 */
 export const PROVIDER_FIELD = { search: "search_provider", document: "document_provider", browser: "browser_provider" } as const;
 
@@ -39,6 +26,3 @@ export const PROVIDER_OPTIONS: Record<WebProviderCapability, readonly WebProvide
   document: [{ value: "fetch", label: "Fetch" }, { value: "firecrawl", label: "Firecrawl", credential: "firecrawl_api_key" }, { value: "deepseek", label: "DeepSeek", credential: "deepseek_api_key" }, { value: "context_dev", label: "Context.dev", credential: "context_dev_api_key" }],
   browser: [{ value: "local", label: "Local Chrome" }, { value: "cdp", label: "Remote CDP" }, { value: "kernel", label: "Kernel", credential: "kernel_api_key" }],
 };
-
-/** 控制台入口仅传受控凭据标识，不允许展示组件选择任意 URL。 */
-export function web_console_input(target: WebCredentialTarget) { return { target }; }

@@ -9,7 +9,8 @@ import { MessengerPower } from "@downcity/powers/messenger";
 import { SkillPower } from "@downcity/powers/skill";
 import { TaskPower } from "@downcity/powers/task";
 import { NotificationPower } from "../bin/notification.js";
-import { InboxStore } from "../bin/notification/renderer/InboxStore.js";
+import { InboxResponse, InboxStore } from "../bin/notification/renderer/InboxStore.js";
+import { open_inbox_entry } from "../bin/notification/renderer/InboxContext.js";
 import { inbox_entries } from "../bin/notification/renderer/InboxEntries.js";
 import { createTaskDefinition } from "../bin/task/Action.js";
 import { TaskDefinitionRepository } from "../bin/task/runtime/TaskDefinitionRepository.js";
@@ -710,7 +711,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
   } finally { power.dispose(); await scope.files.dispose?.(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test("Inbox订阅共享查询，刷新保留选择并阻止旧快照回退已处理状态", async () => {
+test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭确认独立，旧快照不能回退已读", async () => {
   const pending = (id) => ({ agent_id: "a", agent_name: "Agent", interaction: { can_respond: true,
     reference: { session_category: "work", session_id: "s", turn_id: "t", interaction_id: id },
     interaction: { status: "pending", request: { title: id, type: "question", payload: { questions: [] }, created_at: 1 } },
@@ -737,27 +738,44 @@ test("Inbox订阅共享查询，刷新保留选择并阻止旧快照回退已处
   } };
   const store = new InboxStore();
   const release_list = store.attach(gateway);
-  const release_main = store.attach(gateway);
+  const release_view = store.attach(gateway);
   try {
+    store.invalidate(0);
+    store.invalidate(0);
     assert.equal(calls, 1);
     resolve(structuredClone(snapshot));
     await new Promise((accept) => setImmediate(accept));
-    const selected = inbox_entries(store.get_snapshot().data, "pending")[1];
-    store.select(selected);
-    store.dirty(selected.key);
+    assert.equal(calls, 1);
+    const [first, second] = inbox_entries(store.get_snapshot().data, "pending");
+    const opened = [];
+    const ui = { open_view: (view) => opened.push(view), confirm: async () => false };
+    open_inbox_entry(ui, first);
+    open_inbox_entry(ui, second);
+    assert.deepEqual(opened, [first, second].map(({ key, title }) => ({
+      view_id: "inbox_entry", resource_key: key, title, input: { entry_key: key },
+    })));
+    const draft = new InboxResponse();
+    const responding = new InboxResponse();
+    draft.dirty();
+    assert.equal(responding.can_close(ui), true);
+    const confirmation = draft.can_close(ui);
+    assert.equal(draft.can_close(ui), confirmation);
+    assert.equal(await confirmation, false);
     const refreshing = store.refresh();
-    store.handled(selected);
+    const submitting = responding.submit(() => refreshing);
+    assert.equal(responding.can_close(ui), false);
+    assert.equal(await draft.can_close({ confirm: async () => true }), true);
     const reading = store.mark_read("update", 2);
     resolve_action({ snapshot: read_snapshot });
     await reading;
     resolve(structuredClone(snapshot));
-    await refreshing;
-    assert.equal(store.get_snapshot().selected.key, selected.key);
-    assert.equal(store.get_snapshot().handled.has(selected.key), true);
+    await submitting;
+    assert.equal(responding.get_snapshot(), "handled");
+    assert.equal(responding.can_close(ui), true);
+    assert.equal(draft.get_snapshot(), "dirty");
     assert.equal(store.get_snapshot().data.interactions.length, 1);
     assert.equal(inbox_entries(store.get_snapshot().data, "pending")[0].source, "程序员");
     assert.equal(store.get_snapshot().data.items[0].read, true);
-    assert.equal(store.get_snapshot().dirty_key, undefined);
     assert.equal(store.get_snapshot().data.badge_count, 1);
     assert.equal(store.get_snapshot().data.unread_update_count, 0);
     const clearing = store.update_notifications("clear_read");
@@ -765,7 +783,6 @@ test("Inbox订阅共享查询，刷新保留选择并阻止旧快照回退已处
     const action_count = invoked.length;
     await store.update_notifications("clear_read");
     assert.equal(invoked.length, action_count);
-    assert.equal(store.get_snapshot().selected.key, selected.key);
     assert.deepEqual(invoked.at(-1), { action: "notification.clear_read_updates", input: { updates: [{ notification_id: "update", created_at: 2 }] } });
     const cleared_snapshot = { ...read_snapshot, revision: 3, items: [] };
     resolve_action({ snapshot: cleared_snapshot });
@@ -778,14 +795,15 @@ test("Inbox订阅共享查询，刷新保留选择并阻止旧快照回退已处
     assert.equal(store.get_snapshot().data, cleared_snapshot);
     const removed_snapshot = { ...cleared_snapshot, revision: 4, interactions: [] };
     const refresh_removed = store.refresh(); resolve(removed_snapshot); await refresh_removed;
-    assert.equal(store.get_snapshot().selected.key, selected.key);
+    assert.equal(responding.get_snapshot(), "handled");
+    assert.equal(await draft.can_close(ui), false);
     release_list();
     const still_active = store.refresh(); resolve(snapshot); await still_active;
-    release_main();
+    release_view();
     const final_calls = calls;
     await store.refresh();
     assert.equal(calls, final_calls);
-  } finally { release_list(); release_main(); }
+  } finally { release_list(); release_view(); }
 });
 
 test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () => {
