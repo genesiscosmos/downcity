@@ -100,6 +100,7 @@
 .file-diff-review-file {
   border: 1px solid var(--file-diff-divider);
   border-radius: var(--radius-surface);
+  corner-shape: var(--ui-corner-shape);
 }
 
 .file-diff-review-file > .file-diff-file-header {

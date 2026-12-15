@@ -7,6 +7,7 @@
     overflow: hidden;
     border: 1px solid var(--popover-border, var(--surface-border));
     border-radius: var(--ui-radius-surface);
+    corner-shape: var(--ui-corner-shape);
     box-shadow: none;
     background: var(--popover-background, var(--surface-background));
     color: var(--popover-text, var(--surface-foreground));
@@ -21,6 +22,7 @@
     align-items: center;
     gap: calc(var(--ui-spacing) * 1.5);
     border-radius: var(--ui-radius-control);
+    corner-shape: var(--ui-corner-shape);
     padding: calc(var(--ui-spacing) * 1.5) calc(var(--ui-spacing) * 3);
     background: var(--tooltip-background);
     color: var(--tooltip-foreground);
@@ -29,13 +31,14 @@
     transform-origin: var(--transform-origin);
   }
   .dc-tooltip:has([data-slot="kbd"]) { padding-right: calc(var(--ui-spacing) * 1.5); }
-  .dc-tooltip [data-slot="kbd"] { position: relative; isolation: isolate; z-index: 50; border-radius: var(--ui-radius-chip); }
+  .dc-tooltip [data-slot="kbd"] { position: relative; isolation: isolate; z-index: 50; border-radius: var(--ui-radius-chip); corner-shape: var(--ui-corner-shape); }
   .dc-tooltip-arrow {
     z-index: 50;
     width: calc(var(--ui-spacing) * 2.5);
     height: calc(var(--ui-spacing) * 2.5);
     transform: translateY(calc(-50% - 2px)) rotate(45deg);
     border-radius: 2px;
+    corner-shape: var(--ui-corner-shape);
     background: var(--tooltip-background);
     fill: var(--tooltip-background);
   }

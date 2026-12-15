@@ -7,6 +7,7 @@
     overflow: hidden;
     border: 1px solid var(--surface-border);
     border-radius: 12px;
+    corner-shape: var(--ui-corner-shape);
     background: var(--background);
     color: var(--foreground);
     box-shadow: 0 2px 4px rgb(0 0 0 / 0.035), 0 12px 32px rgb(0 0 0 / 0.07);

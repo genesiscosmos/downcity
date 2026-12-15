@@ -10,7 +10,8 @@ import { EditorState, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { TbArrowsDiagonal, TbArrowsDiagonalMinimize2 } from "react-icons/tb";
 import { TbArrowUp, TbLoader2, TbPaperclip, TbSquare } from "./input-icons";
-import { InputButton as Button, AttachmentAction } from "./input-controls";
+import { AttachmentAction } from "./input-controls";
+import { ComposerButton } from "./ComposerButton";
 import { ComposerMentionMenu } from "./ComposerMentionMenu";
 import { ComposerCaretMenu } from "./ComposerCaretMenu";
 import type { ChatInputSubmitMode } from "../../types/chat-input";
@@ -553,7 +554,6 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
   const can_stop = Boolean(props.stop_session) && (busy || stopping) && !props.compact && !props.task_inline && !props.edit_mode;
   /** 发送与停止共用入口；停止期间保留加载状态，不随继续输入切换。 */
   const show_stop = can_stop && (stopping || input_empty);
-  const stop_button = can_stop ? <Button type="button" onClick={() => void stop_current_session()} disabled={props.read_only || stopping} size="icon" variant="primary" className="chat-composer-primary-action" aria-label={translate_chat(stopping ? "message.stopping" : "composer.stop")} title={translate_chat(stopping ? "message.stopping" : "composer.stop")}>{stopping ? <TbLoader2 className="size-4 animate-spin" /> : <TbSquare />}</Button> : null;
   /**
    * 本次提交是否会落到待发送队列。
    *
@@ -765,20 +765,45 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     disabled={submitting || props.read_only} translate={translate_chat} on_attach={props.on_attach}
     pick_file={() => file_input_ref.current?.click()} pick_image={() => image_input_ref.current?.click()} /> : null;
   const toolbar = <div inert={input_locked || props.read_only} className="chat-composer-toolbar flex min-w-0 items-center gap-1">
-        {!props.compact || props.task_inline ? props.toolbar : null}
-      </div>;
+    {!props.compact || props.task_inline ? props.toolbar : null}
+  </div>;
+
+  // 只切换提交区的操作，保留编辑器与工具栏的挂载位置。
+  const render_submit_action = () => {
+    if (props.edit_mode) return <>
+      <ComposerButton disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</ComposerButton>
+      <ComposerButton disabled={props.read_only || props.submit_disabled || submitting || input_empty}
+        onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</ComposerButton>
+    </>;
+    if (props.compact || props.task_inline) return <ComposerButton variant="primary"
+      disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)}
+      onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>
+      {busy || submitting ? <TbLoader2 className="animate-spin" /> : null}{props.submit_label || "提交"}
+    </ComposerButton>;
+    if (show_stop) {
+      const label = translate_chat(stopping ? "message.stopping" : "composer.stop");
+      return <ComposerButton icon_only variant="primary" className="chat-composer-primary-action" aria-label={label} title={label}
+        onClick={() => void stop_current_session()} disabled={props.read_only || stopping}>
+        {stopping ? <TbLoader2 className="animate-spin" /> : <TbSquare />}
+      </ComposerButton>;
+    }
+    return <ComposerButton icon_only variant="primary" className="chat-composer-primary-action chat-composer-send"
+      aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")}
+      title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}
+      disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty}
+      onClick={() => void submit_message("send")}>
+      {submitting || (props.read_only && busy) ? <TbLoader2 className="animate-spin" /> : <TbArrowUp />}
+    </ComposerButton>;
+  };
   const submit = <div className="chat-composer-submit flex shrink-0 items-center gap-1">
-        {/* 使用实时编辑器判空，避免等待草稿防抖；收起入口始终可用。 */}
-        {props.on_expanded_change && !props.compact && (expanded || !input_empty) ? <span className="chat-composer-expand flex">
-          <Button type="button" size="icon" className="rounded-full" aria-label={translate_chat(expand_action)}
-            title={translate_chat(`${expand_action}_hint`)} onClick={() => props.on_expanded_change?.(!expanded)}><ExpandIcon className="size-4" /></Button>
-        </span> : null}
-        {!props.compact || props.task_inline ? props.submit_toolbar : null}
-        {props.edit_mode ? <>
-          <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
-          <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
-        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="chat-composer-primary-action chat-composer-send" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
-      </div>;
+    {/* 使用实时编辑器判空，避免等待草稿防抖；收起入口始终可用。 */}
+    {props.on_expanded_change && !props.compact && (expanded || !input_empty) ? <span className="chat-composer-expand flex">
+      <ComposerButton icon_only aria-label={translate_chat(expand_action)} title={translate_chat(`${expand_action}_hint`)}
+        onClick={() => props.on_expanded_change?.(!expanded)}><ExpandIcon /></ComposerButton>
+    </span> : null}
+    {!props.compact || props.task_inline ? props.submit_toolbar : null}
+    {render_submit_action()}
+  </div>;
   const slots: PromptInputSurfaceSlots = { content, add_content, toolbar, submit, error: attachment_error || undefined,
     focus_input,
     container_props: {
@@ -790,13 +815,16 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     "aria-invalid": Boolean(attachment_error) || undefined,
     "data-composer-expanded": expanded || undefined,
     "data-surface": props.compact ? undefined : "subtle",
-    className: `flex min-w-0 flex-col relative flex-none ${props.compact ? "chat-composer-compact gap-2 py-1" : "chat-composer"}`,
+    className: `flex min-w-0 flex-col relative flex-none ${props.compact ? "chat-composer-compact gap-2 pt-1" : "chat-composer"}`,
   } };
   // 组合方直接拥有实际外壳；正文始终在同一 React 位置，切换表面不会重建编辑器。
   if (props.render_surface) return props.render_surface(slots);
   return <div {...slots.container_props}>
     {content}
-    <div className={`chat-composer-actions flex items-center justify-between gap-2 ${props.compact ? "px-2 pb-1" : ""}`}><div className="flex min-w-0 items-center gap-1">{add_content}{toolbar}</div>{submit}</div>
+    <div className="chat-composer-actions flex items-center justify-between gap-1">
+      <div className="flex min-w-0 items-center gap-1">{add_content}{toolbar}</div>
+      {submit}
+    </div>
   </div>;
 });
 

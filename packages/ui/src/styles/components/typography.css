@@ -51,10 +51,10 @@
     :where(li + li) { margin-block-start: .5rem; }
     :where(blockquote) { padding-block: .5rem; padding-inline-start: 1.25rem; }
     :where(hr) { margin-block: 2.5rem; border: 0; border-block-start: 1px solid var(--surface-divider); }
-    :where(img) { border: 1px solid var(--surface-border); border-radius: var(--ui-radius-item); }
+    :where(img) { border: 1px solid var(--surface-border); border-radius: var(--ui-radius-item); corner-shape: var(--ui-corner-shape); }
     :where(table) { width: 100%; border-collapse: collapse; }
     :where(th,td) { padding: .875rem .85rem; text-align: start; vertical-align: top; border-block-end: 1px solid var(--surface-divider); font-size: .8125rem; line-height: 1.8; }
     :where(th) { padding-block: .6rem; color: var(--foreground); background: var(--surface-object-background); font-weight: 500; font-size: .75rem; }
-    :where(code:not(pre code)) { padding: .1rem .35rem; border: 1px solid var(--surface-border-subtle); border-radius: var(--ui-radius-chip); background: var(--typography-code-background, var(--surface-object-background)); color: var(--typography-code-foreground, var(--foreground)); }
+    :where(code:not(pre code)) { padding: .1rem .35rem; border: 1px solid var(--surface-border-subtle); border-radius: var(--ui-radius-chip); corner-shape: var(--ui-corner-shape); background: var(--typography-code-background, var(--surface-object-background)); color: var(--typography-code-foreground, var(--foreground)); }
   }
 }

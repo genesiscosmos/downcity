@@ -8,7 +8,7 @@
   .dc-progress-indicator::after { content: ""; position: absolute; inset-block: 0; width: 50%; background-image: linear-gradient(to right, transparent, var(--progress-highlight-background), transparent); animation: dc-progress-shimmer 1.6s ease-in-out infinite; }
   .dc-progress-label, .dc-progress-value { color: var(--progress-label-foreground); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
   .dc-progress-value { font-variant-numeric: tabular-nums; }
-  .dc-skeleton { border-radius: var(--ui-radius-control); background-color: var(--skeleton-base-background); animation: dc-skeleton-pulse 2s ease-in-out infinite; }
+  .dc-skeleton { border-radius: var(--ui-radius-control); corner-shape: var(--ui-corner-shape); background-color: var(--skeleton-base-background); animation: dc-skeleton-pulse 2s ease-in-out infinite; }
   .dc-spinner { animation: dc-spinner-rotate 1s linear infinite; }
 
   @keyframes dc-progress-shimmer { from { transform: translateX(-100%); } to { transform: translateX(300%); } }

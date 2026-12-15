@@ -2,6 +2,7 @@
 @layer components {
   .dc-card {
     border-radius: var(--ui-radius-surface);
+    corner-shape: var(--ui-corner-shape);
     background: var(--surface-container-background, var(--surface-object-background));
     color: var(--surface-container-foreground, var(--surface-foreground));
     font-size: var(--ui-font-size-sm);

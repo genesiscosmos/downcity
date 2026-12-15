@@ -55,7 +55,7 @@
     color: var(--navigation-foreground);
     font-size: var(--selector-size);
     font-weight: 400;
-    line-height: 1;
+    line-height: normal;
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
@@ -67,7 +67,8 @@
     gap: var(--ui-spacing);
     min-width: 0;
     max-width: 100%;
-    overflow: hidden;
+    /* 只裁切横向超长内容，保留字体基线下方的字形和重音符号。 */
+    overflow-x: clip;
     pointer-events: none;
   }
   .dc-selector-label svg { flex: none; }
@@ -78,6 +79,7 @@
     z-index: -1;
     inset: 0;
     border-radius: inherit;
+    corner-shape: inherit;
     pointer-events: none;
   }
   .dc-selector-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible)) {

@@ -4,7 +4,7 @@
  * 菜单共享视觉外壳。圆角表面只裁剪，内部 presentation 层负责 padding 和滚动。
  * 普通项的高度和上下留白由共享菜单样式管理，保留 12px 正文和 14px 图标。
  */
-import { forwardRef, useEffect, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, type HTMLAttributes } from "react";
 import { cn } from "../lib/utils";
 import { Panel } from "./panel";
 import type { MenuItemShellProps, MenuSurfaceProps } from "../types/menu";
@@ -28,10 +28,18 @@ export const menu_separator_class_name = "dc-menu-separator";
 /** 快捷键类。 */
 export const menu_shortcut_class_name = "dc-menu-shortcut";
 
-/** 复用菜单圆角裁剪和独立滚动结构；保留宿主表面的识别类。 */
-export const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(
-  function menu_surface({ className, scroll_class_name, children, ...props }, ref) {
+/** Menu.Surface 和选择列表共用的外层，原语在同一个节点上挂载定位与焦点属性。 */
+export const MenuSurfaceFrame = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function menu_surface_frame({ className, ...props }, ref) {
+    return <Panel density="compact" ref={ref} data-surface="floating" className={cn(menu_surface_class_name, className)} {...props} />;
+  },
+);
+
+/** 将留白与滚动交给同一个节点；Select 的 listbox 也直接挂在这一层。 */
+export const MenuScrollBody = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+  function menu_scroll_body({ className, ...props }, ref) {
     const list_ref = useRef<HTMLDivElement>(null);
+    useImperativeHandle(ref, () => list_ref.current!, []);
     useEffect(() => {
       const list = list_ref.current;
       if (!list) return;
@@ -47,9 +55,16 @@ export const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(
       return () => list.removeEventListener("wheel", stop_boundary_scroll);
     }, []);
 
-    return <Panel density="compact" ref={ref} data-surface="floating" className={cn(menu_surface_class_name, className)} {...props}>
-      <Panel.Body scroll role="presentation" className={cn(menu_scroll_class_name, scroll_class_name)} ref={list_ref}>{children}</Panel.Body>
-    </Panel>;
+    return <Panel.Body scroll ref={list_ref} className={cn(menu_scroll_class_name, className)} {...props} />;
+  },
+);
+
+/** 普通菜单不含固定分区，使用展示型列表承载所有菜单项。 */
+export const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(
+  function menu_surface({ scroll_class_name, children, ...props }, ref) {
+    return <MenuSurfaceFrame ref={ref} {...props}>
+      <MenuScrollBody role="presentation" className={scroll_class_name}>{children}</MenuScrollBody>
+    </MenuSurfaceFrame>;
   },
 );
 MenuSurface.displayName = "MenuSurface";

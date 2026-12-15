@@ -39,6 +39,8 @@
   --choice-current-border: color-mix(in srgb, var(--surface-foreground) 16%, transparent);
   border-radius: calc(var(--ui-radius-chip) * 1.2);
 }
+/* 开关与单选框同样复用 dc-choice，只有复选框使用标准控件曲线。 */
+.dc-checkbox, [data-input-choices] input[type="checkbox"] { corner-shape: var(--ui-corner-shape); }
 .dc-radio { border-radius: 50%; }
 /* The inner highlight belongs to the idle surface, independent of keyboard focus. */
 :is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:checked, :indeterminate, [data-checked], [data-indeterminate], :disabled, [data-disabled], [aria-disabled="true"], [aria-invalid="true"], [data-invalid])) {
@@ -141,7 +143,7 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-slider { position: relative; display: flex; align-items: center; width: 12rem; height: var(--ui-switch-height); touch-action: none; user-select: none; border-radius: 999px; }
 .dc-slider-control { display: flex; align-items: center; width: 100%; height: 100%; }
 .dc-slider-track { position: relative; width: 100%; height: var(--ui-slider-track-height); overflow: hidden; border-radius: 999px; background: var(--slider-track-background); }
-.dc-slider-fill { border-radius: inherit; background: var(--slider-fill-background); }
+.dc-slider-fill { border-radius: inherit; corner-shape: inherit; background: var(--slider-fill-background); }
 .dc-slider-thumb { width: var(--ui-slider-track-height); height: var(--ui-slider-track-height); border-radius: 50%; background: transparent; outline: none; }
 .dc-slider:where(:not([data-disabled])) .dc-slider-control:where(:hover) .dc-slider-track { background: var(--slider-track-hover-background); }
 .dc-slider:where(:not([data-disabled])):has(.dc-slider-thumb > input:focus-visible, .dc-slider-thumb-active) .dc-slider-fill { background: var(--slider-active-fill-background); }

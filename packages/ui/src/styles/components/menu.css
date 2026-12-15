@@ -7,8 +7,6 @@
 @import "../container.css";
 
 @layer components {
-  /* Panel 的收缩规则不应覆盖菜单的最小宽度。 */
-  .dc-container.dc-menu-surface { min-width: var(--ui-navigation-min-width); }
   .dc-menu-surface {
     --menu-row-inset: calc(var(--ui-spacing) * 2);
     z-index: 50;
@@ -18,11 +16,14 @@
     overscroll-behavior: none;
     border: 1px solid var(--menu-border, var(--surface-border));
     border-radius: var(--ui-radius-surface);
+    corner-shape: var(--ui-corner-shape);
     box-shadow: none;
     background: var(--menu-background, var(--surface-background));
     color: var(--menu-foreground, var(--surface-foreground));
     outline: none;
   }
+  /* Panel 的收缩规则不应覆盖菜单的最小宽度。 */
+  .dc-container.dc-menu-surface { min-width: var(--ui-navigation-min-width); }
   /* The shell consumes the available height, including its border. Only the list can scroll. */
   .dc-container-scroll.dc-menu-scroll {
     flex: 0 1 auto;
@@ -46,6 +47,7 @@
     align-items: center;
     gap: var(--menu-row-gap);
     border-radius: var(--ui-radius-item);
+    corner-shape: var(--ui-corner-shape);
     padding-block: calc(var(--ui-spacing) * 1.5);
     padding-inline: calc(var(--menu-row-padding-inline) + var(--menu-row-leading-offset)) var(--menu-row-padding-inline);
     background-color: var(--menu-row-fill);

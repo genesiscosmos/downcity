@@ -37,6 +37,7 @@
   min-height: var(--ui-activity-row-min-height);
   padding: 0.08rem 0;
   border-radius: var(--radius-chip);
+  corner-shape: var(--ui-corner-shape);
   overflow: hidden;
   list-style: none;
   cursor: pointer;
@@ -284,6 +285,7 @@
 .activity-input-file {
   cursor: pointer;
   border-radius: var(--radius-chip);
+  corner-shape: var(--ui-corner-shape);
   text-align: left;
 }
 .activity-input-file:hover { text-decoration: underline; }
@@ -292,6 +294,6 @@
 .activity-error-reason { width: 100%; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .activity-error-actions { display: flex; align-items: center; justify-content: flex-end; gap: .375rem; min-width: 0; }
 .activity-error-status { min-width: 0; overflow-wrap: anywhere; }
-.activity-error-copy { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--ui-control-height-24); height: var(--ui-control-height-24); border-radius: var(--radius-control); cursor: pointer; }
+.activity-error-copy { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: var(--ui-control-height-24); height: var(--ui-control-height-24); border-radius: var(--radius-control); corner-shape: var(--ui-corner-shape); cursor: pointer; }
 .activity-error-copy > svg { width: .875rem; height: .875rem; }
 .activity-error-copy:disabled { cursor: default; opacity: .5; }

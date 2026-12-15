@@ -21,6 +21,7 @@
   overflow: hidden;
   border: 1px solid var(--modal-border, var(--surface-border));
   border-radius: var(--ui-radius-surface);
+  corner-shape: var(--ui-corner-shape);
   background: var(--modal-background, var(--surface-background));
   color: var(--modal-foreground, var(--surface-foreground));
   outline: none;
@@ -55,6 +56,7 @@
   --panel-action-gap: 0px;
   gap: 0;
   border-radius: var(--ui-radius-dialog);
+  corner-shape: var(--ui-corner-shape);
   box-shadow: 0 .5rem 2rem color-mix(in srgb, var(--scrim) 32%, transparent);
   font-size: var(--ui-font-size-sm);
   line-height: var(--ui-line-height-base);
@@ -103,6 +105,7 @@
   justify-content: center;
   border: 0;
   border-radius: var(--ui-radius-control);
+  corner-shape: var(--ui-corner-shape);
   background: var(--modal-close-background);
   color: var(--modal-close-foreground);
   cursor: pointer;

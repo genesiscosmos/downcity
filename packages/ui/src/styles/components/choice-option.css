@@ -5,6 +5,7 @@
   gap: 0;
   overflow: hidden;
   border-radius: var(--ui-radius-surface);
+  corner-shape: var(--ui-corner-shape);
   background: var(--surface-field-background);
 }
 .dc-choice-group:where([data-choice-type="list"]) > .dc-choice-option + .dc-choice-option { border-block-start: 1px solid var(--surface-divider); }
@@ -34,6 +35,7 @@
   --choice-option-title-size: var(--ui-font-size-xs);
   --choice-option-title-line-height: 1.125rem;
   border-radius: var(--ui-radius-item);
+  corner-shape: var(--ui-corner-shape);
 }
 .dc-choice-option:where([data-choice-type="item"][data-density="comfortable"]) {
   --choice-option-min-height: var(--ui-control-height-36);
@@ -49,6 +51,7 @@
   --choice-option-title-weight: 500;
   border: 1px solid var(--choice-option-current-border, var(--surface-border));
   border-radius: var(--ui-radius-item);
+  corner-shape: var(--ui-corner-shape);
 }
 .dc-choice-option:where([data-choice-type="list"]) {
   --choice-option-min-height: var(--ui-control-height-36);
@@ -84,7 +87,7 @@
 .dc-choice-option-description { color: var(--surface-muted-foreground); font-size: var(--ui-font-size-xs); display: block; margin: 0; line-height: var(--ui-line-height-xs); overflow-wrap: anywhere; }
 .dc-choice-option:where([data-choice-type="item"]) .dc-choice-option-description { font-size: var(--ui-font-size-2xs); }
 .dc-choice-option-action { display: flex; flex-shrink: 0; align-items: center; gap: calc(var(--ui-spacing) * 1.5); padding-block: var(--choice-option-padding-block); padding-inline-end: var(--choice-option-padding-inline); }
-.dc-choice-option-hit { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
+.dc-choice-option-hit { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; cursor: pointer; }
 
 /* Selection sets the row palette. Only the choice area, excluding trailing actions, drives feedback. */
 .dc-choice-option:where(:is([data-choice-type="item"], [data-choice-type="list"]):has(> .dc-choice-option-main > .dc-choice:is([data-checked], [data-indeterminate]))) {

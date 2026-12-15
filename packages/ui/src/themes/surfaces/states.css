@@ -1,12 +1,11 @@
 /** 视觉表面共享的中性色基元；不按组件分配颜色。 Static neutral states: light darkens, dark lightens.
  * Real Surface roots select complete recipes independently of nesting depth.
- * Objects use the adjacent stronger fill: host minus 18 RGB in light, plus 14 in dark.
- * Object/selected/nested states retain ordered 8/6 RGB steps and opaque fills.
+ * Downcity 主区控件与侧栏底色相差 6 个灰阶，悬停再走 6 阶；浅色加深，深色提亮。
  */
 
 [data-theme="downcity"] {
-  --theme-surface-base-object-background: var(--palette-control-f7f7f7);
-  --theme-surface-base-object-hover: var(--palette-foundation-efefef);
+  --theme-surface-base-object-background: var(--palette-foundation-f1f1f1);
+  --theme-surface-base-object-hover: var(--palette-foundation-ebebeb);
   --theme-surface-base-object-pressed: var(--palette-foundation-e2e2e2);
   --theme-surface-base-selected-hover: var(--palette-foundation-e0e0e0);
   --theme-surface-base-selected-pressed: var(--palette-foundation-dcdcdc);
@@ -48,8 +47,8 @@
 }
 
 [data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
-  --theme-surface-base-object-background: var(--palette-foundation-313131);
-  --theme-surface-base-object-hover: var(--palette-foundation-383838);
+  --theme-surface-base-object-background: var(--palette-foundation-333333);
+  --theme-surface-base-object-hover: var(--palette-foundation-393939);
   --theme-surface-base-object-pressed: var(--palette-foundation-3e3e3e);
   --theme-surface-base-selected-hover: var(--palette-foundation-424242);
   --theme-surface-base-selected-pressed: var(--palette-foundation-484848);

@@ -6,6 +6,8 @@
 @import "./styles/components/button.css";
 @import "./styles/components/field.css";
 @import "./styles/components/choice.css";
+@import "./styles/scrollbars.css";
+@import "./styles/components/menu.css";
 @import "./styles/components/select.css";
 @import "./styles/components/selector.css";
 

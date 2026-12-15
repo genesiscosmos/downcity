@@ -13,6 +13,7 @@
   gap: .5rem;
   border: 1px solid var(--dc-toast-border);
   border-radius: var(--ui-radius-surface);
+  corner-shape: var(--ui-corner-shape);
   background: var(--dc-toast-background);
   color: var(--dc-toast-foreground);
   padding: 1rem;
@@ -31,7 +32,7 @@
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-description] { color: var(--dc-toast-description); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); }
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] { color: var(--dc-toast-icon); }
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-icon] svg { width: 1rem; height: 1rem; }
-.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button] { border-radius: var(--ui-radius-control); font-family: inherit; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
+.dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-button] { border-radius: var(--ui-radius-control); corner-shape: var(--ui-corner-shape); font-family: inherit; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); transition: background-color var(--ui-duration-fast) var(--ui-ease-standard); }
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action] { background: var(--toast-action-background); color: var(--toast-action-foreground); }
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action]:hover { background: var(--toast-action-hover-background); }
 .dc-toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-action]:active { background: var(--toast-action-pressed-background); }

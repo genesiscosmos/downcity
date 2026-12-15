@@ -7,7 +7,7 @@
 .activity-header.activity-tool-summary { padding: .08rem 0; font-size: inherit; line-height: inherit; }
 summary.activity-header { cursor: pointer; user-select: none; }
 .activity-header::-webkit-details-marker { display: none; }
-.activity-header:focus-visible { border-radius: var(--radius-chip); }
+.activity-header:focus-visible { border-radius: var(--radius-chip); corner-shape: var(--ui-corner-shape); }
 .activity-header-row { display: flex; align-items: center; gap: .375rem; min-width: 0; }
 .activity-header-description { min-width: 0; overflow-wrap: anywhere; }
 .activity-header-chevron { flex-shrink: 0; width: .875rem; height: .875rem; }
@@ -22,6 +22,7 @@ summary.activity-header { cursor: pointer; user-select: none; }
   overflow: auto;
   border: 1px solid;
   border-radius: var(--radius-chip);
+  corner-shape: var(--ui-corner-shape);
 }
 
 /* 字体、行高与颜色复用 downcity-writing-text；字号和 Markdown 使用相同受控档位。 */

@@ -1,7 +1,7 @@
 /**
  * The trigger reuses Button painting; these rules own label overflow and form validation.
- * The popup uses the same bordered, shadowless surface as DropdownMenu and ContextMenu.
- * The padded popup clips a flexible scrolling list within the available viewport.
+ * Menu.Surface owns the popup skin, rows, indicators and scrolling. Select adds anchor sizing,
+ * a fixed search header and optional second lines without introducing another scroll viewport.
  */
 @import "../interaction-motion.css";
 
@@ -14,66 +14,21 @@
 .dc-select-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) .dc-select-value { color: inherit; }
 .dc-select-trigger-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; }
 .dc-select-positioner { z-index: 9999; max-width: var(--available-width); outline: none; }
-.dc-select-popup {
-  box-sizing: border-box;
-  position: relative;
-  display: flex;
-  flex-direction: column;
+.dc-container.dc-menu-surface.dc-select-popup {
   width: max-content;
-  min-width: min(var(--anchor-width), var(--available-width));
-  max-width: min(max(20rem, var(--anchor-width)), var(--available-width));
+  min-width: min(max(var(--ui-navigation-min-width), var(--anchor-width)), var(--available-width));
+  max-width: var(--available-width);
   max-height: min(20rem, var(--available-height));
-  overflow: hidden;
-  padding: var(--ui-spacing);
-  border: 1px solid var(--select-popup-border, var(--menu-border, var(--surface-border)));
-  box-shadow: none;
-  border-radius: var(--ui-radius-surface);
-  background: var(--select-popup-background, var(--menu-background, var(--surface-background)));
-  color: var(--select-popup-foreground, var(--menu-foreground, var(--surface-foreground)));
   font-family: var(--ui-font-sans);
   font-size: var(--ui-font-size-xs);
   line-height: var(--ui-line-height-xs);
-  outline: none;
 }
-.dc-select-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: none; }
-.dc-select-option-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); }
-.dc-select-option-icon > svg { width: 100%; height: 100%; }
-.dc-select-search { flex: none; min-width: min(14rem, 100%); margin-bottom: var(--ui-spacing); }
+.dc-select-list { outline: none; }
 .dc-select-empty:not(:empty) { padding: calc(var(--ui-spacing) * 2); color: var(--surface-muted-foreground); }
-.dc-select-group { display: flex; flex-direction: column; }
-.dc-select-label { padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; color: var(--select-group-foreground, var(--menu-label-foreground, var(--surface-muted-foreground))); }
-.dc-select-item {
-  min-height: var(--ui-control-height-32);
-  position: relative;
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  cursor: default;
-  user-select: none;
-  align-items: center;
-  gap: calc(var(--ui-spacing) * 2);
-  border-radius: var(--ui-radius-item);
-  padding-block: calc(var(--ui-spacing) * 1.5);
-  padding-inline: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 8);
-  text-align: start;
-  background: var(--select-item-background);
-  color: var(--select-item-foreground, var(--menu-item-foreground, var(--surface-foreground)));
-  font-size: var(--ui-font-size-xs);
-  line-height: var(--ui-line-height-xs);
-  outline: none;
-}
+.dc-select-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-select-item:where([data-description]) { align-items: flex-start; padding-block: calc(var(--ui-spacing) * 2); }
-.dc-select-item:where([data-selected]) { background: var(--select-item-selected-background, transparent); color: var(--select-item-selected-foreground, var(--select-item-foreground, var(--menu-item-foreground, var(--surface-foreground)))); }
-.dc-select-item:where([data-highlighted]) { background: var(--select-item-highlighted-background, var(--menu-item-hover-background, var(--surface-field-background))); color: var(--select-item-highlighted-foreground, var(--menu-item-hover-foreground, var(--surface-foreground))); }
-.dc-select-item:where([data-disabled]) { pointer-events: none; background: var(--select-item-disabled-background); color: var(--select-item-disabled-foreground); }
-.dc-select-item-indicator { position: absolute; inset-inline-end: calc(var(--ui-spacing) * 2); display: flex; width: var(--ui-icon-size-16); height: var(--ui-icon-size-16); align-items: center; justify-content: center; color: currentColor; pointer-events: none; }
-.dc-select-item:where([data-description]) .dc-select-item-indicator { top: calc(var(--ui-spacing) * 2); }
-.dc-select-item-indicator > svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); stroke-width: 1.75; }
 .dc-select-item-body { min-width: 0; flex: 1; }
 .dc-select-item-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-select-description { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(var(--ui-spacing) * .5); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); color: var(--select-description-foreground, var(--surface-muted-foreground)); }
 .dc-select-item:where([data-disabled]) .dc-select-description { color: inherit; }
-@media (prefers-reduced-motion: reduce) {
-  .dc-select-popup, .dc-select-item { transition: none; }
-}
 }

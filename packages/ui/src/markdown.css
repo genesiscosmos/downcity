@@ -1,6 +1,7 @@
 /* MarkdownView 完整样式入口；宿主提供主题 token，无需扫描组件源码生成排版类。 */
 @import "./layers.css";
 @import "./foundations/controls.css";
+@import "./foundations/radius.css";
 @import "katex/dist/katex.min.css";
 @import "./styles/reading.css";
 @import "./components/markdown/markdown_theme.css";

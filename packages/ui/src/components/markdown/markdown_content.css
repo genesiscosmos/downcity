@@ -12,6 +12,7 @@
   max-width: 100%;
   padding: 0.1em 0.3em;
   border-radius: 4px;
+  corner-shape: var(--ui-corner-shape);
   color: inherit;
   background: var(--surface-object-background) !important;
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
@@ -31,6 +32,7 @@
   overflow: hidden;
   border: 1px solid var(--surface-border-subtle) !important;
   border-radius: 8px !important;
+  corner-shape: var(--ui-corner-shape);
   background: color-mix(in srgb, var(--surface-object-background) var(--markdown-code-object-weight, 60%), var(--surface-background)) !important;
   box-shadow: none;
 }
@@ -69,6 +71,7 @@
   padding: 0;
   border: 0 !important;
   border-radius: 4px;
+  corner-shape: var(--ui-corner-shape);
   color: var(--surface-muted-foreground) !important;
   background: transparent;
   opacity: var(--markdown-code-copy-opacity, 0);
@@ -125,6 +128,7 @@
   overflow: hidden;
   border: 1px solid var(--surface-border);
   border-radius: 8px;
+  corner-shape: var(--ui-corner-shape);
   background: transparent;
 }
 .markdown-view div[data-streamdown="table-wrapper"] > div {

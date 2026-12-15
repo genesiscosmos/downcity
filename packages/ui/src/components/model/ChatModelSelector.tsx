@@ -10,9 +10,9 @@ import { InputGroup, InputGroupInput } from "../input-group";
 import { Select } from "../select";
 import { Panel } from "../panel";
 import { RadioGroup } from "../radio-group";
-import { chat_model_trigger_class_name, model_popover_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
+import { model_popover_class_name, model_menu_item_class_name, model_menu_selected_class_name, model_field_item_class_name, model_field_selected_class_name } from "./model-control-styles";
 
-import { Button } from "../button";
+import { ComposerButton } from "../chat-input/ComposerButton";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { cn } from "../../lib/utils";
 import type { ModelSummary, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelDetailsProps } from "../../types/model-controls";
@@ -35,7 +35,7 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
   const [open, set_open] = useState(false);
 
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<Button variant="ghost" size="default" data-popup-open={open || undefined} className={cn(chat_model_trigger_class_name, "max-w-64 flex-none justify-start whitespace-nowrap")} title={trigger_accessible_label} aria-label={trigger_accessible_label} disabled={props.models_loading && !selected_model}>{props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}<span className="min-w-0 flex-1 truncate">{trigger_label}</span>{selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}</Button>} />
+    <PopoverTrigger render={<ComposerButton data-popup-open={open || undefined} className="max-w-64 justify-start font-normal" title={trigger_accessible_label} aria-label={trigger_accessible_label} disabled={props.models_loading && !selected_model}>{props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />}<span className="min-w-0 flex-1 truncate">{trigger_label}</span>{selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}</ComposerButton>} />
     <PopoverContent side="top" align="start" sideOffset={4} className={cn(model_popover_class_name, "w-64 max-w-[calc(100vw-1rem)]")}>
       <div className="dc-container-section dc-container-scroll">
       <SelectorSubmenu label={translate("model.model")} value={current_model?.name || selected_model?.id || translate("model.select")}>

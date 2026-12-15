@@ -8,6 +8,7 @@
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-item);
+  corner-shape: var(--ui-corner-shape);
   background: transparent;
   color: var(--foreground);
 }
@@ -46,6 +47,7 @@
   outline: none;
   background: var(--interaction-hover);
   border-radius: var(--radius-item);
+  corner-shape: var(--ui-corner-shape);
 }
 
 .agent-attachment-icon {
@@ -142,6 +144,7 @@
   max-width: 100%;
   padding: 0.28rem 0.42rem;
   border-radius: var(--radius-chip);
+  corner-shape: var(--ui-corner-shape);
   color: var(--muted-foreground);
   background: var(--surface-subtle);
   font-size: var(--text-2xs);

@@ -33,3 +33,22 @@
   .dc-chat-model-deepseek { color: var(--chat-model-brand-deepseek); }
   .dc-chat-model-qwen { color: var(--chat-model-brand-qwen); }
 }
+
+/* ComposerButton 与工具插槽中的 SDK 按钮共用尺寸。颜色、选中和禁用状态由 Button 绘制。 */
+.dc-composer-button,
+:where(.chat-composer-toolbar, .chat-composer-submit) .dc-button {
+  height: var(--chat-action-size, var(--ui-control-height-28));
+  min-width: var(--chat-action-size, var(--ui-control-height-28));
+  gap: var(--ui-spacing);
+  border-radius: 999px;
+  corner-shape: round;
+}
+.dc-composer-button-icon {
+  width: var(--chat-action-size, var(--ui-control-height-28));
+  padding: 0;
+}
+.dc-composer-button svg,
+:where(.chat-composer-toolbar, .chat-composer-submit) .dc-button svg {
+  width: var(--ui-icon-size-16);
+  height: var(--ui-icon-size-16);
+}

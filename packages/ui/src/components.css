@@ -13,9 +13,8 @@
 
 @import "./styles/components/choice.css";
 
-@import "./styles/components/select.css";
-
 @import "./styles/components/menu.css";
+@import "./styles/components/select.css";
 @import "./styles/components/floating.css";
 @import "./styles/components/navigation.css";
 @import "./styles/components/sidebar-item.css";

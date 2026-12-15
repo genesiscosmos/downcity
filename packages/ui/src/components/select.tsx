@@ -9,6 +9,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 import type { SelectOption, SelectProps } from "../types/select";
 import { button_variants } from "./button";
+import { MenuItemShell, MenuScrollBody, MenuSurfaceFrame, menu_label_class_name } from "./menu-surface";
+import { Panel } from "./panel";
 import { use_theme_portal_container } from "./theme-container";
 
 /** Keep ungrouped options in order alongside explicitly labelled sections. */
@@ -32,11 +34,21 @@ function group_options(options: SelectProps["options"]) {
   return groups.filter(group => group.items.length);
 }
 
+/** The shared Menu shell draws the row. Each selection primitive retains its option role and ref. */
+function option_props(item: SelectOption) {
+  return {
+    "data-slot": "select-item",
+    "data-description": item.description ? "" : undefined,
+    render: <MenuItemShell />,
+    className: "dc-select-item dc-menu-item-trailing-indicator",
+  };
+}
+
 /** The same option text and leading icon render in both primitive lists. */
 function option_content(option: SelectOption, label: ReactNode) {
   return (
     <>
-      {option.icon ? <span className="dc-select-option-icon" aria-hidden="true">{option.icon}</span> : null}
+      {option.icon ? <span className="dc-menu-check" aria-hidden="true">{option.icon}</span> : null}
       <span className="dc-select-item-body">
         {label}
         {option.description ? <span className="dc-select-description" title={option.description}>{option.description}</span> : null}
@@ -107,7 +119,8 @@ function select({
     };
   }, [controlled]);
   const positioner = { positionMethod: "fixed", side, align, sideOffset: 6, className: "dc-select-positioner" } as const;
-  const popup = { "data-slot": "select-content", "data-surface": "floating", className: "dc-select-popup dc-floating-instant" };
+  // 分开复用 Menu.Surface 的外壳与滚动层，让搜索框保持固定、列表原语直接控制唯一滚动节点。
+  const popup = { "data-slot": "select-content", render: <MenuSurfaceFrame />, className: "dc-select-popup dc-floating-instant" };
   const root_props = { disabled, required, name, form, modal: false, inputRef: form_input, value: selected_value, onValueChange: commit_selection } as const;
   // A selected empty string is empty for native validation, but has a visible option label.
   const placeholder_attribute = selection ? undefined : "";
@@ -145,20 +158,22 @@ function select({
               target?.focus({ preventScroll: true });
               return false;
             }}>
-              <Combobox.Input ref={search_input} data-slot="select-search" data-control-size="default" className="dc-select-search dc-field dc-field-input" placeholder={search_placeholder} aria-label={search_placeholder} />
-              <Combobox.Empty className="dc-select-empty">{empty_message}</Combobox.Empty>
-              <Combobox.List className="dc-select-list">
+              <Panel.Header>
+                <Combobox.Input ref={search_input} data-slot="select-search" data-control-size="default" className="dc-field dc-field-input" placeholder={search_placeholder} aria-label={search_placeholder} />
+                <Combobox.Empty className="dc-select-empty">{empty_message}</Combobox.Empty>
+              </Panel.Header>
+              <Combobox.List render={<MenuScrollBody />} className="dc-select-list">
                 {(group: (typeof search_groups)[number], index: number) => (
-                  <Combobox.Group key={index} items={group.items} className="dc-select-group">
-                    {group.label ? <Combobox.GroupLabel className="dc-select-label">{group.label}</Combobox.GroupLabel> : null}
+                  <Combobox.Group key={index} items={group.items} className="dc-menu-group">
+                    {group.label ? <Combobox.GroupLabel className={cn(menu_label_class_name, "dc-select-label")}>{group.label}</Combobox.GroupLabel> : null}
                     <Combobox.Collection>
                       {(key: string) => {
                         const item = items_by_value.get(key);
                         if (!item) return null;
                         return (
-                          <Combobox.Item key={key} value={key} disabled={item.disabled} data-slot="select-item" data-description={item.description ? "" : undefined} className="dc-select-item">
+                          <Combobox.Item key={key} value={key} disabled={item.disabled} {...option_props(item)}>
                             {option_content(item, <span className="dc-select-item-text">{item.label}</span>)}
-                            <Combobox.ItemIndicator className="dc-select-item-indicator"><CheckIcon /></Combobox.ItemIndicator>
+                            <Combobox.ItemIndicator className="dc-menu-item-indicator"><CheckIcon /></Combobox.ItemIndicator>
                           </Combobox.Item>
                         );
                       }}
@@ -182,14 +197,14 @@ function select({
         <SelectPrimitive.Positioner {...positioner} alignItemWithTrigger={false}>
           <SelectPrimitive.Popup {...popup}>
             {!groups.length ? <div className="dc-select-empty" role="status">{empty_message}</div> : null}
-            <SelectPrimitive.List className="dc-select-list">
+            <SelectPrimitive.List render={<MenuScrollBody />} className="dc-select-list">
               {groups.map((group, index) => (
-                <SelectPrimitive.Group key={index} className="dc-select-group">
-                  {group.label ? <SelectPrimitive.GroupLabel className="dc-select-label">{group.label}</SelectPrimitive.GroupLabel> : null}
+                <SelectPrimitive.Group key={index} className="dc-menu-group">
+                  {group.label ? <SelectPrimitive.GroupLabel className={cn(menu_label_class_name, "dc-select-label")}>{group.label}</SelectPrimitive.GroupLabel> : null}
                   {group.items.map(item => (
-                    <SelectPrimitive.Item key={item.value} value={item.value} disabled={item.disabled} data-slot="select-item" data-description={item.description ? "" : undefined} className="dc-select-item">
+                    <SelectPrimitive.Item key={item.value} value={item.value} disabled={item.disabled} {...option_props(item)}>
                       {option_content(item, <SelectPrimitive.ItemText className="dc-select-item-text">{item.label}</SelectPrimitive.ItemText>)}
-                      <SelectPrimitive.ItemIndicator className="dc-select-item-indicator"><CheckIcon /></SelectPrimitive.ItemIndicator>
+                      <SelectPrimitive.ItemIndicator className="dc-menu-item-indicator"><CheckIcon /></SelectPrimitive.ItemIndicator>
                     </SelectPrimitive.Item>
                   ))}
                 </SelectPrimitive.Group>

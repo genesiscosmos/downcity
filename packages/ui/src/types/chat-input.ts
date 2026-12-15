@@ -1,11 +1,6 @@
 /** 富文本输入的可移植展示与宿主能力契约。 */
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
-/** 输入栏专用按钮；显式尺寸与主操作意图不依赖通用按钮默认值。 */
-export interface ChatInputButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** 默认透明操作或发送/停止主操作。 */ variant?: "default" | "primary";
-  /** 图标为 24px 正方形，文字按钮保持相同高度。 */ size?: "default" | "icon";
-}
 import type { JSONContent } from "@tiptap/core";
 import type { JsonValue } from "./chat-document";
 /** 提交意图由宿主 Session 决定排队策略。 */

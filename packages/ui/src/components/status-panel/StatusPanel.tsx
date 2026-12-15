@@ -10,7 +10,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
 import { Panel } from "../panel";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
-import { Button } from "../button";
+import { ComposerButton } from "../chat-input/ComposerButton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import { ThemeContainer } from "../theme-container";
 import { use_composer_theme } from "./use_composer_theme";
@@ -172,12 +172,12 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
         <div className="chat-composer-actions" data-composer-toolbar>
           <div ref={input_action_ref} className="chat-status-input-action">
             <div hidden={!!active_tab} inert={!!active_tab}>{composer.add_content}</div>
-            {active_tab && <Button variant="ghost" size="icon" className="rounded-full" data-composer-return
+            {active_tab && <ComposerButton icon_only data-composer-return
               aria-controls={`${panel_id}-input-content`}
               aria-label={translate("status_panel.return_to_input")} title={translate("status_panel.return_to_input")}
               onClick={() => { set_selected_tab(""); request_input_focus(current => current + 1); }}>
               <TbArrowLeft aria-hidden="true" />
-            </Button>}
+            </ComposerButton>}
           </div>
           <div ref={navigation_ref} hidden={!has_content} className="chat-status-navigation">
             <div role="group" aria-label={translate("status_panel.label")}
@@ -197,7 +197,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
                 const id = `${panel_id}-${encodeURIComponent(value)}`;
                 const selected = active_tab === value;
                 return <Tooltip key={value}>
-                  <TooltipTrigger id={id} render={<Button variant="ghost" size="icon" className="chat-status-tab rounded-full" />}
+                  <TooltipTrigger id={id} render={<ComposerButton icon_only className="chat-status-tab" />}
                     data-status-option={value} aria-label={name} aria-pressed={selected} aria-controls={`${id}-content`}
                     onClick={() => {
                       set_selected_tab(selected ? "" : value);
@@ -209,7 +209,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
                 </Tooltip>;
               })}
             </div>
-            {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} /></div>}
+            {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} in_composer /></div>}
           </div>
           <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
           <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>

@@ -76,6 +76,7 @@
     /* 操作标签不参与拖动文字选择；内容区域保留自身选择行为。 */
     user-select: none;
     border-radius: var(--ui-radius-control);
+    corner-shape: var(--ui-corner-shape);
     background-color: var(--button-background);
     color: var(--button-foreground);
     box-shadow: inset 0 0 0 1px var(--button-outline-color, transparent);
@@ -96,7 +97,7 @@
     border-radius: var(--ui-radius-action);
   }
   .dc-button-size-sidebar { border-radius: var(--ui-radius-item); }
-  .dc-button-shape-pill { border-radius: 999px; }
+  .dc-button-shape-pill { border-radius: 999px; corner-shape: round; }
   .dc-button:where(:hover, :focus-visible, [data-popup-open], [data-state="open"]) {
     background-color: var(--button-open-background);
     color: var(--button-state-foreground);

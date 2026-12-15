@@ -5,10 +5,10 @@
  * a stale selected fill. Reveals retain the caller's focus and popup semantics.
  */
 @layer components {
-  :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-toggle, .dc-hover-feedback) {
+  :is(.dc-button, .dc-menu-item, .dc-toggle, .dc-hover-feedback) {
     transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out), color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
-  :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-toggle, .dc-hover-feedback):where(:hover, :focus-visible, :active, [data-highlighted], [data-popup-open], [data-open], [data-state="open"]) {
+  :is(.dc-button, .dc-menu-item, .dc-toggle, .dc-hover-feedback):where(:hover, :focus-visible, :active, [data-highlighted], [data-popup-open], [data-open], [data-state="open"]) {
     transition-duration: var(--ui-duration-feedback-in);
   }
   :is(.dc-surface-row, .dc-accordion-trigger, .dc-list-panel-trigger, .dc-selection-feedback, .dc-toggle-group-item) {
@@ -22,6 +22,6 @@
     transition: background-color var(--ui-duration-feedback-out) var(--ui-ease-out), color var(--ui-duration-feedback-out) var(--ui-ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
-    :is(.dc-button, .dc-menu-item, .dc-select-item, .dc-surface-row, .dc-accordion-trigger, .dc-list-panel-trigger, .dc-selection-feedback, .dc-toggle, .dc-toggle-group-item, .dc-hover-feedback, .dc-hover-reveal) { transition: none; }
+    :is(.dc-button, .dc-menu-item, .dc-surface-row, .dc-accordion-trigger, .dc-list-panel-trigger, .dc-selection-feedback, .dc-toggle, .dc-toggle-group-item, .dc-hover-feedback, .dc-hover-reveal) { transition: none; }
   }
 }

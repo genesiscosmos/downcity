@@ -1,5 +1,7 @@
 /** Role and shape radius defaults. Explicit roles replace multiplier-based radius derivation. */
 :where(:root) {
+  /* 曲线和半径独立。普通圆角由组件在绘制半径处使用，胶囊和正圆不参与。 */
+  --ui-corner-shape: superellipse(1.3);
   --ui-radius-chip: .25rem;
   --ui-radius-control: .375rem;
   --ui-radius-action: .5625rem;
@@ -21,17 +23,14 @@
   --ui-radius-floating-item: .5rem;
 }
 
-/* 连续圆角只应用于共享控件；不改动宿主内容、头像、单选圆点或自定义半径。 */
+/* 组合布局直接使用半径工具类时，与组件的 CSS 外框遵循同一曲线。 */
 @layer base {
-  :where(.dc-button, .dc-field, .dc-field-group, .dc-checkbox, .dc-switch, .dc-switch-thumb,
-    .dc-selector, .dc-selector-item, .dc-toggle, .dc-toggle-group, [data-sidebar-item],
-    .dc-menu-surface, .dc-menu-item, .dc-popover, .dc-tooltip, .dc-select-popup, .dc-select-item,
-    .dc-modal-surface, .dc-dialog-panel, .dc-modal-close, .dc-sheet,
-    .chat-composer, .chat-composer-compact, .chat-status-composer, .chat-status-body,
-    .chat-reference-block, .chat-reference-label, .chat-reference-action,
-    .agent-attachment-card, .agent-message-resource, .file-diff-card, .file-diff-review-file) {
-    corner-shape: squircle;
-    -webkit-corner-shape: squircle;
-    -electron-corner-smoothing: system-ui;
-  }
+  :where(.rounded, .rounded-xs, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl,
+    .rounded-2xl, .rounded-3xl, .rounded-4xl, .rounded-control, .rounded-action,
+    .rounded-chip, .rounded-item, .rounded-surface, .rounded-dialog, .rounded-shell,
+    .rounded-message, .rounded-tile, .dc-rounded) { corner-shape: var(--ui-corner-shape); }
+}
+@layer utilities {
+  .rounded-full, .rounded-avatar { corner-shape: round; }
+  .rounded-\[inherit\] { corner-shape: inherit; }
 }

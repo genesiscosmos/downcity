@@ -4,8 +4,6 @@
  * 不修改全局 Button/Input/Popover，也不依赖 Desktop 选择器或宿主 CSS。
  * 字段消费宿主的局部 field 实色角色；独立使用时由 SDK 主题提供完整状态色。
  */
-export const chat_model_trigger_class_name = "h-(--ui-control-height-24) w-auto min-w-0 gap-1 rounded-full border-none px-1.5 text-2xs font-normal leading-4 [&_svg]:size-3.5";
-
 // Portal 根显式选择 Surface，字段直接消费该根的共享契约。
 export const model_popover_class_name = "dc-menu-surface";
 
