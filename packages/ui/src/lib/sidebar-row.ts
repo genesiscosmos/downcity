@@ -6,9 +6,9 @@
  * 内容区右侧含滚动槽共 12px，平衡窗口左留白与列表内边距。
  * 页面操作与无图标列表项在内容起点对齐。
  * agent 使用 32px 头像槽和 8px 间距，文字起点为 52px；
- * settings 使用 16px 图标槽和 8px 间距，文字起点为 36px。
+ * settings 使用 24px 图块和 8px 间距，文字起点为 44px。
  * 我的设置与 Power 目录共用 default 行，沿用同一套边距。
- * default 根据实际内容选择无槽、16px 或 32px 槽，保持相同的对齐规则。
+ * default 根据实际内容选择无槽、24px 或 32px 槽，保持相同的对齐规则。
  *
  * 树行使用 4px 内边距、24px 展开按钮和紧凑间距，层级缩进由外层承担。
  * 所有行的尺寸、焦点和排版样式均从本模块取得，调用方不单独定义一套几何。
@@ -72,10 +72,10 @@ export const sidebar_tree_trailing_class_name = sidebar_row_padding_right_class_
 /** 行首槽宽：不放槽。 */
 export const SIDEBAR_LEADING_NONE = 0;
 
-/** 行首槽宽：单个 16px 图标。 */
-export const SIDEBAR_LEADING_ICON = 16;
+/** 行首槽宽：24px 紧凑图块承载 16px 字形。 */
+export const SIDEBAR_LEADING_ICON = 24;
 
-/** 行首槽宽：头像，或两个 16px 字形。 */
+/** 行首槽宽：头像或标准资源图块。 */
 export const SIDEBAR_LEADING_AVATAR = 32;
 
 /** 图标列表沿用完整行的内容起点与头像槽，两侧等距，共 56px。 */
@@ -99,44 +99,22 @@ export const SIDEBAR_ROW_TEXT_GAP = 8;
  */
 export const SIDEBAR_TREE_CHEVRON_GAP = 4;
 
-/**
- * 树行：缩进、箭头、图标。
- *
- * 树行不是第四种行——它就是 `default` 行（会话行、目录行同一套壳），
- * 只是行首多了一个**能单独点的箭头**、名字前多了一个图标。因此这里只定义这三件事：
- *
- * ```text
- * [▶ 24]─8─[📁 16]─4─名称         有图标（目录）
- * [   24]─8─[📄 16]─4─名称         无箭头但有图标（文件）：箭头位留同宽空位
- * [▶ 24]─8─名称                  无图标（Skill / Task 的树、Workspace 根）
- * ```
- *
- * 箭头 24 是**它的原始值**（`size-(--ui-control-height-24)`，可悬停）：一个小而完整的按钮，
- * 不是一个为了塞进某个槽而被压窄的图标。
- *
- * ## 没有图标就不留位
- *
- * **占位只在“同层里其它节点有图标”时才需要**（如目录与文件并列），
- * 而这个判断调用点自己最清楚：有图标就传 `icon`，没有就什么也不传。
- * 曾经有一个 `reserve_icon` 布尔值让调用点声明“给我留个空位”，结果三个真实调用点里
- * 两个把它当成了“默认要占位”——Skill / Task 的树整列因此多出 20px 空白。
- * 删掉它比留着安全：要占位就显式传一个占位节点，意图写在调用点上。
- */
+/** 树行缩进按层累加。箭头与节点图块各占 24px，中间留 4px；没有图标时不占位。 */
 export const SIDEBAR_TREE_INDENT = 12;
 
 /** 树行的展开箭头按钮宽（`size-(--ui-control-height-24)`）。 */
 export const SIDEBAR_TREE_CHEVRON = 24;
 
-/** 树行的节点图标宽。 */
-export const SIDEBAR_TREE_ICON = 16;
+/** 树行的节点图块宽，字形保持 16px。 */
+export const SIDEBAR_TREE_ICON = 24;
 
 /** 节点图标与名字之间的间距（图标在名字同一个按钮里，不另立槽）。 */
 export const SIDEBAR_TREE_ICON_GAP = 4;
 
-/** 行盒起点相对侧栏左缘的距离：内容区左内边距 8px。 */
+/** 行盒起点相对侧栏左缘的距离：内容区左内边距 4px。 */
 export const SIDEBAR_ROW_ORIGIN = SIDEBAR_CONTENT_PADDING;
 
-/** 行内容盒起点（无边框变体）：`8 + 8 = 16`。 */
+/** 行内容盒起点（无边框变体）：`4 + 8 = 12`。 */
 export const SIDEBAR_ITEM_CONTENT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_ROW_PADDING;
 
 
@@ -163,11 +141,11 @@ export function sidebar_item_text_inset(variant: SidebarItemVariant, leading: Si
 export const SIDEBAR_TEXT_INSETS: Readonly<Record<SidebarItemVariant, number>> = {
   agent: 52,
   default: 12,
-  settings: 36,
+  settings: 44,
 };
 
 /**
- * 树形的文字线：`4 + 4 + 24 + 4 + 16 + 4 = 56`。
+ * 树形的文字线：`4 + 4 + 24 + 4 + 24 + 4 = 64`。
  *
  * 由行盒起点、紧凑行的左右内边距（4，与纵向同值）、箭头、箭头到图标的间距（4）、
  * 图标与图标到文字的间距（4）相加得到，再加 `12 × depth`。
@@ -175,20 +153,14 @@ export const SIDEBAR_TEXT_INSETS: Readonly<Record<SidebarItemVariant, number>> =
  */
 export const SIDEBAR_TREE_TEXT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_TREE_ROW_PADDING + SIDEBAR_TREE_CHEVRON + SIDEBAR_TREE_CHEVRON_GAP + SIDEBAR_TREE_ICON + SIDEBAR_TREE_ICON_GAP;
 
-/**
- * 行高。
- *
- * `default` 的行高比它的槽（32）只多出内边距能容纳的量：
- * 这里的槽指的是**内容**（图标/头像），不是「带内边距的盒子」——
- * 行自身的内边距已经在 `px-2 py-1` 里，不重复计算。
- */
+/** 默认行 32px 高度可容纳 24px 图块和上下各 4px 的留白。 */
 export function sidebar_item_height_class_name(variant: SidebarItemVariant, multi_line = false): string {
   if (variant === "agent") return multi_line ? "min-h-(--ui-control-height-48)" : "min-h-(--ui-control-height-44)";
   return variant === "settings" ? "min-h-(--ui-control-height-40)" : "min-h-(--ui-control-height-32)";
 }
 
 /**
- * 常规行的排版骨架：行首是 32px 大槽的行（头像、单图标）。
+ * 常规行的排版骨架：行首可选 24px 或 32px 图块。
  *
  * ## `w-full` 必须有
  *
@@ -261,31 +233,14 @@ export function sidebar_item_class_name(options: {
   return cn(sidebar_item_base_class_name(options), sidebar_row_focus_class_name);
 }
 
-/**
- * 行首槽：16 / 32 两档。
- *
- * 槽宽是**文字能否对齐的唯一依据**，因此它必须是元素（占位）而不是「图标自己的宽度」。
- * 没有图标的行不能放一个窄一点的槽，只能不放槽——放窄槽等于把文字往左挪，
- * 而放空槽等于把它往右挪，两者都会让同一列表里的文字错开。
- *
- * - 16：单个图标（设置条目）；
- * - 32：头像、带底块的图标（Power）、或「箭头 + 图标」（目录树）。
- */
+/** 行首槽只确定外部尺寸，头像、字形与右下角标记的绘制互不影响。 */
 export function sidebar_leading_class_name(width: Exclude<SidebarLeadingWidth, 0>): string {
   return width === SIDEBAR_LEADING_ICON
-    ? "flex h-(--ui-avatar-size-32) w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4"
-    : "flex size-(--ui-avatar-size-32) shrink-0 items-center justify-center text-muted-foreground [&_svg]:size-4";
+    ? "flex size-(--ui-control-height-24) shrink-0 items-center justify-center"
+    : sidebar_avatar_slot_class_name;
 }
 
-
-/**
- * 头像槽：与 32 槽同宽，但**不声明图标尺寸**。
- *
- * 头像是「自己决定尺寸」的元素（`AgentAvatar` 的约定：尺寸由调用点给、形状由组件给），
- * 而 `[&_svg]:size-*` 是后代选择器，父级一旦声明就会盖掉子级自己的尺寸类
- * （优先级 0,2,0 对 0,1,0），于是「没配头像的 Agent 显示一个小图标」——
- * 同一个 Agent 配不配头像，左侧的视觉重量会差一倍。
- */
+/** 标准身份槽在完整与折叠侧栏中使用相同尺寸。 */
 export const sidebar_avatar_slot_class_name = "flex size-(--ui-avatar-size-32) shrink-0 items-center justify-center";
 
 /**
@@ -312,7 +267,7 @@ export const sidebar_heading_class_name = "px-3";
  * 没有图标就不占位，根节点的名字会在图标列上左移。树的层级感就是靠这些列对齐读出来的。
  */
 export const sidebar_tree_chevron_placeholder_class_name = "size-(--ui-control-height-24) shrink-0";
-export const sidebar_tree_icon_placeholder_class_name = "size-4 shrink-0";
+export const sidebar_tree_icon_placeholder_class_name = "size-(--ui-control-height-24) shrink-0";
 
 /**
  * 树行行首的**静态图标**：叶子行自己带的一个图标（如「更多」的下箭头）。
@@ -382,7 +337,7 @@ export function sidebar_tree_indent_style(depth: number): { /** 行盒距父级�
  *
  * ## 为什么按“没有图标”那一档算
  *
- * 树行有两种文字线（有图标 60 / 无图标 40），副文本只能选一条。
+ * 树行有两种文字线（有图标 64 / 无图标 36），副文本只能选一条。
  * 选“无图标”：因为需要副文本的场景（空列表、加载中）恰好都是**该层没有图标**的那类——
  * Skill / Task 的树整列没有图标，目录树的空目录说明也不对应某个具体节点。
  *

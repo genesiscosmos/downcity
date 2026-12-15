@@ -5,14 +5,15 @@
  * reveals its following controls, preserving keyboard access; an open menu keeps them visible.
  */
 [data-surface="subtle"][data-surface-variant="sidebar"] {
+  --surface-border: var(--sidebar-border, var(--border));
   --surface-action-hover: var(--theme-sidebar-row-hover);
   --surface-action-pressed: var(--theme-sidebar-item-pressed);
   --surface-action-selected: var(--theme-sidebar-item-selected);
   --surface-action-selected-hover: var(--theme-sidebar-item-selected);
   --surface-action-selected-pressed: var(--theme-sidebar-item-pressed);
   --surface-item-hover: var(--theme-sidebar-row-hover);
-  --surface-item-selected: var(--theme-sidebar-item-selected);
-  --surface-item-selected-hover: var(--theme-sidebar-item-selected);
+  --surface-item-selected: var(--theme-sidebar-row-selected);
+  --surface-item-selected-hover: var(--theme-sidebar-row-selected);
   --surface-item-pressed: var(--theme-sidebar-item-pressed);
   --surface-item-selected-pressed: var(--theme-sidebar-item-pressed);
   --surface-item-count-rest: var(--theme-sidebar-count-rest);
@@ -59,7 +60,7 @@
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--sidebar-border, var(--surface-border));
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
@@ -84,24 +85,47 @@
 /** Independent leading actions own the visible avatar; the hidden label never covers them. */
 .ui-sidebar-item-icon-only:has(> [data-sidebar-leading-action]) > button[data-sidebar-label] { pointer-events: none; }
 
-/** Resource icons share the avatar's outer diameter; only the glyph is sized, never its status. */
-.ui-sidebar-leading-circle {
-  border-radius: 50%;
-  background: var(--avatar-fallback-background);
+/* 只有图块裁切内容，右下角标记和独立行首操作保留完整的可见、可点击区域。 */
+.ui-sidebar-leading-tile {
+  /* 底色只绘制一次，内层 Avatar 和 Fallback 不叠加；显式身份色仍优先。 */
+  --avatar-fallback-background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--ui-radius-workspace);
+  corner-shape: var(--ui-corner-shape);
+  background: var(--theme-sidebar-tile-background);
   color: var(--avatar-fallback-foreground);
+}
+/* 只强调当前行的默认字形；头像、工作区身份色和独立的展开面板保留原样。 */
+[data-sidebar-item][data-active="true"]:not([data-panel-expanded]) [data-sidebar-leading]:not([data-sidebar-leading="avatar"]) > .ui-sidebar-leading-tile {
+  background: var(--theme-sidebar-tile-selected-background);
+  color: var(--theme-sidebar-tile-selected-foreground);
+}
+[data-sidebar-leading="icon"] > .ui-sidebar-leading-tile {
+  border-radius: calc(var(--ui-radius-workspace) * .75);
+}
+/* 只移除直接头像的自身裁切。组合头像里的成员、行内参与者和正文头像仍为正圆。 */
+[data-sidebar-leading="avatar"] > .ui-sidebar-leading-tile > :is(img, [data-slot="avatar"], .rounded-full, .rounded-avatar) {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
 }
 .ui-sidebar-leading-glyph {
   display: flex;
-  width: 1rem;
-  height: 1rem;
   flex: none;
   align-items: center;
   justify-content: center;
 }
+.ui-sidebar-leading-glyph,
 .ui-sidebar-leading-glyph > *,
-.ui-sidebar-leading-glyph :is(svg, img) {
-  width: 1rem;
-  height: 1rem;
+.ui-sidebar-leading-glyph :is(svg, img),
+.ui-sidebar-leading-tile > svg:not(.rounded-full) {
+  width: var(--ui-icon-size-16);
+  height: var(--ui-icon-size-16);
   flex-shrink: 0;
   object-fit: contain;
 }

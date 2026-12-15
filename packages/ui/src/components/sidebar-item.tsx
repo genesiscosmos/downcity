@@ -93,7 +93,7 @@ export const SidebarRowLabel = React.forwardRef<HTMLButtonElement, SidebarRowLab
     aria-label={rest["aria-label"] ? `${rest["aria-label"]}${pinned ? `, ${pinned_label}` : ""}` : undefined}
     ref={ref}
   >
-    {icon ? <>{icon}</> : null}
+    {icon ? <SidebarLeading shape="icon">{icon}</SidebarLeading> : null}
     <SidebarRowTitleArea title={title} title_suffix={title_suffix} tag={tag} description={description} pinned={pinned} pinned_label={pinned_label} tone={tone} title_class_name={title_class_name} />
   </button>;
 });
@@ -191,7 +191,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     {leading_action && !tree ? <button type="button" data-sidebar-leading-action="" disabled={disabled}
       aria-label={`${leading_action.label}${pinned ? `, ${pinned_label}` : ""}`} title={leading_action.label} aria-expanded={leading_action.expanded}
       onClick={(event) => { event.stopPropagation(); leading_action.on_select(); }}
-      className={cn("relative z-3 flex shrink-0 items-center justify-center rounded-avatar bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button> : leading_node}
+      className={cn("relative z-3 flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button> : leading_node}
     <SidebarRowLabel
       inert={icon_only && Boolean(leading_action)}
       tabIndex={icon_only && leading_action ? -1 : undefined}

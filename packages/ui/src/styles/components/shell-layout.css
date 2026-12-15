@@ -12,10 +12,10 @@
 .ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-navigation:empty { width: 0; }
 .ui-shell-layout[data-shell-layout="left"] > .ui-shell-workspace > .ui-shell-workspace-body { grid-area: 1 / 2; }
 .ui-shell-layout[data-shell-layout="hidden"] > .ui-shell-workspace > .ui-shell-navigation { display: none; }
-/** 主页面的表面与外框由 MainView 持有，颜色来自当前主题。 */
+/** 主区外框也是侧栏的交界线，四边共用布局边框色。 */
 .ui-shell-main {
   background: var(--surface-background); color: var(--surface-foreground);
-  border: 1px solid var(--surface-border);
+  border: 1px solid var(--sidebar-border, var(--surface-border));
 }
 .ui-shell-main { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; border-radius: var(--shell-main-radius); corner-shape: var(--ui-corner-shape); margin-bottom: var(--shell-workspace-padding); box-sizing: border-box; --shell-mainview-top-inset: 1px; }
 .ui-shell-layout:not([data-shell-layout="top"]) > .ui-shell-workspace > .ui-shell-workspace-body > .ui-shell-main { margin-top: var(--shell-workspace-padding); --shell-mainview-top-inset: calc(var(--shell-workspace-padding) + 1px); }
