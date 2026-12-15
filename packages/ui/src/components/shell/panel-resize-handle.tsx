@@ -1,9 +1,9 @@
 /** Keyboard and mouse resize control; the uncropped panel host owns positioning. */
-import type { PanelResizeHandleProps } from "../../types/shell-layout";
+import type { LayoutResizeHandleProps } from "../../types/layout";
 import { use_horizontal_resize } from "./use-horizontal-resize";
 
 /** Full-height, density-aware grab area with no focus ring or focus shadow. */
-export function PanelResizeHandle({ side, label, width, min_width, max_width, on_width_change, on_width_commit, resize_context }: PanelResizeHandleProps) {
+export function PanelResizeHandle({ side, label, width, min_width, max_width, on_width_change, on_width_commit, resize_context }: LayoutResizeHandleProps) {
   const { handle_resize_start, resize_handle_props } = use_horizontal_resize({
     side, resize_context, width,
     min_width: Math.min(min_width, max_width), max_width, on_width_change,

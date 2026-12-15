@@ -9,7 +9,8 @@
  */
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
-import { cva, type VariantProps } from "class-variance-authority";
+import { cva } from "class-variance-authority";
+import { SelectorItemView, type SelectorLayoutProps } from "./selector";
 
 import { cn } from "../lib/utils";
 
@@ -30,7 +31,7 @@ function Tabs({
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list dc-tabs-list",
+  "group/tabs-list dc-tabs-list dc-selector",
   {
     variants: {
       variant: {
@@ -47,26 +48,25 @@ const tabsListVariants = cva(
 function TabsList({
   className,
   variant = "default",
+  size = "default",
+  full_width,
   ...props
-}: TabsPrimitive.List.Props & VariantProps<typeof tabsListVariants>) {
+}: TabsPrimitive.List.Props & SelectorLayoutProps) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       data-variant={variant}
+      data-size={size}
+      data-full-width={full_width || undefined}
       className={(control_state) => cn(tabsListVariants({ variant }), typeof className === "function" ? className(control_state) : className)}
       {...props}
     />
   );
 }
 
-function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
-  return (
-    <TabsPrimitive.Tab
-      data-slot="tabs-trigger"
-      className={(control_state) => cn("dc-tabs-trigger", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
-  );
+/** 继承 SelectorItem 的呈现和反馈，面板关联与键盘操作仍由 Tabs 管理。 */
+function TabsTrigger(props: TabsPrimitive.Tab.Props) {
+  return <SelectorItemView tab={props} />;
 }
 
 function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {

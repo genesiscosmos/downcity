@@ -5,12 +5,14 @@
  * 不依赖 Agent、City 或其他业务运行时。
  */
 
-import ShellLayoutPreview from "./layout-previews/shell-layout.js";
-import ShellPanelPreview from "./layout-previews/shell-panel.js";
-import PanelResizeHandlePreview from "./layout-previews/panel-resize-handle.js";
-import MainViewPreview from "./layout-previews/main-view.js";
-import BaybarLayoutPreview from "./layout-previews/baybar-layout.js";
-import SidebarLayoutPreview from "./layout-previews/sidebar-layout.js";
+import LayoutColumnsPreview from "./layout-previews/layout-columns.js";
+import LayoutTopPreview from "./layout-previews/layout-top.js";
+import LayoutPreview from "./layout-previews/layout.js";
+import ShellPanelPreview from "./layout-previews/layout-panel.js";
+import PanelResizeHandlePreview from "./layout-previews/layout-resize.js";
+import MainViewPreview from "./layout-previews/layout-main.js";
+import BaybarLayoutPreview from "./layout-previews/layout-baybar.js";
+import SidebarLayoutPreview from "./layout-previews/layout-sidebar.js";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Menu,
@@ -49,13 +51,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
+  List,
   Kbd,
   KbdGroup,
   Label,
@@ -65,8 +61,6 @@ import {
   PopoverTrigger,
   Select,
   Separator,
-  SettingGroup,
-  SettingItem,
   SettingSection,
   SettingsContainer,
   Sheet,
@@ -99,7 +93,7 @@ import {
   type DowncityWorkboardBoardSnapshot,
 } from "@downcity/ui";
 
-import type { ComponentDemoProps, ShowcaseComponentId } from "../types/components.js";
+import type { ComponentDemoProps } from "../types/components.js";
 import { create_chat_session_fixture_messages } from "../data/chat-session-fixture.js";
 import { FoundationPreview } from "./foundation-preview.js";
 import { AdvancedPreview } from "./advanced-preview.js";
@@ -344,7 +338,7 @@ function TypographyArticlePreview() {
 
 /** 根据当前标识渲染对应组件的交互示例。 */
 function render_component_example(
-  component_id: ShowcaseComponentId,
+  component_id: ComponentDemoProps["component_id"],
   editor_width: number,
   set_editor_width: (value: number) => void,
   selected_agent_id: string,
@@ -523,15 +517,15 @@ function render_component_example(
           </Tabs>
         </PreviewCanvas>
       );
-    case "item":
+    case "list":
       return (
         <PreviewCanvas compact>
-          <ItemGroup className="mx-auto max-w-lg">
-            <Item variant="outline" render={<button type="button" />}>
-              <ItemMedia variant="icon">UI</ItemMedia><ItemContent><ItemTitle>Component inventory</ItemTitle><ItemDescription>Inspect reusable primitives and composed patterns.</ItemDescription></ItemContent><ItemActions><Kbd>Enter</Kbd></ItemActions>
-            </Item>
-            <Item variant="muted" size="sm"><ItemMedia><Spinner size="sm" /></ItemMedia><ItemContent><ItemTitle>Refreshing metadata</ItemTitle></ItemContent></Item>
-          </ItemGroup>
+          <List className="mx-auto w-full max-w-lg">
+            <List.Item label="Live preview" description="Update as you type.">
+              <Switch defaultChecked aria-label="Live preview" />
+            </List.Item>
+            <List.Item label="Refreshing metadata" size="compact" leading={<Spinner size="sm" />} />
+          </List>
         </PreviewCanvas>
       );
     case "empty":
@@ -555,20 +549,24 @@ function render_component_example(
     case "settings":
       return (
         <PreviewCanvas>
-          <SettingsContainer class_name="mx-auto max-w-xl"><SettingSection title="Editor" description="State remains owned by the host."><SettingGroup><SettingItem label="Live preview" description="Update the preview while editing."><Switch defaultChecked aria-label="Enable live preview" /></SettingItem><InfoRow label="UI package">@downcity/ui</InfoRow></SettingGroup></SettingSection></SettingsContainer>
+          <SettingsContainer class_name="mx-auto max-w-xl"><SettingSection title="Editor" description="State remains owned by the host."><List.Panel><List.Item label="Live preview" description="Update the preview while editing."><Switch defaultChecked aria-label="Enable live preview" /></List.Item><InfoRow label="UI package">@downcity/ui</InfoRow></List.Panel></SettingSection></SettingsContainer>
         </PreviewCanvas>
       );
-    case "shell-layout":
-      return <PreviewCanvas><ShellLayoutPreview /></PreviewCanvas>;
-    case "shell-panel":
+    case "layout":
+      return <PreviewCanvas><LayoutPreview /></PreviewCanvas>;
+    case "layout-columns":
+      return <PreviewCanvas><LayoutColumnsPreview /></PreviewCanvas>;
+    case "layout-top":
+      return <PreviewCanvas><LayoutTopPreview /></PreviewCanvas>;
+    case "layout-panel":
       return <PreviewCanvas><ShellPanelPreview /></PreviewCanvas>;
-    case "panel-resize-handle":
+    case "layout-resize":
       return <PreviewCanvas><PanelResizeHandlePreview /></PreviewCanvas>;
-    case "main-view":
+    case "layout-main":
       return <PreviewCanvas><MainViewPreview /></PreviewCanvas>;
-    case "baybar-layout":
+    case "layout-baybar":
       return <PreviewCanvas><BaybarLayoutPreview /></PreviewCanvas>;
-    case "sidebar-layout":
+    case "layout-sidebar":
       return <PreviewCanvas><SidebarLayoutPreview /></PreviewCanvas>;
     case "popover":
       return (

@@ -2,7 +2,8 @@
 :where(:root), [data-theme] {
   --navigation-foreground: var(--muted-foreground);
   --navigation-hover-foreground: var(--foreground);
-  --navigation-selected-foreground: var(--selection-foreground);
+  /* 导航使用弱底色或透明轨道，文字随当前表面，不使用实心选区的反色。 */
+  --navigation-selected-foreground: var(--surface-foreground, var(--foreground));
   --navigation-indicator: var(--foreground);
   --navigation-focus-ring: var(--tone-neutral-solid);
   --navigation-disabled-foreground: var(--tone-neutral-solid);

@@ -1,0 +1,168 @@
+# Layout
+
+从 `@downcity/ui` 导入 `Layout`。用 `sidebar` 和 `baybar` 安排两侧区域，主内容直接放在 `Layout` 内。需要折叠或调宽时，用 `Layout.Panel` 包裹对应区域。
+
+## 完整应用布局
+
+预览可切换三种模式、开关两侧面板并调宽。输入草稿后切换模式，正文仍在同一个宿主中。父容器必须提供有限高度。
+
+<ComponentDemo component_id="layout" />
+
+```tsx
+import { Layout } from "@downcity/ui";
+
+<Layout mode="hidden" sidebar={
+  <Layout.Sidebar className="w-48 flex-none" header="Workspace">
+    {navigation}
+  </Layout.Sidebar>
+}>
+  <Layout.Main>
+    <Layout.Header title="Overview" right_actions={actions} />
+    <Layout.Body>{content}</Layout.Body>
+  </Layout.Main>
+</Layout>
+```
+
+## 双栏与侧栏
+
+父容器需要有限高度。顶栏和底部固定，正文独立滚动。在 `hidden` 模式下，通过 `children` 提供当前页面。`header_start` 放返回键和资源名称，`header_actions` 放当前页面的操作，`header` 放顶栏下方的筛选。用 `header_inset` 避让原生窗口控件。启用 `window_drag` 后，顶栏空白处可拖动窗口，按钮仍可点击。
+
+单列资源列表支持搜索与类型筛选。Workspace 和工作会话各有独立入口，设置在同一列打开分类。
+
+点击 **Downcity** 查看项目会话，或在侧栏直接打开会话。点击侧栏右上角的齿轮打开设置。齿轮保持原位并高亮，再次点击即可返回。
+
+<ComponentDemo component_id="layout-sidebar" />
+
+## 三栏联动
+
+选择左侧文档，`Layout.Main` 和 `Layout.BayBar` 同步显示正文与负责人。
+
+<ComponentDemo component_id="layout-columns" />
+
+## 顶部导航
+
+将 `Selector` 放入 `navigation`，用 `mode="top"` 把导航固定在工作区上方。
+
+<ComponentDemo component_id="layout-top" />
+
+## 折叠面板
+
+只有展开/收起使用 200ms 动画，常规窗口变化和调宽直接生效。收起时内部内容锁住最后一次展开宽度，避免文字逐帧重排；立即设置 `inert` 与 `aria-hidden`。系统开启减少动画时立即完成折叠。
+
+宿主应在实际隐藏时立即释放独占编辑器的业务所有权，不能让收起动画延长草稿所有权。
+
+<ComponentDemo component_id="layout-panel" />
+
+## 拖拽调宽
+
+把手应放在 `position: relative` 的未裁切宿主中，与裁切内容层同级。默认抓取宽度 `0.375rem`，整高覆盖顶栏并关闭 Electron 拖拽。
+
+Tab 聚焦；方向键调整 8px，Shift + 方向键调整 32px，Home/End 到达上下界。没有焦点环或焦点阴影，保留焦点与把手指示条。
+
+<ComponentDemo component_id="layout-resize" />
+
+## 独立主内容区
+
+内容视口显式设置滚动，固定输入区和顶栏放在滚动容器外。
+
+Layout.Main 与业务侧栏共用 raised 表面，背景和 1px 外框分别使用 `surface-background` 与 `surface-border`。Downcity 主题下，背景在浅色模式为 `#ffffff`，深色模式为 `#202020`。外框与圆角由 Layout 持有，标题栏使用同一表面。
+
+Layout 的非顶部模式在正文表面添加外围留白，Layout.Header 自动扣除包含外框的顶部 inset 并补齐底部 padding，使页面动作与窗口按钮保持同一水平中心。
+
+<ComponentDemo component_id="layout-main" />
+
+## 右侧辅助面板
+
+默认顶栏高 `2.5rem`，左侧留白 `0.5rem`。面板贴边排列，默认没有额外分割线、圆角或阴影。搭配 `Layout.Panel side="right"` 获得受控折叠与调宽。
+
+标签状态机、keep-mounted 策略、关闭后内容释放与编辑器所有权由应用维护。
+
+<ComponentDemo component_id="layout-baybar" />
+
+## API
+
+Layout 外层统一提供左右窗口留白；Sidebar、Layout.Main 与 BayBar 都位于留白之内。`baybar` 插槽中的直接子级 `Layout.Panel side="right"` 在其可折叠宽度内保留同尺寸的左侧栏间距。收起后面板与栏间距一起归零，窗口右侧留白保持不变。
+
+宿主从窗口宽度中扣除两侧留白后分配列宽；BayBar 的分配宽度和调宽边界应包含栏间距，内容宽度偏好不含栏间距。宿主负责窄屏宽度仲裁与偏好持久化。导航需要随侧栏一起折叠时，将 rail 放进 `Layout.Sidebar.navigation`，并由宿主提供方向适配的导航内容；Layout 的 `navigation` 可只用于顶部。
+
+### `Layout`
+
+| 属性 | 说明 |
+| --- | --- |
+| `mode` | 必填；`top`、`left`、`hidden`，只改变 CSS 位置。 |
+| `navigation / navigation_width` | 导航插槽与左侧 rail 宽度（默认 `3rem`）；hidden 模式保持挂载并隐藏。 |
+| `sidebar / children / baybar / controls` | 侧栏、正文、辅助面板和常驻浮动控件插槽。 |
+| `navigation_start_reserve / navigation_end_reserve` | 顶部导航左右安全区 CSS 长度，默认 0；宿主提供原生窗口控件距离。 |
+| `main_min_width` | 宿主仲裁后的正文最小宽度，CSS 像素，默认 0。 |
+| `workspace_padding / main_radius` | 外围留白和正文圆角，默认 `0.3125rem` / `0.75rem`（100% 缩放时为 5px / 12px）。 |
+| `header_height` | 共享顶栏高度，默认 `2.5rem`。 |
+| `header_left_reserve / header_right_reserve` | 传给 Layout.Header 的安全区 CSS 长度，可使用面板动画宽度变量。 |
+| `window_drag` | 显式开启 Electron 拖拽区；默认 false，按钮和输入区始终 no-drag。 |
+| `ref / className` | 外层唯一测量节点和布局扩展类名。 |
+
+### `Layout.Sidebar`
+
+| 属性 | 说明 |
+| --- | --- |
+| `header / children / footer` | 固定头部、独立滚动正文与固定底部。 |
+| `navigation / navigation_width` | left 模式内置 rail 与宽度，默认 `3rem`，最多占面板一半。 |
+| `header_start` | 标题和返回键，空间不足时优先收缩。 |
+| `mode` | 默认 `top`；`left` 支持导航列，`hidden` 使用单列。后两种模式的筛选位于顶栏下方。 |
+| `header_height` | 顶栏高度；`top` 默认按内容计算，其余模式使用窗口顶栏高度。 |
+| `header_controls / header_inset` | 窗口顶行控件与原生窗口安全留白。 |
+| `header_actions` | 顶栏右端操作，独立于正文滚动。 |
+| `header_content_ref / header_actions_ref` | 切页时供应用使用的 DOM portal 宿主。 |
+| `body_ref` | 应用可用此正文节点管理焦点和滚动恢复。 |
+| `body_scroll` | 默认 true；内部已有列表滚动容器时设 false。 |
+| `window_drag / className` | 显式原生窗口拖拽策略与外层类名。 |
+
+### `Layout.Panel`
+
+| 属性 | 说明 |
+| --- | --- |
+| `side` | 面板身份：`left` 使用右侧把手，`right` 使用左侧把手。 |
+| `collapsed / width` | 受控可见性与展开总宽度（CSS 像素）；作为 Layout 的 BayBar 时包含左侧栏间距。collapsed 时外壳与栏间距一同归零。 |
+| `animate_visibility` | 默认 true。响应式视口校准时设为 false，让可见性立即生效并保持内容挂载；用户主动收放时可继续使用动画。 |
+| `min_width / max_width` | 宿主计算的合法调宽范围，可随窗口变化。 |
+| `on_width_change / on_width_commit` | 逐帧即时更新；拖拽结束或键盘操作后提交，可用于持久化。 |
+| `resize_context` | 布局、密度或窗口宽度变化时更换此值，取消过期拖拽。 |
+| `label / resize_label / id` | 面板名称、必填把手名称和可选 aria-controls 目标。 |
+| `width_variable` | 将动画中的宽度发布到最近 Layout 行的指定 CSS 变量。 |
+| `on_collapse_complete` | 裁切结束回调；宿主可据此卸载普通内容。 |
+| `children` | 内容挂载策略由宿主拥有；SDK 不管理标签或编辑器。 |
+
+### `Layout.ResizeHandle`
+
+| 属性 | 说明 |
+| --- | --- |
+| `side` | 把手所在边缘：right 向右增加宽度，left 向左增加宽度。 |
+| `width / min_width / max_width` | 受控当前宽度与上下界，单位为 CSS 像素。 |
+| `on_width_change` | 鼠标拖拽按动画帧合并，键盘操作立即更新。 |
+| `on_width_commit` | 可选；鼠标结束或每次键盘调整后提交最终宽度。 |
+| `resize_context` | 值变化时取消当前手势，防止旧几何写回。 |
+| `label` | 必填可访问名称；separator 自带方向、当前值与上下界。 |
+
+### `Layout.Main` / `Layout.Header` / `Layout.Body`
+
+| 属性 | 说明 |
+| --- | --- |
+| `Layout.Main.children / className` | 完整页面容器；使用 raised surface，外框与圆角由 Layout 提供。 |
+| `Layout.Header.title` | 文本标题自动增加标准内边距；自定义节点自行安排内容。 |
+| `Layout.Header.right_actions` | 固定右侧操作，与窗口常驻按钮对齐。 |
+| `Layout.Header.bordered` | 可选底部分割线，默认 false。 |
+| `Layout.Header.left_reserve / right_reserve` | 覆盖 Layout 继承的左右安全区。 |
+| `Layout.Header.window_drag` | 覆盖继承的窗口拖拽策略；默认由 Layout 决定。 |
+| `Layout.Body.children / className` | 撑满剩余空间的 flex 列，本身不滚动。 |
+
+### `Layout.BayBar`
+
+| 属性 | 说明 |
+| --- | --- |
+| `header` | 可选完整顶栏；提供时替代默认 tabs/actions 行。 |
+| `tabs` | 宿主提供的标签条，宿主负责选中、关闭、排序与滚动。 |
+| `actions / actions_ref` | 标签滚动区之外的固定操作；ref 可作为 portal 宿主。 |
+| `header_end_reserve` | 右上常驻控件留白，默认 `2.25rem`；独立使用时可减小。 |
+| `window_drag` | 继承 Layout 的拖拽策略，可显式覆盖。 |
+| `children / className` | 非滚动正文列与外层类名，子视口拥有滚动。 |
+
+公开类型: `LayoutMode`, `LayoutProps`, `LayoutSidebarProps`, `LayoutMainProps`, `LayoutHeaderProps`, `LayoutBayBarProps`, `LayoutPanelProps`, `LayoutResizeHandleProps`.

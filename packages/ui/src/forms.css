@@ -7,5 +7,6 @@
 @import "./styles/components/field.css";
 @import "./styles/components/choice.css";
 @import "./styles/components/select.css";
+@import "./styles/components/selector.css";
 
 @import "./styles/surface.css";

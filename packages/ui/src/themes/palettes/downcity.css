@@ -1,0 +1,36 @@
+/** Downcity uses shared grays for the workspace and muted fills for semantic feedback. */
+[data-theme="downcity"] {
+  --palette-downcity-22354c: #22354c;
+  --palette-downcity-242f28: #242f28;
+  --palette-downcity-262d36: #262d36;
+  --palette-downcity-263b2d: #263b2d;
+  --palette-downcity-2c4360: #2c4360;
+  --palette-downcity-304a39: #304a39;
+  --palette-downcity-322c23: #322c23;
+  --palette-downcity-342729: #342729;
+  --palette-downcity-38506c: #38506c;
+  --palette-downcity-395742: #395742;
+  --palette-downcity-403421: #403421;
+  --palette-downcity-472b2e: #472b2e;
+  --palette-downcity-51432d: #51432d;
+  --palette-downcity-573639: #573639;
+  --palette-downcity-5a5a5a: #5a5a5a;
+  --palette-downcity-625238: #625238;
+  --palette-downcity-674145: #674145;
+  --palette-downcity-cbe5d5: #cbe5d5;
+  --palette-downcity-d0e2f7: #d0e2f7;
+  --palette-downcity-d9ecdf: #d9ecdf;
+  --palette-downcity-dceafa: #dceafa;
+  --palette-downcity-e6f3eb: #e6f3eb;
+  --palette-downcity-e9f2fd: #e9f2fd;
+  --palette-downcity-ebd9af: #ebd9af;
+  --palette-downcity-f0cfcb: #f0cfcb;
+  --palette-downcity-f1f8f4: #f1f8f4;
+  --palette-downcity-f2e5c8: #f2e5c8;
+  --palette-downcity-f2f7fd: #f2f7fd;
+  --palette-downcity-f5ddda: #f5ddda;
+  --palette-downcity-f8eed9: #f8eed9;
+  --palette-downcity-fae9e7: #fae9e7;
+  --palette-downcity-fcf8ef: #fcf8ef;
+  --palette-downcity-fdf4f3: #fdf4f3;
+}

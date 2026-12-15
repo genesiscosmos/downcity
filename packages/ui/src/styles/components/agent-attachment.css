@@ -1,0 +1,161 @@
+/** Chat 附件卡片：沿用主题令牌，窄屏自适应，交互不改变布局。 */
+
+.agent-attachment-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-item);
+  background: transparent;
+  color: var(--foreground);
+}
+
+/** 文件名与类型保持同一行，窄屏优先保留文件名。 */
+.agent-attachment-info {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+.agent-attachment-info .agent-attachment-name { flex: 1; min-width: 0; }
+.agent-attachment-info .agent-attachment-type { flex: 0 0 auto; margin: 0; }
+.agent-attachment-error .agent-attachment-info { display: block; }
+
+.agent-attachment-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+}
+
+.agent-attachment-link {
+  color: inherit;
+  text-decoration: none;
+  transition: background 150ms ease;
+}
+
+.agent-attachment-link[href]:hover {
+  background: var(--interaction-hover);
+}
+
+.agent-attachment-link:focus-visible,
+.agent-attachment-preview:focus-visible,
+.agent-attachment-details summary:focus-visible {
+  outline: none;
+  background: var(--interaction-hover);
+  border-radius: var(--radius-item);
+}
+
+.agent-attachment-icon {
+  display: grid;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+}
+
+.agent-attachment-icon svg { width: 1rem; height: 1rem; }
+.agent-attachment-info { flex: 1; min-width: 0; }
+
+.agent-attachment-name {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.agent-attachment-type,
+.agent-attachment-description {
+  margin: 0.125rem 0 0;
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+
+.agent-attachment-open {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  color: var(--subtle-foreground);
+}
+
+.agent-attachment-link:hover .agent-attachment-open { color: var(--foreground); }
+
+.agent-attachment-preview {
+  display: block;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+}
+
+.agent-attachment-preview img,
+.agent-attachment-preview video {
+  display: block;
+  width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+}
+
+.agent-attachment-caption,
+.agent-attachment-status {
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.agent-attachment-error .agent-attachment-icon { color: var(--destructive); }
+
+.agent-attachment-details {
+  border-top: 1px solid var(--border-subtle);
+  color: var(--muted-foreground);
+  font-size: var(--text-2xs);
+}
+
+.agent-attachment-details summary { padding: 0.5rem 0.75rem; cursor: pointer; }
+.agent-attachment-details pre {
+  margin: 0;
+  padding: 0 0.75rem 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-attachment-link { transition: none; }
+}
+
+.agent-message-resource {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.28rem 0.42rem;
+  border-radius: var(--radius-chip);
+  color: var(--muted-foreground);
+  background: var(--surface-subtle);
+  font-size: var(--text-2xs);
+}
+
+.agent-message-resource svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: 0 0 auto;
+}
+
+.agent-message-resource span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

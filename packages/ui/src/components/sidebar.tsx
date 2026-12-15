@@ -1,12 +1,12 @@
 /** Sidebar frame with stable header slots and an optional rail in left mode. */
 import { cn } from "../lib/utils";
-import type { DowncitySidebarLayoutProps } from "../types/components";
+import type { LayoutSidebarProps } from "../types/layout";
 
 /** Applications choose the active page and may portal filters and actions into the header. */
 export function SidebarLayout({ header, children, footer, className, navigation, navigation_width = "3rem", mode = "top",
   header_height, header_controls, header_start, header_actions, header_content_ref, header_actions_ref, header_inset = "0px",
   body_ref, body_scroll = true, window_drag = false,
-}: DowncitySidebarLayoutProps) {
+}: LayoutSidebarProps) {
   const detached_header = mode !== "top";
   const show_navigation = mode === "left" && Boolean(navigation);
   const content_column = show_navigation ? 2 : 1;

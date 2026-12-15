@@ -10,7 +10,7 @@ import { Panel } from "./panel";
 import type { MenuItemShellProps, MenuSurfaceProps } from "../types/menu";
 
 /** 浮层外层：宽度、描边、背景和关闭动画；不可在此增加滚动。 */
-export const menu_surface_class_name = "dc-menu-surface dc-floating-motion min-w-52";
+export const menu_surface_class_name = "dc-menu-surface dc-floating-motion";
 /** 内层：限制可用高度并滚动，滚动条由外层圆角裁剪。 */
 export const menu_scroll_class_name = "dc-menu-scroll";
 /** 菜单项使用共享样式，宿主可显式调整布局。 */
@@ -47,7 +47,7 @@ export const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(
       return () => list.removeEventListener("wheel", stop_boundary_scroll);
     }, []);
 
-    return <Panel density="compact" ref={ref} data-surface="floating" className={cn("desktop-menu-surface", menu_surface_class_name, className)} {...props}>
+    return <Panel density="compact" ref={ref} data-surface="floating" className={cn(menu_surface_class_name, className)} {...props}>
       <Panel.Body scroll role="presentation" className={cn(menu_scroll_class_name, scroll_class_name)} ref={list_ref}>{children}</Panel.Body>
     </Panel>;
   },

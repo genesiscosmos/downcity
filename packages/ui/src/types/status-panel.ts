@@ -23,6 +23,7 @@ export interface MessageQueueProps extends ChatControlMessages {
   /** 在宿主输入区编辑完整文档。 */ edit_queued_message(message_id: string): void;
   /** 设置整队暂停状态。 */ set_queue_paused(paused: boolean): void;
   /** 将条目放到尚未发送部分的首位。 */ pin_queued_message(message_id: string): void;
+  /** 在默认发送和更多菜单前追加逐条操作；发送或编辑期间与默认操作一同锁定。 */ render_item_actions?: (message: QueuedChatMessage) => ReactNode;
   /** 定制附件与引用展示；省略时提供可展开的默认资源摘要。 */ render_resources?(input: JSONContent): ReactNode;
 }
 /** 待处理交互及其完整来源身份。 */
@@ -85,7 +86,9 @@ export interface ShellListProps extends ChatControlMessages {
 /** 宿主提供的输入区分类页；SDK 只维护导航和页面生命周期，不读取页面业务数据。 */
 export interface StatusComposerPage {
   /** 当前面板内稳定且非空的唯一标识；input、queue、interaction、sub_sessions、shells 为保留值，冲突项忽略，重复标识保留首项。 */ id: string;
-  /** 分类按钮的可读名称及可选装饰图标；不要嵌套按钮或其他交互控件，提示可用 title 提供。 */ label: ReactNode;
+  /** 分类按钮的本地化名称，供读屏和悬停、键盘聚焦提示使用。 */ label: string;
+  /** 工具栏内唯一可见的图标，随添加按钮使用统一尺寸；不嵌套交互控件。 */ icon: ReactNode;
+  /** 可选的动态说明，例如上下文用量；显示在分类名称之后。 */ hint?: string;
   /** 持续挂载的正文；仅激活时参与布局、键盘和读屏访问，自然高度为 80–240px，超出后滚动。 */ content: ReactNode;
 }
 /** 一个会话的完整状态面板。 */
@@ -104,7 +107,7 @@ export interface StatusPanelProps<Address = unknown> extends ChatControlMessages
 /** 队列文档内附件与引用的独立展示。 */
 export interface QueuedMessageResourcesProps {
   /** 队列保存的完整编辑文档。 */ input: JSONContent;
-  /** 可选宿主附件与引用渲染器。 */ host?: Pick<ChatInputHost, "render_attachment" | "render_reference">;
+  /** 可选资源预览与本地化能力；组合输入内默认继承输入实例。 */ host?: ChatInputHost;
 }
 
 /** 分类标识；空串表示输入页面，独立展示时表示浮层关闭。 */

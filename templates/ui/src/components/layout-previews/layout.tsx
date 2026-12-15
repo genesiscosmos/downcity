@@ -1,9 +1,9 @@
 /** Controlled application shell: modes preserve the page draft and panel hosts. */
 import { useState } from "react";
-import { ShellLayout, ShellPanel, SidebarLayout, MainView, MainViewHeader, MainViewBody, BayBarLayout, Button, Input, type ShellLayoutMode } from "@downcity/ui";
+import { Layout, Button, Input, type LayoutMode } from "@downcity/ui";
 
-export default function shell_layout_preview() {
-  const [mode, set_mode] = useState<ShellLayoutMode>("top");
+export default function layout_preview() {
+  const [mode, set_mode] = useState<LayoutMode>("top");
   const [sidebar_open, set_sidebar_open] = useState(true);
   const [baybar_open, set_baybar_open] = useState(true);
   const [sidebar_width, set_sidebar_width] = useState(144);
@@ -21,27 +21,27 @@ export default function shell_layout_preview() {
     </div>
     <div className="w-full overflow-x-auto rounded-lg border border-border">
       <div className="h-80 min-w-[560px]">
-        <ShellLayout mode={mode} navigation={navigation} navigation_width="4rem"
-          sidebar={<ShellPanel side="left" collapsed={!sidebar_open} width={sidebar_width} min_width={120} max_width={200}
+        <Layout mode={mode} navigation={navigation} navigation_width="4rem"
+          sidebar={<Layout.Panel side="left" collapsed={!sidebar_open} width={sidebar_width} min_width={120} max_width={200}
             on_width_change={set_sidebar_width} resize_context={mode} label="Preview sidebar" resize_label="Resize preview sidebar">
-            <SidebarLayout header={<div className="p-3 text-xs font-medium">Workspace</div>} footer={<div className="p-3 text-xs text-muted-foreground">Local</div>}>
+            <Layout.Sidebar header={<div className="p-3 text-xs font-medium">Workspace</div>} footer={<div className="p-3 text-xs text-muted-foreground">Local</div>}>
               {Array.from({ length: 12 }, (_, index) => <div key={index} className="px-3 py-2 text-xs">Document {index + 1}</div>)}
-            </SidebarLayout>
-          </ShellPanel>}
-          baybar={<ShellPanel side="right" collapsed={!baybar_open} width={baybar_width} min_width={140} max_width={220}
+            </Layout.Sidebar>
+          </Layout.Panel>}
+          baybar={<Layout.Panel side="right" collapsed={!baybar_open} width={baybar_width} min_width={140} max_width={220}
             on_width_change={set_baybar_width} resize_context={mode} label="Preview baybar" resize_label="Resize preview baybar">
-            <BayBarLayout tabs={<span className="min-w-0 flex-1 truncate text-xs">Details</span>} header_end_reserve="0.5rem">
+            <Layout.BayBar tabs={<span className="min-w-0 flex-1 truncate text-xs">Details</span>} header_end_reserve="0.5rem">
               <div className="p-3 text-xs text-muted-foreground">Select a document to inspect its details.</div>
-            </BayBarLayout>
-          </ShellPanel>}>
-          <MainView><MainViewHeader title={active_page} /><MainViewBody>
+            </Layout.BayBar>
+          </Layout.Panel>}>
+          <Layout.Main><Layout.Header title={active_page} /><Layout.Body>
             <div className="space-y-3 overflow-y-auto p-3 text-xs text-muted-foreground">
               <p>The draft stays mounted when navigation changes.</p>
               <Input aria-label="Persistent preview draft" placeholder="Write a note…" value={draft} onChange={event => set_draft(event.target.value)} />
               <p>Drag panel edges, or focus an edge and use arrows, Shift + arrows, Home or End.</p>
             </div>
-          </MainViewBody></MainView>
-        </ShellLayout>
+          </Layout.Body></Layout.Main>
+        </Layout>
       </div>
     </div>
   </div>;

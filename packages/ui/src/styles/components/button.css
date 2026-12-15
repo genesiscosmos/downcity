@@ -119,6 +119,10 @@
   .dc-button:where([data-selected="true"], [aria-pressed="true"]):where(:active) {
     background-color: var(--button-selected-pressed-background, var(--button-pressed-background));
   }
+  /* Monochrome links need a visible cue even before hover. */
+  @scope ([data-theme="downcity"]) to ([data-theme]) {
+    .dc-button:where([data-variant="link"]) { text-decoration: underline; text-underline-offset: 4px; }
+  }
   .dc-button:where([data-variant="link"]):where(:hover, :active) { text-decoration: underline; text-underline-offset: 4px; }
   .dc-button:where(:disabled, [data-disabled], [aria-disabled="true"]) {
     background-color: var(--button-disabled-background);

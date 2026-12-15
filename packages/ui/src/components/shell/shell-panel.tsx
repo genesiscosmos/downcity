@@ -5,14 +5,14 @@
  */
 import { useLayoutEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import type { ShellPanelProps } from "../../types/shell-layout";
+import type { LayoutPanelProps } from "../../types/layout";
 import { PanelResizeHandle } from "./panel-resize-handle";
 /** Only visibility changes animate; external resize is applied immediately. */
 const panel_transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** 两侧面板始终处于普通布局流，宽度动画与调宽把手复用同一宿主原语。 */
 export function ShellPanel({ side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
-  on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: ShellPanelProps) {
+  on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: LayoutPanelProps) {
   const target_width = collapsed ? 0 : width;
   const last_content_width = useRef(width);
   if (!collapsed) last_content_width.current = width;

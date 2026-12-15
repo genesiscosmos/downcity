@@ -1,27 +1,27 @@
 /** Composer state/control pairs. Each painted shell state selects nearby fixed neutral fills. */
 
 [data-theme="downcity"] {
-  --theme-composer-normal-control-hover: var(--palette-foundation-e4e4e4);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-dedede);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-dadada);
+  --theme-composer-normal-control-hover: var(--palette-foundation-e5e5e5);
+  --theme-composer-normal-control-pressed: var(--palette-foundation-e0e0e0);
+  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-dcdcdc);
   --theme-composer-hover-control-hover: var(--palette-foundation-e2e2e2);
   --theme-composer-hover-control-pressed: var(--palette-foundation-dcdcdc);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-d8d8d8);
+  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-dadada);
   --theme-composer-focus-control-hover: var(--palette-foundation-e0e0e0);
   --theme-composer-focus-control-pressed: var(--palette-foundation-dadada);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-d6d6d6);
+  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-d8d8d8);
 }
 
 [data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
-  --theme-composer-normal-control-hover: var(--palette-control-212121);
-  --theme-composer-normal-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-191919);
-  --theme-composer-hover-control-hover: var(--palette-control-212121);
-  --theme-composer-hover-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-hover-control-selected-pressed: var(--palette-foundation-191919);
-  --theme-composer-focus-control-hover: var(--palette-control-212121);
-  --theme-composer-focus-control-pressed: var(--palette-foundation-1d1d1d);
-  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-191919);
+  --theme-composer-normal-control-hover: var(--palette-foundation-3e3e3e);
+  --theme-composer-normal-control-pressed: var(--palette-control-464646);
+  --theme-composer-normal-control-selected-pressed: var(--palette-foundation-4a4a4a);
+  --theme-composer-hover-control-hover: var(--palette-foundation-424242);
+  --theme-composer-hover-control-pressed: var(--palette-foundation-484848);
+  --theme-composer-hover-control-selected-pressed: var(--palette-control-4c4c4c);
+  --theme-composer-focus-control-hover: var(--palette-control-464646);
+  --theme-composer-focus-control-pressed: var(--palette-foundation-4a4a4a);
+  --theme-composer-focus-control-selected-pressed: var(--palette-foundation-505050);
 }
 
 

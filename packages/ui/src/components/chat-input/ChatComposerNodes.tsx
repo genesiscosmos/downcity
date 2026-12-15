@@ -5,10 +5,8 @@ import { chat_reference_plain_text } from "./session-reference";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import { TbBraces, TbFile, TbPhoto, TbX } from "./input-icons";
-import { InputAttachment as ChatAttachmentBlock } from "./host";
+import { ChatAttachmentBlock, ChatReferenceBlock } from "./ChatResources";
 import type { ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatReferenceNodeAttributes } from "../../types/chat-input";
-import { InputReference as ChatReferenceBlock } from "./host";
-import { use_chat_input_host } from "./host";
 
 /** 编辑器内附件沿正文基线排布，与引用保持一致，避免外层居中造成胶囊下偏。 */
 function ChatAttachmentView({ node, deleteNode, editor }: NodeViewProps) {
@@ -20,9 +18,8 @@ function ChatAttachmentView({ node, deleteNode, editor }: NodeViewProps) {
 
 /** 引用节点沿正文基线排布，避免外层再次居中导致胶囊文字偏移；点击预览完整内容。 */
 function ChatReferenceView({ node, deleteNode, editor }: NodeViewProps) {
-  const translate = use_chat_input_host().translate;
   const attributes = node.attrs as ChatReferenceNodeAttributes;
-  return <NodeViewWrapper as="span" className="inline align-baseline"><span contentEditable={false}><ChatReferenceBlock reference={attributes} on_remove={editor.isEditable ? deleteNode : undefined} remove_label={translate("composer.remove_reference")} /></span></NodeViewWrapper>;
+  return <NodeViewWrapper as="span" className="inline align-baseline"><span contentEditable={false}><ChatReferenceBlock reference={attributes} on_remove={editor.isEditable ? deleteNode : undefined} /></span></NodeViewWrapper>;
 }
 
 /** 编辑器内结构化数据 part 的紧凑预览。 */

@@ -62,7 +62,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(fun
           data-slot="popover-content"
           data-surface="floating"
           className={(state) => cn(
-            "desktop-popover-popup dc-popover dc-floating-motion",
+            "dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,
           )}
           {...props}

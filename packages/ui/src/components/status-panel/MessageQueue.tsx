@@ -35,6 +35,7 @@ function MessageQueueContent(props: MessageQueueProps) {
           {is_editing ? <TbPencil className="size-3" aria-hidden="true" /> : message.sending ? <TbLoader2 className="status-panel-queue-icon size-3 animate-spin" /> : <TbCornerDownRight className="status-panel-queue-placeholder size-3" />}
         </span>
           <div className="downcity-writing-text chat-text-size-content min-w-0 flex-1"><span className="chat-queued-message-text block whitespace-pre-wrap break-words">{text || translate("queue.contents", { count: atom_count })}</span>{atom_count ? (props.render_resources?.(message.input) ?? <QueuedMessageResources input={message.input} />) : null}</div>
+          {props.render_item_actions ? <span inert={message.sending || editing} className="inline-flex shrink-0 items-center gap-0.5 empty:hidden">{props.render_item_actions(message)}</span> : null}
           <StatusPanelButton size="inline-icon" aria-label={translate("queue.send_now")} title={translate("queue.send_now")} disabled={message.sending || editing} onClick={() => void props.send_queued_message(message.message_id)}><TbCornerDownRight /></StatusPanelButton>
           <Menu>
             <Menu.Trigger render={<StatusPanelButton size="inline-icon" aria-label={translate("queue.more")} title={translate("queue.more")} disabled={message.sending || editing}><TbDots /></StatusPanelButton>} />

@@ -2,7 +2,7 @@
 /**
  * 状态分类可独立通过 Popover 展示，也可组合编辑器正文和操作区，在原输入位置通过底部工具栏页签切换。
  * 选择属于当前会话；每个新待处理交互可自动打开一次，分类清空后回到输入。
- * 辅助页保留宿主明暗模式，以相连的底部页签和 raised 内容面板表达状态，输入页使用 subtle 表面。
+ * 组合时以圆形图标切换状态，名称和数量通过提示与辅助技术提供；独立浮层保留文字分类。
  * 编辑器、交互表单和宿主分类页持续挂载，隐藏页面退出焦点与辅助技术访问。
  * 会话或交互身份变化时释放临时输入；这里只保存已提交身份，不保存答案或私密值。
  */
@@ -11,6 +11,7 @@ import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQue
 import { Panel } from "../panel";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Button } from "../button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import { ThemeContainer } from "../theme-container";
 import { use_composer_theme } from "./use_composer_theme";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
@@ -115,22 +116,16 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
     if (!scroller) return;
     const viewport = scroller.getBoundingClientRect();
     const button = trigger.getBoundingClientRect();
-    // 与键盘 scrollIntoView 共用 CSS 的弧线留白，让页签及两侧轮廓一起进入视口。
-    const style = getComputedStyle(trigger);
-    const left = button.left - (parseFloat(style.scrollMarginInlineStart) || 0)
-      - (parseFloat(getComputedStyle(scroller).scrollPaddingInlineStart) || 0);
-    const right = button.right + (parseFloat(style.scrollMarginInlineEnd) || 0);
-    if (left < viewport.left) scroller.scrollLeft += left - viewport.left;
-    else if (right > viewport.right) scroller.scrollLeft += right - viewport.right;
+    if (button.left < viewport.left) scroller.scrollLeft += button.left - viewport.left;
+    else if (button.right > viewport.right) scroller.scrollLeft += button.right - viewport.right;
   }, [active_tab, Boolean(composer), has_content]);
   if (!has_content && !composer) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
-    ...host_pages.map(page => ({ value: page.id, label: page.label })),
-    ...(queue_count ? [{ value: "queue" as const, label: <StatusPillLabel icon={<TbCreativeCommonsNd />} label={translate("status_panel.queue")} count={queue_count} /> }] : []),
-    ...(interaction_count ? [{ value: "interaction" as const, label: <StatusPillLabel icon={<TbMessageQuestion />} label={translate("status_panel.interaction")} count={interaction_count} /> }] : []),
-    ...(sub_session_count ? [{ value: "sub_sessions" as const, label: <StatusPillLabel icon={has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />} label={translate("status_panel.sessions")} count={sub_session_count} /> }] : []),
-    ...(shell_count ? [{ value: "shells" as const, label: <StatusPillLabel icon={<TbTerminal2 />} label={translate("status_panel.shells")} count={shell_count} /> }] : []),
-  ];
+    { value: "queue", icon: <TbCreativeCommonsNd />, label: translate("status_panel.queue"), count: queue_count },
+    { value: "interaction", icon: <TbMessageQuestion />, label: translate("status_panel.interaction"), count: interaction_count },
+    { value: "sub_sessions", icon: has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />, label: translate("status_panel.sessions"), count: sub_session_count },
+    { value: "shells", icon: <TbTerminal2 />, label: translate("status_panel.shells"), count: shell_count },
+  ].filter(option => option.count > 0);
   // 两种展示方式共享内容与提交状态；切换分类只隐藏页面，不卸载其中的表单。
   const pages = [
     { value: "queue", content: queue ? <MessageQueue {...queue} hide_header_title={Boolean(composer)} hide_header_actions={Boolean(composer)} edit_queued_message={(id) => {
@@ -149,77 +144,86 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
     ...host_pages.map(page => ({ value: page.id, content: page.content })),
   ];
   const error_message = error ? <p role="alert" className="status-panel-error px-3 pb-2 text-2xs">{error}</p> : null;
-  if (composer) return <ThemeContainer {...composer.container_props}
-    className={`${composer.container_props.className} chat-status-shell`}
-    variant={host_theme.variant} mode={host_theme.mode}
-    data-surface="subtle" data-composer-view={active_tab ? "status" : "input"}>
-    <section ref={composer_ref} className="chat-status-panel chat-status-composer flex min-w-0 flex-col"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape" || !active_tab || event.defaultPrevented) return;
-        event.preventDefault();
-        set_selected_tab("");
-        // Escape 与返回按钮使用同一聚焦协议，在页面解除 inert 后恢复编辑器。
-        request_input_focus(current => current + 1);
-      }}>
-      <div data-composer-body data-surface={active_tab ? "raised" : undefined} className="chat-status-body">
-        <div id={`${panel_id}-input-content`} hidden={!!active_tab} inert={!!active_tab} data-composer-input>{composer.content}</div>
-        {pages.map((page) => <div key={page.value} id={`${panel_id}-${encodeURIComponent(page.value)}-content`} role="region"
-          aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page={page.value}
-          data-composer-host-page={host_pages.some(host_page => host_page.id === page.value) || undefined}
-          hidden={active_tab !== page.value} inert={active_tab !== page.value}>{page.content}</div>)}
-      </div>
-      {error_message}
-      <div className="chat-composer-actions" data-composer-toolbar>
-        <div ref={input_action_ref} className="chat-status-input-action">
-          <div hidden={!!active_tab} inert={!!active_tab}>{composer.add_content}</div>
-          {active_tab && <Button variant="ghost" size="icon" className="rounded-full" data-composer-return
-            aria-controls={`${panel_id}-input-content`}
-            aria-label={translate("status_panel.return_to_input")} title={translate("status_panel.return_to_input")}
-            onClick={() => { set_selected_tab(""); request_input_focus(current => current + 1); }}>
-            <TbArrowLeft aria-hidden="true" />
-          </Button>}
+  if (composer) {
+    const actions = [
+      ...host_pages.map(({ id, icon, label, hint }) => ({ value: id, icon, name: hint ? `${label} · ${hint}` : label })),
+      ...options.map(({ value, icon, label, count }) => ({ value, icon, name: `${label} · ${count}` })),
+    ];
+    return <ThemeContainer {...composer.container_props}
+      className={`${composer.container_props.className} chat-status-shell`}
+      variant={host_theme.variant} mode={host_theme.mode}
+      data-surface="subtle" data-composer-view={active_tab ? "status" : "input"}>
+      <section ref={composer_ref} className="chat-status-panel chat-status-composer flex min-w-0 flex-col"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !active_tab || event.defaultPrevented) return;
+          event.preventDefault();
+          set_selected_tab("");
+          // Escape 与返回按钮使用同一聚焦协议，在页面解除 inert 后恢复编辑器。
+          request_input_focus(current => current + 1);
+        }}>
+        <div data-composer-body data-surface={active_tab ? "inset" : undefined} className="chat-status-body">
+          <div id={`${panel_id}-input-content`} hidden={!!active_tab} inert={!!active_tab} data-composer-input>{composer.content}</div>
+          {pages.map((page) => <div key={page.value} id={`${panel_id}-${encodeURIComponent(page.value)}-content`} role="region"
+            aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page={page.value}
+            data-composer-host-page={host_pages.some(host_page => host_page.id === page.value) || undefined}
+            hidden={active_tab !== page.value} inert={active_tab !== page.value}>{page.content}</div>)}
         </div>
-        <div ref={navigation_ref} hidden={!has_content} className="chat-status-navigation">
-        <div role="group" aria-label={translate("status_panel.label")}
-          className="chat-status-options"
-          onKeyDown={(event) => {
-            const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-            if (!direction && event.key !== "Home" && event.key !== "End") return;
-            const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-status-option]"));
-            const current_index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-            if (current_index < 0) return;
-            event.preventDefault();
-            const next_index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current_index + direction + buttons.length) % buttons.length;
-            buttons[next_index].focus({ preventScroll: true });
-            buttons[next_index].scrollIntoView({ block: "nearest", inline: "nearest" });
-          }}>
-          <div className="chat-status-tab-list">
-          {options.map((option) => <Button key={option.value} id={`${panel_id}-${encodeURIComponent(option.value)}`} variant="ghost" size="xs"
-            data-status-option={option.value} aria-pressed={active_tab === option.value}
-            data-surface={active_tab === option.value ? "raised" : undefined}
-            aria-controls={`${panel_id}-${encodeURIComponent(option.value)}-content`}
-            onClick={() => {
-              set_selected_tab(active_tab === option.value ? "" : option.value);
-              // 再次激活当前分类也是明确返回，和返回按钮共用提交后的选区恢复。
-              if (active_tab === option.value) request_input_focus(current => current + 1);
-            }}
-            className="chat-status-tab text-2xs"><span aria-hidden="true" className="chat-status-tab-shape" /><span className="chat-status-tab-label">{option.label}</span></Button>)}
+        {error_message}
+        <div className="chat-composer-actions" data-composer-toolbar>
+          <div ref={input_action_ref} className="chat-status-input-action">
+            <div hidden={!!active_tab} inert={!!active_tab}>{composer.add_content}</div>
+            {active_tab && <Button variant="ghost" size="icon" className="rounded-full" data-composer-return
+              aria-controls={`${panel_id}-input-content`}
+              aria-label={translate("status_panel.return_to_input")} title={translate("status_panel.return_to_input")}
+              onClick={() => { set_selected_tab(""); request_input_focus(current => current + 1); }}>
+              <TbArrowLeft aria-hidden="true" />
+            </Button>}
           </div>
+          <div ref={navigation_ref} hidden={!has_content} className="chat-status-navigation">
+            <div role="group" aria-label={translate("status_panel.label")}
+              className="chat-status-tab-list"
+              onKeyDown={(event) => {
+                const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+                if (!direction && event.key !== "Home" && event.key !== "End") return;
+                const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-status-option]"));
+                const current_index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+                if (current_index < 0) return;
+                event.preventDefault();
+                const next_index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 : (current_index + direction + buttons.length) % buttons.length;
+                buttons[next_index].focus({ preventScroll: true });
+                buttons[next_index].scrollIntoView({ block: "nearest", inline: "nearest" });
+              }}>
+              {actions.map(({ value, icon, name }) => {
+                const id = `${panel_id}-${encodeURIComponent(value)}`;
+                const selected = active_tab === value;
+                return <Tooltip key={value}>
+                  <TooltipTrigger id={id} render={<Button variant="ghost" size="icon" className="chat-status-tab rounded-full" />}
+                    data-status-option={value} aria-label={name} aria-pressed={selected} aria-controls={`${id}-content`}
+                    onClick={() => {
+                      set_selected_tab(selected ? "" : value);
+                      if (selected) request_input_focus(current => current + 1);
+                    }}>
+                    <span className="flex" aria-hidden="true">{icon}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>{name}</TooltipContent>
+                </Tooltip>;
+              })}
+            </div>
+            {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} /></div>}
+          </div>
+          <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
+          <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
         </div>
-        {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} /></div>}
-      </div>
-        <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
-        <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
-      </div>
-    </section>
-  </ThemeContainer>;
-  return <section className="chat-composer-context-row chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
+      </section>
+    </ThemeContainer>;
+  }
+  return <section className="chat-status-standalone chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
     <Popover open={!!active_tab} triggerId={active_tab ? `${panel_id}-${active_tab}` : null}
       onOpenChange={(open, details) => {
         set_selected_tab(open ? options.find((option) => `${panel_id}-${option.value}` === details.trigger?.id)?.value ?? "" : "");
       }}>
       <div data-surface="subtle" role="group" aria-label={translate("status_panel.label")}
-        className="chat-status-surface pill-switcher status-panel-tabs relative isolate inline-flex h-auto min-h-(--ui-control-height-32) w-fit max-w-full flex-wrap items-center rounded-full p-1"
+        className="chat-status-surface dc-selector status-panel-tabs flex-wrap"
         onKeyDown={(event) => {
           const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;
           if (!direction && event.key !== "Home" && event.key !== "End") return;
@@ -233,9 +237,8 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
         }}>
         {options.map((option) => <PopoverTrigger key={option.value} id={`${panel_id}-${option.value}`}
           data-status-option={option.value}
-          data-pill-option={option.value}
-          className="relative inline-flex h-(--ui-control-height-24) min-w-0 max-w-full shrink-0 cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap rounded-full px-2.5 text-2xs leading-none outline-none">
-          <span data-pill-label className="inline-flex min-w-0 max-w-full">{option.label}</span>
+          className="dc-selector-item max-w-full shrink-0 overflow-hidden">
+          <span className="dc-selector-label"><StatusPillLabel {...option} /></span>
         </PopoverTrigger>)}
       </div>
       <PopoverContent id={panel_id} side="top" align="start" sideOffset={8} keepMounted
@@ -251,7 +254,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   </section>;
 }
 
-/** 分类胶囊共用图标、名称与数量 tag；收起和展开采用相同布局。 */
+/** 独立浮层的分类入口同时显示图标、名称与数量。 */
 function StatusPillLabel({ icon, label, count }: StatusPillLabelProps) {
   return <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
     <span aria-hidden="true" className="flex shrink-0 items-center [&_svg]:size-3.5">{icon}</span>

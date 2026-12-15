@@ -96,6 +96,22 @@ export type DowncityChatSubmitMode = "send" | "queue" | "steer";
 export interface DowncityChatSubmitInput { /** 原始富文本编辑文档，仅用于本地队列显示和完整编辑，不发送至 Session。 */ document?: import("@tiptap/core").JSONContent; /** 从富文本按原位投影的正文、引用、附件与数据；存在时提交这些 parts。 */ parts?: import("./chat-document").ChatComposerPart[]; /** 输入正文。 */ text: string; /** 输入附件。 */ attachments: DowncityChatSubmitAttachment[]; }
 /** 自定义消息渲染参数。 */
 export interface DowncityChatMessageRenderProps { /** 当前消息。 */ message: DowncityChatMessage; }
+/** 可独立嵌入侧栏的会话列表。选中状态、分页数据与所有写操作由宿主持有。 */
+export interface ChatHistoryProps {
+  /** 按宿主排序展示的历史会话。 */ threads: readonly DowncityChatThread[];
+  /** 当前选中会话的稳定标识。 */ current_thread_id?: string;
+  /** 显示列表标题，宿主已有标题时可关闭。 */ show_header?: boolean;
+  /** 初次加载期间显示进度并阻止重复分页。 */ loading?: boolean;
+  /** 存在下一页时显示加载按钮。 */ has_more?: boolean;
+  /** 仅锁定分页按钮，已有会话仍可操作。 */ loading_more?: boolean;
+  /** 禁用选择、行操作和分页，保留列表滚动。 */ disabled?: boolean;
+  /** 翻译历史列表及无障碍标签，缺省继承上层文案。 */ translate?: DowncityChatPanelProps["translate"];
+  /** 选择一条会话。 */ on_select?: DowncityChatPanelProps["on_select_thread"];
+  /** 点击默认归档按钮；未提供时不显示该按钮。 */ on_archive?: DowncityChatPanelProps["on_archive_thread"];
+  /** 请求宿主追加下一页会话。 */ on_load_more?: DowncityChatPanelProps["on_load_more_threads"];
+  /** 替换默认归档按钮；操作与选择按钮并列，返回 null 可隐藏操作。 */ render_thread_actions?: (thread: DowncityChatThread) => React.ReactNode;
+}
+
 /** Chat Panel 属性。 */
 export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "title" | "translate">, Pick<ChatRecoveryProps, "model_retry"> {
   /** 可选 Chat runtime；提供后由 runtime 持有消息、状态和提交逻辑。 */
@@ -127,16 +143,21 @@ export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithout
   /** 停止生成。 */ on_stop?: () => void | Promise<void>;
   /** 响应当前 Session Interaction。 */ on_respond_interaction?: (interaction_id: string, response: unknown) => void | Promise<void>;
   /** 自定义 Interaction 呈现器；未提供时使用内置呈现。 */ render_interaction?: (props: { part: DowncityChatMessagePart; on_respond_interaction?: DowncityChatPanelProps["on_respond_interaction"] }) => React.ReactNode;
-  /** 打开附件选择。 */ on_attach?: () => void;
+  /** 接管默认输入栏的添加按钮；省略时使用内置文件和图片菜单。 */ on_attach?: () => void;
   /** 新建会话。 */ on_create_thread?: () => void | Promise<void>;
   /** 选择会话。 */ on_select_thread?: (thread_id: string) => void | Promise<void>;
   /** 归档会话。 */ on_archive_thread?: (thread_id: string) => void | Promise<void>;
   /** 加载更多会话。 */ on_load_more_threads?: () => void | Promise<void>;
-  /** 自定义消息渲染。 */ render_message?: (props: DowncityChatMessageRenderProps) => React.ReactNode;
+  /** 替换整段正文，优先于逐个 Part 渲染；操作区独立。 */ render_message?: (props: DowncityChatMessageRenderProps) => React.ReactNode;
+  /** 按原顺序定制 Part；undefined 沿用默认分组，null 跳过，其余节点单独展示。 */ render_part?: (part: DowncityChatMessagePart, message: DowncityChatMessage) => React.ReactNode;
+  /** 用户消息的 meta 或 Agent 消息的 actions；省略时沿用各自默认操作。 */ render_message_actions?: (props: DowncityChatMessageRenderProps) => React.ReactNode;
+  /** 同时控制 Agent 名称行与头像；省略时沿用 AgentChatMessage 默认值。 */ show_agent_identity?: boolean;
+  /** 自定义无可见消息时的内容，返回 null 不显示空态。 */ render_empty?: () => React.ReactNode;
+  /** 完整替换 ChatComposer（含状态面板和草稿）；返回 null 可提供只读对话。 */ render_composer?: () => React.ReactNode;
   /** 当前进程仍可重试的消息标识。 */ retry_message_id?: string;
   /** 重试当前有效的失败请求。 */ on_retry_message?: (message_id: string) => Promise<void>;
   /** 顶部自定义操作。 */ render_header_actions?: () => React.ReactNode;
   /** 完整活动块的宿主能力；默认提供内建展示，Power 与导航按需适配。 */ activity_host?: import("./activity-host").ActivityHost;
-  /** 输入框上方共享状态面板；宿主持有跨来源交互与子会话能力，本地队列由 runtime 适配。 */ status_panel?: Omit<import("./status-panel").StatusPanelProps, "queue">;
+  /** 与默认输入共用外壳的状态面板；宿主持有跨来源交互与子会话能力，本地队列由 runtime 适配。 */ status_panel?: Omit<import("./status-panel").StatusPanelProps, "queue" | "composer">;
   /** 底部自定义内容。 */ render_footer?: () => React.ReactNode;
 }

@@ -8,8 +8,9 @@ import { schedule_composer_focus } from "./composer_focus";
 import { Fragment, Slice } from "@tiptap/pm/model";
 import { EditorState, Selection } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { TbArrowUp, TbLoader2, TbPaperclip, TbPhoto, TbPlus, TbSquare } from "./input-icons";
-import { InputButton as Button, InputMenu as DropdownMenu, InputMenuContent as DropdownMenuContent, InputMenuItem as DropdownMenuItem, InputMenuTrigger as DropdownMenuTrigger } from "./input-controls";
+import { TbArrowsDiagonal, TbArrowsDiagonalMinimize2 } from "react-icons/tb";
+import { TbArrowUp, TbLoader2, TbPaperclip, TbSquare } from "./input-icons";
+import { InputButton as Button, AttachmentAction } from "./input-controls";
 import { ComposerMentionMenu } from "./ComposerMentionMenu";
 import { ComposerCaretMenu } from "./ComposerCaretMenu";
 import type { ChatInputSubmitMode } from "../../types/chat-input";
@@ -138,7 +139,8 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
 
   /** 每次编辑事务共用一份光标上下文，相同查询不重复触发渲染。 */
   const update_queries = useCallback((current_editor: Editor) => {
-    const { compact, attachments } = props_ref.current;
+    const { compact } = props_ref.current;
+    const attachments = props_ref.current.attachments !== true && props_ref.current.attachments;
     const members = props_ref.current.members;
     const { $from } = current_editor.state.selection;
     let next_slash_query: ComposerQuery | undefined;
@@ -190,7 +192,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
   }, [flush_pending_draft]);
 
   useEffect(() => {
-    if (!props.attachments) {
+    if (!props.attachments || props.attachments === true) {
       set_workspace_files([]);
       set_file_query(undefined);
       return;
@@ -370,7 +372,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     content: props.draft_content,
     editable: !props.read_only,
       editorProps: {
-      attributes: { class: "desktop-document-editor chat-input-editor downcity-writing-text", "data-chat-input": "true", spellcheck: String(props.spellcheck_enabled) },
+      attributes: { class: "chat-input-editor downcity-writing-text", "data-chat-input": "true", spellcheck: String(props.spellcheck_enabled) },
       handleDOMEvents: {
         keyup: () => { plain_paste_ref.current = false; return false; },
         blur: () => { plain_paste_ref.current = false; return false; },
@@ -520,7 +522,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
         // 只有 Enter 策略需要文档结构，普通输入和方向键直接交给编辑器。
         if (event.key !== "Enter") return false;
         const { $from } = view.state.selection;
-        const action = resolve_chat_composer_enter_action(event, view.state.doc.toJSON(), props_ref.current.multiline_enter, {
+        const action = resolve_chat_composer_enter_action(event, view.state.doc.toJSON(), props_ref.current.multiline_enter ?? (props_ref.current.expanded && !props_ref.current.compact), {
           in_code: Boolean($from.parent.type.spec.code),
           block_text: $from.parent.isTextblock ? $from.parent.textBetween(0, $from.parentOffset, "\n", "\0") : undefined,
         });
@@ -667,15 +669,15 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
   const slash_commands = useMemo(() => {
     const commands: ChatSlashCommand[] = [
       ...(!props.attachments ? [] : [
-        { command_id: "attach", title: "/attach", description: translate_chat("composer.attach_file"), keywords: ["file", "attachment"], run: () => file_input_ref.current?.click() },
-        { command_id: "image", title: "/image", description: translate_chat("composer.attach_image"), keywords: ["photo", "image"], run: () => image_input_ref.current?.click() },
+        { command_id: "attach", title: "/attach", description: translate_chat("composer.attach_file"), keywords: ["file", "attachment"], run: props.on_attach ?? (() => file_input_ref.current?.click()) },
+        { command_id: "image", title: "/image", description: translate_chat("composer.attach_image"), keywords: ["photo", "image"], run: props.on_attach ?? (() => image_input_ref.current?.click()) },
       ]),
       { command_id: "clear", title: "/clear", description: translate_chat("composer.clear"), keywords: ["reset", "clear"], run: () => { renew_async_target(); editor_ref.current?.commands.clearContent(); } },
     ];
     commands.push(...(props.commands ?? []));
     const query = slash_query?.query.toLowerCase() ?? "";
     return commands.filter((command) => !query || `${command.title} ${command.keywords.join(" ")}`.toLowerCase().includes(query)).slice(0, 8);
-  }, [props.attachments, props.commands, renew_async_target, slash_query?.query, translate_chat]);
+  }, [props.attachments, props.on_attach, props.commands, renew_async_target, slash_query?.query, translate_chat]);
 
   const file_candidates = useMemo(() => {
     const query = file_query?.query.toLowerCase() ?? "";
@@ -684,8 +686,17 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
 
   file_candidates_ref.current = file_candidates;
   const member_candidates = useMemo(() => {
-    const query = member_query?.query.toLowerCase() ?? "";
-    return (props.members ?? []).filter((member) => !query || member.agent_id.toLowerCase().includes(query) || member.name.toLowerCase().includes(query)).slice(0, 8);
+    const query = member_query?.query ?? "";
+    const normalized = query.toLowerCase();
+    const candidates: ChatInputMember[] = [];
+    for (const member of props.members ?? []) {
+      if (!query || member.agent_id.toLowerCase().includes(normalized) || member.name.toLowerCase().includes(normalized)
+        || member.search_terms?.some(term => term.toLowerCase().includes(normalized)) || member.matches_query?.(query)) {
+        candidates.push(member);
+        if (candidates.length === 8) break;
+      }
+    }
+    return candidates;
   }, [member_query?.query, props.members]);
   member_candidates_ref.current = member_candidates;
   useEffect(() => {
@@ -700,7 +711,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     const attachments = props_ref.current.attachments;
     const query = file_query_ref.current;
     const target = capture_async_target();
-    if (!attachments || !target?.editor.isEditable || !query) return;
+    if (!attachments || attachments === true || !target?.editor.isEditable || !query) return;
     target.editor.chain().focus().deleteRange({ from: query.from, to: query.to }).run();
     set_file_query(undefined);
     set_member_query(undefined);
@@ -735,50 +746,51 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
       && props_ref.current.draft_scope === props.draft_scope && !props_ref.current.read_only);
   }, [editor, props.editor_key, props.draft_scope]);
 
+  const expanded = Boolean(props.expanded && !props.compact);
+  const expand_action = expanded ? "composer.collapse" : "composer.expand";
+  const ExpandIcon = expanded ? TbArrowsDiagonalMinimize2 : TbArrowsDiagonal;
   const content = <>
     <input ref={file_input_ref} type="file" multiple hidden accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.docx,.xlsx,.pptx" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
-    {attachment_error ? <div className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
+    {attachment_error ? <div role="alert" className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
     {editor && (member_query || (file_query && file_candidates.length > 0)) ? <ComposerCaretMenu editor={editor} dismiss={dismiss_mention_menu}>
       {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : <div data-surface="floating" className="dc-menu-surface chat-composer-candidate-menu w-72 p-1">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="dc-menu-item gap-2 rounded-chip" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div>}
     </ComposerCaretMenu> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : null}
-    {/* 横向留白放在滚动区内部，滚动条贴齐外壳；正文和工具栏保留相同的左侧对齐。 */}
-    <div className="chat-composer-editor min-h-20 max-h-60 w-full overflow-y-auto px-2 py-1">
+    {/* 标准输入由可编辑节点承接留白，滚动容器只限制高度。 */}
+    <div className={`chat-composer-editor max-h-60 w-full overflow-y-auto ${props.compact ? "min-h-20 px-2 py-1" : "min-h-26 flex flex-col"}`}>
       <EditorContent editor={editor} className="chat-composer-content" />
     </div>
   </>;
-  const add_content = props.attachments && !props.compact ? <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon" className="chat-composer-add rounded-full" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting || props.read_only} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => file_input_ref.current?.click()}><TbPaperclip className="size-4" /><span>{translate_chat("composer.attach_file")}</span></DropdownMenuItem>
-            <DropdownMenuItem onClick={() => image_input_ref.current?.click()}><TbPhoto className="size-4" /><span>{translate_chat("composer.attach_image")}</span></DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu> : null;
+  const add_content = props.attachments && !props.compact && !props.text_only ? <AttachmentAction
+    disabled={submitting || props.read_only} translate={translate_chat} on_attach={props.on_attach}
+    pick_file={() => file_input_ref.current?.click()} pick_image={() => image_input_ref.current?.click()} /> : null;
   const toolbar = <div inert={input_locked || props.read_only} className="chat-composer-toolbar flex min-w-0 items-center gap-1">
         {!props.compact || props.task_inline ? props.toolbar : null}
       </div>;
   const submit = <div className="chat-composer-submit flex shrink-0 items-center gap-1">
-        {/*
-          展开/收起入口的显示时机由场景决定（见 `expand_visibility`）。
-          判空用编辑器自己的 `input_empty` 而不是草稿快照：草稿写入 store 有 300ms 防抖，
-          读快照会让按钮晚一拍才出现。
-        */}
-        {props.expand && (!input_empty || props.expand_visibility === "always") ? <span className="chat-composer-expand flex">{props.expand}</span> : null}
+        {/* 使用实时编辑器判空，避免等待草稿防抖；收起入口始终可用。 */}
+        {props.on_expanded_change && !props.compact && (expanded || !input_empty) ? <span className="chat-composer-expand flex">
+          <Button type="button" size="icon" className="rounded-full" aria-label={translate_chat(expand_action)}
+            title={translate_chat(`${expand_action}_hint`)} onClick={() => props.on_expanded_change?.(!expanded)}><ExpandIcon className="size-4" /></Button>
+        </span> : null}
         {!props.compact || props.task_inline ? props.submit_toolbar : null}
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
           <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || submitting || input_empty} onClick={() => void submit_message("send")}>{props.edit_mode.confirm_label}</Button>
-        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="chat-composer-primary-action" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
+        </> : props.compact || props.task_inline ? <Button type="button" variant="primary" disabled={props.read_only || props.submit_disabled || busy || stopping || submitting || (input_empty && !props.can_confirm_empty)} onClick={() => void (input_empty ? props.confirm_empty?.() : submit_message("send"))}>{busy || submitting ? <TbLoader2 className="size-4 animate-spin" /> : null}{props.submit_label || "提交"}</Button> : show_stop ? stop_button : <Button type="button" onClick={() => void submit_message("send")} disabled={props.read_only || props.submit_disabled || stopping || submitting || input_empty} size="icon" variant="primary" className="chat-composer-primary-action chat-composer-send" aria-label={props.submit_label || translate_chat(queues_submission ? "composer.queue_message" : "composer.send_message")} title={props.submit_label || translate_chat(queues_submission ? "composer.queue_message_hint" : "composer.send_message")}>{submitting || (props.read_only && busy) ? <TbLoader2 className="size-4 animate-spin" /> : <TbArrowUp />}</Button>}
       </div>;
-  const slots: PromptInputSurfaceSlots = { content, add_content, toolbar, submit,
+  const slots: PromptInputSurfaceSlots = { content, add_content, toolbar, submit, error: attachment_error || undefined,
     focus_input,
     container_props: {
     role: props.edit_mode ? "group" : undefined,
     "aria-label": props.edit_mode?.aria_label,
     "data-composer-mode": props.edit_mode ? "edit" : undefined,
     "aria-busy": submitting,
+    "aria-readonly": props.read_only || undefined,
+    "aria-invalid": Boolean(attachment_error) || undefined,
+    "data-composer-expanded": expanded || undefined,
     "data-surface": props.compact ? undefined : "subtle",
-    className: `desktop-editor-surface flex min-w-0 flex-col relative flex-none gap-2 ${props.compact ? "py-1" : "chat-composer"}`,
+    className: `flex min-w-0 flex-col relative flex-none ${props.compact ? "chat-composer-compact gap-2 py-1" : "chat-composer"}`,
   } };
   // 组合方直接拥有实际外壳；正文始终在同一 React 位置，切换表面不会重建编辑器。
   if (props.render_surface) return props.render_surface(slots);

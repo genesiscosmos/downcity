@@ -8,6 +8,8 @@ function create_id(prefix: string): string { return `${prefix}-${Date.now()}-${M
 /** 可被 React、Vue 或原生宿主订阅的 Chat 状态容器。 */
 export class DowncityChatRuntime {
   private snapshot: DowncityChatRuntimeSnapshot;
+  /** 只有提交本身产生的错误随下次实际发送清除，不覆盖宿主发布的连接故障。 */
+  private submission_failed = false;
   private readonly listeners = new Set<DowncityChatRuntimeListener>();
   private readonly options: DowncityChatRuntimeOptions;
   private queued_inputs: Array<{ id: string; input: DowncityChatSubmitInput; sending?: boolean }> = [];
@@ -56,11 +58,19 @@ export class DowncityChatRuntime {
       return;
     }
     // 用户消息由 Session 持久化后统一读取，runtime 不再创建第二份 optimistic 消息。
+    if (this.submission_failed) {
+      this.submission_failed = false;
+      this.update({ error: undefined });
+    }
     if (!is_busy) this.update({ status: "submitted" });
     try {
       if (!this.options.submit_message) throw new Error("No Session connected");
       await this.options.submit_message(input, mode === "steer" ? "steer" : "send");
-    } catch (error) { this.update({ status: "error", error: String(error) }); throw error; }
+    } catch (error) {
+      this.submission_failed = true;
+      this.update({ status: "error", error: String(error) });
+      throw error;
+    }
   }
   /** 请求宿主停止当前生成；最终状态由 Session 事件或快照决定。 */
   async stop(): Promise<void> { if (!this.options.stop_generation) throw new Error("No stop capability connected"); await this.options.stop_generation(); }
@@ -71,7 +81,10 @@ export class DowncityChatRuntime {
   /** 用 Session 的权威快照替换消息，包括历史截断。 */
   replace_messages(messages: DowncityChatMessage[]): void { this.update({ messages }); }
   /** 更新连接失败或当前模型可重试位置。 */
-  set_connection_state(error?: string, retry_message_id?: string): void { this.update({ error, retry_message_id }); }
+  set_connection_state(error?: string, retry_message_id?: string): void {
+    this.submission_failed = false;
+    this.update({ error, retry_message_id });
+  }
   /** 只允许重试当前快照公开的有效错误锚点。 */
   async retry(message_id: string): Promise<void> {
     if (this.snapshot.retry_message_id !== message_id || !this.options.retry_message) throw new Error("This message cannot be retried");

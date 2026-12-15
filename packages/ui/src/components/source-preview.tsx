@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { SourcePreviewProps } from "../types/source-preview";
 import { cn } from "../lib/utils";
 import { SourceCopy } from "../lib/source-copy";
-import { PillSwitcher } from "./pill-switcher";
+import { Selector, SelectorItem } from "./selector";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "./tabs";
 import { TooltipProvider } from "./tooltip";
 import { WindowFrame } from "./window-frame";
@@ -63,15 +63,10 @@ function source_preview({
         {!thumbnail ? (
           <div className="dc-source-toolbar">
             {preview ? (
-              <PillSwitcher<"preview" | "code">
-                value={view}
-                on_value_change={switch_view}
-                aria_label={is_zh ? "预览视图" : "Preview view"}
-                options={[
-                  { value: "preview", label: is_zh ? "预览" : "Preview" },
-                  { value: "code", label: is_zh ? "代码" : "Code" },
-                ]}
-              />
+              <Selector<"preview" | "code"> value={view} on_value_change={switch_view} aria_label={is_zh ? "预览视图" : "Preview view"}>
+                <SelectorItem value="preview">{is_zh ? "预览" : "Preview"}</SelectorItem>
+                <SelectorItem value="code">{is_zh ? "代码" : "Code"}</SelectorItem>
+              </Selector>
             ) : (
               <span className="dc-source-label">
                 {files.length === 1

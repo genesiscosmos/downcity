@@ -46,10 +46,12 @@ function has_chat_composer_content(node_type: string | undefined, text: string |
   }
 }
 
-/** 读取 Chat Input 中的可见文本；可选将引用节点投影成引用块。 */
+/** 将有序片段读取为分段文本；片段边界以空行分隔，不把行内间隔带到新段首。
+ * 段内 Markdown 和硬换行保持原样。提交与回放使用 project_chat_composer 的完整原文。
+ */
 export function read_chat_composer_text(document: JSONContent, include_references = false): string {
   return project_chat_composer(document).flatMap((part) => {
-    if (part.type === "text") return [part.text];
+    if (part.type === "text") return part.text.trim() ? [part.text.trim()] : [];
     if (part.type === "context" && include_references) {
       return [part.context.split("\n").map((line) => `> ${line}`).join("\n")];
     }

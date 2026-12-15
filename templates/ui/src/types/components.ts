@@ -20,7 +20,7 @@ export type ShowcaseComponentId =
   | "switch"
   | "card"
   | "tabs"
-  | "item"
+  | "list"
   | "empty"
   | "skeleton"
   | "separator"
@@ -36,12 +36,7 @@ export type ShowcaseComponentId =
   | "image-preview"
   | "menu"
   | "typography"
-  | "sidebar-layout"
-  | "shell-layout"
-  | "shell-panel"
-  | "panel-resize-handle"
-  | "main-view"
-  | "baybar-layout"
+  | "layout"
   | "accordion"
   | "alert"
   | "avatar"
@@ -97,5 +92,6 @@ export type ShowcaseColorMode = "system" | "light" | "dark";
 /** ComponentDemo 组件属性。 */
 export interface ComponentDemoProps {
   /** MDX 文档请求展示的组件标识。 */
-  component_id: ShowcaseComponentId;
+  component_id: ShowcaseComponentId | "layout-panel" | "layout-main" | "layout-sidebar" | "layout-resize"
+    | "layout-baybar" | "layout-columns" | "layout-top";
 }

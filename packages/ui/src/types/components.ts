@@ -177,15 +177,6 @@ export type DowncityCardSize = "default" | "sm";
  */
 export type DowncityDropdownMenuItemVariant = "default" | "destructive";
 
-/** Item 通用内容项支持的视觉变体。 */
-export type DowncityItemVariant = "default" | "outline" | "muted";
-
-/** Item 通用内容项支持的尺寸。 */
-export type DowncityItemSize = "default" | "sm";
-
-/** Item 图形区域支持的视觉变体。 */
-export type DowncityItemMediaVariant = "default" | "icon" | "image";
-
 /** Spinner 支持的视觉尺寸。 */
 export type DowncitySpinnerSize = "sm" | "default" | "lg";
 
@@ -201,6 +192,8 @@ export type TextareaProps = import("./field").FieldTextareaProps;
 
 /** CodeBlock 组件属性。 */
 export interface DowncityCodeBlockProps extends React.ComponentProps<"pre"> {
+  /** plain 用于纯文本日志和只读说明，允许长行换行且不自动高亮，默认使用代码预览。 */
+  variant?: "default" | "plain";
   /** 未经语法高亮处理的原始代码，用于复制操作。 */
   code?: string;
   /** 代码语言标签，例如 `tsx`、`css` 或 `bash`。 */
@@ -235,8 +228,6 @@ export type DowncitySliderProps = SliderPrimitive.Root.Props<
 export type {
   DowncitySettingsContainerProps,
   DowncitySettingSectionProps,
-  DowncitySettingGroupProps,
-  DowncitySettingItemProps,
 } from "./settings-layout";
 
 /** InfoRow 属性。 */
@@ -312,71 +303,5 @@ export interface DowncityDataTableProps<Row> {
   /** 用户点击某行时触发；未提供时行不可点击。 */
   onRowClick?: (row: Row) => void;
   /** 宿主用于扩展表格布局的类名。 */
-  className?: string;
-}
-
-/** Sidebar header/body/footer with an optional rail and stable header portal hosts. */
-export interface DowncitySidebarLayoutProps {
-  /** Fixed header content or a portal mounted into header_content_ref. */
-  header?: React.ReactNode;
-  /** Main content, optionally independently scrollable. */
-  children: React.ReactNode;
-  /** Fixed footer below the body. */
-  footer?: React.ReactNode;
-  /** Navigation rail inside the panel, displayed in left mode. */
-  navigation?: React.ReactNode;
-  /** Rail width in left mode; defaults to 3rem, constrained to half the panel width. */
-  navigation_width?: string;
-  /** Header placement policy; defaults to top. */
-  mode?: import("./shell-layout").ShellLayoutMode;
-  /** Optional fixed header row height; defaults to content height in top mode and the shell header height otherwise. */
-  header_height?: string;
-  /** Window-level controls independent of the business header. */
-  header_controls?: React.ReactNode;
-  /** Flexible leading content in the action row, after header_inset and before trailing actions. Shrinks before the actions; applications should truncate labels. */
-  header_start?: React.ReactNode;
-  /** Fixed business actions or a portal mounted into header_actions_ref. */
-  header_actions?: React.ReactNode;
-  /** Stable element for application-owned header portals. */
-  header_content_ref?: React.Ref<HTMLDivElement>;
-  /** Stable element for application-owned action portals. */
-  header_actions_ref?: React.Ref<HTMLDivElement>;
-  /** Window controls' inline safe inset; defaults to zero. */
-  header_inset?: string;
-  /** Stable body element for application-owned focus and scroll restoration. */
-  body_ref?: React.Ref<HTMLDivElement>;
-  /** Whether the body owns vertical scrolling; defaults to true. */
-  body_scroll?: boolean;
-  /** Enable native window dragging on window header rows. */
-  window_drag?: boolean;
-  /** Optional outer classes. */
-  className?: string;
-}
-
-/** CollapsibleSettingGroup 属性。 */
-export interface DowncityCollapsibleSettingGroupProps {
-  /** 分组标题。 */
-  title: React.ReactNode;
-  /** 标题左侧的可选内容。 */
-  leading?: React.ReactNode;
-  /** 标题右侧的可选数量。 */
-  count?: number;
-  /** 展开的分组内容。 */
-  children: React.ReactNode;
-  /** 初始展开状态。 */
-  defaultOpen?: boolean;
-  /** 宿主用于扩展分组布局的类名。 */
-  className?: string;
-}
-
-/** SettingList 属性。 */
-export interface DowncitySettingListProps {
-  /** 列表内容。 */
-  children?: React.ReactNode;
-  /** 没有内容时展示的空状态。 */
-  empty?: React.ReactNode;
-  /** 是否展示加载状态。 */
-  loading?: boolean;
-  /** 宿主用于扩展列表布局的类名。 */
   className?: string;
 }

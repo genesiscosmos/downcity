@@ -70,7 +70,10 @@
   margin-block-start: max(0px, calc((var(--choice-option-title-line-height) - var(--choice-size)) / 2));
 }
 .dc-choice-option:where([data-choice-type="block"]) > .dc-choice-option-main > .dc-choice { order: 1; }
-.dc-choice-option .dc-item-title {
+.dc-choice-option-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; color: var(--surface-muted-foreground); }
+.dc-choice-option-icon svg { width: 1rem; height: 1rem; }
+.dc-choice-option-content { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: calc(var(--ui-spacing) * .5); }
+.dc-choice-option-title {
   color: inherit;
   font-size: var(--choice-option-title-size);
   line-height: var(--choice-option-title-line-height);
@@ -78,9 +81,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.dc-choice-option .dc-item-description { display: block; margin: 0; line-height: var(--ui-line-height-xs); overflow-wrap: anywhere; }
-.dc-choice-option:where([data-choice-type="item"]) .dc-item-description { font-size: var(--ui-font-size-2xs); }
-.dc-choice-option-action { padding-block: var(--choice-option-padding-block); padding-inline-end: var(--choice-option-padding-inline); }
+.dc-choice-option-description { color: var(--surface-muted-foreground); font-size: var(--ui-font-size-xs); display: block; margin: 0; line-height: var(--ui-line-height-xs); overflow-wrap: anywhere; }
+.dc-choice-option:where([data-choice-type="item"]) .dc-choice-option-description { font-size: var(--ui-font-size-2xs); }
+.dc-choice-option-action { display: flex; flex-shrink: 0; align-items: center; gap: calc(var(--ui-spacing) * 1.5); padding-block: var(--choice-option-padding-block); padding-inline-end: var(--choice-option-padding-inline); }
 .dc-choice-option-hit { position: absolute; inset: 0; border-radius: inherit; cursor: pointer; }
 
 /* Selection sets the row palette. Only the choice area, excluding trailing actions, drives feedback. */
@@ -105,7 +108,7 @@
 }
 .dc-choice-option:where([data-choice-type="block"]:has(.dc-choice:is([data-checked], [data-indeterminate])):not(:has(> .dc-choice-option-main :is(input:disabled, [aria-disabled="true"])))) { --choice-option-current-border: var(--choice-border); }
 .dc-choice-option:where([data-choice-type="block"]:has(.dc-choice:is([aria-invalid="true"], [data-invalid])):not(:has(> .dc-choice-option-main :is(input:disabled, [aria-disabled="true"])))) { --choice-option-current-border: var(--choice-invalid-border); }
-.dc-choice-option-main:where(:has(input:disabled, .dc-choice[aria-disabled="true"])) :is(.dc-item-title, .dc-item-description, .dc-item-media) { color: var(--surface-disabled-foreground); }
+.dc-choice-option-main:where(:has(input:disabled, .dc-choice[aria-disabled="true"])) :is(.dc-choice-option-title, .dc-choice-option-description, .dc-choice-option-icon) { color: var(--surface-disabled-foreground); }
 .dc-choice-option-main:where(:has(input:disabled, .dc-choice:is([aria-disabled="true"], [aria-readonly="true"]))) > .dc-choice-option-hit { cursor: not-allowed; }
 
 /* List radios keep a focus target with no dot; checkboxes keep a bare mark in a stable slot. */

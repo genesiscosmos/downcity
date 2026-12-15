@@ -6,6 +6,21 @@
   .dc-code-preview-body { overflow-x: auto; margin: 0; padding: 0 calc(var(--ui-spacing) * 3) calc(var(--ui-spacing) * 3); background: transparent; color: inherit; font-family: var(--ui-font-mono); font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-base); tab-size: 2; }
   .dc-code-preview-body code { font-family: inherit; }
   .dc-code-preview[data-header-hidden] .dc-code-preview-body { padding-top: calc(var(--ui-spacing) * 3); }
+  /* 纯文本与邮件等长内容共享原有的无边框表面，滚动留在内部。 */
+  .dc-code-preview[data-variant="plain"] {
+    min-width: 0;
+    border: 0;
+    border-radius: var(--radius-surface);
+    background: var(--surface-subtle);
+    color: var(--foreground);
+  }
+  .dc-code-preview[data-variant="plain"] .dc-code-preview-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-inline: calc(var(--ui-spacing) * 4);
+    font-size: var(--ui-font-size-2xs);
+    line-height: 1.25rem;
+  }
   .dc-code-preview-copy { position: absolute; top: 50%; translate: 0 -50%; right: .25rem; display: inline-flex; width: var(--ui-control-height-32); height: var(--ui-control-height-32); align-items: center; justify-content: center; border: 0; border-radius: var(--ui-radius-control); background: var(--preview-action-background); color: var(--preview-action-foreground, var(--surface-muted-foreground)); cursor: pointer; opacity: 0; transition: background-color var(--ui-duration-fast) var(--ui-ease-standard), color var(--ui-duration-fast) var(--ui-ease-standard); }
   .dc-code-preview:where(:hover, :focus-within) .dc-code-preview-copy { opacity: 1; }
   .dc-code-preview-copy:where([data-copy-state="error"], [data-copy-state="copied"]) { opacity: 1; }

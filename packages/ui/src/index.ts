@@ -16,8 +16,11 @@ export { ActivityItem } from "./components/activity-item";
 export { ActivityHeader } from "./components/activity-header";
 export { ActivityDetailPanel } from "./components/activity-detail-panel";
 export type { ActivityProps, ActivityItemProps, ActivityHeaderProps, ActivityDetailPanelProps } from "./types/activity-components";
+export { PowerControls } from "./components/power-controls";
 export { ModelSelector } from "./components/model/ModelSelector";
-export { ChatModelSelector, ModelDetails, ModelOptions, ReasoningOptions, SelectorSubmenu } from "./components/model/ChatModelSelector";
+export { ModelDetails } from "./components/model/ModelDetails";
+export { ModelCatalog } from "./components/model/ModelCatalog";
+export { ChatModelSelector, ModelOptions, ReasoningOptions, SelectorSubmenu } from "./components/model/ChatModelSelector";
 export { LLMModelIcon } from "./components/model/LLMModelIcon";
 export { ModelPricingChart } from "./components/model/ModelPricingChart";
 export { format_token_count, format_usd_price, format_credit_amount, format_compact_number } from "./lib/model/model_format";
@@ -35,12 +38,12 @@ export { AgentInteraction, ApprovalInteractionCard, QuestionInteractionCard, Que
 export { ShellList } from "./components/status-panel/ShellList";
 export { SubSessionList } from "./components/status-panel/SubSessionList";
 export { SubSessionStatusIcon } from "./components/status-panel/SubSessionStatusIcon";
-export { PillSwitcher } from "./components/pill-switcher";
+export { Selector, SelectorItem } from "./components/selector";
 export type { ChatControlTranslate, ChatControlMessages } from "./types/chat-controls";
-export type { ModelSummary, ModelDisplayPreferences, ModelDetailsProps, ModelConfiguration, ModelPricingPoint, LLMModelIconProps, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelPricingChartProps } from "./types/model-controls";
+export type { ModelSummary, ModelDisplayPreferences, ModelCatalogProps, ModelDetailsProps, ModelConfiguration, ModelPricingPoint, LLMModelIconProps, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelPricingChartProps } from "./types/model-controls";
 export type { StatusComposerPage, StatusPanelShellItem, ShellListProps, StatusPanelProps, QueuedMessageResourcesProps, StatusPanelHeaderProps, MessageQueueProps, QueuedChatMessage, PendingInteractionItem, PendingInteractionAreaProps, SubSessionItem, SubSessionListProps, SubSessionStatus, SubSessionStatusIconProps } from "./types/status-panel";
 export type { AgentInteractionProps, InteractionPresentation, QuestionFieldProps } from "./types/agent-interaction";
-export type { PillSwitcherOption, PillSwitcherProps } from "./types/pill-switcher";
+export type { SelectorProps, SelectorItemProps, SelectorLayoutProps } from "./components/selector";
 export { MarkdownView } from "./components/markdown/MarkdownView";
 export { MarkdownViewProvider, use_markdown_text_size } from "./components/markdown/markdown_host_context";
 export { MarkdownExportContext } from "./components/markdown/markdown_export_context";
@@ -67,6 +70,7 @@ export type {
   DowncityChatMessage,
   DowncityChatMessagePart,
   DowncityChatMessagePartType,
+  ChatHistoryProps,
   DowncityChatMessageRenderProps,
   DowncityChatQuestion,
   DowncityChatQuestionOption,
@@ -114,7 +118,6 @@ export type {
   DowncityFootnotesProps,
   DowncityButtonGroupOrientation,
   DowncityButtonGroupProps,
-  DowncityCollapsibleSettingGroupProps,
   DowncityFileUploadProps,
   DowncityDataTableColumn,
   DowncityDataTableProps,
@@ -122,18 +125,11 @@ export type {
   DowncityCommandInputProps,
   DowncityDropdownMenuItemVariant,
   DowncityInfoRowProps,
-  DowncityItemMediaVariant,
-  DowncityItemSize,
-  DowncityItemVariant,
-  DowncitySettingGroupProps,
-  DowncitySettingListProps,
-  DowncitySettingItemProps,
   DowncitySettingSectionProps,
   DowncitySettingsContainerProps,
   DowncitySliderProps,
   DowncitySpinnerSize,
   DowncitySpinnerProps,
-  DowncitySidebarLayoutProps,
   DowncityToasterProps,
   DowncityThemeContainerProps,
   DowncityThemeMode,
@@ -181,6 +177,7 @@ export { Button, button_variants } from "./components/button";
 export { ButtonGroup } from "./components/button-group";
 export { use_selection_indicator, selection_indicator_class_name, selection_indicator_control_class_name } from "./lib/use-selection-indicator";
 export { ThemeContainer, use_theme_portal_container } from "./components/theme-container";
+export type { AccordionProps, AccordionTriggerProps } from "./components/accordion";
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
 export { Alert, AlertDescription, AlertTitle } from "./components/alert";
 export { Avatar, AvatarFallback, AvatarImage } from "./components/avatar";
@@ -188,8 +185,11 @@ export { color } from "./lib/color";
 export { Badge, badge_variants } from "./components/badge";
 export type { BadgeProps, BadgeCountProps } from "./types/badge";
 export {
+  type CardProps,
   Card,
   CardAction,
+  CardAvatar,
+  CardMedia,
   CardContent,
   CardDescription,
   CardFooter,
@@ -262,16 +262,6 @@ export {
   EmptyMedia,
   EmptyTitle,
 } from "./components/empty";
-export {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-  item_variants,
-} from "./components/item";
 export { Kbd, KbdGroup } from "./components/kbd";
 export { Label } from "./components/label";
 export {
@@ -290,24 +280,19 @@ export { Separator } from "./components/separator";
 export { Select } from "./components/select";
 export type { SelectOption, SelectOptionGroup, SelectProps } from "./types/select";
 export {
-  CollapsibleSettingGroup,
   InfoRow,
-  SettingGroup,
-  SettingItem,
-  SettingList,
   SettingSection,
   SettingsContainer,
-  SettingActionRow,
-  SettingActionItem,
   SettingsHeader,
   SettingsMainContent,
 } from "./components/settings";
-export type { DowncitySettingActionRowProps, DowncitySettingActionItemProps, DowncitySettingsHeaderProps, DowncitySettingsMainContentProps } from "./types/settings-layout";
+export { List } from "./components/list";
+export type { ListProps, ListPanelProps, ListItemProps, ListButtonProps, ListActionProps } from "./types/list";
+export type { DowncitySettingsHeaderProps, DowncitySettingsMainContentProps } from "./types/settings-layout";
 export { SidebarItem, SidebarRow, SidebarRowLabel, SidebarRowAction, SidebarSubText } from "./components/sidebar-item";
 export { SidebarLeading } from "./components/sidebar-leading";
 export * from "./lib/sidebar-row";
 export type { SidebarPinProps, SidebarItemTone, SidebarItemProps, SidebarRowProps, SidebarRowLabelProps, SidebarRowActionProps, SidebarSubTextProps, SidebarLeadingProps, SidebarTreeProps } from "./types/sidebar-item";
-export { SidebarLayout } from "./components/sidebar";
 export {
   Sheet,
   SheetTrigger,
@@ -340,6 +325,8 @@ export { buildWorkboardGameMapConfig } from "./components/workboard-game-map";
 
 // 消息与富文本输入的可复用表面及其文档协议。
 export { AgentChatMessage, AgentWorkMessage, UserMessage, UserMessageBody } from "./components/chat-messages";
+export { ChatInputHostProvider } from "./components/chat-input/host";
+export { ChatAttachmentBlock, ChatReferenceBlock } from "./components/chat-input/ChatResources";
 export { PromptInput } from "./components/chat-input/PromptInput";
 export { ChatInput } from "./components/chat-input/ChatInput";
 export { WorkInput } from "./components/chat-input/WorkInput";
@@ -355,8 +342,11 @@ export type { DowncityChatSession, DowncityChatConnection } from "./types/chat-s
 
 export { apply_session_mutation, apply_session_mutations, apply_indexed_session_mutations, create_session_message_index, merge_session_snapshot } from "./lib/session-mutation";
 
+export { AgentAttachment, type AgentAttachmentProps } from "./components/agent-attachment";
+export { FileDiff, type FileDiffProps, type FileDiffDisclosureProps } from "./components/file-diff";
+export { ActivityDiff } from "./components/activity";
 export { AgentMessageContent, UserMessageContent } from "./components/chat-message-content";
-export type { AgentMessageBlock, AgentActivityPart, AgentMessageContentProps, UserMessageContentProps } from "./types/chat-blocks";
+export type { AgentMessageAttachment, AgentMessageBlock, AgentActivityPart, AgentMessageContentProps, UserMessageContentProps } from "./types/chat-blocks";
 
 export { build_user_message_preview, split_complete_blocks, user_message_collapse_over_chars, user_message_preview_chars, user_message_parts_text } from "./lib/user-message-preview";
 export type { UserMessagePreview } from "./types/user-message-preview";
@@ -388,14 +378,13 @@ export { SessionErrorRecovery } from "./components/session-error-recovery";
 export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-recovery";
 
 // Application layout primitives own presentation while hosts retain state and geometry.
-export { ShellLayout } from "./components/shell/shell-layout";
-export { ShellPanel } from "./components/shell/shell-panel";
-export { PanelResizeHandle } from "./components/shell/panel-resize-handle";
-export { MainView, MainViewHeader, MainViewBody } from "./components/shell/main-view";
-export { BayBarLayout } from "./components/shell/baybar-layout";
+export { Layout } from "./components/layout";
+export type {
+  LayoutMode, LayoutProps, LayoutPanelProps, LayoutSidebarProps, LayoutMainProps,
+  LayoutHeaderProps, LayoutBayBarProps, LayoutResizeHandleProps,
+} from "./types/layout";
 export { WindowFrame, WindowControls } from "./components/window-frame";
 export type { WindowFrameProps } from "./types/window-frame";
-export type { ShellLayoutMode, ShellLayoutProps, ShellPanelProps, PanelResizeHandleProps, MainViewProps, MainViewHeaderProps, BayBarLayoutProps } from "./types/shell-layout";
 
 export { SourcePreview } from "./components/source-preview";
 export type { SourcePreviewFile, SourcePreviewProps } from "./types/source-preview";

@@ -26,7 +26,8 @@ function code_block({
   code,
   language,
   label,
-  show_header = true,
+  variant = "default",
+  show_header = variant !== "plain",
   "data-raw": data_raw,
   "data-language": data_language,
   style,
@@ -69,6 +70,7 @@ function code_block({
     <div
       data-slot="code-block"
       className="dc-code-preview"
+      data-variant={variant}
       data-header-hidden={!show_header || undefined}
     >
       {show_header ? <div className="dc-code-preview-header">
@@ -99,7 +101,7 @@ function code_block({
         style={{ ...style, backgroundColor: "transparent" }}
         {...props}
       >
-        {children ?? <code>{render_fallback_highlight(raw_code)}</code>}
+        {children ?? (variant === "plain" ? raw_code : <code>{render_fallback_highlight(raw_code)}</code>)}
       </pre>
     </div>
   );

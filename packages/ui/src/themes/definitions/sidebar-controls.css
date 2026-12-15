@@ -1,37 +1,37 @@
 /** Sidebar object/state groups: track and capsule; row state and its local count/action pair. */
 
 [data-theme="downcity"] {
-  --theme-sidebar-pill-track: var(--palette-foundation-e2e2e2);
-  --theme-sidebar-pill-selected: var(--palette-foundation-cfcfcf);
-  --theme-sidebar-pill-hover: var(--palette-foundation-d2d2d2);
-  --theme-sidebar-pill-pressed: var(--palette-foundation-cfcfcf);
-  --theme-sidebar-item-selected: var(--palette-foundation-dddddd);
-  --theme-sidebar-item-pressed: var(--palette-foundation-dbdbdb);
-  --theme-sidebar-count-rest: var(--palette-foundation-e6e6e6);
-  --theme-sidebar-count-hover: var(--palette-foundation-dfdfdf);
-  --theme-sidebar-count-selected: var(--palette-foundation-d3d3d3);
-  --theme-sidebar-count-pressed: var(--palette-foundation-d1d1d1);
-  --theme-sidebar-action-rest-hover: var(--palette-foundation-d9d9d9);
-  --theme-sidebar-action-rest-pressed: var(--palette-foundation-d5d5d5);
-  --theme-sidebar-action-selected-hover: var(--palette-subtle-cdcdcd);
-  --theme-sidebar-action-selected-pressed: var(--palette-foundation-c9c9c9);
+  --theme-sidebar-pill-track: var(--palette-foundation-efefef);
+  --theme-sidebar-pill-selected: var(--palette-foundation-e0e0e0);
+  --theme-sidebar-pill-hover: var(--palette-foundation-e5e5e5);
+  --theme-sidebar-pill-pressed: var(--palette-foundation-d8d8d8);
+  --theme-sidebar-item-selected: var(--palette-foundation-eaeaea);
+  --theme-sidebar-item-pressed: var(--palette-foundation-dcdcdc);
+  --theme-sidebar-count-rest: var(--palette-foundation-e5e5e5);
+  --theme-sidebar-count-hover: var(--palette-foundation-e0e0e0);
+  --theme-sidebar-count-selected: var(--palette-foundation-dadada);
+  --theme-sidebar-count-pressed: var(--palette-foundation-d6d6d6);
+  --theme-sidebar-action-rest-hover: var(--palette-foundation-e0e0e0);
+  --theme-sidebar-action-rest-pressed: var(--palette-foundation-dadada);
+  --theme-sidebar-action-selected-hover: var(--palette-foundation-d8d8d8);
+  --theme-sidebar-action-selected-pressed: var(--palette-foundation-d6d6d6);
 }
 
 [data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
-  --theme-sidebar-pill-track: var(--palette-control-212121);
-  --theme-sidebar-pill-selected: var(--palette-foundation-151515);
-  --theme-sidebar-pill-hover: var(--palette-foundation-171717);
-  --theme-sidebar-pill-pressed: var(--palette-foundation-151515);
-  --theme-sidebar-item-selected: var(--palette-foundation-1d1d1d);
-  --theme-sidebar-item-pressed: var(--palette-control-1b1b1b);
-  --theme-sidebar-count-rest: var(--palette-foundation-232323);
-  --theme-sidebar-count-hover: var(--palette-foundation-1e1e1e);
-  --theme-sidebar-count-selected: var(--palette-foundation-171717);
-  --theme-sidebar-count-pressed: var(--palette-foundation-151515);
-  --theme-sidebar-action-rest-hover: var(--palette-control-1b1b1b);
-  --theme-sidebar-action-rest-pressed: var(--palette-subtle-181818);
-  --theme-sidebar-action-selected-hover: var(--palette-control-131313);
-  --theme-sidebar-action-selected-pressed: var(--palette-subtle-101010);
+  --theme-sidebar-pill-track: var(--palette-foundation-383838);
+  --theme-sidebar-pill-selected: var(--palette-foundation-484848);
+  --theme-sidebar-pill-hover: var(--palette-foundation-424242);
+  --theme-sidebar-pill-pressed: var(--palette-control-4e4e4e);
+  --theme-sidebar-item-selected: var(--palette-foundation-424242);
+  --theme-sidebar-item-pressed: var(--palette-foundation-484848);
+  --theme-sidebar-count-rest: var(--palette-foundation-3c3c3c);
+  --theme-sidebar-count-hover: var(--palette-foundation-424242);
+  --theme-sidebar-count-selected: var(--palette-foundation-4a4a4a);
+  --theme-sidebar-count-pressed: var(--palette-foundation-505050);
+  --theme-sidebar-action-rest-hover: var(--palette-foundation-424242);
+  --theme-sidebar-action-rest-pressed: var(--palette-foundation-484848);
+  --theme-sidebar-action-selected-hover: var(--palette-control-4e4e4e);
+  --theme-sidebar-action-selected-pressed: var(--palette-control-545454);
 }
 
 

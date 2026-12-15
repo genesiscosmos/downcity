@@ -23,6 +23,8 @@
   --ui-control-padding-y-large: .625rem;
   /* Dialog panels keep their own dimensions without changing menu or sheet geometry. */
   --ui-action-min-width: 4.5rem;
+  /* Menu 与纵向 Selector、Tabs 共用导航宽度基准。 */
+  --ui-navigation-min-width: 13rem;
   --ui-dialog-width-sm: 22.5rem;
   --ui-dialog-width-md: 27.5rem;
   --ui-dialog-width-lg: 40rem;

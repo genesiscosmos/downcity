@@ -12,7 +12,7 @@
  * Each theme root owns its mode, including nested ThemeContainers and system-mode sync.
  */
 @scope (:root, [data-theme]) to ([data-theme]) {
-  :where(:scope:not(.dark, [data-mode="dark"])) :where(.dc-setting-group[data-surface="raised"]) {
+  :where(:scope:not(.dark, [data-mode="dark"])) :where(.dc-list-panel[data-surface="raised"]) {
     --surface-background: var(--theme-surface-subtle-background);
     --surface-object-background: var(--theme-surface-subtle-object-background);
     --surface-object-hover: var(--theme-surface-subtle-object-hover);

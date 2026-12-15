@@ -2,19 +2,19 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 
 /** Placement of application navigation. */
-export type ShellLayoutMode = "top" | "left" | "hidden";
+export type LayoutMode = "top" | "left" | "hidden";
 
 /** Stable application shell slots and window-safe geometry. */
-export interface ShellLayoutProps {
+export interface LayoutProps {
   /** Navigation placement; changing it preserves every slot host. */
-  mode: ShellLayoutMode;
+  mode: LayoutMode;
   /** Shared navigation above the workspace or beside the sidebar. */
   navigation?: ReactNode;
-  /** Controlled sidebar, typically ShellPanel containing SidebarLayout. */
+  /** Controlled sidebar, typically Layout.Panel containing Layout.Sidebar. */
   sidebar?: ReactNode;
   /** Main page tree, mounted in the same host across modes. */
   children: ReactNode;
-  /** Right auxiliary panel inside the window insets. A direct ShellPanel includes its left gap in its allocated width; the host owns content lifecycle. */
+  /** Right auxiliary panel inside the window insets. A direct Layout.Panel includes its left gap in its allocated width; the host owns content lifecycle. */
   baybar?: ReactNode;
   /** Overlay controls positioned by the host. */
   controls?: ReactNode;
@@ -45,7 +45,7 @@ export interface ShellLayoutProps {
 }
 
 /** Page container or its non-scrolling content column. */
-export interface MainViewProps {
+export interface LayoutMainProps {
   /** Content regions own their scrolling. */
   children: ReactNode;
   /** Optional host layout classes. */
@@ -53,7 +53,7 @@ export interface MainViewProps {
 }
 
 /** Main header with parameterized safe areas. */
-export interface MainViewHeaderProps {
+export interface LayoutHeaderProps {
   /** Page title; text receives the standard extra inline inset. */
   title?: ReactNode;
   /** Right-aligned actions outside the drag region. */
@@ -69,7 +69,7 @@ export interface MainViewHeaderProps {
 }
 
 /** Auxiliary panel structure without tab state or editor ownership. */
-export interface BayBarLayoutProps extends MainViewProps {
+export interface LayoutBayBarProps extends LayoutMainProps {
   /** Optional complete header replacing the built-in tabs/actions row. */
   header?: ReactNode;
   /** Application-owned tab strip. */
@@ -85,7 +85,7 @@ export interface BayBarLayoutProps extends MainViewProps {
 }
 
 /** Resize handle contract; widths are physical CSS pixels. */
-export interface PanelResizeHandleProps {
+export interface LayoutResizeHandleProps {
   /** Panel edge: right grows rightward; left grows leftward. */
   side: "left" | "right";
   /** Current expanded panel width. */
@@ -105,7 +105,7 @@ export interface PanelResizeHandleProps {
 }
 
 /** Clipping panel; the host owns visibility and width allocation. */
-export interface ShellPanelProps extends Omit<PanelResizeHandleProps, "label"> {
+export interface LayoutPanelProps extends Omit<LayoutResizeHandleProps, "label"> {
   /** Panel identity: left has a right-edge handle, right has a left-edge handle. */
   side: "left" | "right";
   /** Hide accessibility immediately and animate allocated width to zero. */
@@ -124,4 +124,42 @@ export interface ShellPanelProps extends Omit<PanelResizeHandleProps, "label"> {
   id?: string;
   /** Publish animated pixel width to this variable on the closest shell row. */
   width_variable?: string;
+}
+
+/** Sidebar header/body/footer with an optional rail and stable header portal hosts. */
+export interface LayoutSidebarProps {
+  /** Fixed header content or a portal mounted into header_content_ref. */
+  header?: ReactNode;
+  /** Main content, optionally independently scrollable. */
+  children: ReactNode;
+  /** Fixed footer below the body. */
+  footer?: ReactNode;
+  /** Navigation rail inside the panel, displayed in left mode. */
+  navigation?: ReactNode;
+  /** Rail width in left mode; defaults to 3rem, constrained to half the panel width. */
+  navigation_width?: string;
+  /** Header placement policy; defaults to top. */
+  mode?: LayoutMode;
+  /** Optional fixed header row height; defaults to content height in top mode and the shell header height otherwise. */
+  header_height?: string;
+  /** Window-level controls independent of the business header. */
+  header_controls?: ReactNode;
+  /** Flexible leading content in the action row, after header_inset and before trailing actions. Shrinks before the actions; applications should truncate labels. */
+  header_start?: ReactNode;
+  /** Fixed business actions or a portal mounted into header_actions_ref. */
+  header_actions?: ReactNode;
+  /** Stable element for application-owned header portals. */
+  header_content_ref?: Ref<HTMLDivElement>;
+  /** Stable element for application-owned action portals. */
+  header_actions_ref?: Ref<HTMLDivElement>;
+  /** Window controls' inline safe inset; defaults to zero. */
+  header_inset?: string;
+  /** Stable body element for application-owned focus and scroll restoration. */
+  body_ref?: Ref<HTMLDivElement>;
+  /** Whether the body owns vertical scrolling; defaults to true. */
+  body_scroll?: boolean;
+  /** Enable native window dragging on window header rows. */
+  window_drag?: boolean;
+  /** Optional outer classes. */
+  className?: string;
 }

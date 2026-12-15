@@ -3,7 +3,7 @@ import type { ChatReferenceInput } from "../../types/chat-input";
 import { local_file_reference_tag } from "./local_file_reference";
 export const session_reference_tag = "session-reference";
 /** 校验来自剪贴板或消息历史的引用正文；工作区允许为空（未绑定）。 */
-export function read_session_reference(text: string): Record<string, unknown> & { session_id: string } | undefined {
+export function read_session_reference(text: string): Record<string, unknown> & { /** 来源会话标识。 */ session_id: string; /** 可为空的会话标题。 */ title: string } | undefined {
   try {
     const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object") return;

@@ -16,6 +16,8 @@ export type ChatInputSubmitHandoff = (commit: () => void) => void;
 export interface ChatInputMember {
   /** 稳定成员标识。 */ agent_id: string;
   /** 用于候选与标签的用户可见名称。 */ name: string;
+  /** 仅用于候选筛选的别名、拼音等；不写入提及节点或更改显示名称。 */ search_terms?: readonly string[];
+  /** 非空查询未命中 ID、名称和搜索词时，传入去掉 @ 的原始查询供宿主本地匹配；不写入提及节点。 */ matches_query?: (query: string) => boolean;
   /** 可选头像地址。 */ avatar_url?: string;
 }
 /** 可加入文档的文件内容。 */
@@ -30,16 +32,29 @@ export interface ChatInputWorkspaceFile {
   /** 原始文件名。 */ filename: string;
   /** 最近修改时间，毫秒时间戳。 */ modified_at: number;
 }
+/** 附件展示快照：编辑器、队列和历史消息使用同一份资源身份。 */
+export interface ChatAttachmentResource {
+  /** 原子节点或消息部件的稳定标识。 */ attachment_id: string;
+  /** 文件预览地址；草稿中使用 Data URL。 */ url: string;
+  /** 胶囊展示和下载使用的原始文件名。 */ filename: string;
+  /** 附件声明的 MIME 类型，用于区分图片和普通文件。 */ media_type: string;
+}
+
+/** 历史消息可能只有原始正文；编辑器还提供来源与选区。 */
+export type ChatReferenceResource = Partial<ChatReferenceNodeAttributes> & Pick<ChatReferenceNodeAttributes, "text">;
+
 /** 宿主可注入的节点展示与外部输入通道；SDK 管理所有编辑事务与订阅清理。 */
 export interface ChatInputHost {
   /** 翻译 SDK 输入文案；key 为 composer.*、message.* 或 queue.*。 */
   translate?(key: string, values?: Record<string, string | number>): string;
   /** 渲染候选及负责人标签头像。 */
   render_avatar?(member: ChatInputMember, class_name: string): ReactNode;
-  /** 渲染附件预览；移除操作由编辑器拥有。 */
-  render_attachment?(attachment: ChatAttachmentNodeAttributes, remove?: () => void): ReactNode;
-  /** 渲染引用预览；引用快照仍保存在文档中。 */
-  render_reference?(reference: ChatReferenceNodeAttributes, remove?: () => void): ReactNode;
+  /** 打开宿主附件预览；省略时由浏览器打开或下载文件。 */
+  open_attachment?(attachment: ChatAttachmentResource): void;
+  /** 在宿主打开完整快照；省略时由 SDK 浮层展示。 */
+  open_reference?(reference: ChatReferenceResource, title: string): void | Promise<void>;
+  /** 支持本机文件导航的宿主检查路径可用性；未提供时仅显示位置快照。 */
+  check_local_file?(path: string, signal: AbortSignal): Promise<boolean>;
   /** 订阅当前输入目标的引用；返回解除订阅函数。 */
   subscribe_reference?(listener: (reference: ChatReferenceInput) => void): () => void;
   /** 订阅外部成员提及；返回解除订阅函数。 */
@@ -136,12 +151,16 @@ export interface ComposerEditMode {
 export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> {
   /** 草稿编辑事务标记，供共享主题选择编辑态；普通输入省略。 */
   "data-composer-mode"?: "edit";
+  /** 展开表面的布局标记，仅在展开时存在，由组合容器直接透传。 */
+  "data-composer-expanded"?: true;
   /** 标准完整输入建立 subtle 表面；组合方可按实际页面选择已有 Surface。 */
   "data-surface"?: "subtle";
 }
 
 /** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */
 export interface PromptInputSurfaceSlots {
+  /** 已在正文显示的错误，供状态面板合并同一条提交失败反馈。 */
+  error?: string;
   /** 正文可见的提交后请求恢复本编辑器及当前选区，不滚动页面；返回清理函数以在页面切换或卸载时撤销未执行的聚焦。用户已移动焦点、编辑器隐藏或只读时不聚焦。 */
   focus_input: () => void | (() => void);
   /** 应用到实际外壳的语义、尺寸和编辑态；组合方可用稳定 ThemeContainer 承载完整局部主题。 */
@@ -216,8 +235,10 @@ export interface PromptInputProps {
   send_message(input: JSONContent, mode?: ChatInputSubmitMode, handoff?: ChatInputSubmitHandoff): Promise<void>;
   /** 停止执行；草稿场景不提供此能力。 */
   stop_session?(): Promise<void>;
-  /** 工作区附件能力；不支持附件的场景不提供。 */
-  attachments?: ComposerAttachments;
+  /** true 启用浏览器选取、粘贴与拖放；工作区适配器额外提供 @ 文件候选。 */
+  attachments?: true | ComposerAttachments;
+  /** 接管唯一的添加入口及附件命令；浏览器仍处理直接粘贴与拖放。 */
+  on_attach?(): void;
   /** 可通过 @ 引用的成员，未提供时关闭成员选择。 */
   members?: ChatInputMember[];
   /** 用户从 @ 候选中明确选择成员后通知所属场景。 */
@@ -228,15 +249,10 @@ export interface PromptInputProps {
   toolbar?: ReactNode;
   /** 右侧发送控制前的宿主工具区；用于上下文用量等只读状态，业务数据由宿主提供。 */
   submit_toolbar?: ReactNode;
-  /** 发送按钮左侧的展开/收起入口，由场景决定打开或关闭哪个面板。 */
-  expand?: ReactNode;
-  /**
-   * `expand` 入口的显示时机。
-   *
-   * 正文里用 `when-non-empty`：空输入框展开没有好处，常驻一个图标只是噪声。
-   * 面板里用 `always`：那里的收起入口是退出面板的唯一可见入口，不能随内容一起消失。
-   */
-  expand_visibility?: "when-non-empty" | "always";
+  /** 标准输入铺满纵向弹性容器，正文独立滚动，默认 Enter 换行；紧凑输入不展开。 */
+  expanded?: boolean;
+  /** 请求展开或收起；宿主更新 expanded 或切换承载面板。普通输入有内容才显示入口，展开时始终可收起。 */
+  on_expanded_change?(expanded: boolean): void;
   /**
    * 是否以多行书写为主（展开在右侧面板时）。
    *

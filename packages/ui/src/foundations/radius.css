@@ -20,3 +20,18 @@
   --ui-radius-floating-surface: .75rem;
   --ui-radius-floating-item: .5rem;
 }
+
+/* 连续圆角只应用于共享控件；不改动宿主内容、头像、单选圆点或自定义半径。 */
+@layer base {
+  :where(.dc-button, .dc-field, .dc-field-group, .dc-checkbox, .dc-switch, .dc-switch-thumb,
+    .dc-selector, .dc-selector-item, .dc-toggle, .dc-toggle-group, [data-sidebar-item],
+    .dc-menu-surface, .dc-menu-item, .dc-popover, .dc-tooltip, .dc-select-popup, .dc-select-item,
+    .dc-modal-surface, .dc-dialog-panel, .dc-modal-close, .dc-sheet,
+    .chat-composer, .chat-composer-compact, .chat-status-composer, .chat-status-body,
+    .chat-reference-block, .chat-reference-label, .chat-reference-action,
+    .agent-attachment-card, .agent-message-resource, .file-diff-card, .file-diff-review-file) {
+    corner-shape: squircle;
+    -webkit-corner-shape: squircle;
+    -electron-corner-smoothing: system-ui;
+  }
+}

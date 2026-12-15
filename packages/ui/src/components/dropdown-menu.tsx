@@ -71,7 +71,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
           ref={ref}
           render={render ? panel_popup_render("compact", render) : <MenuSurface scroll_class_name={scroll_class_name} />}
           className={(control_state) => cn(
-            render && "desktop-menu-surface", render && menu_surface_class_name,
+            render && menu_surface_class_name,
             typeof className === "function" ? className(control_state) : className,
           )}
           {...props}

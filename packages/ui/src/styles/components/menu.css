@@ -7,10 +7,11 @@
 @import "../container.css";
 
 @layer components {
+  /* Panel 的收缩规则不应覆盖菜单的最小宽度。 */
+  .dc-container.dc-menu-surface { min-width: var(--ui-navigation-min-width); }
   .dc-menu-surface {
     --menu-row-inset: calc(var(--ui-spacing) * 2);
     z-index: 50;
-    min-width: 12rem;
     box-sizing: border-box;
     max-height: var(--available-height, none);
     overflow: hidden;

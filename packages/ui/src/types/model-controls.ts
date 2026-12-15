@@ -88,6 +88,8 @@ export interface ModelPricingChartProps extends ChatControlMessages {
 
 /** 独立模型详情。 */
 export interface ModelDetailsProps extends ChatControlMessages {
+  /** preview 包含名称与标签；catalog 用于已有标题的详情区域，包含独立的价格区。 */
+  variant?: "preview" | "catalog";
   /** 共享目录投影中的模型信息。 */ model: ModelSummary;
 }
 
@@ -95,4 +97,17 @@ export interface ModelDetailsProps extends ChatControlMessages {
 export interface ModelDetailProps {
   /** 面向用户的字段名称。 */ label: string;
   /** 已格式化的字段内容。 */ value: string;
+}
+
+/** 一组模型的列表、可选价格比较和详情弹窗。来源过滤、默认值和收藏均由宿主持有。 */
+export interface ModelCatalogProps extends ChatControlMessages, Pick<ModelDisplayPreferences, "favorite_models"> {
+  /** 已按宿主选定范围和能力过滤的条目；不同来源的同名模型保持独立。 */ models: readonly ModelSummary[];
+  /** 当前显式选择。目录过滤掉它时不自动选中其他模型。 */ selected_model?: ModelReference | null;
+  /** 设置后显示可折叠的目录标题；没有标题时直接展示模型行。 */ label?: string;
+  /** 当前范围没有候选时的文字。 */ empty_text: string;
+  /** 展示独立的价格对比入口；图表在展开时才挂载。 */ show_pricing?: boolean;
+  /** 价格图表的数字区域设置，默认使用浏览器区域。 */ locale?: string;
+  /** 点击行的主操作，省略时只打开详情。 */ on_select?(model: ModelReference): void;
+  /** 收藏切换，与主操作分离；省略时隐藏收藏入口。 */ on_toggle_favorite?(model: ModelReference): void;
+  /** 在详情信息后提供业务操作，例如决策模型验证。 */ render_actions?(model: ModelSummary): ReactNode;
 }

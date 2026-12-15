@@ -1,16 +1,16 @@
 /** Main page column and aligned safe-area header, shared by applications and Powers. */
 import { useContext } from "react";
 import { cn } from "../../lib/utils";
-import type { MainViewProps, MainViewHeaderProps } from "../../types/shell-layout";
+import type { LayoutMainProps, LayoutHeaderProps } from "../../types/layout";
 import { shell_header_context } from "./shell-context";
 
 /** 与业务侧栏共用 raised 表面；外层 Shell 统一持有边框、圆角与留白。 */
-export function MainView({ children, className }: MainViewProps) {
+export function MainView({ children, className }: LayoutMainProps) {
   return <div data-surface="raised" className={cn("ui-main-view", className)}>{children}</div>;
 }
 
 /** Header buttons stay aligned with window controls when the main surface is inset. */
-export function MainViewHeader({ title, right_actions, bordered = false, window_drag, left_reserve, right_reserve }: MainViewHeaderProps) {
+export function MainViewHeader({ title, right_actions, bordered = false, window_drag, left_reserve, right_reserve }: LayoutHeaderProps) {
   const policy = useContext(shell_header_context);
   const is_text_title = typeof title === "string" || typeof title === "number";
   return <header data-surface="raised" data-main-view-header="true" data-window-drag={window_drag ?? policy.window_drag ? true : undefined}
@@ -24,6 +24,6 @@ export function MainViewHeader({ title, right_actions, bordered = false, window_
 }
 
 /** Non-scrolling flex column; child viewports own overflow. */
-export function MainViewBody({ children, className }: MainViewProps) {
+export function MainViewBody({ children, className }: LayoutMainProps) {
   return <div className={cn("ui-main-view-body", className)}>{children}</div>;
 }

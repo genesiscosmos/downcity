@@ -1,5 +1,9 @@
 /** 输入组件默认文案；宿主可以按实例覆盖翻译。 */
 export const input_messages: Record<string, string> = {
+  "composer.expand": "Expand editor",
+  "composer.collapse": "Collapse editor",
+  "composer.expand_hint": "Expand editor for longer messages",
+  "composer.collapse_hint": "Return to the inline editor",
   "composer.text_only": "This input accepts text and Agent mentions only.",
   "composer.drop_unavailable": "Drag and drop is unavailable for text input.",
   "composer.add_content": "Add content",
@@ -19,5 +23,17 @@ export const input_messages: Record<string, string> = {
   "composer.send_message": "Send message",
   "composer.stop": "Stop execution",
   "message.stopping": "Stopping",
+  "attachment.open": "Open {{name}}",
+  "reference.open_failed": "Could not open reference",
+  "reference.file_unavailable": "File unavailable",
+  "reference.session": "Session",
+  "reference.task": "Task",
+  "reference.code": "Code",
+  "reference.file": "File",
+  "reference.user": "User",
+  "reference.agent": "Agent",
+  "reference.message": "Message",
+  "reference.content": "Reference",
+  "reference.view": "View reference",
   "queue.cancel": "Cancel"
 };

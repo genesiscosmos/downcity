@@ -64,7 +64,7 @@ src
     - `dialog`、`dropdown-menu`、`context-menu`、`popover`、`sheet`
     - `command`、`item`、`empty`、`spinner`、`kbd`、`code-block`
     - `tabs`、`toggle`、`toggle-group`
-    - `select`、`slider`、`switch`、`settings`
+    - `select`、`slider`、`switch`、`list`、`settings`
     - `tooltip`、`separator`、`skeleton`、`sonner`
   - 业务复合组件：
     - `chat.tsx`
@@ -89,10 +89,11 @@ src
 - 基础组件
   - `Button`、`Badge`、`Card`、`Dialog`、`Input`、`Label`
   - `DropdownMenu`、`ContextMenu`、`Popover`、`Sheet`、`Command`
-  - `Item`、`Empty`、`Spinner`、`Kbd`、`CodeBlock`
+  - `Empty`、`Spinner`、`Kbd`、`CodeBlock`
   - `Tabs`、`Toggle`、`ToggleGroup`
-  - `Select`、`Slider`、`Switch`
-  - `SettingsContainer`、`SettingSection`、`SettingGroup`、`SettingItem`、`InfoRow`
+  - `Select`、`Selector`、`SelectorItem`、`Slider`、`Switch`
+  - `List`、`List.Panel`、`List.Item`、`List.Button`、`List.Action`
+  - `SettingsContainer`、`SettingSection`、`InfoRow`
   - `Tooltip`、`Separator`、`Skeleton`、`Toaster`
 
 - 复合组件
@@ -111,7 +112,7 @@ src
 - `ModelSelector` 与 `ChatModelSelector` 共用目录、搜索、品牌图标与模型详情，聊天入口可按宿主能力配置推理强度。
 - 审批策略由用户在 Agent 上配置，聊天面板与 runtime 不持有覆盖；`ModelPricingChart` 与格式化函数提供一致的模型信息展示。
 - `StatusPanel` 接收完整 `session_key`、队列、交互、后代会话、文案与动作；切换会话释放临时状态。队列调度、会话导航与私密提交 transport 由宿主持有。
-- `MessageQueue`、`QueuedMessageResources`、`PendingInteractionArea`、`AgentInteraction`、审批/问题卡片、`SubSessionList`、`PillSwitcher` 和模型目录/详情组件均可独立使用。
+- `MessageQueue`、`QueuedMessageResources`、`PendingInteractionArea`、`AgentInteraction`、审批/问题卡片、`SubSessionList`、`Selector` 和模型目录/详情组件均可独立使用。
 - 表单和状态布局按需引入 `@downcity/ui/status-panel.css`；标准主题与 Tailwind 扫描入口仍分别为 `styles.css` 与 `source.css`。
 
 使用说明与真实运行示例见 Homepage 的 [模型控件](https://downcity.ai/zh/ui-sdk-docs/components/model-controls)及[状态面板](https://downcity.ai/zh/ui-sdk-docs/components/status-panel)文档。

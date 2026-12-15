@@ -56,26 +56,28 @@ const button_variants = cva(
   },
 );
 
-function Button({
+/** 将触发器的 ref 传到实际按钮，供浮层测量位置和恢复焦点。 */
+const Button = React.forwardRef<HTMLButtonElement, ButtonPrimitive.Props & VariantProps<typeof button_variants>>(function Button({
   className,
   variant = "ghost",
   size,
   shape,
   children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof button_variants>) {
+}, ref) {
   const visible_children = React.Children.toArray(children).filter(Boolean);
   // 显式尺寸始终优先；只有未指定尺寸时才根据单个图标推断默认值。
   const icon_only = visible_children.length === 1 && React.isValidElement(visible_children[0]) && typeof visible_children[0].type !== "string";
   const resolved_size = size ?? (icon_only ? "icon" : "default");
   return (
     <ButtonPrimitive
+      ref={ref}
       data-slot="button"
       data-variant={variant}
       className={cn(button_variants({ variant, size: resolved_size, shape, className }))}
       {...props}
     >{children}</ButtonPrimitive>
   );
-}
+});
 
 export { Button, button_variants };

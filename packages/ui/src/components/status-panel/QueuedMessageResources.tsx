@@ -2,7 +2,8 @@
 import type { QueuedMessageResourcesProps } from "../../types/status-panel";
 import type { JSONContent } from "@tiptap/core";
 import type { ChatAttachmentNodeAttributes, ChatReferenceNodeAttributes } from "../../types/chat-input";
-import { InputAttachment as ChatAttachmentBlock, InputReference as ChatReferenceBlock, ChatInputHostProvider } from "../chat-input/host";
+import { ChatAttachmentBlock, ChatReferenceBlock } from "../chat-input/ChatResources";
+import { ChatInputHostProvider } from "../chat-input/host";
 
 /** 按文档顺序取资源节点；不改写队列中保存的输入。 */
 function resource_nodes(node: JSONContent): JSONContent[] {

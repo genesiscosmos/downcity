@@ -31,7 +31,7 @@ export {
   type ActionResultMessage,
   type SessionSystemMessage,
 } from "./types/session/SessionActionContract.js";
-export type * from "./types/session/SessionTurnFileDiff.js";
+export * from "./types/session/SessionTurnFileDiff.js";
 export * from "./types/session/SessionMutation.js";
 export type {
   SessionSystemBlock,

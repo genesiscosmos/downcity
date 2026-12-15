@@ -3,62 +3,19 @@
  * ButtonGroup joins action edges. Toggle and ToggleGroup items share one inset selected fill.
  */
 @import "../interaction-motion.css";
+@import "./selector.css";
 
 @layer components {
   /* 只禁选操作标签，Tab 面板中的正文仍可复制。 */
-  .dc-tabs-trigger, .dc-toggle { user-select: none; }
+  .dc-toggle { user-select: none; }
   .dc-tabs { display: flex; gap: calc(var(--ui-spacing) * 2); }
   .dc-tabs:where([data-orientation="horizontal"]) { flex-direction: column; }
-  .dc-tabs-list {
-    display: inline-flex;
-    width: fit-content;
-    min-height: var(--ui-control-height-32);
-    align-items: center;
-    gap: var(--ui-spacing);
-    color: var(--navigation-foreground);
+  /* 并排展示时为正文预留空间，独立 Selector 则可使用整个容器。 */
+  .dc-tabs-list:where([data-orientation="vertical"]) {
+    min-width: min(var(--ui-navigation-min-width), 50%);
+    max-width: 50%;
   }
-  .dc-tabs-list-default { padding: var(--ui-spacing); border-radius: var(--ui-radius-item); background: var(--navigation-background, var(--surface-object-background)); }
-  .dc-tabs-list-line { border-bottom: 1px solid var(--navigation-divider, var(--surface-divider)); }
-  .dc-tabs-list:where([data-orientation="vertical"]) { min-height: 0; flex-direction: column; }
-  .dc-tabs-list-line:where([data-orientation="vertical"]) { border-bottom: 0; border-inline-end: 1px solid var(--navigation-divider, var(--surface-divider)); }
-  .dc-tabs-trigger {
-    position: relative;
-    display: inline-flex;
-    height: var(--ui-control-height-24);
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    gap: var(--ui-spacing);
-    padding-inline: calc(var(--ui-spacing) * 1.5);
-    border: 0;
-    border-radius: var(--ui-radius-control);
-    background: transparent;
-    color: var(--navigation-foreground);
-    font-size: var(--ui-font-size-xs);
-    line-height: var(--ui-line-height-xs);
-    white-space: nowrap;
-    outline: none;
-  }
-  .dc-tabs-trigger:where([data-orientation="vertical"]) { width: 100%; justify-content: flex-start; }
-  .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { color: var(--navigation-selected-foreground); }
-  .dc-tabs-list-default .dc-tabs-trigger:where([data-active], [aria-selected="true"]) { background: var(--navigation-tab-background, var(--surface-raised-background)); }
-  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-hover-background, var(--surface-field-hover)); color: var(--navigation-hover-foreground); }
-  .dc-tabs-list-default .dc-tabs-trigger:where(:is([data-active], [aria-selected="true"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { background: var(--navigation-tab-background, var(--surface-raised-background)); }
-  .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active),
-  .dc-tabs-list-default .dc-tabs-trigger:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):active) { background: var(--navigation-pressed-background, var(--surface-field-focus)); }
-  .dc-tabs-list-line .dc-tabs-trigger { border-radius: 0; }
-  .dc-tabs-list-line .dc-tabs-trigger::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    bottom: -1px;
-    height: 2px;
-    background: var(--navigation-indicator);
-    opacity: 0;
-    transition: none;
-  }
-  .dc-tabs-list-line .dc-tabs-trigger:where([data-active], [aria-selected="true"])::after { opacity: 1; }
-  .dc-tabs-list-line .dc-tabs-trigger:where([data-orientation="vertical"])::after { inset-inline: auto -1px; inset-block: 0; width: 2px; height: auto; }
+  .dc-tabs:where([data-orientation="vertical"]) > .dc-tabs-content { min-width: 0; overflow-wrap: anywhere; }
   .dc-tabs-content { flex: 1; font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); outline: none; }
   .dc-toggle {
     --toggle-height: var(--ui-control-height-28);
@@ -141,13 +98,11 @@
   }
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { --toggle-fill: color-mix(in srgb, var(--inverse-background) 90%, var(--inverse-foreground)); }
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) { --toggle-fill: color-mix(in srgb, var(--inverse-background) 82%, var(--inverse-foreground)); }
-  :is(.dc-tabs-trigger, .dc-toggle):where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground); cursor: not-allowed; }
-  .dc-tabs-list-default .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) { background: var(--navigation-disabled-background); }
-  .dc-tabs-list-line .dc-tabs-trigger:where(:disabled, [data-disabled], [aria-disabled="true"])::after { background: var(--navigation-disabled-foreground); }
+  .dc-toggle:where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground); cursor: not-allowed; }
   .dc-toggle:where([aria-pressed="true"]:is(:disabled, [data-disabled], [aria-disabled="true"])) { --toggle-fill: var(--navigation-disabled-background); }
-  :is(.dc-tabs-trigger, .dc-tabs-content, .dc-toggle):where(:focus-visible) { outline: 2px solid var(--navigation-focus-ring); outline-offset: 2px; }
-  :is(.dc-tabs-trigger, .dc-toggle) svg { pointer-events: none; flex-shrink: 0; }
-  :is(.dc-tabs-trigger, .dc-toggle) svg:where(:not([class*="size-"])) { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
+  .dc-toggle:where(:focus-visible) { outline: 2px solid var(--navigation-focus-ring); outline-offset: 2px; }
+  .dc-toggle svg { pointer-events: none; flex-shrink: 0; }
+  .dc-toggle svg:where(:not([class*="size-"])) { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
   /* End buttons keep their own outer corners; the group only squares off the joins. */
   .dc-button-group { display: flex; width: fit-content; align-items: stretch; }
   .dc-button-group:where([data-orientation="vertical"]) { flex-direction: column; }
@@ -168,6 +123,6 @@
   .dc-button-group:where([data-orientation="horizontal"]) > [data-slot="button"][data-variant="outline"] + [data-slot="button"][data-variant="outline"]::after { border-inline-start-width: 0; }
   .dc-button-group:where([data-orientation="vertical"]) > [data-slot="button"][data-variant="outline"] + [data-slot="button"][data-variant="outline"]::after { border-block-start-width: 0; }
   @media (prefers-reduced-motion: reduce) {
-    .dc-tabs-trigger, .dc-tabs-trigger::after, .dc-toggle { transition: none; }
+    .dc-toggle { transition: none; }
   }
 }

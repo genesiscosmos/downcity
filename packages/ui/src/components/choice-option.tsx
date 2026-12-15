@@ -4,7 +4,6 @@
 import { useId, type AriaAttributes, type ReactNode } from "react";
 
 import type { ChoiceContent, ChoiceDensity, ChoiceType } from "../types/choice-option";
-import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "./item";
 
 /** IDs and accessible name/description for the primitive control. */
 export interface ChoiceAssociation extends Pick<AriaAttributes, "aria-labelledby" | "aria-describedby"> {
@@ -30,14 +29,14 @@ export function choice_option({ type, density = "compact", label, description, i
     <div className="dc-choice-option" data-choice-type={type} data-density={density}>
       <div className="dc-choice-option-main">
         {render_control({ id: control_id, "aria-labelledby": label_id, "aria-describedby": description_id })}
-        {icon ? <ItemMedia aria-hidden="true">{icon}</ItemMedia> : null}
-        <ItemContent>
-          <ItemTitle id={label_id}>{label}</ItemTitle>
-          {description_id ? <ItemDescription id={description_id}>{description}</ItemDescription> : null}
-        </ItemContent>
+        {icon ? <span aria-hidden="true" className="dc-choice-option-icon">{icon}</span> : null}
+        <div className="dc-choice-option-content">
+          <div id={label_id} className="dc-choice-option-title">{label}</div>
+          {description_id ? <p id={description_id} className="dc-choice-option-description">{description}</p> : null}
+        </div>
         <label htmlFor={control_id} className="dc-choice-option-hit" aria-hidden="true" />
       </div>
-      {action != null ? <ItemActions className="dc-choice-option-action">{action}</ItemActions> : null}
+      {action != null ? <div className="dc-choice-option-action">{action}</div> : null}
     </div>
   );
 }

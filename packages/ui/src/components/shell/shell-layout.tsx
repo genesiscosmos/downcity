@@ -1,11 +1,11 @@
 /** Stable shell grid: slot identity never depends on navigation placement. */
 import { forwardRef, useMemo, type CSSProperties } from "react";
 import { cn } from "../../lib/utils";
-import type { ShellLayoutProps } from "../../types/shell-layout";
+import type { LayoutProps } from "../../types/layout";
 import { shell_header_context } from "./shell-context";
 
 /** Host geometry enters through props; only CSS placement changes between modes. */
-export const ShellLayout = forwardRef<HTMLDivElement, Omit<ShellLayoutProps, "ref">>(function ShellLayout({
+export const ShellLayout = forwardRef<HTMLDivElement, Omit<LayoutProps, "ref">>(function ShellLayout({
   mode, navigation, sidebar, children, baybar, controls, navigation_width = "3rem",
   navigation_start_reserve = "0px", navigation_end_reserve = "0px",
   main_min_width = 0, workspace_padding = "0.3125rem", main_radius = "0.75rem",

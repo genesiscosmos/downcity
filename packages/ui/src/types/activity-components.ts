@@ -7,6 +7,8 @@ export interface ActivityProps {
   children: ReactNode;
   /** 宿主位置样式；条目间距由 Activity 持有。 */
   class_name?: string;
+  /** 用作分组内的活动列表，应用统一缩进和引导线。 */
+  nested?: boolean;
 }
 
 /** 一个稳定活动条目；头部必需，有详情时才具备展开状态。 */

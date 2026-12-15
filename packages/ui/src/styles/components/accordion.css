@@ -1,0 +1,74 @@
+/** Accordion 外观只影响分组表面。标题交互沿用共享行状态，内容高度由 Base UI 测量。 */
+@layer components {
+  .dc-accordion {
+    --accordion-inset: calc(var(--ui-spacing) * 4);
+    --accordion-duration: 180ms;
+    min-width: 0;
+  }
+  .dc-accordion:where([data-variant="plain"]) { --accordion-inset: calc(var(--ui-spacing) * 2); }
+  .dc-accordion:where([data-variant="separated"]) { display: grid; gap: calc(var(--ui-spacing) * 2); }
+  .dc-accordion:where([data-variant="default"]),
+  .dc-accordion:where([data-variant="separated"]) > .dc-accordion-item {
+    overflow: hidden;
+    border-radius: var(--ui-radius-surface);
+    background: var(--surface-container-background, var(--surface-object-background));
+  }
+  .dc-accordion:where(:not([data-variant="separated"])) > .dc-accordion-item + .dc-accordion-item {
+    border-block-start: 1px solid var(--surface-divider);
+  }
+  .dc-accordion-item { min-width: 0; --accordion-indent: 0px; }
+  .dc-accordion-item:has(> .dc-accordion-header > .dc-accordion-trigger > .dc-accordion-leading) {
+    --accordion-indent: calc(var(--ui-spacing) * 7);
+  }
+  .dc-accordion-header { margin: 0; }
+  .dc-accordion-trigger {
+    display: flex;
+    min-height: var(--ui-control-height-48);
+    width: 100%;
+    align-items: center;
+    gap: calc(var(--ui-spacing) * 3);
+    padding: calc(var(--ui-spacing) * 3) var(--accordion-inset);
+    text-align: start;
+    font-size: var(--ui-font-size-base);
+    line-height: var(--ui-line-height-base);
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .dc-accordion[data-variant="plain"] > .dc-accordion-item > .dc-accordion-header > .dc-accordion-trigger {
+    border-radius: var(--ui-radius-item);
+  }
+  .dc-accordion-heading { min-width: 0; flex: 1; display: grid; gap: calc(var(--ui-spacing) * .5); overflow-wrap: anywhere; }
+  .dc-accordion-leading, .dc-accordion-trailing, .dc-accordion-description, .dc-accordion-chevron {
+    color: var(--surface-muted-foreground);
+  }
+  .dc-accordion-leading { display: grid; place-items: center; width: calc(var(--ui-spacing) * 4); flex: none; }
+  .dc-accordion-leading > svg { width: 100%; height: auto; }
+  .dc-accordion-description, .dc-accordion-trailing {
+    font-size: var(--ui-font-size-xs);
+    line-height: var(--ui-line-height-xs);
+    font-weight: 400;
+  }
+  .dc-accordion-trailing { max-width: 40%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .dc-accordion-chevron {
+    width: var(--ui-font-size-base);
+    height: var(--ui-font-size-base);
+    flex: none;
+    transition: transform var(--accordion-duration) var(--ui-ease-standard);
+  }
+  .dc-accordion-trigger[aria-expanded="true"] .dc-accordion-chevron { transform: rotate(90deg); }
+  .dc-accordion-trigger:is(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-accordion-description, .dc-accordion-leading, .dc-accordion-trailing, .dc-accordion-chevron) { color: inherit; }
+  .dc-accordion-content {
+    height: var(--accordion-panel-height);
+    overflow: hidden;
+    color: var(--surface-muted-foreground);
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-line-height-base);
+    transition: height var(--accordion-duration) var(--ui-ease-standard), opacity var(--accordion-duration) var(--ui-ease-standard);
+  }
+  .dc-accordion-content-inner {
+    padding-inline: calc(var(--accordion-inset) + var(--accordion-indent)) var(--accordion-inset);
+    padding-block-end: calc(var(--ui-spacing) * 4);
+    overflow-wrap: anywhere;
+  }
+  .dc-accordion-content:where([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+}

@@ -53,11 +53,34 @@
   --navigation-selected-foreground: var(--surface-item-selected-foreground);
   --navigation-focus-ring: var(--surface-focus-ring);
 }
-/** 辅助页只在正文与选中 Tab 选择 raised；工具栏继续使用输入外壳的状态底色。 */
-/* 分类是表面内的轻操作；共享 ghost Button 读取最近 Surface 的完整选中配方。 */
-.chat-status-composer [data-status-option] {
-  --status-panel-count-hover: var(--theme-status-count-hover);
-  --status-panel-count-pressed: var(--theme-status-count-pressed);
+/* 状态正文以输入框常态为基准，外壳 hover 和 focus 不改变面板内的交互层次。 */
+.chat-status-shell {
+  --status-body-shade: 9%;
+  --status-hover-shade: 4.4%;
+  --status-step-shade: 3.75%;
+}
+.chat-status-shell:is(.dark, [data-mode="dark"]) {
+  --status-body-shade: 32%;
+  --status-hover-shade: 20%;
+  --status-step-shade: 14%;
+}
+/* 仅在内嵌正文重设 Surface 颜色。行、控件与行内操作通过共享角色读取各自的层级。 */
+.chat-status-body[data-surface="inset"] {
+  --status-step: var(--palette-foundation-000000) var(--status-step-shade);
+  --surface-background: color-mix(in srgb, var(--composer-background), var(--palette-foundation-000000) var(--status-body-shade));
+  --surface-object-hover: color-mix(in srgb, var(--surface-background), var(--palette-foundation-000000) var(--status-hover-shade));
+  --surface-object-background: color-mix(in srgb, var(--surface-background), var(--surface-object-hover) 50%);
+  --surface-item-selected: color-mix(in srgb, var(--surface-object-hover), var(--status-step));
+  --surface-object-pressed: color-mix(in srgb, var(--surface-item-selected), var(--status-step));
+  --surface-selected-hover: color-mix(in srgb, var(--surface-object-pressed), var(--status-step));
+  --surface-selected-pressed: color-mix(in srgb, var(--surface-selected-hover), var(--status-step));
+  --surface-nested-action-hover: color-mix(in srgb, var(--surface-selected-pressed), var(--status-step));
+  --surface-nested-action-pressed: color-mix(in srgb, var(--surface-nested-action-hover), var(--status-step));
+}
+.chat-status-tab {
+  --button-ghost-selected-background: var(--tone-neutral-fill-pressed);
+  --button-ghost-selected-hover-background: var(--tone-neutral-border);
+  --button-ghost-selected-pressed-background: var(--tone-neutral-border-strong);
 }
 
 .status-panel-queue-item {

@@ -9,10 +9,10 @@
 ## Usage
 
 ```tsx
-import { SettingGroup, SettingItem, SettingSection, SettingsContainer, Switch } from "@downcity/ui";
+import { List, SettingSection, SettingsContainer, Switch } from "@downcity/ui";
 
 export function Example() {
-  return <SettingsContainer><SettingSection title="Editor"><SettingGroup><SettingItem label="Live preview"><Switch aria-label="Live preview" /></SettingItem></SettingGroup></SettingSection></SettingsContainer>;
+  return <SettingsContainer><SettingSection title="Editor"><List.Panel><List.Item label="Live preview"><Switch aria-label="Live preview" /></List.Item></List.Panel></SettingSection></SettingsContainer>;
 }
 ```
 

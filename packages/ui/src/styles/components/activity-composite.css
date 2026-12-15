@@ -22,10 +22,12 @@
 }
 .activity-tool-summary:focus-visible,
 .activity-header:focus-visible,
-.activity-input-file:focus-visible,
 .activity-tool-row.is-incoming > .activity-detail-panel:focus-visible {
-  outline: 2px solid var(--activity-focus-ring);
-  outline-offset: 2px;
+  background: var(--surface-item-hover);
+}
+.activity-input-file:focus-visible {
+  color: var(--surface-foreground);
+  text-decoration: underline;
 }
 .activity-tool-pill { background: var(--activity-count-background, var(--count-background, var(--surface-object-background))); }
 .activity-tool-count { color: var(--activity-count-foreground); }
@@ -72,9 +74,8 @@
 
 /* Copy remains a native button and shares the ghost-button interaction contract. */
 .activity-error-copy { color: var(--button-ghost-foreground, var(--surface-action-foreground)); }
-.activity-error-copy:hover { color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); background: var(--button-ghost-hover-background, var(--surface-action-hover)); }
+.activity-error-copy:hover, .activity-error-copy:focus-visible { color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); background: var(--button-ghost-hover-background, var(--surface-action-hover)); }
 .activity-error-copy:active { color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); }
-.activity-error-copy:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: 2px; }
 .activity-error-copy:disabled { color: var(--button-disabled-foreground); }
 .activity-error-status[data-copy-state="copied"] { color: var(--activity-state-succeeded-foreground); }
 .activity-error-status[data-copy-state="failed"] { color: var(--activity-state-failed-foreground); }
@@ -91,7 +92,7 @@
 /* Only actionable rows draw interaction feedback; Shell divs remain read-only.
  * Queue groups rebind action roles for their existing shared child buttons.
  */
-.status-panel-item:where(button, .status-panel-queue-item):where(:not(:disabled, [data-disabled]):hover),
+.status-panel-item:where(button, .status-panel-queue-item):where(:not(:disabled, [data-disabled]):is(:hover, :focus-visible)),
 .status-panel-queue-item:where(:not([data-disabled]):focus-within) {
   background: var(--surface-item-hover);
 }
@@ -99,78 +100,43 @@
   background: var(--surface-item-selected);
   color: var(--surface-item-selected-foreground);
 }
-.status-panel-item:where(:is([aria-current="true"], :has([data-popup-open])):not(:disabled, [data-disabled]):hover) {
+.status-panel-item:where(:is([aria-current="true"], :has([data-popup-open])):not(:disabled, [data-disabled]):is(:hover, :focus-visible)) {
   background: var(--surface-item-selected-hover);
 }
 .status-panel-item:where(button:not(:disabled):active) { background: var(--surface-item-pressed); }
 .status-panel-item:where(button[aria-current="true"]:not(:disabled):active) { background: var(--surface-item-selected-pressed); }
-button.status-panel-item:focus-visible {
-  outline: 2px solid var(--surface-focus-ring);
-  outline-offset: -2px;
-}
 
-/* Popover triggers reuse pill geometry and local surface roles without a measured indicator. */
-.status-panel-tabs [data-pill-option] { --status-panel-count-background: var(--surface-count-background); }
-.status-panel-tabs [data-pill-option]:where([aria-expanded="true"]) {
+/* Popover triggers use the selector skin with local count roles. */
+.status-panel-tabs .dc-selector-item { --status-panel-count-background: var(--surface-count-background); }
+.status-panel-tabs .dc-selector-item:where([aria-expanded="true"]) {
   --status-panel-count-background: var(--surface-item-count-selected);
   color: var(--surface-item-selected-foreground);
 }
-.status-panel-tabs [data-pill-option]:where([aria-expanded="true"])::before {
+.status-panel-tabs .dc-selector-item:where([aria-expanded="true"])::before {
   background: var(--surface-item-selected);
   opacity: 1;
 }
 @media (hover: hover) {
-  .status-panel-tabs [data-pill-option]:where(:not(:disabled):hover) { --status-panel-count-background: var(--status-panel-count-hover); }
-  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:not(:disabled):hover)::before { background: var(--surface-item-selected-hover); }
+  .status-panel-tabs .dc-selector-item:where(:not(:disabled):hover) { --status-panel-count-background: var(--status-panel-count-hover); }
+  .status-panel-tabs .dc-selector-item:where([aria-expanded="true"]:not(:disabled):hover)::before { background: var(--surface-item-selected-hover); }
 }
-.status-panel-tabs [data-pill-option]:where(:not(:disabled):active) { --status-panel-count-background: var(--status-panel-count-pressed); }
-.status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:not(:disabled):active)::before { background: var(--surface-item-selected-pressed); }
+.status-panel-tabs .dc-selector-item:where(:not(:disabled):active) { --status-panel-count-background: var(--status-panel-count-pressed); }
+.status-panel-tabs .dc-selector-item:where([aria-expanded="true"]:not(:disabled):active)::before { background: var(--surface-item-selected-pressed); }
 @media (hover: hover) {
-  .status-panel-tabs [data-pill-option]:where(:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-count-background); }
-  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-item-count-selected); }
-  .status-panel-tabs [data-pill-option]:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible))::before {
+  .status-panel-tabs .dc-selector-item:where(:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-count-background); }
+  .status-panel-tabs .dc-selector-item:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible)) { --status-panel-count-background: var(--surface-item-count-selected); }
+  .status-panel-tabs .dc-selector-item:where([aria-expanded="true"]:active:not(:hover):not(:focus-visible))::before {
     background: var(--surface-item-selected);
     opacity: 1;
   }
 }
-/** Work 辅助页使用同主题内容 Surface，导航由 ghost Button 绘制，数量保持配对状态。
- * 只限定原位输入区域，独立浮层和通用导航保持自身契约。
- */
-/* 外壳透明露出宿主，实际内容面板与选中页签共同绘制同一 Surface。 */
+/* 内嵌状态正文与工具栏以底色区分，图标直接使用 ghost Button 的选中态。 */
 .chat-composer.chat-status-shell[data-composer-view] { background-color: transparent; }
 .chat-status-composer { background-color: var(--chat-composer-surface-background); }
-.chat-status-body[data-surface="raised"],
-.chat-status-tab-shape { background-color: var(--surface-background); color: var(--surface-foreground); }
-.chat-status-tab-shape { box-shadow: 0 calc(-1 * var(--status-tab-curve)) 0 var(--surface-background); }
-.chat-status-shell[data-composer-view="status"] .chat-composer-actions::before { background-color: var(--surface-border); }
-/* Button 只拥有交互与前景；内缩底色和 active 轮廓由各自绘制层承担。 */
-.chat-status-tab.dc-button { background-color: transparent; }
-.chat-status-tab:not([aria-pressed="true"])::before { background-color: transparent; }
-.chat-status-tab:not([aria-pressed="true"]):where(:hover, :focus-visible):not(:disabled, [data-disabled])::before { background-color: var(--button-hover-background); }
-.chat-status-tab:not([aria-pressed="true"]):where(:active):not(:disabled, [data-disabled])::before { background-color: var(--button-pressed-background); }
-.chat-status-tab[aria-pressed="true"] {
-  --button-selected-background: transparent;
-  --button-selected-hover-background: transparent;
-  --button-selected-pressed-background: transparent;
+.chat-status-body[data-surface="inset"] {
+  background-color: var(--surface-background);
   color: var(--surface-foreground);
 }
-/* raised 正文和 Tab 的内轮廓独立于 composer 外框。 */
-.chat-status-composer, .chat-status-tab-shape { border-color: var(--surface-border); }
-.chat-status-tab-shape::before {
-  background: radial-gradient(circle at bottom left, transparent 9px, var(--surface-border) 9px, var(--surface-border) 10px, var(--surface-background) 10px);
-}
-.chat-status-tab-shape::after {
-  background: radial-gradient(circle at bottom right, transparent 9px, var(--surface-border) 9px, var(--surface-border) 10px, var(--surface-background) 10px);
-}
-.chat-composer[data-composer-view="status"] { color: var(--surface-foreground); }
-.chat-status-composer [data-status-option] { --status-panel-count-background: var(--surface-count-background); }
-.chat-status-composer [data-status-option]:where([aria-pressed="true"]) {
-  --status-panel-count-background: var(--surface-item-count-selected);
-}
-@media (hover: hover) {
-  .chat-status-composer [data-status-option]:where(:hover) { --status-panel-count-background: var(--status-panel-count-hover); }
-}
-.chat-status-composer [data-status-option]:where(:active) { --status-panel-count-background: var(--status-panel-count-pressed); }
 /* 底部工具栏不绘制焦点环；保留原生焦点、键盘导航与选中轮廓。 */
 .chat-status-composer > .chat-composer-actions :focus-visible {
   outline: none;

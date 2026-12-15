@@ -28,6 +28,12 @@
   --chat-model-brand-qwen: var(--palette-model-qwen);
 }
 
+/* The default disabled fill matches the composer surface. Keep the send circle and arrow distinct. */
+.chat-composer-send {
+  --button-disabled-background: var(--tone-neutral-border);
+  --button-disabled-foreground: var(--tone-neutral-text);
+}
+
 /* Only the actual composer shell chooses its state; transparent inner layout never does.
  * The explicit panel recipe provides child controls to that same painted background. */
 :where(.chat-composer) {

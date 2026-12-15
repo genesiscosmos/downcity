@@ -4,6 +4,7 @@
  * 公共 Button 继续负责 Base UI 交互与属性透传，面板不依赖宿主的按钮 CSS。
  */
 import { cva } from "class-variance-authority";
+import { forwardRef } from "react";
 import { cn } from "../../lib/utils";
 import type { StatusPanelButtonProps } from "../../types/status-panel-button";
 import { Button } from "../button";
@@ -25,6 +26,8 @@ const status_panel_button_variants = cva(
 );
 
 /** 显式选择基础尺寸，避免图标推断或加载中图标改变按钮布局。 */
-export function StatusPanelButton({ className, variant, size, ...props }: StatusPanelButtonProps) {
-  return <Button variant={variant === "primary" ? "primary" : "ghost"} size="default" className={cn(status_panel_button_variants({ size }), className)} {...props} />;
-}
+export const StatusPanelButton = forwardRef<HTMLButtonElement, StatusPanelButtonProps>(function StatusPanelButton(
+  { className, variant, size, ...props }, ref,
+) {
+  return <Button ref={ref} variant={variant === "primary" ? "primary" : "ghost"} size="default" className={cn(status_panel_button_variants({ size }), className)} {...props} />;
+});

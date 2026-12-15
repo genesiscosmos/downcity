@@ -43,7 +43,7 @@ export interface SelectProps extends FieldSizing, Pick<AriaAttributes, "aria-lab
   search_placeholder?: string;
   /** Message shown when the list is empty or search has no matches. */
   empty_message?: string;
-  /** Shared Button variant for the built-in trigger; defaults to ghost. A custom trigger owns its own style. */
+  /** Shared Button variant for the built-in trigger; defaults to the filled default variant. A custom trigger owns its own style. */
   trigger_variant?: DowncityButtonVariant;
   /** Custom trigger element that forwards button props and ref to its DOM node. */
   trigger?: ReactElement;

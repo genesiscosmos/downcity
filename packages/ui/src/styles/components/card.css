@@ -1,0 +1,68 @@
+/** 卡片内部共用 Panel 的分区、滚动和裁剪；相邻分区只留一份间距。 */
+@layer components {
+  .dc-card {
+    border-radius: var(--ui-radius-surface);
+    background: var(--surface-container-background, var(--surface-object-background));
+    color: var(--surface-container-foreground, var(--surface-foreground));
+    font-size: var(--ui-font-size-sm);
+    line-height: var(--ui-line-height-base);
+    overflow-wrap: anywhere;
+  }
+  .dc-card:where([data-surface]) { background: var(--surface-container-background, var(--surface-background)); }
+  .dc-card[data-size="sm"] { --section_padding: calc(var(--ui-spacing) * 3); }
+  .dc-card:where([data-bordered]) { border: 1px solid var(--surface-border); }
+  .dc-card-media { flex: none; min-width: 0; overflow: hidden; }
+  .dc-card-media > :is(img, video, svg) { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .dc-card-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+  }
+  .dc-card-avatar, .dc-card-action {
+    grid-row: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: var(--ui-spacing);
+  }
+  .dc-card-avatar { grid-column: 1; margin-inline-end: calc(var(--ui-spacing) * 3); }
+  .dc-card-avatar > svg { width: var(--ui-control-height-24); height: var(--ui-control-height-24); }
+  .dc-card-action { grid-column: 3; margin-inline-start: calc(var(--ui-spacing) * 2); }
+  .dc-card-title, .dc-card-description { grid-column: 2; min-width: 0; }
+  .dc-card-title { grid-row: 1; font-size: var(--ui-font-size-base); font-weight: 600; }
+  .dc-card-description { grid-row: 2; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); color: var(--surface-muted-foreground); }
+  .dc-card-title + .dc-card-description { margin-block-start: calc(var(--ui-spacing) * .5); }
+  .dc-card-header:not(:has(> .dc-card-description)) > .dc-card-title,
+  .dc-card-header:not(:has(> .dc-card-title)) > .dc-card-description { grid-row: 1 / -1; }
+  :is(.dc-card-header, .dc-card-content) + .dc-card-footer { padding-block-start: 0; }
+
+  /* 独立主按钮覆盖卡片；操作区、正文中的控件与滚动区保持可操作。 */
+  .dc-card:has(> .dc-card-trigger) {
+    position: relative;
+    isolation: isolate;
+    transition: background-color var(--ui-duration-fast) var(--ui-ease-standard);
+  }
+  .dc-card-trigger {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  .dc-card:has(> .dc-card-trigger) :where(.dc-container-scroll, a, button:not(.dc-card-trigger),
+    input, select, textarea, label, [role="button"], [tabindex], [contenteditable="true"], video[controls]) {
+    position: relative;
+    z-index: 2;
+  }
+  .dc-card:has(> .dc-card-trigger:is(:hover, :focus-visible)) { background: var(--surface-item-hover); }
+  .dc-card:has(> .dc-card-trigger:active) { background: var(--surface-item-pressed); }
+  .dc-card[data-selected="true"] { background: var(--surface-item-selected); }
+  .dc-card[data-selected="true"]:has(> .dc-card-trigger:is(:hover, :focus-visible)) { background: var(--surface-item-selected-hover); }
+  .dc-card[data-selected="true"]:has(> .dc-card-trigger:active) { background: var(--surface-item-selected-pressed); }
+  @media (prefers-reduced-motion: reduce) {
+    .dc-card:has(> .dc-card-trigger) { transition: none; }
+  }
+}

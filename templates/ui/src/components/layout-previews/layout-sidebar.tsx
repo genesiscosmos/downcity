@@ -1,9 +1,9 @@
 /** One resource index for projects, conversations and applications. */
 import { useState } from "react";
-import { Avatar, AvatarFallback, Badge, Button, color, Input, MainView, MainViewBody, MainViewHeader, Menu, SidebarItem, SidebarLayout } from "@downcity/ui";
+import { Avatar, AvatarFallback, Badge, Button, color, Input, Layout, Menu, SidebarItem } from "@downcity/ui";
 import { BookOpen, Pin, PinOff, Plus, Filter, Folder, MessageCircle, Settings, Users } from "lucide-react";
 
-export default function sidebar_layout_preview() {
+export default function layout_sidebar_preview() {
   const zh = false;
   const [query, set_query] = useState("");
   const [filter, set_filter] = useState("");
@@ -23,7 +23,7 @@ export default function sidebar_layout_preview() {
   const current = items.find(item => item.id === selected)!;
   const visible = items.filter(item => (!filter || item.kind === filter) && item.name.toLowerCase().includes(query.toLowerCase().trim()))
     .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
-  const sidebar = <SidebarLayout mode="hidden" body_scroll={false} header_inset={"0px"}
+  const sidebar = <Layout.Sidebar mode="hidden" body_scroll={false} header_inset={"0px"}
     header={!section && <div className="flex items-center gap-1 px-2 pb-2">
       <Input type="search" className="min-w-0 flex-1" placeholder={zh ? "搜索" : "Search"} value={query} onChange={event => set_query(event.target.value)} />
       <Menu><Menu.Trigger asChild><Button size="icon" aria-label={zh ? "筛选" : "Filter"}><Filter /></Button></Menu.Trigger>
@@ -63,10 +63,10 @@ export default function sidebar_layout_preview() {
             onClick={() => set_pins(pinned ? pins.filter(id => id !== item.id) : [...pins, item.id])}>{pinned ? <PinOff /> : <Pin />}</Button>} />;
       })}
     </div>}
-  </SidebarLayout>;
-  const page = <MainView><MainViewHeader title={section || current.name} /><MainViewBody>
+  </Layout.Sidebar>;
+  const page = <Layout.Main><Layout.Header title={section || current.name} /><Layout.Body>
     <div className="p-4 text-xs">{section || (selected === "project" ? items.filter(item => item.kind === "Session").map(item =>
       <SidebarItem key={item.id} variant="default" title={item.name} on_select={() => set_selected(item.id)} />) : current.kind)}</div>
-  </MainViewBody></MainView>;
+  </Layout.Body></Layout.Main>;
   return <div className="grid h-96 w-full grid-cols-[minmax(0,15rem)_minmax(0,1fr)] overflow-hidden rounded-lg border border-line">{sidebar}{page}</div>;
 }

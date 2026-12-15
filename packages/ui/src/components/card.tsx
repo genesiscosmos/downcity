@@ -1,35 +1,59 @@
-/**
- * Downcity Card 组件组。
- *
- * 关键说明（中文）
- * - 零 padding 外壳；头部、正文和操作使用共享分区与对齐。
- * - 默认按内容展开；约束根高度并给正文启用 scroll 时仅正文滚动。
- * - 默认继承所在 Surface；需要独立表面时在现有根传 data-surface。
- * - 使用 `data-slot` 让宿主应用在不改结构的前提下继续扩展样式。
- */
-
+/** Card 展示单个对象。Panel 管理分区与滚动，主操作使用独立的原生按钮。 */
 import type * as React from "react";
-
+import type { DowncityCardSize } from "../types/components";
 import { cn } from "../lib/utils";
 import { Panel, type PanelBodyProps } from "./panel";
 
-function Card({
-  className,
-  size = "default",
-  ...props
-}: React.ComponentProps<"div"> & { /** 容器内容间距，sm 使用紧凑节奏。 */ size?: "default" | "sm" }) {
+/** 静态卡片无需交互属性；整卡操作需要独立的可访问名称。 */
+export type CardProps = React.ComponentProps<"div"> & {
+  /** 控制各分区留白，默认 16px，sm 为 12px。 */
+  size?: DowncityCardSize;
+  /** 使用主题边界线区分相邻表面。 */
+  bordered?: boolean;
+} & ({
+  /** 点击卡片主体或从键盘激活时执行，独立控件不触发。 */
+  on_click: () => void;
+  /** 主按钮的可访问名称，描述点击卡片将执行的操作。 */
+  action_label: string;
+  /** 提供后将主操作标识为切换按钮，状态由调用方维护。 */
+  selected?: boolean;
+} | {
+  /** 静态卡片没有主操作。 */
+  on_click?: never;
+  /** 静态卡片无需按钮名称。 */
+  action_label?: never;
+  /** 静态卡片不表示选择状态。 */
+  selected?: never;
+});
+
+function Card({ className, size = "default", bordered, on_click, action_label, selected, children, ...props }: CardProps) {
   return (
     <Panel
       density={size === "sm" ? "regular" : "comfortable"}
       data-slot="card"
       data-size={size}
-      className={cn(
-        "group/card dc-card",
-        className,
-      )}
+      data-bordered={bordered || undefined}
+      data-selected={selected}
+      className={cn("group/card dc-card", className)}
       {...props}
-    />
+    >
+      {on_click && (
+        <button type="button" className="dc-card-trigger" aria-label={action_label}
+          aria-pressed={selected} onClick={on_click} />
+      )}
+      {children}
+    </Panel>
   );
+}
+
+/** 独立的全宽媒体区，不消耗内容分区的留白。 */
+function CardMedia({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="card-media" className={cn("dc-card-media", className)} {...props} />;
+}
+
+/** 头像或图标插槽，标题和说明保持在同一列。 */
+function CardAvatar({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="card-avatar" className={cn("dc-card-avatar", className)} {...props} />;
 }
 
 function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
@@ -110,6 +134,8 @@ function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
 export {
   Card,
   CardAction,
+  CardAvatar,
+  CardMedia,
   CardContent,
   CardDescription,
   CardFooter,

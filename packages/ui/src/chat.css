@@ -1,7 +1,98 @@
-/** SDK 富文本输入、用户消息、代码块与引用节点；所有宿主加载同一份规则。 */
+/** ChatPanel、历史列表及富文本输入的共享布局；面板与独立组件使用同一组宽度变量。 */
 @import "./layers.css";
 @import "./components.css";
+@import "./styles/components/agent-attachment.css";
+@import "./styles/components/file-diff.css";
+@import "./components/markdown/markdown_text.css";
 
+/* 面板仅分配空间。滚动按钮锚定消息视口，不依赖输入区和状态面板的高度。 */
+@layer components {
+  .dc-chat-panel, .dc-chat-history {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--chat-foreground);
+  }
+  .dc-chat-body, .dc-chat-scroll, .dc-chat-history-scroll {
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .dc-chat-header, .dc-chat-header-title, .dc-chat-history-title, .dc-chat-history-state {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: .5rem;
+    font-size: .75rem;
+    font-weight: 600;
+  }
+  .dc-chat-header { flex: none; height: var(--ui-control-height-40); padding-inline: .5rem; }
+  .dc-chat-header-title > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dc-chat-header-title small { color: var(--chat-muted-foreground); font-weight: 400; }
+  .dc-chat-header-drag { min-width: 0; flex: 1; height: 100%; }
+  .dc-chat-conversation {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow-anchor: none;
+    outline: none;
+  }
+  .dc-chat-conversation-content {
+    min-height: 100%;
+    padding-block: .5rem;
+    overflow-wrap: anywhere;
+  }
+  .dc-chat-part { min-width: 0; max-width: 100%; }
+  .dc-chat-scroll-button { position: absolute; bottom: .5rem; left: 50%; translate: -50% 0; }
+  .dc-chat-earlier, .dc-chat-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .375rem;
+    padding-block: .5rem;
+    text-align: center;
+    color: var(--chat-muted-foreground);
+    font-size: .75rem;
+  }
+  .dc-chat-earlier > p { margin: 0; color: var(--chat-error-foreground); }
+  .dc-chat-conversation-content:has(> .dc-chat-empty) { display: flex; flex-direction: column; }
+  .dc-chat-empty { justify-content: center; flex: 1 0 auto; }
+  .dc-chat-empty h2 { margin: 0; color: var(--chat-foreground); font-size: .9rem; font-weight: 600; }
+  .dc-chat-empty p { margin: 0; max-width: 20rem; }
+  .dc-chat-input-root { display: flex; flex: none; flex-direction: column; min-width: 0; gap: .5rem; }
+  .dc-chat-input-root:empty { display: none; }
+  .dc-chat-history { container-type: inline-size; }
+  .dc-chat-history-title { flex: none; padding: .5rem .75rem; color: var(--chat-muted-foreground); }
+  .dc-chat-history-list { box-sizing: border-box; width: 100%; padding: .25rem .5rem; }
+  .dc-chat-history-state { justify-content: center; padding-block: 1rem; color: var(--chat-muted-foreground); font-weight: 400; }
+  .dc-chat-unread { display: inline-block; width: .375rem; height: .375rem; border-radius: 50%; background: var(--chat-link-foreground); }
+  @container (width < 16rem) {
+    .dc-chat-history-list .ui-sidebar-item-trailing { display: none; }
+  }
+}
+
+/* 仅面板明确关闭身份时移除空头像列；普通连续消息仍保留对齐占位。 */
+.dc-chat-conversation-content[data-agent-identity="hidden"] > .is-agent {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+.dc-chat-conversation-content[data-agent-identity="hidden"] > .is-agent > :first-child:empty { display: none; }
+
+/* 输入与正文只扣一次侧边距。组合状态面板仍由输入组件绘制唯一背景。 */
+.dc-chat-conversation-content, .dc-chat-input-root, .chat-composer {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--chat-gutter, 1rem));
+  max-width: var(--chat-content-width, 48rem);
+  margin-inline: auto;
+}
+.dc-chat-input-root .chat-composer { width: 100%; }
 
 /* 用户正文作为完整文档排版；文字直接参与段内换行，原子节点沿同一基线放置。 */
 .user-message-content {
@@ -21,10 +112,8 @@
   --chat-action-size: var(--ui-control-height-28);
   --chat-action-inset: calc(var(--spacing) * 1.5);
   --chat-composer-radius: calc(var(--chat-action-size) / 2 + var(--chat-action-inset));
-  width: calc(100% - 2 * var(--chat-gutter, 1rem));
-  max-width: var(--chat-content-width, 48rem);
-  margin: 0 auto var(--chat-composer-spacing, 0.5rem);
-  padding-block: var(--chat-action-inset);
+  margin-bottom: var(--chat-composer-spacing, 0.5rem);
+  padding-bottom: var(--chat-action-inset);
   border-radius: var(--chat-composer-radius);
   /* SDK chat-composite 统一绘制状态；菜单需要超出输入外壳显示。 */
   overflow: visible;
@@ -71,9 +160,51 @@
 }
 .chat-composer-caret-popup:focus-visible { outline: none; box-shadow: none; }
 
+/* 紧凑输入与独立宿主共用一份反馈；不依赖 Desktop 的基础样式。 */
+.chat-composer-compact {
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  border-radius: var(--radius-surface);
+  transition: background-color 140ms ease;
+}
+.chat-composer-compact:where(:not([aria-readonly="true"]):hover) { background: var(--control-hover); }
+.chat-composer-compact:where(:not([aria-readonly="true"]):focus-within) { background: var(--control-focus); }
+.chat-composer-compact[aria-invalid="true"] { background: var(--control-invalid); }
+.chat-composer-compact[aria-invalid="true"]:focus-within { background: var(--control-invalid-focus); }
+@media (prefers-reduced-motion: reduce) {
+  .chat-composer-compact { transition: none; }
+}
+
+/* 展开布局继承父容器的可用高度；正文单独滚动，操作行始终可见。 */
+.chat-composer[data-composer-expanded] {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+[data-composer-expanded] .chat-composer-editor {
+  min-height: 0;
+  max-height: none;
+  flex: 1 1 auto;
+}
+[data-composer-expanded] .chat-composer-slash-menu {
+  bottom: 2.25rem;
+  margin-bottom: 0;
+  max-height: min(12rem, 80%);
+  overflow-y: auto;
+}
+.chat-input-editor :where(strong, b) { font-weight: 500; }
+
 .chat-input-editor,
 .chat-input-editor.ProseMirror {
   width: 100%;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+  color: var(--foreground);
+  background: transparent;
   min-height: 50px;
   max-height: 200px;
   overflow-y: auto;
@@ -89,6 +220,17 @@
 .chat-composer-editor .chat-input-editor {
   max-height: none;
   overflow: visible;
+}
+
+/* 让 ProseMirror 原生接收整块正文的点击和拖选，短文档铺满剩余高度。 */
+.chat-composer .chat-composer-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.chat-composer .chat-input-editor {
+  flex: 1 0 auto;
+  padding: 14px 12px 12px;
 }
 
 .chat-input-editor p {
@@ -203,6 +345,13 @@
   font-style: normal;
 }
 
+.chat-reference-block[data-reference-kind="attachment"] {
+  background: var(--chat-reference-background, var(--surface-reference-background));
+}
+.chat-reference-block a.chat-reference-label:any-link {
+  color: inherit;
+  text-decoration: none;
+}
 .chat-reference-label {
   display: flex;
   flex: 1;

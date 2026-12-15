@@ -1,6 +1,6 @@
 /** Controlled horizontal resizing with frame coalescing, keyboard ranges and stale-gesture cancellation. */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import type { PanelResizeHandleProps } from "../../types/shell-layout";
+import type { LayoutResizeHandleProps } from "../../types/layout";
 
 /** Normalize both keyboard and pointer input against the current host allocation. */
 function clamp_width(width: number, min_width: number, max_width: number): number {
@@ -8,7 +8,7 @@ function clamp_width(width: number, min_width: number, max_width: number): numbe
 }
 
 /** The host is the only owner of width; local state describes an active gesture only. */
-export function use_horizontal_resize({ side, width, min_width, max_width, on_width_change, on_width_commit, resize_context }: Omit<PanelResizeHandleProps, "label">) {
+export function use_horizontal_resize({ side, width, min_width, max_width, on_width_change, on_width_commit, resize_context }: Omit<LayoutResizeHandleProps, "label">) {
   const current_width = clamp_width(width, min_width, max_width);
   const [is_resizing, set_is_resizing] = useState(false);
   const options_ref = useRef({ min_width, max_width, on_width_change, on_width_commit });

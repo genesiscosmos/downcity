@@ -1,0 +1,20 @@
+# List
+
+使用 `List` 纵向排列内容，或用 `List.Panel` 组合带背景和分隔线的分组。
+
+<ComponentDemo component_id="list" />
+
+## 使用方式
+
+```tsx
+import { List, Switch } from "@downcity/ui";
+
+<List.Panel>
+  <List.Item label="Live preview">
+    <Switch aria-label="Live preview" />
+  </List.Item>
+  <List.Button label="Preferences" on_select={open_preferences} />
+</List.Panel>
+```
+
+`List.Item` 可以单独使用。用 `leading` 放置头像或图标，`label` 和 `description` 展示名称与说明，`children` 放置行尾控件。`on_click` 激活整行，行尾控件独立操作。多个同级操作可以组合在 `List.Action` 内。

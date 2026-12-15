@@ -55,7 +55,7 @@ const trigger_sizes = { compact: "compact", default: "default", large: "plus" } 
 /** Plain and searchable modes share geometry, appearance and public string values. */
 function select({
   options, value, defaultValue, on_value_change, searchable, placeholder, search_placeholder = "Search options",
-  empty_message = "No matching options", trigger, trigger_variant = "ghost", control_size = "default", className, side = "bottom", align = "start",
+  empty_message = "No matching options", trigger, trigger_variant = "default", control_size = "default", className, side = "bottom", align = "start",
   disabled, required, name, form, ...trigger_props
 }: SelectProps) {
   const theme_container = use_theme_portal_container();

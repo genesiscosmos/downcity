@@ -78,6 +78,7 @@
  * 用 Tabler 自带的 `2`，两类图标都回到它的原始设计意图。
  * 需要收细的单个图标（如展开箭头）在自己的类上写。
  */
+.activity-tool-main > svg,
 .activity-tool-icon {
   width: 1rem;
   height: 1rem;
