@@ -322,6 +322,9 @@ export {
 } from "./components/sheet";
 export { Skeleton } from "./components/skeleton";
 export { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./components/table";
+export { MediaController, type MediaTrack, type MediaSnapshot } from "./lib/media-controller";
+export { MediaControl, MediaProvider } from "./components/media-control";
+export { AudioPlayer, is_audio_file, type AudioPlayerProps } from "./components/audio-player";
 export { Slider } from "./components/slider";
 export { Spinner } from "./components/spinner";
 export { Switch } from "./components/switch";

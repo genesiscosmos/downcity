@@ -29,7 +29,7 @@ export interface AgentMessageContentProps extends ChatRecoveryProps {
   /** 当前消息是否正在生成。 */ streaming: boolean;
   /** 正文自适应平滑，默认开启；停止或失败时可关闭并立即显示完整内容，历史及导出不播放。 */ smooth?: boolean;
   /** 正文后的操作栏。 */ actions?: ReactNode;
-  /** 替换业务块展示；undefined 使用 SDK 默认行为，null 显式隐藏。 */ render_block?(block: Exclude<AgentMessageBlock, { type: "text" | "error" | "file" }>): ReactNode;
+  /** 替换业务块展示；undefined 使用 SDK 默认行为，null 显式隐藏。 */ render_block?(block: Exclude<AgentMessageBlock, { type: "text" | "error" }>): ReactNode;
   /** 是否显示当前消息的 canonical 错误。 */ show_errors?: boolean;
   /** 重试当前错误的宿主提交能力。 */ retry_message?(message_id: string): Promise<void>;
   /** 运行态和队列是否允许重试。 */ can_retry?: boolean;

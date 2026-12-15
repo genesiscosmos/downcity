@@ -5,6 +5,7 @@ import { use_control_translation } from "../lib/control-messages";
 import { AgentActivity } from "./agent-activity";
 import { chat_activity_part } from "../lib/chat-activity";
 import type { AgentActivityPart } from "../types/chat-blocks";
+import { AudioPlayer, is_audio_file } from "./audio-player";
 import { MarkdownView } from "./markdown/MarkdownView";
 import type { DowncityChatChangedFile, DowncityChatContentPart, DowncityChatMessagePart, DowncityChatPanelProps, DowncityChatQuestion } from "../types/chat";
 function format_value(value: unknown): string {
@@ -27,6 +28,7 @@ function render_part(part: DowncityChatMessagePart, on_respond_interaction?: Dow
   if (part.type === "interaction") return <InteractionHistory part={part} />;
   if (part.type === "changed-files") return <ChangedFiles files={part.files} />;
   if (part.type === "operation") return <AgentActivity parts={[chat_activity_part(part, 0)!]} />;
+  if (part.type === "file" && part.url && is_audio_file(part)) return <AudioPlayer src={part.url} title={part.filename} href={part.url} />;
   if (part.type === "file") return <a className="dc-chat-attachment" href={part.url} target="_blank" rel="noreferrer"><File />{part.filename ?? "附件"}</a>;
   if (part.type === "data" && part.data_type && ["reference", "task_result", "file-reference", "session-reference"].includes(part.data_type)) return <details className="text-xs"><summary>{part.data_type}</summary><pre className="whitespace-pre-wrap">{format_value(part.data)}</pre></details>;
   if (part.type === "source") return <a className="dc-chat-source" href={part.source_url} target="_blank" rel="noreferrer">{part.source_title ?? part.source_url}</a>;

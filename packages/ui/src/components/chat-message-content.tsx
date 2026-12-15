@@ -2,6 +2,7 @@
 import { Fragment, type ReactNode } from "react";
 import { File, MessageSquare } from "lucide-react";
 import { is_messenger_runtime_context_tag, read_presentation_action } from "@downcity/type";
+import { AudioPlayer, is_audio_file } from "./audio-player";
 import { MarkdownView } from "./markdown/MarkdownView";
 import { AgentText } from "./markdown/AgentText";
 import { AgentInteraction } from "./status-panel/AgentInteraction";
@@ -22,15 +23,21 @@ export function AgentMessageContent({ message_id, blocks, streaming, smooth = tr
   const smooth_text = smooth && !blocks.some(block => block.type === "error");
   const render = (block: AgentMessageBlock) => {
     if (block.type === "text") return <div data-chat-selectable-message data-chat-message-id={message_id} data-chat-message-role="agent" className="min-h-[1lh]"><AgentText text={block.part.text} streaming={streaming && block.part.state === "streaming"} smooth={smooth_text} /></div>;
-    if (block.type === "file") return <a href={block.part.url} className="agent-message-resource" target="_blank" rel="noreferrer"><File aria-hidden /><span>{block.part.filename || file_label}</span></a>;
     if (block.type === "error") {
       if (!show_errors) return null;
       return <SessionErrorRecovery key={block.part.part_id} {...recovery} message_id={message_id} part={block.part} retry_message={retry_message} can_retry={can_retry} />;
     }
     const custom = render_block?.(block);
     if (custom !== undefined) return custom;
+    if (block.type === "file" && is_audio_file(block.part)) {
+      return <AudioPlayer src={block.part.url} title={block.part.filename} href={block.part.url} />;
+    }
+    if (block.type === "file") return <a href={block.part.url} className="agent-message-resource" target="_blank" rel="noreferrer"><File aria-hidden /><span>{block.part.filename || file_label}</span></a>;
     if (block.type === "interaction") return <AgentInteraction part={block.interaction} read_only={!on_respond_interaction} retain_result respond={async (input, private_question) => { if (private_question) throw new Error("Private questions require a dedicated host renderer"); await on_respond_interaction?.(input.interaction_id, input.response); }} />;
     if (block.type === "file-diff") return <details><summary>+{block.data.additions} −{block.data.deletions}</summary>{block.data.files.map(file => <details key={file.file}><summary>{file.file}</summary><pre>{file.patch}</pre></details>)}</details>;
+    if (block.type === "attachment" && (block.file.type === "audio" || block.file.type === "voice")) {
+      return <AudioPlayer src={block.file.path} title={block.file.caption || block.file.path.split("/").pop()} href={block.file.path} />;
+    }
     if (block.type === "attachment") return <span className="text-xs">{block.file.caption || block.file.path || block.source}</span>;
     const parts = block.type === "activity" ? block.parts : [block.part];
     const projected = session_message_to_chat_message({ message_id, role: "agent", parts });
@@ -62,7 +69,7 @@ export function UserMessageContent({ message_id, parts, render_file, render_refe
     if (mention) return [{ atom: <AgentMentionBadge key={part.part_id} agent={mention.agent} render_avatar={render_agent_avatar} /> }];
     if (part.type === "context" && is_messenger_runtime_context_tag(part.tag)) return [];
     if (part.type === "context" && is_chat_reference_tag(part.tag)) return [{ atom: <Fragment key={part.part_id}>{render_reference?.(part) ?? <Popover><PopoverTrigger className="chat-reference-block"><span className="chat-reference-label"><MessageSquare className="chat-reference-icon" /><span className="chat-reference-title">{part.context.replace(/\s+/gu, " ").slice(0, 80) || part.tag}</span></span></PopoverTrigger><PopoverContent className="max-w-sm"><div className="dc-container-section dc-container-scroll max-h-64 whitespace-pre-wrap p-2 text-xs">{part.context}</div></PopoverContent></Popover>}</Fragment> }];
-    if (part.type === "file") return [{ atom: <Fragment key={part.part_id}>{render_file?.(part) ?? <a className="chat-reference-block" href={part.url} target="_blank" rel="noreferrer"><span className="chat-reference-label"><File className="chat-reference-icon" /><span className="chat-reference-title">{part.filename || "File"}</span></span></a>}</Fragment> }];
+    if (part.type === "file") return [{ atom: <Fragment key={part.part_id}>{render_file?.(part) ?? (is_audio_file(part) ? <AudioPlayer variant="waveform" src={part.url} title={part.filename} /> : <a className="chat-reference-block" href={part.url} target="_blank" rel="noreferrer"><span className="chat-reference-label"><File className="chat-reference-icon" /><span className="chat-reference-title">{part.filename || "File"}</span></span></a>)}</Fragment> }];
     return [];
   }));
   return <div className="user-message-content downcity-writing-text chat-text-size-content" data-chat-selectable-message data-chat-message-id={message_id} data-chat-message-role="user"><MarkdownInlineContext.Provider value={content}><MarkdownView layout="embedded" text={content.text} mode="static" /></MarkdownInlineContext.Provider></div>;

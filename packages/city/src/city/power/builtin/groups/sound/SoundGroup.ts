@@ -254,6 +254,7 @@ export class SoundGroup extends CityActionGroup {
       "If several models are available, choose one explicitly; requests never switch billing sources automatically.",
       "Never use an ASR-only model for TTS or a TTS-only model for ASR.",
       "",
+      "For local audio in Desktop Chat or Work, put <audio>path</audio> on its own line outside code, using the actual file path. For external chats use Messenger attachments instead.",
       "Never invent a transcript or audio result when a call fails.",
     ].join("\n");
   }

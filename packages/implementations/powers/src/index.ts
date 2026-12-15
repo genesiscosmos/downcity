@@ -10,6 +10,7 @@
 export { read_power_agent_references, create_builtin_agent_reference_owners, read_power_configuration_agent_ids } from "./builtin/ResourceReferences.js";
 export * from "./messenger.js";
 export * from "./notification.js";
+export * from "./media/MediaPower.js";
 export * from "./memory.js";
 export * from "./skill.js";
 export * from "./task.js";

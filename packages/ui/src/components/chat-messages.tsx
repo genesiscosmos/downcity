@@ -1,6 +1,7 @@
 /** Agent 与用户消息的唯一通用展示实现；默认内容与 ChatPanel 共用，宿主只注入业务能力。 */
 import { useRef, useState, type CSSProperties, type Ref } from "react";
 import { Check, ChevronDown, ChevronUp, Copy, RefreshCw } from "lucide-react";
+import { AudioSurface } from "./audio-player";
 import { MarkdownView } from "./markdown/MarkdownView";
 import { MarkdownViewProvider } from "./markdown/markdown_host_context";
 import { get_markdown_text_size } from "./markdown/markdown_text_size";
@@ -12,12 +13,12 @@ import type { AgentMessageProps, UserMessageProps } from "../types/chat-message"
 
 /** Chat 使用左侧气泡；名称与头像分别控制，32px 头像在连续回复组尾底部显示。 */
 export function AgentChatMessage(props: AgentMessageProps) {
-  return <AgentMessageFrame {...props} surface="chat" />;
+  return <AudioSurface.Provider value="waveform"><AgentMessageFrame {...props} surface="chat" /></AudioSurface.Provider>;
 }
 
 /** Work 使用无身份行的紧凑文稿布局，保留完整正文宽度。 */
 export function AgentWorkMessage(props: AgentMessageProps) {
-  return <AgentMessageFrame {...props} surface="work" />;
+  return <AudioSurface.Provider value="standard"><AgentMessageFrame {...props} surface="work" /></AudioSurface.Provider>;
 }
 
 /** 两种表面共用内容与动作行为，布局由显式入口决定。 */
@@ -80,5 +81,5 @@ export function UserMessage({ message, children, meta, continues_previous, conti
   const default_preview = build_user_message_preview(text);
   const text_style = { "--chat-text-size": get_markdown_text_size(text_size), ...style } as CSSProperties;
   const body = children ?? <>{message?.parts?.length ? render_message_parts(message.parts) : <MarkdownView text={text} mode="static" layout="embedded" />}</>;
-  return <article className={cn(layout.user_message_root_class_name, compact && "py-2", continues_previous && layout.agent_message_continuation_class_name, continues_next && layout.agent_message_continues_class_name)}><div className="flex w-full justify-end"><div className={cn(layout.user_message_stack_class_name, editing ? layout.user_message_stack_expanded_class_name : layout.user_message_stack_max_class_name)}><div data-chat-bubble={editing ? undefined : "user"} title={!editing && created_at ? new Date(created_at).toLocaleString() : undefined} data-surface={editing ? undefined : "subtle"} className={editing ? layout.user_message_editor_class_name : layout.user_message_bubble_class_name} style={editing ? undefined : text_style}>{editing ? body : <MarkdownViewProvider text_size={text_size}><UserMessageBody preview={children === undefined ? default_preview : undefined} {...body_props}>{body}</UserMessageBody></MarkdownViewProvider>}</div>{meta ? <div className={layout.user_message_meta_class_name}>{meta}</div> : null}</div></div></article>;
+  return <article className={cn(layout.user_message_root_class_name, compact && "py-2", continues_previous && layout.agent_message_continuation_class_name, continues_next && layout.agent_message_continues_class_name)}><div className="flex w-full justify-end"><div className={cn(layout.user_message_stack_class_name, editing ? layout.user_message_stack_expanded_class_name : layout.user_message_stack_max_class_name)}><div data-chat-bubble={editing ? undefined : "user"} title={!editing && created_at ? new Date(created_at).toLocaleString() : undefined} data-surface={editing ? undefined : "subtle"} className={editing ? layout.user_message_editor_class_name : layout.user_message_bubble_class_name} style={editing ? undefined : text_style}>{editing ? body : <MarkdownViewProvider text_size={text_size}><AudioSurface.Provider value="waveform"><UserMessageBody preview={children === undefined ? default_preview : undefined} {...body_props}>{body}</UserMessageBody></AudioSurface.Provider></MarkdownViewProvider>}</div>{meta ? <div className={layout.user_message_meta_class_name}>{meta}</div> : null}</div></div></article>;
 }

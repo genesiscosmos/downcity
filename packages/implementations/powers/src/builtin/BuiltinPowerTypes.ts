@@ -16,6 +16,7 @@ import { TaskPower, type TaskAnalyzer, type TaskNotificationChannel } from "@/ta
 import { WebPower } from "@/web.js";
 import { EmailPower } from "@/email.js";
 import { PresentationPower } from "@/presentation/Power.js";
+import { MediaPower, type MediaHost } from "../media/MediaPower.js";
 import { NotificationPower } from "@/notification.js";
 import { memory_task_signal } from "@/memory/application/MemoryTaskFacts.js";
 
@@ -39,6 +40,8 @@ export function create_builtin_power_registrations(input: {
   on_memory_changed?: MemoryChangeHandler;
   /** Task 定义或执行状态变化的应用回调，覆盖后台提交。 */
   on_task_changed?: () => void | Promise<void>;
+  /** 仅有常驻播放引擎的宿主注册媒体控制能力。 */
+  media_host?: MediaHost;
   /** Inbox更新或原交互变化后，宿主刷新展示与角标。 */
   on_notification_changed?: () => void | Promise<void>;
 }): BuiltinPowerRegistration[] {
@@ -46,6 +49,10 @@ export function create_builtin_power_registrations(input: {
   const model_host = input.get_city ? create_background_model_host(input.get_city) : undefined;
   const task_power = new TaskPower({ model_host: model_host?.task, analyze_task: input.analyze_task, on_changed: input.on_task_changed, notification_channel: input.task_notification_channel });
   return [
+    ...(input.media_host ? [{
+      readme: builtin_readme_path("media"), has_config: false, has_mainview: false,
+      power: new MediaPower(input.media_host),
+    }] : []),
     {
       readme: builtin_readme_path("notification"),
       has_config: false,
