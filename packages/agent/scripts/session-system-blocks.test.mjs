@@ -16,41 +16,38 @@ import { build_session_system_blocks } from "../bin/session/input/SessionSystem.
 test("instruction blocks keep identity, custom instruction, and Downcity core in order", () => {
   const blocks = create_instruction_system_blocks({
     agent_id: "reviewer",
+    session: { type: "chat", kind: "desktop" },
     agent_name: "Code Reviewer",
     instruction: ["你是这个项目的工程 agent。"],
   });
 
   assert.deepEqual(
     blocks.map((block) => `${block.source}:${block.name}`),
-    ["instruction:identity", "instruction:agent", "core:default"],
+    ["instruction:agent", "core:default"],
   );
   assert.match(blocks[0].content, /^# Agent Identity/);
   assert.match(blocks[0].content, /You are "Code Reviewer" \(agent id: reviewer\)\./);
-  assert.equal(blocks[1].content, "你是这个项目的工程 agent。");
-  assert.match(blocks[2].content, /# Harness Design/);
-  assert.match(blocks[2].content, /human-owned workspace/);
-  assert.match(blocks[2].content, /project structure is the control surface/);
-  assert.match(blocks[2].content, /# Shell Commands/);
-  assert.match(blocks[2].content, /# Power System/);
-  assert.doesNotMatch(blocks[2].content, /\/tmp\/downcity-project/);
-  assert.doesNotMatch(blocks[2].content, /current year/i);
-  assert.doesNotMatch(blocks[2].content, /# Project Runtime/);
-  assert.doesNotMatch(blocks[2].content, /\.downcity\/agents/);
-  assert.doesNotMatch(blocks[2].content, /\.downcity\/memory/);
-  assert.doesNotMatch(blocks[2].content, /\.downcity\/public/);
+  assert.match(blocks[0].content, /你是这个项目的工程 agent。$/);
+  const core = blocks[1].content;
+  assert.match(core, /^# Session Behavior/);
+  assert.match(core, /<article>\n# .+\n[\s\S]+<\/article>/);
+  assert.doesNotMatch(core, /write it as a project document/);
+  assert.doesNotMatch(core, /\/tmp\/downcity-project|current year|# Project Runtime|\.downcity\/(agents|memory|public)/i);
 });
 
 test("identity block falls back to agent id when name is empty", () => {
   const blocks = create_instruction_system_blocks({
     agent_id: "reviewer",
+    session: { type: "chat", kind: "channel" },
     agent_name: "  ",
     instruction: [],
   });
 
   assert.deepEqual(
     blocks.map((block) => `${block.source}:${block.name}`),
-    ["instruction:identity", "core:default"],
+    ["instruction:agent", "core:default"],
   );
+  assert.doesNotMatch(blocks[1].content, /<article>/);
   assert.match(blocks[0].content, /You are "reviewer" \(agent id: reviewer\)\./);
 });
 
@@ -64,6 +61,7 @@ test("session system blocks are ordered as identity, instruction, core, power, s
     get_instruction_system_blocks: () =>
       create_instruction_system_blocks({
         agent_id: "agent-test",
+        session: { type: "work", kind: "work" },
         agent_name: "Agent Test",
         instruction: ["使用中文回复。"],
       }),
@@ -80,7 +78,6 @@ test("session system blocks are ordered as identity, instruction, core, power, s
   assert.deepEqual(
     blocks.map((block) => `${block.source}:${block.name}`),
     [
-      "instruction:identity",
       "instruction:agent",
       "core:default",
       "power:task",
@@ -88,21 +85,15 @@ test("session system blocks are ordered as identity, instruction, core, power, s
     ],
   );
   assert.match(blocks[0].content, /You are "Agent Test" \(agent id: agent-test\)\./);
-  assert.equal(blocks[1].content, "使用中文回复。");
-  assert.match(blocks[2].content, /# Power System/);
-  assert.equal(blocks[3].content, "# Task Power\n\n任务插件说明。");
-  assert.match(blocks[4].content, /^Current session context:/);
-  assert.match(blocks[4].content, /This session is "session-test"\./);
-  assert.match(
-    blocks[4].content,
-    /The current project root is "\/tmp\/downcity-project"\./,
-  );
-  assert.match(
-    blocks[4].content,
-    /This session was created at 2026-07-09T08:00:00\.000Z, with Asia\/Shanghai as its reference timezone\./,
-  );
+  assert.match(blocks[0].content, /使用中文回复。$/);
+  assert.match(blocks[1].content, /write it as a project document/);
+  assert.doesNotMatch(blocks[1].content, /<article>/);
+  assert.equal(blocks[2].content, "# Task Power\n\n任务插件说明。");
+  const context = blocks[3].content;
+  assert.match(context, /^Current session context:/);
+  assert.match(context, /This session is "session-test"\./);
+  assert.match(context, /The current project root is "\/tmp\/downcity-project"\./);
+  assert.match(context, /This session was created at 2026-07-09T08:00:00\.000Z, with Asia\/Shanghai as its reference timezone\./);
   // session block 只描述 session 自身，不得重复 agent 身份。
-  assert.doesNotMatch(blocks[4].content, /agent-test/);
-  assert.doesNotMatch(blocks[4].content, /Agent Test/);
-  assert.doesNotMatch(blocks[4].content, /[\u3400-\u9fff]/u);
+  assert.doesNotMatch(context, /agent-test|Agent Test|[\u3400-\u9fff]/u);
 });

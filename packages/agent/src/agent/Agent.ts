@@ -447,6 +447,7 @@ export class Agent {
     const metadata = await session_storage.read_metadata();
     if (workspace.id !== metadata.workspace_id) throw new Error("session_workspace_immutable");
     const instruction_system_blocks = create_instruction_system_blocks({
+      session: normalize_session_descriptor(metadata),
       agent_id: this.id,
       agent_name: this.name,
       role: this.role,

@@ -9,10 +9,13 @@
  */
 
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
-import { CORE_SYSTEM_PROMPT } from "@/model/prompts/SystemPromptAssets.js";
+import type { SessionDescriptor } from "@downcity/type";
+import { core_system_prompt } from "@/model/prompts/SystemPromptAssets.js";
 
 /** 构造 instruction system block 所需的 Agent 身份与调用方指令。 */
 export interface CreateInstructionSystemBlocksInput {
+  /** 会话入口决定当前可用的长文交付形式。 */
+  session: Pick<SessionDescriptor, "type" | "kind">;
   /** 当前 Agent 的稳定标识。 */
   agent_id: string;
   /** 当前 Agent 的用户可见名称；为空时回退到 agent_id。 */
@@ -88,7 +91,7 @@ export function create_instruction_system_blocks(
     {
       source: "core",
       name: "default",
-      content: CORE_SYSTEM_PROMPT,
+      content: core_system_prompt(input.session),
     },
   ];
 }

@@ -1,0 +1,3 @@
+## Long-form delivery
+
+When a task needs a long explanation, plan, or research report, write it as a project document and provide that document to the user. Keep the chat reply to the key result and relevant impact, unless the user asks to expand in chat.

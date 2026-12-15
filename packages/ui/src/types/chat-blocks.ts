@@ -17,6 +17,13 @@ export type AgentMessageBlock =
   | { /** Power 内容。 */ type: "view"; /** canonical 内容或受信任宿主预览。 */ part: SessionAgentViewPart; /** 是否只为生成中的预览。 */ preview?: boolean }
   | { /** 工具内的独立用户交互，不展示工具活动。 */ type: "interaction"; /** 保留 canonical 顺序与来源的原工具 Part。 */ part: SessionAgentToolPart; /** 原请求及其真实响应状态。 */ interaction: SessionAgentInteraction }
   | { /** 正文。 */ type: "text"; /** canonical 正文。 */ part: SessionAgentTextPart }
+  | {
+      /** 拥有独立阅读入口的 Markdown 文章。 */ type: "article";
+      /** 文章所属的原始文字 Part，用于保持气泡顺序与来源身份。 */ part: SessionAgentTextPart;
+      /** 开始标签在原始文字中的字符位置，区分同一 Part 内的多篇文章。 */ offset: number;
+      /** 首行一级标题的纯文本，用于聊天链接与阅读标签。 */ title: string;
+      /** 包含标题和完整正文的 Markdown，不含文章标签。 */ markdown: string;
+    }
   | { /** 连续活动。 */ type: "activity"; /** 原位有序的工具、操作、输入与推理。 */ parts: AgentActivityPart[] }
   | { /** 文件。 */ type: "file"; /** canonical 文件。 */ part: SessionAgentFilePart }
   | { /** 正文附件。 */ type: "attachment"; /** 来源正文。 */ part: SessionAgentTextPart; /** 标签在原文的字符位置。 */ offset: number; /** 完整标签。 */ source: string; /** 经过协议解析的附件。 */ file: AgentMessageAttachment }
@@ -29,6 +36,8 @@ export interface AgentMessageContentProps extends ChatRecoveryProps {
   /** 当前消息是否正在生成。 */ streaming: boolean;
   /** 正文自适应平滑，默认开启；停止或失败时可关闭并立即显示完整内容，历史及导出不播放。 */ smooth?: boolean;
   /** 正文后的操作栏。 */ actions?: ReactNode;
+  /** 打开文章阅读视图；未提供时直接展示完整 Markdown，适用于静态导出。 */
+  on_open_article?(article: Extract<AgentMessageBlock, { type: "article" }>): void;
   /** 替换业务块展示；undefined 使用 SDK 默认行为，null 显式隐藏。 */ render_block?(block: Exclude<AgentMessageBlock, { type: "text" | "error" }>): ReactNode;
   /** 是否显示当前消息的 canonical 错误。 */ show_errors?: boolean;
   /** 重试当前错误的宿主提交能力。 */ retry_message?(message_id: string): Promise<void>;

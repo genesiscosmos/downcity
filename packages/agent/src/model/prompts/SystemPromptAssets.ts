@@ -6,9 +6,13 @@
  * - 这里负责统一做 `trim()`，保证运行时行为稳定。
  */
 
-import coreSystemPromptText from "@/model/prompts/assets/core.prompt.js";
+import type { SessionDescriptor } from "@downcity/type";
+import core_text from "@/model/prompts/assets/core.prompt.js";
+import desktop_chat from "@/model/prompts/assets/desktop-chat.prompt.js";
+import document from "@/model/prompts/assets/document.prompt.js";
 
-/**
- * 默认 core system prompt。
- */
-export const CORE_SYSTEM_PROMPT = coreSystemPromptText.trim();
+/** 只有桌面对话支持独立文章；其他入口继续使用文档交付规则。 */
+export function core_system_prompt(session: Pick<SessionDescriptor, "type" | "kind">): string {
+  const delivery = session.type === "chat" && session.kind === "desktop" ? desktop_chat : document;
+  return `${core_text.trim()}\n\n${delivery.trim()}`;
+}

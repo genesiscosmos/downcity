@@ -18,7 +18,7 @@ import { allocate_session_id, normalize_session_id } from "@/session/SessionIden
 import type { AgentTool as Tool, ToolHookSet, WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { SessionCompletionPort } from "@/types/agent/SessionCompletion.js";
 import type { Logger } from "@/utils/logger/Logger.js";
-import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage, AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
+import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { AgentSessionConstructor } from "@/types/agent/AgentOptions.js";
 import type { AgentSession, AgentSessions as AgentSessionsContract } from "@/types/agent/SessionActor.js";
 import { isDeepStrictEqual } from "node:util";
@@ -778,10 +778,11 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     // 可信配置的模型在装配时固定；未指定时保留 Agent 引用，继续逐轮读取其当前模型。
     const execution_model = profile?.resources.model;
     const assert_profile = () => { if (profile) this.execution_profiles.assert_registered(profile.reference); };
-    const instruction_blocks = () => profile?.resources.instruction ? create_instruction_system_blocks({
+    const instruction_blocks = () => create_instruction_system_blocks({
+      session: resolved_descriptor,
       agent_id: this.agent_id, agent_name: this.get_agent_name(), role: this.get_agent_role?.(),
-      description: this.get_agent_description(), instruction: profile.resources.instruction,
-    }) : this.load_instruction_system_blocks();
+      description: this.get_agent_description(), instruction: profile?.resources.instruction ?? this.get_instruction(),
+    });
 
     const context = this.resolve_session_context({
       ...(input ? { ...normalize_session_descriptor(input) } : {}),
@@ -951,16 +952,6 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       this.reserved_session_ids.add(key);
       if (await store.has_session(session_id, descriptor.type)) return true;
       return false;
-    });
-  }
-
-  private load_instruction_system_blocks(): AgentSessionSystemBlock[] {
-    return create_instruction_system_blocks({
-      agent_id: this.agent_id,
-      agent_name: this.get_agent_name(),
-      role: this.get_agent_role?.(),
-      description: this.get_agent_description(),
-      instruction: this.get_instruction(),
     });
   }
 
