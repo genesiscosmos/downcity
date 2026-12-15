@@ -27,7 +27,10 @@
   .dc-audio .dc-button svg { width: 16px; height: 16px; }
   .dc-audio .dc-audio-play { border-radius: 50%; width: 2.25rem; height: 2.25rem; }
   .dc-audio[data-variant="waveform"] .dc-audio-play { width: 2rem; height: 2rem; }
-  .dc-audio-play .lucide-play { transform: translateX(1px); }
+  /* 两个子路径点数相同，播放三角形在原位分成暂停双杠。 */
+  .dc-audio-play [data-playing] path {
+    d: path("M3 2 L6.5 2 L6.5 14 L3 14 Z M9.5 2 L13 2 L13 14 L9.5 14 Z");
+  }
   .dc-audio-main, .dc-audio-info, .dc-audio-timeline { display: flex; min-width: 0; flex: 1; }
   .dc-audio-main { flex-direction: column; padding-top: 0.25rem; }
   .dc-audio-info { align-items: baseline; justify-content: space-between; gap: 0.5rem; }
@@ -35,26 +38,65 @@
   a.dc-audio-title:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; outline: none; }
   .dc-audio-time, .dc-audio [role="status"] { color: var(--surface-muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dc-audio-time span { opacity: 0.72; }
-  .dc-audio-timeline { position: relative; height: 2rem; align-items: center; }
+  .dc-audio-timeline { --played: var(--audio-clock, var(--audio-position)); position: relative; height: 2rem; align-items: center; }
   .dc-audio-main .dc-audio-timeline { flex: none; height: 1.25rem; }
   .dc-audio-timeline > svg { position: absolute; width: 100%; height: 1.625rem; pointer-events: none; fill: currentColor; }
   .dc-audio-timeline .dc-slider {
     width: 100%; height: 100%; cursor: pointer;
     --ui-slider-track-height: 3px;
-    --slider-fill-background: currentColor;
-    --slider-active-fill-background: currentColor;
+    --slider-fill-background: transparent;
+    --slider-active-fill-background: transparent;
   }
+  /* 两种进度共用一个裁剪边界；Slider 仍处理鼠标、触屏、键盘和读屏语义。 */
+  .dc-audio-wave-played { clip-path: inset(0 calc(100% - var(--played)) 0 0); }
   .dc-audio-timeline[data-peaks] .dc-slider { opacity: 0; }
-  .dc-audio-timeline[data-peaks]:has(:focus-visible) svg { transform: scaleY(1.1); }
-  .dc-audio-timeline .dc-slider-thumb { width: 8px; height: 8px; }
-  .dc-audio-timeline .dc-slider:is(:hover, :focus-within) .dc-slider-thumb { background: currentColor; }
-  .dc-audio-volume .dc-slider { width: 7rem; margin: 0.5rem 0.75rem; }
+  .dc-audio-timeline[data-peaks]:has(:focus-visible) svg { transform: scaleY(1.08); }
+  .dc-audio-timeline .dc-slider-track::before {
+    content: ""; display: block; width: var(--played); height: 100%; border-radius: inherit; background: currentColor;
+  }
+  .dc-audio-timeline .dc-slider-thumb { width: 8px; height: 8px; opacity: 0; }
+  .dc-audio-timeline:not([data-peaks])::after {
+    content: ""; position: absolute; left: var(--played); top: 50%; pointer-events: none;
+    width: 8px; height: 8px; border-radius: 50%; background: currentColor;
+    transform: translate(-50%, -50%) scale(0.65); opacity: 0;
+  }
+  .dc-audio-timeline:has(.dc-slider-thumb-active, :focus-visible):not([data-peaks])::after,
+  .dc-audio-timeline:not([data-peaks]):active::after {
+    transform: translate(-50%, -50%); opacity: 1;
+  }
+  /* 标题右侧仅保留一条音量滑杆，轨道与进度条等高，操作区与关闭按钮等高。 */
+  .dc-media-volume {
+    display: flex; align-items: center; gap: 0.5rem; min-width: 0;
+    margin-inline: auto 0.5rem;
+  }
+  .dc-media-volume > svg { width: 0.875rem; height: 0.875rem; flex: none; }
+  .dc-media-volume .dc-slider {
+    width: 5rem; min-width: 0; height: 1.5rem; cursor: pointer;
+    --ui-slider-track-height: 3px;
+    --slider-fill-background: currentColor;
+    --slider-active-fill-background: var(--surface-foreground);
+  }
+  .dc-media-volume .dc-slider-thumb { width: 8px; height: 8px; background: currentColor; }
   .dc-media-popover { width: min(22rem, calc(100vw - 24px)); padding: 0.5rem; }
   .dc-media-head, .dc-media-row { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
   .dc-media-head { padding: 0.25rem 0 0.25rem 0.5rem; font-size: var(--text-xs); color: var(--surface-muted-foreground); }
   .dc-media-row > .dc-button:first-child { flex: 1; min-width: 0; }
   .dc-media-queue { max-height: min(14rem, 40vh); overflow: auto; }
-  .dc-media-trigger { -webkit-app-region: no-drag; }
+  /* 入口从紧邻侧栏的位置显现。空闲时不占宽，不接收鼠标和键盘输入。 */
+  .dc-media-slot {
+    display: inline-flex; flex: none; align-items: center; justify-content: flex-end;
+    width: 0; overflow: clip; opacity: 0; visibility: hidden;
+  }
+  .dc-media-slot[data-visible] { width: 1.75rem; opacity: 1; visibility: visible; }
+  .dc-media-trigger { -webkit-app-region: no-drag; flex: none; }
+  .dc-media-trigger :is(g, rect) { transform-origin: center; transform-box: view-box; }
+  .dc-media-trigger g { transform: scaleY(0.22); }
+  .dc-media-trigger [data-playing] g { transform: scaleY(1); }
+  .dc-media-trigger g:nth-child(1) { --peak: 0.62; --phase: -320ms; }
+  .dc-media-trigger g:nth-child(2) { --peak: 1; --phase: -80ms; }
+  .dc-media-trigger g:nth-child(3) { --peak: 0.84; --phase: -580ms; }
+  .dc-media-trigger g:nth-child(4) { --peak: 0.58; --phase: -160ms; }
+  .dc-media-trigger [data-playing] rect { transform: scaleY(var(--peak)); }
   .dc-media-trigger.dc-button, .dc-media-head .dc-button, .dc-media-row .dc-button {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
     border: 0; height: 1.5rem; padding: 0 0.375rem; font-size: var(--text-xs);
@@ -62,4 +104,36 @@
   .dc-media-trigger.dc-button, .dc-media-head .dc-button:has(> svg), .dc-media-row .dc-button:last-child { width: 1.5rem; padding: 0; }
   .dc-media-row > .dc-button:first-child { justify-content: flex-start; }
   .dc-media-trigger svg, .dc-media-popover .dc-button svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .dc-audio-play path { transition: d var(--ui-duration-fast) var(--ui-ease-out); }
+    .dc-audio-timeline::after {
+      transition: opacity var(--ui-duration-fast) var(--ui-ease-out), transform var(--ui-duration-fast) var(--ui-ease-out);
+    }
+    .dc-audio-timeline:active::after { transition-duration: var(--ui-duration-feedback-in); }
+    .dc-media-slot {
+      transition: width var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-fast) var(--ui-ease-out), visibility 0s var(--ui-duration-normal);
+    }
+    .dc-media-slot[data-visible] { transition-delay: 0s; }
+    .dc-media-trigger g { transition: transform var(--ui-duration-fast) var(--ui-ease-out); }
+    .dc-media-trigger rect { animation: dc-media-pulse 880ms var(--ui-ease-standard) var(--phase) infinite paused; }
+    .dc-media-trigger [data-playing] rect { animation-play-state: running; }
+    .dc-media-trigger :not([data-playing]) > g > rect { animation-name: none; }
+    /* 仅媒体浮层使用位移；方向跟着碰撞调整后的实际展开方向。 */
+    .dc-media-popover.dc-floating-motion {
+      --media-offset: -4px;
+      transition: opacity var(--ui-duration-normal) var(--ui-ease-out), translate var(--ui-duration-normal) var(--ui-ease-out);
+    }
+    .dc-media-popover[data-side="top"] { --media-offset: 4px; }
+    .dc-media-popover:is([data-starting-style], [data-ending-style]) {
+      translate: 0 var(--media-offset); opacity: 0;
+    }
+    .dc-media-popover[data-ending-style] { transition-duration: var(--ui-duration-fast); }
+  }
+
+  @keyframes dc-media-pulse {
+    0%, 100% { transform: scaleY(0.35); }
+    38% { transform: scaleY(var(--peak)); }
+    72% { transform: scaleY(0.5); }
+  }
 }

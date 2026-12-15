@@ -1,5 +1,5 @@
 /**
- * 单窗口媒体引擎。媒体元素只在首次播放时创建，与 React 消息、弹层与页面的挂载周期无关。
+ * 独立页面与文档示例的内存播放器。Desktop 由 Media Power 提供受控实现。媒体元素只在首次播放时创建，与 React 消息、弹层与页面的挂载周期无关。
  * 相同资源按 src 同步，队列只包含待播项，已切走的文件仅保留有界的续播进度。
  */
 export interface MediaTrack {
@@ -27,6 +27,10 @@ export interface MediaSnapshot {
   /** 用户或宿主显式添加的待播曲目，按顺序自动播放。 */
   queue: readonly MediaTrack[];
 }
+
+/** 播放器只依赖可观察快照和用户意图；允许宿主在独立进程实现播放策略。 */
+export type MediaControls = Pick<MediaController, "subscribe" | "get_snapshot" | "position" | "playback_time" |
+  "play" | "pause" | "seek" | "set_volume" | "remove" | "clear" | "next" | "stop">;
 
 export class MediaController {
   private audio?: HTMLAudioElement;
@@ -66,6 +70,12 @@ export class MediaController {
 
   position(src: string) {
     return this.snapshot.track?.src === src ? this.snapshot.position : this.positions.get(src) ?? 0;
+  }
+
+  /** 仅供可见播放进度逐帧取样；快照仍按媒体事件发布，避免整条消息随帧刷新。 */
+  playback_time(src: string) {
+    return this.audio && this.snapshot.track?.src === src && this.snapshot.state === "playing"
+      ? this.audio.currentTime : this.position(src);
   }
 
   private select(track: MediaTrack) {
