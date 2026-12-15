@@ -889,7 +889,7 @@ export interface PowerViewMessageComponentProps {
     values: JsonObject;
   }) => Promise<{ /** delivered 为原轮持久化接收；saved 为保留给后续会话上下文。 */ status: string }>;
   /** 将显式用户操作提交到所属 Power；宿主绑定来源，接收成功不代表执行完成。 */
-  readonly submit_action: (input: import("@downcity/type").PresentationActionSubmission) => Promise<void>;
+  readonly submit_action: (input: import("@downcity/type").UIActionSubmission) => Promise<void>;
 }
 
 /** Power 消息组件，仅解释所属 Power 的内容。 */

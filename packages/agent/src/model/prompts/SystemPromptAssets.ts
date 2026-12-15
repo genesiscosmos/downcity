@@ -11,7 +11,7 @@ import core_text from "@/model/prompts/assets/core.prompt.js";
 import desktop_chat from "@/model/prompts/assets/desktop-chat.prompt.js";
 import document from "@/model/prompts/assets/document.prompt.js";
 
-/** 只有桌面对话支持独立文章；其他入口继续使用文档交付规则。 */
+/** 桌面单聊引导模型用 UI Power 展示长内容；其他入口使用文档交付规则。 */
 export function core_system_prompt(session: Pick<SessionDescriptor, "type" | "kind">): string {
   const delivery = session.type === "chat" && session.kind === "desktop" ? desktop_chat : document;
   return `${core_text.trim()}\n\n${delivery.trim()}`;

@@ -30,7 +30,7 @@ test("instruction blocks keep identity, custom instruction, and Downcity core in
   assert.match(blocks[0].content, /你是这个项目的工程 agent。$/);
   const core = blocks[1].content;
   assert.match(core, /^# Session Behavior/);
-  assert.match(core, /<article>\n# .+\n[\s\S]+<\/article>/);
+  assert.match(core, /call ui\.show/);
   assert.doesNotMatch(core, /write it as a project document/);
   assert.doesNotMatch(core, /\/tmp\/downcity-project|current year|# Project Runtime|\.downcity\/(agents|memory|public)/i);
 });
@@ -47,7 +47,7 @@ test("identity block falls back to agent id when name is empty", () => {
     blocks.map((block) => `${block.source}:${block.name}`),
     ["instruction:agent", "core:default"],
   );
-  assert.doesNotMatch(blocks[1].content, /<article>/);
+  assert.doesNotMatch(blocks[1].content, /ui\.show/);
   assert.match(blocks[0].content, /You are "reviewer" \(agent id: reviewer\)\./);
 });
 
@@ -87,7 +87,7 @@ test("session system blocks are ordered as identity, instruction, core, power, s
   assert.match(blocks[0].content, /You are "Agent Test" \(agent id: agent-test\)\./);
   assert.match(blocks[0].content, /使用中文回复。$/);
   assert.match(blocks[1].content, /write it as a project document/);
-  assert.doesNotMatch(blocks[1].content, /<article>/);
+  assert.doesNotMatch(blocks[1].content, /ui\.show/);
   assert.equal(blocks[2].content, "# Task Power\n\n任务插件说明。");
   const context = blocks[3].content;
   assert.match(context, /^Current session context:/);

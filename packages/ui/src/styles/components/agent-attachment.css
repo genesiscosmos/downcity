@@ -135,26 +135,6 @@
   .agent-attachment-link { transition: none; }
 }
 
-/** 文章只占一行链接的视觉层级，长标题允许自然换行。 */
-.agent-article-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35em;
-  max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-weight: 500;
-  text-align: start;
-  color: var(--foreground);
-  cursor: pointer;
-}
-.agent-article-link svg { flex: none; width: 1em; height: 1em; align-self: center; color: var(--muted-foreground); }
-.agent-article-link span { min-width: 0; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 0.2em; }
-.agent-article-link:focus-visible { outline: none; }
-.agent-article-link:is(:hover, :focus-visible) span { text-decoration-color: currentColor; }
-
 .agent-message-resource {
   display: flex;
   min-width: 0;

@@ -15,7 +15,7 @@ import { SkillPower } from "@/skill.js";
 import { TaskPower, type TaskAnalyzer, type TaskNotificationChannel } from "@/task.js";
 import { WebPower } from "@/web.js";
 import { EmailPower } from "@/email.js";
-import { PresentationPower } from "@/presentation/Power.js";
+import { UIPower } from "@/ui/Power.js";
 import { NotificationPower } from "@/notification.js";
 import { memory_task_signal } from "@/memory/application/MemoryTaskFacts.js";
 
@@ -53,10 +53,10 @@ export function create_builtin_power_registrations(input: {
       power: new NotificationPower({ on_changed: input.on_notification_changed }),
     },
     {
-      readme: builtin_readme_path("presentation"),
+      readme: builtin_readme_path("ui"),
       has_config: false,
       has_mainview: false,
-      power: new PresentationPower(),
+      power: new UIPower(),
     },
     {
       readme: builtin_readme_path("skill"),

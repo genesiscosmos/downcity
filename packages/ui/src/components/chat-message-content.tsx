@@ -1,9 +1,8 @@
 /** 消息内容的共享展示：canonical 顺序、流式 Markdown、错误重试与用户引用均由 SDK 持有。 */
 import { Fragment, type ReactNode } from "react";
-import { TbArrowUpRight, TbFileText } from "react-icons/tb";
 import { AgentAttachment, AgentFile } from "./agent-attachment";
 import { FileDiff } from "./file-diff";
-import { is_messenger_runtime_context_tag, read_presentation_action } from "@downcity/type";
+import { is_messenger_runtime_context_tag, read_ui_action } from "@downcity/type";
 import { AudioPlayer, is_audio_file } from "./audio-player";
 import { MarkdownView } from "./markdown/MarkdownView";
 import { AgentText } from "./markdown/AgentText";
@@ -21,16 +20,10 @@ import { agent_message_actions_group_class_name, agent_message_content_class_nam
 import type { AgentMessageBlock, AgentMessageContentProps, UserMessageContentProps } from "../types/chat-blocks";
 
 /** 完整 Agent 正文：宿主可替换业务块，SDK 始终拥有文本、错误与重试生命周期。 */
-export function AgentMessageContent({ message_id, blocks, streaming, smooth = true, actions, on_open_article, render_block, show_errors = true, retry_message, can_retry = false, file_label = "File", on_respond_interaction, render_interaction, ...recovery }: AgentMessageContentProps) {
+export function AgentMessageContent({ message_id, blocks, streaming, smooth = true, actions, render_block, show_errors = true, retry_message, can_retry = false, file_label = "File", on_respond_interaction, render_interaction, ...recovery }: AgentMessageContentProps) {
   const smooth_text = smooth && !blocks.some(block => block.type === "error");
   const render = (block: AgentMessageBlock) => {
     if (block.type === "text") return <div data-chat-selectable-message data-chat-message-id={message_id} data-chat-message-role="agent" className="min-h-[1lh]"><AgentText text={block.part.text} streaming={streaming && block.part.state === "streaming"} smooth={smooth_text} /></div>;
-    if (block.type === "article") {
-      if (!on_open_article) return <MarkdownView text={block.markdown} mode="static" layout="embedded" />;
-      return <button type="button" className="agent-article-link" onClick={() => on_open_article(block)}>
-        <TbFileText aria-hidden /><span>{block.title}</span><TbArrowUpRight aria-hidden />
-      </button>;
-    }
     if (block.type === "error") {
       if (!show_errors) return null;
       return <SessionErrorRecovery key={block.part.part_id} {...recovery} message_id={message_id} part={block.part} retry_message={retry_message} can_retry={can_retry} />;
@@ -52,7 +45,7 @@ export function AgentMessageContent({ message_id, blocks, streaming, smooth = tr
 /** Power 预览发布后沿用工具来源键，流式阶段不重新挂载业务界面。 */
 function block_key(block: AgentMessageBlock): string {
   if (block.type === "view" && block.part.source_tool_call_id) return `power-source:${block.part.source_tool_call_id}`;
-  if (block.type === "attachment" || block.type === "article") return `${block.part.part_id}:${block.type}:${block.offset}`;
+  if (block.type === "attachment") return `${block.part.part_id}:attachment:${block.offset}`;
   if (block.type === "interaction") return `interaction:${block.interaction.interaction_id}`;
   return block.type === "activity" ? block.parts[0]?.part_id ?? "activity" : block.part.part_id;
 }
@@ -65,7 +58,7 @@ export function UserMessageContent({ message_id, parts, render_file, render_refe
       const mention = mentions[index + 1];
       return [mention ? part.text.slice(0, -mention.text.length) : part.text];
     }
-    const action = read_presentation_action(part);
+    const action = read_ui_action(part);
     if (action) return [{ atom: <span key={part.part_id}>{action.label}</span> }];
     const mention = mentions[index];
     if (mention) return [{ atom: <AgentMentionBadge key={part.part_id} agent={mention.agent} render_avatar={render_agent_avatar} /> }];

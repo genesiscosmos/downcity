@@ -85,9 +85,9 @@ test("Renderer 子路径统一导出 React Surface registry", async () => {
     "memory",
     "messenger",
     "notification",
-    "presentation",
     "skill",
     "task",
+    "ui",
     "web",
   ]);
   for (const renderer of Object.values(renderers.BUILTIN_POWER_RENDERERS)) {

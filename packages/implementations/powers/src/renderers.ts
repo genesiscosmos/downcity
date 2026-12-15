@@ -4,7 +4,7 @@ import { create_power_ui, CITY_POWER_RENDERERS, type PowerUiOptions } from "@dow
 import { power_model_config_view } from "./shared/renderer/PowerModelConfig.js";
 import type { PowerRendererDefinition } from "@downcity/city/power/react";
 import { TASK_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
-import { PRESENTATION_POWER_RENDERER } from "@/presentation/renderer/PresentationRenderer.js";
+import { UI_POWER_RENDERER } from "@/ui/renderer/UIRenderer.js";
 import { MESSENGER_POWER_RENDERER } from "@/messenger/renderer/MessengerPowerRenderer.js";
 import { MEMORY_POWER_RENDERER } from "@/memory/renderer/MemoryPowerRenderer.js";
 import { SKILL_POWER_RENDERER } from "@/skill/renderer/SkillPowerRenderer.js";
@@ -28,11 +28,13 @@ export { create_web_power_renderer, type WebRendererOptions } from "@/web/render
 export { create_email_power_renderer } from "@/email/renderer/EmailPowerRenderer.js";
 export type { EmailComposeSession, EmailRendererOptions } from "@/email/types/EmailDesktop.js";
 
+export { view_renderer_id } from "./ui/ViewProtocol.js";
+
 /** 官方 Power ID 到 Renderer 定义的稳定映射。 */
 export const BUILTIN_POWER_RENDERERS: Readonly<Record<string, PowerRendererDefinition>> = {
   task: { activity: TASK_ACTIVITY_RENDERER, config: power_model_config_view },
   notification: NOTIFICATION_POWER_RENDERER,
-  presentation: PRESENTATION_POWER_RENDERER,
+  ui: UI_POWER_RENDERER,
   skill: SKILL_POWER_RENDERER,
   messenger: MESSENGER_POWER_RENDERER,
   memory: MEMORY_POWER_RENDERER,

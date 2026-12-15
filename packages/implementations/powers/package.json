@@ -33,10 +33,10 @@
       "types": "./bin/memory.d.ts",
       "import": "./bin/memory.js"
     },
-    "./presentation/styles.css": "./styles/presentation.css",
-    "./presentation": {
-      "types": "./bin/presentation.d.ts",
-      "import": "./bin/presentation.js"
+    "./ui/styles.css": "./styles/ui.css",
+    "./ui": {
+      "types": "./bin/ui.d.ts",
+      "import": "./bin/ui.js"
     },
     "./renderers": {
       "types": "./bin/renderers.d.ts",
@@ -64,7 +64,7 @@
     }
   },
   "scripts": {
-    "build": "node scripts/generate-presentation-catalog.mjs && node ../../../scripts/clean-package.mjs && tsc && tsc-alias -f",
+    "build": "node scripts/generate-ui-catalog.mjs && node ../../../scripts/clean-package.mjs && tsc && tsc-alias -f",
     "dev": "pnpm build && concurrently -k -n tsc,alias \"tsc --watch --preserveWatchOutput\" \"tsc-alias -f --watch\"",
     "typecheck": "tsc --noEmit",
     "test:messenger-access": "pnpm build && node --test scripts/messenger-access.test.mjs",
@@ -76,7 +76,7 @@
     "test:messenger-inbound-voice": "pnpm build && node --test scripts/messenger-inbound-voice.test.mjs",
     "test:exports": "pnpm build && node --test scripts/power-subpaths.test.mjs",
     "test:renderer": "node --test scripts/power-renderer-tokens.test.mjs",
-    "test:presentation": "pnpm build && node --test scripts/presentation-components.test.mjs scripts/presentation-markdown.test.mjs",
+    "test:ui": "pnpm build && node --test scripts/ui-components.test.mjs scripts/ui-markdown.test.mjs",
     "test:memory": "pnpm build && node --test scripts/memory-power.test.mjs scripts/memory-records-boundaries.test.mjs scripts/memory-web-host-actions.test.mjs",
     "test:skill": "pnpm build && node --test scripts/skill-power.test.mjs",
     "test:task": "pnpm build && node --test scripts/task-power.test.mjs",

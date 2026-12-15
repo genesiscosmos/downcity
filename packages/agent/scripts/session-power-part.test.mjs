@@ -11,7 +11,7 @@ import { StepInput } from "../bin/session/input/StepInput.js";
 import { project_published_tool_input } from "../bin/model/messages/SessionViewProjection.js";
 
 /** 代表性的业务内容，不依赖具体 Renderer。 */
-const content = { type: "view", power_id: "presentation", schema_version: 1, data: { private_spec: "not model text" }, fallback_text: "调整参数查看结果" };
+const content = { type: "view", power_id: "ui", schema_version: 1, data: { private_spec: "not model text" }, fallback_text: "调整参数查看结果" };
 
 test("ResultRef v2 保留已有编码并向运行时返回 Session type", () => {
   const identity = { session_id: "a4aaa5a0-0741-4679-bfe6-cf2b86fe4ced", message_id: "agent-1", message_sequence: 1, part_id: "tool-1" };
@@ -59,7 +59,7 @@ test("View 内容补齐 canonical 身份并只使用回退文字投影", () => {
 
 test("来源绑定的 Spec 调用在模型历史中投影为摘要，原始 canonical 参数保持完整", async () => {
   const part = create_session_agent_content_part(content, "power-1", 2, "call-1");
-  const tool = { type: "tool", part_id: "tool-1", sequence: 1, tool_name: "presentation", tool_call_id: "call-1", state: "completed", model_output: { success: true }, disclosure_version: 1,
+  const tool = { type: "tool", part_id: "tool-1", sequence: 1, tool_name: "ui", tool_call_id: "call-1", state: "completed", model_output: { success: true }, disclosure_version: 1,
     result_ref: create_result_ref({ session_id: "a4aaa5a0-0741-4679-bfe6-cf2b86fe4ced", message_id: "agent-1", message_sequence: 1, part_id: "tool-1" }, { success: true }), input: { action: "show", args: { content: "large-private-spec", fallback_text: content.fallback_text } }, output: { success: true } };
   const message = { session_id: "a4aaa5a0-0741-4679-bfe6-cf2b86fe4ced", message_id: "agent-1", sequence: 1,
     role: "agent", stable_part_sequence: 0, parts: [tool, part] };
@@ -108,11 +108,11 @@ test("Action 返回前即发布内容，检查点只合并已经发布的 Parts"
     },
   };
   const tools = StepInput.prototype.bind_turn_context_to_tools.call({ create_tool_call_context: () => ({}) }, {
-    presentation: { execute: async () => ({ output: { success: true }, messages: [{ role: "agent", parts: [content] }] }) },
+    ui: { execute: async () => ({ output: { success: true }, messages: [{ role: "agent", parts: [content] }] }) },
   }, turn);
   const site = { tool_call_id: "call-1" };
-  const prepared = await tools.presentation.prepare_input({}, site);
-  const result = await tools.presentation.execute(prepared.execution_input, site);
+  const prepared = await tools.ui.prepare_input({}, site);
+  const result = await tools.ui.execute(prepared.execution_input, site);
   assert.deepEqual(events, ["prepare", "publish", "merge-record"]);
   assert.deepEqual(result, { success: true });
   assert.deepEqual(batch.published_parts, [canonical]);
