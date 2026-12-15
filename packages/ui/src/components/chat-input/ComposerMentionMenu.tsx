@@ -28,7 +28,7 @@ interface ComposerMentionMenuProps {
 /** 支持鼠标及由编辑器统一处理的方向键、Enter 和 IME 交互。 */
 export function ComposerMentionMenu(props: ComposerMentionMenuProps) {
   const translate = use_chat_input_host().translate;
-  const row_class_name = (index: number) => `dc-menu-item gap-2 rounded-chip ${index === props.selected_index ? "dc-menu-item-selected" : ""}`;
+  const row_class_name = (index: number) => `dc-menu-item gap-2 ${index === props.selected_index ? "dc-menu-item-selected" : ""}`;
   return <div data-surface="floating" className="dc-container dc-menu-surface chat-composer-candidate-menu w-72">
     <div ref={props.menu_ref} role="listbox" aria-label={translate("composer.mention_candidates")} className="dc-container-section dc-container-scroll dc-menu-scroll chat-composer-candidate-scroll">
     {!props.agents.length && !props.files.length ? <p role="status" className="px-3 py-2 text-xs text-[var(--menu-label-foreground)]">{translate("composer.no_mention_match")}</p> : null}

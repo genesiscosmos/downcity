@@ -9,5 +9,5 @@ export const model_popover_class_name = "dc-menu-surface";
 
 export const model_menu_item_class_name = "dc-menu-item";
 export const model_menu_selected_class_name = "dc-menu-item-selected";
-export const model_field_item_class_name = "h-(--ui-control-height-24) gap-1 rounded-item px-1.5 py-0 text-2xs leading-4";
+export const model_field_item_class_name = "h-(--ui-control-height-24) gap-1 px-1.5 py-0 text-2xs leading-4";
 export const model_field_selected_class_name = "dc-menu-item-selected";

@@ -57,10 +57,10 @@ export function Skill_document({ ui, content, fallback_name, fallback_descriptio
         <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: "var(--text-2xl, 1.5rem)", fontWeight: 600, lineHeight: 1.4, overflowWrap: "anywhere" }}>{document.name ?? fallback_name}</h1>
         {actions ? <div style={{ flexShrink: 0 }}>{actions}</div> : null}
       </div>
-      {description ? <section data-skill-description="" aria-label="Skill 描述" style={document_surface_style}>
+      {description ? <section data-skill-description="" aria-label="Skill 描述" className="dc-rounded" style={document_surface_style}>
         <p style={{ margin: 0, fontSize: "var(--text-sm, .875rem)", lineHeight: 1.8, color: "var(--foreground)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{description}</p>
       </section> : null}
-      {summary.length || metadata.length || document.invalid_yaml !== undefined ? <section data-skill-metadata="" aria-label="Skill 信息" style={document_surface_style}>
+      {summary.length || metadata.length || document.invalid_yaml !== undefined ? <section data-skill-metadata="" aria-label="Skill 信息" className="dc-rounded" style={document_surface_style}>
         {summary.length ? <div aria-label="Skill 概况"><Metadata_fields fields={summary.map((field) => ({ ...field, label: labels[field.label] ?? field.label }))} /></div> : null}
         {metadata.length || document.invalid_yaml !== undefined ? <details style={{ marginTop: summary.length ? "1rem" : 0 }}>
           <summary style={{ width: "fit-content", cursor: "pointer", fontSize: "var(--text-xs, .75rem)", lineHeight: 1.75, color: "var(--muted-foreground)" }}>更多信息</summary>

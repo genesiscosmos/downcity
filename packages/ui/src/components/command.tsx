@@ -24,7 +24,7 @@ function Command({
       data-slot="command"
       data-surface="floating"
       className={cn(
-        "flex h-full w-full flex-col overflow-hidden dc-command rounded-surface border",
+        "flex h-full w-full flex-col overflow-hidden dc-command rounded-shell border",
         className,
       )}
       {...props}
@@ -106,7 +106,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "dc-command-item group/command-item relative flex cursor-default items-center gap-2.5 rounded-item min-h-(--ui-control-height-32) px-2 py-1.5 text-xs select-none transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+        "dc-command-item group/command-item relative flex cursor-default items-center gap-2.5 rounded-surface min-h-(--ui-control-height-32) px-2 py-1.5 text-xs select-none transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
         className,
       )}
       {...props}

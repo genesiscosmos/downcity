@@ -31,7 +31,6 @@
   :is(.dc-surface-row, .dc-accordion-trigger, .dc-list-panel-trigger) { outline: none; }
   :is(.dc-surface-row, .dc-accordion-trigger) { color: var(--surface-row-foreground, var(--surface-item-foreground)); }
   :is(.dc-surface-row, .dc-accordion-trigger, .dc-list-panel-trigger) { background: transparent; }
-  .dc-menu-item { border-radius: var(--ui-radius-item); }
   .dc-surface-row .dc-surface-foreground { color: inherit; }
   .dc-surface-foreground { color: var(--surface-row-foreground, var(--surface-item-foreground)); }
   .dc-surface-muted { color: var(--surface-muted-foreground); }

@@ -7,6 +7,7 @@
 @import "../container.css";
 
 @layer components {
+  /* 菜单外框 16px、行 12px：4px 留白由内部滚动区持有。 */
   .dc-menu-surface {
     --menu-row-inset: calc(var(--ui-spacing) * 2);
     z-index: 50;
@@ -15,7 +16,7 @@
     overflow: hidden;
     overscroll-behavior: none;
     border: 1px solid var(--menu-border, var(--surface-border));
-    border-radius: var(--ui-radius-surface);
+    border-radius: var(--ui-radius-shell);
     corner-shape: var(--ui-corner-shape);
     box-shadow: none;
     background: var(--menu-background, var(--surface-background));
@@ -46,7 +47,7 @@
     min-width: 0;
     align-items: center;
     gap: var(--menu-row-gap);
-    border-radius: var(--ui-radius-item);
+    border-radius: var(--ui-radius-surface);
     corner-shape: var(--ui-corner-shape);
     padding-block: calc(var(--ui-spacing) * 1.5);
     padding-inline: calc(var(--menu-row-padding-inline) + var(--menu-row-leading-offset)) var(--menu-row-padding-inline);

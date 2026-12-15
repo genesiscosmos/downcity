@@ -212,8 +212,8 @@ export const sidebar_row_layout_class_name = `group/item flex w-full items-cente
  */
 export const sidebar_tree_row_layout_class_name = `group/item flex w-full items-center gap-1 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_TREE_ROW_PADDING)}`;
 
-/** 行的圆角：三个变体一律 `item`（列表项角色）。 */
-const row_shape_class_name = "rounded-item";
+/** 侧栏三种行与菜单行共享 12px 圆角，展开描边跟随行轮廓。 */
+const row_shape_class_name = "rounded-surface";
 
 /** 侧栏可聚焦行保留键盘操作，不绘制焦点环或原生轮廓。 */
 export const sidebar_row_focus_class_name = "outline-none";

@@ -40,6 +40,7 @@
 .downcity-openui .openui-input,
 .downcity-openui .openui-button-base {
   border-radius: var(--radius-control, 0.375rem);
+  corner-shape: var(--ui-corner-shape);
   font: var(--openui-text-label-xs);
 }
 .downcity-openui .openui-input-medium {
@@ -58,7 +59,7 @@
 }
 /* SDK 控件的皮肤与尺寸由共享样式拥有；这里只组合字段、说明和范围端点。 */
 .downcity-openui .downcity-presentation-select-trigger { width: 100%; }
-.downcity-openui .downcity-presentation-icon-button[data-shape="circle"] { border-radius: 50%; }
+.downcity-openui .downcity-presentation-icon-button[data-shape="circle"] { border-radius: 50%; corner-shape: round; }
 .downcity-openui .downcity-presentation-choice-group {
   display: flex;
   flex-direction: column;
@@ -68,6 +69,7 @@
 .downcity-openui .downcity-presentation-choice-group[data-variant="sunk"] {
   padding: 1rem;
   border-radius: var(--radius-item, 0.5rem);
+  corner-shape: var(--ui-corner-shape);
 }
 .downcity-openui .downcity-presentation-choice-group[data-variant="card"] { border: 1px solid var(--border); }
 .downcity-openui .downcity-presentation-choice-group[data-variant="sunk"] { background: var(--muted); }
@@ -135,6 +137,7 @@
 .downcity-openui .openui-option-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-item, 0.5rem);
+  corner-shape: var(--ui-corner-shape);
   box-shadow: none;
   background-color: transparent;
 }
@@ -149,6 +152,7 @@
   max-height: 24rem;
   object-fit: contain;
   border-radius: var(--radius-item, 0.5rem);
+  corner-shape: var(--ui-corner-shape);
 }
 .downcity-openui .openui-code-block-wrapper {
   min-width: 0;
@@ -156,6 +160,7 @@
   overflow: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-item, 0.5rem);
+  corner-shape: var(--ui-corner-shape);
 }
 @media (max-width: 560px) {
   .downcity-openui { padding: 1.25rem 1rem; }

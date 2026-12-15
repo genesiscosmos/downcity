@@ -29,6 +29,7 @@
   --radius-message: var(--ui-radius-message);
   --radius-avatar: var(--ui-radius-avatar);
   --radius-tile: var(--ui-radius-tile);
+  --radius-workspace: var(--ui-radius-workspace);
   --radius-sm: var(--ui-radius-sm);
   --radius-md: var(--ui-radius-md);
   --radius-lg: var(--ui-radius-lg);

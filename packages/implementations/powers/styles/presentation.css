@@ -92,6 +92,7 @@
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius-surface, 0.75rem);
+  corner-shape: var(--ui-corner-shape);
   color: var(--foreground);
   font-family: var(--font-sans);
   color-scheme: inherit;
@@ -142,6 +143,7 @@
 }
 .downcity-openui .openui-table-container {
   border-radius: var(--radius-item, 0.5rem);
+  corner-shape: var(--ui-corner-shape);
 }
 .downcity-openui .openui-table-cell,
 .downcity-openui .openui-table-head {

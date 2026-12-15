@@ -12,6 +12,7 @@
   --ui-radius-message: 1.25rem;
   --ui-radius-avatar: 50%;
   --ui-radius-tile: 20%;
+  --ui-radius-workspace: .625rem;
   --ui-radius-sm: .25rem;
   --ui-radius-md: .375rem;
   --ui-radius-lg: .5rem;
@@ -28,7 +29,7 @@
   :where(.rounded, .rounded-xs, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl,
     .rounded-2xl, .rounded-3xl, .rounded-4xl, .rounded-control, .rounded-action,
     .rounded-chip, .rounded-item, .rounded-surface, .rounded-dialog, .rounded-shell,
-    .rounded-message, .rounded-tile, .dc-rounded) { corner-shape: var(--ui-corner-shape); }
+    .rounded-message, .rounded-tile, .rounded-workspace, .dc-rounded) { corner-shape: var(--ui-corner-shape); }
 }
 @layer utilities {
   .rounded-full, .rounded-avatar { corner-shape: round; }

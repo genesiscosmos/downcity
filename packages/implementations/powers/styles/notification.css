@@ -14,7 +14,7 @@
 .inbox-list-row { min-width: 0; }
 .inbox-list-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; width: 100%; }
 .inbox-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs, .75rem); font-weight: 400; line-height: 1.5; color: var(--foreground); }
-.inbox-item-time { flex-shrink: 0; padding: .125rem .375rem; border-radius: var(--radius-chip, 999px); background: var(--surface-subtle, var(--muted)); color: var(--muted-foreground); font-size: var(--text-2xs, .6875rem); font-weight: 400; line-height: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inbox-item-time { flex-shrink: 0; padding: .125rem .375rem; border-radius: var(--radius-chip, 999px); corner-shape: var(--ui-corner-shape); background: var(--surface-subtle, var(--muted)); color: var(--muted-foreground); font-size: var(--text-2xs, .6875rem); font-weight: 400; line-height: 1rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .inbox-item-preview { display: flex; align-items: center; gap: .375rem; min-width: 0; width: 100%; }
 .inbox-item-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
 .inbox-avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--muted-foreground); }
@@ -36,7 +36,7 @@
 .inbox-approval-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; min-width: 0; }
 .inbox-approval-heading h1 { font-size: var(--text-base, 1rem); font-weight: 600; }
 .inbox-approval-heading > .inbox-detail-actions { margin-left: auto; }
-.inbox-approval-agent { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%; padding: .125rem .5rem .125rem .25rem; border-radius: var(--radius-chip, 999px); background: var(--surface-subtle, var(--muted)); color: var(--muted-foreground); }
+.inbox-approval-agent { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; max-width: 100%; padding: .125rem .5rem .125rem .25rem; border-radius: var(--radius-chip, 999px); corner-shape: var(--ui-corner-shape); background: var(--surface-subtle, var(--muted)); color: var(--muted-foreground); }
 .inbox-detail-byline { display: flex; align-items: center; gap: .75rem; min-width: 0; }
 .inbox-detail-sender { display: flex; flex: 1; flex-direction: column; gap: .125rem; min-width: 0; }
 .inbox-detail-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem .75rem; min-width: 0; }

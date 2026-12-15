@@ -149,7 +149,7 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
         const active = same_model(model.model, selected_model);
         return <div key={JSON.stringify(model.model)}>
           <Popover.Preview>
-          <Popover.Preview.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name), variant === "field" && "focus-visible:ring-2 focus-visible:ring-[var(--menu-item-focus-ring)]")} onClick={() => void on_select(model.model)} />}>
+          <Popover.Preview.Trigger delay={300} closeDelay={120} render={<button type="button" aria-pressed={active} title={model.name} className={cn(model_menu_item_class_name, variant === "field" && model_field_item_class_name, active && (variant === "field" ? model_field_selected_class_name : model_menu_selected_class_name))} onClick={() => void on_select(model.model)} />}>
             <LLMModelIcon model_id={model.id} model_name={model.name} tags={model.tags} size_class={variant === "field" ? "size-4" : "size-3.5"} />
             <span className="min-w-0 flex-1 truncate">{model.name}</span>
             {active ? <TbCheck className="ml-auto text-current" /> : null}
@@ -158,7 +158,7 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
         </Popover.Preview></div>;
       })}
     </Panel.Body>}
-    {has_shortlist ? <Panel.Footer className="justify-start"><button type="button" disabled={!effective_source} className="dc-menu-item rounded-control px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button></Panel.Footer> : null}
+    {has_shortlist ? <Panel.Footer className="justify-start"><button type="button" disabled={!effective_source} className="dc-menu-item px-3 py-2" onClick={() => { set_browse_all(!full_catalog); set_query(""); input_ref.current?.focus(); }}>{translate(full_catalog ? "model.back_shortlist" : "model.browse_all")}</button></Panel.Footer> : null}
   </>;
 }
 

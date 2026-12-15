@@ -1,12 +1,13 @@
 /** Nonmodal popup skins; shared short fade-in and immediate exit preserve Base UI lifecycle semantics. */
 @import "../container.css";
 @layer components {
+  /* 复用菜单外壳的弹层由 Menu 提供半径。 */
+  .dc-popover:where(:not(.dc-menu-surface)) { border-radius: var(--ui-radius-surface); }
   .dc-popover {
     z-index: 50;
     width: 18rem;
     overflow: hidden;
     border: 1px solid var(--popover-border, var(--surface-border));
-    border-radius: var(--ui-radius-surface);
     corner-shape: var(--ui-corner-shape);
     box-shadow: none;
     background: var(--popover-background, var(--surface-background));
