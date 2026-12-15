@@ -172,7 +172,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
       <div className="chat-composer-actions" data-composer-toolbar>
         <div ref={input_action_ref} className="chat-status-input-action">
           <div hidden={!!active_tab} inert={!!active_tab}>{composer.add_content}</div>
-          {active_tab && <Button variant="ghost" size="icon" className="rounded-item" data-composer-return
+          {active_tab && <Button variant="ghost" size="icon" className="rounded-full" data-composer-return
             aria-controls={`${panel_id}-input-content`}
             aria-label={translate("status_panel.return_to_input")} title={translate("status_panel.return_to_input")}
             onClick={() => { set_selected_tab(""); request_input_focus(current => current + 1); }}>

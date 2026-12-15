@@ -16,14 +16,22 @@
   white-space: normal;
 }
 
-/* 输入区与消息列共用阅读宽度和侧边留白，顶部不留外边距。 */
+/* PromptInput 统一普通输入与状态面板的几何尺寸，外框圆角与发送键同心。 */
 .chat-composer {
+  --chat-action-size: var(--ui-control-height-28);
+  --chat-action-inset: calc(var(--spacing) * 1.5);
+  --chat-composer-radius: calc(var(--chat-action-size) / 2 + var(--chat-action-inset));
   width: calc(100% - 2 * var(--chat-gutter, 1rem));
   max-width: var(--chat-content-width, 48rem);
   margin: 0 auto var(--chat-composer-spacing, 0.5rem);
-  border-radius: var(--radius-surface);
+  padding-block: var(--chat-action-inset);
+  border-radius: var(--chat-composer-radius);
   /* SDK chat-composite 统一绘制状态；菜单需要超出输入外壳显示。 */
   overflow: visible;
+}
+
+.chat-composer > .chat-composer-actions {
+  padding-inline: var(--chat-action-inset);
 }
 
 .chat-composer-content {
@@ -31,12 +39,14 @@
   width: 100%;
 }
 
-/* 主操作独立于紧凑工具按钮：发送、加载与停止共用圆形轮廓及主题 primary 状态。 */
-.chat-composer-primary-action.dc-button {
-  width: var(--ui-control-height-32);
-  min-width: var(--ui-control-height-32);
-  height: var(--ui-control-height-32);
+/* 仅约束编辑器自带的图标操作，宿主插入的文字按钮保留内容宽度。 */
+.chat-composer :is(.chat-composer-add, .chat-composer-expand > .dc-button, .chat-composer-primary-action) {
+  width: var(--chat-action-size);
+  min-width: var(--chat-action-size);
+  height: var(--chat-action-size);
   padding: 0;
+}
+.chat-composer-primary-action.dc-button {
   border-radius: 50%;
   transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
 }

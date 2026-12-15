@@ -213,8 +213,15 @@
  * 页签沿用共享轮廓，在顶部连接正文，弧线绘制由 activity-composite 统一负责。
  */
 .chat-composer.chat-status-shell { padding: 0; gap: 0; }
-.chat-status-composer { container: chat-status / inline-size; border: 1px solid; border-radius: var(--radius-card, 12px); }
-.chat-status-body { display: flex; min-width: 0; flex-direction: column; padding-block: 4px; border-radius: calc(var(--radius-card, 12px) - 1px) calc(var(--radius-card, 12px) - 1px) 0 0; }
+/* 边框占用 PromptInput 的外侧留白，内层背景沿边框内缘绘制。 */
+.chat-status-composer {
+  --status-border-width: 1px;
+  --status-inner-radius: calc(var(--chat-composer-radius) - var(--status-border-width));
+  container: chat-status / inline-size;
+  border: var(--status-border-width) solid;
+  border-radius: var(--chat-composer-radius);
+}
+.chat-status-body { display: flex; min-width: 0; flex-direction: column; padding-block: 4px; border-radius: var(--status-inner-radius) var(--status-inner-radius) 0 0; }
 .chat-status-body > :is([data-composer-input], [data-composer-page]) { min-width: 0; min-height: 80px; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
 .chat-status-body > [data-composer-page="interaction"] {
   display: flex;
@@ -223,7 +230,20 @@
   overflow: hidden;
 }
 .chat-status-body > [hidden] { display: none; }
-.chat-status-composer > .chat-composer-actions { --status-control-size: var(--ui-control-height-32); --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5); --status-toolbar-inset: calc(var(--spacing, 0.25rem) * 1.5); --status-tab-curve: 10px; position: relative; display: flex; min-width: 0; flex: none; align-items: flex-start; gap: 0; border: 0; padding: var(--status-toolbar-inset); }
+.chat-status-composer > .chat-composer-actions {
+  --status-control-size: var(--chat-action-size);
+  --status-tab-feedback-inset: calc(var(--spacing, 0.25rem) * 0.5);
+  --status-toolbar-inset: calc(var(--chat-action-inset) - var(--status-border-width));
+  --status-tab-curve: 10px;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: flex-start;
+  gap: 0;
+  border: 0;
+  padding: var(--status-toolbar-inset);
+}
 .chat-status-composer > .chat-composer-actions::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none; }
 /* 两种入口共享固定正方形，包装层不创建 inline baseline 或额外行高。 */
 .chat-status-input-action { position: relative; z-index: 2; display: flex; width: var(--status-control-size); min-width: var(--status-control-size); height: var(--status-control-size); flex: 0 0 var(--status-control-size); line-height: 0; }

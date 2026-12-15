@@ -748,7 +748,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     </div>
   </>;
   const add_content = props.attachments && !props.compact ? <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon" className="rounded-item" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting || props.read_only} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button size="icon" className="chat-composer-add rounded-full" aria-label={translate_chat("composer.add_content")} title={translate_chat("composer.add_content")} disabled={submitting || props.read_only} />}><TbPlus className="size-4" /></DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem onClick={() => file_input_ref.current?.click()}><TbPaperclip className="size-4" /><span>{translate_chat("composer.attach_file")}</span></DropdownMenuItem>
             <DropdownMenuItem onClick={() => image_input_ref.current?.click()}><TbPhoto className="size-4" /><span>{translate_chat("composer.attach_image")}</span></DropdownMenuItem>
@@ -763,7 +763,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
           判空用编辑器自己的 `input_empty` 而不是草稿快照：草稿写入 store 有 300ms 防抖，
           读快照会让按钮晚一拍才出现。
         */}
-        {input_empty && props.expand_visibility !== "always" ? null : props.expand}
+        {props.expand && (!input_empty || props.expand_visibility === "always") ? <span className="chat-composer-expand flex">{props.expand}</span> : null}
         {!props.compact || props.task_inline ? props.submit_toolbar : null}
         {props.edit_mode ? <>
           <Button type="button" disabled={submitting} onClick={props.edit_mode.cancel}>{translate_chat("queue.cancel")}</Button>
@@ -778,13 +778,13 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     "data-composer-mode": props.edit_mode ? "edit" : undefined,
     "aria-busy": submitting,
     "data-surface": props.compact ? undefined : "subtle",
-    className: `desktop-editor-surface flex min-w-0 flex-col ${props.compact ? "" : "chat-composer"} relative flex-none gap-2 py-1`,
+    className: `desktop-editor-surface flex min-w-0 flex-col relative flex-none gap-2 ${props.compact ? "py-1" : "chat-composer"}`,
   } };
   // 组合方直接拥有实际外壳；正文始终在同一 React 位置，切换表面不会重建编辑器。
   if (props.render_surface) return props.render_surface(slots);
   return <div {...slots.container_props}>
     {content}
-    <div className="chat-composer-actions flex items-center justify-between gap-2 px-2 pb-1"><div className="flex min-w-0 items-center gap-1">{add_content}{toolbar}</div>{submit}</div>
+    <div className={`chat-composer-actions flex items-center justify-between gap-2 ${props.compact ? "px-2 pb-1" : ""}`}><div className="flex min-w-0 items-center gap-1">{add_content}{toolbar}</div>{submit}</div>
   </div>;
 });
 
