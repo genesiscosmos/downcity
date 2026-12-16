@@ -17,7 +17,7 @@ function ListRoot({ className, ...props }: ListProps) {
 
 /** 标题和附加操作是同级节点，操作不会触发折叠。 */
 function ListPanel({
-  children, class_name, variant = "raised", label, leading, count, action,
+  children, class_name, variant = "raised", "data-surface": surface = variant === "inset" ? "inset" : "group", label, leading, count, action,
   collapsible = false, default_expanded = true, loading = false, loading_label = "Loading…", empty,
 }: ListPanelProps) {
   const [expanded, set_expanded] = useState(default_expanded);
@@ -34,7 +34,7 @@ function ListPanel({
   </>;
   const header_class_name = "flex min-h-(--ui-control-height-40) min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs text-muted-foreground";
   return (
-    <div data-slot="list-panel" data-surface={variant} className={cn(
+    <div data-slot="list-panel" data-surface={surface} className={cn(
       "min-w-0 overflow-hidden rounded-surface",
       variant === "raised" && "dc-list-panel",
       variant === "inset" && !has_header && "divide-y divide-border-subtle",

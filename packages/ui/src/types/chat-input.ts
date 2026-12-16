@@ -148,8 +148,8 @@ export interface ChatInputContainerProps extends HTMLAttributes<HTMLDivElement> 
   "data-composer-mode"?: "edit";
   /** 展开表面的布局标记，仅在展开时存在，由组合容器直接透传。 */
   "data-composer-expanded"?: true;
-  /** 标准完整输入建立 subtle 表面；组合方可按实际页面选择已有 Surface。 */
-  "data-surface"?: "subtle";
+  /** 默认继承外部区域的输入配色，组合容器可以指定应用命名的表面。 */
+  "data-surface"?: string;
 }
 
 /** 编辑器提供的稳定区域；组合方应持续渲染正文，通过隐藏切换内容以保留编辑实例。 */

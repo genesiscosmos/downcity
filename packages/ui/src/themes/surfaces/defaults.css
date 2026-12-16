@@ -1,0 +1,121 @@
+/** 随主题提供的应用配色示例，不是 Surface 类型。外部属性选择器可直接覆盖。
+ * 页面可自由添加命名配色，无需修改组件或在 SDK 注册。
+ */
+:where(:root, [data-surface="base"]) {
+  --markdown-code-object-weight: 60%;
+}
+
+:where([data-surface="subtle"], [data-surface="bar"], [data-surface="group"]) {
+  --surface-background: var(--theme-surface-subtle-background);
+  --surface-object-background: var(--theme-surface-subtle-object-background);
+  --surface-object-hover: var(--theme-surface-subtle-object-hover);
+  --surface-object-pressed: var(--theme-surface-subtle-object-pressed);
+  --surface-selected-hover: var(--theme-surface-subtle-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-subtle-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-subtle-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-subtle-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-subtle-reference-background);
+  --surface-reference-hover: var(--theme-surface-subtle-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-subtle-reference-pressed);
+  --surface-divider: var(--theme-surface-subtle-divider);
+  --surface-border-subtle: var(--theme-surface-subtle-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where([data-surface="raised"]) {
+  --surface-background: var(--theme-surface-raised-background);
+  --surface-object-background: var(--theme-surface-raised-object-background);
+  --surface-object-hover: var(--theme-surface-raised-object-hover);
+  --surface-object-pressed: var(--theme-surface-raised-object-pressed);
+  --surface-selected-hover: var(--theme-surface-raised-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-raised-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-raised-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-raised-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-raised-reference-background);
+  --surface-reference-hover: var(--theme-surface-raised-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-raised-reference-pressed);
+  --surface-divider: var(--theme-surface-raised-divider);
+  --surface-border-subtle: var(--theme-surface-raised-border-subtle);
+  --surface-raised-background: var(--theme-surface-inset-background);
+}
+
+:where([data-surface="floating"]) {
+  --surface-background: var(--theme-surface-floating-background);
+  --surface-object-background: var(--theme-surface-floating-object-background);
+  --surface-object-hover: var(--theme-surface-floating-object-hover);
+  --surface-object-pressed: var(--theme-surface-floating-object-pressed);
+  --surface-selected-hover: var(--theme-surface-floating-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-floating-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-floating-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-floating-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-floating-reference-background);
+  --surface-reference-hover: var(--theme-surface-floating-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-floating-reference-pressed);
+  --surface-divider: var(--theme-surface-floating-divider);
+  --surface-border-subtle: var(--theme-surface-floating-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+:where([data-surface="inset"]) {
+  --surface-background: var(--theme-surface-inset-background);
+  --surface-object-background: var(--theme-surface-inset-object-background);
+  --surface-object-hover: var(--theme-surface-inset-object-hover);
+  --surface-object-pressed: var(--theme-surface-inset-object-pressed);
+  --surface-selected-hover: var(--theme-surface-inset-selected-hover);
+  --surface-selected-pressed: var(--theme-surface-inset-selected-pressed);
+  --surface-nested-action-hover: var(--theme-surface-inset-nested-action-hover);
+  --surface-nested-action-pressed: var(--theme-surface-inset-nested-action-pressed);
+  --surface-reference-background: var(--theme-surface-inset-reference-background);
+  --surface-reference-hover: var(--theme-surface-inset-reference-hover);
+  --surface-reference-pressed: var(--theme-surface-inset-reference-pressed);
+  --surface-divider: var(--theme-surface-inset-divider);
+  --surface-border-subtle: var(--theme-surface-inset-border-subtle);
+  --surface-raised-background: var(--theme-surface-raised-background);
+}
+
+/* 两侧栏、独立工具条和其他使用 bar 的区域共享同一套反馈。 */
+:where([data-surface="bar"]) {
+  --surface-border: var(--sidebar-border, var(--border));
+  --surface-action-hover: var(--theme-sidebar-row-hover);
+  --surface-action-pressed: var(--theme-sidebar-item-pressed);
+  --surface-action-selected: var(--theme-sidebar-item-selected);
+  --surface-action-selected-hover: var(--theme-sidebar-item-selected);
+  --surface-action-selected-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-hover: var(--theme-sidebar-row-hover);
+  --surface-item-selected: var(--theme-sidebar-row-selected);
+  --surface-item-selected-hover: var(--theme-sidebar-row-selected);
+  --surface-item-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-selected-pressed: var(--theme-sidebar-item-pressed);
+  --surface-item-count-rest: var(--theme-sidebar-count-rest);
+  --surface-item-count-hover: var(--theme-sidebar-count-hover);
+  --surface-item-count-selected: var(--theme-sidebar-count-selected);
+  --surface-item-count-pressed: var(--theme-sidebar-count-pressed);
+  --surface-item-action-hover: var(--theme-sidebar-action-rest-hover);
+  --surface-item-action-pressed: var(--theme-sidebar-action-rest-pressed);
+  --surface-item-selected-action-hover: var(--theme-sidebar-action-selected-hover);
+  --surface-item-selected-action-pressed: var(--theme-sidebar-action-selected-pressed);
+  --surface-navigation-background: var(--theme-sidebar-pill-track);
+  --surface-navigation-selected: var(--theme-sidebar-pill-selected);
+  --surface-navigation-hover: var(--theme-sidebar-pill-hover);
+  --surface-navigation-pressed: var(--theme-sidebar-pill-pressed);
+}
+
+/* 分组在深色主题中使用较亮的底色。局部主题独立决定配色。 */
+@scope (:root, [data-theme]) to ([data-theme]) {
+  :where(:scope:is(.dark, [data-mode="dark"])) :where([data-surface="group"]) {
+    --surface-background: var(--theme-surface-floating-background);
+    --surface-object-background: var(--theme-surface-floating-object-background);
+    --surface-object-hover: var(--theme-surface-floating-object-hover);
+    --surface-object-pressed: var(--theme-surface-floating-object-pressed);
+    --surface-selected-hover: var(--theme-surface-floating-selected-hover);
+    --surface-selected-pressed: var(--theme-surface-floating-selected-pressed);
+    --surface-nested-action-hover: var(--theme-surface-floating-nested-action-hover);
+    --surface-nested-action-pressed: var(--theme-surface-floating-nested-action-pressed);
+    --surface-reference-background: var(--theme-surface-floating-reference-background);
+    --surface-reference-hover: var(--theme-surface-floating-reference-hover);
+    --surface-reference-pressed: var(--theme-surface-floating-reference-pressed);
+    --surface-divider: var(--theme-surface-floating-divider);
+    --surface-border-subtle: var(--theme-surface-floating-border-subtle);
+    --surface-raised-background: var(--theme-surface-raised-background);
+  }
+}

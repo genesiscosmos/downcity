@@ -81,8 +81,7 @@
 .activity-error-status[data-copy-state="failed"] { color: var(--activity-state-failed-foreground); }
 
 /* The panel surface, list objects and metadata have separate scene roles. */
-.chat-status-surface { background: var(--status-panel-background); color: var(--status-panel-foreground); }
-.status-panel-item { color: var(--status-panel-foreground); }
+.status-panel-item { color: var(--surface-row-foreground, var(--surface-item-foreground)); }
 .status-panel-queue-item,
 .status-panel-header,
 .status-panel-meta,
@@ -133,10 +132,6 @@
 /* 内嵌状态正文与工具栏以底色区分，图标直接使用 ghost Button 的选中态。 */
 .chat-composer.chat-status-shell[data-composer-view] { background-color: transparent; }
 .chat-status-composer { background-color: var(--chat-composer-surface-background); }
-.chat-status-body[data-surface="inset"] {
-  background-color: var(--surface-background);
-  color: var(--surface-foreground);
-}
 /* 底部工具栏不绘制焦点环；保留原生焦点、键盘导航与选中轮廓。 */
 .chat-status-composer > .chat-composer-actions :focus-visible {
   outline: none;

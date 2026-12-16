@@ -12,8 +12,6 @@ import { Panel } from "../panel";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { ComposerButton } from "../chat-input/ComposerButton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
-import { ThemeContainer } from "../theme-container";
-import { use_composer_theme } from "./use_composer_theme";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
 import type { StatusPanelProps, StatusPillLabelProps } from "../../types/status-panel";
 import { PendingInteractionArea } from "./PendingInteractionArea";
@@ -29,7 +27,6 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   const navigation_ref = useRef<HTMLDivElement>(null);
   const composer_ref = useRef<HTMLDivElement>(null);
   const input_action_ref = useRef<HTMLDivElement>(null);
-  const host_theme = use_composer_theme(composer_ref, Boolean(composer));
   const [selected_tab, set_selected_tab] = useState("");
   const [input_focus_request, request_input_focus] = useState(0);
   const handled_input_focus = useRef(0);
@@ -149,10 +146,9 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
       ...host_pages.map(({ id, icon, label, hint }) => ({ value: id, icon, name: hint ? `${label} · ${hint}` : label })),
       ...options.map(({ value, icon, label, count }) => ({ value, icon, name: `${label} · ${count}` })),
     ];
-    return <ThemeContainer {...composer.container_props}
+    return <div {...composer.container_props}
       className={`${composer.container_props.className} chat-status-shell`}
-      variant={host_theme.variant} mode={host_theme.mode}
-      data-surface="subtle" data-composer-view={active_tab ? "status" : "input"}>
+      data-composer-view={active_tab ? "status" : "input"}>
       <section ref={composer_ref} className="chat-status-panel chat-status-composer flex min-w-0 flex-col"
         onKeyDown={(event) => {
           if (event.key !== "Escape" || !active_tab || event.defaultPrevented) return;
@@ -215,7 +211,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
           <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
         </div>
       </section>
-    </ThemeContainer>;
+    </div>;
   }
   return <section className="chat-status-standalone chat-status-panel flex flex-none flex-col items-start pt-2" aria-label={translate("status_panel.label")}>
     <Popover open={!!active_tab} triggerId={active_tab ? `${panel_id}-${active_tab}` : null}

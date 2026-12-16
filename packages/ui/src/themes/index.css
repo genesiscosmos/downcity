@@ -64,5 +64,5 @@
 @import "./definitions/bauhaus.css";
 @import "./definitions/linen.css";
 
-/* StatusPanel 的输入外壳同时是主题根，宿主配色在主题默认值之后绑定。 */
+/* 输入控件直接消费宿主配色，放在主题默认值之后。 */
 @import "./components/chat-composite.css";

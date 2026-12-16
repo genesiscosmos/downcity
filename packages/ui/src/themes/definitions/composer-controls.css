@@ -1,14 +1,14 @@
 /** Composer state/control pairs. Each shell state supplies its own action feedback. */
 
 /* Downcity 工具按钮从当前输入外壳继续分层，明暗主题只改变混色方向。
- * StatusPanel 的输入外壳同时可能是作用域根；主操作始终使用 Button 的语义颜色。 */
+ * 主操作始终使用 Button 的语义颜色。 */
 @scope ([data-theme="downcity"]) to ([data-theme]) {
   :scope { --composer-control-ink: var(--palette-foundation-000000); }
   :scope:is(.dark, [data-mode="dark"]) {
     --composer-control-ink: var(--palette-foundation-ffffff);
     --composer-placeholder: var(--palette-text-secondary);
   }
-  :scope.chat-composer, .chat-composer[data-surface="subtle"] {
+  .chat-composer {
     --composer-control-hover: color-mix(in srgb, var(--chat-composer-surface-background), var(--composer-control-ink) 5%);
     --composer-control-pressed: color-mix(in srgb, var(--chat-composer-surface-background), var(--composer-control-ink) 8%);
     --composer-control-selected-pressed: color-mix(in srgb, var(--chat-composer-surface-background), var(--composer-control-ink) 11%);

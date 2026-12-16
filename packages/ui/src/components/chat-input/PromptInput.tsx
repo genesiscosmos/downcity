@@ -814,7 +814,6 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     "aria-readonly": props.read_only || undefined,
     "aria-invalid": Boolean(attachment_error) || undefined,
     "data-composer-expanded": expanded || undefined,
-    "data-surface": props.compact ? undefined : "subtle",
     className: `flex min-w-0 flex-col relative flex-none ${props.compact ? "chat-composer-compact gap-2 pt-1" : "chat-composer"}`,
   } };
   // 组合方直接拥有实际外壳；正文始终在同一 React 位置，切换表面不会重建编辑器。

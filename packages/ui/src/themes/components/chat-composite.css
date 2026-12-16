@@ -28,39 +28,24 @@
   --chat-model-brand-qwen: var(--palette-model-qwen);
 }
 
-/* 在最近的宿主解析颜色。气泡和输入外壳自身也有 data-surface，不能用自身的角色覆盖宿主值。
- * StatusPanel 的 ThemeContainer 与输入框是同一节点，沿用外层已解析的颜色。 */
-:where(:root, [data-surface]):not(.chat-composer, [data-chat-bubble]) {
+/* 消息和输入框是表面内的对象，不创建新的命名表面。
+ * 从宿主已解析的角色取值，内部引用沿用后续状态色；独立的命名表面自行接管。 */
+:where(:root, [data-surface]) {
   --chat-message-background: var(--surface-object-background);
-  --composer-host-background: var(--surface-field-background);
-  --composer-host-hover: var(--surface-field-hover);
-  --composer-host-focus: var(--surface-field-focus);
-  --chat-host-object-hover: var(--surface-object-hover);
-  --chat-host-object-pressed: var(--surface-object-pressed);
-  --chat-host-selected-hover: var(--surface-selected-hover);
-  --chat-host-selected-pressed: var(--surface-selected-pressed);
-  --chat-host-action-hover: var(--surface-nested-action-hover);
 }
-
-/* 代码、引用和附件在已填色的外壳内再进一档。独立的 inset 和浮层重新读取自身角色。 */
-:where([data-chat-bubble], .chat-composer)[data-surface="subtle"] {
-  --surface-object-background: var(--chat-host-object-hover);
-  --surface-object-hover: var(--chat-host-object-pressed);
-  --surface-object-pressed: var(--chat-host-selected-hover);
+:where([data-chat-bubble], .chat-composer):not([data-surface]) {
+  --surface-object-background: var(--surface-field-hover);
+  --surface-object-hover: var(--surface-field-focus);
+  --surface-object-pressed: var(--surface-selected-hover);
   --surface-reference-background: var(--surface-object-background);
   --surface-reference-hover: var(--surface-object-hover);
   --surface-reference-pressed: var(--surface-object-pressed);
 }
-[data-chat-bubble][data-surface="subtle"] {
-  --surface-background: var(--chat-message-background);
-}
-.chat-composer[data-surface="subtle"] {
-  --composer-background: var(--composer-host-background);
-  --composer-hover: var(--composer-host-hover);
-  --composer-focus: var(--composer-host-focus);
-  --composer-edit-background: var(--composer-background);
-  --composer-edit-hover: var(--composer-hover);
-  --composer-edit-focus: var(--composer-focus);
+:where([data-chat-bubble]) { --surface-background: var(--chat-message-background); }
+.chat-composer {
+  --composer-background: var(--surface-field-background);
+  --composer-hover: var(--surface-field-hover);
+  --composer-focus: var(--surface-field-focus);
   --surface-background: var(--chat-composer-surface-background);
 }
 
@@ -81,15 +66,6 @@
 :where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
   --chat-composer-surface-background: var(--composer-focus);
 }
-:where(.chat-composer[data-composer-mode="edit"]) {
-  --chat-composer-surface-background: var(--composer-edit-background);
-}
-:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
-  --chat-composer-surface-background: var(--composer-edit-hover);
-}
-:where(.chat-composer[data-composer-mode="edit"]:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
-  --chat-composer-surface-background: var(--composer-edit-focus);
-}
 :where(.chat-composer[aria-invalid="true"]) {
   --chat-composer-surface-background: var(--chat-composer-invalid-background);
 }
@@ -98,15 +74,15 @@
 }
 
 /* 引用与附件要跟着外壳一起移动，否则悬停时会与外壳同色。 */
-.chat-composer:where(:not([aria-disabled="true"], [aria-readonly="true"]):hover) {
-  --surface-object-background: var(--chat-host-object-pressed);
-  --surface-object-hover: var(--chat-host-selected-hover);
-  --surface-object-pressed: var(--chat-host-selected-pressed);
+.chat-composer:not([data-surface]):where(:not([aria-disabled="true"], [aria-readonly="true"]):hover) {
+  --surface-object-background: var(--surface-field-focus);
+  --surface-object-hover: var(--surface-selected-hover);
+  --surface-object-pressed: var(--surface-selected-pressed);
 }
-.chat-composer:where(:not([aria-disabled="true"], [aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
-  --surface-object-background: var(--chat-host-selected-hover);
-  --surface-object-hover: var(--chat-host-selected-pressed);
-  --surface-object-pressed: var(--chat-host-action-hover);
+.chat-composer:not([data-surface]):where(:not([aria-disabled="true"], [aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
+  --surface-object-background: var(--surface-selected-hover);
+  --surface-object-hover: var(--surface-selected-pressed);
+  --surface-object-pressed: var(--surface-nested-action-hover);
 }
 
 /* The Composer is a stateful Surface. Rebind its local control group at this root;
@@ -114,7 +90,7 @@
  * Open child menus retain focus feedback while keyboard focus moves into their Portal.
  * Semantic primary/danger variants keep their own state/foreground contracts.
  */
-:where(.chat-composer[data-surface="subtle"]) {
+:where(.chat-composer) {
   --composer-control-hover: var(--theme-composer-normal-control-hover);
   --composer-control-pressed: var(--theme-composer-normal-control-pressed);
   --composer-control-selected-pressed: var(--theme-composer-normal-control-selected-pressed);
@@ -124,12 +100,12 @@
   --surface-action-selected-hover: var(--composer-control-pressed);
   --surface-action-selected-pressed: var(--composer-control-selected-pressed);
 }
-:where(.chat-composer[data-surface="subtle"]:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
+:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):hover) {
   --composer-control-hover: var(--theme-composer-hover-control-hover);
   --composer-control-pressed: var(--theme-composer-hover-control-pressed);
   --composer-control-selected-pressed: var(--theme-composer-hover-control-selected-pressed);
 }
-:where(.chat-composer[data-surface="subtle"]:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
+:where(.chat-composer:not([aria-disabled="true"]):not([aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
   --composer-control-hover: var(--theme-composer-focus-control-hover);
   --composer-control-pressed: var(--theme-composer-focus-control-pressed);
   --composer-control-selected-pressed: var(--theme-composer-focus-control-selected-pressed);

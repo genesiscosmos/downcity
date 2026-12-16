@@ -11,7 +11,7 @@ import { PanelResizeHandle } from "./panel-resize-handle";
 const panel_transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** 两侧面板始终处于普通布局流，宽度动画与调宽把手复用同一宿主原语。 */
-export function ShellPanel({ side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
+export function ShellPanel({ "data-surface": surface = "bar", side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
   on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: LayoutPanelProps) {
   const target_width = collapsed ? 0 : width;
   const last_content_width = useRef(width);
@@ -60,7 +60,7 @@ export function ShellPanel({ side, collapsed, animate_visibility = true, width, 
   return <div className="ui-shell-panel-host">
     <motion.aside ref={panel_ref} id={id} style={{ width: animated_width }}
       aria-label={label} aria-hidden={collapsed} data-shell-panel={side}
-      data-surface="subtle" data-surface-variant={side === "left" ? "sidebar" : undefined}
+      data-surface={surface}
       className="ui-shell-panel">
       <div inert={collapsed} aria-hidden={collapsed} className="ui-shell-panel-content" style={{ width: last_content_width.current }}>{children}</div>
     </motion.aside>

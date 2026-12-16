@@ -3,9 +3,6 @@
  * 在实际消费节点读取继承的 Surface 角色，局部覆盖无需重建颜色上下文。
  * 默认画布的代码填充减弱，显式 Surface 保留 object 层次；Shiki 高亮独立。
  */
-/* 只继承混合权重，在代码节点现算颜色，保证局部 Surface 覆盖仍然有效。 */
-:where(:root, [data-surface="base"]) { --markdown-code-object-weight: 60%; }
-:where([data-surface]:not([data-surface="base"])) { --markdown-code-object-weight: 100%; }
 @scope (.markdown-view-layout) to ([data-typography-isolate], [data-panel-density], [data-slot="theme-portal-container"], .dc-typography) {
 .markdown-view code:not(pre code) {
   display: inline;
