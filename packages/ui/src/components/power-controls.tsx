@@ -73,12 +73,13 @@ function PowerList({ children, actions, toolbar, footer }: Content & {
 const list_density = createContext<"compact" | "default">("compact");
 
 /** 列表面板不参与纵向压缩，长列表由外层滚动。 */
-function ListSection({ label, children, spacing = "compact" }: Content & {
+function ListSection({ label, children, spacing = "compact", "data-surface": surface }: Content & {
+  /** 仅在显式选择时切换集合内部的配色。 */ "data-surface"?: string;
   /** 分组标题，省略时不留标题空位。 */ label?: ReactNode;
   /** 紧凑行距或资源行的舒适行距。 */ spacing?: "compact" | "comfortable";
 }) {
   return <list_density.Provider value={spacing === "comfortable" ? "default" : "compact"}>
-    <List.Panel label={label} class_name="shrink-0">{children}</List.Panel>
+    <List.Panel data-surface={surface} label={label} class_name="shrink-0">{children}</List.Panel>
   </list_density.Provider>;
 }
 
@@ -139,7 +140,7 @@ function Toolbar({ title, description, leading, actions }: {
     {leading && <div className="flex shrink-0 items-center">{leading}</div>}
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
       {title && <div className="truncate text-base text-foreground">{title}</div>}
-      {description && <div className="truncate text-2xs text-muted-foreground">{description}</div>}
+      {description && <div className="truncate text-2xs dc-surface-muted">{description}</div>}
     </div>
     {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
   </Inline>;
@@ -153,8 +154,8 @@ function Field({ label, description, error, children }: Content & {
 }) {
   const id = useId();
   return <div role="group" aria-labelledby={id} aria-describedby={description ? `${id}-description` : undefined} className="flex min-w-0 flex-col gap-1.5">
-    <span id={id} className="text-xs text-foreground">{label}</span>
-    {description && <span id={`${id}-description`} className="text-2xs leading-4 text-muted-foreground">{description}</span>}
+    <span id={id} className="text-xs dc-surface-foreground">{label}</span>
+    {description && <span id={`${id}-description`} className="text-2xs leading-4 dc-surface-muted">{description}</span>}
     {children}
     {error && <span role="alert" className="text-2xs leading-4 text-destructive">{error}</span>}
   </div>;
@@ -167,19 +168,19 @@ function CodeBlock({ children }: { /** 未经 HTML 解析的原始输出。 */ c
 
 /** 进度说明是可访问的状态，旋转图标遵循减少动效设置。 */
 function LoadingState({ label }: { /** 正在加载的内容或操作。 */ label: ReactNode }) {
-  return <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-xs text-muted-foreground"><Spinner />{label}</div>;
+  return <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-xs dc-surface-muted"><Spinner />{label}</div>;
 }
 
 /** 常规说明不主动打断阅读，危险提示使用 alert。 */
 function Callout({ children, tone = "default" }: Content & { /** 根据反馈语义使用主题配色。 */ tone?: "default" | "warning" | "danger" }) {
   return <Alert role={tone === "danger" ? "alert" : "note"} tone={tone === "default" ? "neutral" : tone}
-    className={cn("block rounded-item px-3 py-2 text-xs leading-5", tone === "default" && "bg-surface-subtle text-muted-foreground",
+    className={cn("block rounded-item px-3 py-2 text-xs leading-5", tone === "default" && "bg-surface-subtle dc-surface-muted",
       tone === "warning" && "bg-warning-surface text-warning-foreground", tone === "danger" && "bg-destructive-surface text-destructive-surface-foreground")}>{children}</Alert>;
 }
 
 /** 文字状态和状态点共用语义，不共用前景和填充颜色。 */
 const tones = {
-  muted: ["text-muted-foreground", "bg-(--status-dot-muted)"],
+  muted: ["dc-surface-muted", "bg-(--status-dot-muted)"],
   success: ["text-success", "bg-(--status-dot-success)"],
   warning: ["text-warning", "bg-(--status-dot-warning)"],
   danger: ["text-destructive", "bg-(--status-dot-danger)"],

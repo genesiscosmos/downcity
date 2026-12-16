@@ -73,7 +73,7 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
   const rows = () => models.map(model => <CatalogRow key={JSON.stringify(model.model)} model={model} selected_model={selected_model}
     {...favorites} on_select={on_select} on_info={() => { set_detail(model); set_open(true); }} />);
   return <>
-    <List.Panel>
+    <List.Panel data-surface="panel">
       {label ? <div className="overflow-hidden">
         <button type="button" className="dc-list-panel-trigger flex min-h-12 w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs text-muted-foreground"
           aria-expanded={expanded} onClick={() => set_expanded(value => !value)}>

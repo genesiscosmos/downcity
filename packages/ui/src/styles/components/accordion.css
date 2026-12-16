@@ -6,15 +6,21 @@
     min-width: 0;
   }
   .dc-accordion:where([data-variant="plain"]) { --accordion-inset: calc(var(--ui-spacing) * 2); }
-  .dc-accordion:where([data-variant="separated"]) { display: grid; gap: calc(var(--ui-spacing) * 2); }
+  .dc-accordion:where([data-variant="separated"]) {
+    display: grid;
+    gap: calc(var(--ui-spacing) * 2);
+    --accordion-item-fill: var(--surface-container-background, var(--surface-object-background));
+  }
+  .dc-accordion:where([data-variant="separated"]) > .dc-surface-content > .dc-accordion-item {
+    background-color: var(--accordion-item-fill);
+  }
   .dc-accordion:where([data-variant="default"]),
-  .dc-accordion:where([data-variant="separated"]) > .dc-accordion-item {
+  .dc-accordion:where([data-variant="separated"]) > .dc-surface-content > .dc-accordion-item {
     overflow: hidden;
     border-radius: var(--ui-radius-surface);
     corner-shape: var(--ui-corner-shape);
-    background: var(--surface-container-background, var(--surface-object-background));
   }
-  .dc-accordion:where(:not([data-variant="separated"])) > .dc-accordion-item + .dc-accordion-item {
+  .dc-accordion:where(:not([data-variant="separated"])) > .dc-surface-content > .dc-accordion-item + .dc-accordion-item {
     border-block-start: 1px solid var(--surface-divider);
   }
   .dc-accordion-item { min-width: 0; --accordion-indent: 0px; }

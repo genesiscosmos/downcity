@@ -17,7 +17,7 @@ export function SettingsContainer({ children, class_name }: DowncitySettingsCont
 }
 
 /** 带标题与说明的设置分区；内容表面由调用方明确选择。 */
-export function SettingSection({ title, description, action, children, wrap_actions = false, variant = "plain", class_name }: DowncitySettingSectionProps) {
+export function SettingSection({ title, description, action, children, wrap_actions = false, variant = "plain", "data-surface": surface, class_name }: DowncitySettingSectionProps) {
   return <section data-slot="setting-section" className={cn("flex min-w-0 flex-col gap-2", class_name)}>
     {title || description || action ? <header className={cn("flex min-w-0 justify-between gap-3 px-2", description ? "items-start" : "items-center", wrap_actions && "flex-wrap")}>
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -26,7 +26,9 @@ export function SettingSection({ title, description, action, children, wrap_acti
       </div>
       {action ? <div className={cn("flex shrink-0 items-center gap-2", wrap_actions && "max-w-full flex-wrap")}>{action}</div> : null}
     </header> : null}
-    <div data-surface={variant === "inset" ? "inset" : undefined} className={cn("min-w-0", variant !== "plain" && "overflow-hidden rounded-surface px-3.5 py-3")}>{children}</div>
+    <div className={cn("min-w-0", variant === "inset" && "dc-surface-object", variant !== "plain" && "overflow-hidden rounded-surface px-3.5 py-3")}>
+      <div className="dc-surface-content" data-surface={surface}>{children}</div>
+    </div>
   </section>;
 }
 

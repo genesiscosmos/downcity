@@ -8,7 +8,7 @@ export type ListProps = ComponentPropsWithoutRef<"div">;
 export interface ListPanelProps {
   /** 列表行；可直接传入数组。 */ children?: ReactNode;
   /** 附加布局样式。 */ class_name?: string;
-  /** 局部配色名称。普通分组默认 group，嵌入布局默认 inset。 */
+  /** 可选的内容配色；面板外壳始终使用父级对象色，省略时内容直接继承。 */
   "data-surface"?: string;
   /** 行分隔和圆角布局，默认 raised；嵌入详情时可选择 inset。 */ variant?: "raised" | "inset";
   /** 可选的组标题。 */ label?: ReactNode;

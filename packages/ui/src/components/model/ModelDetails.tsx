@@ -27,7 +27,7 @@ function ModelDetailsContent({ model, variant }: ModelDetailsProps) {
       {facts}
       <ModelDetail label={settings("pricing.price_unit")} value={settings("pricing.unit_value")} />
     </dl>
-    <div data-surface="inset" className="rounded-item px-3 py-2.5 text-xs">
+    <div data-surface="inset" className="dc-surface-canvas rounded-item px-3 py-2.5 text-xs">
       <div className="mb-2 text-muted-foreground">{settings("pricing.price")}</div>
       {pricing ? <dl className="grid grid-cols-2 gap-2">
         <ModelDetail label={settings("pricing.input")} value={`$${format_usd_price(pricing.input_usd_per_1m)}`} />

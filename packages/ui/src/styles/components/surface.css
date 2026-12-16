@@ -54,7 +54,7 @@
   .dc-setting-section-description { color: var(--surface-muted-foreground); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-base); }
   .dc-setting-section-action { display: flex; flex-shrink: 0; align-items: center; gap: calc(var(--ui-spacing) * 2); }
   .dc-setting-section-content { min-width: 0; }
-  .dc-list-panel { min-width: 0; overflow: hidden; border-radius: var(--ui-radius-surface); corner-shape: var(--ui-corner-shape); background: var(--surface-container-background, var(--surface-background)); }
+  [data-slot="list-panel"] { min-width: 0; overflow: hidden; border-radius: var(--ui-radius-surface); corner-shape: var(--ui-corner-shape); }
   .dc-list-panel > :where(:not(:last-child)) { border-bottom: 1px solid var(--surface-divider); }
   .dc-info-row { display: flex; min-height: var(--ui-control-height-44); align-items: center; justify-content: space-between; gap: calc(var(--ui-spacing) * 4); padding: calc(var(--ui-spacing) * 2.5) calc(var(--ui-spacing) * 4); }
   .dc-info-label { color: var(--surface-muted-foreground); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); }

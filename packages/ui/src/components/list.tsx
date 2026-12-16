@@ -17,7 +17,7 @@ function ListRoot({ className, ...props }: ListProps) {
 
 /** 标题和附加操作是同级节点，操作不会触发折叠。 */
 function ListPanel({
-  children, class_name, variant = "raised", "data-surface": surface = variant === "inset" ? "inset" : "group", label, leading, count, action,
+  children, class_name, variant = "raised", "data-surface": surface, label, leading, count, action,
   collapsible = false, default_expanded = true, loading = false, loading_label = "Loading…", empty,
 }: ListPanelProps) {
   const [expanded, set_expanded] = useState(default_expanded);
@@ -32,26 +32,25 @@ function ListPanel({
     {typeof count === "number" ? <span className="shrink-0 tabular-nums">{count}</span> : null}
     {collapsible ? <TbChevronDown className={cn("size-3.5 shrink-0 transition-transform motion-reduce:transition-none", !expanded && "-rotate-90")} /> : null}
   </>;
-  const header_class_name = "flex min-h-(--ui-control-height-40) min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs text-muted-foreground";
+  const header_class_name = "flex min-h-(--ui-control-height-40) min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs dc-surface-muted";
   return (
-    <div data-slot="list-panel" data-surface={surface} className={cn(
-      "min-w-0 overflow-hidden rounded-surface",
-      variant === "raised" && "dc-list-panel",
-      variant === "inset" && !has_header && "divide-y divide-border-subtle",
-      class_name,
-    )}>
-      {has_header && <div className="flex min-h-(--ui-control-height-40) items-center">
-        {collapsible ? (
-          <button type="button" aria-expanded={expanded} onClick={() => set_expanded((current) => !current)}
-            className={cn(header_class_name, "dc-list-panel-trigger outline-none transition-colors hover:bg-interaction-hover hover:text-foreground focus-visible:bg-interaction-hover")}>
-            {header_content}
-          </button>
-        ) : <div className={header_class_name}>{header_content}</div>}
-        {action ? <div className="flex shrink-0 items-center gap-1 pr-2">{action}</div> : null}
-      </div>}
-      {!has_header ? content : (!collapsible || expanded) && (
-        <div className={cn("divide-y divide-border-subtle", variant === "inset" && "border-t border-border-subtle")}>{content}</div>
-      )}
+    <div data-slot="list-panel" className={cn("dc-surface-object min-w-0 overflow-hidden rounded-surface", class_name)}>
+      <div data-surface={surface} className={cn("dc-surface-content",
+        variant === "raised" ? "dc-list-panel" : !has_header && "divide-y divide-divider",
+      )}>
+        {has_header && <div className="flex min-h-(--ui-control-height-40) items-center">
+          {collapsible ? (
+            <button type="button" aria-expanded={expanded} onClick={() => set_expanded((current) => !current)}
+              className={cn(header_class_name, "dc-list-panel-trigger outline-none transition-colors")}>
+              {header_content}
+            </button>
+          ) : <div className={header_class_name}>{header_content}</div>}
+          {action ? <div className="flex shrink-0 items-center gap-1 pr-2">{action}</div> : null}
+        </div>}
+        {!has_header ? content : (!collapsible || expanded) && (
+          <div className={cn("divide-y divide-divider", variant === "inset" && "border-t border-divider")}>{content}</div>
+        )}
+      </div>
     </div>
   );
 }

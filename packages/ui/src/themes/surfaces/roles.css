@@ -1,4 +1,4 @@
-/** 名称由应用定义。所有表面都在本地解析派生角色；没有属性的节点直接继承。
+/** 名称由应用定义。所有表面都在本地解析派生角色；普通布局节点直接继承。
  * 显式命名从主题基准开始，避免同名区域因外层容器不同而出现颜色偏差。
  */
 :where(:root, [data-surface]) {
@@ -20,7 +20,15 @@
   --surface-muted-foreground: var(--muted-foreground);
   --surface-border: var(--border);
 
+  --surface-field-foreground: var(--surface-foreground);
+  --surface-field-placeholder: var(--tone-neutral-text);
+  --surface-field-invalid: var(--control-invalid);
+  --surface-field-invalid-focus: var(--control-invalid-focus);
+  --surface-field-focus-ring: var(--ring);
+  --surface-action-foreground: var(--tone-neutral-text-strong);
+  --surface-filled-foreground: var(--tone-neutral-text-strong);
   --markdown-code-object-weight: 100%;
+
   --surface-navigation-background: var(--surface-object-background);
   --surface-navigation-selected: var(--surface-object-pressed);
   --surface-navigation-hover: var(--surface-selected-hover);
@@ -47,18 +55,11 @@
   --surface-field-background: var(--surface-object-background);
   --surface-field-hover: var(--surface-object-hover);
   --surface-field-focus: var(--surface-object-pressed);
-  --surface-field-foreground: var(--surface-foreground);
-  --surface-field-placeholder: var(--tone-neutral-text);
-  --surface-field-invalid: var(--control-invalid);
-  --surface-field-invalid-focus: var(--control-invalid-focus);
-  --surface-field-focus-ring: var(--ring);
   --surface-action-hover: var(--surface-object-hover);
   --surface-action-pressed: var(--surface-object-pressed);
-  --surface-action-foreground: var(--tone-neutral-text-strong);
   --surface-filled-background: var(--surface-object-background);
   --surface-filled-hover: var(--surface-object-hover);
   --surface-filled-pressed: var(--surface-object-pressed);
-  --surface-filled-foreground: var(--tone-neutral-text-strong);
   --surface-subtle: var(--surface-field-background);
   --surface-emphasis: var(--surface-field-hover);
   --interaction-hover: var(--surface-field-background);

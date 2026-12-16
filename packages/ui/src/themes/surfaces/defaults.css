@@ -5,7 +5,7 @@
   --markdown-code-object-weight: 60%;
 }
 
-:where([data-surface="subtle"], [data-surface="bar"], [data-surface="group"]) {
+:where([data-surface="subtle"], [data-surface="bar"]) {
   --surface-background: var(--theme-surface-subtle-background);
   --surface-object-background: var(--theme-surface-subtle-object-background);
   --surface-object-hover: var(--theme-surface-subtle-object-hover);
@@ -100,22 +100,37 @@
   --surface-navigation-pressed: var(--theme-sidebar-pill-pressed);
 }
 
-/* 分组在深色主题中使用较亮的底色。局部主题独立决定配色。 */
-@scope (:root, [data-theme]) to ([data-theme]) {
-  :where(:scope:is(.dark, [data-mode="dark"])) :where([data-surface="group"]) {
-    --surface-background: var(--theme-surface-floating-background);
-    --surface-object-background: var(--theme-surface-floating-object-background);
-    --surface-object-hover: var(--theme-surface-floating-object-hover);
-    --surface-object-pressed: var(--theme-surface-floating-object-pressed);
-    --surface-selected-hover: var(--theme-surface-floating-selected-hover);
-    --surface-selected-pressed: var(--theme-surface-floating-selected-pressed);
-    --surface-nested-action-hover: var(--theme-surface-floating-nested-action-hover);
-    --surface-nested-action-pressed: var(--theme-surface-floating-nested-action-pressed);
-    --surface-reference-background: var(--theme-surface-floating-reference-background);
-    --surface-reference-hover: var(--theme-surface-floating-reference-hover);
-    --surface-reference-pressed: var(--theme-surface-floating-reference-pressed);
-    --surface-divider: var(--theme-surface-floating-divider);
-    --surface-border-subtle: var(--theme-surface-floating-border-subtle);
-    --surface-raised-background: var(--theme-surface-raised-background);
-  }
+/* panel 是可选的内容配色，不是组件类型。先在外部区域解析实色，避免在同一
+ * 节点用 var() 互相引用。只有显式使用 panel 才会取用这些颜色；同名嵌套不递进。 */
+:where(:root, [data-surface]:not([data-surface="panel"])) {
+  --panel-canvas: var(--surface-object-background);
+  --panel-object: var(--surface-object-hover);
+  --panel-hover: var(--surface-object-pressed);
+  --panel-pressed: var(--surface-selected-hover);
+  --panel-selected-hover: var(--surface-selected-pressed);
+  --panel-selected-pressed: var(--surface-nested-action-hover);
+  --panel-action: var(--surface-nested-action-pressed);
+}
+:where([data-surface="panel"]) {
+  --surface-background: var(--panel-canvas);
+  --surface-foreground: inherit;
+  --surface-muted-foreground: inherit;
+  --surface-border: inherit;
+  --surface-object-background: var(--panel-object);
+  --surface-object-hover: var(--panel-hover);
+  --surface-object-pressed: var(--panel-pressed);
+  --surface-selected-hover: var(--panel-selected-hover);
+  --surface-selected-pressed: var(--panel-selected-pressed);
+  --surface-nested-action-hover: var(--panel-selected-pressed);
+  --surface-nested-action-pressed: var(--panel-action);
+  --surface-reference-background: var(--panel-object);
+  --surface-reference-hover: var(--panel-hover);
+  --surface-reference-pressed: var(--panel-pressed);
+  --surface-item-hover: var(--panel-object);
+  --surface-item-pressed: var(--panel-hover);
+  --surface-item-selected: var(--panel-hover);
+  --surface-item-selected-hover: var(--panel-pressed);
+  --surface-item-selected-pressed: var(--panel-selected-hover);
+  --surface-divider: var(--panel-object);
+  --surface-border-subtle: var(--panel-hover);
 }

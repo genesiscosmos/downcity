@@ -14,7 +14,8 @@ export interface DowncitySettingSectionProps {
   /** 分区说明，可组合宿主共享内容。 */ description?: ReactNode;
   /** 分区右侧操作。 */ action?: ReactNode;
   /** 窄宽度下允许标题和操作分别换行。 */ wrap_actions?: boolean;
-  /** plain 不增加正文留白；inset 使用下沉表面；padded 仅提供正文留白。 */ variant?: "plain" | "inset" | "padded";
+  /** 可在正文根节点显式选择应用定义的配色。 */ "data-surface"?: string;
+  /** plain 只布局；inset 在留白内使用宿主对象色；padded 仅提供正文留白。 */ variant?: "plain" | "inset" | "padded";
   /** 分区内容。 */ children: ReactNode;
   /** 宿主补充的分区布局。 */ class_name?: string;
 }

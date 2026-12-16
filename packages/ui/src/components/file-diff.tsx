@@ -64,7 +64,7 @@ export function FileDiff({ part_id = "", data, variant = "inline", disclosure: D
       <List className="gap-3 px-3 pb-3">{files}</List>
     </section>;
 
-    return <List.Panel
+    return <List.Panel data-surface="panel"
       class_name="text-2xs"
       label={<span className="flex min-h-(--ui-control-height-44) items-center gap-2.5 text-2xs">
         <Badge size="sm" tone="neutral">{title}</Badge>{stats}

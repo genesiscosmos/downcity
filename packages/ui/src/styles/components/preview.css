@@ -11,8 +11,8 @@
     min-width: 0;
     border: 0;
     border-radius: var(--radius-surface);
-    background: var(--surface-subtle);
-    color: var(--foreground);
+    background: var(--surface-object-background);
+    color: var(--surface-foreground);
   }
   .dc-code-preview[data-variant="plain"] .dc-code-preview-body {
     white-space: pre-wrap;

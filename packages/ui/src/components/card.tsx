@@ -6,6 +6,8 @@ import { Panel, type PanelBodyProps } from "./panel";
 
 /** 静态卡片无需交互属性；整卡操作需要独立的可访问名称。 */
 export type CardProps = React.ComponentProps<"div"> & {
+  /** 仅供卡片内部使用，外壳和主操作始终消费父级配色。 */
+  "data-surface"?: string;
   /** 控制各分区留白，默认 16px，sm 为 12px。 */
   size?: DowncityCardSize;
   /** 使用主题边界线区分相邻表面。 */
@@ -26,7 +28,7 @@ export type CardProps = React.ComponentProps<"div"> & {
   selected?: never;
 });
 
-function Card({ className, size = "default", bordered, on_click, action_label, selected, children, ...props }: CardProps) {
+function Card({ className, size = "default", bordered, on_click, action_label, selected, children, "data-surface": surface, ...props }: CardProps) {
   return (
     <Panel
       density={size === "sm" ? "regular" : "comfortable"}
@@ -34,14 +36,14 @@ function Card({ className, size = "default", bordered, on_click, action_label, s
       data-size={size}
       data-bordered={bordered || undefined}
       data-selected={selected}
-      className={cn("group/card dc-card", className)}
+      className={cn("group/card dc-card dc-surface-object", className)}
       {...props}
     >
       {on_click && (
         <button type="button" className="dc-card-trigger" aria-label={action_label}
           aria-pressed={selected} onClick={on_click} />
       )}
-      {children}
+      <div className="dc-surface-content" data-surface={surface}>{children}</div>
     </Panel>
   );
 }

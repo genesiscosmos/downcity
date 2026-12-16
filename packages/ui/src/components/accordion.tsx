@@ -7,6 +7,8 @@ import { cn } from "../lib/utils";
 
 /** 三种外观共用同一组展开状态、可访问性与测高逻辑。 */
 export interface AccordionProps extends Primitive.Root.Props {
+  /** 仅提供给折叠条目，外壳使用宿主对象色。 */
+  "data-surface"?: string;
   /** 默认共用圆角表面；plain 仅保留条目分隔线；separated 为各项单独绘制表面。 */
   variant?: "default" | "plain" | "separated";
 }
@@ -21,11 +23,13 @@ export interface AccordionTriggerProps extends Primitive.Trigger.Props {
   trailing?: ReactNode;
 }
 
-function Accordion({ className, variant = "default", ...props }: AccordionProps) {
+function Accordion({ className, variant = "default", children, "data-surface": surface, ...props }: AccordionProps) {
   return (
     <Primitive.Root data-slot="accordion" data-variant={variant}
       className={(state) => cn("dc-accordion", typeof className === "function" ? className(state) : className)}
-      {...props} />
+      {...props}>
+      <div className="dc-surface-content" data-surface={surface}>{children}</div>
+    </Primitive.Root>
   );
 }
 

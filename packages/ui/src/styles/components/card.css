@@ -3,13 +3,10 @@
   .dc-card {
     border-radius: var(--ui-radius-surface);
     corner-shape: var(--ui-corner-shape);
-    background: var(--surface-container-background, var(--surface-object-background));
-    color: var(--surface-container-foreground, var(--surface-foreground));
     font-size: var(--ui-font-size-sm);
     line-height: var(--ui-line-height-base);
     overflow-wrap: anywhere;
   }
-  .dc-card:where([data-surface]) { background: var(--surface-container-background, var(--surface-background)); }
   .dc-card[data-size="sm"] { --section_padding: calc(var(--ui-spacing) * 3); }
   .dc-card:where([data-bordered]) { border: 1px solid var(--surface-border); }
   .dc-card-media { flex: none; min-width: 0; overflow: hidden; }
@@ -58,8 +55,8 @@
     position: relative;
     z-index: 2;
   }
-  .dc-card:has(> .dc-card-trigger:is(:hover, :focus-visible)) { background: var(--surface-item-hover); }
-  .dc-card:has(> .dc-card-trigger:active) { background: var(--surface-item-pressed); }
+  .dc-card:has(> .dc-card-trigger:is(:hover, :focus-visible)) { background: var(--surface-object-hover); }
+  .dc-card:has(> .dc-card-trigger:active) { background: var(--surface-object-pressed); }
   .dc-card[data-selected="true"] { background: var(--surface-item-selected); }
   .dc-card[data-selected="true"]:has(> .dc-card-trigger:is(:hover, :focus-visible)) { background: var(--surface-item-selected-hover); }
   .dc-card[data-selected="true"]:has(> .dc-card-trigger:active) { background: var(--surface-item-selected-pressed); }
