@@ -3,7 +3,6 @@
  *
  * 关键说明（中文）
  * - 默认导出可复用的基础 UI 原语。
- * - 少量经过抽象的复合组件也会在这里公开，例如 workboard。
  * - `styles.css` 作为独立样式入口，由宿主应用按需引入。
  */
 
@@ -148,30 +147,6 @@ export type {
   DowncityTypographySpanProps,
   DowncityTypographyUnorderedListProps,
 } from "./types/components";
-export type {
-  DowncityWorkboardActivityItem,
-  DowncityWorkboardAgentItem,
-  DowncityWorkboardAgentSnapshot,
-  DowncityWorkboardBoardSnapshot,
-  DowncityWorkboardBoardSummary,
-  DowncityWorkboardProps,
-  DowncityWorkboardSignalItem,
-} from "./types/workboard";
-export type {
-  DowncityWorkboardGameActor,
-  DowncityWorkboardGameAreaLabel,
-  DowncityWorkboardGameMapConfig,
-  DowncityWorkboardGamePointOfInterest,
-  DowncityWorkboardGameRoute,
-  DowncityWorkboardGameZone,
-} from "./types/workboard-game-map";
-export type {
-  DowncityWorkboardGameAtlasProps,
-  DowncityWorkboardGameHudProps,
-  DowncityWorkboardGameInspectorProps,
-  DowncityWorkboardGameRoomProps,
-  DowncityWorkboardHoverTagSetter,
-} from "./types/workboard-game-ui";
 
 export { Button, button_variants } from "./components/button";
 export { ButtonGroup } from "./components/button-group";
@@ -322,8 +297,6 @@ export { Toggle, toggleVariants } from "./components/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group";
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider, create_tooltip_handle } from "./components/tooltip";
 export { Typography } from "./components/typography";
-export { Workboard } from "./components/workboard";
-export { buildWorkboardGameMapConfig } from "./components/workboard-game-map";
 
 // 消息与富文本输入的可复用表面及其文档协议。
 export { AgentChatMessage, AgentWorkMessage, UserMessage, UserMessageBody } from "./components/chat-messages";

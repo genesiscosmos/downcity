@@ -32,7 +32,6 @@ export type ShowcaseComponentId =
   | "command"
   | "toaster"
   | "chat"
-  | "workboard"
   | "image-preview"
   | "menu"
   | "typography"

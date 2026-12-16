@@ -45,7 +45,6 @@ import TypographyDocument from "../content/components/typography.mdx";
 import ToasterDocument from "../content/components/toaster.mdx";
 import ToggleDocument from "../content/components/toggle.mdx";
 import TooltipDocument from "../content/components/tooltip.mdx";
-import WorkboardDocument from "../content/components/workboard.mdx";
 import type { ShowcaseComponentId } from "../types/components.js";
 import type { MdxDocumentComponent } from "../types/mdx.js";
 
@@ -91,5 +90,4 @@ export const mdx_document_registry: Record<ShowcaseComponentId, MdxDocumentCompo
   toggle: ToggleDocument,
   tooltip: TooltipDocument,
   typography: TypographyDocument,
-  workboard: WorkboardDocument,
 };

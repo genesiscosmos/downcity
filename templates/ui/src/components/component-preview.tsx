@@ -87,77 +87,14 @@ import {
   TooltipContent,
   TooltipTrigger,
   ThemeContainer,
-  Workboard,
   type DowncityChatMessage,
   type DowncityChatStatus,
-  type DowncityWorkboardBoardSnapshot,
 } from "@downcity/ui";
 
 import type { ComponentDemoProps } from "../types/components.js";
 import { create_chat_session_fixture_messages } from "../data/chat-session-fixture.js";
 import { FoundationPreview } from "./foundation-preview.js";
 import { AdvancedPreview } from "./advanced-preview.js";
-
-const demo_board: DowncityWorkboardBoardSnapshot = {
-  summary: {
-    totalAgents: 1,
-    liveAgents: 1,
-    activeAgents: 1,
-    quietAgents: 0,
-  },
-  collectedAt: "2026-07-30T08:30:00.000Z",
-  agents: [
-    {
-      id: "ui-builder",
-      name: "UI Builder",
-      running: true,
-      headline: "正在整理组件展示页",
-      posture: "focused",
-      momentum: "shipping",
-      statusText: "构建中",
-      collectedAt: "2026-07-30T08:30:00.000Z",
-      currentCount: 1,
-      recentCount: 1,
-      signalCount: 2,
-      snapshot: {
-        name: "UI Builder",
-        running: true,
-        statusText: "构建中",
-        collectedAt: "2026-07-30T08:30:00.000Z",
-        headline: "正在整理组件展示页",
-        posture: "focused",
-        momentum: "shipping",
-        visibilityNote: "公开展示组件组合进度",
-        current: [
-          {
-            id: "ui-layout",
-            kind: "progress",
-            title: "Showcase layout",
-            summary: "组合 Sidebar 与单组件预览。",
-            status: "active",
-            updatedAt: "2026-07-30T08:29:00.000Z",
-            tags: ["react", "vite"],
-          },
-        ],
-        recent: [
-          {
-            id: "ui-primitives",
-            kind: "focus",
-            title: "Reusable primitives",
-            summary: "完成通用组件和文档同步。",
-            status: "steady",
-            updatedAt: "2026-07-30T08:20:00.000Z",
-            tags: ["ui", "docs"],
-          },
-        ],
-        signals: [
-          { label: "Build", value: "ready", tone: "accent" },
-          { label: "Boundary", value: "clean", tone: "neutral" },
-        ],
-      },
-    },
-  ],
-};
 
 /** Showcase 内联图标，避免模板直接依赖图标库。 */
 function PlusIcon() { return <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>; }
@@ -341,8 +278,6 @@ function render_component_example(
   component_id: ComponentDemoProps["component_id"],
   editor_width: number,
   set_editor_width: (value: number) => void,
-  selected_agent_id: string,
-  set_selected_agent_id: (value: string) => void,
 ) {
   switch (component_id) {
     case "file-upload":
@@ -610,17 +545,12 @@ function render_component_example(
       return <PreviewCanvas compact><ImagePreviewDemo /></PreviewCanvas>;
     case "chat":
       return <ChatPreviewDemo />;
-    case "workboard":
-      return (
-        <div className="overflow-hidden rounded-2xl border border-border-subtle"><Workboard board={demo_board} selectedAgentId={selected_agent_id} onSelectAgent={set_selected_agent_id} onRefresh={() => undefined} /></div>
-      );
   }
 }
 
 /** 供可信 MDX 文档嵌入的交互组件预览。 */
 export function ComponentDemo({ component_id }: ComponentDemoProps) {
   const [editor_width, set_editor_width] = useState(72);
-  const [selected_agent_id, set_selected_agent_id] = useState("ui-builder");
 
   if (component_id === "typography" || component_id === "chat") {
     return (
@@ -629,8 +559,6 @@ export function ComponentDemo({ component_id }: ComponentDemoProps) {
           component_id,
           editor_width,
           set_editor_width,
-          selected_agent_id,
-          set_selected_agent_id,
         )}
       </div>
     );
@@ -657,8 +585,6 @@ export function ComponentDemo({ component_id }: ComponentDemoProps) {
             component_id,
             editor_width,
             set_editor_width,
-            selected_agent_id,
-            set_selected_agent_id,
           )}
         </ThemeContainer>
       ))}

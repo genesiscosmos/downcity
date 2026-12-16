@@ -1,6 +1,6 @@
 {
   "name": "@downcity/ui",
-  "version": "1.5.24",
+  "version": "1.5.25",
   "description": "Downcity UI SDK for React and Tailwind CSS applications.",
   "type": "module",
   "license": "MIT",
@@ -103,12 +103,6 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
-    "@pxlkit/core": "^1.3.3",
-    "@pxlkit/effects": "^1.2.3",
-    "@pxlkit/feedback": "^1.2.5",
-    "@pxlkit/gamification": "^1.2.4",
-    "@pxlkit/parallax": "^1.2.3",
-    "@pxlkit/ui": "^1.2.5",
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-placeholder": "3.35.1",
     "@tiptap/extensions": "3.35.1",

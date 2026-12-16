@@ -2,7 +2,7 @@
 
 `@downcity/ui` 是 Downcity 的 React UI 组件包。
 
-它提供基础 UI 原语、统一 Markdown 阅读组件、聊天输入与消息、模型配置、会话状态面板、样式入口，以及 workboard 相关复合组件。
+它提供基础 UI 原语、统一 Markdown 阅读组件、聊天输入与消息、模型配置、会话状态面板和样式入口。
 这个包只负责界面组件和类型，不负责 Agent 或 City 的运行时逻辑。
 
 ## 包定位
@@ -68,19 +68,14 @@ src
     - `tooltip`、`separator`、`skeleton`、`sonner`
   - 业务复合组件：
     - `chat.tsx`
-    - `workboard.tsx`
-    - `workboard-stage.tsx`
-    - `workboard-game-*`
-    - `workboard-pixel-agent.tsx`
 
 - `src/lib/`
   - 组件内部共享工具。
   - `session-message.ts`：将 Session SDK canonical message 投影为 Chat 展示消息。
 
 - `src/types/`
-  - UI 组件和 workboard 的类型定义。
+  - UI 组件的类型定义。
   - `components.ts`：基础组件相关类型。
-  - `workboard*.ts`：workboard 及其地图/舞台/角色相关类型。
 
 ## 当前导出内容
 
@@ -98,14 +93,11 @@ src
 
 - 复合组件
   - `ChatPanel`、`ChatHistory`、`ChatMessage`、`ChatComposer`
-  - `Workboard`
-  - `buildWorkboardGameMapConfig`
 
 - 类型与工具
   - `cn`
   - `session_message_to_chat_message`、`session_part_to_chat_part`
   - 按钮、卡片、toast 等基础类型
-  - workboard 相关展示与地图类型
 
 ## 模型与会话状态
 
@@ -133,15 +125,6 @@ src/components/*
 宿主应用
   -> 引入 @downcity/ui/styles.css
   -> 使用组件
-```
-
-### 3. workboard 复合组件
-
-```text
-workboard 类型
-  -> src/types/workboard*.ts
-  -> src/components/workboard*.tsx
-  -> src/index.ts 对外导出
 ```
 
 ## Markdown 阅读组件
