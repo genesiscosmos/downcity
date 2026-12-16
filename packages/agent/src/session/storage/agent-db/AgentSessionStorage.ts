@@ -8,7 +8,7 @@
 import path from "node:path";
 import { randomUUID as random_uuid } from "node:crypto";
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
-import type { SessionAgentMessage, SessionMessage, SessionUserMessage } from "@downcity/type";
+import type { SessionAgentMessage, SessionMessage } from "@downcity/type";
 import { normalize_session_descriptor } from "@downcity/type";
 import type { SessionStorage, SessionMessageCreateInput, SessionMessageUpdate, SessionDerivedStore, SessionMessageStorageStats } from "@/types/store/SessionStorage.js";
 import type { SessionHistoryMeta } from "@/types/store/SessionHistoryMeta.js";
@@ -152,9 +152,9 @@ export class AgentSessionStorage implements SessionStorage {
     if (!part || part.type !== "input") throw new Error("session_input_invalid");
     return { message, part };
   }
-  async read_first_user_message(): Promise<SessionUserMessage | null> {
+  async read_first_prompt_message(): Promise<SessionMessage | null> {
     await this.initialize();
-    return await this.options.lease.read({ command: "first_user", session_id: this.session_id });
+    return await this.options.lease.read({ command: "first_prompt", session_id: this.session_id });
   }
   async create_message(message: SessionMessageCreateInput, options?: import("@/types/store/SessionStorage.js").SessionMessageCreateOptions): Promise<SessionMessage> {
     await this.initialize();

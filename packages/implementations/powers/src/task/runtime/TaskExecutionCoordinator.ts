@@ -6,7 +6,8 @@
  */
 
 import type { TaskDefinitionV1 } from "../types/Task.js";
-import { task_agent_ids, type TaskAgentResources } from "./TaskAgentResources.js";
+import { task_agent_ids } from "./TaskAgentReferences.js";
+import type { TaskAgentResources } from "./TaskAgentResources.js";
 
 /** TaskPower 实例级执行协调器。 */
 export class TaskExecutionCoordinator {

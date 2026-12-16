@@ -200,7 +200,6 @@ test("Session logs title generation failure without blocking the session", async
   });
   city.agents.add(agent);
   const session = await agent.sessions.create({ workspace });
-  await session.set({ model: create_failing_title_model() });
 
   try {
     await session.append_user_message({
@@ -264,7 +263,7 @@ test("Session retries title generation after model becomes available", async () 
 
     assert.equal((await session.get_info()).title, undefined);
 
-    await session.set({
+    agent.reconfigure({
       model: create_mock_title_model("排查 session 标题"),
     });
     await session.append_user_message({
@@ -274,6 +273,53 @@ test("Session retries title generation after model becomes available", async () 
     await wait_for_title(session, "排查 session 标题");
   } finally {
     unsubscribe();
+    await agent.dispose();
+  }
+});
+
+test("Chat 的追加和正常对话均不触发标题模型，Work 可从 Task 或父会话输入生成标题", async () => {
+  const prompts = [];
+  const model = new MockModelClient({ generate: async (call) => {
+    if (call.messages[0].content.some(part => part.text?.includes("concise work titles"))) {
+      prompts.push(call.messages[1].content[0].text);
+      return { text: "生成的工作标题" };
+    }
+    return { text: "正常回复" };
+  } });
+  const agent = new Agent({ id: "title-policy", model });
+  try {
+    for (const kind of ["remote", "channel", "custom"]) {
+      const chat = await agent.sessions.create({ type: "chat", kind });
+      await chat.append_user_message({ text: "不要生成标题" });
+      assert.equal((await (await chat.prompt({ query: "继续对话" })).finished).success, true);
+      assert.equal((await chat.get_info()).title, undefined);
+    }
+    for (const [kind, actor] of [
+      ["task", { kind: "runtime", namespace: "task", object_id: "run-1" }],
+      ["work", { kind: "session", agent_id: agent.id, workspace_id: null, session_id: "parent", type: "work" }],
+    ]) {
+      const work = await agent.sessions.create({ type: "work", kind });
+      const turn = await work.prompt({ actor, query: `执行指令：${kind}` });
+      assert.equal((await turn.finished).success, true);
+      await wait_for_title(work, "生成的工作标题");
+    }
+    assert.deepEqual(prompts.map(text => text.split("\n").at(-1)), ["执行指令：task", "执行指令：work"]);
+  } finally { await agent.dispose(); }
+});
+
+test("Work 的模型标题不能覆盖生成期间的手动命名", async () => {
+  const delayed = create_delayed_title_model("迟到的模型标题");
+  const agent = new Agent({ id: "title-manual", model: delayed.model });
+  try {
+    const session = await agent.sessions.create({ type: "work", kind: "custom" });
+    await session.append_user_message({ text: "整理反馈" });
+    await delayed.started;
+    await session.rename("手动指定");
+    delayed.release();
+    await session.append_user_message({ text: "继续" });
+    assert.equal((await session.get_info()).title, "手动指定");
+  } finally {
+    delayed.release();
     await agent.dispose();
   }
 });

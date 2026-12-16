@@ -13,15 +13,13 @@ import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type { GroupMemberRuntime, GroupEventSubscriber, GroupEventUnsubscribe, GroupPromptInput, GroupPromptResult, GroupSessionContract } from "@/types/group/GroupSession.js";
 import type { DispatchDecision, DispatchStrategy } from "@/types/group/DispatchStrategy.js";
-import type { ModelClient, WorkspaceRuntime, RespondSessionInteractionInput } from "@downcity/type";
+import type { WorkspaceRuntime, RespondSessionInteractionInput } from "@downcity/type";
 import { SESSION_TYPE_CHAT, SESSION_KIND_GROUP, normalize_session_descriptor } from "@downcity/type";
 import type { GroupSessionDataStore } from "@/types/group/GroupSessionStore.js";
 import { GroupDispatchRuntime, GroupDispatchStoppedError, GroupDispatchSupersededError } from "@/group/GroupDispatchRuntime.js";
 import type { GroupDispatchResult } from "@/types/group/GroupDispatch.js";
 import { normalize_session_title } from "@/session/storage/Metadata.js";
 import { create_runtime_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
-import { generate_session_title } from "@/session/loop/SessionTitle.js";
-import { SessionTitleTask } from "@/session/loop/SessionTitleTask.js";
 
 const max_dispatch_rounds = 32;
 
@@ -35,8 +33,6 @@ export interface GroupSessionOptions {
   readonly group_name: string;
   /** Group 协作说明。 */
   readonly instruction?: string;
-  /** 可选的语言模型，仅用于生成标题；调度使用独立决策策略。 */
-  readonly model?: ModelClient;
   /** Group 成员。 */
   readonly members: readonly Agent[];
   /** Group 消息调度策略。 */
@@ -53,10 +49,8 @@ export class GroupSession implements GroupSessionContract {
 
   private readonly group_name: string;
   private readonly instruction?: string;
-  private readonly model?: ModelClient;
   private readonly members: readonly Agent[];
   private readonly dispatch_runtime: GroupDispatchRuntime;
-  private readonly title_task: SessionTitleTask;
   private readonly workspace?: WorkspaceRuntime;
   private readonly messages_by_id: GroupMessage[] = [];
   private readonly subscribers = new Set<GroupEventSubscriber>();
@@ -93,10 +87,8 @@ export class GroupSession implements GroupSessionContract {
     if (!this.group_id) throw new Error("GroupSession requires a non-empty group_id");
     this.group_name = options.group_name;
     this.instruction = options.instruction;
-    this.model = options.model;
     this.members = options.members;
     this.dispatch_runtime = new GroupDispatchRuntime({ dispatch_strategy: options.dispatch_strategy });
-    this.title_task = new SessionTitleTask({ session_id: this.id });
     this.workspace = options.workspace;
     this.workspace_id = options.workspace?.id;
   }
@@ -196,7 +188,6 @@ export class GroupSession implements GroupSessionContract {
         await this.persist_dispatch_checkpoint();
       });
       this.request_dispatch();
-      this.schedule_title_generation();
     } catch (reason) {
       if (!accepted) throw reason;
       // 已落盘输入不可撤销；后续检查点或调度失败属于执行失败，不能诱导用户重复提交。
@@ -211,7 +202,6 @@ export class GroupSession implements GroupSessionContract {
     const title = normalize_session_title(input);
     if (!title) throw new Error("group_session.rename requires a non-empty title");
     if (!this.store) throw new Error(`GroupSession "${this.id}" is not initialized`);
-    this.title_task.dispose();
     const updated_at = Date.now();
     const changed = await this.run_metadata_mutation(async () => {
       if (!this.store) return false;
@@ -297,7 +287,6 @@ export class GroupSession implements GroupSessionContract {
     if (this.disposed) return;
     await this.stop();
     await this.dispatch_runtime.dispose();
-    this.title_task.dispose();
     this.disposed = true;
     this.subscribers.clear();
     for (const unsubscribe of this.member_session_unsubscribes.values()) unsubscribe();
@@ -666,28 +655,6 @@ export class GroupSession implements GroupSessionContract {
     return await task;
   }
 
-  /** 基于首条用户消息异步生成标题，不阻塞 Group 调度主链路。 */
-  private schedule_title_generation(): void {
-    this.title_task.schedule(async (signal) => {
-      if (!this.store || !this.model) return;
-      const before_metadata = await this.store.read_metadata();
-      if (normalize_session_title(before_metadata.title)) return;
-      const first_user_message = this.messages_by_id.find((message) => message.sender_type === "user");
-      if (!first_user_message) return;
-      const title = await generate_session_title({ model: this.model, session_id: this.id, first_user_text: first_user_message.text, signal });
-      if (!title || signal.aborted || !this.store) return;
-      const changed = await this.run_metadata_mutation(async () => {
-        if (!this.store || signal.aborted) return false;
-        const metadata = await this.store.read_metadata();
-        const source_exists = this.messages_by_id.some((message) => message.id === first_user_message.id);
-        if (normalize_session_title(metadata.title) || !source_exists || signal.aborted) return false;
-        await this.store.update_metadata({ title });
-        return true;
-      });
-      if (changed && !signal.aborted) this.publish_event({ type: "title", title });
-    });
-  }
-
   /** 串行提交输入与整轮交接，防止新用户消息被旧批次清理覆盖。 */
   private async run_state_mutation<T>(mutation: () => Promise<T>): Promise<T> {
     const task = this.state_mutation_chain.then(mutation, mutation);
@@ -695,7 +662,7 @@ export class GroupSession implements GroupSessionContract {
     return await task;
   }
 
-  /** 串行提交标题修改，避免后台生成覆盖手动重命名。 */
+  /** 串行提交用户的标题修改。 */
   private async run_metadata_mutation<T>(mutation: () => Promise<T>): Promise<T> {
     const task = this.metadata_mutation_chain.then(mutation, mutation);
     this.metadata_mutation_chain = task.then(() => undefined, () => undefined);

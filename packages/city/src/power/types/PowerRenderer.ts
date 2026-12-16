@@ -81,6 +81,8 @@ export interface PowerRendererSelectOption {
 
 /** Page 布局属性。 */
 export interface PowerRendererPageProps {
+  /** 整页共享的操作。主页面宿主将其放在标题栏右侧，不随正文滚动。 */
+  readonly header_actions?: ReactNode;
   /** 完整页面内的全部业务内容。 */
   readonly children: ReactNode;
   /** 正文布局：默认采用页面留白，detail 让共享详情框架持有全部内容留白；滚动视口始终贴合面板。 */
@@ -270,6 +272,11 @@ export interface PowerRendererItemMenuAction {
 
 /** 宿主统一 Item Menu 的属性。 */
 export interface PowerRendererItemMenuProps {
+  /** 触发器图标，默认更多。排序菜单可显示独立的排序入口。 */
+  readonly icon?: "sort";
+
+  /** 单选菜单当前选中的 action_id；不传时每一项独立执行。 */
+  readonly selected_action_id?: string;
   /** 菜单触发器的无障碍名称。 */
   readonly label: string;
 
@@ -426,6 +433,11 @@ export interface PowerRendererMarkdownProps {
 
 /** Button 属性。 */
 export interface PowerRendererButtonProps extends PowerRendererButtonControlProps {
+  /** 由宿主绘制的图标动作；children 提供文本回退，aria_label 提供完整名称。 */
+  readonly icon?: "add" | "edit" | "undo" | "collapse";
+
+  /** 图标操作的静态文字或状态点；悬停或聚焦列表行时，原位显示操作按钮。 */
+  readonly idle_status?: string | PowerRendererStatusDotProps;
   /** 按钮内容。 */
   readonly children: ReactNode;
 

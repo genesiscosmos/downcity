@@ -111,18 +111,13 @@ export interface DowncityButtonGroupProps extends React.ComponentPropsWithoutRef
   orientation?: DowncityButtonGroupOrientation;
 }
 
+/** ThemeContainer 与读取 DOM 宿主主题的组件共享这一份预设清单。 */
+export const theme_variants = [
+  "neutral", "zinc", "slate", "stone", "blue", "downcity", "graph", "mono", "bauhaus", "linen",
+] as const;
+
 /** ThemeContainer 支持的主题预设。 */
-export type DowncityThemeVariant =
-  | "neutral"
-  | "zinc"
-  | "slate"
-  | "stone"
-  | "blue"
-  | "downcity"
-  | "graph"
-  | "mono"
-  | "bauhaus"
-  | "linen";
+export type DowncityThemeVariant = (typeof theme_variants)[number];
 
 /** ThemeContainer 支持的明暗模式。 */
 export type DowncityThemeMode = "light" | "dark";

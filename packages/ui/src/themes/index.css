@@ -7,6 +7,7 @@
 @import "./palettes/amber.css";
 @import "./palettes/red.css";
 @import "./palettes/context.css";
+@import "./palettes/status-dots.css";
 @import "./palettes/foundations.css";
 @import "./palettes/control-states.css";
 @import "./palettes/bauhaus.css";
@@ -50,7 +51,6 @@
 
 @import "./components/preview.css";
 
-@import "./components/chat-composite.css";
 @import "./components/context-usage.css";
 
 @import "./components/activity-composite.css";
@@ -63,3 +63,6 @@
 @import "./definitions/mono.css";
 @import "./definitions/bauhaus.css";
 @import "./definitions/linen.css";
+
+/* StatusPanel 的输入外壳同时是主题根，宿主配色在主题默认值之后绑定。 */
+@import "./components/chat-composite.css";

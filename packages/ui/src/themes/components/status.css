@@ -1,5 +1,9 @@
 /** Shared status color contract, rebound on every theme boundary. Geometry remains in existing components. */
 :where(:root), [data-theme] {
+  --status-dot-muted: var(--palette-dot-gray);
+  --status-dot-success: var(--palette-dot-green);
+  --status-dot-warning: var(--palette-dot-orange);
+  --status-dot-danger: var(--palette-dot-red);
   --status-running-marker: var(--tone-neutral-solid);
   --status-running-foreground: var(--tone-neutral-text);
   --status-waiting-marker: var(--tone-warning-solid);

@@ -8,6 +8,7 @@ import type { PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
 import type { TaskDefinitionV1 } from "../types/Task.js";
 import type { TaskAgentOccupancy } from "../types/TaskAgentResources.js";
 import { inspect_task_definitions } from "./Store.js";
+import { task_agent_ids } from "./TaskAgentReferences.js";
 
 /** Store 与 repository 使用同一个 owner，不依赖物理路径或存储实现。 */
 const storage_owners = new WeakMap<PowerStorage, TaskAgentResources>();
@@ -15,11 +16,6 @@ const storage_owners = new WeakMap<PowerStorage, TaskAgentResources>();
 /** 查询当前存储所属的 Task 生命周期门禁；独立离线 Store 不安装运行时门禁。 */
 export function task_agent_resources(storage: PowerStorage): TaskAgentResources | undefined {
   return storage_owners.get(storage);
-}
-
-/** 投影正式定义中的三种强引用，不读取正文和运行产物。 */
-export function task_agent_ids(task: Pick<TaskDefinitionV1, "agent_id" | "source_agent_id" | "delivery_session">): string[] {
-  return [...new Set([task.agent_id, task.source_agent_id, task.delivery_session?.agent_id].filter((id): id is string => Boolean(id)))];
 }
 
 /** TaskPower 持有唯一 owner，公开面严格遵循现有 AgentResourceOwner。 */
@@ -114,12 +110,9 @@ export class TaskAgentResources implements AgentResourceOwner {
       const inspection = await inspect_task_definitions(context.storage, false);
       for (const issue of inspection.issues) findings.push({ owner: this.id, status: "unknown", kind: "task_definition_unreadable", details: { task_id: issue.task_id } });
       for (const task of inspection.tasks) {
-        const roles = [
-          ...(task.agent_id === agent_id ? ["executor"] : []),
-          ...(task.source_agent_id === agent_id ? ["source"] : []),
-          ...(task.delivery_session?.agent_id === agent_id ? ["delivery"] : []),
-        ];
-        if (roles.length) findings.push({ owner: this.id, status: "blocked", kind: "task_reference", details: { task_id: task.taskId, roles } });
+        if (task_agent_ids(task).includes(agent_id)) {
+          findings.push({ owner: this.id, status: "blocked", kind: "task_reference", details: { task_id: task.taskId, roles: ["executor"] } });
+        }
       }
     } catch {
       findings.push({ owner: this.id, status: "unknown", kind: "task_store_unreadable", details: {} });

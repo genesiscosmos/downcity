@@ -1,6 +1,7 @@
 /** 持久化准备协调器：模型在事务外运行，提交时检查版本与处理身份。 */
 import { randomUUID } from "node:crypto";
-import { task_agent_ids, task_agent_resources } from "../runtime/TaskAgentResources.js";
+import { task_agent_ids } from "../runtime/TaskAgentReferences.js";
+import { task_agent_resources } from "../runtime/TaskAgentResources.js";
 import type { TaskAgentOccupancy } from "../types/TaskAgentResources.js";
 import { resolve_task_analysis_model } from "./TaskAnalysisModel.js";
 import { resolve_task_delegation } from "./TaskDelegationService.js";
@@ -101,7 +102,10 @@ export class TaskPreparationCoordinator {
       const [agents, workspaces] = await Promise.all([this.context.system.list_agents(), this.context.system.list_workspaces()]);
       occupancy.agent_ids = [...new Set([...agents.map((agent) => agent.agent_id), ...task_agent_ids(task)])];
       task_agent_resources(this.definitions.storage)?.assert_open(occupancy.agent_ids);
-      const agent_id = task.delivery_session?.agent_id || task.source_agent_id || task.agent_id;
+      // 会话只提供可用的生成上下文；用户明确 @ 的执行者仍须由委派服务验证。
+      const delivery = task.delivery_session;
+      const origin = delivery && agents.some((agent) => agent.agent_id === delivery.agent_id) ? delivery : undefined;
+      const agent_id = origin?.agent_id || task.source_agent_id || task.agent_id;
       const model = await resolve_task_analysis_model(this.context, this.definitions.model_host, agent_id);
       const text = [task.source ?? task.body, ...task.preparing.supplements].join("\n\n补充：\n");
       let analysis: TaskAnalysis = task_analysis_schema.parse(await this.analyze({
@@ -137,7 +141,7 @@ export class TaskPreparationCoordinator {
           await writeTask({ storage, taskId: task_id, task: current, overwrite: true });
         });
       }
-      analysis = resolve_task_delegation(analysis, { agents, workspaces }, task.source_agent_id, task.delivery_session?.workspace_id || undefined);
+      analysis = resolve_task_delegation(analysis, { agents, workspaces }, task.source_agent_id, origin?.workspace_id || undefined);
       const when = validate_task_schedule(analysis.when);
       const start_now = analysis.kind === "agent" && when === "@manual" && analysis.start_now === true;
       const committed = await this.definitions.mutate(async (storage) => {

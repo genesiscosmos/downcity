@@ -1,7 +1,6 @@
 /** Memory 记录界面的宿主依赖与固定范围。 */
 import type { PowerMainviewComponentProps } from "@downcity/city/power/react";
 import type { PowerJsonObject } from "@downcity/city/power";
-import type { ReactNode } from "react";
 import type { MemoryKind, MemoryScopeType } from "./MemoryRecord.js";
 
 /** 同一界面只绑定一个真实管理对象和种类。 */
@@ -26,10 +25,8 @@ export interface MemoryRecordsViewProps {
   collection?: PowerJsonObject;
   /** 更新当前分类的浏览位置。 */
   on_collection_change?(patch: PowerJsonObject): void;
-  /** 主区域列表工具栏中的项目选择器等上下文。 */
-  toolbar?: ReactNode;
-  /** 当前分类或嵌入集合的可读名称。 */
-  title?: string;
+  /** 将当前查询的总数交给分类选择器，不额外发起计数请求。 */
+  on_total?(total: number): void;
   /** 集合滚动位置缓存，只保留界面状态。 */
   scroll_positions?: Map<string, number>;
   /** 返回集合后保留的选中记忆。 */

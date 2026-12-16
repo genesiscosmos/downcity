@@ -6,7 +6,8 @@
  * workspace_id 请求 City 创建执行范围。
  */
 
-import { task_agent_ids, task_agent_resources } from "./runtime/TaskAgentResources.js";
+import { task_agent_ids } from "./runtime/TaskAgentReferences.js";
+import { task_agent_resources } from "./runtime/TaskAgentResources.js";
 import type { TaskAgentOccupancy } from "./types/TaskAgentResources.js";
 import { create_task_notification } from "./runtime/TaskNotificationDispatcher.js";
 import type { TaskNotificationChannel } from "./types/TaskNotification.js";

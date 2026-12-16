@@ -14,7 +14,7 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
   /** 宿主导航保护，缺省宿主仍保留刷新关闭的浏览器提示。 */ options: WebRendererOptions;
 }) {
   const { power, ui } = props;
-  const { Page, Section, Group, Row, Switch, Select, Input, Button, Callout, Inline, Toolbar, LoadingState, Status, Stack } = ui.components;
+  const { Page, Section, Group, Row, Switch, Select, Input, Button, Callout, ItemMenu, LoadingState, Status, Stack } = ui.components;
   const form_id = useId();
   const form = use_web_settings(props, props.options);
   const { snapshot, draft, busy, dirty } = form;
@@ -43,11 +43,11 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
   if (!snapshot || !draft) return <Page layout="detail"><div style={content_style}>
     {form.error ? <Callout tone="danger">{form.error}<Button on_click={form.refresh}>重新读取</Button></Callout> : <LoadingState label="正在读取 Web 配置…" />}
   </div></Page>;
-  return <Page layout="detail"><div style={{ ...content_style, display: "flex", flexDirection: "column", gap: "1.25rem" }}>
-    <Toolbar title="服务商与连接" actions={<Inline>
-      <Button disabled={locked || form.loading} on_click={form.refresh}>刷新</Button>
-      {dirty ? <Button variant="primary" disabled={locked || form.loading} on_click={() => void form.save()}>{form.saving ? "保存中…" : "保存"}</Button> : null}
-    </Inline>} />
+  const header_actions = <>
+    {dirty && <Button variant="primary" disabled={locked || form.loading} on_click={() => void form.save()}>{form.saving ? "保存中…" : "保存"}</Button>}
+    <ItemMenu label="联网设置操作" actions={[{ action_id: "refresh", label: "刷新", disabled: locked || form.loading, on_select: form.refresh }]} />
+  </>;
+  return <Page layout="detail" header_actions={header_actions}><div style={{ ...content_style, display: "flex", flexDirection: "column", gap: "1.25rem" }}>
     {form.error ? <Callout tone="danger">{form.error}</Callout> : null}
     {snapshot.warnings.length ? <Callout tone="warning">{snapshot.warnings.join("；")}</Callout> : null}
     {web_capabilities.map(({ key, label }) => {
@@ -55,11 +55,14 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
       const provider_group = `${form_id}-${key}`;
       const result = form.test_results[key];
       const test_label = busy === key && !form.saving ? "测试中…" : dirty ? "保存全部并测试" : "测试连接";
-      return <Section key={key} surface={false}
-        title={<Inline>{label}<Switch aria_label={`启用${label}`} checked={capability.enabled} disabled={locked}
-          on_checked_change={(enabled) => form.update({ ...draft, capabilities: { ...draft.capabilities, [key]: { ...capability, enabled } } })} /></Inline>}
-        action={<Button aria_label={`${label}，${test_label}`} disabled={locked || !capability.enabled || form.loading}
-          on_click={() => void form.test(key)}>{test_label}</Button>}>
+      return <Section key={key} surface={false} title={label} action={<>
+        {busy === key && !form.saving ? <Status>测试中…</Status> : null}
+        {capability.enabled && <ItemMenu label={`${label}操作`} reveal_on_hover actions={[
+          { action_id: "test", label: test_label, disabled: locked || form.loading, on_select: () => form.test(key) },
+        ]} />}
+        <Switch aria_label={`启用${label}`} checked={capability.enabled} disabled={locked}
+          on_checked_change={(enabled) => form.update({ ...draft, capabilities: { ...draft.capabilities, [key]: { ...capability, enabled } } })} />
+      </>}>
         <Stack>
           <div role="radiogroup" aria-label={`${label}服务商`}><Group>
             {PROVIDER_OPTIONS[key].map((provider) => {
@@ -68,7 +71,7 @@ export function WebSettingsPage(props: PowerMainviewComponentProps & {
               if (key === "browser" && (provider.value === "local" || provider.value === "cdp")) {
                 const input = provider.value === "local" ? "browser_executable_path" : "cdp_url";
                 return <WebBrowserProviderRow key={provider.value} {...row} value={provider.value} on_select={select}
-                  input_value={draft[input]} on_value_change={(value) => update_text(input, value)} />;
+                  input_value={draft[input]} saved_value={snapshot.config[input]} on_value_change={(value) => update_text(input, value)} />;
               }
               const secret = provider.credential;
               if (!secret) return <WebProviderRow key={provider.value} {...row} value={provider.value} on_select={select}

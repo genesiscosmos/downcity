@@ -130,7 +130,7 @@ export function register_task_workspace_actions(
       if (!value.agent_id || !value.workspace_id)
         throw new Error("请指定 Agent 和 Workspace");
       if (!value.body.trim()) throw new Error("请补充执行目标和说明");
-      // 保存允许缺失的旧目标；实际启动时由 City 验证，用户仍可修复任务。
+      // 写入时只验证本次选择的执行者，允许用户替换失效的旧目标。
     }
     const task_id = value.task_id || `task_${value.create_id || randomUUID()}`;
     await runtime.definitions.mutate(async (storage) => {

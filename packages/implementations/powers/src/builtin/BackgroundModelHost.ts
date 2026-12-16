@@ -6,7 +6,7 @@
 import { DeferredModelClient } from "@downcity/agent";
 import type { City } from "@downcity/city";
 import type { ModelClient } from "@downcity/type";
-import type { TaskModelBinding, TaskModelHost, TaskModelTarget } from "../task/types/TaskModelBinding.js";
+import type { TaskModelBinding, TaskModelHost } from "../task/types/TaskModelBinding.js";
 import type { MemoryModelResolver } from "../memory/types/MemoryModelBinding.js";
 
 /** 两个后台领域复用同一份 SDK 身份校验；各领域仍持有自己的基线存储。 */
@@ -57,18 +57,8 @@ export function create_background_model_host(get_city: () => City): BackgroundMo
     return await validate_model(model);
   };
 
-  const read_task_model = async (target: TaskModelTarget, configured?: TaskModelBinding): Promise<TaskModelBinding> => {
-    const agent = require_agent(target.agent_id);
-    const source = target.delivery_session;
-    if (!source) return await select_model(target.agent_id, configured);
-    if (source.agent_id !== target.agent_id || source.workspace_id !== target.workspace_id) throw new Error("Task model source is outside the execution scope");
-    const session = await agent.sessions.get(source.session_id, source.type);
-    if ((session.workspace_id ?? null) !== source.workspace_id) throw new Error("Task model source Workspace changed");
-    return await select_model(target.agent_id, configured);
-  };
-
   return {
-    task: { read: read_task_model },
+    task: { read: ({ agent_id }, configured) => select_model(agent_id, configured) },
     memory: select_model,
   };
 }

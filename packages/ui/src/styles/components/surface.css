@@ -22,6 +22,27 @@
   }
 }
 
+/* 分组开关为 20px，操作按钮为 24px，显示菜单不改变标题行高度。 */
+[data-slot="setting-section"] > header:has([role="switch"]) { min-height: var(--ui-control-height-24); }
+
+/* 状态和按钮叠放在同一个网格单元。触屏同时显示状态和操作；没有鼠标也能直接访问。 */
+.dc-power-status-action { display: inline-flex; align-items: center; gap: var(--ui-spacing); white-space: nowrap; }
+@media (hover: hover) {
+  .dc-power-status-action { display: inline-grid; justify-items: center; }
+  .dc-power-status-action > * { grid-area: 1 / 1; }
+  .dc-power-status-action > :first-child { visibility: hidden; }
+  [data-slot="list-item"]:not(:hover, :focus-within) .dc-power-status-action:not(:has([aria-expanded="true"])) {
+    & > :first-child { visibility: visible; }
+    & > button { opacity: 0; pointer-events: none; }
+  }
+  /* 保持开关固定在行末。分组菜单隐藏时不占用标题的布局空间。 */
+  [data-slot="setting-section"] > header:not(:hover, :focus-within, :has([data-popup-open])) [data-list-menu="reveal"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
 @layer components {
   .dc-list { display: flex; min-width: 0; flex-direction: column; gap: var(--ui-spacing); }
   .dc-list > :where([data-slot="list-item"], [data-slot="list-button"], [data-slot="list-action"]) { border-radius: var(--ui-radius-surface); corner-shape: var(--ui-corner-shape); }

@@ -41,7 +41,7 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
     }
     case "categories": return owner.read(database => database.prepare("SELECT DISTINCT type FROM sessions WHERE archived = ? ORDER BY type")
       .all(operation.archived ? 1 : 0).map(row => String(row.type)));
-    case "first_user": return messages.first_user(operation.session_id);
+    case "first_prompt": return messages.first_prompt(operation.session_id);
     case "latest_agent": return messages.latest_agent(operation.session_id, operation.turn_id);
     case "message_stats": {
       const page = messages.page(operation.session_id, { limit: 1 });

@@ -55,9 +55,9 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const committed = useRef(props.commit_revision);
-  const pending = !!props.value || props.cleared;
-  const status = props.saving ? "保存中…" : props.cleared ? "待移除" : props.value ? props.configured ? "待修改" : "待添加" : props.configured ? "已配置" : "未添加";
-  const action = props.saving ? "" : props.cleared ? "撤销" : expanded ? "收起" : pending ? "继续编辑" : props.configured ? "修改" : "添加";
+  const pending = !!props.value;
+  const icon = props.cleared ? "undo" : props.configured || pending ? "edit" : "add";
+  const action = props.cleared ? "撤销移除" : expanded ? "收起" : pending ? "继续编辑" : props.configured ? "修改" : "添加";
   const collapse = () => {
     const details = container.current;
     if (details?.contains(document.activeElement)) trigger.current?.focus();
@@ -71,7 +71,7 @@ export function WebSecretRow(props: WebSecretRowProps): ReactNode {
   }, [props.commit_revision, props.cleared]);
   return <div ref={container} data-web-credential={props.target}>
     <WebProviderRow value={props.provider_value} label={props.label} group_name={props.group_name} selected={props.selected} disabled={props.disabled}
-      status={status} action={action || undefined} expanded={expanded} action_ref={trigger} components={props.components} on_select={props.select}
+      configured={props.configured === true && !props.cleared} saving={props.saving} action={action} icon={icon} expanded={expanded} action_ref={trigger} components={props.components} on_select={props.select}
       on_toggle={() => {
         if (props.disabled) return;
         if (props.cleared) { props.restore(); return; }

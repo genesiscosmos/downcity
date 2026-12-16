@@ -4,9 +4,7 @@
  * 不读取全局 store、不写宿主主题，也不通过 key 重建编辑器或表单。
  */
 import { useLayoutEffect, useState, type RefObject } from "react";
-import type { DowncityThemeMode, DowncityThemeVariant } from "../../types/components";
-
-const theme_variants: readonly string[] = ["downcity", "graph", "mono", "bauhaus", "neutral", "zinc", "slate", "stone", "blue"];
+import { theme_variants, type DowncityThemeMode, type DowncityThemeVariant } from "../../types/components";
 
 /** 调用方的稳定内容节点位于局部主题根内部；从主题根的父级开始解析，避免读到自己。 */
 export function use_composer_theme(content_ref: RefObject<HTMLElement | null>, enabled: boolean) {
@@ -23,7 +21,7 @@ export function use_composer_theme(content_ref: RefObject<HTMLElement | null>, e
     for (let element = shell.parentElement; element; element = element.parentElement) ancestors.push(element);
     const read_theme = () => {
       const variant_value = ancestors.find(element => element.hasAttribute("data-theme"))?.dataset.theme;
-      const variant = theme_variants.includes(variant_value ?? "") ? variant_value as DowncityThemeVariant : "neutral";
+      const variant = theme_variants.find(name => name === variant_value) ?? "neutral";
       const mode_owner = ancestors.find(element => element.hasAttribute("data-mode") || element.classList.contains("dark"));
       const mode = mode_owner?.dataset.mode === "dark" || (!mode_owner?.dataset.mode && mode_owner?.classList.contains("dark")) ? "dark" : "light";
       set_theme(current => current.variant === variant && current.mode === mode ? current : { variant, mode });

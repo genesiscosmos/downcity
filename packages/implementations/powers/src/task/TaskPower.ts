@@ -150,13 +150,16 @@ export class TaskPower extends Power {
         executions: this.executions,
         resolve_delivery: () => ({
           deliver: async ({ delivery_session, text }) => {
-            await this.require_lifecycle_context().system.append_agent_session_message(
-              {
-                ...delivery_session,
-                workspace_id: delivery_session.workspace_id ?? undefined,
-                text,
-              },
-            );
+            // 只在投递期间占用目标 Agent。会话失效由结果分发层隔离，不影响任务结算。
+            const { system } = this.require_lifecycle_context();
+            const release = this.agent_resource_owner.occupy({ state: "delivering", agent_ids: [delivery_session.agent_id] });
+            try {
+              const workspace = await system.get_agent_session_workspace(delivery_session);
+              if ((workspace?.workspace_id ?? null) !== delivery_session.workspace_id) return;
+              await system.append_agent_session_message({
+                ...delivery_session, workspace_id: delivery_session.workspace_id ?? undefined, text,
+              });
+            } finally { release(); }
           },
         }),
         reloadSchedulerAfterMutation: async (params) =>

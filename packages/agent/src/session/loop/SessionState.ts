@@ -8,7 +8,7 @@
  */
 import { read_model_label, type ModelClient, normalize_session_descriptor } from "@downcity/type";
 import { normalize_session_title, resolve_system_timezone } from "@/session/storage/Metadata.js";
-import { ensure_session_title } from "@/session/loop/SessionTitle.js";
+import { generate_session_title, resolve_first_prompt_text } from "@/session/loop/SessionTitle.js";
 import type { SessionLocalState } from "@/types/session/SessionLocalState.js";
 import { generate_id } from "@/utils/Id.js";
 import type { Logger } from "@/utils/logger/Logger.js";
@@ -61,7 +61,7 @@ export class SessionState {
   private readonly state: SessionLocalState;
   private readonly logger: Logger;
   private readonly publish_event: SessionStateOptions["publish_event"];
-  private readonly title_task: SessionTitleTask;
+  private readonly title_task?: SessionTitleTask;
   private metadata_mutation_chain: Promise<void> = Promise.resolve();
 
   constructor(options: SessionStateOptions) {
@@ -73,7 +73,7 @@ export class SessionState {
     this.state = options.state;
     this.logger = options.logger;
     this.publish_event = options.publish_event;
-    this.title_task = new SessionTitleTask({
+    if (this.type === "work") this.title_task = new SessionTitleTask({
       session_id: this.session_id,
       logger: this.logger,
     });
@@ -152,7 +152,7 @@ export class SessionState {
   async set_title(input: string): Promise<string> {
     const title = normalize_session_title(input);
     if (!title) throw new Error("session.rename requires a non-empty title");
-    this.title_task.dispose();
+    this.title_task?.dispose();
     const changed = await this.run_metadata_mutation(async () => {
       const metadata = await this.store.read_metadata();
       if (normalize_session_title(metadata.title) === title) return false;
@@ -188,60 +188,43 @@ export class SessionState {
       || this.state.fallback_workspace_path;
   }
 
-  /** 异步调度首条用户消息的 Session 标题生成。 */
+  /** 只有 Work 拥有标题任务；Task、委派和真人输入共用首条工作指令。 */
   schedule_title_generation(model: ModelClient | undefined): void {
-    this.title_task.schedule(async (signal) => {
-      const before_metadata = await this.store.read_metadata();
-      if (String(before_metadata.title || "").trim()) return;
-      const first_user_message = await this.store.read_first_user_message();
-      if (!first_user_message) return;
-      const first_user_message_id = first_user_message.message_id;
-      const before_title = String(before_metadata.title || "").trim();
-      const next_metadata = await ensure_session_title({
-        session_id: this.session_id,
-        store: this.store,
-        messages: [first_user_message],
-        model,
-        model_label: read_model_label(model),
-        logger: this.logger,
-        generate: true,
-        signal,
+    if (!model) return;
+    this.title_task?.schedule(async (signal) => {
+      if ((await this.store.read_metadata()).title || signal.aborted) return;
+      const source = await this.store.read_first_prompt_message();
+      if (!source || signal.aborted) return;
+      const prompt_text = resolve_first_prompt_text(source);
+      if (!prompt_text) return;
+      const title = await generate_session_title({
+        session_id: this.session_id, model, prompt_text, signal,
+        model_label: read_model_label(model), logger: this.logger,
         on_model_request_failure: (notice) => {
-          this.publish_event(create_session_model_request_warning({
-            session_id: this.session_id,
-            notice,
-          }));
+          this.publish_event(create_session_model_request_warning({ session_id: this.session_id, notice }));
         },
-        commit_title: async (title) => await this.run_metadata_mutation(async () => {
-          const latest_metadata = await this.store.read_metadata();
-          if (signal.aborted) return latest_metadata;
-          if (String(latest_metadata.title || "").trim()) return latest_metadata;
-          const source_message = await this.store.read_message(
-            first_user_message_id,
-          );
-          const source_exists = source_message?.role === "user";
-          if (!source_exists || signal.aborted) return latest_metadata;
-          const next_metadata = { ...latest_metadata, title };
-          await this.store.write_metadata(next_metadata);
-          return next_metadata;
-        }),
       });
-      const next_title = String(next_metadata.title || "").trim();
-      if (!next_title || next_title === before_title || signal.aborted) return;
-      this.publish_event({
-        mutation_id: generate_id(),
-        variant: "session",
-        type: "title",
-        session_id: this.session_id,
-        created_at: Date.now(),
-        title: next_title,
+      if (!title || signal.aborted) return;
+      const changed = await this.run_metadata_mutation(async () => {
+        const latest = await this.store.read_metadata();
+        if (latest.title || signal.aborted) return false;
+        // 生成期间可能发生截断或改写，不能把旧指令的标题写回新历史。
+        const current = await this.store.read_message(source.message_id);
+        if (!current || resolve_first_prompt_text(current) !== prompt_text || signal.aborted) return false;
+        await this.store.write_metadata({ ...latest, title });
+        this.state.title = title;
+        return true;
+      });
+      if (changed && !signal.aborted) this.publish_event({
+        mutation_id: generate_id(), variant: "session", type: "title",
+        session_id: this.session_id, created_at: Date.now(), title,
       });
     });
   }
 
   /** 取消并释放当前 Session 的标题后台任务。 */
   dispose_title_generation(): void {
-    this.title_task.dispose();
+    this.title_task?.dispose();
   }
 
   /** 串行提交 Session metadata，避免后台标题覆盖其他字段。 */

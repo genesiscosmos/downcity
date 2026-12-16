@@ -162,6 +162,12 @@ test("Channel Session 通过 Messenger 存储解析当前账号平台", async ()
       session_id: "session-1",
       last_message_at: 1,
     });
+    assert.deepEqual(runtime.session_subject("agent-1", "session-1"), { provider: "telegram" });
+    runtime.store.resolve_conversation({ account_id: "bot", external_chat_id: "chat-1", chat_type: "private",
+      agent_id: "agent-1", session_id: "session-1", title: "外部用户", last_message_at: 2 });
+    assert.deepEqual(runtime.session_subject("agent-1", "session-1"), { name: "外部用户" });
+    assert.equal(runtime.session_subject("agent-2", "session-1"), undefined);
+    assert.equal(runtime.session_subject("agent-1", "missing"), undefined);
     assert.equal(runtime.session_provider("agent-1", "session-1"), "telegram");
     assert.equal(runtime.session_provider("agent-2", "session-1"), undefined);
     assert.equal(runtime.session_provider("agent-1", "missing"), undefined);

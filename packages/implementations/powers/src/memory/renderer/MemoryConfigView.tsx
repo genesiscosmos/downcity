@@ -30,7 +30,7 @@ export function provider_state_label(state: string): string {
 /** 默认 Provider 页只展示真实可用能力和当前配置边界。 */
 export function memory_config_view(props: PowerMainviewComponentProps) {
   const { ui } = props;
-  const { Button, Callout, Group, Inline, LoadingState, Stack, Row, Status, Toolbar } = ui.components;
+  const { Callout, Group, LoadingState, Stack, Row, Status } = ui.components;
   const { snapshot, error } = use_memory_config(props);
   if (!snapshot) return <Stack>{error
     ? <Callout tone="danger">{error}</Callout>
@@ -43,9 +43,6 @@ export function memory_config_view(props: PowerMainviewComponentProps) {
   ] as const;
   const storage = status.details?.storage_adapter;
   return <Stack>
-    <Toolbar title="设置" description="知识后端与记忆处理" actions={<Inline>
-      <Button on_click={ui.invalidate}>刷新</Button>
-    </Inline>} />
     {error ? <Callout tone="danger">{error}</Callout> : null}
     {status.warnings?.map((warning) => <Callout key={warning} tone="warning">{warning}</Callout>)}
     <Group label="知识后端">

@@ -69,11 +69,6 @@ async function create_agent_with_titled_session(input) {
     session_id: input.session_id,
     workspace,
   });
-  await session.set(
-    { model: create_mock_title_model(input.title) },
-    { persist_action: false, publish_mutation: false },
-  );
-
   await session.append_user_message({
     text: input.first_user_text,
   });
@@ -105,7 +100,7 @@ test("list_sessions returns persisted title from active session metadata", async
     assert.equal(page.total, 1);
     assert.deepEqual(
       page.items.map((item) => ({
-        session_id: item.session_id,
+        session_id: item.id,
         title: item.title,
         message_count: item.message_count,
       })),
@@ -154,9 +149,7 @@ test("archive_sessions returns title from archived session metadata", async () =
   });
 
   try {
-    await collection.archive({
-      id: session.id,
-    });
+    await session.archive();
 
     const active_page = await collection.list();
     const archived_page = await collection.archived();
@@ -165,7 +158,7 @@ test("archive_sessions returns title from archived session metadata", async () =
     assert.equal(archived_page.total, 1);
     assert.deepEqual(
       archived_page.items.map((item) => ({
-        session_id: item.session_id,
+        session_id: item.id,
         title: item.title,
         message_count: item.message_count,
       })),

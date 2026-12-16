@@ -1,0 +1,14 @@
+/** 小面积状态点使用高饱和实色，灰色在深浅背景中都比有色标记更弱。 */
+:where(:root), [data-theme] {
+  --palette-dot-gray: #bcbcbc;
+  --palette-dot-green: #12b653;
+  --palette-dot-orange: #f5870c;
+  --palette-dot-red: #eb434b;
+}
+
+:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
+  --palette-dot-gray: #707070;
+  --palette-dot-green: #40dc80;
+  --palette-dot-orange: #ffa43a;
+  --palette-dot-red: #ff6369;
+}

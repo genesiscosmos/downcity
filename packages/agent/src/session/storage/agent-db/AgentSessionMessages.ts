@@ -173,11 +173,15 @@ export class AgentSessionMessages {
     });
   }
 
-  /** 标题/结果恢复只加载定向 envelope 和所属 Parts，不扫描全部历史。 */
-  first_user(session_id: string): SessionMessage | null {
+  /** 按消息顺序选取首个 Prompt；无来源的工具输入与恢复提示不作为 Work 主题。 */
+  first_prompt(session_id: string): SessionMessage | null {
     return this.owner.read(database => {
       const record = this.catalog.by_session_id(session_id);
-      const row = database.prepare("SELECT * FROM messages WHERE session_key = ? AND role = 'user' ORDER BY sequence LIMIT 1").get(record.session_key);
+      const row = database.prepare(`SELECT m.* FROM messages AS m WHERE m.session_key = ?
+        AND (m.role = 'user' OR EXISTS (
+          SELECT 1 FROM message_parts AS p WHERE p.session_key = m.session_key AND p.message_id = m.message_id
+            AND p.type = 'input' AND json_type(p.content, '$.meta.from') = 'object'
+        )) ORDER BY m.sequence LIMIT 1`).get(record.session_key);
       return row ? this.aggregates(database, record, [row as unknown as SessionMessageRow])[0] : null;
     });
   }

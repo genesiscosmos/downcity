@@ -1,12 +1,30 @@
 /** Power 页面共用的紧凑组合。只依赖 SDK 的视觉组件和 React，路由、动作和数据由宿主传入。 */
-import { createContext, useContext, useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { List } from "./list";
 import { TbExternalLink } from "react-icons/tb";
 import { Alert } from "./alert";
 import { CodeBlock as Code } from "./code-block";
 import { Selector, SelectorItem } from "./selector";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
 import { Spinner } from "./spinner";
 import { cn } from "../lib/utils";
+
+/** 在同一个行尾位置展示静态状态和图标按钮。按钮始终可通过键盘访问。 */
+function StatusAction({ status, children }: {
+  /** 非交互时显示简短文字，或用带语义名称的 StatusDot 表达状态。 */ status: string | ComponentProps<typeof StatusDot>;
+  /** 可聚焦的图标按钮。应提供含操作和当前状态的可访问名称。 */ children: ReactElement;
+}) {
+  const dot = typeof status !== "string";
+  return <span className="dc-power-status-action">
+    <span className="dc-surface-muted inline-flex items-center text-2xs" aria-hidden="true">
+      {dot ? <StatusDot {...status} /> : status}
+    </span>
+    {dot ? <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent>{status.label}</TooltipContent>
+    </Tooltip> : children}
+  </span>;
+}
 
 /** 仅包含展示内容的组合。 */
 interface Content {
@@ -161,8 +179,10 @@ function Callout({ children, tone = "default" }: Content & { /** 根据反馈语
 
 /** 文字状态和状态点共用语义，不共用前景和填充颜色。 */
 const tones = {
-  muted: ["text-muted-foreground", "bg-muted-foreground"], success: ["text-success", "bg-success"],
-  warning: ["text-warning", "bg-warning"], danger: ["text-destructive", "bg-destructive"],
+  muted: ["text-muted-foreground", "bg-(--status-dot-muted)"],
+  success: ["text-success", "bg-(--status-dot-success)"],
+  warning: ["text-warning", "bg-(--status-dot-warning)"],
+  danger: ["text-destructive", "bg-(--status-dot-danger)"],
 } as const;
 function Status({ children, tone = "muted" }: Content & { /** 文字状态含义。 */ tone?: keyof typeof tones }) {
   return <span className={cn("text-2xs", tones[tone][0])}>{children}</span>;
@@ -187,4 +207,4 @@ function Link({ children, on_click, external, disabled }: Content & {
 }
 
 /** 可直接注入 Power 渲染器，所有组件身份在模块加载后保持稳定。 */
-export const PowerControls = { Tabs, List: PowerList, ListSection, ListItem: PowerListItem, Stack, Inline, Toolbar, Field, CodeBlock, LoadingState, Callout, Status, StatusDot, Link };
+export const PowerControls = { StatusAction, Tabs, List: PowerList, ListSection, ListItem: PowerListItem, Stack, Inline, Toolbar, Field, CodeBlock, LoadingState, Callout, Status, StatusDot, Link };

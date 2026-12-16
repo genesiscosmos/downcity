@@ -239,23 +239,13 @@ test("GroupSession publishes messages and member runtime through one event strea
   await city.close();
 });
 
-test("GroupSession 基于首条用户消息生成并持久化 canonical title", async () => {
+test("GroupSession 不请求模型生成标题，显式改名仍可持久化", async () => {
   RecordingSession.created = [];
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-title-"));
   let title_calls = 0;
   const title_model = new MockModelClient({
     modelId: "group-title-model",
-    doGenerate: async (call) => {
-      title_calls += 1;
-      assert.equal(call.tools, undefined);
-      assert.match(call.messages[1].content[0].text, /请评审登录流程/);
-      return {
-        content: [{ type: "text", text: "登录流程评审" }],
-        finishReason: { unified: "stop", raw: "stop" },
-        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-        warnings: [],
-      };
-    },
+    doGenerate: async () => { title_calls += 1; return { text: "不应生成" }; },
   });
   const city = new City({ storage: new LocalStorageProvider(root_path) });
   const agent = new Agent({ id: "title-agent", model: title_model, session_class: RecordingSession });
@@ -267,13 +257,11 @@ test("GroupSession 基于首条用户消息生成并持久化 canonical title", 
   });
   city.groups.add(group);
   const group_session = await group.sessions.create();
-  const generated_title = wait_for_group_title(group_session);
   await group_session.prompt({ query: "请评审登录流程" });
   await wait_for_group_idle(group_session);
-  assert.equal(await generated_title, "登录流程评审");
-  assert.equal(title_calls, 1);
+  assert.equal(title_calls, 0);
   assert.deepEqual((await group.sessions.list()).map(({ title, preview_text }) => ({ title, preview_text })), [{
-    title: "登录流程评审",
+    title: undefined,
     preview_text: "reply:title-agent",
   }]);
 
@@ -282,7 +270,7 @@ test("GroupSession 基于首条用户消息生成并持久化 canonical title", 
   assert.equal(await renamed_title, "登录上线检查");
   await group_session.prompt({ query: "继续评审" });
   await wait_for_group_idle(group_session);
-  assert.equal(title_calls, 1);
+  assert.equal(title_calls, 0);
   await city.close();
 
   const restored_city = new City({ storage: new LocalStorageProvider(root_path) });
@@ -293,51 +281,6 @@ test("GroupSession 基于首条用户消息生成并持久化 canonical title", 
   assert.equal((await restored_group.sessions.list())[0].title, "登录上线检查");
   await restored_city.close();
   await fs.rm(root_path, { recursive: true, force: true });
-});
-
-test("GroupSession 标题生成失败后可重试且不会覆盖手动标题", async () => {
-  let title_calls = 0;
-  let resolve_generation;
-  const title_model = new MockModelClient({
-    modelId: "retry-title-model",
-    doGenerate: async () => {
-      title_calls += 1;
-      if (title_calls === 1) {
-        return {
-          content: [],
-          finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: 1, outputTokens: 0, totalTokens: 1 },
-          warnings: [],
-        };
-      }
-      return await new Promise((resolve) => { resolve_generation = resolve; });
-    },
-  });
-  const city = new City();
-  const agent = new Agent({ id: "retry-title-agent", model: title_model, session_class: RecordingSession });
-  city.agents.add(agent);
-  const group = new Group({ id: "retry-title-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
-  city.groups.add(group);
-  const group_session = await group.sessions.create();
-  await group_session.prompt({ query: "首次标题请求" });
-  await wait_for_group_idle(group_session);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal((await group.sessions.list())[0].title, undefined);
-
-  await group_session.prompt({ query: "触发标题重试" });
-  while (!resolve_generation) await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(await group_session.rename("用户指定标题"), "用户指定标题");
-  resolve_generation({
-    content: [{ type: "text", text: "模型迟到标题" }],
-    finishReason: { unified: "stop", raw: "stop" },
-    usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
-    warnings: [],
-  });
-  await wait_for_group_idle(group_session);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal((await group.sessions.list())[0].title, "用户指定标题");
-  assert.equal(title_calls, 2);
-  await city.close();
 });
 
 test("Group 成员执行失败时把失败事实写入共享消息", async () => {

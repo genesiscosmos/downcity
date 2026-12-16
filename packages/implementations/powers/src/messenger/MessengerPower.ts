@@ -28,6 +28,11 @@ export class MessengerPower extends Power {
   /** 宿主按所有者端口注册，引用与入口关闭均由 Messenger Runtime 负责。 */
   get agent_resources() { return this.require_runtime().agent_resources; }
 
+  /** 只读当前绑定的外部对话名称；不启动渠道、不向界面暴露路由或账号标识。 */
+  session_subject(agent_id: string, session_id: string) {
+    return this.runtime?.session_subject(agent_id, session_id);
+  }
+
   /** Power 用户可见标题。 */
   readonly title = "Messengers";
   /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */

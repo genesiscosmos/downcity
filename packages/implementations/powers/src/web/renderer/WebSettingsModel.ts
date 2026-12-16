@@ -77,9 +77,14 @@ function numeric(value: string, minimum: number, maximum: number, label: string)
 /** 只提交相对编辑基线变化的字段，避免覆盖其他地方更新的配置。 */
 export function web_settings_patch(draft: WebSettingsDraft, baseline: WebConfigView): WebConfigPatch {
   const patch: WebConfigPatch = {};
-  for (const { key } of web_capabilities) {
+  for (const { key, label } of web_capabilities) {
     const value = draft.capabilities[key];
-    if (!PROVIDER_OPTIONS[key].some((option) => option.value === value.provider)) throw new Error("请选择有效服务商");
+    const option = PROVIDER_OPTIONS[key].find(item => item.value === value.provider);
+    if (!option) throw new Error("请选择有效服务商");
+    // 移除共享凭据前逐组检查，避免保存一个已启用但无法选择的服务商。
+    const removing = option.credential ? draft.secrets[option.credential].clear
+      : option.value === "cdp" && baseline.cdp_url.trim() && !draft.cdp_url.trim();
+    if (value.enabled && removing) throw new Error(`请先为“${label}”选择其他服务商或关闭该能力，再移除 ${option.label} 配置。`);
     const provider = selected_provider(value);
     const field = PROVIDER_FIELD[key];
     if (provider !== baseline[field]) Object.assign(patch, { [field]: provider });

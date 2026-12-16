@@ -1,8 +1,8 @@
 /**
  * Chat-only color vocabulary. Message surfaces retain their business meaning;
  * controls consume shared button/menu/field/tag/choice roles at each theme boundary.
- * Filled message objects use object roles, independently of text-field colors.
- * Composer keeps its own theme palette; only its painted shell selects the panel recipe.
+ * Filled messages consume the host object role and full composers consume its field states.
+ * Their local surfaces keep nested controls distinct without changing the outside container.
  * Transparent ChatSurface, viewport, editor and toolbar wrappers inherit their actual host.
  */
 :where(:root), [data-theme] {
@@ -28,7 +28,43 @@
   --chat-model-brand-qwen: var(--palette-model-qwen);
 }
 
-/* The default disabled fill matches the composer surface. Keep the send circle and arrow distinct. */
+/* 在最近的宿主解析颜色。气泡和输入外壳自身也有 data-surface，不能用自身的角色覆盖宿主值。
+ * StatusPanel 的 ThemeContainer 与输入框是同一节点，沿用外层已解析的颜色。 */
+:where(:root, [data-surface]):not(.chat-composer, [data-chat-bubble]) {
+  --chat-message-background: var(--surface-object-background);
+  --composer-host-background: var(--surface-field-background);
+  --composer-host-hover: var(--surface-field-hover);
+  --composer-host-focus: var(--surface-field-focus);
+  --chat-host-object-hover: var(--surface-object-hover);
+  --chat-host-object-pressed: var(--surface-object-pressed);
+  --chat-host-selected-hover: var(--surface-selected-hover);
+  --chat-host-selected-pressed: var(--surface-selected-pressed);
+  --chat-host-action-hover: var(--surface-nested-action-hover);
+}
+
+/* 代码、引用和附件在已填色的外壳内再进一档。独立的 inset 和浮层重新读取自身角色。 */
+:where([data-chat-bubble], .chat-composer)[data-surface="subtle"] {
+  --surface-object-background: var(--chat-host-object-hover);
+  --surface-object-hover: var(--chat-host-object-pressed);
+  --surface-object-pressed: var(--chat-host-selected-hover);
+  --surface-reference-background: var(--surface-object-background);
+  --surface-reference-hover: var(--surface-object-hover);
+  --surface-reference-pressed: var(--surface-object-pressed);
+}
+[data-chat-bubble][data-surface="subtle"] {
+  --surface-background: var(--chat-message-background);
+}
+.chat-composer[data-surface="subtle"] {
+  --composer-background: var(--composer-host-background);
+  --composer-hover: var(--composer-host-hover);
+  --composer-focus: var(--composer-host-focus);
+  --composer-edit-background: var(--composer-background);
+  --composer-edit-hover: var(--composer-hover);
+  --composer-edit-focus: var(--composer-focus);
+  --surface-background: var(--chat-composer-surface-background);
+}
+
+/* Keep the disabled send circle and arrow distinct from the composer. */
 .chat-composer-send {
   --button-disabled-background: var(--tone-neutral-border);
   --button-disabled-foreground: var(--tone-neutral-text);
@@ -60,8 +96,17 @@
 :where(.chat-composer[aria-invalid="true"]:is(:focus-within, :has([data-popup-open]))) {
   --chat-composer-surface-background: var(--chat-composer-invalid-focus);
 }
-:where(.chat-composer[data-surface="subtle"]) {
-  --surface-background: var(--chat-composer-surface-background);
+
+/* 引用与附件要跟着外壳一起移动，否则悬停时会与外壳同色。 */
+.chat-composer:where(:not([aria-disabled="true"], [aria-readonly="true"]):hover) {
+  --surface-object-background: var(--chat-host-object-pressed);
+  --surface-object-hover: var(--chat-host-selected-hover);
+  --surface-object-pressed: var(--chat-host-selected-pressed);
+}
+.chat-composer:where(:not([aria-disabled="true"], [aria-readonly="true"]):is(:focus-within, :has([data-popup-open]))) {
+  --surface-object-background: var(--chat-host-selected-hover);
+  --surface-object-hover: var(--chat-host-selected-pressed);
+  --surface-object-pressed: var(--chat-host-action-hover);
 }
 
 /* The Composer is a stateful Surface. Rebind its local control group at this root;

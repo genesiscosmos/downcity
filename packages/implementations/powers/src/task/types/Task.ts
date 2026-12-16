@@ -94,7 +94,7 @@ export interface TaskDefinitionV1 {
   /** `kind=agent` 时绑定的执行 Workspace；其他类型为空串。 */
   workspace_id: string;
 
-  /** 创建时捕获的结果交付 Session；未指定时为空。 */
+  /** 创建时捕获的可选结果交付 Session；不可用时跳过投递。 */
   delivery_session?: TaskDeliverySession;
   /** 运行产物快照中的精确模型；任务定义不依赖此字段选择下一次执行模型。 */
   model?: ModelReference;
@@ -110,7 +110,7 @@ export interface TaskDefinitionV1 {
   /** 首次录入的提交身份；重试同一提交时复用它以保证幂等。 */
   submission_id?: string;
 
-  /** 用户用 `@` 明确指定的 Agent，优先于模型建议。 */
+  /** 生成时用户用 `@` 指定的 Agent，优先于模型建议；已保存任务只依赖实际执行者。 */
   source_agent_id?: string;
 
   /**

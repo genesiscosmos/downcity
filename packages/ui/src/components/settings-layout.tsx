@@ -19,7 +19,7 @@ export function SettingsContainer({ children, class_name }: DowncitySettingsCont
 /** 带标题与说明的设置分区；内容表面由调用方明确选择。 */
 export function SettingSection({ title, description, action, children, wrap_actions = false, variant = "plain", class_name }: DowncitySettingSectionProps) {
   return <section data-slot="setting-section" className={cn("flex min-w-0 flex-col gap-2", class_name)}>
-    {title || description || action ? <header className={cn("flex min-w-0 items-start justify-between gap-3 px-2", wrap_actions && "flex-wrap")}>
+    {title || description || action ? <header className={cn("flex min-w-0 justify-between gap-3 px-2", description ? "items-start" : "items-center", wrap_actions && "flex-wrap")}>
       <div className="flex min-w-0 flex-col gap-0.5">
         {title ? <h2 className="dc-surface-muted text-xs font-normal">{title}</h2> : null}
         {description ? <div className="dc-surface-muted text-2xs leading-4">{description}</div> : null}

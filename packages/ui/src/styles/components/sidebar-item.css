@@ -68,8 +68,8 @@
 
 /** Text and actions keep their DOM and row height while the same list contracts. */
 .ui-sidebar-item { position: relative; }
-/** A passive avatar/icon and its text share the label button's hit area. Tree controls keep independent targets. */
-.ui-sidebar-item-primary > button::before { content: ""; position: absolute; inset: 0; }
+/** Only the label covers the row's padding. Independent disclosure and menu buttons sit above it. */
+.ui-sidebar-item-primary > [data-sidebar-label]::before { content: ""; position: absolute; inset: 0; }
 .ui-sidebar-item-primary > .ui-sidebar-item-actions { position: relative; z-index: 3; }
 .ui-sidebar-item > button > span, .ui-sidebar-item-trailing, .ui-sidebar-item-actions {
   white-space: nowrap;
@@ -130,6 +130,32 @@
   height: 100%;
   border-radius: 0;
 }
+/* default 的紧凑图块和两端按钮向内缩一个间距单位，与行轮廓同心。直角主题下限为零。 */
+.ui-sidebar-item-default {
+  --sidebar-inner-radius: max(0px, var(--ui-radius-surface) - var(--ui-spacing));
+}
+.ui-sidebar-item-default > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
+.ui-sidebar-item-default > [data-sidebar-leading-action] > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
+.ui-sidebar-item-default > [data-sidebar-leading-action].dc-button,
+.ui-sidebar-item-default > [data-sidebar-actions] .dc-button:not(.dc-button-shape-pill) {
+  border-radius: var(--sidebar-inner-radius);
+  corner-shape: var(--ui-corner-shape);
+}
+/* 普通行操作使用 16px 字形，分组两端沿用紧凑按钮的 14px 字形。 */
+.ui-sidebar-item-default > [data-sidebar-actions] { --ui-control-icon-size: var(--ui-icon-size-16); }
+/* 仅将分组按钮的绘制区域内缩 2px：24px 命中区保持原位，背景为 20px、内圆角为 6px。 */
+.ui-sidebar-item-default:has(> [data-sidebar-leading-action] > [data-sidebar-leading="disclosure"]) {
+  & > [data-sidebar-actions] { --ui-control-icon-size: inherit; }
+  & > [data-sidebar-leading-action],
+  & > [data-sidebar-actions] > .dc-button[aria-expanded] {
+    padding: calc(var(--ui-spacing) / 2);
+    background-clip: content-box;
+  }
+}
+[data-sidebar-leading]:is([data-sidebar-leading="plain"], [data-sidebar-leading="disclosure"]) {
+  color: var(--muted-foreground);
+}
+[data-sidebar-leading="disclosure"] { --sidebar-glyph-size: var(--ui-control-icon-size); }
 .ui-sidebar-leading-glyph {
   display: flex;
   flex: none;
@@ -140,8 +166,8 @@
 .ui-sidebar-leading-glyph > *,
 .ui-sidebar-leading-glyph :is(svg, img),
 .ui-sidebar-leading-tile > svg:not(.rounded-full) {
-  width: var(--ui-icon-size-16);
-  height: var(--ui-icon-size-16);
+  width: var(--sidebar-glyph-size, var(--ui-icon-size-16));
+  height: var(--sidebar-glyph-size, var(--ui-icon-size-16));
   flex-shrink: 0;
   object-fit: contain;
 }

@@ -93,8 +93,8 @@ export interface SessionStorage extends SessionDescriptor {
     /** 保留稳定身份、内容及接收时间的 Input Part。 */
     part: SessionAgentInputPart;
   } | null>;
-  /** 读取最早的 canonical User Message；空 Session 返回 null。 */
-  read_first_user_message(): Promise<SessionUserMessage | null>;
+  /** 读取最早承载真人或可信运行时输入的消息；无输入返回 null。 */
+  read_first_prompt_message(): Promise<SessionMessage | null>;
   /** 在事务中分配 sequence 并创建 Message。 */
   create_message(
     message: SessionMessageCreateInput,

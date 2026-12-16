@@ -81,10 +81,16 @@ test("TaskPower 注册真实 owner，角色引用来自定义，损坏定义报�
   assert.equal(power.agent_resources.id, "task");
   const task = f.task({ source_agent_id: "source", delivery_session: { agent_id: "delivery", workspace_id: null, session_id: "session", type: "chat" } });
   await writeTask({ storage: f.storage, taskId: task.taskId, task });
-  for (const [agent_id, role] of [["a", "executor"], ["source", "source"], ["delivery", "delivery"]]) {
-    const report = await power.agent_resources.inspect(agent_id);
-    assert.deepEqual(report, [{ owner: "task", status: "blocked", kind: "task_reference", details: { task_id: task.taskId, roles: [role] } }]);
+  assert.deepEqual(await power.agent_resources.inspect("a"), [
+    { owner: "task", status: "blocked", kind: "task_reference", details: { task_id: task.taskId, roles: ["executor"] } },
+  ]);
+  assert.deepEqual(await read_task_agent_references(f.storage.path, "a"), [{ kind: "task", task_id: task.taskId }]);
+  for (const agent_id of ["source", "delivery"]) {
+    assert.deepEqual(await power.agent_resources.inspect(agent_id), []);
+    assert.deepEqual(await read_task_agent_references(f.storage.path, agent_id), []);
+    f.agents.delete(agent_id);
   }
+  await writeTask({ storage: f.storage, taskId: task.taskId, task, overwrite: true });
   await f.files.write_file_atomically(path.join(f.storage.path, "tasks", task.taskId, "task.toml"), "invalid[");
   assert.ok((await power.agent_resources.inspect("b")).some((finding) => finding.status === "unknown"));
 });
@@ -290,7 +296,7 @@ test("真实手动 run 受理入口拒绝 guard，执行占用持续到后台 op
   assert.ok(!(await f.resources.inspect("a")).some((finding) => finding.kind === "task_busy"));
 });
 
-test("guard 不打断已受理运行的原引用结算，运行期间仍禁止新增被 guard 的引用", async (t) => {
+test("guard 不打断已受理运行的原引用结算，运行期间仍禁止切换到被 guard 的执行者", async (t) => {
   const f = await fixture(t);
   const task = f.task();
   await writeTask({ storage: f.storage, taskId: task.taskId, task });
@@ -301,7 +307,7 @@ test("guard 不打断已受理运行的原引用结算，运行期间仍禁止�
   task.workflow.progress = "review";
   await f.definitions.mutate(async (storage) => await writeTask({ storage, taskId: task.taskId, task, overwrite: true }));
   assert.equal((await readTask({ storage: f.storage, taskId: task.taskId })).workflow.progress, "review");
-  await assert.rejects(writeTask({ storage: f.storage, taskId: task.taskId, task: { ...task, source_agent_id: "b" }, overwrite: true }), /guarded/);
+  await assert.rejects(writeTask({ storage: f.storage, taskId: task.taskId, task: { ...task, agent_id: "b" }, overwrite: true }), /guarded/);
   assert.ok((await f.resources.inspect("a")).some((finding) => finding.details.state === "running"));
   release_a(); release_b();
   resume.resolve();

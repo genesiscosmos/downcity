@@ -186,6 +186,15 @@ export class MessengerRuntime {
     return this.account_lifecycle.get_account_state(String(account_id || ""));
   }
 
+  /** 对话名称只取当前 Agent 的渠道绑定，缺少名称时提供平台供宿主本地化。 */
+  session_subject(agent_id: string, session_id: string) {
+    if (this.disposed) return undefined;
+    const conversation = this.store.get_conversation_by_session(session_id);
+    if (!conversation || conversation.agent_id !== agent_id) return undefined;
+    const name = conversation.title?.trim();
+    return name ? { name } : { provider: this.session_provider(agent_id, session_id) };
+  }
+
   /** 平台提示词使用当前会话的 Conversation 和 Account 配置。 */
   session_provider(agent_id: string, session_id: string): MessengerAccountConfig["provider"] | undefined {
     const conversation = this.store.get_conversation_by_session(session_id);

@@ -36,7 +36,7 @@ export type AgentSessionReadCommand = {
   archived: boolean;
 } | {
   /** 不加载完整历史的定向消息/统计查询。 */
-  command: "first_user" | "latest_agent" | "message_stats";
+  command: "first_prompt" | "latest_agent" | "message_stats";
   /** 目标会话永久 UUID。 */
   session_id: string;
   /** 仅 latest_agent 使用的可选 Turn 过滤。 */

@@ -174,13 +174,17 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
       : null;
   // 树箭头自带动作；没有可见图块时不创建空按钮，也不禁用收窄后的主标签。
   const action = !tree && leading_node ? leading_action : undefined;
+  // 分组箭头与行尾操作复用 ghost 按钮交互；身份图块仍由自身叠层绘制反馈。
+  const disclosure_action = Boolean(action && leading_shape === "disclosure");
   let leading_content = leading_node;
   if (action) {
     const button = <button type="button" data-sidebar-leading-action="" disabled={disabled}
+      data-variant={disclosure_action ? "ghost" : undefined}
       aria-label={pinned ? action.label + ", " + pinned_label : action.label}
       title={action.render_trigger ? undefined : action.label} aria-expanded={action.expanded}
       onClick={event => { event.stopPropagation(); action.on_select?.(); }}
-      className={cn("relative z-3 flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button>;
+      className={cn("relative z-3", disclosure_action ? sidebar_disclosure_class_name
+        : "flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button>;
     leading_content = action.render_trigger && !disabled ? action.render_trigger(button) : button;
   }
   /** 树行名字前的图标；不传就没有（占位是调用点的事）。 */
@@ -233,7 +237,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     </span> : null}
   </>;
 
-  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && !action && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
+  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && (!action || disclosure_action) && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
   /**
    * 树行的缩进包在外面。
    *

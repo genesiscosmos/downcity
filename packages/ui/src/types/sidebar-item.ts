@@ -5,8 +5,8 @@ import type * as React from "react";
 /** 行的尺寸变体。 */
 export type SidebarItemVariant = "agent" | "default" | "settings";
 
-/** icon 为 24px 紧凑图块；avatar 在 32px 图块中铺满头像；tile 在 32px 图块中居中显示 16px 字形。 */
-export type SidebarLeadingShape = "icon" | "avatar" | "tile";
+/** 身份图块：icon 为紧凑图标，avatar 为头像，tile 为资源图标。透明功能位：plain 为 16px 字形，disclosure 为 14px 展开箭头。 */
+export type SidebarLeadingShape = "icon" | "avatar" | "tile" | "plain" | "disclosure";
 
 /** 允许的行首槽宽。 */
 export type SidebarLeadingWidth = 0 | 24 | 32;
@@ -98,7 +98,7 @@ export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentP
   readonly tone?: SidebarItemTone;
   /** 行首节点（图标 / 头像 / 带底块的图标）。 */
   readonly leading?: React.ReactNode;
-  /** 行首图块内容。`agent` 默认使用 avatar，其余行默认使用紧凑 icon。 */
+  /** 行首外观。`agent` 默认使用 avatar，其余行默认使用 icon；功能图标显式选择 plain 或 disclosure。 */
   readonly leading_shape?: SidebarLeadingShape;
   /** 非树行的独立行首操作；省略时图块属于主标签的点击区域。 */
   readonly leading_action?: SidebarLeadingAction;
@@ -236,7 +236,7 @@ export interface SidebarRowActionProps {
 /** 行首展示参数。 */
 export interface SidebarLeadingProps {
   /** 图标或头像。 */ children?: React.ReactNode;
-  /** icon 为 24px 紧凑图标；avatar 为 32px 头像；tile 为 32px 资源图标。 */ shape?: SidebarLeadingShape;
+  /** avatar 和 tile 使用 32px 身份槽；icon、plain 和 disclosure 使用 24px 紧凑槽。 */ shape?: SidebarLeadingShape;
   /** 独立于字形尺寸的右下角状态标记，不参与图块裁切。 */ indicator?: React.ReactNode;
   /** 是否保留独立交互入口的无障碍语义。 */ interactive?: boolean;
   /** 附加布局样式。 */ class_name?: string;

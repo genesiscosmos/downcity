@@ -1,8 +1,14 @@
 /** Task 自己解释定义中的 Agent 强引用；存储格式变化只影响 Task owner。 */
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { TaskDefinitionV1 } from "../types/Task.js";
 import { parseTaskDefinition } from "./Model.js";
 import { getTaskRootDir, getTaskPath } from "./Paths.js";
+
+/** 只把实际执行者计入强引用。个人提醒由调度器直接发送，来源和投递地址都不参与执行。 */
+export function task_agent_ids(task: Pick<TaskDefinitionV1, "kind" | "agent_id">): string[] {
+  return task.kind !== "user" && task.agent_id ? [task.agent_id] : [];
+}
 
 /** 只读正式定义，不初始化仓储或调度器，不读取执行正文。 */
 export async function read_task_agent_references(storage_path: string, agent_id: string): Promise<Record<string, unknown>[]> {
@@ -18,7 +24,7 @@ export async function read_task_agent_references(storage_path: string, agent_id:
     if (text === null) continue;
     const parsed = parseTaskDefinition({ taskId: entry.name, text, task_file_path: file_path, data_path: storage_path });
     if (!parsed.ok) throw new Error(`Cannot verify Task references: ${entry.name}`);
-    if ([parsed.task.agent_id, parsed.task.source_agent_id, parsed.task.delivery_session?.agent_id].includes(agent_id)) references.push({ kind: "task", task_id: entry.name });
+    if (task_agent_ids(parsed.task).includes(agent_id)) references.push({ kind: "task", task_id: entry.name });
   }
   return references;
 }

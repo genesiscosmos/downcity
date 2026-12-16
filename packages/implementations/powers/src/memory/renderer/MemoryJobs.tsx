@@ -19,6 +19,8 @@ interface MemoryJobsProps extends Pick<PowerMainviewComponentProps, "power" | "u
   agent_id?: string;
   /** Agent Profile 内嵌时复用宿主页容器，避免重复 Page 布局。 */
   embedded?: boolean;
+  /** 将当前作用域的处理记录总数显示在首页选择器中。 */
+  on_total?(total: number): void;
 }
 
 const PAGE_SIZE = 20;
@@ -31,7 +33,7 @@ const KIND_LABELS: Record<MemoryJobView["kind"], string> = {
 };
 
 /** One records view shared by the user page and the fixed Agent page. */
-export function MemoryJobs({ power, ui, scope = "user", agent_id, embedded }: MemoryJobsProps) {
+export function MemoryJobs({ power, ui, scope = "user", agent_id, embedded, on_total }: MemoryJobsProps) {
   const { Button, Callout, EmptyState, Group, Inline, ItemMenu, LoadingState, Row, Status, Toolbar } = ui.components;
   const [page, set_page] = useState<MemoryJobsPage>();
   const [offset, set_offset] = useState(0);
@@ -51,6 +53,7 @@ export function MemoryJobs({ power, ui, scope = "user", agent_id, embedded }: Me
         const result = await power.invoke<MemoryJobsPage>("memory.records.list", { ...input, offset, limit: PAGE_SIZE });
         if (disposed) return;
         set_page(result);
+        on_total?.(result.total);
         set_error("");
         if (result.items.some((job) => ["queued", "running", "committing", "retry_wait"].includes(job.status))) {
           timer = setTimeout(() => void load(), 3000);
@@ -65,7 +68,7 @@ export function MemoryJobs({ power, ui, scope = "user", agent_id, embedded }: Me
     return () => { disposed = true; if (timer) clearTimeout(timer); };
   }, [agent_id, scope, offset, power, revision, ui.revision]);
 
-  return <><Toolbar title={embedded ? undefined : "处理记录"} actions={<ItemMenu label="处理记录操作" actions={[{ action_id: "refresh", label: "刷新", disabled: loading, on_select: () => set_revision((value) => value + 1) }]} />} />
+  return <>{embedded && <Toolbar actions={<ItemMenu label="处理记录操作" actions={[{ action_id: "refresh", label: "刷新", disabled: loading, on_select: () => set_revision((value) => value + 1) }]} />} />}
     {error ? <Callout tone="danger">{error}</Callout> : null}
     {loading ? <LoadingState label="正在读取处理记录…" /> : !page?.items.length ? <EmptyState title="还没有处理记录" /> : <>
       <Group>{page.items.map((job) => <Row key={job.job_id} label={KIND_LABELS[job.kind]}

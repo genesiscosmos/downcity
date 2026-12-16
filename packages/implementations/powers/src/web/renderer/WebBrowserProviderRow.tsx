@@ -11,6 +11,7 @@ interface WebBrowserProviderRowProps {
   /** 是否选中本连接方式。 */ selected: boolean;
   /** 写入或测试时禁止操作。 */ disabled: boolean;
   /** 本连接方式待保存的路径或地址。 */ input_value: string;
+  /** 已保存的路径或地址，区别于正在编辑的草稿。 */ saved_value: string;
   /** 选择连接方式，不打开参数。 */ on_select(): void;
   /** 输入修改整页草稿。 */ on_value_change(value: string): void;
   /** 宿主统一行和输入组件。 */ components: PowerRendererUiComponents;
@@ -20,8 +21,10 @@ interface WebBrowserProviderRowProps {
 export function WebBrowserProviderRow(props: WebBrowserProviderRowProps) {
   const [expanded, set_expanded] = useState(false);
   const { Input } = props.components;
+  // 本机可自动发现，远程连接需要已保存的地址。清空地址时立即停止接受新的选择。
+  const configured = props.saved_value.trim() && props.input_value.trim() ? true : props.value === "local" ? undefined : false;
   return <WebProviderRow value={props.value} label={props.label} group_name={props.group_name} selected={props.selected} disabled={props.disabled}
-    expanded={expanded} action={expanded ? "收起" : "配置"} on_select={props.on_select} on_toggle={() => set_expanded((value) => !value)} components={props.components}>
+    configured={configured} icon={configured === false ? "add" : "edit"} expanded={expanded} action={expanded ? "收起" : "配置"} on_select={props.on_select} on_toggle={() => set_expanded((value) => !value)} components={props.components}>
     <label style={{ display: "flex", flexDirection: "column", gap: ".5rem", fontSize: "var(--text-xs, .75rem)", color: "var(--muted-foreground)" }}>{props.value === "local" ? "Chrome 路径" : "CDP 地址"}
       <Input fill value={props.input_value} disabled={props.disabled} placeholder={props.value === "local" ? "留空自动发现" : "http://host:port"} on_value_change={props.on_value_change} />
     </label>

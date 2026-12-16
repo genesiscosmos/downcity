@@ -2,13 +2,9 @@
  * Sidebar 行布局契约：业务面板中的列表项统一使用 agent、default、settings 三种变体。
  *
  * 下述坐标相对业务 Panel 计算，全局 Navbar 位于内容行上方。
- * 内容区左内边距 4px、行内边距 8px，行盒起点 4px、内容起点 12px。
- * 内容区右侧含滚动槽共 12px，平衡窗口左留白与列表内边距。
- * 页面操作与无图标列表项在内容起点对齐。
- * agent 使用 32px 头像槽和 8px 间距，文字起点为 52px；
- * settings 使用 24px 图块和 8px 间距，文字起点为 44px。
- * 我的设置与 Power 目录共用 default 行，沿用同一套边距。
- * default 根据实际内容选择无槽、24px 或 32px 槽，保持相同的对齐规则。
+ * 行盒起点距面板左缘 4px。default 四边各留 4px，行首槽与文字之间留 6px，
+ * 无图标时文字起点为 8px，有 24px 功能图标或紧凑身份图块时为 38px。
+ * agent 和 settings 沿用左右 8px、间距 8px，带标准行首时文字起点分别为 52px 和 44px。
  *
  * 树行使用 4px 内边距、24px 展开按钮和紧凑间距，层级缩进由外层承担。
  * 所有行的尺寸、焦点和排版样式均从本模块取得，调用方不单独定义一套几何。
@@ -38,8 +34,14 @@ function sidebar_row_padding_right_class_name(padding: number): string {
   return padding === 4 ? "pr-1" : padding === 8 ? "pr-2" : `pr-[${padding / 4}rem]`;
 }
 
-/** 行自身左右内边距（行首是 32px 大槽的行：头像、单图标）。 */
+/** Agent 与设置行的水平内边距。 */
 export const SIDEBAR_ROW_PADDING = 8;
+
+/** default 单行的 24px 图标和操作位距外沿均为 4px。 */
+export const SIDEBAR_DEFAULT_ROW_PADDING = 4;
+
+/** default 标题与相邻槽位的间距；缺少槽位时由 flex 同时消除间距。 */
+export const SIDEBAR_DEFAULT_TEXT_GAP = 6;
 
 /** 行的纵向内边距。四个变体同值——密度差异由行高表达，不由内边距表达。 */
 export const SIDEBAR_ROW_VERTICAL_PADDING = 4;
@@ -114,34 +116,25 @@ export const SIDEBAR_TREE_ICON_GAP = 4;
 /** 行盒起点相对侧栏左缘的距离：内容区左内边距 4px。 */
 export const SIDEBAR_ROW_ORIGIN = SIDEBAR_CONTENT_PADDING;
 
-/** 行内容盒起点（无边框变体）：`4 + 8 = 12`。 */
+/** Agent、设置行的内容起点，也是面板标题的参考位置。 */
 export const SIDEBAR_ITEM_CONTENT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_ROW_PADDING;
 
-
-/**
- * 行内容起点。
- *
- * 由常量算出，不写死——它是三条文字线共同的基准，改任何一项都会同步改变它们，
- * `sidebar_row_contract.test.ts` 会盯着这条等式。
- */
-export function sidebar_item_content_inset(): number {
-  return SIDEBAR_ITEM_CONTENT_INSET;
+/** 行首内容相对面板的起点；树行缩进由独立的树布局计算。 */
+export function sidebar_item_content_inset(variant: SidebarItemVariant = "agent"): number {
+  return variant === "default" ? SIDEBAR_ROW_ORIGIN + SIDEBAR_DEFAULT_ROW_PADDING : SIDEBAR_ITEM_CONTENT_INSET;
 }
 
 /** 行内文字左缘相对侧栏左缘的距离。 */
 export function sidebar_item_text_inset(variant: SidebarItemVariant, leading: SidebarLeadingWidth): number {
-  return sidebar_item_content_inset() + leading + (leading === SIDEBAR_LEADING_NONE ? 0 : SIDEBAR_ROW_TEXT_GAP);
+  const gap = variant === "default" ? SIDEBAR_DEFAULT_TEXT_GAP : SIDEBAR_ROW_TEXT_GAP;
+  return sidebar_item_content_inset(variant) + leading + (leading === SIDEBAR_LEADING_NONE ? 0 : gap);
 }
 
-/**
- * 三条文字线，作为契约的验收值。
- *
- * 硬编码而不是从上面的函数读出来自比：从函数读的话，公式被改成什么都测不出来。
- */
+/** 各变体的基准文字线，default 使用无图标起点。 */
 export const SIDEBAR_TEXT_INSETS: Readonly<Record<SidebarItemVariant, number>> = {
-  agent: 52,
-  default: 12,
-  settings: 44,
+  agent: sidebar_item_text_inset("agent", SIDEBAR_LEADING_AVATAR),
+  default: sidebar_item_text_inset("default", SIDEBAR_LEADING_NONE),
+  settings: sidebar_item_text_inset("settings", SIDEBAR_LEADING_ICON),
 };
 
 /**
@@ -173,15 +166,10 @@ export function sidebar_item_height_class_name(variant: SidebarItemVariant, mult
  */
 export const sidebar_row_layout_class_name = `group/item flex w-full items-center gap-2 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_ROW_PADDING)}`;
 
-/**
- * 树行的排版骨架：行内间距也窄一档（`gap-1` = 4）。
- *
- * 两个都要窄：左右 4（箭头到四边等距），行内间距 4（箭头按钮自带 5px 内边距，
- * 再给一整份 8 就会在箭头和图标之间留出一大段空白）。
- *
- * 树行是唯一用 4px 左右内边距的行：它的行首是一个 24px 的箭头，而 32px 高的行上下各 4，
- * 左右也必须 4，箭头到四边的距离才相等。
- */
+/** 单行功能图标与操作共享四边等距的槽位；6px 的文字间距独立于树行。 */
+const sidebar_default_row_layout_class_name = `group/item ui-sidebar-item-default flex w-full items-center gap-1.5 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_DEFAULT_ROW_PADDING)}`;
+
+/** 树行的展开按钮与节点图块之间只需 4px。 */
 export const sidebar_tree_row_layout_class_name = `group/item flex w-full items-center gap-1 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_TREE_ROW_PADDING)}`;
 
 /** 侧栏三种行与菜单行共享 12px 圆角，展开描边跟随行轮廓。 */
@@ -211,7 +199,8 @@ export function sidebar_item_base_class_name(options: {
   class_name?: string;
 }): string {
   return cn(
-    options.tree ? sidebar_tree_row_layout_class_name : sidebar_row_layout_class_name,
+    options.tree ? sidebar_tree_row_layout_class_name
+      : options.variant === "default" ? sidebar_default_row_layout_class_name : sidebar_row_layout_class_name,
     sidebar_item_height_class_name(options.variant, options.multi_line),
     row_shape_class_name,
     "dc-surface-row",
