@@ -26,7 +26,7 @@ export function BusinessSessionList({ entries, selected, on_select, locale = "en
   return <>{rows.map(entry => {
     const pinned = pins.includes(entry.id);
     return <SidebarExampleActions key={entry.id} trigger={<Button size="icon" aria-label={is_zh ? `${entry.title} 操作` : `${entry.title} actions`}><MoreHorizontal /></Button>}
-      render_target={menu => <SidebarItem variant="default" title={entry.title} pinned={pinned} pinned_label={is_zh ? "已置顶" : "Pinned"}
+      render_target={menu => <SidebarItem variant="compact" title={entry.title} pinned={pinned} pinned_label={is_zh ? "已置顶" : "Pinned"}
         leading={<MessageCircle />} menu={menu} active={selected === entry.id} on_select={() => on_select(entry)}
         title_suffix={entry.child_count ? <span className="dc-count rounded-chip px-1.5 py-0.5 text-2xs tabular-nums" aria-label={is_zh ? `${entry.child_count} 个后代会话` : `${entry.child_count} descendant Sessions`}>{entry.child_count}</span> : undefined} />}>
       <Menu.Item onClick={() => set_pins(current => current.includes(entry.id) ? current.filter(id => id !== entry.id) : [...current, entry.id])}>

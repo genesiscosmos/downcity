@@ -1,10 +1,10 @@
 /**
- * Sidebar 行布局契约：业务面板中的列表项统一使用 agent、default、settings 三种变体。
+ * Sidebar 行布局契约：业务面板中的列表项统一使用 compact、default、rich 三种变体。
  *
  * 下述坐标相对业务 Panel 计算，全局 Navbar 位于内容行上方。
- * 行盒起点距面板左缘 4px。default 四边各留 4px，行首槽与文字之间留 6px，
+ * 行盒起点距面板左缘 4px。compact 四边各留 4px，行首槽与文字之间留 6px，
  * 无图标时文字起点为 8px，有 24px 功能图标或紧凑身份图块时为 38px。
- * agent 和 settings 沿用左右 8px、间距 8px，带标准行首时文字起点分别为 52px 和 44px。
+ * rich 和 default 沿用左右 8px、间距 8px，带标准行首时文字起点分别为 52px 和 44px。
  *
  * 树行使用 4px 内边距、24px 展开按钮和紧凑间距，层级缩进由外层承担。
  * 所有行的尺寸、焦点和排版样式均从本模块取得，调用方不单独定义一套几何。
@@ -34,16 +34,16 @@ function sidebar_row_padding_right_class_name(padding: number): string {
   return padding === 4 ? "pr-1" : padding === 8 ? "pr-2" : `pr-[${padding / 4}rem]`;
 }
 
-/** Agent 与设置行的水平内边距。 */
+/** rich 与 default 行的水平内边距。 */
 export const SIDEBAR_ROW_PADDING = 8;
 
-/** default 单行的 24px 图标和操作位距外沿均为 4px。 */
-export const SIDEBAR_DEFAULT_ROW_PADDING = 4;
+/** compact 单行的 24px 图标和操作位距外沿均为 4px。 */
+export const SIDEBAR_COMPACT_ROW_PADDING = 4;
 
-/** default 标题与相邻槽位的间距；缺少槽位时由 flex 同时消除间距。 */
-export const SIDEBAR_DEFAULT_TEXT_GAP = 6;
+/** compact 标题与相邻槽位的间距；缺少槽位时由 flex 同时消除间距。 */
+export const SIDEBAR_COMPACT_TEXT_GAP = 6;
 
-/** 行的纵向内边距。四个变体同值——密度差异由行高表达，不由内边距表达。 */
+/** 行的纵向内边距。三个变体同值——密度差异由行高表达，不由内边距表达。 */
 export const SIDEBAR_ROW_VERTICAL_PADDING = 4;
 
 /** 会话摘要行沿用 40px 最小高度；由共享契约拥有，业务不再写行高字面量。 */
@@ -116,25 +116,25 @@ export const SIDEBAR_TREE_ICON_GAP = 4;
 /** 行盒起点相对侧栏左缘的距离：内容区左内边距 4px。 */
 export const SIDEBAR_ROW_ORIGIN = SIDEBAR_CONTENT_PADDING;
 
-/** Agent、设置行的内容起点，也是面板标题的参考位置。 */
+/** rich、default 行的内容起点，也是面板标题的参考位置。 */
 export const SIDEBAR_ITEM_CONTENT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_ROW_PADDING;
 
 /** 行首内容相对面板的起点；树行缩进由独立的树布局计算。 */
-export function sidebar_item_content_inset(variant: SidebarItemVariant = "agent"): number {
-  return variant === "default" ? SIDEBAR_ROW_ORIGIN + SIDEBAR_DEFAULT_ROW_PADDING : SIDEBAR_ITEM_CONTENT_INSET;
+export function sidebar_item_content_inset(variant: SidebarItemVariant = "default"): number {
+  return variant === "compact" ? SIDEBAR_ROW_ORIGIN + SIDEBAR_COMPACT_ROW_PADDING : SIDEBAR_ITEM_CONTENT_INSET;
 }
 
 /** 行内文字左缘相对侧栏左缘的距离。 */
 export function sidebar_item_text_inset(variant: SidebarItemVariant, leading: SidebarLeadingWidth): number {
-  const gap = variant === "default" ? SIDEBAR_DEFAULT_TEXT_GAP : SIDEBAR_ROW_TEXT_GAP;
+  const gap = variant === "compact" ? SIDEBAR_COMPACT_TEXT_GAP : SIDEBAR_ROW_TEXT_GAP;
   return sidebar_item_content_inset(variant) + leading + (leading === SIDEBAR_LEADING_NONE ? 0 : gap);
 }
 
-/** 各变体的基准文字线，default 使用无图标起点。 */
+/** 各变体的基准文字线，compact 使用无图标起点。 */
 export const SIDEBAR_TEXT_INSETS: Readonly<Record<SidebarItemVariant, number>> = {
-  agent: sidebar_item_text_inset("agent", SIDEBAR_LEADING_AVATAR),
-  default: sidebar_item_text_inset("default", SIDEBAR_LEADING_NONE),
-  settings: sidebar_item_text_inset("settings", SIDEBAR_LEADING_ICON),
+  rich: sidebar_item_text_inset("rich", SIDEBAR_LEADING_AVATAR),
+  compact: sidebar_item_text_inset("compact", SIDEBAR_LEADING_NONE),
+  default: sidebar_item_text_inset("default", SIDEBAR_LEADING_ICON),
 };
 
 /**
@@ -142,14 +142,14 @@ export const SIDEBAR_TEXT_INSETS: Readonly<Record<SidebarItemVariant, number>> =
  *
  * 由行盒起点、紧凑行的左右内边距（4，与纵向同值）、箭头、箭头到图标的间距（4）、
  * 图标与图标到文字的间距（4）相加得到，再加 `12 × depth`。
- * 它不是一条新的对齐基准：树行就是 `default` 行，只是行首多了箭头与图标两件东西。
+ * 它不是一条新的对齐基准：树行就是 `compact` 行，只是行首多了箭头与图标两件东西。
  */
 export const SIDEBAR_TREE_TEXT_INSET = SIDEBAR_ROW_ORIGIN + SIDEBAR_TREE_ROW_PADDING + SIDEBAR_TREE_CHEVRON + SIDEBAR_TREE_CHEVRON_GAP + SIDEBAR_TREE_ICON + SIDEBAR_TREE_ICON_GAP;
 
-/** 默认行 32px 高度可容纳 24px 图块和上下各 4px 的留白。 */
+/** 紧凑行 32px 高度可容纳 24px 图块和上下各 4px 的留白。 */
 export function sidebar_item_height_class_name(variant: SidebarItemVariant, multi_line = false): string {
-  if (variant === "agent") return multi_line ? "min-h-(--ui-control-height-48)" : "min-h-(--ui-control-height-44)";
-  return variant === "settings" ? "min-h-(--ui-control-height-40)" : "min-h-(--ui-control-height-32)";
+  if (variant === "rich") return multi_line ? "min-h-(--ui-control-height-48)" : "min-h-(--ui-control-height-44)";
+  return variant === "default" ? "min-h-(--ui-control-height-40)" : "min-h-(--ui-control-height-32)";
 }
 
 /**
@@ -167,7 +167,7 @@ export function sidebar_item_height_class_name(variant: SidebarItemVariant, mult
 export const sidebar_row_layout_class_name = `group/item flex w-full items-center gap-2 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_ROW_PADDING)}`;
 
 /** 单行功能图标与操作共享四边等距的槽位；6px 的文字间距独立于树行。 */
-const sidebar_default_row_layout_class_name = `group/item ui-sidebar-item-default flex w-full items-center gap-1.5 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_DEFAULT_ROW_PADDING)}`;
+const sidebar_compact_row_layout_class_name = `group/item ui-sidebar-item-compact flex w-full items-center gap-1.5 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_COMPACT_ROW_PADDING)}`;
 
 /** 树行的展开按钮与节点图块之间只需 4px。 */
 export const sidebar_tree_row_layout_class_name = `group/item flex w-full items-center gap-1 py-1 text-left ${sidebar_row_padding_class_name(SIDEBAR_TREE_ROW_PADDING)}`;
@@ -191,7 +191,7 @@ export const sidebar_row_focus_class_name = "outline-none";
 export function sidebar_item_base_class_name(options: {
   /** 行变体。 */
   variant: SidebarItemVariant;
-  /** 是否有描述行；只影响 `agent` 变体的行高。 */
+  /** 是否有描述行；只影响 `rich` 变体的行高。 */
   multi_line?: boolean;
   /** 是否是树行：左右内边距 4（与纵向同值）+ 行内间距 4。 */
   tree?: boolean;
@@ -200,7 +200,7 @@ export function sidebar_item_base_class_name(options: {
 }): string {
   return cn(
     options.tree ? sidebar_tree_row_layout_class_name
-      : options.variant === "default" ? sidebar_default_row_layout_class_name : sidebar_row_layout_class_name,
+      : options.variant === "compact" ? sidebar_compact_row_layout_class_name : sidebar_row_layout_class_name,
     sidebar_item_height_class_name(options.variant, options.multi_line),
     row_shape_class_name,
     "dc-surface-row",
@@ -212,7 +212,7 @@ export function sidebar_item_base_class_name(options: {
 export function sidebar_item_class_name(options: {
   /** 行变体。 */
   variant: SidebarItemVariant;
-  /** 是否有描述行；只影响 `agent` 变体的行高。 */
+  /** 是否有描述行；只影响 `rich` 变体的行高。 */
   multi_line?: boolean;
   /** 是否是树行；见 `sidebar_item_base_class_name`。 */
   tree?: boolean;

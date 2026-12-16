@@ -16,7 +16,7 @@ export default function layout_columns_preview() {
           sidebar={
             <Layout.Sidebar className="flex-none w-32" header={<div className="p-3 text-xs">Documents</div>}>
               {documents.map((doc) => (
-                <SidebarItem key={doc.title} variant="default" title={doc.title}
+                <SidebarItem key={doc.title} variant="compact" title={doc.title}
                   active={doc === current} on_select={() => set_current(doc)} />
               ))}
             </Layout.Sidebar>

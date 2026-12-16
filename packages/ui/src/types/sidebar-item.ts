@@ -2,8 +2,8 @@
 
 import type * as React from "react";
 
-/** 行的尺寸变体。 */
-export type SidebarItemVariant = "agent" | "default" | "settings";
+/** 行的布局密度：compact 紧凑行，default 标准行，rich 信息行。 */
+export type SidebarItemVariant = "compact" | "default" | "rich";
 
 /** 身份图块：icon 为紧凑图标，avatar 为头像，tile 为资源图标。透明功能位：plain 为 16px 字形，disclosure 为 14px 展开箭头。 */
 export type SidebarLeadingShape = "icon" | "avatar" | "tile" | "plain" | "disclosure";
@@ -98,13 +98,13 @@ export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentP
   readonly tone?: SidebarItemTone;
   /** 行首节点（图标 / 头像 / 带底块的图标）。 */
   readonly leading?: React.ReactNode;
-  /** 行首外观。`agent` 默认使用 avatar，其余行默认使用 icon；功能图标显式选择 plain 或 disclosure。 */
+  /** 行首外观。`rich` 默认使用 avatar，其余行默认使用 icon；功能图标显式选择 plain 或 disclosure。 */
   readonly leading_shape?: SidebarLeadingShape;
   /** 非树行的独立行首操作；省略时图块属于主标签的点击区域。 */
   readonly leading_action?: SidebarLeadingAction;
   /** 树形行。 */
   readonly tree?: SidebarTreeProps;
-  /** 第二行；不传则整个描述行不渲染，行高随之退回单档。 */
+  /** 可选第二行；仅 rich 会据此切换最小行高。 */
   readonly description?: React.ReactNode;
   /** 尾随元信息（计数、状态文字）。 */
   readonly trailing?: React.ReactNode;
@@ -196,7 +196,7 @@ export interface SidebarRowProps {
   readonly active?: boolean;
   /** 对应的独立业务面板是否展开；与 active 分开表达，使用 raised 表面与 1px 边框。 */
   readonly panel_expanded?: boolean;
-  /** 是否有第二行；只有 `agent` 变体的行高受它影响。 */
+  /** 是否有第二行；只有 `rich` 变体的行高受它影响。 */
   readonly multi_line?: boolean;
   /** 是否是树行（左右内边距 4 + 行内间距 4）。 */
   readonly tree?: boolean;

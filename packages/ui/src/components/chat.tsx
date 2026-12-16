@@ -140,7 +140,7 @@ export function ChatHistory({ threads, current_thread_id, show_header = true, lo
               <Button size="icon" disabled={disabled} title={archive} aria-label={`${archive}: ${name}`}
                 onClick={() => void on_archive(thread.id)}><Archive /></Button>
             ) : undefined;
-            return <SidebarItem key={thread.id} variant="default" title={name} current_kind="true"
+            return <SidebarItem key={thread.id} variant="compact" title={name} current_kind="true"
               active={thread.id === current_thread_id} disabled={disabled} on_select={() => void on_select?.(thread.id)}
               title_suffix={thread.unread ? <span className="dc-chat-unread" role="img" aria-label={label("common:state.unread")} /> : undefined}
               trailing={time || undefined}

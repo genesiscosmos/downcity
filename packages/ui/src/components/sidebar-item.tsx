@@ -38,7 +38,7 @@ import type {
  * 标题与描述是两个块级元素；若它们的父级是 `flex items-center`，它们就会变成
  * **并排的 flex 项**——看起来就是「两个内容挤在一行」。要两行，必须让这一层自己是一列。
  *
- * 描述与标题的间距 `mt-1`（4）不是随手取的：`agent` 双行的行高正是用它算的
+ * 描述与标题的间距 `mt-1`（4）不是随手取的：`rich` 双行的行高正是用它算的
  * （名称 16 + 4 + 描述 15 = 35 → 48），改这里必须同步行高。
  */
 function SidebarRowTitleArea({ title, title_suffix, tag, description, pinned = false, pinned_label = "Pinned", tone = "default", title_class_name }: SidebarRowTitleAreaProps) {
@@ -117,7 +117,7 @@ export function SidebarSubText({ indent = 0, class_name, children }: SidebarSubT
 /**
  * 侧栏的一行。
  *
- * 三种变体（`agent` / `default` / `settings`）× 两种内容（有无行内菜单、有无树形箭头），
+ * 三种变体（`compact` / `default` / `rich`）× 两种内容（有无行内菜单、有无树形箭头），
  * 都由这一个组件覆盖；调用方只描述内容，不描述几何。
  *
  * ## `ref` 与其余 button 属性必须真的落到标签按钮上
@@ -154,8 +154,8 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
   class_name,
   ...rest
 }, ref) {
-  // 只有 `agent` 变体的行高受第二行影响；`default` / `settings` 永远是单行。
-  const multi_line = variant === "agent" && description != null && description !== "";
+  // 只有 `rich` 根据描述切换最小行高；`compact` 和 `default` 保持各自的高度档位。
+  const multi_line = variant === "rich" && description != null && description !== "";
 
   /**
    * 行首：树行的箭头 / 普通行的节点。
@@ -170,7 +170,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
         ? tree.leading
         : <span aria-hidden="true" className={sidebar_tree_chevron_placeholder_class_name} />)
     : leading != null && leading !== false
-      ? <SidebarLeading shape={leading_shape ?? (variant === "agent" ? "avatar" : "icon")} indicator={leading_indicator}>{leading}</SidebarLeading>
+      ? <SidebarLeading shape={leading_shape ?? (variant === "rich" ? "avatar" : "icon")} indicator={leading_indicator}>{leading}</SidebarLeading>
       : null;
   // 树箭头自带动作；没有可见图块时不创建空按钮，也不禁用收窄后的主标签。
   const action = !tree && leading_node ? leading_action : undefined;

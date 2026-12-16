@@ -48,12 +48,12 @@ export default function layout_sidebar_preview() {
     header_actions={<Button size="icon" aria-pressed={Boolean(section)} aria-label={zh ? "设置" : "Settings"} title={zh ? "设置" : "Settings"}
       onClick={() => set_section(section ? "" : sections[0]!)}><Settings /></Button>}>
     {section ? <div className="min-h-0 overflow-y-auto ps-2 pe-[calc(0.5rem-var(--ui-scrollbar-size))] [scrollbar-gutter:stable]">
-      {sections.map(name => <SidebarItem key={name} variant="default" active={section === name} title={name} on_select={() => set_section(name)} />)}
+      {sections.map(name => <SidebarItem key={name} variant="compact" active={section === name} title={name} on_select={() => set_section(name)} />)}
     </div> : <div className="min-h-0 space-y-0.5 overflow-x-hidden overflow-y-auto ps-2 pe-[calc(0.5rem-var(--ui-scrollbar-size))] [scrollbar-gutter:stable]">
       {visible.map(item => {
         const pinned = pins.includes(item.id);
-        return <SidebarItem key={item.id} variant="agent" title={item.name} pinned={pinned}
-          leading_shape={item.kind === "Session" ? "circle" : "avatar"}
+        return <SidebarItem key={item.id} variant="rich" title={item.name} pinned={pinned}
+          leading_shape={item.kind === "Session" ? "tile" : "avatar"}
           leading={item.kind === "Workspace" ? <Avatar className="rounded-[0.625rem]">
             <AvatarFallback style={color(item.id).tile}><Folder fill="currentColor" className="size-4" /></AvatarFallback>
           </Avatar> : <item.icon className={item.kind === "Session" ? "size-4" : undefined} />}
@@ -66,7 +66,7 @@ export default function layout_sidebar_preview() {
   </Layout.Sidebar>;
   const page = <Layout.Main><Layout.Header title={section || current.name} /><Layout.Body>
     <div className="p-4 text-xs">{section || (selected === "project" ? items.filter(item => item.kind === "Session").map(item =>
-      <SidebarItem key={item.id} variant="default" title={item.name} on_select={() => set_selected(item.id)} />) : current.kind)}</div>
+      <SidebarItem key={item.id} variant="compact" title={item.name} on_select={() => set_selected(item.id)} />) : current.kind)}</div>
   </Layout.Body></Layout.Main>;
   return <div className="grid h-96 w-full grid-cols-[minmax(0,15rem)_minmax(0,1fr)] overflow-hidden rounded-lg border border-line">{sidebar}{page}</div>;
 }

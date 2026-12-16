@@ -99,21 +99,21 @@
   height: 100%;
   border-radius: 0;
 }
-/* default 的紧凑图块和两端按钮向内缩一个间距单位，与行轮廓同心。直角主题下限为零。 */
-.ui-sidebar-item-default {
+/* compact 的紧凑图块和两端按钮向内缩一个间距单位，与行轮廓同心。直角主题下限为零。 */
+.ui-sidebar-item-compact {
   --sidebar-inner-radius: max(0px, var(--ui-radius-surface) - var(--ui-spacing));
 }
-.ui-sidebar-item-default > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
-.ui-sidebar-item-default > [data-sidebar-leading-action] > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
-.ui-sidebar-item-default > [data-sidebar-leading-action].dc-button,
-.ui-sidebar-item-default > [data-sidebar-actions] .dc-button:not(.dc-button-shape-pill) {
+.ui-sidebar-item-compact > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
+.ui-sidebar-item-compact > [data-sidebar-leading-action] > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
+.ui-sidebar-item-compact > [data-sidebar-leading-action].dc-button,
+.ui-sidebar-item-compact > [data-sidebar-actions] .dc-button:not(.dc-button-shape-pill) {
   border-radius: var(--sidebar-inner-radius);
   corner-shape: var(--ui-corner-shape);
 }
 /* 普通行操作使用 16px 字形，分组两端沿用紧凑按钮的 14px 字形。 */
-.ui-sidebar-item-default > [data-sidebar-actions] { --ui-control-icon-size: var(--ui-icon-size-16); }
+.ui-sidebar-item-compact > [data-sidebar-actions] { --ui-control-icon-size: var(--ui-icon-size-16); }
 /* 仅将分组按钮的绘制区域内缩 2px：24px 命中区保持原位，背景为 20px、内圆角为 6px。 */
-.ui-sidebar-item-default:has(> [data-sidebar-leading-action] > [data-sidebar-leading="disclosure"]) {
+.ui-sidebar-item-compact:has(> [data-sidebar-leading-action] > [data-sidebar-leading="disclosure"]) {
   & > [data-sidebar-actions] { --ui-control-icon-size: inherit; }
   & > [data-sidebar-leading-action],
   & > [data-sidebar-actions] > .dc-button[aria-expanded] {
