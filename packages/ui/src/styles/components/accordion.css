@@ -9,7 +9,7 @@
   .dc-accordion:where([data-variant="separated"]) {
     display: grid;
     gap: calc(var(--ui-spacing) * 2);
-    --accordion-item-fill: var(--surface-container-background, var(--surface-object-background));
+    --accordion-item-fill: var(--_container-fill, var(--fill));
   }
   .dc-accordion:where([data-variant="separated"]) > .dc-surface-content > .dc-accordion-item {
     background-color: var(--accordion-item-fill);
@@ -21,7 +21,7 @@
     corner-shape: var(--ui-corner-shape);
   }
   .dc-accordion:where(:not([data-variant="separated"])) > .dc-surface-content > .dc-accordion-item + .dc-accordion-item {
-    border-block-start: 1px solid var(--surface-divider);
+    border-block-start: 1px solid var(--divider);
   }
   .dc-accordion-item { min-width: 0; --accordion-indent: 0px; }
   .dc-accordion-item:has(> .dc-accordion-header > .dc-accordion-trigger > .dc-accordion-leading) {
@@ -47,7 +47,7 @@
   }
   .dc-accordion-heading { min-width: 0; flex: 1; display: grid; gap: calc(var(--ui-spacing) * .5); overflow-wrap: anywhere; }
   .dc-accordion-leading, .dc-accordion-trailing, .dc-accordion-description, .dc-accordion-chevron {
-    color: var(--surface-muted-foreground);
+    color: var(--muted-foreground);
   }
   .dc-accordion-leading { display: grid; place-items: center; width: calc(var(--ui-spacing) * 4); flex: none; }
   .dc-accordion-leading > svg { width: 100%; height: auto; }
@@ -68,7 +68,7 @@
   .dc-accordion-content {
     height: var(--accordion-panel-height);
     overflow: hidden;
-    color: var(--surface-muted-foreground);
+    color: var(--muted-foreground);
     font-size: var(--ui-font-size-sm);
     line-height: var(--ui-line-height-base);
     transition: height var(--accordion-duration) var(--ui-ease-standard), opacity var(--accordion-duration) var(--ui-ease-standard);

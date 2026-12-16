@@ -1,13 +1,13 @@
-/** Selector 与 Tabs 共用一个轨道和选项。指示器锚定选项自身，动态标签、缩放与换行无需测量。 */
+/** Selector 与 Tabs 共用轨道、折叠菜单和选项。指示器锚定选项自身。 */
 @layer components {
   .dc-selector {
     --selector-height: var(--ui-control-height-24);
     --selector-padding: var(--ui-control-padding-x-default);
     --selector-size: var(--ui-font-size-2xs);
     --selector-inset: var(--ui-spacing);
-    --selector-hover: var(--navigation-selected-hover-background, var(--surface-navigation-hover));
-    --selector-fill: var(--navigation-selected-background, var(--surface-navigation-selected));
-    --selector-pressed: var(--navigation-selected-pressed-background, var(--surface-navigation-pressed));
+    --selector-hover: var(--navigation-selected-hover-background, var(--selected-fill-hover));
+    --selector-fill: var(--navigation-selected-background, var(--selected-fill));
+    --selector-pressed: var(--navigation-selected-pressed-background, var(--selected-fill-pressed));
     display: inline-flex;
     align-items: center;
     flex: none;
@@ -16,8 +16,8 @@
     min-width: 0;
     padding: var(--selector-inset);
     border-radius: 9999px;
-    background: var(--navigation-background, var(--surface-navigation-background));
-    color: var(--navigation-foreground);
+    background: var(--navigation-background, var(--fill));
+    color: var(--muted-foreground);
   }
   .dc-selector:where([data-size="sm"]) {
     --selector-inset: calc(var(--ui-spacing) * .5);
@@ -28,6 +28,20 @@
     --selector-size: var(--ui-font-size-sm);
     --selector-padding: var(--ui-control-padding-x-large);
   }
+  .dc-selector:where([data-orientation="horizontal"]) {
+    box-sizing: border-box;
+    flex: 0 1 auto;
+    width: var(--selector-natural-width, max-content);
+    min-height: calc(var(--selector-height) + 2 * var(--selector-inset));
+  }
+  .dc-selector-options {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+    overflow: clip;
+  }
   .dc-selector:where([data-full-width="true"]) { width: 100%; }
   .dc-selector:where([data-orientation="vertical"]) {
     min-width: min(var(--ui-navigation-min-width), 100%);
@@ -37,9 +51,35 @@
     border-radius: calc(var(--selector-height) / 2 + var(--selector-inset));
   }
   .dc-selector:where([data-orientation="vertical"][data-size="default"]) { --selector-height: var(--ui-control-height-32); }
-  .dc-selector:where([data-orientation="vertical"]) > .dc-selector-item { width: 100%; }
-  .dc-selector:where([data-full-width="true"]:not([data-orientation="vertical"])) > .dc-selector-item { flex: 1 1 0; }
+  .dc-selector:where([data-orientation="vertical"]) > .dc-selector-options {
+    width: 100%;
+    flex-direction: column;
+    gap: var(--ui-spacing);
+  }
+  .dc-selector:where([data-orientation="vertical"]) .dc-selector-item { width: 100%; }
+  .dc-selector:where([data-full-width="true"][data-orientation="horizontal"]) .dc-selector-options > .dc-selector-item { flex: 1 1 0; }
+  .dc-selector:where([data-orientation="horizontal"]:not([data-single])) .dc-selector-options > .dc-selector-item { min-width: max-content; }
+  /* 保留自然尺寸供 ResizeObserver 观察，隐藏项不占空间、不响应键盘。 */
+  .dc-selector[data-orientation="horizontal"] .dc-selector-item[data-folded] {
+    position: absolute;
+    inset: 0 auto auto 0;
+    visibility: hidden;
+    width: max-content;
+  }
+  .dc-selector[data-measuring] .dc-selector-options > .dc-selector-item {
+    flex: none;
+    width: max-content;
+    min-width: max-content;
+  }
+  .dc-selector .dc-selector-more {
+    flex: none;
+    width: var(--selector-height);
+    padding: 0;
+  }
+  .dc-selector[data-variant="line"] .dc-selector-more { width: calc(var(--selector-height) + 2 * var(--selector-inset)); }
+  .dc-selector-more svg { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
   .dc-selector-item {
+    box-sizing: border-box;
     display: inline-flex;
     position: relative;
     isolation: isolate;
@@ -52,7 +92,7 @@
     border-radius: 9999px;
     outline: none;
     background: transparent;
-    color: var(--navigation-foreground);
+    color: var(--muted-foreground);
     font-size: var(--selector-size);
     font-weight: 400;
     line-height: normal;
@@ -71,6 +111,7 @@
     overflow-x: clip;
     pointer-events: none;
   }
+  .dc-selector-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dc-selector-label svg { flex: none; }
   .dc-selector-label svg:where(:not([class*="size-"])) { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
   .dc-selector-item::before {
@@ -83,13 +124,13 @@
     pointer-events: none;
   }
   .dc-selector-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible)) {
-    color: var(--navigation-hover-foreground);
+    color: var(--foreground);
   }
   .dc-selector-item:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):is(:hover, :focus-visible))::before {
     background: var(--selector-hover);
   }
   .dc-selector-item:where([aria-selected="true"], [aria-checked="true"], [aria-expanded="true"]) {
-    color: var(--navigation-selected-foreground);
+    color: var(--selected-foreground);
   }
   .dc-selector-item:where([aria-selected="true"], [aria-checked="true"], [aria-expanded="true"])::before {
     background: var(--selector-fill);
@@ -100,38 +141,33 @@
   /* 线形选项保留同一内容区与交互反馈，仅替换选中标记。 */
   .dc-selector:where([data-variant="line"]) {
     --selector-fill: transparent;
-    --selector-hover: var(--navigation-hover-background, var(--surface-field-hover));
-    --selector-pressed: var(--navigation-pressed-background, var(--surface-field-focus));
+    --selector-hover: var(--navigation-hover-background, var(--action-hover));
+    --selector-pressed: var(--navigation-pressed-background, var(--action-pressed));
     border-radius: 0;
     padding: 0;
     background: transparent;
-    box-shadow: inset 0 -1px var(--navigation-divider, var(--surface-divider));
+    box-shadow: inset 0 -1px var(--navigation-divider, var(--divider));
   }
-  .dc-selector:where([data-variant="line"]) > .dc-selector-item {
+  .dc-selector:where([data-variant="line"]) .dc-selector-item {
     height: calc(var(--selector-height) + 2 * var(--selector-inset));
     border-radius: 0;
   }
-  .dc-selector:where([data-variant="line"]) > .dc-selector-item:where([aria-checked="true"], [aria-selected="true"])::after {
+  .dc-selector:where([data-variant="line"]) .dc-selector-item:where([aria-checked="true"], [aria-selected="true"])::after {
     content: "";
     position: absolute;
     inset-inline: 0;
     bottom: 0;
     height: 2px;
-    background: var(--navigation-indicator);
+    background: var(--navigation-indicator, var(--foreground));
   }
-  .dc-selector:where([data-variant="line"][data-orientation="vertical"]) { box-shadow: inset -1px 0 var(--navigation-divider, var(--surface-divider)); }
-  .dc-selector:where([data-variant="line"][data-orientation="vertical"]) > .dc-selector-item::after {
+  .dc-selector:where([data-variant="line"][data-orientation="vertical"]) { box-shadow: inset -1px 0 var(--navigation-divider, var(--divider)); }
+  .dc-selector:where([data-variant="line"][data-orientation="vertical"]) .dc-selector-item::after {
     inset-inline: auto 0;
     inset-block: 0;
     width: 2px;
     height: auto;
   }
-  /* 外部路由导航保留项目原宽，窄屏只横向滚动选项，不挤压计数。 */
-  .dc-selector.dc-power-navigation {
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .dc-power-navigation > .dc-selector-item { flex: none; }
+  /* Power 导航仅覆盖线形尺寸，溢出由共用轨道处理。 */
   .dc-power-navigation[data-variant="line"] {
     width: 100%;
     --selector-height: var(--ui-control-height-36);
@@ -139,7 +175,7 @@
     --selector-size: var(--ui-font-size-xs);
     --selector-padding: calc(var(--ui-spacing) * 3);
   }
-  .dc-power-navigation[data-variant="line"] > .dc-selector-item::after {
+  .dc-power-navigation[data-variant="line"] .dc-selector-item::after {
     inset-inline: calc(var(--ui-spacing) * 2);
     border-radius: 999px;
   }

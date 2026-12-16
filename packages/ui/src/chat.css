@@ -15,7 +15,7 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    color: var(--chat-foreground);
+    color: var(--foreground);
   }
   .dc-chat-body, .dc-chat-scroll, .dc-chat-history-scroll {
     position: relative;
@@ -35,7 +35,7 @@
   }
   .dc-chat-header { flex: none; height: var(--ui-control-height-40); padding-inline: .5rem; }
   .dc-chat-header-title > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dc-chat-header-title small { color: var(--chat-muted-foreground); font-weight: 400; }
+  .dc-chat-header-title small { color: var(--muted-foreground); font-weight: 400; }
   .dc-chat-header-drag { min-width: 0; flex: 1; height: 100%; }
   .dc-chat-conversation {
     flex: 1;
@@ -58,20 +58,20 @@
     gap: .375rem;
     padding-block: .5rem;
     text-align: center;
-    color: var(--chat-muted-foreground);
+    color: var(--muted-foreground);
     font-size: .75rem;
   }
   .dc-chat-earlier > p { margin: 0; color: var(--chat-error-foreground); }
   .dc-chat-conversation-content:has(> .dc-chat-empty) { display: flex; flex-direction: column; }
   .dc-chat-empty { justify-content: center; flex: 1 0 auto; }
-  .dc-chat-empty h2 { margin: 0; color: var(--chat-foreground); font-size: .9rem; font-weight: 600; }
+  .dc-chat-empty h2 { margin: 0; color: var(--foreground); font-size: .9rem; font-weight: 600; }
   .dc-chat-empty p { margin: 0; max-width: 20rem; }
   .dc-chat-input-root { display: flex; flex: none; flex-direction: column; min-width: 0; gap: .5rem; }
   .dc-chat-input-root:empty { display: none; }
   .dc-chat-history { container-type: inline-size; }
-  .dc-chat-history-title { flex: none; padding: .5rem .75rem; color: var(--chat-muted-foreground); }
+  .dc-chat-history-title { flex: none; padding: .5rem .75rem; color: var(--muted-foreground); }
   .dc-chat-history-list { box-sizing: border-box; width: 100%; padding: .25rem .5rem; }
-  .dc-chat-history-state { justify-content: center; padding-block: 1rem; color: var(--chat-muted-foreground); font-weight: 400; }
+  .dc-chat-history-state { justify-content: center; padding-block: 1rem; color: var(--muted-foreground); font-weight: 400; }
   .dc-chat-unread { display: inline-block; width: .375rem; height: .375rem; border-radius: 50%; background: var(--chat-link-foreground); }
   @container (width < 16rem) {
     .dc-chat-history-list .ui-sidebar-item-trailing { display: none; }
@@ -248,7 +248,7 @@
 
 .chat-input-editor li { display: list-item; padding-left: 0.1rem; }
 
-.chat-input-editor li::marker { color: var(--chat-subtle-foreground); }
+.chat-input-editor li::marker { color: var(--subtle-foreground); }
 
 .chat-input-editor li > p { margin: 0; }
 
@@ -269,8 +269,8 @@
   padding: 0.125rem 0.25rem;
   border-radius: var(--radius-chip);
   corner-shape: var(--ui-corner-shape);
-  color: var(--chat-foreground);
-  background: var(--chat-inline-code-background, var(--surface-object-background));
+  color: var(--foreground);
+  background: var(--chat-inline-code-background, var(--fill));
   font-size: 0.92em;
   overflow-wrap: anywhere;
   white-space: break-spaces;
@@ -283,7 +283,7 @@
   border: 0;
   border-radius: var(--radius-control);
   corner-shape: var(--ui-corner-shape);
-  background: var(--chat-detail-background, var(--surface-object-background));
+  background: var(--chat-detail-background, var(--fill));
   font-family: var(--font-mono);
   font-size: 0.92em;
   line-height: var(--leading-chat, 1.65);
@@ -306,7 +306,7 @@
   display: block;
   content: attr(data-code-language);
   margin-bottom: 0.125rem;
-  color: var(--chat-muted-foreground);
+  color: var(--muted-foreground);
   font-size: var(--text-2xs);
   line-height: 1;
   text-transform: lowercase;
@@ -337,7 +337,7 @@
   height: 1lh;
   margin: 0 0.125rem;
   border-radius: 999px;
-  background: var(--chat-reference-background, color-mix(in srgb, var(--surface-reference-background) 94%, var(--chat-reference-foreground)));
+  background: var(--chat-reference-background, color-mix(in srgb, var(--fill) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-foreground);
   vertical-align: baseline;
   font: inherit;
@@ -347,7 +347,7 @@
 }
 
 .chat-reference-block[data-reference-kind="attachment"] {
-  background: var(--chat-reference-background, var(--surface-reference-background));
+  background: var(--chat-reference-background, var(--fill));
 }
 .chat-reference-block a.chat-reference-label:any-link {
   color: inherit;
@@ -404,13 +404,13 @@
 
 .chat-reference-label:hover,
 .chat-reference-action:hover {
-  background: var(--chat-reference-hover-background, color-mix(in srgb, var(--surface-reference-hover) 94%, var(--chat-reference-foreground)));
+  background: var(--chat-reference-hover-background, color-mix(in srgb, var(--fill-hover) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-hover-foreground);
 }
 
 .chat-reference-label:active,
 .chat-reference-action:active {
-  background: var(--chat-reference-pressed-background, color-mix(in srgb, var(--surface-reference-pressed) 94%, var(--chat-reference-foreground)));
+  background: var(--chat-reference-pressed-background, color-mix(in srgb, var(--fill-pressed) 94%, var(--chat-reference-foreground)));
   color: var(--chat-reference-pressed-foreground);
 }
 
@@ -428,7 +428,7 @@
   max-width: 100%;
   padding: .16rem .5rem;
   border-radius: 999px;
-  background: var(--chat-detail-background, var(--surface-object-background));
+  background: var(--chat-detail-background, var(--fill));
 }
 .dc-chat-input-icon {
   display: inline-flex;
@@ -437,7 +437,7 @@
   justify-content: center;
   width: 1rem;
   height: 1rem;
-  color: var(--chat-muted-foreground);
+  color: var(--muted-foreground);
 }
 .dc-chat-input-icon > svg { width: .875rem; height: .875rem; }
 .dc-chat-activity-row.is-incoming > .dc-chat-activity-summary .dc-chat-activity-main > * { animation: none; }

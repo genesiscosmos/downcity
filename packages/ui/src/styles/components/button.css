@@ -6,62 +6,62 @@
 @import "../interaction-motion.css";
 
 .dc-button:where([data-variant="primary"]) {
-  --button-background: var(--button-primary-background);
-  --button-foreground: var(--button-primary-foreground);
-  --button-hover-background: var(--button-primary-hover-background);
-  --button-pressed-background: var(--button-primary-pressed-background);
-  --button-open-background: var(--button-primary-hover-background);
-  --button-state-foreground: var(--button-primary-state-foreground);
+  --button-background: var(--primary-fill);
+  --button-foreground: var(--primary-foreground);
+  --button-hover-background: var(--primary-fill-hover);
+  --button-pressed-background: var(--primary-fill-pressed);
+  --button-open-background: var(--primary-fill-hover);
+  --button-state-foreground: var(--primary-foreground);
 }
 .dc-button:where([data-variant="default"]) {
-  --button-selected-background: var(--button-default-selected-background, var(--surface-action-selected));
-  --button-selected-hover-background: var(--button-default-selected-hover-background, var(--surface-action-selected-hover));
-  --button-selected-pressed-background: var(--button-default-selected-pressed-background, var(--surface-action-selected-pressed));
-  --button-background: var(--button-default-background, var(--surface-filled-background));
-  --button-foreground: var(--button-default-foreground, var(--surface-filled-foreground));
-  --button-hover-background: var(--button-default-hover-background, var(--surface-filled-hover));
-  --button-pressed-background: var(--button-default-pressed-background, var(--surface-filled-pressed));
-  --button-open-background: var(--button-default-open-background, var(--surface-filled-hover));
-  --button-state-foreground: var(--button-default-foreground, var(--surface-filled-foreground));
+  --button-selected-background: var(--button-default-selected-background, var(--selected-fill));
+  --button-selected-hover-background: var(--button-default-selected-hover-background, var(--selected-fill-hover));
+  --button-selected-pressed-background: var(--button-default-selected-pressed-background, var(--selected-fill-pressed));
+  --button-background: var(--button-default-background, var(--fill));
+  --button-foreground: var(--button-default-foreground, var(--foreground));
+  --button-hover-background: var(--button-default-hover-background, var(--fill-hover));
+  --button-pressed-background: var(--button-default-pressed-background, var(--fill-pressed));
+  --button-open-background: var(--button-default-open-background, var(--fill-hover));
+  --button-state-foreground: var(--button-default-foreground, var(--foreground));
 }
 .dc-button:where([data-variant="ghost"]) {
-  --button-selected-background: var(--button-ghost-selected-background, var(--surface-action-selected));
-  --button-selected-hover-background: var(--button-ghost-selected-hover-background, var(--surface-action-selected-hover));
-  --button-selected-pressed-background: var(--button-ghost-selected-pressed-background, var(--surface-action-selected-pressed));
+  --button-selected-background: var(--button-ghost-selected-background, var(--selected-fill));
+  --button-selected-hover-background: var(--button-ghost-selected-hover-background, var(--selected-fill-hover));
+  --button-selected-pressed-background: var(--button-ghost-selected-pressed-background, var(--selected-fill-pressed));
   --button-background: transparent;
-  --button-foreground: var(--button-ghost-foreground, var(--surface-action-foreground));
-  --button-hover-background: var(--button-ghost-hover-background, var(--surface-action-hover));
-  --button-pressed-background: var(--button-ghost-pressed-background, var(--surface-action-pressed));
-  --button-open-background: var(--button-ghost-open-background, var(--surface-action-hover));
-  --button-state-foreground: var(--button-ghost-state-foreground, var(--surface-action-foreground));
+  --button-foreground: var(--button-ghost-foreground, var(--foreground));
+  --button-hover-background: var(--button-ghost-hover-background, var(--action-hover));
+  --button-pressed-background: var(--button-ghost-pressed-background, var(--action-pressed));
+  --button-open-background: var(--button-ghost-open-background, var(--action-hover));
+  --button-state-foreground: var(--button-ghost-state-foreground, var(--foreground));
 }
 .dc-button:where([data-variant="outline"]) {
-  --button-selected-background: var(--button-outline-selected-background, var(--surface-action-selected));
-  --button-selected-hover-background: var(--button-outline-selected-hover-background, var(--surface-action-selected-hover));
-  --button-selected-pressed-background: var(--button-outline-selected-pressed-background, var(--surface-action-selected-pressed));
+  --button-selected-background: var(--button-outline-selected-background, var(--selected-fill));
+  --button-selected-hover-background: var(--button-outline-selected-hover-background, var(--selected-fill-hover));
+  --button-selected-pressed-background: var(--button-outline-selected-pressed-background, var(--selected-fill-pressed));
   --button-background: transparent;
-  --button-foreground: var(--button-outline-foreground, var(--surface-action-foreground));
-  --button-hover-background: var(--button-outline-hover-background, var(--surface-action-hover));
-  --button-pressed-background: var(--button-outline-pressed-background, var(--surface-action-pressed));
-  --button-open-background: var(--button-outline-open-background, var(--surface-action-hover));
-  --button-state-foreground: var(--button-outline-foreground, var(--surface-action-foreground));
-  --button-outline-color: var(--button-outline-border, var(--surface-border));
+  --button-foreground: var(--button-outline-foreground, var(--foreground));
+  --button-hover-background: var(--button-outline-hover-background, var(--action-hover));
+  --button-pressed-background: var(--button-outline-pressed-background, var(--action-pressed));
+  --button-open-background: var(--button-outline-open-background, var(--action-hover));
+  --button-state-foreground: var(--button-outline-foreground, var(--foreground));
+  --button-outline-color: var(--button-outline-border, var(--border));
 }
 .dc-button:where([data-variant="destructive"]) {
-  --button-background: var(--button-danger-subtle-background);
-  --button-foreground: var(--button-danger-subtle-foreground);
-  --button-hover-background: var(--button-danger-subtle-hover-background);
-  --button-pressed-background: var(--button-danger-subtle-pressed-background);
-  --button-open-background: var(--button-danger-subtle-hover-background);
-  --button-state-foreground: var(--button-danger-subtle-state-foreground);
+  --button-background: var(--danger-muted-fill);
+  --button-foreground: var(--danger-muted-foreground);
+  --button-hover-background: var(--danger-muted-fill-hover);
+  --button-pressed-background: var(--danger-muted-fill-pressed);
+  --button-open-background: var(--danger-muted-fill-hover);
+  --button-state-foreground: var(--danger-muted-foreground);
 }
 .dc-button:where([data-variant="destructive-solid"]) {
-  --button-background: var(--button-danger-background);
-  --button-foreground: var(--button-danger-foreground);
-  --button-hover-background: var(--button-danger-hover-background);
-  --button-pressed-background: var(--button-danger-pressed-background);
-  --button-open-background: var(--button-danger-hover-background);
-  --button-state-foreground: var(--button-danger-state-foreground);
+  --button-background: var(--danger-fill);
+  --button-foreground: var(--danger-foreground);
+  --button-hover-background: var(--danger-fill-hover);
+  --button-pressed-background: var(--danger-fill-pressed);
+  --button-open-background: var(--danger-fill-hover);
+  --button-state-foreground: var(--danger-foreground);
 }
 .dc-button:where([data-variant="link"]) {
   --button-background: transparent;
@@ -114,6 +114,9 @@
     background-color: var(--button-selected-background, var(--button-open-background));
     color: var(--button-state-foreground);
   }
+  .dc-button:where([data-variant="default"], [data-variant="ghost"], [data-variant="outline"]):where([data-selected="true"], [aria-pressed="true"]) {
+    color: var(--selected-foreground);
+  }
   .dc-button:where([data-selected="true"], [aria-pressed="true"]):where(:hover, :focus-visible) {
     background-color: var(--button-selected-hover-background, var(--button-selected-background, var(--button-open-background)));
   }
@@ -126,8 +129,8 @@
   }
   .dc-button:where([data-variant="link"]):where(:hover, :active) { text-decoration: underline; text-underline-offset: 4px; }
   .dc-button:where(:disabled, [data-disabled], [aria-disabled="true"]) {
-    background-color: var(--button-disabled-background);
-    color: var(--button-disabled-foreground);
+    background-color: var(--disabled-fill);
+    color: var(--disabled-foreground);
     opacity: 1;
   }
   .dc-button:where([data-variant="ghost"], [data-variant="outline"], [data-variant="link"]):where(:disabled, [data-disabled], [aria-disabled="true"]) {

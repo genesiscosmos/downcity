@@ -11,10 +11,10 @@ import type { SelectionIndicatorLayout } from "../types/selection-indicator";
 const selection_indicator_base_class_name = "pointer-events-none absolute left-0 top-0 z-0 opacity-0 transition-none";
 
 /** 胶囊分段控件的默认圆角；不改变已有控件的视觉契约。 */
-export const selection_indicator_class_name = `${selection_indicator_base_class_name} rounded-full bg-[var(--pill-selected,var(--surface-emphasis))]`;
+export const selection_indicator_class_name = `${selection_indicator_base_class_name} rounded-full bg-[var(--selected-fill)]`;
 
 /** 普通导航控件的主题圆角，与胶囊共享测量机制。 */
-export const selection_indicator_control_class_name = `${selection_indicator_base_class_name} rounded-control bg-[var(--pill-selected,var(--surface-emphasis))]`;
+export const selection_indicator_control_class_name = `${selection_indicator_base_class_name} rounded-control bg-[var(--selected-fill)]`;
 
 /** 测量当前选项；选项列表变化时重新观察尺寸，不干预调用方的导航或键盘语义。 */
 export function use_selection_indicator<Element extends HTMLElement>(

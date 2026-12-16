@@ -12,12 +12,12 @@ import type { CSSProperties } from "react";
 const overlay_theme_tokens = [
   "--background", "--foreground", "--muted", "--muted-foreground", "--card",
   "--border", "--border-subtle", "--primary", "--destructive", "--popover",
-  "--ring", "--ring-focus", "--interaction-hover", "--surface-subtle", "--surface-emphasis",
+  "--ring", "--ring-focus", "--action-hover", "--action-pressed", "--selected-foreground",
   "--disabled-foreground", "--markdown-font-family", "--font-mono",
   "--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5", "--chart-6", "--chart-7", "--chart-8",
-  "--surface-background", "--surface-foreground", "--surface-muted-foreground",
-  "--surface-object-background", "--surface-object-hover", "--surface-object-pressed",
-  "--surface-border", "--surface-border-subtle", "--surface-brand",
+  "--muted-foreground", "--fill-focus", "--selected-fill",
+  "--fill", "--fill-hover", "--fill-pressed",
+  "--divider", "--subtle-border", "--brand-muted-fill",
   "--diagram-node", "--diagram-node-border", "--diagram-line",
 ];
 

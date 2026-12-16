@@ -1,0 +1,96 @@
+/** 独立主题的填充色输入。区域名称与局部覆盖由应用自行定义。 */
+[data-theme="downcity"] {
+  --theme-fill: var(--palette-foundation-f1f1f1);
+  --theme-fill-hover: var(--palette-foundation-ebebeb);
+  --theme-fill-pressed: var(--palette-foundation-e2e2e2);
+  --theme-selected-hover: var(--palette-foundation-e0e0e0);
+  --theme-selected-pressed: var(--palette-foundation-dcdcdc);
+}
+
+[data-theme="downcity"][data-mode="dark"], [data-theme="downcity"].dark {
+  --theme-fill: var(--palette-foundation-333333);
+  --theme-fill-hover: var(--palette-foundation-393939);
+  --theme-fill-pressed: var(--palette-foundation-3e3e3e);
+  --theme-selected-hover: var(--palette-foundation-424242);
+  --theme-selected-pressed: var(--palette-foundation-484848);
+}
+
+:where(:root), [data-theme="neutral"] {
+  --theme-fill: var(--palette-foundation-ededed);
+  --theme-fill-hover: var(--palette-foundation-e5e5e5);
+  --theme-fill-pressed: var(--palette-foundation-dddddd);
+  --theme-selected-hover: var(--palette-foundation-d5d5d5);
+  --theme-selected-pressed: var(--palette-subtle-cdcdcd);
+}
+
+:where(:root).dark, [data-theme="neutral"][data-mode="dark"], [data-theme="neutral"].dark {
+  --theme-fill: var(--palette-subtle-181818);
+  --theme-fill-hover: var(--palette-foundation-1e1e1e);
+  --theme-fill-pressed: var(--palette-foundation-242424);
+  --theme-selected-hover: var(--palette-foundation-2a2a2a);
+  --theme-selected-pressed: var(--palette-foundation-303030);
+}
+
+[data-theme="zinc"] {
+  --theme-fill: var(--palette-foundation-e8e8e8);
+  --theme-fill-hover: var(--palette-foundation-e0e0e0);
+  --theme-fill-pressed: var(--palette-foundation-d8d8d8);
+  --theme-selected-hover: var(--palette-foundation-d0d0d0);
+  --theme-selected-pressed: var(--palette-foundation-c8c8c8);
+}
+
+[data-theme="zinc"][data-mode="dark"], [data-theme="zinc"].dark {
+  --theme-fill: var(--palette-foundation-262629);
+  --theme-fill-hover: var(--palette-foundation-2c2c2f);
+  --theme-fill-pressed: var(--palette-foundation-323235);
+  --theme-selected-hover: var(--palette-control-38383b);
+  --theme-selected-pressed: var(--palette-control-3e3e41);
+}
+
+[data-theme="slate"] {
+  --theme-fill: var(--palette-control-e6e8ea);
+  --theme-fill-hover: var(--palette-control-dee0e2);
+  --theme-fill-pressed: var(--palette-control-d6d8da);
+  --theme-selected-hover: var(--palette-control-ced0d2);
+  --theme-selected-pressed: var(--palette-control-c6c8ca);
+}
+
+[data-theme="slate"][data-mode="dark"], [data-theme="slate"].dark {
+  --theme-fill: var(--palette-control-1d2538);
+  --theme-fill-hover: var(--palette-control-232b3e);
+  --theme-fill-pressed: var(--palette-control-293144);
+  --theme-selected-hover: var(--palette-control-2f374a);
+  --theme-selected-pressed: var(--palette-control-353d50);
+}
+
+[data-theme="stone"] {
+  --theme-fill: var(--palette-control-e8e8e7);
+  --theme-fill-hover: var(--palette-subtle-e0e0df);
+  --theme-fill-pressed: var(--palette-subtle-d8d8d7);
+  --theme-selected-hover: var(--palette-control-d0d0cf);
+  --theme-selected-pressed: var(--palette-control-c8c8c7);
+}
+
+[data-theme="stone"][data-mode="dark"], [data-theme="stone"].dark {
+  --theme-fill: var(--palette-foundation-2a2725);
+  --theme-fill-hover: var(--palette-control-302d2b);
+  --theme-fill-pressed: var(--palette-control-363331);
+  --theme-selected-hover: var(--palette-control-3c3937);
+  --theme-selected-pressed: var(--palette-control-423f3d);
+}
+
+[data-theme="blue"] {
+  --theme-fill: var(--palette-control-e6e8ed);
+  --theme-fill-hover: var(--palette-control-dee0e5);
+  --theme-fill-pressed: var(--palette-control-d6d8dd);
+  --theme-selected-hover: var(--palette-control-ced0d5);
+  --theme-selected-pressed: var(--palette-control-c6c8cd);
+}
+
+[data-theme="blue"][data-mode="dark"], [data-theme="blue"].dark {
+  --theme-fill: var(--palette-control-1d2538);
+  --theme-fill-hover: var(--palette-control-232b3e);
+  --theme-fill-pressed: var(--palette-control-293144);
+  --theme-selected-hover: var(--palette-control-2f374a);
+  --theme-selected-pressed: var(--palette-control-353d50);
+}

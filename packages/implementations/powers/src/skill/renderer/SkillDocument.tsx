@@ -29,7 +29,7 @@ interface MetadataFieldsProps {
 }
 
 /** 描述与信息共用主题背景、圆角及内边距，所有宿主入口采用相同几何。 */
-const document_surface_style = { minWidth: 0, background: "var(--surface-subtle)", borderRadius: "var(--radius-surface, .75rem)", padding: "1rem 1.25rem" };
+const document_surface_style = { minWidth: 0, background: "var(--fill)", borderRadius: "var(--radius-surface, .75rem)", padding: "1rem 1.25rem" };
 
 /** 两列字段在窄窗口内保持收缩，长值和原始换行始终可见。 */
 function Metadata_fields({ fields }: MetadataFieldsProps) {

@@ -6,10 +6,11 @@
  * 关键说明（中文）
  * - 用于承载轻量说明、操作补充和上下文提示。
  * - 外壳使用 Panel；正文通过 Panel.Body 配置布局和滚动。
- * - Portal 沿实际挂载节点继承，不继承触发者的局部 Surface；Popup 默认 floating，可用 DOM props 覆盖。
+ * - Portal 沿实际挂载节点继承，不继承触发者的局部 Surface；区域名由应用配置，实例可覆盖。
  * - 默认浮层风格与 Menu 保持一致，降低产品内视觉断裂。
  */
 
+import { use_surface } from "./surface-provider";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import * as React from "react";
 
@@ -60,7 +61,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(fun
           ref={ref}
           render={panel_popup_render("compact", render)}
           data-slot="popover-content"
-          data-surface="floating"
+          data-surface={use_surface("Popover")}
           className={(state) => cn(
             "dc-popover dc-floating-motion",
             typeof className === "function" ? className(state) : className,

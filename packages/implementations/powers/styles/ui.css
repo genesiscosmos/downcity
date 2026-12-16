@@ -127,7 +127,7 @@
 }
 .downcity-openui .openui-card-sunk {
   padding: 1rem;
-  background: var(--surface-subtle, var(--muted));
+  background: var(--fill, var(--muted));
   border-color: var(--border);
 }
 .downcity-openui .openui-text-content {
@@ -150,7 +150,7 @@
   padding: 0.5rem 0.75rem;
 }
 .downcity-openui .openui-table-head {
-  background: var(--surface-subtle, var(--muted));
+  background: var(--fill, var(--muted));
 }
 .downcity-openui .openui-table-row:nth-child(even) {
   background: transparent;

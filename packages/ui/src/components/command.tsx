@@ -8,6 +8,7 @@
  * - `CommandItem` 必须放在 `CommandGroup` 中，保持清晰的结果分组。
  */
 
+import { use_surface } from "./surface-provider";
 import { SearchIcon } from "lucide-react";
 import { Command as CommandPrimitive } from "cmdk";
 import * as React from "react";
@@ -19,10 +20,11 @@ function Command({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<typeof CommandPrimitive>) {
+  const region_surface = use_surface("Menu");
   return (
     <CommandPrimitive
       data-slot="command"
-      data-surface="floating"
+      data-surface={region_surface}
       className={cn(
         "flex h-full w-full flex-col overflow-hidden dc-command rounded-shell border",
         className,

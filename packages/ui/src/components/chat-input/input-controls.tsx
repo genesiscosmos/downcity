@@ -1,4 +1,5 @@
 /** 富文本输入专用紧凑控件：尺寸、操作状态与菜单几何不随全局 Button/Dropdown 默认值变化。 */
+import { use_surface } from "../surface-provider";
 import { ComposerButton } from "./ComposerButton";
 import { TbPlus, TbPhoto, TbPaperclip } from "./input-icons";
 import { Menu } from "@base-ui/react/menu";
@@ -14,9 +15,10 @@ export const InputMenuTrigger = Menu.Trigger;
 
 /** 附件菜单采用 13rem 最小宽度；裁剪表面与滚动内容分层，避免滚动条穿出圆角。 */
 export function InputMenuContent({ children }: Pick<Menu.Popup.Props, "children">) {
+  const region_surface = use_surface("Menu");
   const theme_container = use_theme_portal_container();
   return <Menu.Portal container={theme_container}><Menu.Positioner side="top" sideOffset={4} align="start" className="z-50 outline-none">
-    <Menu.Popup data-surface="floating" className="dc-container dc-menu-surface dc-floating-motion chat-input-menu-surface min-w-52">
+    <Menu.Popup data-surface={region_surface} className="dc-container dc-menu-surface dc-floating-motion chat-input-menu-surface min-w-52">
       <div role="presentation" className="dc-container-section dc-container-scroll dc-menu-scroll">{children}</div>
     </Menu.Popup>
   </Menu.Positioner></Menu.Portal>;

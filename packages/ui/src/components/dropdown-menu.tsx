@@ -8,6 +8,7 @@
  * - 默认使用适合 Console 与 Homepage 共用的轻量浮层样式。
  */
 
+import { use_surface } from "./surface-provider";
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { TbCheck, TbChevronRight } from "react-icons/tb";
@@ -67,7 +68,7 @@ const DropdownMenuContent = React.forwardRef<HTMLDivElement, DropdownMenuContent
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
-          data-surface="floating"
+          data-surface={use_surface("Menu")}
           ref={ref}
           render={render ? panel_popup_render("compact", render) : <MenuSurface scroll_class_name={scroll_class_name} />}
           className={(control_state) => cn(

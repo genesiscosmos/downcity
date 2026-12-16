@@ -73,7 +73,7 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
   const rows = () => models.map(model => <CatalogRow key={JSON.stringify(model.model)} model={model} selected_model={selected_model}
     {...favorites} on_select={on_select} on_info={() => { set_detail(model); set_open(true); }} />);
   return <>
-    <List.Panel data-surface="panel">
+    <List.Panel>
       {label ? <div className="overflow-hidden">
         <button type="button" className="dc-list-panel-trigger flex min-h-12 w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs text-muted-foreground"
           aria-expanded={expanded} onClick={() => set_expanded(value => !value)}>
@@ -82,7 +82,7 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
           <span className="dc-surface-muted min-w-0 flex-1 truncate text-xs">{current?.name || (models.length ? label : empty_text)}</span>
           <span className="dc-surface-muted text-3xs tabular-nums">{models.length}</span>
         </button>
-        {expanded && <div className="divide-y divide-[var(--surface-divider)] border-t border-[var(--surface-divider)]">
+        {expanded && <div className="divide-y divide-[var(--divider)] border-t border-[var(--divider)]">
           {models.length ? rows() : <EmptyPlaceholder size="compact" title={empty_text} />}
         </div>}
       </div> : models.length ? rows() : <div className="px-3.5 py-4 text-xs text-muted-foreground">{empty_text}</div>}
@@ -99,7 +99,7 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
       </>}
     </List.Panel>
     <Dialog open={open} onOpenChange={set_open} onOpenChangeComplete={visible => { if (!visible) set_detail(undefined); }}>
-      <Dialog.Content size="lg" close_label={common("dialog.close")} data-surface="floating">
+      <Dialog.Content size="lg" close_label={common("dialog.close")}>
         {detail && <>
           <Dialog.Header><Dialog.Title>{detail.name}</Dialog.Title><Dialog.Description>{detail.description || detail.id}</Dialog.Description></Dialog.Header>
           <Dialog.Body className="flex flex-col gap-3">

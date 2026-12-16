@@ -10,6 +10,7 @@
  * - 保留 Base UI 的状态 className、render、ref 和焦点生命周期。
  */
 
+import { use_surface } from "./surface-provider";
 import { forwardRef } from "react";
 import type * as React from "react";
 
@@ -93,7 +94,7 @@ const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(function di
         render={panel_popup_render("comfortable", render)}
         data-slot="dialog-content"
         data-close-button={showCloseButton && !hide_close || undefined}
-        data-surface="floating"
+        data-surface={use_surface("Dialog")}
         className={(modal_state) => cn("dc-dialog-panel dc-modal-surface dc-dialog-motion fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2", dialog_sizes[size], typeof className === "function" ? className(modal_state) : className)}
         {...props}
       >

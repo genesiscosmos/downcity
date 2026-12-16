@@ -4,6 +4,7 @@
  * 原生 button 属性与 ref 转发到标签按钮，供菜单触发器组合。
  */
 
+import { use_surface } from "./surface-provider";
 import * as React from "react";
 import { TbChevronRight, TbPin } from "react-icons/tb";
 import { cn } from "../lib/utils";
@@ -67,7 +68,8 @@ function SidebarRowTitleArea({ title, title_suffix, tag, description, pinned = f
  * 这样两条路径的底色、行高、圆角仍然同源。
  */
 export function SidebarRow({ variant, active = false, panel_expanded = false, multi_line, tree = false, class_name, children }: SidebarRowProps) {
-  return <div data-sidebar-item="" data-active={active ? "true" : undefined} data-panel-expanded={panel_expanded || undefined} data-surface={panel_expanded ? "raised" : undefined} className={cn(sidebar_item_base_class_name({ variant, multi_line, tree }), class_name)}>{children}</div>;
+  const region_surface = use_surface("MainView");
+  return <div data-sidebar-item="" data-active={active ? "true" : undefined} data-panel-expanded={panel_expanded || undefined} data-surface={panel_expanded ? region_surface : undefined} className={cn(sidebar_item_base_class_name({ variant, multi_line, tree }), class_name)}>{children}</div>;
 }
 
 /**
@@ -128,6 +130,7 @@ export function SidebarSubText({ indent = 0, class_name, children }: SidebarSubT
  */
 export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>(function SidebarItem({
   variant,
+  id,
   title,
   title_suffix,
   active = false,
@@ -172,20 +175,23 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     : leading != null && leading !== false
       ? <SidebarLeading shape={leading_shape ?? (variant === "rich" ? "avatar" : "icon")} indicator={leading_indicator}>{leading}</SidebarLeading>
       : null;
-  // 树箭头自带动作；没有可见图块时不创建空按钮，也不禁用收窄后的主标签。
-  const action = !tree && leading_node ? leading_action : undefined;
-  // 分组箭头与行尾操作复用 ghost 按钮交互；身份图块仍由自身叠层绘制反馈。
-  const disclosure_action = Boolean(action && leading_shape === "disclosure");
+  // 非树行的行首始终独立命中。未绑定动作时，按钮只提供交互反馈，名称沿用主标签。
+  const has_leading_button = !tree && leading_node != null;
+  const action = has_leading_button ? leading_action : undefined;
+  const generated_id = React.useId();
+  const label_id = id ?? (has_leading_button && !action ? generated_id : undefined);
+  const ghost = leading_shape === "disclosure" || leading_shape === "plain";
   let leading_content = leading_node;
-  if (action) {
+  if (has_leading_button) {
     const button = <button type="button" data-sidebar-leading-action="" disabled={disabled}
-      data-variant={disclosure_action ? "ghost" : undefined}
-      aria-label={pinned ? action.label + ", " + pinned_label : action.label}
-      title={action.render_trigger ? undefined : action.label} aria-expanded={action.expanded}
-      onClick={event => { event.stopPropagation(); action.on_select?.(); }}
-      className={cn("relative z-3", disclosure_action ? sidebar_disclosure_class_name
+      data-variant={ghost ? "ghost" : undefined}
+      aria-labelledby={action ? undefined : label_id}
+      aria-label={action && pinned ? `${action.label}, ${pinned_label}` : action?.label}
+      title={action?.render_trigger ? undefined : action?.label} aria-expanded={action?.expanded}
+      onClick={event => { event.stopPropagation(); action?.on_select?.(); }}
+      className={cn(ghost ? sidebar_disclosure_class_name
         : "flex shrink-0 items-center justify-center bg-transparent", sidebar_row_focus_class_name)}>{leading_node}</button>;
-    leading_content = action.render_trigger && !disabled ? action.render_trigger(button) : button;
+    leading_content = action?.render_trigger && !disabled ? action.render_trigger(button) : button;
   }
   /** 树行名字前的图标；不传就没有（占位是调用点的事）。 */
   const inline_icon = tree?.icon ?? null;
@@ -200,13 +206,13 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
    * 行底是 `<div>`，可点的是里面那个标签按钮——**永远如此**，不因“有没有菜单”而变。
    * 这样两条历史分支的分叉（丢 `w-full`、标题排成一行）在结构上就不可能再发生。
    */
-  // One label button survives both states. Its transparent hit area covers the passive leading
-  // slot in icon-only mode; text fades without scaling or removing the row's geometry.
+  // 收窄时保留标签供行首引用，但隐藏的标签不再接收点击或键盘焦点。
   const content = <>
     {leading_content}
     <SidebarRowLabel
-      inert={icon_only && Boolean(action)}
-      tabIndex={icon_only && action ? -1 : undefined}
+      id={label_id}
+      inert={icon_only && has_leading_button}
+      tabIndex={icon_only && has_leading_button ? -1 : undefined}
       title={title}
       title_suffix={title_suffix}
       pinned={pinned}
@@ -237,7 +243,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
     </span> : null}
   </>;
 
-  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && (!action || disclosure_action) && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
+  const row = <SidebarRow variant={variant} active={active} panel_expanded={panel_expanded} multi_line={multi_line} tree={tree !== undefined} class_name={cn("ui-sidebar-item", !tree && (!action || leading_shape === "disclosure") && "ui-sidebar-item-primary", icon_only && "ui-sidebar-item-icon-only", disabled && "opacity-50", class_name)}>{content}</SidebarRow>;
   /**
    * 树行的缩进包在外面。
    *

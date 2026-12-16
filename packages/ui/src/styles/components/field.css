@@ -34,8 +34,8 @@
     border: 0;
     border-radius: var(--ui-radius-control);
     corner-shape: var(--ui-corner-shape);
-    background: var(--field-background, var(--surface-field-background));
-    color: var(--field-foreground, var(--surface-field-foreground));
+    background: var(--field-background, var(--fill));
+    color: var(--field-foreground, var(--foreground));
     font-family: inherit;
     font-weight: normal;
     font-size: var(--dc-field-font-size);
@@ -81,35 +81,35 @@
   .dc-field-trigger svg { flex-shrink: 0; width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }
   .dc-field-addon { display: flex; flex-shrink: 0; align-items: center; gap: 0.25rem; color: var(--muted-foreground); }
   .dc-field-addon:where([data-align="inline-end"]) { order: 1; }
-  .dc-field::placeholder { color: var(--field-placeholder, var(--surface-field-placeholder)); opacity: 1; }
+  .dc-field::placeholder { color: var(--field-placeholder, var(--placeholder-foreground)); opacity: 1; }
 
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):hover) {
-    background: var(--field-hover, var(--surface-field-hover));
+    background: var(--field-hover, var(--fill-hover));
   }
   .dc-field:where(:not(.dc-field-member):not(:disabled):not([aria-disabled="true"]):not([data-disabled]):not([readonly]):not([aria-readonly="true"]):is(:focus, [data-popup-open], [data-state="open"])),
   .dc-field-group:where(:not([aria-disabled="true"]):not([aria-readonly="true"]):focus-within) {
-    background: var(--field-focus, var(--surface-field-focus));
+    background: var(--field-focus, var(--fill-focus));
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([readonly], [aria-readonly="true"])) {
-    background: var(--field-readonly-background, var(--surface-field-background));
-    color: var(--field-readonly-foreground, var(--surface-field-foreground));
+    background: var(--field-readonly-background, var(--fill));
+    color: var(--field-readonly-foreground, var(--foreground));
     cursor: text;
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid])),
   .dc-field-group:where(:has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))) {
-    background: var(--field-invalid, var(--surface-field-invalid));
+    background: var(--field-invalid, var(--control-invalid));
   }
   .dc-field:where(:not(.dc-field-member):is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]):is(:focus, [data-popup-open], [data-state="open"])),
   .dc-field-group:where(:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid], :has(> .dc-field-member:is([aria-invalid="true"], [aria-invalid="grammar"], [aria-invalid="spelling"], [data-invalid]))):focus-within) {
-    background: var(--field-invalid-focus, var(--surface-field-invalid-focus));
+    background: var(--field-invalid-focus, var(--control-invalid-focus));
   }
   :is(.dc-field, .dc-field-group):where(:not(.dc-field-member):is(:disabled, [aria-disabled="true"], [data-disabled])) {
-    background: var(--field-disabled-background, var(--surface-field-background));
-    color: var(--field-disabled-foreground, var(--surface-muted-foreground));
+    background: var(--field-disabled-background, var(--disabled-fill));
+    color: var(--field-disabled-foreground, var(--disabled-foreground));
     cursor: not-allowed;
   }
   .dc-field:where(:disabled, [aria-disabled="true"], [data-disabled])::placeholder,
-  .dc-field-group:where([aria-disabled="true"]) > .dc-field-member::placeholder { color: var(--field-disabled-placeholder, var(--surface-muted-foreground)); }
+  .dc-field-group:where([aria-disabled="true"]) > .dc-field-member::placeholder { color: var(--field-disabled-placeholder, var(--disabled-foreground)); }
 
   /* Direct members inherit group typography, never another background or focus ring. */
   .dc-field-group > .dc-field-member {
@@ -129,7 +129,7 @@
     font-size: inherit;
     line-height: inherit;
   }
-  .dc-field-group > .dc-field-member:where(:disabled) { color: var(--field-disabled-foreground, var(--surface-muted-foreground)); cursor: not-allowed; }
+  .dc-field-group > .dc-field-member:where(:disabled) { color: var(--field-disabled-foreground, var(--disabled-foreground)); cursor: not-allowed; }
   .dc-field-group > .dc-field-member:where([readonly]) { cursor: text; }
   .dc-field-group:where([data-multiline]) {
     height: auto;

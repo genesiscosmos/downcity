@@ -15,12 +15,12 @@
     max-height: var(--available-height, none);
     overflow: hidden;
     overscroll-behavior: none;
-    border: 1px solid var(--menu-border, var(--surface-border));
+    border: 1px solid var(--menu-border, var(--border));
     border-radius: var(--ui-radius-shell);
     corner-shape: var(--ui-corner-shape);
     box-shadow: none;
-    background: var(--menu-background, var(--surface-background));
-    color: var(--menu-foreground, var(--surface-foreground));
+    background: var(--menu-background, var(--background));
+    color: var(--menu-foreground, var(--foreground));
     outline: none;
   }
   /* Panel 的收缩规则不应覆盖菜单的最小宽度。 */
@@ -39,7 +39,7 @@
     --menu-row-leading-offset: 0px;
     --menu-row-padding-inline: var(--menu-row-inset, calc(var(--ui-spacing) * 2));
     --menu-row-fill: transparent;
-    --menu-row-ink: var(--menu-item-foreground, color-mix(in srgb, var(--surface-foreground) 84%, transparent));
+    --menu-row-ink: var(--menu-item-foreground, color-mix(in srgb, var(--foreground) 84%, transparent));
     min-height: var(--ui-control-height-28);
     position: relative;
     display: flex;
@@ -88,29 +88,33 @@
 
   /* Arrow keys, mouse, and open submenus share the same light highlight. */
   .dc-menu-item:where(:hover, :focus-visible, [data-highlighted], [data-popup-open], [data-open]) {
-    --menu-row-fill: var(--menu-item-hover-background, var(--surface-item-hover));
-    --menu-row-ink: var(--menu-item-hover-foreground, var(--surface-foreground));
+    --menu-row-fill: var(--menu-item-hover-background, var(--action-hover));
+    --menu-row-ink: var(--menu-item-hover-foreground, var(--foreground));
   }
   .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"]) {
-    --menu-row-fill: var(--menu-item-selected-background, var(--surface-item-selected));
-    --menu-row-ink: var(--menu-item-selected-foreground, var(--surface-foreground));
+    --menu-row-fill: var(--menu-item-selected-background, var(--selected-fill));
+    --menu-row-ink: var(--menu-item-selected-foreground, var(--selected-foreground));
   }
   .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"]):where(:hover, :focus-visible, [data-highlighted]) {
-    --menu-row-fill: var(--menu-item-selected-hover-background, var(--surface-item-selected-hover));
+    --menu-row-fill: var(--menu-item-selected-hover-background, var(--selected-fill-hover));
   }
   .dc-menu-item:where(:active) {
-    --menu-row-fill: var(--menu-item-active-background, var(--surface-item-selected-pressed));
-    --menu-row-ink: var(--menu-item-active-foreground, var(--surface-foreground));
+    --menu-row-fill: var(--menu-item-active-background, var(--action-pressed));
+    --menu-row-ink: var(--menu-item-active-foreground, var(--foreground));
+  }
+  .dc-menu-item:where(.dc-menu-item-selected, [data-selected="true"], [aria-selected="true"]):where(:active) {
+    --menu-row-fill: var(--menu-item-active-background, var(--selected-fill-pressed));
+    --menu-row-ink: var(--menu-item-active-foreground, var(--selected-foreground));
   }
   .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) {
     --menu-row-fill: transparent;
-    --menu-row-ink: var(--menu-item-disabled-foreground, var(--surface-disabled-foreground));
+    --menu-row-ink: var(--menu-item-disabled-foreground, var(--disabled-foreground));
     pointer-events: none;
   }
-  .dc-menu-label { padding: calc(var(--ui-spacing) * 1.5) var(--menu-row-inset, calc(var(--ui-spacing) * 2)); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
+  .dc-menu-label { padding: calc(var(--ui-spacing) * 1.5) var(--menu-row-inset, calc(var(--ui-spacing) * 2)); color: var(--menu-label-foreground, var(--muted-foreground)); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); font-weight: 500; user-select: none; }
   .dc-menu-label:where([data-inset="true"]) { padding-inline-start: calc(var(--ui-spacing) * 8); }
-  .dc-menu-separator { height: 1px; margin: var(--ui-spacing) 0; background: var(--menu-separator-background, var(--surface-border-subtle)); }
-  .dc-menu-sub-arrow, .dc-menu-shortcut { margin-inline-start: auto; flex-shrink: 0; color: var(--menu-shortcut-foreground, var(--surface-muted-foreground)); }
+  .dc-menu-separator { height: 1px; margin: var(--ui-spacing) 0; background: var(--menu-separator-background, var(--subtle-border)); }
+  .dc-menu-sub-arrow, .dc-menu-shortcut { margin-inline-start: auto; flex-shrink: 0; color: var(--menu-shortcut-foreground, var(--muted-foreground)); }
   /* Keep the label and arrow in place while the current selection shrinks. */
   .dc-menu-current-value {
     min-inline-size: 0;
@@ -119,12 +123,12 @@
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: var(--menu-shortcut-foreground, var(--surface-muted-foreground));
+    color: var(--menu-shortcut-foreground, var(--muted-foreground));
   }
   .dc-menu-current-value + .dc-menu-sub-arrow { margin-inline-start: 0; }
   .dc-menu-shortcut { font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-xs); letter-spacing: .025em; }
   .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-menu-shortcut, .dc-menu-sub-arrow, .dc-menu-current-value) { color: inherit; }
-  .dc-menu-empty { padding: calc(var(--ui-spacing) * 6) calc(var(--ui-spacing) * 3); color: var(--menu-label-foreground, var(--surface-muted-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); text-align: center; }
+  .dc-menu-empty { padding: calc(var(--ui-spacing) * 6) calc(var(--ui-spacing) * 3); color: var(--menu-label-foreground, var(--muted-foreground)); font-size: var(--ui-font-size-sm); line-height: var(--ui-line-height-sm); text-align: center; }
   @media (prefers-reduced-motion: reduce) {
     .dc-menu-surface, .dc-menu-item { animation: none !important; transition: none !important; }
   }

@@ -38,7 +38,7 @@ export function WebProviderRow(props: WebProviderRowProps) {
     <Row leading={<Radio id={input_id} name={props.group_name} value={props.value} checked={props.selected && !unavailable}
         disabled={selection_disabled} on_select={() => { if (!selection_disabled) props.on_select(); }} />}
       label={<label htmlFor={input_id} title={unavailable ? "请先配置并保存" : undefined}
-        style={unavailable ? { color: "var(--surface-muted-foreground)", opacity: 0.76, cursor: "default" } : undefined}>{props.label}</label>}
+        style={unavailable ? { color: "var(--muted-foreground)", opacity: 0.76, cursor: "default" } : undefined}>{props.label}</label>}
       description={props.description}
       trailing={props.saving ? <Status>保存中…</Status> : props.action ? <Button button_ref={props.action_ref} size="icon" disabled={props.disabled}
         icon={props.expanded ? "collapse" : props.icon} idle_status={props.configured ? configured_dot : ""}

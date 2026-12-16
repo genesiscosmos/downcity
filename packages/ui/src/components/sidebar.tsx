@@ -1,9 +1,10 @@
 /** Sidebar frame with stable header slots and an optional rail in left mode. */
+import { use_surface } from "./surface-provider";
 import { cn } from "../lib/utils";
 import type { LayoutSidebarProps } from "../types/layout";
 
 /** Applications choose the active page and may portal filters and actions into the header. */
-export function SidebarLayout({ "data-surface": surface = "bar", header, children, footer, className, navigation, navigation_width = "3rem", mode = "top",
+export function SidebarLayout({ "data-surface": surface, header, children, footer, className, navigation, navigation_width = "3rem", mode = "top",
   header_height, header_controls, header_start, header_actions, header_content_ref, header_actions_ref, header_inset = "0px",
   body_ref, body_scroll = true, window_drag = false,
 }: LayoutSidebarProps) {
@@ -13,7 +14,7 @@ export function SidebarLayout({ "data-surface": surface = "bar", header, childre
   const header_content = <div ref={header_content_ref} data-sidebar-header-content-host="true"
     className="ui-sidebar-header-content" style={detached_header ? { gridColumn: content_column, gridRow: 2 } : undefined}>{header}</div>;
   const has_header_actions = Boolean(header_actions || header_actions_ref);
-  return <aside data-surface={surface} className={cn("ui-sidebar-layout", className)} style={{
+  return <aside data-surface={use_surface("Sidebar", surface)} className={cn("ui-sidebar-layout", className)} style={{
     gridTemplateColumns: show_navigation ? `min(${navigation_width}, 50%) minmax(0, 1fr)` : "minmax(0, 1fr)",
     gridTemplateRows: detached_header ? `${header_height ?? "var(--shell-header-height, 2.5rem)"} auto minmax(0, 1fr) auto` : `${header_height ?? "auto"} minmax(0, 1fr) auto`,
   }}>

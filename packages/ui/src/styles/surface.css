@@ -1,13 +1,13 @@
 /** data-surface 只提供内容配色。画布主动铺底；对象外壳只读父级，内容层不产生布局盒。 */
 @layer components {
-  :where([data-surface]) { color: var(--surface-foreground); }
+  :where([data-surface]) { color: var(--foreground); }
   :where(.dc-surface-canvas, .ui-shell-panel, .ui-shell-navigation, .ui-sidebar-layout,
     .ui-baybar-layout, .ui-main-view, .chat-status-body[data-surface]) {
-    background-color: var(--surface-background);
+    background-color: var(--background);
   }
   :where(.dc-surface-object, .dc-accordion[data-variant="default"]) {
-    background-color: var(--surface-container-background, var(--surface-object-background));
-    color: var(--surface-container-foreground, var(--surface-foreground));
+    background-color: var(--_container-fill, var(--fill));
+    color: var(--_container-foreground, var(--foreground));
   }
   .dc-surface-content { display: contents; }
 }

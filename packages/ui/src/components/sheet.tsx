@@ -10,6 +10,7 @@
  * - Portal、状态 className、ref、焦点和关闭事件均保留 Base UI 语义。
  */
 
+import { use_surface } from "./surface-provider";
 import type * as React from "react";
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
@@ -61,7 +62,7 @@ function SheetContent({
       <SheetOverlay />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
-        data-surface="floating"
+        data-surface={use_surface("Dialog")}
         data-side={side}
         className={(modal_state) => cn("dc-modal-surface dc-modal-popup dc-sheet", typeof className === "function" ? className(modal_state) : className)}
         {...props}

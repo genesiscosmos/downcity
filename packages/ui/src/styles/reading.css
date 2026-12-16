@@ -1,16 +1,16 @@
 /** Shared semantic defaults for article and Markdown content, bounded by embedded UI. */
 @layer components {
   @scope (.dc-typography, .markdown-view, .chat-input-editor) to ([data-typography-isolate], [data-panel-density], [data-slot="theme-portal-container"], [data-slot="source-preview"], .downcity-writing-text, .markdown-view-layout, .dc-typography) {
-    :where(h1,h2,h3,h4,h5,h6) { color: var(--surface-foreground); font-family: inherit; font-weight: 500; }
+    :where(h1,h2,h3,h4,h5,h6) { color: var(--foreground); font-family: inherit; font-weight: 500; }
     :where(ul,ol) { list-style-position: outside; }
     :where(ul) { list-style-type: disc; }
     :where(ol) { list-style-type: decimal; }
     :where(ul ul) { list-style-type: circle; }
     :where(ul ul ul) { list-style-type: square; }
-    :where(li)::marker { color: var(--surface-muted-foreground); font-variant-numeric: tabular-nums; }
+    :where(li)::marker { color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
     :where(a) { text-decoration-line: underline; overflow-wrap: anywhere; }
     :where(a:hover,a:focus-visible) { text-decoration-thickness: 2px; }
-    :where(blockquote) { border-inline-start: 2px solid var(--surface-border); }
+    :where(blockquote) { border-inline-start: 2px solid var(--border); }
     :where(code:not(pre code)) { font-family: var(--font-mono, ui-monospace, monospace); font-size: .875em; overflow-wrap: anywhere; }
   }
 }

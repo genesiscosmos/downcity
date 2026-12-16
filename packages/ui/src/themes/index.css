@@ -22,7 +22,8 @@
 @import "./palettes/downcity.css";
 @import "./definitions/desktop-roles.css";
 @import "./semantic.css";
-@import "./surfaces/index.css";
+@import "./definitions/fill-states.css";
+@import "./colors.css";
 @import "./definitions/composer-controls.css";
 @import "./definitions/status-states.css";
 @import "./definitions/sidebar-controls.css";
@@ -31,7 +32,6 @@
 @import "./components/chip.css";
 @import "./components/status.css";
 @import "./components/button.css";
-@import "./components/selection.css";
 @import "./components/feedback.css";
 
 
@@ -40,7 +40,6 @@
 @import "./components/menu.css";
 @import "./components/floating.css";
 @import "./components/navigation.css";
-@import "./components/surface.css";
 @import "./components/modal.css";
 @import "./components/toast.css";
 @import "./components/data-display.css";

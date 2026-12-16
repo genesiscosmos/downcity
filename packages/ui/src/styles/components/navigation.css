@@ -32,7 +32,7 @@
     border: 0;
     border-radius: 999px;
     background: transparent;
-    color: var(--navigation-foreground);
+    color: var(--navigation-foreground, var(--muted-foreground));
     font-size: var(--ui-font-size-xs);
     line-height: var(--ui-line-height-xs);
     white-space: nowrap;
@@ -50,12 +50,12 @@
     content: "";
     position: absolute;
     inset: 0;
-    border: 1px dashed var(--border-strong, var(--surface-border));
+    border: 1px dashed var(--border-strong, var(--border));
     border-radius: inherit;
     corner-shape: inherit;
     pointer-events: none;
   }
-  .dc-toggle:where([data-slot="toggle"][data-variant="outline"])::after, .dc-toggle-group:where([data-variant="outline"])::after { border-color: var(--navigation-foreground); }
+  .dc-toggle:where([data-slot="toggle"][data-variant="outline"])::after, .dc-toggle-group:where([data-variant="outline"])::after { border-color: var(--navigation-foreground, var(--muted-foreground)); }
   /* The group owns one dashed edge; its items do not draw individual edges. */
   .dc-toggle-group {
     position: relative;
@@ -92,7 +92,7 @@
   .dc-toggle:where([data-slot="toggle-group-item"][data-icon-only="true"]) { padding: 0; }
   .dc-toggle-group:where([data-orientation="vertical"]) > .dc-toggle-group-item { width: auto; border-radius: var(--ui-radius-item); corner-shape: var(--ui-corner-shape); }
   .dc-toggle:where(:not(:disabled, [data-disabled], [aria-disabled="true"]):hover) {
-    color: var(--navigation-hover-foreground);
+    color: var(--navigation-hover-foreground, var(--foreground));
   }
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"])) {
     --toggle-fill: var(--inverse-background);
@@ -100,8 +100,8 @@
   }
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):hover) { --toggle-fill: color-mix(in srgb, var(--inverse-background) 90%, var(--inverse-foreground)); }
   .dc-toggle:where(:is([aria-pressed="true"], [data-pressed], [data-state="on"]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) { --toggle-fill: color-mix(in srgb, var(--inverse-background) 82%, var(--inverse-foreground)); }
-  .dc-toggle:where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground); cursor: not-allowed; }
-  .dc-toggle:where([aria-pressed="true"]:is(:disabled, [data-disabled], [aria-disabled="true"])) { --toggle-fill: var(--navigation-disabled-background); }
+  .dc-toggle:where(:disabled, [data-disabled], [aria-disabled="true"]) { color: var(--navigation-disabled-foreground, var(--disabled-foreground)); cursor: not-allowed; }
+  .dc-toggle:where([aria-pressed="true"]:is(:disabled, [data-disabled], [aria-disabled="true"])) { --toggle-fill: var(--navigation-disabled-background, var(--disabled-fill)); }
   .dc-toggle:where(:focus-visible) { outline: 2px solid var(--navigation-focus-ring); outline-offset: 2px; }
   .dc-toggle svg { pointer-events: none; flex-shrink: 0; }
   .dc-toggle svg:where(:not([class*="size-"])) { width: var(--ui-control-icon-size); height: var(--ui-control-icon-size); }

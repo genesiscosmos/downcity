@@ -1,5 +1,6 @@
 "use client";
 /** Downcity Accordion keeps Base UI state, refs and measured panel-height transitions. */
+import { use_surface } from "./surface-provider";
 import { Accordion as Primitive } from "@base-ui/react/accordion";
 import type { ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
@@ -8,7 +9,7 @@ import { cn } from "../lib/utils";
 /** 三种外观共用同一组展开状态、可访问性与测高逻辑。 */
 export interface AccordionProps extends Primitive.Root.Props {
   /** 仅提供给折叠条目，外壳使用宿主对象色。 */
-  "data-surface"?: string;
+  "data-surface"?: string | null;
   /** 默认共用圆角表面；plain 仅保留条目分隔线；separated 为各项单独绘制表面。 */
   variant?: "default" | "plain" | "separated";
 }
@@ -28,7 +29,7 @@ function Accordion({ className, variant = "default", children, "data-surface": s
     <Primitive.Root data-slot="accordion" data-variant={variant}
       className={(state) => cn("dc-accordion", typeof className === "function" ? className(state) : className)}
       {...props}>
-      <div className="dc-surface-content" data-surface={surface}>{children}</div>
+      <div className="dc-surface-content" data-surface={use_surface("Accordion", surface)}>{children}</div>
     </Primitive.Root>
   );
 }

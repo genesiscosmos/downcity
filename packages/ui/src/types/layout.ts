@@ -47,7 +47,7 @@ export interface LayoutProps {
 /** Page container or its non-scrolling content column. */
 export interface LayoutMainProps {
   /** 在根节点选择应用命名的局部配色。 */
-  "data-surface"?: string;
+  "data-surface"?: string | null;
   /** Content regions own their scrolling. */
   children: ReactNode;
   /** Optional host layout classes. */
@@ -109,7 +109,7 @@ export interface LayoutResizeHandleProps {
 /** Clipping panel; the host owns visibility and width allocation. */
 export interface LayoutPanelProps extends Omit<LayoutResizeHandleProps, "label"> {
   /** 在根节点选择应用命名的局部配色。 */
-  "data-surface"?: string;
+  "data-surface"?: string | null;
   /** Panel identity: left has a right-edge handle, right has a left-edge handle. */
   side: "left" | "right";
   /** Hide accessibility immediately and animate allocated width to zero. */
@@ -133,7 +133,7 @@ export interface LayoutPanelProps extends Omit<LayoutResizeHandleProps, "label">
 /** Sidebar header/body/footer with an optional rail and stable header portal hosts. */
 export interface LayoutSidebarProps {
   /** 在根节点选择应用命名的局部配色。 */
-  "data-surface"?: string;
+  "data-surface"?: string | null;
   /** Fixed header content or a portal mounted into header_content_ref. */
   header?: ReactNode;
   /** Main content, optionally independently scrollable. */

@@ -6,6 +6,6 @@ import type { Button } from "../components/button";
 export interface StatusPanelButtonProps extends Omit<ComponentProps<typeof Button>, "variant" | "size"> {
   /** 普通操作使用透明背景；确认和提交使用主题主色。 */
   variant?: "default" | "primary";
-  /** compact 为 24px 行内操作；图标分别为 24px 与 20px；表单分别为 28px 胶囊和 32px 页面操作。 */
+  /** 行内操作与图标按钮高 24px；两种表单操作均高 32px，沿用公共按钮的默认圆角。 */
   size?: "compact" | "icon" | "inline-icon" | "chat-action" | "action";
 }

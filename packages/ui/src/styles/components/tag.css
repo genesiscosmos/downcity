@@ -3,12 +3,12 @@
  * use the same defaults. Explicit emphasis, semantic tones and overrides stay local.
  */
 .dc-tag:where(:not([data-tone]), [data-tone="neutral"]) {
-  --tag-background: var(--tag-neutral-background, var(--count-background, var(--surface-count-background)));
+  --tag-background: var(--tag-neutral-background, var(--count-background, var(--_count-fill, var(--fill))));
   --tag-foreground: var(--tag-neutral-foreground, var(--count-foreground));
   --tag-border: var(--tag-neutral-border);
-  --tag-hover-background: var(--tag-neutral-hover-background, var(--count-background, var(--surface-count-background)));
+  --tag-hover-background: var(--tag-neutral-hover-background, var(--count-background, var(--_count-fill, var(--fill))));
   --tag-hover-foreground: var(--tag-neutral-hover-foreground, var(--count-foreground));
-  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--count-background, var(--surface-count-background)));
+  --tag-pressed-background: var(--tag-neutral-pressed-background, var(--count-background, var(--_count-fill, var(--fill))));
   --tag-pressed-foreground: var(--tag-neutral-pressed-foreground, var(--count-foreground));
 }
 .dc-tag:where([data-tone="neutral"][data-emphasis="subtle"]) {

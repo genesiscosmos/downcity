@@ -41,13 +41,14 @@ function Tabs({ value, label, items, on_value_change, variant = "line" }: {
     /** 可选计数，零也会显示。 */ count?: number;
   }[];
   /** 选择新项目时通知宿主更新路由。 */ on_value_change(value: string): void;
-  /** 线形导航横向滚动；分段导航使用默认胶囊。 */ variant?: "line" | "segmented";
+  /** 线形与胶囊导航都将溢出项收进末尾菜单。 */ variant?: "line" | "segmented";
 }) {
   return <Selector value={value} aria_label={label} on_value_change={on_value_change}
     variant={variant === "line" ? "line" : "default"} class_name="dc-power-navigation">
     {items.map(item => <SelectorItem key={item.value} value={item.value}>
-      <span className="inline-flex items-center gap-1.5">{item.label}
-        {typeof item.count === "number" && <span className="text-3xs tabular-nums text-muted-foreground">{item.count}</span>}
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <span className="truncate">{item.label}</span>
+        {typeof item.count === "number" && <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">{item.count}</span>}
       </span>
     </SelectorItem>)}
   </Selector>;
@@ -74,7 +75,7 @@ const list_density = createContext<"compact" | "default">("compact");
 
 /** 列表面板不参与纵向压缩，长列表由外层滚动。 */
 function ListSection({ label, children, spacing = "compact", "data-surface": surface }: Content & {
-  /** 仅在显式选择时切换集合内部的配色。 */ "data-surface"?: string;
+  /** 仅在显式选择时切换集合内部的配色。 */ "data-surface"?: string | null;
   /** 分组标题，省略时不留标题空位。 */ label?: ReactNode;
   /** 紧凑行距或资源行的舒适行距。 */ spacing?: "compact" | "comfortable";
 }) {

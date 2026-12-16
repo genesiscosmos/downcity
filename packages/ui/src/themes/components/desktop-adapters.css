@@ -2,8 +2,8 @@
 :where(:root), [data-theme] {
   --pill-action-background: var(--popover);
   --pill-action-foreground: var(--popover-foreground);
-  --pill-action-button-foreground: var(--button-ghost-foreground, var(--surface-action-foreground));
-  --pill-action-state-foreground: var(--button-ghost-state-foreground, var(--surface-action-foreground));
-  --pill-action-disabled-foreground: var(--button-disabled-foreground);
+  --pill-action-button-foreground: var(--button-ghost-foreground, var(--foreground));
+  --pill-action-state-foreground: var(--button-ghost-state-foreground, var(--foreground));
+  --pill-action-disabled-foreground: var(--disabled-foreground);
   --pill-action-focus-ring: var(--button-focus-ring);
 }

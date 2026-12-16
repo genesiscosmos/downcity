@@ -95,7 +95,7 @@ function MemoryPreviewRow({ record, selected, on_select, ui }: {
   const content = memory_preview(record.content);
   const updated = new Date(record.updated_at);
   const short_time = Number.isFinite(updated.getTime()) ? updated.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : record.updated_at;
-  return <div data-memory-row="" aria-current={selected ? "true" : undefined} style={{ minWidth: 0, background: selected ? "var(--interaction-selected)" : undefined }}>
+  return <div data-memory-row="" aria-current={selected ? "true" : undefined} style={{ minWidth: 0, background: selected ? "var(--selected-fill)" : undefined }}>
     <Row on_click={on_select}
       label={record.kind === "knowledge" ? <span title={record.title} style={{ display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{record.title}</span>
         : <span title={content} style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.6 }}>{content}</span>}

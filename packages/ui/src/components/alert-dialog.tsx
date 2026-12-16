@@ -4,6 +4,7 @@
  * 共享 modal 皮肤与主题 Portal，Base UI 保留警示语义、焦点和关闭约束。
  * 外层 Popup 裁剪圆角，内部正文单独滚动，表单和 ref 继续由 Popup 接收。
  */
+import { use_surface } from "./surface-provider";
 import { forwardRef } from "react";
 import type * as React from "react";
 import { AlertDialog as Primitive } from "@base-ui/react/alert-dialog";
@@ -23,7 +24,7 @@ const AlertDialogContent = forwardRef<HTMLDivElement, Primitive.Popup.Props>(fun
           ref={ref}
           render={panel_popup_render("comfortable", render)}
           data-slot="alert-dialog-content"
-          data-surface="floating"
+          data-surface={use_surface("Dialog")}
           className={(modal_state) => cn("dc-dialog-panel dc-modal-surface dc-modal-popup dc-alert-dialog dc-dialog-motion", typeof className === "function" ? className(modal_state) : className)}
           {...props}
         >

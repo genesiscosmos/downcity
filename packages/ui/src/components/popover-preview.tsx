@@ -1,6 +1,7 @@
 "use client";
 
 /** 悬停和键盘聚焦预览浮层：SDK 拥有 Portal、浮层表面和定位，业务只提供内容。 */
+import { use_surface } from "./surface-provider";
 import { forwardRef } from "react";
 import { PreviewCard as Primitive } from "@base-ui/react/preview-card";
 import { cn } from "../lib/utils";
@@ -34,7 +35,7 @@ const preview_content = forwardRef<HTMLDivElement, PopoverPreviewContentProps>(f
   const theme_container = use_theme_portal_container();
   return <Primitive.Portal container={theme_container}>
     <Primitive.Positioner side={side} align={align} sideOffset={side_offset} collisionPadding={collision_padding} className="z-[60] outline-none">
-      <Primitive.Popup ref={ref} render={panel_popup_render("compact", render)} data-slot="popover-preview-content" data-surface="floating" className={(state) => cn("dc-popover dc-floating-motion w-80 max-w-[calc(100vw-1.5rem)]", typeof className === "function" ? className(state) : className)} {...props} />
+      <Primitive.Popup ref={ref} render={panel_popup_render("compact", render)} data-slot="popover-preview-content" data-surface={use_surface("Popover")} className={(state) => cn("dc-popover dc-floating-motion w-80 max-w-[calc(100vw-1.5rem)]", typeof className === "function" ? className(state) : className)} {...props} />
     </Primitive.Positioner>
   </Primitive.Portal>;
 });

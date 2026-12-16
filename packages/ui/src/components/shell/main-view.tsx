@@ -1,12 +1,13 @@
 /** Main page column and aligned safe-area header, shared by applications and Powers. */
+import { use_surface } from "../surface-provider";
 import { useContext } from "react";
 import { cn } from "../../lib/utils";
 import type { LayoutMainProps, LayoutHeaderProps } from "../../types/layout";
 import { shell_header_context } from "./shell-context";
 
 /** 主视图可指定任意表面；外层 Shell 统一持有边框、圆角与留白。 */
-export function MainView({ children, className, "data-surface": surface = "raised" }: LayoutMainProps) {
-  return <div data-surface={surface} className={cn("ui-main-view", className)}>{children}</div>;
+export function MainView({ children, className, "data-surface": surface }: LayoutMainProps) {
+  return <div data-surface={use_surface("MainView", surface)} className={cn("ui-main-view", className)}>{children}</div>;
 }
 
 /** Header buttons stay aligned with window controls when the main surface is inset. */

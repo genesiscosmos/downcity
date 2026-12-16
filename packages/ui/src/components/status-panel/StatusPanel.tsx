@@ -6,6 +6,7 @@
  * 编辑器、交互表单和宿主分类页持续挂载，隐藏页面退出焦点与辅助技术访问。
  * 会话或交互身份变化时释放临时输入；这里只保存已提交身份，不保存答案或私密值。
  */
+import { use_surface } from "../surface-provider";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
 import { Panel } from "../panel";
@@ -22,6 +23,7 @@ import { SubSessionList } from "./SubSessionList";
 
 /** 统一分类计数、折叠、切换与内容生命周期，避免两类状态各自占用外层布局。 */
 function StatusPanelContent<Address>({ composer, composer_pages, queue, interactions, auto_expand_interactions = false, sub_sessions, shells, error }: StatusPanelProps<Address>) {
+  const region_surface = use_surface("Detail");
   const translate = use_translation("chat");
   const panel_id = useId();
   const navigation_ref = useRef<HTMLDivElement>(null);
@@ -157,7 +159,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
           // Escape 与返回按钮使用同一聚焦协议，在页面解除 inert 后恢复编辑器。
           request_input_focus(current => current + 1);
         }}>
-        <div data-composer-body data-surface={active_tab ? "inset" : undefined} className="chat-status-body">
+        <div data-composer-body data-surface={active_tab ? region_surface : undefined} className="chat-status-body">
           <div id={`${panel_id}-input-content`} hidden={!!active_tab} inert={!!active_tab} data-composer-input>{composer.content}</div>
           {pages.map((page) => <div key={page.value} id={`${panel_id}-${encodeURIComponent(page.value)}-content`} role="region"
             aria-labelledby={`${panel_id}-${encodeURIComponent(page.value)}`} data-composer-page={page.value}
@@ -218,7 +220,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
       onOpenChange={(open, details) => {
         set_selected_tab(open ? options.find((option) => `${panel_id}-${option.value}` === details.trigger?.id)?.value ?? "" : "");
       }}>
-      <div data-surface="subtle" role="group" aria-label={translate("status_panel.label")}
+      <div role="group" aria-label={translate("status_panel.label")}
         className="chat-status-surface dc-selector status-panel-tabs flex-wrap"
         onKeyDown={(event) => {
           const direction = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : 0;

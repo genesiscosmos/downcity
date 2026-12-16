@@ -4,6 +4,7 @@
  * 菜单共享视觉外壳。圆角表面只裁剪，内部 presentation 层负责 padding 和滚动。
  * 普通项的高度和上下留白由共享菜单样式管理，保留 12px 正文和 14px 图标。
  */
+import { use_surface } from "./surface-provider";
 import { forwardRef, useEffect, useImperativeHandle, useRef, type HTMLAttributes } from "react";
 import { cn } from "../lib/utils";
 import { Panel } from "./panel";
@@ -31,7 +32,7 @@ export const menu_shortcut_class_name = "dc-menu-shortcut";
 /** Menu.Surface 和选择列表共用的外层，原语在同一个节点上挂载定位与焦点属性。 */
 export const MenuSurfaceFrame = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   function menu_surface_frame({ className, ...props }, ref) {
-    return <Panel density="compact" ref={ref} data-surface="floating" className={cn(menu_surface_class_name, className)} {...props} />;
+    return <Panel density="compact" ref={ref} data-surface={use_surface("Menu")} className={cn(menu_surface_class_name, className)} {...props} />;
   },
 );
 

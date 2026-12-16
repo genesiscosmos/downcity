@@ -16,20 +16,20 @@
  */
 [data-sidebar-item][data-panel-expanded="true"] {
   position: relative;
-  --surface-row-hover-background: var(--surface-background);
-  --surface-row-selected-background: var(--surface-background);
-  --surface-row-selected-hover-background: var(--surface-background);
-  --surface-row-pressed-background: var(--surface-background);
-  --surface-row-selected-pressed-background: var(--surface-background);
-  --surface-row-foreground: var(--surface-foreground);
-  --surface-row-selected-foreground: var(--surface-foreground);
-  background: var(--surface-background);
+  --_row-hover-background: var(--background);
+  --_row-selected-background: var(--background);
+  --_row-selected-hover-background: var(--background);
+  --_row-pressed-background: var(--background);
+  --_row-selected-pressed-background: var(--background);
+  --_row-foreground: var(--foreground);
+  --_row-selected-foreground: var(--foreground);
+  background: var(--background);
 }
 [data-sidebar-item][data-panel-expanded="true"]::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid var(--sidebar-border, var(--surface-border));
+  border: 1px solid var(--sidebar-border, var(--border));
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
@@ -37,9 +37,9 @@
 
 /** Text and actions keep their DOM and row height while the same list contracts. */
 .ui-sidebar-item { position: relative; }
-/** Only the label covers the row's padding. Independent disclosure and menu buttons sit above it. */
+/* 标签补齐行内留白；行首按钮和右侧操作共享更高的点击层。 */
 .ui-sidebar-item-primary > [data-sidebar-label]::before { content: ""; position: absolute; inset: 0; }
-.ui-sidebar-item-primary > .ui-sidebar-item-actions { position: relative; z-index: 3; }
+.ui-sidebar-item > :is([data-sidebar-leading-action], .ui-sidebar-item-actions) { position: relative; z-index: 3; }
 .ui-sidebar-item > button > span, .ui-sidebar-item-trailing, .ui-sidebar-item-actions {
   white-space: nowrap;
 }
@@ -103,7 +103,6 @@
 .ui-sidebar-item-compact {
   --sidebar-inner-radius: max(0px, var(--ui-radius-surface) - var(--ui-spacing));
 }
-.ui-sidebar-item-compact > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
 .ui-sidebar-item-compact > [data-sidebar-leading-action] > [data-sidebar-leading="icon"] > .ui-sidebar-leading-tile,
 .ui-sidebar-item-compact > [data-sidebar-leading-action].dc-button,
 .ui-sidebar-item-compact > [data-sidebar-actions] .dc-button:not(.dc-button-shape-pill) {

@@ -35,8 +35,8 @@
 .dc-choice:where([data-control-size="compact"]), [data-input-choices] input[type="checkbox"] { --choice-size: var(--ui-choice-size-compact); }
 /* Light edges and surface-relative fills for checkboxes and radios. */
 :is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])) {
-  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 3%, var(--surface-background));
-  --choice-current-border: color-mix(in srgb, var(--surface-foreground) 16%, transparent);
+  --choice-current-background: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  --choice-current-border: color-mix(in srgb, var(--foreground) 16%, transparent);
   border-radius: calc(var(--ui-radius-chip) * 1.2);
 }
 /* 开关与单选框同样复用 dc-choice，只有复选框使用标准控件曲线。 */
@@ -44,7 +44,7 @@
 .dc-radio { border-radius: 50%; }
 /* The inner highlight belongs to the idle surface, independent of keyboard focus. */
 :is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:checked, :indeterminate, [data-checked], [data-indeterminate], :disabled, [data-disabled], [aria-disabled="true"], [aria-invalid="true"], [data-invalid])) {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--surface-background) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--background) 88%, transparent);
 }
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:checked, :indeterminate, [data-checked], [data-indeterminate]) {
   --choice-current-background: var(--choice-checked-background);
@@ -61,11 +61,11 @@
   --choice-current-background: var(--choice-pressed-background);
 }
 :is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"], :checked, :indeterminate, [data-checked], [data-indeterminate]):is(:hover, :focus-visible)) {
-  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 6%, var(--surface-background));
-  --choice-current-border: color-mix(in srgb, var(--surface-foreground) 24%, transparent);
+  --choice-current-background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+  --choice-current-border: color-mix(in srgb, var(--foreground) 24%, transparent);
 }
 :is(.dc-checkbox, .dc-radio, :where([data-input-choices] input[type="checkbox"])):where(:not(:disabled, [data-disabled], [aria-disabled="true"], :checked, :indeterminate, [data-checked], [data-indeterminate]):active) {
-  --choice-current-background: color-mix(in srgb, var(--surface-foreground) 10%, var(--surface-background));
+  --choice-current-background: color-mix(in srgb, var(--foreground) 10%, var(--background));
 }
 :is(.dc-choice, :where([data-input-choices] input[type="checkbox"])):where(:is(:checked, :indeterminate, [data-checked], [data-indeterminate]):not(:disabled, [data-disabled], [aria-disabled="true"]):active) {
   --choice-current-background: var(--choice-checked-pressed-background);
@@ -157,11 +157,11 @@ input.dc-radio:where(:checked)::before { content: ""; width: var(--ui-choice-ind
 .dc-slider:where([data-orientation="vertical"]) .dc-slider-track { width: var(--ui-slider-track-height); height: 100%; }
 /* Keep the nested list compact and use logical indentation for RTL. */
 .dc-checkbox-tree-list { display: grid; gap: var(--ui-spacing); margin: 0; padding: 0; list-style: none; }
-.dc-checkbox-tree-branch { margin-block-start: var(--ui-spacing); margin-inline-start: calc(var(--ui-choice-size) / 2); padding-inline-start: var(--ui-gap-default); border-inline-start: 1px solid var(--surface-divider); }
+.dc-checkbox-tree-branch { margin-block-start: var(--ui-spacing); margin-inline-start: calc(var(--ui-choice-size) / 2); padding-inline-start: var(--ui-gap-default); border-inline-start: 1px solid var(--divider); }
 .dc-checkbox-tree-row { display: flex; align-items: baseline; gap: var(--ui-gap-default); }
 .dc-checkbox-tree-row > .dc-checkbox { align-self: start; margin-block-start: max(0px, calc((var(--ui-line-height-xs) - var(--ui-choice-size)) / 2)); }
 .dc-checkbox-tree-row > .dc-label { flex: 1; min-width: 0; font-size: var(--ui-font-size-xs); line-height: var(--ui-line-height-xs); cursor: pointer; overflow-wrap: anywhere; }
-.dc-checkbox-tree-row:where([data-disabled]) > .dc-label { color: var(--surface-muted-foreground); cursor: not-allowed; }
+.dc-checkbox-tree-row:where([data-disabled]) > .dc-label { color: var(--muted-foreground); cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .dc-choice, [data-input-choices] input[type="checkbox"], .dc-switch-thumb { transition: none; }
 }

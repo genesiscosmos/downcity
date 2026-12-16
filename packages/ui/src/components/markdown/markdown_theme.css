@@ -3,16 +3,16 @@
  * 这里只为 Shiki 声明 syntax-*，不建立第二套 Markdown 内容颜色契约。
  */
 .markdown-view {
-  --syntax-background: var(--surface-object-background);
-  --syntax-foreground: var(--surface-foreground);
-  --syntax-token-comment: var(--code-comment, var(--surface-muted-foreground));
+  --syntax-background: var(--fill);
+  --syntax-foreground: var(--foreground);
+  --syntax-token-comment: var(--code-comment, var(--muted-foreground));
   --syntax-token-keyword: var(--code-keyword, var(--primary));
   --syntax-token-constant: var(--code-number, var(--foreground));
   --syntax-token-function: var(--code-function, var(--primary));
   --syntax-token-parameter: var(--code-type, var(--foreground));
   --syntax-token-string: var(--code-string, var(--foreground));
   --syntax-token-string-expression: var(--code-string, var(--foreground));
-  --syntax-token-punctuation: var(--surface-foreground);
+  --syntax-token-punctuation: var(--foreground);
   --syntax-token-link: var(--primary);
   --syntax-token-inserted: var(--success);
   --syntax-token-deleted: var(--destructive);

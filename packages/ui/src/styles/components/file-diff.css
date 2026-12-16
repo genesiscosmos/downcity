@@ -3,23 +3,23 @@
  * 增删色只在本组件内减轻填充；语义文字与侧标继续使用主题配对的 Diff 角色。
  */
 .file-diff-file {
-  --file-diff-divider: color-mix(in srgb, var(--surface-divider) 60%, var(--surface-background));
-  --file-diff-muted-foreground: color-mix(in srgb, var(--surface-muted-foreground) 80%, var(--surface-foreground));
+  --file-diff-divider: color-mix(in srgb, var(--divider) 60%, var(--background));
+  --file-diff-muted-foreground: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground));
 }
 
 /* 展开时用文件容器衔接补丁底色，行交互仍由 List.Action 管理。 */
 .file-diff-file[data-expanded="true"] {
-  background: var(--surface-background);
+  background: var(--background);
 }
 
 .file-diff-omitted:hover {
-  background: var(--surface-object-hover);
+  background: var(--fill-hover);
 }
 
 /* BayBar owns vertical scrolling; only code panes create their own scroll boundary. */
 .file-diff-review-panel {
   min-width: 0;
-  color: var(--surface-foreground);
+  color: var(--foreground);
   flex-shrink: 0;
   font-size: var(--text-2xs);
 }
@@ -52,8 +52,8 @@
 .file-diff-patch {
   overflow: auto;
   padding: 0.3rem 0;
-  border-top: 1px solid color-mix(in srgb, var(--surface-divider) 30%, var(--surface-background));
-  background: var(--surface-background);
+  border-top: 1px solid color-mix(in srgb, var(--divider) 30%, var(--background));
+  background: var(--background);
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
   font-size: var(--text-2xs);
   line-height: 1.55;
@@ -64,7 +64,7 @@
   min-width: max-content;
   grid-template-columns: 3px 3.1rem minmax(calc(100% - 3.1rem - 3px), max-content);
   align-items: stretch;
-  color: var(--surface-foreground);
+  color: var(--foreground);
 }
 
 .file-diff-code-row::before {
@@ -74,7 +74,7 @@
 
 .file-diff-code-row.is-removal {
   color: var(--diff-removed-foreground);
-  background: color-mix(in srgb, var(--diff-removed-background) 55%, var(--surface-background));
+  background: color-mix(in srgb, var(--diff-removed-background) 55%, var(--background));
 }
 
 .file-diff-code-row.is-removal::before {
@@ -83,7 +83,7 @@
 
 .file-diff-code-row.is-addition {
   color: var(--diff-added-foreground);
-  background: color-mix(in srgb, var(--diff-added-background) 55%, var(--surface-background));
+  background: color-mix(in srgb, var(--diff-added-background) 55%, var(--background));
 }
 
 .file-diff-code-row.is-addition::before {

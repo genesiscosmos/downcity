@@ -54,7 +54,7 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
 export function SelectorSubmenu({ label, value, children }: SelectorSubmenuProps) {
   const [open, set_open] = useState(false);
   return <Popover open={open} onOpenChange={set_open}>
-    <PopoverTrigger render={<button type="button" className={cn("dc-menu-item min-h-(--ui-control-height-36) gap-2 px-2.5", open && "dc-menu-item-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-current">{label}</span><span className="block truncate text-3xs text-[var(--menu-shortcut-foreground)]">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-current" /></button>} />
+    <PopoverTrigger render={<button type="button" className={cn("dc-menu-item min-h-(--ui-control-height-36) gap-2 px-2.5", open && "dc-menu-item-selected")}><span className="min-w-0 flex-1"><span className="block text-xs font-medium text-current">{label}</span><span className="block truncate text-3xs text-muted-foreground">{value}</span></span><TbChevronRight className="size-3.5 shrink-0 text-current" /></button>} />
     {/* 外层仅限高与裁剪；搜索区和滚动内容分别留白，让滚动条贴齐浮层内边缘。 */}
     <PopoverContent side="right" align="start" sideOffset={4} className={cn(model_popover_class_name, "flex max-h-[min(80vh,var(--available-height,100vh))] w-72 max-w-[calc(100vw-1rem)] flex-col")}>
       {children}
@@ -124,21 +124,21 @@ function ModelOptionsContent({ models, selected_model, loading, on_select, empty
     }
   };
 
-  if (loading && models.length === 0 && !selected_model) return <div className="dc-container-section flex min-h-20 items-center justify-center gap-2 text-xs text-[var(--chat-muted-foreground)]"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
+  if (loading && models.length === 0 && !selected_model) return <div className="dc-container-section flex min-h-20 items-center justify-center gap-2 text-xs text-[var(--muted-foreground)]"><TbLoader2 className="size-4 animate-spin" />{translate("model.loading")}</div>;
 
   return <>
     <Panel.Header className="space-y-1">
     {source_options.length ? <div><Select options={source_options} value={effective_source} on_value_change={(value) => { set_source_filter(value); set_query(""); set_browse_all(false); }} control_size="compact" className="w-full" aria-label={translate("model.source")} placeholder={translate("model.source")} /></div> : null}
     <div>
       <InputGroup>
-        <TbSearch className="size-3.5 shrink-0 text-[var(--chat-muted-foreground)]" aria-hidden="true" />
+        <TbSearch className="size-3.5 shrink-0 text-[var(--muted-foreground)]" aria-hidden="true" />
         <InputGroupInput ref={input_ref} disabled={!effective_source} value={query} aria-label={translate("model.search_placeholder")} placeholder={translate("model.search_placeholder")} spellCheck={false} onChange={(event) => set_query(event.target.value)} onKeyDown={handle_key_down} />
       </InputGroup>
     </div>
 
     </Panel.Header>
-    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="dc-container-section break-all text-xs text-[var(--chat-muted-foreground)]">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
-    {!effective_source ? <p className="dc-container-section text-center text-xs text-[var(--chat-muted-foreground)]">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="dc-container-section text-center text-xs text-[var(--chat-muted-foreground)]">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <Panel.Body scroll ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
+    {selected_model && effective_source === saved_source && !models.some((model) => same_model(model.model, selected_model)) ? <p className="dc-container-section break-all text-xs text-[var(--muted-foreground)]">{translate("model.current")}: {selected_model?.id} · {translate("model.unavailable")}</p> : null}
+    {!effective_source ? <p className="dc-container-section text-center text-xs text-[var(--muted-foreground)]">{translate(source_options.length ? "model.choose_town" : "model.empty")}</p> : filtered_models.length === 0 ? <p className="dc-container-section text-center text-xs text-[var(--muted-foreground)]">{query.trim() ? translate("model.no_match") : !full_catalog && models.length ? translate("model.browse_all") : empty_text || translate("model.empty")}</p> : <Panel.Body scroll ref={list_ref} onScroll={(event) => { scroll_positions.current[full_catalog ? "catalog" : "shortlist"] = event.currentTarget.scrollTop; }} onKeyDown={(event) => {
       const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
       const current = items.indexOf(document.activeElement as HTMLButtonElement);
       if (current < 0 || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

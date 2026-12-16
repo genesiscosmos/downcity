@@ -10,7 +10,7 @@
   --button-outline-color: var(--choice-invalid-border);
 }
 .dc-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
-.dc-select-value:where([data-placeholder]) { color: var(--surface-field-placeholder); }
+.dc-select-value:where([data-placeholder]) { color: var(--placeholder-foreground); }
 .dc-select-trigger:where(:disabled, [data-disabled], [aria-disabled="true"]) .dc-select-value { color: inherit; }
 .dc-select-trigger-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; }
 .dc-select-positioner { z-index: 9999; max-width: var(--available-width); outline: none; }
@@ -24,11 +24,11 @@
   line-height: var(--ui-line-height-xs);
 }
 .dc-select-list { outline: none; }
-.dc-select-empty:not(:empty) { padding: calc(var(--ui-spacing) * 2); color: var(--surface-muted-foreground); }
+.dc-select-empty:not(:empty) { padding: calc(var(--ui-spacing) * 2); color: var(--muted-foreground); }
 .dc-select-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-select-item:where([data-description]) { align-items: flex-start; padding-block: calc(var(--ui-spacing) * 2); }
 .dc-select-item-body { min-width: 0; flex: 1; }
 .dc-select-item-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dc-select-description { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(var(--ui-spacing) * .5); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); color: var(--select-description-foreground, var(--surface-muted-foreground)); }
+.dc-select-description { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: calc(var(--ui-spacing) * .5); font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-2xs); color: var(--select-description-foreground, var(--muted-foreground)); }
 .dc-select-item:where([data-disabled]) .dc-select-description { color: inherit; }
 }

@@ -1,6 +1,0 @@
-/** Content roles share the host's text hierarchy; component boundaries follow their existing contracts. */
-:where(:root), [data-theme] {
-  --surface-subtle-foreground: var(--tone-neutral-solid);
-  --surface-focus-ring: var(--tone-neutral-solid);
-  --surface-disabled-foreground: var(--tone-neutral-solid);
-}

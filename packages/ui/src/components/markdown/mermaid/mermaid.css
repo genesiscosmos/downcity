@@ -37,12 +37,12 @@
 
 /* 两种根共享 Surface 画布；图表节点、连线与色阶继续使用独立的图表语义。 */
 :is(.markdown-view, .markdown-mermaid-overlay) {
-  --markdown-mermaid-background: var(--surface-object-background);
-  --markdown-mermaid-foreground: var(--surface-foreground);
-  --markdown-mermaid-muted: var(--surface-muted-foreground);
-  --markdown-mermaid-border: var(--diagram-node-border, var(--surface-border-subtle));
-  --markdown-mermaid-subtle-border: var(--surface-border-subtle);
-  --markdown-mermaid-node: var(--diagram-node, var(--surface-object-hover));
+  --markdown-mermaid-background: var(--fill);
+  --markdown-mermaid-foreground: var(--foreground);
+  --markdown-mermaid-muted: var(--muted-foreground);
+  --markdown-mermaid-border: var(--diagram-node-border, var(--subtle-border));
+  --markdown-mermaid-subtle-border: var(--subtle-border);
+  --markdown-mermaid-node: var(--diagram-node, var(--fill-hover));
   --markdown-mermaid-line: var(--diagram-line, var(--markdown-mermaid-muted));
   --markdown-mermaid-primary: var(--primary, #171717);
   --markdown-mermaid-error: var(--destructive, #dc2626);
@@ -55,7 +55,7 @@
   --pele-muted: var(--markdown-mermaid-muted);
   --pele-line: var(--markdown-mermaid-line);
   --pele-surface: var(--markdown-mermaid-node);
-  --pele-surface-alt: var(--surface-brand, var(--markdown-mermaid-node));
+  --pele-surface-alt: var(--brand-muted-fill, var(--markdown-mermaid-node));
   --pele-border: var(--markdown-mermaid-border);
   --pele-accent: var(--markdown-mermaid-primary);
   --pele-error: var(--markdown-mermaid-error);
@@ -170,7 +170,7 @@
   border: 1px solid var(--markdown-mermaid-subtle-border);
   border-radius: 0.5em;
   corner-shape: var(--ui-corner-shape);
-  background: var(--surface-object-background);
+  background: var(--fill);
   color: var(--markdown-mermaid-foreground);
   font-family: var(--markdown-mermaid-mono);
   font-size: 0.9em;
@@ -215,12 +215,12 @@
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:hover {
-  background: var(--surface-object-hover);
+  background: var(--fill-hover);
   color: var(--markdown-mermaid-foreground);
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:active {
-  background: var(--surface-object-pressed);
+  background: var(--fill-pressed);
 }
 
 :is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:focus-visible {
@@ -237,7 +237,7 @@
   width: var(--ui-control-height-32);
   height: var(--ui-control-height-32);
   border: 1px solid var(--markdown-mermaid-border);
-  background: var(--surface-object-hover);
+  background: var(--fill-hover);
   box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 }
 

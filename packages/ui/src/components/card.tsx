@@ -1,4 +1,5 @@
 /** Card 展示单个对象。Panel 管理分区与滚动，主操作使用独立的原生按钮。 */
+import { use_surface } from "./surface-provider";
 import type * as React from "react";
 import type { DowncityCardSize } from "../types/components";
 import { cn } from "../lib/utils";
@@ -7,7 +8,7 @@ import { Panel, type PanelBodyProps } from "./panel";
 /** 静态卡片无需交互属性；整卡操作需要独立的可访问名称。 */
 export type CardProps = React.ComponentProps<"div"> & {
   /** 仅供卡片内部使用，外壳和主操作始终消费父级配色。 */
-  "data-surface"?: string;
+  "data-surface"?: string | null;
   /** 控制各分区留白，默认 16px，sm 为 12px。 */
   size?: DowncityCardSize;
   /** 使用主题边界线区分相邻表面。 */
@@ -43,7 +44,7 @@ function Card({ className, size = "default", bordered, on_click, action_label, s
         <button type="button" className="dc-card-trigger" aria-label={action_label}
           aria-pressed={selected} onClick={on_click} />
       )}
-      <div className="dc-surface-content" data-surface={surface}>{children}</div>
+      <div className="dc-surface-content" data-surface={use_surface("Card", surface)}>{children}</div>
     </Panel>
   );
 }

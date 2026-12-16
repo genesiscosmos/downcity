@@ -1,0 +1,39 @@
+/** 只在 Theme 根初始化。背景、文字、边框、分隔线和语义前景来自主题定义与 feedback。
+ * 值相同不代表同一状态：选中、按下和焦点分别从色板取值，不互相引用。
+ */
+:where(:root, [data-theme]) {
+  --fill: var(--theme-fill);
+  --fill-hover: var(--theme-fill-hover);
+  --fill-pressed: var(--theme-fill-pressed);
+  --fill-focus: var(--theme-fill-pressed);
+  --action-hover: var(--theme-fill-hover);
+  --action-pressed: var(--theme-fill-pressed);
+  --selected-fill: var(--theme-fill-pressed);
+  --selected-fill-hover: var(--theme-selected-hover);
+  --selected-fill-pressed: var(--theme-selected-pressed);
+  --selected-foreground: var(--foreground);
+  --disabled-fill: var(--tone-neutral-fill-subtle);
+  --placeholder-foreground: var(--text-placeholder);
+  --subtle-border: var(--border-subtle, var(--tone-neutral-fill-subtle));
+
+  --primary-fill: var(--primary);
+  --primary-fill-hover: var(--primary-hover);
+  --primary-fill-pressed: var(--primary-active);
+  --danger-fill: var(--tone-danger-solid);
+  --danger-fill-hover: var(--tone-danger-solid-hover);
+  --danger-fill-pressed: var(--tone-danger-text);
+  --danger-foreground: var(--tone-danger-solid-foreground);
+  --danger-muted-fill: var(--tone-danger-fill-subtle);
+  --danger-muted-fill-hover: var(--tone-danger-fill);
+  --danger-muted-fill-pressed: var(--tone-danger-fill-strong);
+  --danger-muted-foreground: var(--tone-danger-text);
+  --info-fill: var(--tone-info-fill-subtle);
+  --success-fill: var(--tone-success-fill-subtle);
+  --warning-fill: var(--tone-warning-fill-subtle);
+}
+:where(:root, [data-theme]):where(.dark, [data-mode="dark"]) {
+  --danger-fill-hover: var(--palette-danger-action-dark-hover);
+  --danger-fill-pressed: var(--palette-danger-action-dark-pressed);
+  --danger-muted-fill-hover: var(--palette-danger-action-dark-hover);
+  --danger-muted-fill-pressed: var(--palette-danger-action-dark-pressed);
+}

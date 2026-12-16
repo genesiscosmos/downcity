@@ -15,26 +15,22 @@
   --activity-diff-removed-background: var(--diff-removed-background);
   --activity-diff-removed-foreground: var(--diff-removed-foreground);
   --activity-diff-removed-marker: var(--diff-removed-marker);
-  --activity-caret-background: var(--field-foreground, var(--surface-field-foreground));
+  --activity-caret-background: var(--field-foreground, var(--foreground));
 
-  --status-panel-muted-foreground: var(--surface-muted-foreground);
-  --status-panel-subtle-foreground: var(--surface-subtle-foreground);
   --status-panel-count-foreground: var(--count-foreground);
   --status-panel-error-foreground: var(--status-failed-foreground);
 
-  --interaction-foreground: var(--surface-row-foreground, var(--surface-item-foreground));
-  --interaction-muted-foreground: var(--surface-muted-foreground);
   --interaction-error-foreground: var(--status-failed-foreground);
 }
 
 /* Resolve secondary text where Activity is rendered, including custom Surface hosts. */
 .activity, .activity-tool-row, .activity-header, .activity-detail-panel {
-  --activity-muted-foreground: var(--surface-muted-foreground);
+  --activity-muted-foreground: var(--muted-foreground);
 }
 
 /* Summary text recedes toward its host; expanded detail keeps its own readable text. */
 .activity-header {
-  --activity-muted-foreground: color-mix(in srgb, var(--surface-muted-foreground) 85%, var(--surface-background));
+  --activity-muted-foreground: color-mix(in srgb, var(--muted-foreground) 85%, var(--background));
 }
 
 /* Local composition bindings resolve at the panel, including nested Surface overrides.
@@ -43,13 +39,11 @@
 .status-panel-tabs {
   --status-panel-count-hover: var(--theme-status-count-hover);
   --status-panel-count-pressed: var(--theme-status-count-pressed);
-  --pill-hover: var(--surface-item-hover);
-  --pill-selected: var(--surface-item-selected);
-  --pill-active: var(--surface-item-pressed);
-  --navigation-foreground: var(--surface-item-foreground);
-  --navigation-hover-foreground: var(--surface-item-foreground);
-  --navigation-selected-foreground: var(--surface-item-selected-foreground);
-  --navigation-focus-ring: var(--surface-focus-ring);
+  --pill-hover: var(--action-hover);
+  --pill-selected: var(--selected-fill);
+  --pill-active: var(--action-pressed);
+  --navigation-selected-foreground: var(--selected-foreground);
+  --navigation-focus-ring: var(--ring);
 }
 .chat-status-tab {
   --button-ghost-selected-background: var(--tone-neutral-fill-pressed);
@@ -58,10 +52,6 @@
 }
 
 .status-panel-queue-item {
-  --surface-action-hover: var(--surface-item-action-hover);
-  --surface-action-pressed: var(--surface-item-action-pressed);
-}
-.status-panel-queue-item:is([aria-current="true"], :has([data-popup-open])) {
-  --surface-action-hover: var(--surface-item-selected-action-hover);
-  --surface-action-pressed: var(--surface-item-selected-action-pressed);
+  --action-hover: var(--selected-fill-hover);
+  --action-pressed: var(--selected-fill-pressed);
 }

@@ -1,8 +1,6 @@
 /** Menu color contract shared by SDK primitives and Desktop adapters; drawing lives in styles. */
 :where(:root), [data-theme] {
   --menu-item-focus-ring: var(--tone-neutral-border-strong);
-  --menu-item-disabled-foreground: var(--surface-disabled-foreground, var(--muted-foreground));
-  --menu-shortcut-foreground: var(--subtle-foreground, var(--muted-foreground));
   --menu-danger-foreground: var(--tone-danger-text);
   --menu-danger-hover-background: var(--tone-danger-fill-subtle);
   --menu-danger-hover-foreground: var(--tone-danger-text-strong);

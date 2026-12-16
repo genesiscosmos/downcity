@@ -9,10 +9,14 @@
  */
 
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
+import { createContext, useContext } from "react";
+import { SelectorTrack } from "./selector-track";
 import { cva } from "class-variance-authority";
 import { SelectorItemView, type SelectorLayoutProps } from "./selector";
 
 import { cn } from "../lib/utils";
+
+const tabs_orientation = createContext<TabsPrimitive.Root.Orientation>("horizontal");
 
 function Tabs({
   className,
@@ -20,13 +24,15 @@ function Tabs({
   ...props
 }: TabsPrimitive.Root.Props) {
   return (
-    <TabsPrimitive.Root
-      data-slot="tabs"
-      orientation={orientation}
-      data-orientation={orientation}
-      className={(control_state) => cn("group/tabs dc-tabs", typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
+    <tabs_orientation.Provider value={orientation}>
+      <TabsPrimitive.Root
+        data-slot="tabs"
+        orientation={orientation}
+        data-orientation={orientation}
+        className={(control_state) => cn("group/tabs dc-tabs", typeof className === "function" ? className(control_state) : className)}
+        {...props}
+      />
+    </tabs_orientation.Provider>
   );
 }
 
@@ -53,14 +59,12 @@ function TabsList({
   ...props
 }: TabsPrimitive.List.Props & SelectorLayoutProps) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      data-variant={variant}
-      data-size={size}
-      data-full-width={full_width || undefined}
-      className={(control_state) => cn(tabsListVariants({ variant }), typeof className === "function" ? className(control_state) : className)}
-      {...props}
-    />
+    <SelectorTrack orientation={useContext(tabs_orientation)} size={size} variant={variant} full_width={full_width}
+      class_name={cn(tabsListVariants({ variant }), typeof className === "string" && className)}>
+      <TabsPrimitive.List data-slot="tabs-list"
+        className={state => cn("dc-selector-options", typeof className === "function" && className(state))}
+        {...props} />
+    </SelectorTrack>
   );
 }
 

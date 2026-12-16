@@ -80,7 +80,7 @@ export type SidebarLeadingAction = {
 export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
   /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
   readonly title_suffix?: React.ReactNode;
-  /** 仅显示行首，保留行高与头像尺寸；提供 leading_action 时由独立行首按钮响应。 */
+  /** 仅显示行首，保留行高与头像尺寸；存在独立行首按钮时，隐藏的主标签不再响应。 */
   readonly icon_only?: boolean;
   /** 行首右下角的非交互状态标记；适合在 icon_only 时继续表达实时状态。 */
   readonly leading_indicator?: React.ReactNode;
@@ -100,7 +100,7 @@ export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentP
   readonly leading?: React.ReactNode;
   /** 行首外观。`rich` 默认使用 avatar，其余行默认使用 icon；功能图标显式选择 plain 或 disclosure。 */
   readonly leading_shape?: SidebarLeadingShape;
-  /** 非树行的独立行首操作；省略时图块属于主标签的点击区域。 */
+  /** 非树行的行首按钮动作；省略时仍可悬停和按下，点击不会触发主标签。 */
   readonly leading_action?: SidebarLeadingAction;
   /** 树形行。 */
   readonly tree?: SidebarTreeProps;

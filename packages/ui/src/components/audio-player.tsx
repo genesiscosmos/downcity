@@ -134,7 +134,7 @@ function AudioTrack({ src, variant, title, href, translate: local_translate }: A
   </span>;
   const total = duration ? clock(duration) : "–:––";
   const label = href ? <a className="dc-audio-title" href={href} title={title} target="_blank" rel="noreferrer">{name}</a> : <span className="dc-audio-title" title={title}>{name}</span>;
-  return <span className="dc-audio" data-variant={variant} data-surface={compact ? undefined : "subtle"} role="group" aria-label={name} dir="ltr">
+  return <span className="dc-audio" data-variant={variant} role="group" aria-label={name} dir="ltr">
     {!active && <audio src={src} preload="metadata" hidden
       onDurationChange={({ currentTarget }) => set_metadata(Number.isFinite(currentTarget.duration) ? currentTarget.duration : 0)}
       onError={() => set_load_failed(true)} />}

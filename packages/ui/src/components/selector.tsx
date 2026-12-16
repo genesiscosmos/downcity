@@ -6,6 +6,7 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import type { KeyboardEvent, ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { SelectorLabel, SelectorTrack } from "./selector-track";
 
 /** Selector 与 TabsList 共用的布局参数。 */
 export interface SelectorLayoutProps {
@@ -13,7 +14,7 @@ export interface SelectorLayoutProps {
   variant?: "default" | "line";
   /** 水平胶囊总高度分别为 28、32、40px，默认沿用 Desktop 的 32px。 */
   size?: "sm" | "default" | "lg";
-  /** 水平时让各项等宽填满可用空间，纵向时让选项填满容器宽度。 */
+  /** 水平时优先等宽填满空间，放不下的选项折叠到右侧菜单；纵向时填满容器宽度。 */
   full_width?: boolean;
 }
 
@@ -55,7 +56,7 @@ export interface SelectorItemProps {
 function move_to_edge(event: KeyboardEvent<HTMLDivElement>) {
   if (event.key !== "Home" && event.key !== "End") return;
   const items = event.currentTarget.querySelectorAll<HTMLElement>(
-    ':scope > [role="radio"]:not([data-disabled], [aria-disabled="true"], :disabled)',
+    ':scope > [role="radio"]:not([data-folded], [data-disabled], [aria-disabled="true"], :disabled)',
   );
   const item = items[event.key === "Home" ? 0 : items.length - 1];
   if (!item) return;
@@ -69,20 +70,21 @@ export function Selector<Value extends string>({
   orientation = "horizontal", variant = "default", size = "default", full_width,
 }: SelectorProps<Value>) {
   return (
-    <RadioGroup<Value> value={value} onValueChange={on_value_change} disabled={disabled}
-      aria-label={aria_label} aria-controls={controlled_panel_id} aria-orientation={orientation}
-      data-slot="selector" data-orientation={orientation} data-variant={variant}
-      data-size={size} data-full-width={full_width || undefined}
-      className={cn("dc-selector", class_name)} onKeyDown={move_to_edge}>
-      {children}
-    </RadioGroup>
+    <SelectorTrack orientation={orientation} variant={variant} size={size} full_width={full_width}
+      class_name={cn("dc-selector", class_name)}>
+      <RadioGroup<Value> value={value} onValueChange={on_value_change} disabled={disabled}
+        aria-label={aria_label} aria-controls={controlled_panel_id} aria-orientation={orientation}
+        data-slot="selector" className="dc-selector-options" onKeyDown={move_to_edge}>
+        {children}
+      </RadioGroup>
+    </SelectorTrack>
   );
 }
 
 /** 共用选项渲染入口。TabsTrigger 注入标签页属性，避免在 tab 内嵌套 radio 或按钮。 */
 export function SelectorItemView(props: SelectorItemProps | { /** 仅由 SDK 的 TabsTrigger 提供。 */ tab: TabsPrimitive.Tab.Props }) {
   const children = "tab" in props ? props.tab.children : props.children;
-  const label = <span className="dc-selector-label">{children}</span>;
+  const label = <SelectorLabel>{children}</SelectorLabel>;
   if ("tab" in props) {
     const { className, ...tab } = props.tab;
     return (

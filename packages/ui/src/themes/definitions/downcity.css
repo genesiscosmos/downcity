@@ -124,9 +124,9 @@
   --composer-edit-focus: var(--composer-focus);
   --primary-hover: var(--palette-primary-hover);
   --primary-active: var(--palette-primary-pressed);
-  --surface-brand: var(--palette-base-emphasis);
-  --surface-brand-hover: var(--palette-base-hover);
-  --surface-brand-active: var(--palette-base-pressed);
+  --brand-muted-fill: var(--palette-base-emphasis);
+  --brand-muted-fill-hover: var(--palette-base-hover);
+  --brand-muted-fill-pressed: var(--palette-base-pressed);
   --subtle-foreground: var(--palette-text-tertiary);
   --text-placeholder: var(--palette-text-placeholder);
   --border-subtle: var(--palette-base-border-subtle);
@@ -160,8 +160,7 @@
   --heatmap-level-4: var(--palette-foundation-444444);
   --primary-hover-foreground: var(--palette-primary-foreground);
   --primary-active-foreground: var(--palette-primary-foreground);
-  --surface-brand-foreground: var(--theme-fg);
-  --interaction-selected-foreground: var(--theme-fg);
+  --brand-muted-foreground: var(--theme-fg);
   --composer-foreground: var(--theme-fg);
   --composer-placeholder: var(--text-placeholder);
   --field-floating-background: var(--palette-floating-field-background);
@@ -251,16 +250,10 @@
   --selection-background: var(--palette-foundation-eaeaea);
   --selection-hover-background: var(--palette-foundation-e0e0e0);
   --selection-pressed-background: var(--palette-foundation-d8d8d8);
-  --theme-surface-inset-background: var(--palette-surface-inset);
   --tone-neutral-action: var(--palette-primary);
   --tone-neutral-action-hover: var(--palette-primary-hover);
   --tone-neutral-action-pressed: var(--palette-primary-pressed);
   --tone-neutral-action-foreground: var(--palette-primary-foreground);
-  --button-primary-hover-background: var(--tone-neutral-action-hover);
-  --button-primary-pressed-background: var(--tone-neutral-action-pressed);
-  --button-primary-state-foreground: var(--tone-neutral-action-foreground);
-  --surface-subtle-foreground: var(--palette-text-tertiary);
-  --surface-disabled-foreground: var(--palette-text-disabled);
 }
 
 [data-theme="downcity"].dark, [data-theme="downcity"][data-mode="dark"] {
@@ -384,9 +377,9 @@
   --composer-edit-focus: var(--composer-focus);
   --primary-hover: var(--palette-primary-hover);
   --primary-active: var(--palette-primary-pressed);
-  --surface-brand: var(--palette-base-emphasis);
-  --surface-brand-hover: var(--palette-base-hover);
-  --surface-brand-active: var(--palette-base-pressed);
+  --brand-muted-fill: var(--palette-base-emphasis);
+  --brand-muted-fill-hover: var(--palette-base-hover);
+  --brand-muted-fill-pressed: var(--palette-base-pressed);
   --subtle-foreground: var(--palette-text-tertiary);
   --text-placeholder: var(--palette-text-placeholder);
   --border-subtle: var(--palette-base-border-subtle);
@@ -420,8 +413,7 @@
   --heatmap-level-4: var(--palette-foundation-e2e2e2);
   --primary-hover-foreground: var(--palette-primary-foreground);
   --primary-active-foreground: var(--palette-primary-foreground);
-  --surface-brand-foreground: var(--theme-fg);
-  --interaction-selected-foreground: var(--theme-fg);
+  --brand-muted-foreground: var(--theme-fg);
   --composer-foreground: var(--theme-fg);
   --composer-placeholder: var(--text-placeholder);
   --field-floating-background: var(--palette-floating-field-background);
@@ -511,14 +503,8 @@
   --selection-background: var(--palette-foundation-424242);
   --selection-hover-background: var(--palette-foundation-484848);
   --selection-pressed-background: var(--palette-control-4e4e4e);
-  --theme-surface-inset-background: var(--palette-surface-inset);
   --tone-neutral-action: var(--palette-primary);
   --tone-neutral-action-hover: var(--palette-primary-hover);
   --tone-neutral-action-pressed: var(--palette-primary-pressed);
   --tone-neutral-action-foreground: var(--palette-primary-foreground);
-  --button-primary-hover-background: var(--tone-neutral-action-hover);
-  --button-primary-pressed-background: var(--tone-neutral-action-pressed);
-  --button-primary-state-foreground: var(--tone-neutral-action-foreground);
-  --surface-subtle-foreground: var(--palette-text-tertiary);
-  --surface-disabled-foreground: var(--palette-text-disabled);
 }

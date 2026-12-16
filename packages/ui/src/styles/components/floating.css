@@ -7,11 +7,11 @@
     z-index: 50;
     width: 18rem;
     overflow: hidden;
-    border: 1px solid var(--popover-border, var(--surface-border));
+    border: 1px solid var(--popover-border, var(--border));
     corner-shape: var(--ui-corner-shape);
     box-shadow: none;
-    background: var(--popover-background, var(--surface-background));
-    color: var(--popover-text, var(--surface-foreground));
+    background: var(--popover-background, var(--background));
+    color: var(--popover-text, var(--foreground));
     outline: none;
   }
   .dc-tooltip {

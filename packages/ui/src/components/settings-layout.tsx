@@ -3,6 +3,7 @@
  * 控件值、保存状态和配置页导航由宿主组合；颜色与交互继承当前 Surface。
  */
 
+import { use_surface } from "./surface-provider";
 import { cn } from "../lib/utils";
 import type {
   DowncitySettingsContainerProps,
@@ -27,7 +28,7 @@ export function SettingSection({ title, description, action, children, wrap_acti
       {action ? <div className={cn("flex shrink-0 items-center gap-2", wrap_actions && "max-w-full flex-wrap")}>{action}</div> : null}
     </header> : null}
     <div className={cn("min-w-0", variant === "inset" && "dc-surface-object", variant !== "plain" && "overflow-hidden rounded-surface px-3.5 py-3")}>
-      <div className="dc-surface-content" data-surface={surface}>{children}</div>
+      <div className="dc-surface-content" data-surface={use_surface("SettingSection", surface)}>{children}</div>
     </div>
   </section>;
 }

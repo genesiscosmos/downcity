@@ -9,14 +9,14 @@
     min-width: 0;
     max-width: 100%;
     width: 100%;
-    color: var(--surface-foreground);
+    color: var(--foreground);
     font-family: var(--font-sans, sans-serif);
     line-height: 1.4;
   }
   .dc-audio[data-variant="standard"] {
     min-height: 4rem;
     padding: 0.625rem 0.75rem;
-    background: var(--surface-background);
+    background: var(--fill);
     border-radius: var(--radius-item);
     corner-shape: var(--ui-corner-shape);
   }
@@ -37,7 +37,7 @@
   .dc-audio-info { align-items: baseline; justify-content: space-between; gap: 0.5rem; }
   .dc-audio-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); font-weight: 500; color: inherit; text-decoration: none; }
   a.dc-audio-title:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: 3px; outline: none; }
-  .dc-audio-time, .dc-audio [role="status"] { color: var(--surface-muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .dc-audio-time, .dc-audio [role="status"] { color: var(--muted-foreground); font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .dc-audio-time span { opacity: 0.72; }
   .dc-audio-timeline { --played: var(--audio-clock, var(--audio-position)); position: relative; height: 2rem; align-items: center; }
   .dc-audio-main .dc-audio-timeline { flex: none; height: 1.25rem; }
@@ -75,12 +75,12 @@
     width: 5rem; min-width: 0; height: 1.5rem; cursor: pointer;
     --ui-slider-track-height: 3px;
     --slider-fill-background: currentColor;
-    --slider-active-fill-background: var(--surface-foreground);
+    --slider-active-fill-background: var(--foreground);
   }
   .dc-media-volume .dc-slider-thumb { width: 8px; height: 8px; background: currentColor; }
   .dc-media-popover { width: min(22rem, calc(100vw - 24px)); padding: 0.5rem; }
   .dc-media-head, .dc-media-row { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
-  .dc-media-head { padding: 0.25rem 0 0.25rem 0.5rem; font-size: var(--text-xs); color: var(--surface-muted-foreground); }
+  .dc-media-head { padding: 0.25rem 0 0.25rem 0.5rem; font-size: var(--text-xs); color: var(--muted-foreground); }
   .dc-media-row > .dc-button:first-child { flex: 1; min-width: 0; }
   .dc-media-queue { max-height: min(14rem, 40vh); overflow: auto; }
   /* 入口从紧邻侧栏的位置显现。空闲时不占宽，不接收鼠标和键盘输入。 */

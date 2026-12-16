@@ -3,41 +3,10 @@
  * and Desktop adapters consume the same rest, hover, pressed, open, focus and disabled roles.
  */
 :where(:root), [data-theme] {
-  --button-primary-background: var(--tone-neutral-action);
-  --button-primary-hover-background: var(--tone-neutral-action-hover);
-  --button-primary-pressed-background: var(--tone-neutral-action-pressed);
-  --button-primary-state-foreground: var(--tone-neutral-action-foreground);
-  --button-primary-foreground: var(--tone-neutral-action-foreground);
   --button-brand-background: var(--tone-brand-solid);
   --button-brand-foreground: var(--tone-brand-solid-foreground);
-  --button-danger-background: var(--tone-danger-solid);
-  --button-danger-hover-background: var(--tone-danger-solid-hover);
-  --button-danger-pressed-background: var(--tone-danger-text);
-  --button-danger-state-foreground: var(--tone-danger-solid-foreground);
-  --button-danger-foreground: var(--tone-danger-solid-foreground);
-  --button-danger-subtle-background: var(--tone-danger-fill-subtle);
-  --button-danger-subtle-hover-background: var(--tone-danger-fill);
-  --button-danger-subtle-pressed-background: var(--tone-danger-fill-strong);
-  --button-danger-subtle-foreground: var(--tone-danger-text);
-  --button-danger-subtle-state-foreground: var(--tone-danger-text-strong);
   --button-link-foreground: var(--tone-brand-text);
   --button-link-hover-foreground: var(--tone-brand-text-strong);
   --button-focus-ring: var(--tone-neutral-solid);
-  --button-disabled-background: var(--tone-neutral-fill-subtle);
-  --button-disabled-foreground: var(--tone-neutral-solid);
   --button-disabled-border: var(--tone-neutral-border);
-}
-
-/* Semantic actions also deepen in dark mode, pairing a light foreground with the state fill.
- * Choice controls keep their own checked-state semantics; only Button roles are changed. */
-:where(:root).dark, [data-theme].dark, [data-theme][data-mode="dark"] {
-  --button-primary-hover-background: var(--palette-foundation-000000);
-  --button-primary-pressed-background: var(--palette-foundation-000000);
-  --button-primary-state-foreground: var(--palette-foreground-light);
-  --button-danger-hover-background: var(--palette-danger-action-dark-hover);
-  --button-danger-pressed-background: var(--palette-danger-action-dark-pressed);
-  --button-danger-state-foreground: var(--palette-foreground-light);
-  --button-danger-subtle-hover-background: var(--palette-danger-action-dark-hover);
-  --button-danger-subtle-pressed-background: var(--palette-danger-action-dark-pressed);
-  --button-danger-subtle-state-foreground: var(--tone-danger-text-strong);
 }

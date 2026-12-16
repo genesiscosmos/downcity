@@ -3,6 +3,7 @@
  * 窗口缩放和拖拽直接更新宽度；仅展开收起运行短动画。内容在收起时保持宽度，
  * 由外壳裁切，避免文本在每个动画帧重新排版。把手位于裁切层之外。
  */
+import { use_surface } from "../surface-provider";
 import { useLayoutEffect, useRef } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { LayoutPanelProps } from "../../types/layout";
@@ -11,7 +12,7 @@ import { PanelResizeHandle } from "./panel-resize-handle";
 const panel_transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** 两侧面板始终处于普通布局流，宽度动画与调宽把手复用同一宿主原语。 */
-export function ShellPanel({ "data-surface": surface = "bar", side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
+export function ShellPanel({ "data-surface": surface, side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
   on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: LayoutPanelProps) {
   const target_width = collapsed ? 0 : width;
   const last_content_width = useRef(width);
@@ -60,7 +61,7 @@ export function ShellPanel({ "data-surface": surface = "bar", side, collapsed, a
   return <div className="ui-shell-panel-host">
     <motion.aside ref={panel_ref} id={id} style={{ width: animated_width }}
       aria-label={label} aria-hidden={collapsed} data-shell-panel={side}
-      data-surface={surface}
+      data-surface={use_surface(side === "left" ? "Sidebar" : "BayBar", surface)}
       className="ui-shell-panel">
       <div inert={collapsed} aria-hidden={collapsed} className="ui-shell-panel-content" style={{ width: last_content_width.current }}>{children}</div>
     </motion.aside>

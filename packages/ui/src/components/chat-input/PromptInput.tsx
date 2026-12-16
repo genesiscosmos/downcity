@@ -1,5 +1,6 @@
 /** 通用富文本输入：持有文档、引用、附件与草稿生命周期，供 Chat / Work 组合提交策略。 */
 
+import { use_surface } from "../surface-provider";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/core";
 import { flushSync } from "react-dom";
@@ -45,6 +46,7 @@ const pasted_text_attachment_newline_threshold = 20;
 
 /** 支持结构化草稿、多媒体节点、Slash 命令和消息引用的输入表面。 */
 const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputProps) {
+  const region_surface = use_surface("Menu");
   const host = use_chat_input_host();
   const translate_chat = host.translate;
   const file_input_ref = useRef<HTMLInputElement>(null);
@@ -754,7 +756,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     <input ref={image_input_ref} type="file" multiple hidden accept="image/*" onChange={(event) => { void insert_files(event.target.files ?? []); event.currentTarget.value = ""; }} />
     {attachment_error ? <div role="alert" className="dc-chat-error-text px-3 text-2xs">{attachment_error}</div> : null}
     {editor && (member_query || (file_query && file_candidates.length > 0)) ? <ComposerCaretMenu editor={editor} dismiss={dismiss_mention_menu}>
-      {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : <div data-surface="floating" className="dc-menu-surface chat-composer-candidate-menu w-72 p-1">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="dc-menu-item gap-2" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div>}
+      {member_query ? <ComposerMentionMenu show_agent_id={props.stable_mentions} menu_ref={member_menu_ref} agents={member_candidates} files={props.members && props.stable_mentions ? file_candidates : []} selected_index={member_index} set_index={index => { member_index_ref.current = index; set_member_index(index); }} select_agent={select_group_member} select_file={file => void select_workspace_file(file)} /> : <div data-surface={region_surface} className="dc-menu-surface chat-composer-candidate-menu w-72 p-1">{file_candidates.map((file) => <button key={file.relative_path} type="button" className="dc-menu-item gap-2" onMouseDown={(event) => event.preventDefault()} onClick={() => void select_workspace_file(file)}><TbPaperclip className="size-3.5 shrink-0 text-current" /><span className="min-w-0 flex-1 truncate">{file.relative_path}</span></button>)}</div>}
     </ComposerCaretMenu> : slash_query ? <ChatSlashMenu commands={slash_commands} select_command={select_slash_command} /> : null}
     {/* 标准输入由可编辑节点承接留白，滚动容器只限制高度。 */}
     <div className={`chat-composer-editor max-h-60 w-full overflow-y-auto ${props.compact ? "min-h-20 px-2 py-1" : "min-h-26 flex flex-col"}`}>

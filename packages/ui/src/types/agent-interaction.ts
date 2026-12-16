@@ -39,10 +39,11 @@ export interface QuestionFieldProps {
   /** 向表单拥有者回传回答。 */ set_value(value: string | string[]): void;
 }
 
-/** 问题表单可选的补充说明输入。 */
-export interface InteractionNoteProps {
-  /** 独立详情中按需展开；已有内容及失败重试保持输入可见。 */ collapsible?: boolean;
-  /** 当前说明，不用于私密问题。 */ value: string;
-  /** 提交期间禁止编辑。 */ disabled: boolean;
-  /** 更新说明。 */ set_value(value: string): void;
+/** 审批与提问共用操作区；说明状态由当前交互持有。 */
+export interface InteractionFooterProps {
+  /** 未提供时隐藏说明入口，私密问题不接受备注。 */ note?: string;
+  /** 更新当前交互的补充说明。 */ set_note(value: string): void;
+  /** 提交时禁止编辑。 */ disabled: boolean;
+  /** 提交错误，空字符串时不占位。 */ error: string;
+  /** 翻页和提交，或审批操作。 */ children: ReactNode;
 }

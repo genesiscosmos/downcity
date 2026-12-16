@@ -4,12 +4,12 @@
  * Text fields and model field triggers consume the shared dc-field contract.
  */
 @layer components {
-  .dc-message-foreground { color: var(--surface-foreground); }
-  .dc-message-muted { color: var(--surface-muted-foreground); }
-  .dc-message-agent-bubble, .dc-message-user-bubble { background: var(--surface-background); color: var(--surface-foreground); }
-  .dc-message-collapse { color: var(--button-ghost-foreground, var(--surface-action-foreground)); background: transparent; outline: none; }
-  .dc-message-collapse:hover { background: var(--button-ghost-hover-background, var(--surface-action-hover)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
-  .dc-message-collapse:active { background: var(--button-ghost-pressed-background, var(--surface-action-pressed)); color: var(--button-ghost-state-foreground, var(--surface-action-foreground)); }
+  .dc-message-foreground { color: var(--foreground); }
+  .dc-message-muted { color: var(--muted-foreground); }
+  .dc-message-agent-bubble, .dc-message-user-bubble { background: var(--background); color: var(--foreground); }
+  .dc-message-collapse { color: var(--button-ghost-foreground, var(--foreground)); background: transparent; outline: none; }
+  .dc-message-collapse:hover { background: var(--button-ghost-hover-background, var(--action-hover)); color: var(--button-ghost-state-foreground, var(--foreground)); }
+  .dc-message-collapse:active { background: var(--button-ghost-pressed-background, var(--action-pressed)); color: var(--button-ghost-state-foreground, var(--foreground)); }
   .dc-message-collapse:focus-visible { outline: 2px solid var(--button-focus-ring); outline-offset: -2px; }
   /* Composer states use surface fills; no persistent outline is added. */
   .chat-composer {
@@ -25,10 +25,10 @@
   }
   .dc-chat-error-surface { background: var(--chat-error-background); }
   .dc-chat-error-text { color: var(--chat-error-foreground); }
-  .dc-chat-muted-text { color: var(--chat-muted-foreground); }
-  .dc-chat-avatar { background: var(--chat-reference-background, var(--surface-reference-background)); color: var(--chat-reference-foreground); }
+  .dc-chat-muted-text { color: var(--muted-foreground); }
+  .dc-chat-avatar { background: var(--chat-reference-background, var(--fill)); color: var(--chat-reference-foreground); }
   .dc-chat-model-tag { background: var(--tag-neutral-subtle-background); color: var(--tag-neutral-subtle-foreground); }
-  .dc-chat-model-detail { background: var(--chat-detail-background, var(--surface-object-background)); }
+  .dc-chat-model-detail { background: var(--chat-detail-background, var(--fill)); }
   .dc-chat-model-gemini { color: var(--chat-model-brand-gemini); }
   .dc-chat-model-deepseek { color: var(--chat-model-brand-deepseek); }
   .dc-chat-model-qwen { color: var(--chat-model-brand-qwen); }

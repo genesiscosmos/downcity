@@ -1,4 +1,5 @@
 /** List 基础布局组件。容器负责表面、相邻分隔和展开状态；行独立处理交互。 */
+import { use_surface } from "./surface-provider";
 import { Children, useId, useState } from "react";
 import { TbChevronDown } from "react-icons/tb";
 import { cn } from "../lib/utils";
@@ -35,7 +36,7 @@ function ListPanel({
   const header_class_name = "flex min-h-(--ui-control-height-40) min-w-0 flex-1 items-center gap-2 px-3.5 text-left text-xs dc-surface-muted";
   return (
     <div data-slot="list-panel" className={cn("dc-surface-object min-w-0 overflow-hidden rounded-surface", class_name)}>
-      <div data-surface={surface} className={cn("dc-surface-content",
+      <div data-surface={use_surface("ListPanel", surface)} className={cn("dc-surface-content",
         variant === "raised" ? "dc-list-panel" : !has_header && "divide-y divide-divider",
       )}>
         {has_header && <div className="flex min-h-(--ui-control-height-40) items-center">

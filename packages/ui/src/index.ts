@@ -151,6 +151,9 @@ export type {
 export { Button, button_variants } from "./components/button";
 export { ButtonGroup } from "./components/button-group";
 export { use_selection_indicator, selection_indicator_class_name, selection_indicator_control_class_name } from "./lib/use-selection-indicator";
+export type { ThemeColors, SurfaceColors, NeutralColorKey, SemanticColorKey } from "./types/theme-colors";
+export type { SurfaceDefaults, SurfaceProviderProps } from "./types/surface";
+export { SurfaceProvider } from "./components/surface-provider";
 export { ThemeContainer, use_theme_portal_container } from "./components/theme-container";
 export type { AccordionProps, AccordionTriggerProps } from "./components/accordion";
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
