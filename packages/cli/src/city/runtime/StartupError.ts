@@ -4,7 +4,18 @@ import { t } from "@/shared/CliLocale.js";
 
 /** 语言读取、TUI 初始化和命令执行共享同一布局失败出口。 */
 export function report_cli_startup_error(error: unknown): boolean {
-  if (!(error instanceof ResourceError) || error.code !== "data_layout_migration_required") return false;
+  if (!(error instanceof ResourceError)) return false;
+  // 已有数据目录无法安全读取时不能假装列表为空，也不能替用户自动启动宿主。
+  if (error.code === "coordination_required" && process.stdin.isTTY && process.stdout.isTTY && !process.argv.includes("--json")) {
+    process.exitCode = error.exit_code;
+    const next = t({
+      zh: "暂时无法读取本地数据。先用 city status 检查宿主；若未运行，请打开 Desktop 或执行 city on，然后重试。",
+      en: "Local data is not ready. Check city status. If no host is running, open Desktop or run city on, then retry.",
+    });
+    process.stderr.write(`${next}\n${error.code}: ${error.message}\n`);
+    return true;
+  }
+  if (error.code !== "data_layout_migration_required") return false;
   const root_path = resolve_local_root_path();
   process.exitCode = error.exit_code;
   const message = t({ zh: "本地数据需要离线迁移，City 未启动。", en: "Local data requires offline migration. City was not started." });

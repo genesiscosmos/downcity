@@ -2,6 +2,8 @@
  * TUI 时间格式化工具。
  */
 
+import { t } from "@/shared/CliLocale.js";
+
 /**
  * 将时间戳格式化为相对时间。
  *
@@ -14,16 +16,16 @@ export function formatRelativeTime(timestamp_ms: number): string {
   }
   const diff_sec = Math.floor(Math.max(0, Date.now() - timestamp_ms) / 1000);
   if (diff_sec < 60) {
-    return "just now";
+    return t({ zh: "刚刚", en: "just now" });
   }
   const minutes = Math.floor(diff_sec / 60);
   if (minutes < 60) {
-    return `${String(minutes)}m ago`;
+    return t({ zh: `${minutes} 分钟前`, en: `${minutes}m ago` });
   }
   const hours = Math.floor(minutes / 60);
   if (hours < 24) {
-    return `${String(hours)}h ago`;
+    return t({ zh: `${hours} 小时前`, en: `${hours}h ago` });
   }
   const days = Math.floor(hours / 24);
-  return `${String(days)}d ago`;
+  return t({ zh: `${days} 天前`, en: `${days}d ago` });
 }

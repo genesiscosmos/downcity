@@ -1,4 +1,5 @@
 /** Agent/Workspace/Session 显式命令注册；仅解析输入并调用共用资源客户端。 */
+import { t } from "@/shared/CliLocale.js";
 import type { Command } from "commander";
 import { execute_resource_command, resource_options } from "../resources/ResourceOutput.js";
 
@@ -6,7 +7,11 @@ import { execute_resource_command, resource_options } from "../resources/Resourc
 export function register_agent_resource_commands(agent: Command): void {
   resource_options(agent.command("create").description("Create an Agent identity without initializing a project").option("--name <name>").option("--id <id>").option("--role <role...>", "Identities or roles; pass an empty string to clear").option("--description <text>").option("--model <model_id>").option("--approval-mode <mode>", "Agent approval policy: ask or always-allow").option("--definition-id <definition_id>", "Behavior definition from a loaded extension").option("--instruction-file <path>"))
     .action(async (options) => await execute_resource_command("agent.create", options));
-  resource_options(agent.command("list").description("List registered and current runtime Agents").option("--query <text>").option("--loaded").option("--unloaded"))
+  resource_options(agent.command("list")
+    .description(t({ zh: "查看 Agent、运行状态和默认模型", en: "List agents, runtime state and default models" }))
+    .option("--query <text>", t({ zh: "按 ID、名称、角色或简介搜索", en: "Search ID, name, roles or description" }))
+    .option("--loaded", t({ zh: "仅显示已加载的 Agent", en: "Only agents loaded by the host" }))
+    .option("--unloaded", t({ zh: "仅显示未加载的 Agent", en: "Only agents not loaded by the host" })))
     .action(async (options) => await execute_resource_command("agent.list", options));
   resource_options(agent.command("get <agent_id>").option("--include-instruction"))
     .action(async (id, options) => await execute_resource_command("agent.get", options, { id }));
@@ -34,7 +39,10 @@ export function register_workspace_commands(program: Command): void {
     .action(async (path, options) => await execute_resource_command("workspace.register", options, { path, ...(options.ssh ? { source: { kind: "ssh", host: options.ssh } } : {}) }));
   resource_options(workspace.command("initialize <workspace_id>").description("Install missing Python, ripgrep and ps on a registered SSH host"))
     .action(async (id, options) => await execute_resource_command("workspace.initialize", options, { id }));
-  resource_options(workspace.command("list").option("--query <text>").option("--include-internal"))
+  resource_options(workspace.command("list")
+    .description(t({ zh: "查看工作区 ID 和路径", en: "List workspace IDs and paths" }))
+    .option("--query <text>", t({ zh: "按 ID、名称或路径搜索", en: "Search ID, name or path" }))
+    .option("--include-internal", t({ zh: "包含 Agent 内部工作区", en: "Include internal agent workspaces" })))
     .action(async (options) => await execute_resource_command("workspace.list", options));
   resource_options(workspace.command("get <workspace_id>"))
     .action(async (id, options) => await execute_resource_command("workspace.get", options, { id }));

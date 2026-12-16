@@ -32,8 +32,9 @@ export async function resolve_chat_entry(client: ResourceClient, input: ChatEntr
   if (input.session_id && input.new_session) throw new ResourceError("usage_error", "session-id and new-session are mutually exclusive", 2);
   if (input.workspace && input.workspace_path) throw new ResourceError("usage_error", "workspace and workspace-path are mutually exclusive", 2);
   if (input.type === "chat" && (input.workspace || input.workspace_path)) throw new ResourceError("usage_error", "Chat uses the Agent private Workspace", 2);
-  const result = await client.call("workspace.list");
-  const workspaces = (result.data as WorkspaceListData).items.filter((item) => item.registered);
+  // 明确的 Chat 只使用私有目录，不需要枚举或探测用户项目。
+  const workspaces = input.type === "chat" ? []
+    : ((await client.call("workspace.list")).data as WorkspaceListData).items.filter((item) => item.registered);
   let workspace_id = input.workspace;
   if (input.workspace_path) {
     const real_path = await fs.realpath(input.workspace_path);

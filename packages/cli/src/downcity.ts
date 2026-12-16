@@ -9,24 +9,41 @@
  * - `-v/--version` 保持轻量路径，避免版本查询加载本地 SQLite 等运行时依赖。
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolve_invoked_name } from "./city/InvokedName.js";
 import { resolveCliLocale, setCliLocale } from "@/shared/CliLocale.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const argv = process.argv.slice(2);
 
-setCliLocale(resolveCliLocale({ argv }));
+const locale = resolveCliLocale({ argv });
+setCliLocale(locale);
 
-if (argv.length === 1 && (argv[0] === "-v" || argv[0] === "--version")) {
+// 纯根帮助直接读取随包构建的静态文本；窄终端和复杂参数交还 Commander 排版与校验。
+const root_help = argv.length === 1 && argv[0] === "--help";
+const localized_help = argv.length === 3 && argv[0] === "--lang" && ["zh", "en"].includes(argv[1]) && argv[2] === "--help";
+if ((root_help || localized_help) && (process.stdout.columns ?? 80) >= 80) {
+  const file = join(__dirname, `${resolve_invoked_name()}.${locale}.help.txt`);
+  if (existsSync(file)) {
+    process.stdout.write(readFileSync(file));
+    process.exitCode = 0;
+  } else {
+    await run_city();
+  }
+} else if (argv.length === 1 && (argv[0] === "-v" || argv[0] === "--version")) {
   const package_json = JSON.parse(
     readFileSync(join(__dirname, "../package.json"), "utf-8"),
   ) as { version?: string };
   console.log(String(package_json.version || "unknown"));
-  process.exit(0);
+} else {
+  await run_city();
 }
 
-const { runDowncityCli } = await import("@/city/index.js");
-await runDowncityCli();
+/** 非轻量命令在此边界装载完整运行时。 */
+async function run_city(): Promise<void> {
+  const { runDowncityCli } = await import("@/city/index.js");
+  await runDowncityCli();
+}

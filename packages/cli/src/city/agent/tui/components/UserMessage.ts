@@ -6,6 +6,7 @@
  * - 文本按可用宽度自动换行，并与角色标签保持稳定缩进。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import { Spacer, Text, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 
 import { MESSAGE_INDENT } from "@/city/agent/tui/constant/rendering.js";
@@ -52,7 +53,7 @@ export class UserMessageComponent implements Component {
       lines.push(line);
     }
 
-    lines.push(current_theme.bold_fg("roleUser", "You"));
+    lines.push(current_theme.bold_fg("roleUser", t({ zh: "你", en: "You" })));
     const content_width = Math.max(1, safe_width - MESSAGE_INDENT.length);
     const text_lines = new Text(current_theme.fg("textStrong", this.text), 0, 0)
       .render(content_width);

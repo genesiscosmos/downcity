@@ -8,6 +8,7 @@
  * - 本模块承载 City commander 根命令，`src/index.ts` 只负责进程入口分发。
  */
 
+import { resolve_invoked_name } from "./InvokedName.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,19 +39,6 @@ const cli_path = join(__dirname, "../index.js");
 const packageJson = JSON.parse(
   readFileSync(join(__dirname, "../../package.json"), "utf-8"),
 ) as { version: string };
-
-/**
- * 解析当前执行命令的名称。
- *
- * 关键点（中文）
- * - 同一个二进制文件同时作为 `downcity` 与 `city` 暴露给操作系统。
- * - 根据 `process.argv[1]` 的 basename 决定对外显示的程序名，保证 help/version 与调用方式一致。
- */
-function resolveInvokedName(): string {
-  return process.argv[1]
-    ? process.argv[1].replace(/\\/g, "/").split("/").pop() || "downcity"
-    : "downcity";
-}
 
 /**
  * 解析当前 downcity 安装所绑定的 agent runtime 版本号。
@@ -112,30 +100,9 @@ export function registerCityCommands(program: Command): void {
   program.showSuggestionAfterError();
 }
 
-/**
- * 执行 downcity CLI。
- *
- * 关键点（中文）
- * - 当用户执行 `downcity` 或 `city` 命令时调用。
- * - 无参数时进入全屏交互式 City 管理界面。
- */
-export async function runDowncityCli(): Promise<void> {
-  try { await run_downcity_cli(); }
-  catch (error) { if (!report_cli_startup_error(error)) throw error; }
-}
-
-/** 完整启动过程纳入进程边界，覆盖读取语言配置时尚未进入 commander 的失败。 */
-async function run_downcity_cli(): Promise<void> {
+/** 命令注册是运行时与构建期帮助的唯一来源；不执行用户命令。 */
+export function create_city_program(invoked_name: string): Command {
   const program = new Command();
-  const argv = process.argv.slice(2);
-  const invoked_name = resolveInvokedName();
-  const cli_locale = resolveCliLocale({
-    argv,
-    // 资源命令在发现/租约前不能打开会初始化 DB 的全局配置读取。
-    persisted_locale: argv.some((item) => ["agent", "workspace", "session", "token", "env", "power", "on", "off", "restart", "status", "--help", "--version"].includes(item)) ? undefined : read_persisted_downcity_cli_locale(),
-  });
-  setCliLocale(cli_locale);
-
   program
     .name(invoked_name)
     .description(t({
@@ -151,11 +118,38 @@ async function run_downcity_cli(): Promise<void> {
     en: "only print error output",
   }));
   program.option("--verbose", t({
-    zh: "输出详细进度",
-    en: "print verbose progress output",
+    zh: "显示详细信息",
+    en: "show additional details",
   }));
 
   registerCityCommands(program);
+  return program;
+}
+
+/**
+ * 执行 downcity CLI。
+ *
+ * 关键点（中文）
+ * - 当用户执行 `downcity` 或 `city` 命令时调用。
+ * - 无参数时进入全屏交互式 City 管理界面。
+ */
+export async function runDowncityCli(): Promise<void> {
+  try { await run_downcity_cli(); }
+  catch (error) { if (!report_cli_startup_error(error)) throw error; }
+}
+
+/** 完整启动过程纳入进程边界，覆盖读取语言配置时尚未进入 commander 的失败。 */
+async function run_downcity_cli(): Promise<void> {
+  const argv = process.argv.slice(2);
+  const invoked_name = resolve_invoked_name();
+  const cli_locale = resolveCliLocale({
+    argv,
+    // 资源命令在发现/租约前不能打开会初始化 DB 的全局配置读取。
+    persisted_locale: argv.some((item) => ["agent", "workspace", "session", "token", "env", "power", "on", "off", "restart", "status", "--help", "--version"].includes(item)) ? undefined : read_persisted_downcity_cli_locale(),
+  });
+  setCliLocale(cli_locale);
+
+  const program = create_city_program(invoked_name);
 
   /**
    * 处理 `downcity agent -v/--version`。
@@ -188,7 +182,9 @@ async function run_downcity_cli(): Promise<void> {
     else if (opts.verbose) setCliVerbosity("verbose");
   });
 
-  const resource_json = argv.includes("--json") && argv.some((item) => ["agent", "workspace", "session", "power"].includes(item));
+  // 识别根命令时跳过全局选项，避免把 towns 等子命令的 status 或参数值识别为本机状态。
+  const root_command = argv.find((item, index) => !item.startsWith("-") && argv[index - 1] !== "--lang");
+  const resource_json = argv.includes("--json") && (root_command === "status" || argv.some((item) => ["agent", "workspace", "session", "power"].includes(item)));
   if (resource_json) {
     const configure_json_errors = (command: Command): void => {
       command.exitOverride();
@@ -203,7 +199,15 @@ async function run_downcity_cli(): Promise<void> {
     if (!resource_json || !(error instanceof CommanderError)) throw error;
     if (error.exitCode === 0) return;
     const root_index = argv.indexOf("--root");
+    const root = root_index >= 0 ? argv[root_index + 1] : argv.find((item) => item.startsWith("--root="))?.slice(7);
+    const command = root_command === "status" ? "status" : argv
+      .filter((item, index) => !item.startsWith("-") && argv[index - 1] !== "--lang")
+      .slice(0, 2).join(".");
     process.exitCode = 2;
-    process.stdout.write(`${JSON.stringify({ schema_version: 1, success: false, command: argv.filter((item) => !item.startsWith("-")).slice(0, 2).join("."), data: null, error: { code: "usage_error", message: error.message, retryable: false, details: {} }, meta: { root_path: resolve_resource_root(root_index >= 0 ? argv[root_index + 1] : undefined), host: null, source: "local", observed_at: new Date().toISOString() } })}\n`);
+    process.stdout.write(`${JSON.stringify({
+      schema_version: 1, success: false, command, data: null,
+      error: { code: "usage_error", message: error.message, retryable: false, details: {} },
+      meta: { root_path: resolve_resource_root(root), host: null, source: "local", observed_at: new Date().toISOString() },
+    })}\n`);
   }
 }

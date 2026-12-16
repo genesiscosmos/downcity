@@ -1,10 +1,8 @@
 /** City Downtown 命令：显式连接、独立登录、按来源聚合，不设置全局当前服务。 */
 import type { Command } from "commander";
-import type { TownConnection } from "@downcity/city/local";
-import type { UserSessionCredentials } from "@downcity/downtown";
 import { call_cli_town } from "../resources/TownClient.js";
 import { register_downtown_service_commands } from "./DowntownServiceCommand.js";
-import { perform_downtown_user_login } from "../shared/DowntownUserLogin.js";
+import { login_town_connection } from "../shared/TownLogin.js";
 
 import { create_downtown_id } from "@downcity/city";
 import type { DowntownOptions } from "../types/DowntownCommand.js";
@@ -21,16 +19,7 @@ export function register_downtown_command(program: Command): void {
     .option("--all", "Include removed connections")
     .action((options: DowntownOptions) => run(options, () => call_cli_town("town.connection.list", { include_removed: options.all }, options.root)));
   common(downtown.command("login <url>").description("Sign in to this connection"))
-    .action((url: string, options: DowntownOptions) => run(options, async () => {
-      const downtown_id = create_downtown_id(url);
-      if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error("Interactive sign in requires a terminal");
-      const connection = await call_cli_town("town.connection.get", { downtown_id }, options.root) as TownConnection;
-      if (connection.status !== "active") throw new Error("Restore this connection before signing in");
-      let credentials: UserSessionCredentials | undefined;
-      const session = await perform_downtown_user_login({ downtown_url: connection.url, accept_credentials: (value) => { credentials = value; } });
-      if (!session || !credentials) return { status: "cancelled", downtown_id };
-      return await call_cli_town("town.connection.login", { downtown_id, url: connection.url, revision: connection.revision, credentials }, options.root);
-    }));
+    .action((url: string, options: DowntownOptions) => run(options, () => login_town_connection(url, options.root)));
   for (const action of ["whoami", "logout", "remove", "restore", "accounts"] as const) {
     common(downtown.command(`${action} <url>`).description(`${action} for one explicit connection`))
       .action((url: string, options: DowntownOptions) => run(options, () => call_cli_town(`town.connection.${action}`, { downtown_id: create_downtown_id(url) }, options.root)));

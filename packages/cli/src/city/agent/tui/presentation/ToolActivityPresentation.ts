@@ -5,6 +5,7 @@
  * output、error、metadata 与完整 JSON 永远不会进入展示模型。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import type { SessionAgentToolPart } from "@downcity/agent";
 
 import type {
@@ -29,17 +30,17 @@ export function present_tool_activity(
 function resolve_state_label(state: SessionAgentToolPart["state"]): string {
   switch (state) {
     case "input-streaming":
-      return "Preparing input";
+      return t({ zh: "准备参数", en: "Preparing input" });
     case "ready":
-      return "Ready";
+      return t({ zh: "就绪", en: "Ready" });
     case "waiting-user":
-      return "Waiting for approval";
+      return t({ zh: "等待确认", en: "Waiting for approval" });
     case "running":
-      return "Running";
+      return t({ zh: "执行中", en: "Running" });
     case "completed":
-      return "Completed";
+      return t({ zh: "已完成", en: "Completed" });
     case "failed":
-      return "Failed";
+      return t({ zh: "失败", en: "Failed" });
   }
 }
 

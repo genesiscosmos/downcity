@@ -1,8 +1,7 @@
 /** 统一 root 的显式生命周期展示适配；status 无副作用，启停仍由用户命令触发。 */
 import { spawn } from "node:child_process";
 import { read_city_host_state } from "@downcity/city";
-import { resolve_resource_root, RootLease, request_management } from "@downcity/city/local";
-import { emitCliBlock } from "@/shared/CliReporter.js";
+import { LocalHostClient, resolve_resource_root, RootLease, ResourceError } from "@downcity/city/local";
 
 /**
  * 不改父进程全局环境，显式 --root 的启停交给绑定该 root 的 CLI 子进程。
@@ -25,20 +24,34 @@ export async function run_root_lifecycle(root: string | undefined, operation: ()
   });
 }
 
-/** status 从统一宿主描述和握手读取；不从 daemon 的启动 Agent 列表推断实时状态。 */
-export async function show_host_status(root?: string): Promise<void> {
-  const root_path = resolve_resource_root(root);
-  const state = await read_city_host_state(root_path);
-  if (!state) {
+/**
+ * 只读查询，复用资源客户端的身份握手。仅输出确认过的宿主事实，
+ * 不透传管理通道描述，也不把读取异常或启动中的宿主误报为离线。
+ */
+export async function read_host_status(root_path: string, abort_signal: AbortSignal) {
+  const client = await LocalHostClient.connect({ root_path, abort_signal });
+  if (!client) {
     const lease = RootLease.acquire_read(root_path);
-    try { emitCliBlock({ tone: "info", title: "City status", summary: "offline", facts: [{ label: "Root", value: root_path }] }); }
-    finally { lease.release(); }
-    return;
+    try {
+      // 发现和取得只读租约之间可能有新宿主接管目录。
+      if (await read_city_host_state(root_path)) {
+        throw new ResourceError("host_unreachable", "City became active; retry status", 5, true);
+      }
+      return {
+        data: { state: "offline" as const },
+        meta: { root_path, host: null, source: "local", observed_at: new Date().toISOString() },
+      };
+    } finally { lease.release(); }
   }
-  const identity = await request_management(state, root_path, "handshake", {}, 5_000) as typeof state;
-  emitCliBlock({ tone: "success", title: "City status", summary: "ready", facts: [
-    { label: "Root", value: root_path }, { label: "Owner", value: identity.owner }, { label: "Instance", value: identity.instance_id },
-    { label: "PID", value: String(identity.pid) }, { label: "Capabilities", value: identity.capabilities?.join(", ") ?? "" },
-    { label: "RPC", value: state.rpc_port ? `rpc://${state.rpc_host}:${state.rpc_port}` : "unavailable" },
-  ] });
+  try {
+    const { owner, instance_id, started_at, pid, rpc_host, rpc_port } = client.state;
+    return {
+      data: {
+        state: "ready" as const, owner, instance_id, started_at, pid,
+        rpc: rpc_host && rpc_port ? { host: rpc_host, port: rpc_port } : null,
+        capabilities: client.capabilities,
+      },
+      meta: { root_path, host: { owner, instance_id }, source: "host", observed_at: new Date().toISOString() },
+    };
+  } finally { await client.close(); }
 }

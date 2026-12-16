@@ -6,9 +6,7 @@ import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
 import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
 import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
-import { read_power_agent_references, read_power_configuration_agent_ids } from "@downcity/powers";
 import { CliTownHost } from "../runtime/CliTownHost.js";
-import { resolve_cli_agent_model } from "../runtime/AgentAssembly.js";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
 export interface ResourceClientOptions {
@@ -72,6 +70,8 @@ export class ResourceClient {
     }
     const readonly = ["agent.list", "agent.get", "agent.deletion.inspect", "agent.deletion.result", "group.list", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.power.get", "config.env.get"].includes(method);
     if (method.startsWith("session.") && !readonly) throw new ResourceError("host_offline", "Start City explicitly with city on or open Desktop before executing this command", 5);
+    // 配置写入的同步校验必须先准备好；纯列表查询不加载 Power 运行时。
+    const power_config = method === "config.power.set" ? await import("@downcity/powers") : undefined;
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
     let store: ResourceStore | undefined;
     let service: ResourceService | undefined;
@@ -91,9 +91,17 @@ export class ResourceClient {
       }
       const selection_town = town;
       service = new ResourceService({ root_path: this.root_path, agents: store.agents, groups: store.groups, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
-        resolve_model: selection_town ? (model_id) => resolve_cli_agent_model(model_id, selection_town) : undefined,
-        power_configuration_agent_ids: (power_id, config) => read_power_configuration_agent_ids(this.root_path, power_id, config),
-        agent_references: async (agent_id) => [...current_store.agent_references(agent_id), ...await read_power_agent_references(this.root_path, agent_id, readonly)],
+        resolve_model: selection_town ? async (model_id) => {
+          const { resolve_cli_agent_model } = await import("../runtime/AgentAssembly.js");
+          return resolve_cli_agent_model(model_id, selection_town);
+        } : undefined,
+        power_configuration_agent_ids: power_config
+          ? (power_id, config) => power_config.read_power_configuration_agent_ids(this.root_path, power_id, config)
+          : undefined,
+        agent_references: async (agent_id) => {
+          const { read_power_agent_references } = await import("@downcity/powers");
+          return [...current_store.agent_references(agent_id), ...await read_power_agent_references(this.root_path, agent_id, readonly)];
+        },
       });
       await service.agents.deletion.restore_admission();
       const data = await service.dispatch(method, input);

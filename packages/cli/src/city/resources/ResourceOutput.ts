@@ -6,10 +6,17 @@ import type { Command } from "commander";
 import fs from "node:fs/promises";
 import { as_resource_error, ResourceError } from "@downcity/city/local";
 import { ResourceClient } from "./ResourceClient.js";
+import { read_host_status } from "./HostCommands.js";
+import { format_host_status, format_resource_list } from "./ResourceSummary.js";
+import { is_cli_quiet } from "@/shared/CliReporter.js";
+import { t } from "@/shared/CliLocale.js";
 
 /** 所有资源操作的公共选项，JSON 模式始终非交互。 */
 export function resource_options(command: Command): Command {
-  return command.option("--root <path>", "City data root").option("--json", "Emit one JSON envelope").option("--timeout <seconds>", "Operation timeout in seconds");
+  return command
+    .option("--root <path>", t({ zh: "City 数据目录", en: "City data root" }))
+    .option("--json", t({ zh: "输出单个 JSON 对象", en: "Emit one JSON envelope" }))
+    .option("--timeout <seconds>", t({ zh: "操作超时时间（秒）", en: "Operation timeout in seconds" }));
 }
 
 /** Commander 字段只在展示适配边界转为公共 snake_case 输入。 */
@@ -41,12 +48,12 @@ export async function execute_resource_command(command: string, options: Record<
   const controller = new AbortController();
   const interrupt = (): void => controller.abort();
   process.once("SIGINT", interrupt);
-  const client = new ResourceClient({ abort_signal: controller.signal, root: typeof normalized.root === "string" ? normalized.root : undefined, ...(normalized.timeout !== undefined ? { timeout_ms: Number(normalized.timeout) * 1000 } : {}) });
+  let client: ResourceClient | undefined;
   const json = normalized.json === true;
   let request_id: string | undefined;
   let operation_id: string | undefined;
-  let meta: unknown = { root_path: client.root_path, host: null, source: "local", observed_at: new Date().toISOString() };
   try {
+    client = new ResourceClient({ abort_signal: controller.signal, root: typeof normalized.root === "string" ? normalized.root : undefined, ...(normalized.timeout !== undefined ? { timeout_ms: Number(normalized.timeout) * 1000 } : {}) });
     if (normalized.timeout !== undefined && !(Number.isFinite(Number(normalized.timeout)) && Number(normalized.timeout) > 0)) throw new ResourceError("usage_error", "timeout must be a positive finite number", 2);
     const parameters = await prepare_resource_input({ ...normalized, ...input });
     if (["agent.create", "agent.update"].includes(command) && typeof parameters.model === "string") {
@@ -67,16 +74,32 @@ export async function execute_resource_command(command: string, options: Record<
       operation_id = typeof parameters.operation_id === "string" ? parameters.operation_id : randomUUID();
       parameters.operation_id = operation_id;
     }
-    const result = await client.call(command, parameters);
-    meta = result.meta;
-    if (json) process.stdout.write(`${JSON.stringify({ schema_version: 1, success: true, command, data: result.data, error: null, meta })}\n`);
-    else process.stdout.write(`${inspect(result.data, { colors: process.stdout.isTTY, depth: 8, compact: false })}\n`);
+    // status 是本机握手观察，不是发给宿主的资源方法。三种查询共用同一 JSON 出口。
+    const result = command === "status"
+      ? await read_host_status(client.root_path, controller.signal)
+      : await client.call(command, parameters);
+    if (json) {
+      process.stdout.write(`${JSON.stringify({ schema_version: 1, success: true, command, data: result.data, error: null, meta: result.meta })}\n`);
+      return;
+    }
+    if (is_cli_quiet() && ["status", "agent.list", "workspace.list"].includes(command)) return;
+    const output = command === "status"
+      ? format_host_status(result.data, client.root_path, normalized.root !== undefined)
+      : command === "agent.list" || command === "workspace.list"
+        ? format_resource_list(command, result.data, parameters)
+        : inspect(result.data, { colors: process.stdout.isTTY, depth: 8, compact: false });
+    process.stdout.write(`${output}\n`);
   } catch (error) {
     const failure = as_resource_error(error);
-    meta = client.get_meta();
+    const meta = client?.get_meta() ?? { root_path: normalized.root ?? null, host: null, source: "local", observed_at: new Date().toISOString() };
     process.exitCode = failure.exit_code;
     const envelope = { schema_version: 1, success: false, command, data: null, error: { code: failure.code, message: failure.message, retryable: failure.retryable, details: { ...(request_id ? { request_id } : {}), ...(operation_id ? { operation_id } : {}), ...failure.details } }, meta };
     if (json) process.stdout.write(`${JSON.stringify(envelope)}\n`);
-    else process.stderr.write(`${failure.code}: ${failure.message}${operation_id ? ` (operation_id: ${operation_id})` : ""}\n`);
+    else {
+      process.stderr.write(`${failure.code}: ${failure.message}${operation_id ? ` (operation_id: ${operation_id})` : ""}\n`);
+      if (command === "status" && failure.code === "coordination_required") {
+        process.stderr.write(t({ zh: "无法确认宿主状态。请核对 --root 并确认此目录已由 City 初始化。", en: "Host status is unknown. Check --root and whether City has initialized this directory." }) + "\n");
+      }
+    }
   } finally { process.off("SIGINT", interrupt); }
 }

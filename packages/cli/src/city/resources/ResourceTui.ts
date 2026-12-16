@@ -1,15 +1,9 @@
 /** TUI 资源表单与导航；只收集稳定 ID 和输入，全部业务调用 ResourceClient。 */
+import { configure_agent_model } from "../agent/AgentModel.js";
 import prompts from "../tui/Prompts.js";
 import { ResourceClient } from "./ResourceClient.js";
 import type { AgentListData, WorkspaceListData, SessionListData } from "./ResourceResults.js";
 import { inspect } from "node:util";
-
-/** 创建独立 Agent 身份，不登记 cwd 或安装项目资产。 */
-export async function create_agent_tui(): Promise<void> {
-  const input = await prompts([{ type: "text", name: "name", message: "Agent name" }, { type: "text", name: "role", message: "Roles (comma-separated, optional)" }, { type: "text", name: "description", message: "Capabilities and responsibilities" }, { type: "text", name: "model", message: "Default model ID (optional)" }]);
-  if (!input.name) return;
-  await new ResourceClient().call("agent.create", { name: input.name, role: String(input.role ?? "").split(","), description: input.description ?? "", ...(input.model ? { model: input.model } : {}) });
-}
 
 /** 项目登记/改名/移除与会话浏览管理，共用显式命令相同的用例结果。 */
 export async function manage_resources_tui(): Promise<void> {
@@ -41,7 +35,12 @@ export async function manage_resources_tui(): Promise<void> {
         if (selection.action === "agents") {
           const action = await prompts({ type: "select", name: "value", message: String(choice.id), choices: [{ title: "Details", value: "get" }, { title: "Rename", value: "name" }, { title: "Default model", value: "model" }, { title: "Permanent deletion", value: "delete" }] });
           if (action.value === "get") await show_result((await client.call("agent.get", { id: choice.id })).data);
-          if (["name", "model"].includes(String(action.value))) { const input = await prompts({ type: "text", name: "value", message: String(action.value) }); if (input.value) await client.call("agent.update", { id: choice.id, [String(action.value)]: input.value }); }
+          // 稍后配置时也需从目录选择完整来源，不能直接传裸模型 ID。
+          if (action.value === "model") await configure_agent_model(String(choice.id));
+          if (action.value === "name") {
+            const input = await prompts({ type: "text", name: "value", message: "Agent name" });
+            if (input.value) await client.call("agent.update", { id: choice.id, name: input.value });
+          }
           if (action.value === "delete" && await confirm_action("Permanently delete Agent configuration, Sessions, archives, attachments, skills, logs and owned Power data?")) await client.call("agent.delete", { id: choice.id });
         } else await sessions_tui(client, String(choice.id));
       }

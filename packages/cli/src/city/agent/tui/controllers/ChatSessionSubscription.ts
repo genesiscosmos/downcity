@@ -5,6 +5,7 @@
  * 缓冲 Mutation，再读取完整快照并回放缓冲，保证 TUI 不会在初始化窗口丢事件。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import type {
   RemoteAgentSession,
   SessionMutation,
@@ -66,7 +67,7 @@ export class ChatSessionSubscription {
 
       const snapshot: ChatSessionSnapshot = {
         session_id,
-        title: info.title?.trim() || "Untitled",
+        title: info.title?.trim() || t({ zh: "未命名会话", en: "Untitled" }),
         ...(info.model_label?.trim() ? { model_label: info.model_label.trim() } : {}),
         messages: messages.items,
         is_executing: status.state === "running",

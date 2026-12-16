@@ -6,7 +6,9 @@
  * 伪装成 User、Assistant、Action 或 Error Message。
  */
 
-import { type Component } from "@earendil-works/pi-tui";
+import { t } from "@/shared/CliLocale.js";
+import { current_theme } from "../theme/index.js";
+import { truncateToWidth, type Component } from "@earendil-works/pi-tui";
 import type {
   SessionAgentMessage,
   SessionAgentMessagePart,
@@ -25,6 +27,8 @@ import type { TranscriptNotice } from "@/city/agent/tui/types/TranscriptNotice.j
 export interface MessageListOptions {
   /** 获取当前可视区高度，单位为终端行。 */
   get_viewport_height: () => number;
+  /** 仅在空会话已就绪、编辑器获得焦点且没有执行时展示示例。 */
+  show_empty_hint?: () => boolean;
   /** 滚动位置变化回调，用于同步底部阅读状态。 */
   on_scroll_change?: (scroll_offset: number) => void;
 }
@@ -37,12 +41,14 @@ export class MessageListComponent implements Component {
   private scroll_offset = 0;
   private last_rendered_line_count = 0;
   private readonly get_viewport_height_fn: () => number;
+  private readonly show_empty_hint?: MessageListOptions["show_empty_hint"];
   private readonly on_scroll_change?: MessageListOptions["on_scroll_change"];
 
   /** @param options 可视区与滚动状态依赖。 */
   constructor(options: MessageListOptions) {
     this.get_viewport_height_fn = options.get_viewport_height;
     this.on_scroll_change = options.on_scroll_change;
+    this.show_empty_hint = options.show_empty_hint;
   }
 
   /** 当前滚动偏移；零表示跟随最新内容。 */
@@ -189,6 +195,13 @@ export class MessageListComponent implements Component {
   render(width: number): string[] {
     const all_lines = this.inner.render(width);
     const viewport_height = this.get_viewport_height_fn();
+    if (!this.items.length && width >= 32 && viewport_height >= 3 && this.show_empty_hint?.()) {
+      // 空对话提示不写入 Transcript，第一条消息到达时自动消失。
+      const example = t({ zh: "试试问我：你能帮我做什么？", en: "Try asking: What can you help me with?" });
+      this.last_rendered_line_count = 0;
+      this.set_scroll_offset(0);
+      return ["", current_theme.dim_fg("textMuted", truncateToWidth(` ${example}`, width, "…")), ""];
+    }
     const line_count_delta = all_lines.length - this.last_rendered_line_count;
     this.last_rendered_line_count = all_lines.length;
 

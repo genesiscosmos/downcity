@@ -5,16 +5,11 @@
  * transcript 底部时，优先展示历史阅读状态和返回最新消息的方法。
  */
 
-import { truncateToWidth, type Component } from "@earendil-works/pi-tui";
+import { t } from "@/shared/CliLocale.js";
+import { visibleWidth, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import type { AppState } from "@/city/agent/tui/types.js";
-
-/** 完整快捷键提示的最小宽度。 */
-const WIDE_HINT_MIN_WIDTH = 88;
-
-/** 中等快捷键提示的最小宽度。 */
-const MEDIUM_HINT_MIN_WIDTH = 54;
 
 /**
  * 输入框下方的操作与 transcript 滚动状态栏。
@@ -23,7 +18,7 @@ export class ChatFooterComponent implements Component {
   private app_state: AppState;
 
   /** @param app_state 初始应用状态。 */
-  constructor(app_state: AppState) {
+  constructor(app_state: AppState, private readonly editor_active = () => true) {
     this.app_state = app_state;
   }
 
@@ -44,47 +39,30 @@ export class ChatFooterComponent implements Component {
    * @returns 单行操作提示。
    */
   render(width: number): string[] {
-    const safe_width = Math.max(1, width);
-    const hint = this.app_state.transcript_scroll_offset > 0
-      ? this.build_history_hint()
-      : this.build_action_hint(safe_width);
-    return [truncateToWidth(` ${hint}`, safe_width, "…")];
-  }
-
-  /** 构建历史阅读状态。 */
-  private build_history_hint(): string {
+    // 内联面板自带操作提示，此时 Enter 并不发送消息。
+    if (!this.editor_active() || width <= 0) return [];
     const offset = this.app_state.transcript_scroll_offset;
-    const label = current_theme.bold_fg("primary", `↑ HISTORY · ${offset} lines`);
-    const action = current_theme.dim_fg("textMuted", "↓ / PgDn return · Ctrl+L latest");
-    return `${label}  ${action}`;
-  }
-
-  /** 根据终端宽度构建空闲或执行态快捷键。 */
-  private build_action_hint(width: number): string {
-    if (this.app_state.is_executing) {
-      const queued_count = this.app_state.queued_message_count;
-      const queue = current_theme.bold_fg(
-        "primary",
-        queued_count > 0 ? `Enter queue · ${queued_count} queued` : "Enter queue",
-      );
-      const stop = current_theme.bold_fg("warning", "Ctrl+C stop turn");
-      const rest = width >= MEDIUM_HINT_MIN_WIDTH
-        ? "↑ edit queue · ↑/↓ scroll"
-        : "↑/↓ scroll";
-      return `${queue}  ${stop}  ${current_theme.dim_fg("textMuted", rest)}`;
+    const queuing = this.app_state.live_execution || this.app_state.prompt_pending;
+    const items = offset > 0
+      ? [
+          t({ zh: "Ctrl+L 回到最新", en: "Ctrl+L latest" }),
+          t({ zh: `↑ 历史 · ${offset} 行`, en: `↑ HISTORY · ${offset} lines` }),
+          t({ zh: "PgUp/PgDn 翻页", en: "PgUp/PgDn page" }),
+        ]
+      : [
+          queuing ? t({ zh: "Enter 排队", en: "Enter queue" }) : t({ zh: "Enter 发送", en: "Enter send" }),
+          t({ zh: "Ctrl+J 换行", en: "Ctrl+J newline" }),
+          "/help",
+          ...(!queuing ? ["/session"] : []),
+          t({ zh: "Ctrl+C 退出聊天", en: "Ctrl+C exit chat" }),
+        ];
+    // 按实际列宽逐项放入，不展示被截断的组合键或半句提示。
+    let hint = current_theme.fg(offset || queuing ? "primary" : "text", items[0]);
+    for (const item of items.slice(1)) {
+      if (visibleWidth(hint) + visibleWidth(item) + 4 <= width) {
+        hint += current_theme.dim_fg("textMuted", `   ${item}`);
+      }
     }
-    if (width >= WIDE_HINT_MIN_WIDTH) {
-      return current_theme.dim_fg(
-        "textMuted",
-        "Enter send   ↑/↓ scroll   PgUp/PgDn page   /help commands",
-      );
-    }
-    if (width >= MEDIUM_HINT_MIN_WIDTH) {
-      return current_theme.dim_fg(
-        "textMuted",
-        "Enter send · ↑/↓ scroll · /help",
-      );
-    }
-    return current_theme.dim_fg("textMuted", "Enter send · /help");
+    return [truncateToWidth(` ${hint}`, width, "…")];
   }
 }

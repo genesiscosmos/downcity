@@ -7,6 +7,7 @@
  * - 这样可以避免不同终端 scrollback / viewport / 右边界自动换行导致旧帧堆叠。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import {
   isKeyRelease,
   isKeyRepeat,
@@ -216,7 +217,7 @@ export class ManagedTuiRuntime {
       new TuiTextViewComponent({
         title,
         content,
-        footer: "Enter / Esc 返回 · ↑↓ / PageUp PageDown 滚动",
+        footer: t({ zh: "Esc 返回 · ↑↓ 滚动 · PgUp/PgDn 翻页", en: "Esc Back · ↑↓ Scroll · PgUp/PgDn Page" }),
         on_finish: finish,
       }),
     );
@@ -349,7 +350,8 @@ export class ManagedTuiRuntime {
     if (this.closed || !this.component) return;
     const width = this.terminal.columns;
     const lines = this.component.render(width);
-    const output = ["\x1b[?2026h", "\x1b[2J\x1b[H\x1b[3J"];
+    // 仅重绘可见区域，不清除用户此前的终端滚动历史。
+    const output = ["\x1b[?2026h", "\x1b[2J\x1b[H"];
     output.push(...lines.map((line, index) => index === 0 ? line : `\r\n${line}`));
     output.push("\x1b[?2026l");
     this.terminal.write(output.join(""));
@@ -357,7 +359,7 @@ export class ManagedTuiRuntime {
   }
 
   private clear_screen(): void {
-    this.terminal.write("\x1b[?2026h\x1b[2J\x1b[H\x1b[3J\x1b[?2026l");
+    this.terminal.write("\x1b[?2026h\x1b[2J\x1b[H\x1b[?2026l");
   }
 }
 

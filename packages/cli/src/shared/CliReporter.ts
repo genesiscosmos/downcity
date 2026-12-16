@@ -7,6 +7,7 @@
  * - 保持纯函数输出，方便测试并保证非 TTY 场景仍可读。
  */
 
+import { visibleWidth } from "@earendil-works/pi-tui";
 import chalk, { Chalk as ChalkConstructor } from "chalk";
 import type {
   CliRenderOptions,
@@ -19,15 +20,15 @@ import type {
 
 const FACT_LABEL_MIN_WIDTH = 8;
 /**
- * 解析终端可用宽度。
+ * 解析标题行的目标宽度。
  *
  * 关键点（中文）
  * - 读取 process.stdout.columns，窄终端（<80）用更紧凑的排版。
- * - 最小 40 列，最大 120 列。
+ * - 窄屏不超过实际终端列宽。
  */
 function resolveCliWidth(): number {
   const columns = process.stdout.columns || 80;
-  if (columns < 80) return 40;
+  if (columns < 80) return Math.min(40, columns);
   if (columns < 100) return 60;
   return Math.min(columns - 20, 100);
 }
@@ -40,7 +41,7 @@ let cliPreviousSectionCompact = false;
  * 全局 verbosity 级别。
  * - "quiet"：仅输出 error 级别 block。
  * - "normal"：输出全部内容（默认）。
- * - "verbose"：输出更多细节（暂同 normal）。
+ * - "verbose"：按命令提供额外详情。
  */
 let cliVerbosity: "quiet" | "normal" | "verbose" = "normal";
 
@@ -58,6 +59,11 @@ export function setCliVerbosity(level: "quiet" | "normal" | "verbose"): void {
 /** 当前是否处于禁止非错误输出的 quiet 模式。 */
 export function is_cli_quiet(): boolean {
   return cliVerbosity === "quiet";
+}
+
+/** 是否显示默认视图省略的诊断字段。 */
+export function is_cli_verbose(): boolean {
+  return cliVerbosity === "verbose";
 }
 
 /**
@@ -127,7 +133,7 @@ function resolveFactLabelWidth(facts: CliReportFact[]): number {
   return facts.reduce((maxWidth, item) => {
     return Math.max(
       maxWidth,
-      normalizeFactLabel(String(item.label || "").trim()).length,
+      visibleWidth(normalizeFactLabel(item.label)),
     );
   }, FACT_LABEL_MIN_WIDTH);
 }
@@ -150,7 +156,8 @@ function formatFactLines(
   const palette = resolveChalk(options);
   const labelWidth = resolveFactLabelWidth(facts);
   return facts.map((item) => {
-    const label = normalizeFactLabel(String(item.label || "")).padEnd(labelWidth, " ");
+    const text = normalizeFactLabel(item.label);
+    const label = text + " ".repeat(labelWidth - visibleWidth(text));
     const value = formatFactValue(item.value, options);
     return `${indent}${palette.dim(label)}  ${value}`;
   });
@@ -175,7 +182,7 @@ function formatHeadingLine(params: {
   const headlineWidth = resolveCliWidth();
   const spacing = Math.max(
     2,
-    headlineWidth - params.title.length - plainSummary.length,
+    headlineWidth - visibleWidth(params.title) - visibleWidth(plainSummary),
   );
   return `${renderedTitle}${" ".repeat(spacing)}${tonePalette.status(plainSummary)}`;
 }
@@ -241,6 +248,7 @@ export function formatCliBlock(
  */
 function formatCliListItem(
   item: CliReportListItem,
+  title_width: number,
   options?: CliRenderOptions,
 ): string[] {
   const tone = item.tone || "info";
@@ -251,6 +259,15 @@ function formatCliListItem(
       options,
     })}`,
   ];
+  if (item.detail) {
+    const gap = Math.max(2, title_width - visibleWidth(item.title) + 2);
+    const detail = resolveChalk(options).dim(item.detail);
+    if (visibleWidth(lines[0]) + gap + visibleWidth(detail) <= (process.stdout.columns || 100)) {
+      lines[0] += " ".repeat(gap) + detail;
+    } else {
+      lines.push(`    ${detail}`);
+    }
+  }
   if (Array.isArray(item.facts) && item.facts.length > 0) {
     lines.push(...formatFactLines(item.facts, "    ", options));
   }
@@ -274,8 +291,14 @@ export function formatCliList(
     }),
   ];
 
+  // 极长名称独占一行，避免把所有短行的详情挤到屏幕外。
+  const limit = Math.floor((process.stdout.columns || 100) * 0.55);
+  const title_width = list.items.reduce((max, item) => {
+    const width = item.detail ? visibleWidth(item.title) : 0;
+    return width <= limit ? Math.max(max, width) : max;
+  }, 0);
   for (const item of list.items) {
-    lines.push(...formatCliListItem(item, options));
+    lines.push(...formatCliListItem(item, title_width, options));
   }
 
   return lines.join("\n");

@@ -15,6 +15,7 @@ import {
   type Component,
   type Focusable,
 } from "@earendil-works/pi-tui";
+import { t } from "@/shared/CliLocale.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import type {
   tui_dashboard_item,
@@ -262,7 +263,7 @@ export class TuiDashboardComponent implements Component, Focusable {
   }
 
   private get_current_body_height(): number {
-    const width = tui_safe_render_width(process.stdout.columns || 80, 40);
+    const width = tui_safe_render_width(process.stdout.columns || 80);
     return get_single_pane_body_height({
       detail_line_count: this.render_selected_detail(width).length,
       subtitle_line_count: this.subtitle ? 1 : 0,
@@ -401,7 +402,7 @@ export class TuiMultiSelectComponent implements Component, Focusable {
   }
 
   private get_current_body_height(): number {
-    const width = tui_safe_render_width(process.stdout.columns || 80, 40);
+    const width = tui_safe_render_width(process.stdout.columns || 80);
     return get_single_pane_body_height({
       detail_line_count: this.render_selected_detail(width).length,
       subtitle_line_count: this.subtitle ? 1 : 0,
@@ -468,7 +469,7 @@ export class TuiSelectComponent implements Component, Focusable {
   }
 
   render(width: number): string[] {
-    const detail_lines = this.show_detail ? this.render_selected_detail(width) : [];
+    const detail_lines = this.show_detail ? this.render_selected_detail(tui_safe_render_width(width)) : [];
     const body_height = get_single_pane_body_height({
       detail_line_count: detail_lines.length,
       subtitle_line_count: this.subtitle ? 1 : 0,
@@ -532,7 +533,7 @@ export class TuiSelectComponent implements Component, Focusable {
         subtitle_line_count: this.subtitle ? 1 : 0,
       });
     }
-    const width = tui_safe_render_width(process.stdout.columns || 80, 40);
+    const width = tui_safe_render_width(process.stdout.columns || 80);
     return get_single_pane_body_height({
       detail_line_count: this.render_selected_detail(width).length,
       subtitle_line_count: this.subtitle ? 1 : 0,
@@ -581,7 +582,7 @@ export class TuiInputComponent implements Component, Focusable {
       : this.input.render(Math.max(1, width - 4)).map((line) => `  ${line}`);
     return [
       current_theme.bold_fg("primary", this.title),
-      current_theme.dim_fg("textMuted", "Enter 提交 · Esc 取消"),
+      current_theme.dim_fg("textMuted", t({ zh: "Enter 提交 · Esc 取消", en: "Enter Submit · Esc Cancel" })),
       "",
       ...input_lines,
     ].map((line) => tui_truncate(line, width));
@@ -617,12 +618,13 @@ export class TuiTextViewComponent implements Component, Focusable {
   }
 
   handleInput(data: string): void {
+    const page = tui_safe_body_height(4);
     if (matchesKey(data, Key.pageUp) || matchesKey(data, Key.up)) {
-      this.scroll_offset = Math.max(0, this.scroll_offset - 5);
+      this.scroll_offset = Math.max(0, this.scroll_offset - (matchesKey(data, Key.up) ? 1 : page));
       return;
     }
     if (matchesKey(data, Key.pageDown) || matchesKey(data, Key.down)) {
-      this.scroll_offset += 5;
+      this.scroll_offset += matchesKey(data, Key.down) ? 1 : page;
       return;
     }
     if (matchesKey(data, Key.enter) || matchesKey(data, Key.escape) || matchesKey(data, "q") || matchesKey(data, "ctrl+c")) {
@@ -635,15 +637,17 @@ export class TuiTextViewComponent implements Component, Focusable {
   }
 
   render(width: number): string[] {
-    const content_width = Math.max(1, width - 2);
-    const lines = tui_wrap_lines(this.content, content_width);
-    const viewport_height = Math.max(1, process.stdout.rows - 5);
+    const safe_width = tui_safe_render_width(width);
+    const lines = tui_wrap_lines(this.content, safe_width);
+    const viewport_height = tui_safe_body_height(4);
+    // 重排或滚动到底时同步实际位置，避免反向滚动需要多按几次。
+    this.scroll_offset = Math.min(this.scroll_offset, Math.max(0, lines.length - viewport_height));
     const body = tui_viewport(lines, viewport_height, this.scroll_offset);
     return [
-      current_theme.bold_fg("primary", this.title),
-      current_theme.dim_fg("textMuted", this.footer),
-      BORDER.repeat(Math.max(1, width)),
-      ...body.map((line) => tui_truncate(line, width)),
+      tui_truncate(current_theme.bold_fg("primary", this.title), safe_width),
+      tui_truncate(current_theme.dim_fg("textMuted", this.footer), safe_width),
+      BORDER.repeat(safe_width),
+      ...body.map((line) => tui_truncate(line, safe_width)),
     ];
   }
 }
@@ -719,7 +723,7 @@ function render_single_pane(input: {
   body_lines: string[];
   detail_lines: string[];
 }): string[] {
-  const width = tui_safe_render_width(input.width, 40);
+  const width = tui_safe_render_width(input.width);
   const detail_lines = input.detail_lines.length > 0
     ? input.detail_lines.map((line) => current_theme.dim_fg("textMuted", line))
     : [];
@@ -786,10 +790,12 @@ function find_next_enabled_index(
   delta: number,
 ): number {
   if (options.length === 0) return 0;
-  let index = (start + options.length) % options.length;
+  // 翻页可能跨过整个列表；落到分组时只沿原方向逐行查找。
+  const step = delta < 0 ? -1 : 1;
+  let index = ((start % options.length) + options.length) % options.length;
   for (let count = 0; count < options.length; count += 1) {
     if (!options[index]?.disabled) return index;
-    index = (index + delta + options.length) % options.length;
+    index = (index + step + options.length) % options.length;
   }
   return 0;
 }

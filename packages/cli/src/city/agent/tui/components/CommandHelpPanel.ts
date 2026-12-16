@@ -5,6 +5,7 @@
  * 关闭面板并把焦点交还给编辑器。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import {
   Key,
   matchesKey,
@@ -41,13 +42,13 @@ export class CommandHelpPanelComponent implements Component {
     const safe_width = Math.max(1, width);
     const lines = [
       current_theme.fg("primary", "─".repeat(safe_width)),
-      ` ${current_theme.bold_fg("primary", " Slash commands ")}`,
-      current_theme.dim_fg("textMuted", " Enter / Esc close"),
+      ` ${current_theme.bold_fg("primary", t({ zh: "命令", en: "Slash commands" }))}`,
+      current_theme.dim_fg("textMuted", ` ${t({ zh: "Enter / Esc 关闭", en: "Enter / Esc close" })}`),
     ];
     for (const command of BUILTIN_SLASH_COMMANDS) {
-      const aliases = command.aliases.length > 0 ? ` (${command.aliases.join(", ")})` : "";
+      const aliases = safe_width >= 56 && command.aliases.length > 0 ? ` (${command.aliases.join(", ")})` : "";
       const label = `/${command.name}${aliases}`;
-      const max_label_width = Math.min(24, Math.max(10, Math.floor(safe_width * 0.32)));
+      const max_label_width = safe_width >= 56 ? 24 : 8;
       const visible_label = truncateToWidth(label, max_label_width, "…");
       const gap = Math.max(2, max_label_width - visibleWidth(visible_label) + 2);
       lines.push(

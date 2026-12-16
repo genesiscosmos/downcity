@@ -8,8 +8,10 @@
  * - slash 命令 token 高亮、描述换行的 slash 自动完成，以及标准应用级快捷键回调。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import {
   Editor,
+  visibleWidth,
   isKeyRelease,
   Key,
   matchesKey,
@@ -311,6 +313,15 @@ export class ChatEditorComponent extends Editor {
       const with_prompt = inject_prompt_symbol(first_content);
       if (with_prompt !== undefined) {
         lines[first_content_index] = with_prompt;
+        if (this.focused && !this.getText()) {
+          // 只占用光标后的空白，不改变草稿、光标标记及右边框位置。
+          const hint = t({ zh: "/ 命令 · @ 文件", en: "/ commands · @ files" });
+          const prefix = with_prompt.trimEnd();
+          const remaining = with_prompt.length - prefix.length - visibleWidth(hint) - 1;
+          if (remaining >= 3) {
+            lines[first_content_index] = `${prefix} ${current_theme.dim_fg("textMuted", hint)}${" ".repeat(remaining)}`;
+          }
+        }
       }
     }
 

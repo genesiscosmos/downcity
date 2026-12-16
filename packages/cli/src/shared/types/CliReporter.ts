@@ -105,6 +105,8 @@ export type CliReportListItem = {
    * - 尽量避免直接塞入大量详情信息。
    */
   title: string;
+  /** 紧凑列表的次要信息；列宽不足时单独换行，不截断 ID、模型名或路径。 */
+  detail?: string;
   /**
    * 当前列表项的详情列表。
    *

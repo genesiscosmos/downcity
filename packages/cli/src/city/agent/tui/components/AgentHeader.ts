@@ -1,17 +1,16 @@
 /**
  * Agent Chat TUI 顶部上下文栏。
  *
- * 固定展示产品与当前 Session；执行中的 working 状态归属 Assistant 消息流，
+ * 固定展示 Agent、当前 Session 和模型；执行中的 working 状态归属 Assistant 消息流，
  * 避免把回复状态与对话内容分离到右上角。
  */
 
 import { truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
 
+import { t } from "@/shared/CliLocale.js";
+import { singleLine } from "../utils/text.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import type { AppState } from "@/city/agent/tui/types.js";
-
-/** 单行 Header 的最小终端宽度。 */
-const SINGLE_LINE_MIN_WIDTH = 72;
 
 /**
  * Agent Chat 顶部上下文组件。
@@ -42,26 +41,23 @@ export class AgentHeaderComponent implements Component {
    */
   render(width: number): string[] {
     const safe_width = Math.max(1, width);
-    const brand = current_theme.bold_fg("textStrong", "DOWNCITY · CHAT");
-    const context = current_theme.dim_fg("textDim", this.build_context());
+    const agent = singleLine(this.app_state.agent_id);
+    const title = singleLine(this.app_state.session_title ?? "") || t({ zh: "未命名会话", en: "Untitled" });
+    const model = singleLine(this.app_state.model_label ?? "") || t({ zh: "未知", en: "Unknown" });
+    const model_text = t({ zh: `模型：${model}`, en: `Model: ${model}` });
+    const meta = current_theme.dim_fg("textMuted", model_text);
     const divider = current_theme.fg("border", "─".repeat(safe_width));
-    const left = `${brand}  ${context}`;
-
-    if (safe_width < SINGLE_LINE_MIN_WIDTH || visibleWidth(left) > safe_width) {
-      return [
-        truncateToWidth(brand, safe_width, "…"),
-        truncateToWidth(context, safe_width, "…"),
-        divider,
-      ];
-    }
-
-    return [truncateToWidth(left, safe_width, "…"), divider];
-  }
-
-  /** 构建 Session 与模型上下文。 */
-  private build_context(): string {
-    const title = this.app_state.session_title?.trim() || "Untitled";
-    const model = this.app_state.model_label?.trim() || "Loading";
-    return `${this.app_state.agent_id} · ${title} · Model: ${model}`;
+    // 优先保留 Agent 和会话；右侧模型放不下时独立成行，不随长标题一起截掉。
+    const budget = Math.max(1, safe_width - 2);
+    const name = current_theme.bold_fg("textStrong", truncateToWidth(agent, Math.max(1, Math.floor(budget * 0.42)), "…"));
+    const prefix = ` ${name}${current_theme.dim_fg("textMuted", " · ")}`;
+    const context = prefix + current_theme.fg("text", title);
+    const gap = safe_width - visibleWidth(context) - visibleWidth(meta) - 1;
+    if (gap >= 3) return [context + " ".repeat(gap) + meta, divider];
+    return [
+      truncateToWidth(context, safe_width, "…"),
+      truncateToWidth(` ${meta}`, safe_width, "…"),
+      divider,
+    ];
   }
 }

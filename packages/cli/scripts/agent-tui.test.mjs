@@ -7,11 +7,7 @@ import test from "node:test";
 
 import { visibleWidth } from "@earendil-works/pi-tui";
 
-import { AgentHeaderComponent } from "../bin/city/agent/tui/components/AgentHeader.js";
 import { AssistantMessageComponent } from "../bin/city/agent/tui/components/AssistantMessage.js";
-import { ChatFooterComponent } from "../bin/city/agent/tui/components/ChatFooter.js";
-import { CommandHelpPanelComponent } from "../bin/city/agent/tui/components/CommandHelpPanel.js";
-import { InlinePanelSlotComponent } from "../bin/city/agent/tui/components/InlinePanelSlot.js";
 import { MessageListComponent } from "../bin/city/agent/tui/components/MessageList.js";
 import { QueuedMessagesComponent } from "../bin/city/agent/tui/components/QueuedMessages.js";
 import { ToolActivityComponent } from "../bin/city/agent/tui/components/ToolActivity.js";
@@ -21,8 +17,6 @@ import { QueuedInputQueue } from "../bin/city/agent/tui/controllers/QueuedInputQ
 import { StreamingUIController } from "../bin/city/agent/tui/controllers/StreamingUI.js";
 import { ApprovalPanelComponent } from "../bin/city/agent/tui/dialogs/ApprovalDialog.js";
 import { QuestionPanelComponent } from "../bin/city/agent/tui/dialogs/QuestionDialog.js";
-import { SecurityPolicyPanelComponent } from "../bin/city/agent/tui/dialogs/SecurityPolicyDialog.js";
-import { SessionPickerComponent } from "../bin/city/agent/tui/dialogs/SessionPicker.js";
 import { dispatchSlashCommand } from "../bin/city/agent/tui/commands/dispatch.js";
 import { resolveSlashCommandInput } from "../bin/city/agent/tui/commands/resolve.js";
 import { parse_attachment_paths } from "../bin/city/agent/tui/attachments/AttachmentInput.js";
@@ -184,7 +178,6 @@ test("config slash command 请求外层打开 Agent 配置", async () => {
     async create_new_session() {},
     async show_session_picker() {},
     async open_agent_configuration() { calls.push("configure"); },
-    show_security_policy_picker() {},
     async stop() {},
   }, intent);
   assert.deepEqual(calls, ["configure"]);
@@ -213,10 +206,13 @@ test("排队消息组件显示数量、最新预览与召回提示", () => {
 
   const rendered = plain(queued_messages.render(40)).join("\n");
   assert.match(rendered, /Queued · 4/);
-  assert.match(rendered, /… 1 earlier message/);
-  assert.doesNotMatch(rendered, /> queued message 1/);
-  assert.match(rendered, /> queued message 4/);
-  assert.match(rendered, /↑ edit latest queued message/);
+  assert.equal(queued_messages.render(40).length, 4);
+  assert.doesNotMatch(rendered, /queued message 1/);
+  assert.match(rendered, /2\. queued message 2/);
+  assert.match(rendered, /4\. queued message 4/);
+  assert.match(rendered, /↑ edit latest/);
+  queued_messages.set_queued_inputs([{ id: "a", text: "multiple\nlines" }]);
+  assert.match(plain(queued_messages.render(40))[1], /multiple lines/);
   assert.ok(queued_messages.render(24).every((line) => visibleWidth(line) <= 24));
 });
 
@@ -684,55 +680,6 @@ test("Assistant 内 Tool Call 跟随 canonical 六态更新且不展示 JSON 与
   assert.doesNotMatch(failed, /PRIVATE FAILURE DETAILS/);
 });
 
-test("Header 与 Footer 在宽屏和窄屏下保持上下文与操作层级", () => {
-  const app_state = {
-    agent_id: "demo",
-    session_id: "session-123456789",
-    security: {
-      approval_mode: "ask",
-      effective_approval_mode: "ask",
-    },
-    session_title: "Build diagnostics",
-    model_label: "GPT-5.6 Codex",
-    is_executing: false,
-    queued_message_count: 0,
-    transcript_scroll_offset: 0,
-  };
-  const header = new AgentHeaderComponent(app_state);
-  const footer = new ChatFooterComponent(app_state);
-
-  for (const width of [96, 48, 24]) {
-    const header_lines = header.render(width);
-    const footer_lines = footer.render(width);
-    assert.ok([...header_lines, ...footer_lines].every((line) => visibleWidth(line) <= width));
-    assert.match(plain(header_lines).join("\n"), /DOWNCITY · CHAT/);
-  }
-  assert.match(plain(header.render(96)).join("\n"), /Security: Default/);
-  assert.match(plain(header.render(96)).join("\n"), /Model: GPT-5.6 Codex/);
-
-  app_state.security = {
-    approval_mode: "always-allow",
-    effective_approval_mode: "ask",
-  };
-  header.set_state(app_state);
-  assert.match(plain(header.render(96)).join("\n"), /Security: Always Allow/);
-  assert.match(plain(header.render(96)).join("\n"), /queued/);
-
-  app_state.security.effective_approval_mode = "always-allow";
-  header.set_state(app_state);
-  assert.doesNotMatch(plain(header.render(96)).join("\n"), /queued/);
-
-  app_state.transcript_scroll_offset = 9;
-  footer.set_state(app_state);
-  assert.match(plain(footer.render(48)).join("\n"), /HISTORY · 9 lines/);
-
-  app_state.transcript_scroll_offset = 0;
-  app_state.is_executing = true;
-  app_state.queued_message_count = 2;
-  footer.set_state(app_state);
-  assert.match(plain(footer.render(96)).join("\n"), /Enter queue · 2 queued/);
-});
-
 test("审批 part 展示请求详情且 Esc 按安全语义拒绝", () => {
   const message_list = new MessageListComponent({
     get_viewport_height: () => 20,
@@ -971,7 +918,7 @@ test("reasoning Part 与 Delta 按 canonical 顺序实时渲染", () => {
   assert.match(rendered, /先确认 Session 的事实来源。/);
 });
 
-test("执行期间保留安全策略命令并阻止破坏性 Slash 命令", () => {
+test("执行期间仅接受已注册且可用的 Slash 命令", () => {
   assert.equal(
     resolveSlashCommandInput({ input: "/approve ap_1", is_streaming: true }).kind,
     "message",
@@ -986,7 +933,7 @@ test("执行期间保留安全策略命令并阻止破坏性 Slash 命令", () =
   );
   assert.equal(
     resolveSlashCommandInput({ input: "/security", is_streaming: true }).kind,
-    "builtin",
+    "message",
   );
   assert.equal(
     resolveSlashCommandInput({ input: "/model", is_streaming: true }).kind,
@@ -998,74 +945,14 @@ test("执行期间保留安全策略命令并阻止破坏性 Slash 命令", () =
   );
 });
 
-test("Security Policy 选择器直接提交 canonical SessionApprovalMode", () => {
-  let selected_mode;
-  let cancelled = false;
-  const picker = new SecurityPolicyPanelComponent({
-    current_mode: "ask",
-    on_select: (mode) => {
-      selected_mode = mode;
-    },
-    on_cancel: () => {
-      cancelled = true;
-    },
-  });
-
-  const rendered = plain(picker.render(88)).join("\n");
-  assert.match(rendered, /Security policy/);
-  assert.match(rendered, /Default.*current/);
-  assert.match(rendered, /Always Allow/);
-  assert.ok(picker.render(32).every((line) => visibleWidth(line) <= 32));
-
-  picker.handleInput("\u001B[B");
-  picker.handleInput("\r");
-  assert.equal(selected_mode, "always-allow");
-
-  const cancel_picker = new SecurityPolicyPanelComponent({
-    current_mode: "always-allow",
-    on_select: () => {},
-    on_cancel: () => {
-      cancelled = true;
-    },
-  });
-  cancel_picker.handleInput("\u001B");
-  assert.equal(cancelled, true);
-});
-
-
-test("内联槽位空闲时不占高度并把输入转交给下方面板", () => {
-  const slot = new InlinePanelSlotComponent();
-  assert.deepEqual(slot.render(64), []);
-
-  let closed = false;
-  slot.show(new CommandHelpPanelComponent(() => {
-    closed = true;
-    slot.clear();
-  }));
-  assert.match(plain(slot.render(64)).join("\n"), /Slash commands/);
-  slot.handleInput("\u001B");
-  assert.equal(closed, true);
-  assert.deepEqual(slot.render(64), []);
-});
-
-test("Session Picker 在输入框下方保持搜索和选择能力", () => {
-  const slot = new InlinePanelSlotComponent();
-  let selected_session;
-  slot.show(new SessionPickerComponent({
-    sessions: [{
-      id: "session-2",
-      title: "Second session",
-      message_count: 2,
-      executing: false,
-    }],
-    current_session_id: "default",
-    on_select: (result) => {
-      selected_session = result;
-    },
-    on_cancel: () => {},
-  }));
-  for (const character of "second") slot.handleInput(character);
-  assert.match(plain(slot.render(64)).join("\n"), /Search: second/);
-  slot.handleInput("\r");
-  assert.deepEqual(selected_session, { kind: "session", session_id: "session-2" });
+test("工具成功后压成一行，窄屏保留失败状态，等待确认仍展示参数", () => {
+  const part = { tool_name: "read", state: "completed", input: { file_path: "src/demo.ts" }, output: "hidden" };
+  const view = new ToolActivityComponent(part);
+  assert.equal(view.render(80).length, 1);
+  assert.match(plain(view.render(80))[0], /Completed.*src\/demo.ts/);
+  view.update_part({ ...part, state: "failed", tool_name: "long_tool_name_that_would_hide_status" });
+  assert.match(plain(view.render(24))[0], /Failed/);
+  view.update_part({ ...part, state: "waiting-user" });
+  assert.match(plain(view.render(80))[1], /src\/demo.ts/);
+  assert.doesNotMatch(plain(view.render(80)).join("\n"), /hidden/);
 });

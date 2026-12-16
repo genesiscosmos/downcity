@@ -69,8 +69,8 @@ export interface AppState {
   /** 原 Turn 或接收、收尾尚未释放；停止与输入队列不能依赖活动展示。 */
   live_execution: boolean;
 
-  /** 当前 TUI 本地等待发送的消息数量。 */
-  queued_message_count: number;
+  /** 本地已提交输入、仍在等待远端权威结果，期间新消息进入本地队列。 */
+  prompt_pending: boolean;
 
   /**
    * Transcript 相对最新内容向上偏移的行数。

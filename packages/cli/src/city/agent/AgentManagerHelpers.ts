@@ -8,7 +8,6 @@
 
 import type { AgentListData } from "../resources/ResourceResults.js";
 import { ResourceClient } from "../resources/ResourceClient.js";
-import { create_agent_tui } from "../resources/ResourceTui.js";
 import { t } from "@/shared/CliLocale.js";
 import { format_agent_display_label } from "@/city/agent/AgentSelection.js";
 import type { AgentManagerAgentSummary } from "@/city/agent/AgentManagerTypes.js";
@@ -24,27 +23,18 @@ export async function loadAgentSummaries(): Promise<AgentManagerAgentSummary[]> 
       id: config.agent_id,
       name: config.name,
       execution_binding: config.model?.id ?? "",
+      needs_model: !config.model && !config.definition_id && !config.data_missing,
     };
   });
 }
 
+/** 首页只展示当前 Agent 的默认模型，操作说明由统一的页脚承担。 */
 export function formatAgentDetail(agent: AgentManagerAgentSummary): string {
-  const execution_binding = agent.execution_binding || t({
-    zh: "未配置",
-    en: "not configured",
-  });
-  return t({
-    zh: [
-      "Workspace：执行时选择",
-      `默认模型：${execution_binding}`,
-      "Enter 打开 Agent。",
-    ].join("\n"),
-    en: [
-      "Workspace: selected when running",
-      `Default model: ${execution_binding}`,
-      "Press Enter to open the Agent.",
-    ].join("\n"),
-  });
+  return agent.execution_binding
+    ? t({ zh: `默认模型：${agent.execution_binding}`, en: `Default model: ${agent.execution_binding}` })
+    : agent.needs_model
+      ? t({ zh: "按 Enter 设置聊天模型", en: "Press Enter to set up a chat model" })
+      : t({ zh: "尚未设置默认模型", en: "No default model set" });
 }
 
 export function formatAgentConfigPanelDescription(agent: AgentManagerAgentSummary): string {
@@ -59,8 +49,4 @@ export function formatAgentConfigPanelDescription(agent: AgentManagerAgentSummar
       "Configure the default model, Env, and built-in or installed Power bindings.",
     ].join("\n"),
   });
-}
-
-export async function runCreateFlow(): Promise<void> {
-  await create_agent_tui();
 }

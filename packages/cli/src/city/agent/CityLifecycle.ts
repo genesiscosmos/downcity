@@ -21,7 +21,6 @@ import {
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 import { emitCliBlock } from "@/shared/CliReporter.js";
 import { CliError } from "@/shared/CliError.js";
-import { run_city_foreground } from "@/city/agent/Run.js";
 import { read_city_host_state } from "@downcity/city";
 
 /** 启动 City；foreground=true 时由当前进程直接持有。 */
@@ -31,6 +30,8 @@ export async function city_on(options: CityDaemonOptions): Promise<void> {
     throw new CliError({ title: "City is already running", note: `Current host: ${existing_host.owner} (pid ${existing_host.pid}). Resource commands connect to this host. Stop it explicitly before switching hosts.` });
   }
   if (options.foreground) {
+    // 只有前台宿主进程需要装配 City、Power 和监听器。
+    const { run_city_foreground } = await import("./Run.js");
     await run_city_foreground(options);
     return;
   }

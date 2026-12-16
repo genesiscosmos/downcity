@@ -3,11 +3,12 @@
  *
  * 关键点（中文）
  * - 使用 header → transcript → interaction → editor → command → footer 的稳定操作台布局。
- * - transcript 支持方向键、分页键与鼠标滚轮回看历史。
+ * - transcript 支持方向键与分页键回看历史，保留终端原生鼠标选择。
  * - 编辑器负责消费标准快捷键（Ctrl+C/D/O/S），再回调 coordinator。
  * - header 展示 Session 上下文，footer 只展示当前可执行操作与滚动状态。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import { type Component } from "@earendil-works/pi-tui";
 import {
   AgentHeaderComponent,
@@ -84,7 +85,6 @@ export class AgentChatTuiCoordinator {
   private remove_input_listener: (() => void) | null = null;
   private command_panel_loading = false;
   private draining_input_queue = false;
-  private prompt_pending = false;
 
   /** 待处理的 Session Interaction 队列；并行请求按到达顺序依次展示。 */
   private interaction_queue: AgentChatPendingInteractionView[] = [];
@@ -97,7 +97,7 @@ export class AgentChatTuiCoordinator {
    */
   private get slash_command_host(): SlashCommandHost {
     return {
-      is_streaming: this.app_state.live_execution || this.prompt_pending,
+      is_streaming: this.app_state.live_execution || this.app_state.prompt_pending,
       send_normal_user_input: async (text: string) => {
         await this.run_message_sequence(text);
       },
@@ -141,7 +141,7 @@ export class AgentChatTuiCoordinator {
       model_label: undefined,
       is_executing: false,
       live_execution: false,
-      queued_message_count: 0,
+      prompt_pending: false,
       transcript_scroll_offset: 0,
     };
 
@@ -151,13 +151,15 @@ export class AgentChatTuiCoordinator {
 
     this.editor = new ChatEditorComponent(this.tui);
     this.header = new AgentHeaderComponent(this.app_state);
-    this.footer = new ChatFooterComponent(this.app_state);
+    this.footer = new ChatFooterComponent(this.app_state, () => this.editor.focused && !this.editor.isShowingAutocomplete());
     this.queued_messages = new QueuedMessagesComponent();
     this.interaction_panel = new InlinePanelSlotComponent();
     this.command_panel = new InlinePanelSlotComponent();
 
     this.message_list = new MessageListComponent({
       get_viewport_height: () => this.get_message_list_viewport_height(),
+      show_empty_hint: () => !!this.app_state.session_title && this.editor.focused && !this.editor.getText()
+        && !this.app_state.is_executing && !this.app_state.live_execution && !this.app_state.prompt_pending,
       on_scroll_change: (scroll_offset) => {
         this.app_state.transcript_scroll_offset = scroll_offset;
       },
@@ -503,11 +505,11 @@ export class AgentChatTuiCoordinator {
 
     const intent = resolveSlashCommandInput({
       input: text,
-      is_streaming: this.app_state.live_execution || this.prompt_pending,
+      is_streaming: this.app_state.live_execution || this.app_state.prompt_pending,
     });
 
     if (
-      (this.app_state.live_execution || this.prompt_pending) &&
+      (this.app_state.live_execution || this.app_state.prompt_pending) &&
       (intent.kind === "not-command" || intent.kind === "message")
     ) {
       this.input_queue.enqueue(intent.input);
@@ -581,7 +583,7 @@ export class AgentChatTuiCoordinator {
       this.request_render();
       return false;
     }
-    this.prompt_pending = true;
+    this.app_state.prompt_pending = true;
     this.message_list.scroll_to_bottom();
     this.request_render();
     try {
@@ -595,7 +597,7 @@ export class AgentChatTuiCoordinator {
       if (!(await this.security_controller.refresh())) this.set_session_executing(false);
       return false;
     } finally {
-      this.prompt_pending = false;
+      this.app_state.prompt_pending = false;
       this.request_render();
     }
   }
@@ -638,12 +640,9 @@ export class AgentChatTuiCoordinator {
     this.request_render();
   }
 
-  /** 同步队列数量、队列预览与依赖该状态的固定区域。 */
+  /** 数量与预览来自同一份队列快照。 */
   private sync_input_queue_state(): void {
-    this.app_state.queued_message_count = this.input_queue.count;
     this.queued_messages.set_queued_inputs(this.input_queue.items);
-    this.header.set_state(this.app_state);
-    this.footer.set_state(this.app_state);
   }
 
   /** 在输入框下方显示 Session 选择器。 */
@@ -672,7 +671,7 @@ export class AgentChatTuiCoordinator {
         this.hide_session_picker();
         if (result.kind === "create") {
           void this.create_new_session();
-        } else if (result.session_id) {
+        } else if (result.session_id && result.session_id !== this.current_session_id) {
           void this.switch_session(result.session_id);
         }
       },
@@ -720,7 +719,7 @@ export class AgentChatTuiCoordinator {
    * 创建新 session 并切换视图。
    */
   private async create_new_session(): Promise<void> {
-    this.add_status_message("Creating session...");
+    this.add_status_message(t({ zh: "正在创建会话…", en: "Creating session…" }));
     this.request_render();
 
     try {
@@ -754,7 +753,6 @@ export class AgentChatTuiCoordinator {
 
     try {
       await this.activate_session(session_id);
-      this.add_status_message(`Agent chat · ${this.app_state.agent_id} · ${session_id}`);
     } catch (error) {
       this.add_error_message(this.format_error(error));
     }
@@ -817,7 +815,7 @@ export class AgentChatTuiCoordinator {
     }
 
     if (mutation.variant === "session" && mutation.type === "title") {
-      this.app_state.session_title = mutation.title.trim() || "Untitled";
+      this.app_state.session_title = mutation.title.trim() || t({ zh: "未命名会话", en: "Untitled" });
       this.header.set_state(this.app_state);
       this.terminal.setTitle(this.build_title());
       this.request_render();
@@ -914,7 +912,7 @@ export class AgentChatTuiCoordinator {
    * 构建终端标题。
    */
   private build_title(): string {
-    const title = this.app_state.session_title?.trim() || "Untitled";
+    const title = this.app_state.session_title?.trim() || t({ zh: "未命名会话", en: "Untitled" });
     return `Agent chat · ${this.app_state.agent_id} · ${title} · ${this.current_session_id}`;
   }
 

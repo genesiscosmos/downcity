@@ -9,6 +9,8 @@
 
 import { truncateToWidth, type Component } from "@earendil-works/pi-tui";
 
+import { t } from "@/shared/CliLocale.js";
+import { singleLine } from "../utils/text.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import type { QueuedInput } from "@/city/agent/tui/types.js";
 
@@ -45,40 +47,16 @@ export class QueuedMessagesComponent implements Component {
     if (this.queued_inputs.length === 0) return [];
 
     const safe_width = Math.max(1, width);
-    const lines: string[] = [];
-    const title = current_theme.bold_fg(
-      "primary",
-      `Queued · ${this.queued_inputs.length}`,
-    );
-    lines.push(truncateToWidth(` ${title}`, safe_width, "…"));
-
+    const total = this.queued_inputs.length;
+    const title = current_theme.bold_fg("primary", t({ zh: `待发送 · ${total}`, en: `Queued · ${total}` }));
+    const recall = t({ zh: "↑ 编辑最后一条", en: "↑ edit latest" });
+    const lines = [truncateToWidth(` ${title}   ${current_theme.dim_fg("textMuted", recall)}`, safe_width, "…")];
     const visible_inputs = this.queued_inputs.slice(-MAX_VISIBLE_QUEUED_MESSAGES);
-    const hidden_count = this.queued_inputs.length - visible_inputs.length;
-    if (hidden_count > 0) {
-      lines.push(
-        truncateToWidth(
-          ` ${current_theme.dim_fg("textMuted", `… ${hidden_count} earlier message${hidden_count === 1 ? "" : "s"}`)}`,
-          safe_width,
-          "…",
-        ),
-      );
+    const hidden = total - visible_inputs.length;
+    for (const [index, input] of visible_inputs.entries()) {
+      const number = current_theme.dim_fg("textMuted", `${hidden + index + 1}.`);
+      lines.push(truncateToWidth(` ${number} ${current_theme.fg("text", singleLine(input.text))}`, safe_width, "…"));
     }
-    for (const queued_input of visible_inputs) {
-      lines.push(
-        truncateToWidth(
-          ` ${current_theme.dim_fg("primary", `> ${queued_input.text}`)}`,
-          safe_width,
-          "…",
-        ),
-      );
-    }
-    lines.push(
-      truncateToWidth(
-        ` ${current_theme.dim_fg("textMuted", "↑ edit latest queued message")}`,
-        safe_width,
-        "…",
-      ),
-    );
     return lines;
   }
 }

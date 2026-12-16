@@ -3,7 +3,6 @@
  * 无宿主时显式取得租约，只准备快照和登记，不执行入口或创建 City。
  */
 import path from "node:path";
-import { create_cli_builtin_power_registrations } from "../runtime/AgentAssembly.js";
 import fs from "node:fs";
 import { read_city_host_state } from "@downcity/city";
 import { RootLease, LocalDatabase, PowerSourceRepository, PowerSourceManager, PowerSourceService, resolve_resource_root, LocalHostClient, resolve_power_source_host_modules, normalize_power_source, PowerSourceFailure } from "@downcity/city/local";
@@ -30,6 +29,8 @@ export class PowerSourceClient {
       throw new PowerSourceFailure("power_not_found", "PowerSource project was not found", "source", 2);
     }
     if (["power.definitions", "power.connections", "power.select_connection"].includes(method)) throw new PowerSourceFailure("host_required", "Capability selection requires a running host; offline commands never execute entries", "host", 5);
+    // 离线管理才需要检查内建 ID；先加载依赖，再取得短期租约。
+    const { create_cli_builtin_power_registrations } = await import("../runtime/AgentAssembly.js");
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
     let database: LocalDatabase | undefined;
     try {

@@ -5,7 +5,6 @@
 import { read_city_host_state } from "@downcity/city";
 import type { JsonObject } from "@downcity/type";
 import { PowerRepository, RootLease, resolve_resource_root, LocalHostClient, ResourceError, type PowerSourceResult, type PowerSourceConfigurationView } from "@downcity/city/local";
-import { create_cli_builtin_power_registrations } from "@/city/runtime/AgentAssembly.js";
 import { PowerSourceClient } from "../../resources/PowerSourceClient.js";
 
 /** Safe public catalog item, without config values or secrets. */
@@ -46,6 +45,8 @@ export class PowerManagement {
   }
 
   async list(): Promise<ManagedPower[]> {
+    // 注册 Commander 命令时不加载所有内建 Power。
+    const { create_cli_builtin_power_registrations } = await import("../../runtime/AgentAssembly.js");
     const builtin: ManagedPower[] = create_cli_builtin_power_registrations().map(({ power }) => ({ power_id: power.name, kind: "builtin", title: power.title || power.name, description: power.description, source: "builtin", status: "builtin" }));
     const custom = (await this.code.call("power.list") as PowerSourceResult[]).map(code_power_view);
     const ids = new Set(builtin.map((item) => item.power_id));

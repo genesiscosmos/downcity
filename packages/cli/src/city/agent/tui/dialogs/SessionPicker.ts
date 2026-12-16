@@ -3,12 +3,13 @@
  *
  * 关键点（中文）
  * - 位于输入框下方，不遮挡 transcript。
- * - 顶部/底部使用 primary 色平直边框 `─`。
+ * - 根据实际行数展开，标题与预览按终端宽度分配空间。
  * - 选中指针为 `❯ `，当前项行尾标记 ` ← current`。
- * - 支持实时搜索：有 query 时显示 Search 行，Esc 先清 query 再取消。
+ * - 支持标题和 ID 实时搜索，Esc 先清空搜索再取消。
  */
 
 import {
+  decodeKittyPrintable,
   matchesKey,
   Key,
   truncateToWidth,
@@ -17,6 +18,7 @@ import {
   type Focusable,
 } from "@earendil-works/pi-tui";
 
+import { t } from "@/shared/CliLocale.js";
 import { SESSION_PICKER_MAX_VISIBLE } from "@/city/agent/tui/constant/rendering.js";
 import { CURRENT_MARK, SELECT_POINTER } from "@/city/agent/tui/constant/symbols.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
@@ -27,6 +29,7 @@ import type { AgentChatSessionSummaryView } from "@/city/agent/AgentChatTypes.js
 
 const BORDER_HORIZONTAL = "─";
 const ELLIPSIS = "…";
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 /**
  * Session 选择结果。
@@ -87,6 +90,7 @@ export class SessionPickerComponent implements Component, Focusable {
     this.max_visible = Math.max(1, params.max_visible ?? SESSION_PICKER_MAX_VISIBLE);
     this.items = this.build_items(params.sessions);
     this.filtered_items = [...this.items];
+    this.select_current();
   }
 
   /**
@@ -97,8 +101,9 @@ export class SessionPickerComponent implements Component, Focusable {
    */
   refresh(sessions: AgentChatSessionSummaryView[], current_session_id: string): void {
     this.current_session_id = current_session_id;
+    const selected = this.filtered_items[this.selected_index]?.value;
     this.items = this.build_items(sessions);
-    this.apply_filter();
+    this.apply_filter(selected);
   }
 
   /**
@@ -122,6 +127,11 @@ export class SessionPickerComponent implements Component, Focusable {
       this.move_selection(1);
       return;
     }
+    if (matchesKey(data, Key.pageUp) || matchesKey(data, Key.pageDown)) {
+      const delta = matchesKey(data, Key.pageUp) ? -this.max_visible : this.max_visible;
+      this.selected_index = Math.max(0, Math.min(this.filtered_items.length - 1, this.selected_index + delta));
+      return;
+    }
     if (matchesKey(data, Key.enter)) {
       this.confirm_selection();
       return;
@@ -137,14 +147,18 @@ export class SessionPickerComponent implements Component, Focusable {
     }
     if (matchesKey(data, Key.backspace)) {
       if (this.query.length > 0) {
-        this.query = this.query.slice(0, -1);
+        // 按用户可见字符删除，避免拆开表情或组合字符。
+        const last = graphemes.segment(this.query).containing(this.query.length - 1);
+        this.query = this.query.slice(0, last?.index ?? 0);
         this.apply_filter();
       }
       return;
     }
-    const char = this.decode_printable_char(data);
-    if (char && !matchesKey(data, Key.enter)) {
-      this.query += char;
+    const pasted = data.startsWith("\u001B[200~") && data.endsWith("\u001B[201~");
+    const text = pasted ? singleLine(data.slice(6, -6)) : decodeKittyPrintable(data) ?? data;
+    // 接收输入法一次提交的多个字符，但不把控制键序列写进搜索框。
+    if (text && !/\p{Cc}/u.test(text) && this.query.length + text.length <= 512) {
+      this.query += text;
       this.apply_filter();
     }
   }
@@ -162,41 +176,29 @@ export class SessionPickerComponent implements Component, Focusable {
     }
 
     const inner_width = Math.max(1, safe_width - 2);
-    const lines: string[] = [];
-
-    lines.push(current_theme.fg("primary", BORDER_HORIZONTAL.repeat(safe_width)));
-    lines.push(this.render_title(inner_width));
-    lines.push(current_theme.dim_fg("textMuted", this.render_hint(inner_width)));
-    lines.push("");
-
-    if (this.query.length > 0) {
-      lines.push(this.render_query(inner_width));
-    }
-
-    const visible_items = this.get_visible_items();
-    if (visible_items.length === 0) {
-      lines.push(current_theme.fg("textDim", "  No matching sessions"));
-    } else {
-      for (const item of visible_items) {
-        lines.push(this.render_item(item, inner_width));
-      }
-    }
-    const used_list_lines = visible_items.length === 0 ? 1 : visible_items.length;
-    for (let index = used_list_lines; index < this.max_visible; index += 1) {
-      lines.push("");
-    }
-
-    lines.push(this.render_scroll_info(inner_width));
-    lines.push(current_theme.fg("primary", BORDER_HORIZONTAL.repeat(safe_width)));
-
+    const total = this.filtered_items.length;
+    const position = total > this.max_visible ? ` · ${this.selected_index + 1}/${total}` : "";
+    const title = this.query
+      ? t({ zh: `搜索：${this.query}`, en: `Search: ${this.query}` })
+      : t({ zh: "会话 · 输入关键词搜索", en: "Sessions · type to search" });
+    const lines = [
+      current_theme.fg("border", BORDER_HORIZONTAL.repeat(safe_width)),
+      current_theme.bold_fg("primary", ` ${title}${position}`),
+    ];
+    for (const item of this.get_visible_items()) lines.push(this.render_item(item, inner_width));
+    if (!total) lines.push(current_theme.dim_fg("textMuted", t({ zh: "  没有匹配的会话", en: "  No matching sessions" })));
+    const cancel = this.query ? t({ zh: "Esc 清空", en: "Esc clear" }) : t({ zh: "Esc 返回", en: "Esc back" });
+    const choose = total ? t({ zh: "↑↓ 选择 · Enter 打开", en: "↑↓ move · Enter open" }) : "";
+    const hints = [cancel, choose, total > this.max_visible ? "PgUp/PgDn" : ""].filter(Boolean);
+    lines.push(current_theme.dim_fg("textMuted", ` ${hints.join(" · ")}`));
     return lines.map((line) => truncateToWidth(line, safe_width, ELLIPSIS));
   }
 
   private build_items(sessions: AgentChatSessionSummaryView[]): SessionItem[] {
     const create_item: SessionItem = {
       value: "__create__",
-      label: "+ New session",
-      description: "Start with an empty conversation",
+      label: t({ zh: "+ 新建会话", en: "+ New session" }),
+      description: "",
       is_current: false,
       is_create: true,
     };
@@ -204,7 +206,7 @@ export class SessionPickerComponent implements Component, Focusable {
     const session_items = sessions
       .map((session) => ({
         value: session.id,
-        label: session.title || session.id,
+        label: singleLine(session.title ?? "") || session.id,
         description: this.build_session_description(session),
         is_current: session.id === this.current_session_id,
         is_create: false,
@@ -214,29 +216,30 @@ export class SessionPickerComponent implements Component, Focusable {
   }
 
   private build_session_description(session: AgentChatSessionSummaryView): string {
-    const parts = [`${session.message_count} messages`];
-    if (session.preview_text) {
-      parts.push(singleLine(session.preview_text));
-    }
-    if (session.executing) {
-      parts.push("running");
-    }
-    if (session.updated_at) {
-      parts.push(formatRelativeTime(session.updated_at));
-    }
-    return parts.join(" · ");
+    const count = session.message_count;
+    const parts = [t({ zh: `${count} 条`, en: `${count} msg` })];
+    if (session.executing) parts.unshift(t({ zh: "运行中", en: "running" }));
+    if (session.updated_at) parts.push(formatRelativeTime(session.updated_at));
+    if (session.preview_text) parts.push(singleLine(session.preview_text));
+    return parts.filter(Boolean).join(" · ");
   }
 
-  private apply_filter(): void {
-    const query = this.query.toLowerCase();
-    if (query.length === 0) {
-      this.filtered_items = [...this.items];
-    } else {
-      this.filtered_items = this.items.filter((item) =>
-        singleLine(item.label).toLowerCase().includes(query),
-      );
-    }
-    this.selected_index = Math.min(this.selected_index, Math.max(0, this.filtered_items.length - 1));
+  /** 默认定位当前会话，避免直接回车意外创建会话。 */
+  private select_current(): void {
+    const current = this.filtered_items.findIndex((item) => item.is_current);
+    this.selected_index = current >= 0 ? current : this.filtered_items.length > 1 ? 1 : 0;
+  }
+
+  /** 搜索只返回已有会话；刷新列表时按 ID 保持用户所在行。 */
+  private apply_filter(selected?: string): void {
+    const query = this.query.trim().normalize().toLowerCase();
+    this.filtered_items = this.query ? this.items.filter((item) =>
+      !item.is_create && (item.label.normalize().toLowerCase().includes(query) || item.value.toLowerCase().includes(query)),
+    ) : [...this.items];
+    const previous = this.filtered_items.findIndex((item) => item.value === selected);
+    if (previous >= 0) this.selected_index = previous;
+    else if (this.query) this.selected_index = 0;
+    else this.select_current();
     this.scroll_offset = resolve_tui_visible_scroll({
       selected_index: this.selected_index,
       scroll_offset: this.scroll_offset,
@@ -292,80 +295,21 @@ export class SessionPickerComponent implements Component, Focusable {
     }
   }
 
-  private render_title(inner_width: number): string {
-    const title = current_theme.bold_fg("primary", " Select or create session ");
-    const suffix = this.query.length === 0
-      ? current_theme.dim_fg("textMuted", " (type to search)")
-      : "";
-    return " " + truncateToWidth(title + suffix, inner_width, ELLIPSIS);
-  }
-
-  private render_hint(inner_width: number): string {
-    const parts = ["↑↓ navigate", "Enter select", "Esc cancel"];
-    if (this.query.length > 0) {
-      parts.push("Backspace clear");
-    }
-    return " " + truncateToWidth(parts.join(" · "), inner_width, ELLIPSIS);
-  }
-
-  private render_query(inner_width: number): string {
-    const label = current_theme.fg("primary", " Search: ");
-    return " " + truncateToWidth(label + this.query, inner_width, ELLIPSIS);
-  }
-
+  /** 当前标记独占预算，窄屏先省略预览，再缩短标题。 */
   private render_item(item: SessionItem, inner_width: number): string {
-    const is_selected =
-      this.filtered_items[this.selected_index]?.value === item.value;
-    // pointer 占 2 列：1 列符号 + 1 列空格，未选中时用两个空格占位保持对齐。
-    const pointer = is_selected
-      ? current_theme.fg("primary", `${SELECT_POINTER} `)
-      : "  ";
-    const pointer_width = 2;
-    const content_width = Math.max(1, inner_width - pointer_width);
-
-    let main_text = item.label;
-    if (item.is_current) {
-      main_text += ` ${CURRENT_MARK}`;
-    }
-
-    const description_width = Math.floor(content_width * 0.45);
-    const max_label_width = Math.max(1, content_width - description_width - 2);
-
-    const label_text = truncateToWidth(main_text, max_label_width, ELLIPSIS);
-    const label_colored = is_selected
-      ? current_theme.bold_fg("primary", label_text)
-      : current_theme.fg("text", label_text);
-
-    const desc_text = truncateToWidth(
-      item.description,
-      Math.max(1, content_width - visibleWidth(pointer + label_text) - 1),
-      ELLIPSIS,
-    );
-    const desc_colored = current_theme.fg("textDim", desc_text);
-
-    const line = pointer + label_colored;
-    const padding = Math.max(1, content_width - visibleWidth(line) - visibleWidth(desc_colored));
-    return line + " ".repeat(padding) + desc_colored;
-  }
-
-  private render_scroll_info(inner_width: number): string {
-    if (this.filtered_items.length <= this.max_visible) {
-      return "";
-    }
-    const total = this.filtered_items.length;
-    const matched = this.query.length > 0 ? `${this.selected_index + 1} / ${total}` : `${total} sessions`;
-    const text = ` ▼ ${matched}`;
-    return " " + truncateToWidth(current_theme.fg("textMuted", text), inner_width, ELLIPSIS);
-  }
-
-  private decode_printable_char(data: string): string | undefined {
-    if (data.length !== 1) {
-      return undefined;
-    }
-    const code = data.charCodeAt(0);
-    if (code >= 32 && code <= 126) {
-      return data;
-    }
-    return undefined;
+    const selected = this.filtered_items[this.selected_index] === item;
+    const pointer = selected ? current_theme.fg("primary", `${SELECT_POINTER} `) : "  ";
+    const available = Math.max(1, inner_width - visibleWidth(pointer));
+    const current = item.is_current
+      ? (available < 16 ? " ←" : ` ${t({ zh: "← 当前", en: CURRENT_MARK })}`)
+      : "";
+    const detail_width = available >= 40 && item.description ? Math.floor(available * 0.42) : 0;
+    const label_width = Math.max(1, available - visibleWidth(current) - (detail_width ? detail_width + 2 : 0));
+    const text = truncateToWidth(item.label, label_width, ELLIPSIS);
+    const label = selected ? current_theme.bold_fg("primary", text) : current_theme.fg("text", text);
+    const left = pointer + label + current_theme.dim_fg("textMuted", current);
+    if (!detail_width) return left;
+    const gap = Math.max(2, inner_width - visibleWidth(left) - detail_width);
+    return left + " ".repeat(gap) + current_theme.dim_fg("textMuted", truncateToWidth(item.description, detail_width, ELLIPSIS));
   }
 }

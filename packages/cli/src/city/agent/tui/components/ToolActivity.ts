@@ -5,8 +5,10 @@
  * 不展示参数 JSON、Tool output、错误详情或折叠内容。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import {
   truncateToWidth,
+  visibleWidth,
   type Component,
 } from "@earendil-works/pi-tui";
 import type { SessionAgentToolPart } from "@downcity/agent";
@@ -47,18 +49,33 @@ export class ToolActivityComponent implements Component {
       presentation.state_label,
       presentation.tone,
     );
-    const tool_name = current_theme.fg("textStrong", presentation.tool_name);
-    const header = `${MESSAGE_INDENT}${mark} ${current_theme.dim_fg("textMuted", "Tool · ")}${tool_name}${current_theme.dim_fg("textMuted", " · ")}${state}`;
+    // 为状态预留列宽，窄屏先去掉通用前缀，再收短工具名。
+    const lead = `${MESSAGE_INDENT}${mark} `;
+    const prefix = current_theme.dim_fg("textMuted", `${t({ zh: "工具", en: "Tool" })} · `);
+    const suffix = current_theme.dim_fg("textMuted", " · ") + state;
+    const budget = safe_width - visibleWidth(lead + suffix);
+    const show_prefix = visibleWidth(prefix + presentation.tool_name) <= budget;
+    const tool_name = current_theme.fg("textStrong", truncateToWidth(presentation.tool_name, Math.max(1, budget), "…"));
+    const header = budget < 3
+      ? lead + state
+      : lead + (show_prefix ? prefix : "") + tool_name + suffix;
     const label_width = presentation.fields.reduce(
       (maximum, item) => Math.max(maximum, item.label.length),
       0,
     );
     const detail_indent = MESSAGE_INDENT + MESSAGE_INDENT;
-    const detail_lines = presentation.fields.map((item) => {
+    const details = presentation.fields.map((item) => {
       const label = item.label.padEnd(label_width, " ");
-      return `${detail_indent}${current_theme.dim_fg("textMuted", label)}  ${current_theme.fg("text", item.value)}`;
+      return `${current_theme.dim_fg("textMuted", label)}  ${current_theme.fg("text", item.value)}`;
     });
-    return [header, ...detail_lines]
+    // 已完成的短调用尽量合成一行；放不下则保留原有字段和顺序。
+    if (presentation.tone === "success" && details.length && budget >= 3) {
+      const compact = header + "  " + details.join("  ");
+      if (visibleWidth(compact) <= safe_width) return [compact];
+    }
+    // 极窄时把名称移至下一行，不让状态与名称相互覆盖。
+    const heading = budget < 3 ? [header, detail_indent + current_theme.fg("textStrong", presentation.tool_name)] : [header];
+    return [...heading, ...details.map((line) => detail_indent + line)]
       .map((line) => truncateToWidth(line, safe_width, "…"));
   }
 

@@ -6,6 +6,7 @@
  * Assistant 所有权；Interaction 等 Part 仍保留在条目中，由专用交互面板处理。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import { Markdown, truncateToWidth, type Component } from "@earendil-works/pi-tui";
 
 import { ToolActivityComponent } from "@/city/agent/tui/components/ToolActivity.js";
@@ -65,14 +66,14 @@ export class AssistantMessageComponent implements Component {
     const streaming = this.message.state === "streaming";
     if (visible_parts.length === 0 && !streaming) return [];
 
-    const role = current_theme.bold_fg("primary", "Assistant");
+    const role = current_theme.bold_fg("primary", t({ zh: "助手", en: "Assistant" }));
     const waiting_for_user = this.message.parts.some(
       (part) => part.type === "tool" && part.state === "waiting-user",
     );
     const state = waiting_for_user
-      ? current_theme.bold_fg("warning", " · waiting for you")
+      ? current_theme.bold_fg("warning", ` · ${t({ zh: "等待你的操作", en: "waiting for you" })}`)
       : streaming
-        ? current_theme.dim_fg("primary", ` · ${get_working_frame()} working`)
+        ? current_theme.dim_fg("primary", ` · ${get_working_frame()} ${t({ zh: "处理中", en: "working" })}`)
         : "";
     const lines: string[] = ["", `${role}${state}`];
     for (const part of visible_parts) {
@@ -81,7 +82,7 @@ export class AssistantMessageComponent implements Component {
         if (!view) continue;
         const content_width = Math.max(1, safe_width - MESSAGE_INDENT.length);
         if (part.type === "reasoning") {
-          lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", "Reasoning"));
+          lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", t({ zh: "思考", en: "Reasoning" })));
         }
         for (const content_line of view.component.render(content_width)) {
           lines.push(

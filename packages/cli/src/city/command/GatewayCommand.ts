@@ -13,7 +13,9 @@ import { city_reset } from "@/city/command/CityResetCommand.js";
 import { city_off, city_on, city_restart } from "@/city/agent/CityLifecycle.js";
 import { parseBoolean, parsePort } from "@/shared/IndexSupport.js";
 import { createVersionBanner } from "@/shared/IndexSupport.js";
-import { run_root_lifecycle, show_host_status } from "../resources/HostCommands.js";
+import { t } from "@/shared/CliLocale.js";
+import { execute_resource_command } from "../resources/ResourceOutput.js";
+import { run_root_lifecycle } from "../resources/HostCommands.js";
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 
 /**
@@ -61,9 +63,10 @@ export function registerGatewayCommands(
       /** 显式生命周期数据根。 */
       root?: string;
     }) => await run_root_lifecycle(options.root, async () => await city_restart(to_city_options(options)))));
-  program.command("status").description("查看当前 CLI 或 Desktop City 宿主")
-    .option("--root <path>", "City data root")
-    .action(createVersionBanner(context.version, async (options: { /** 显式查询数据根。 */ root?: string }) => await show_host_status(options.root)));
+  program.command("status").description(t({ zh: "查看当前 CLI 或 Desktop City 宿主", en: "Show the current CLI or Desktop City host" }))
+    .option("--root <path>", t({ zh: "City 数据目录", en: "City data root" }))
+    .option("--json", t({ zh: "输出单个 JSON 对象", en: "Emit one JSON envelope" }))
+    .action(async (options) => await execute_resource_command("status", options));
   program.command("reset").description("重置 Downcity 本地配置数据库")
     .option("-y, --yes", "跳过重置确认")
     .action(createVersionBanner(context.version, async (options: { yes?: boolean }) => {
