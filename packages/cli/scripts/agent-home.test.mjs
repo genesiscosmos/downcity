@@ -2,6 +2,7 @@
 import { DowntownAccount } from "@downcity/downtown";
 import { LocalHostClient } from "@downcity/city/local";
 import { prepare_agent_chat } from "../bin/city/agent/setup/FirstChat.js";
+import { select_chat_entry } from "../bin/city/resources/ChatEntrySelection.js";
 import { resolve_chat_entry } from "../bin/city/resources/ChatEntry.js";
 import { MessageListComponent } from "../bin/city/agent/tui/components/MessageList.js";
 import fs from "node:fs";
@@ -75,7 +76,8 @@ test("取消草稿不创建；确认仅写入一次，按返回的 ID 定位同�
   assert.match(screens[0], /❯ 创建第一个 Agent/u);
   assert.match(screens[2], /❯ 创建第一个 Agent/u);
   assert.deepEqual(writes, [{ name: "Reviewer", role: ["测试", "编辑"], description: "" }]);
-  assert.match(screens.at(-1), /❯ Reviewer · help/u);
+  assert.match(screens.at(-1), /❯ Reviewer\n/u);
+  assert.doesNotMatch(screens.at(-1), /Reviewer · help/u);
 });
 
 test("帮助页等待关闭，返回仍选中命令帮助", async (ctx) => {
@@ -130,7 +132,7 @@ test("首次保存后取消启动：只创建一次，返回原 Agent，无 Sess
   await runInteractiveCityManager({ program: {} });
   assert.match(screens[1], /创建并开始聊天/);
   assert.match(screens[2], /启动本机 City/);
-  assert.match(screens.at(-1), /❯ Ada · ada/);
+  assert.match(screens.at(-1), /❯ Ada\n/);
   const result = await new ResourceClient().call("agent.list");
   assert.equal(result.data.total, 1);
   assert.equal(result.data.items[0].model, null);
@@ -188,7 +190,7 @@ test("已配置的 Agent 复用模型，不重新建立来源；普通浏览不�
 
 test("空聊天示例不写入历史，已有内容时不展示", () => {
   let idle = false;
-  const list = new MessageListComponent({ get_viewport_height: () => 10, show_empty_hint: () => idle });
+  const list = new MessageListComponent({ agent_name: "Ada", get_viewport_height: () => 10, show_empty_hint: () => idle });
   assert.deepEqual(list.render(80), []);
   idle = true;
   assert.match(list.render(80).join("\n"), /Try asking/);
@@ -230,4 +232,25 @@ test("读取模型失败不当作空目录，不泄露响应，允许之后继�
   assert.equal(await prepare_agent_chat("ada", "first"), undefined);
   assert.equal(show.mock.callCount(), 1);
   assert.deepEqual(calls.map(([method]) => method), ["agent.get", "town.models"]);
+});
+
+
+test("工作会话返回时恢复项目和模式，列表显示名字、预览和时间，不泄露编号", async ctx => {
+  const { screens, actions } = setup_home(ctx, "zh");
+  const client = { async call(method, input) {
+    assert.equal(method, "session.list");
+    assert.equal(input.agent, "cheng_xu_yuan");
+    assert.equal(input.workspace, "second");
+    return { data: { total: 1, items: [{ id: "internal-uuid", title: null, preview_text: "版本计划", updated_at: new Date().toISOString(), message_count: 3 }] } };
+  } };
+  actions.push("work", "workspace:second", undefined, undefined, undefined);
+  const selection = await select_chat_entry(client, {
+    agent: "cheng_xu_yuan", agent_name: "Ada Lovelace",
+    workspaces: [{ workspace_id: "first", name: "文档" }, { workspace_id: "second", name: "产品" }],
+  });
+  assert.equal(selection, undefined);
+  assert.match(screens[2], /Ada Lovelace · 产品[\s\S]*❯ 版本计划[\s\S]*3 条消息 · 刚刚/);
+  assert.match(screens[3], /❯ 产品/);
+  assert.match(screens[4], /❯ 项目工作/);
+  assert.doesNotMatch(screens.join("\n"), /cheng_xu_yuan|internal-uuid|workspace:second|\bback\b/);
 });

@@ -6,6 +6,7 @@
  * - 配置页在 alternate screen 完全关闭后运行，结束后恢复退出前的 Session。
  */
 
+import { chat_agent_name } from "./tui/utils/text.js";
 import { run_agent_chat_tui } from "@/city/agent/AgentChatTui.js";
 import type { AgentChatNavigationOptions } from "@/city/types/AgentChatTui.js";
 
@@ -18,10 +19,11 @@ export async function run_agent_chat_navigation(
   options: AgentChatNavigationOptions,
 ): Promise<void> {
   let session_id = options.session_id;
+  const agent_name = chat_agent_name(options.agent_id, options.agent_name);
 
   while (true) {
     const result = await run_agent_chat_tui({
-      agent_id: options.agent_id,
+      agent_name,
       session_id,
       remote_agent: options.remote_agent,
     });

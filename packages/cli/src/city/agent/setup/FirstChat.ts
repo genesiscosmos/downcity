@@ -15,6 +15,7 @@ import { call_cli_town } from "../../resources/TownClient.js";
 import { listPlatformModelChoices } from "../../runtime/city-model/ExecutionModelBinding.js";
 import { login_town_connection } from "../../shared/TownLogin.js";
 import prompts from "../../tui/Prompts.js";
+import { chat_agent_name } from "../tui/utils/text.js";
 import { city_on } from "../CityLifecycle.js";
 
 /** 每个页面独占终端。进入登录或聊天页前必须释放当前页面。 */
@@ -177,10 +178,10 @@ async function choose_model() {
  * 返回进入方式，取消不创建 Session。普通用户保留原来的 Chat / Work 导航。
  * 对已存在的 Agent，根据最新版本决定是否需要配置，避免覆盖其他界面的并发修改。
  */
-export async function prepare_agent_chat(agent_id: string, mode: "first" | "setup") {
+export async function prepare_agent_chat(agent_id: string, mode: "first" | "setup", agent_name?: string) {
   if (mode === "setup") {
     const { action } = await prompts({
-      type: "select", name: "action", message: agent_id,
+      type: "select", name: "action", message: chat_agent_name(agent_id, agent_name),
       choices: [
         { title: t({ zh: "设置模型并新建对话", en: "Set up a model and start a chat" }), value: "setup",
           description: t({ zh: "日常聊天无需选择项目", en: "No project needed for everyday chat" }) },

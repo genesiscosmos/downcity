@@ -87,7 +87,8 @@ export async function create_agent_tui(first_agent: boolean) {
             description,
             ...(model ? { model: model.value } : {}),
           });
-          return { agent_id: (result.data as AgentCreateData).agent.agent_id, start_chat: action === "start" };
+          const { agent_id, name: agent_name } = (result.data as AgentCreateData).agent;
+          return { agent_id, agent_name, start_chat: action === "start" };
         });
       }
       if (action === "model") model = await select_model(runtime, model);

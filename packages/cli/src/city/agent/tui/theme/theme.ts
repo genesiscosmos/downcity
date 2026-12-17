@@ -56,6 +56,8 @@ export class Theme {
    * 前景色。
    */
   fg(token: ColorToken, text: string): string {
+    // 16 色终端将灰色量化为黑色，无法假定用户背景；文字沿用终端自选前景色。
+    if (chalk.level === 1 && (token === "textMuted" || token === "textDim" || token === "text" || token === "textStrong")) return text;
     return chalk.hex(this.palette[token])(text);
   }
 
@@ -63,14 +65,16 @@ export class Theme {
    * 前景色 + 粗体。
    */
   bold_fg(token: ColorToken, text: string): string {
-    return chalk.hex(this.palette[token]).bold(text);
+    return chalk.bold(this.fg(token, text));
   }
 
   /**
    * 前景色 + 暗淡。
    */
   dim_fg(token: ColorToken, text: string): string {
-    return chalk.hex(this.palette[token]).dim(text);
+    // 语义色已区分主次，不再叠加 ANSI faint，否则快捷键在深灰背景上几乎不可见。
+    if (token === "textMuted" || token === "textDim") return this.fg(token, text);
+    return chalk.dim(this.fg(token, text));
   }
 
 

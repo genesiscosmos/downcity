@@ -178,6 +178,8 @@ export function printAgentChatFailure(params: {
  */
 export async function resolveAgentChatEntry(params: {
   agent_id: string;
+  /** 只用于交互式导航标题，不参与请求路由。 */
+  agent_name?: string;
   options: AgentChatCliOptions;
   transport?: { host?: string; port?: number };
 }): Promise<
@@ -199,7 +201,7 @@ export async function resolveAgentChatEntry(params: {
 
   try {
     const client = new ResourceClient({ root: params.options.root });
-    const target = await resolve_chat_entry(client, { agent: agent_id, type: params.options.type, kind: params.options.kind, session_id: selected.explicit_session_id || undefined, new_session: selected.create_new_session, workspace: params.options.workspace, workspace_path: params.options.workspace_path, interactive: process.stdin.isTTY === true && process.stdout.isTTY === true });
+    const target = await resolve_chat_entry(client, { agent: agent_id, agent_name: params.agent_name, type: params.options.type, kind: params.options.kind, session_id: selected.explicit_session_id || undefined, new_session: selected.create_new_session, workspace: params.options.workspace, workspace_path: params.options.workspace_path, interactive: process.stdin.isTTY === true && process.stdout.isTTY === true });
     if (!target) return { success: false };
     const remote_agent = await createRemoteAgent({ agent_id, workspace: target.workspace_id, type: target.type, kind: params.options.kind ?? (target.type === "work" ? "work" : undefined), root: params.options.root });
     return { success: true, target, remote_agent };

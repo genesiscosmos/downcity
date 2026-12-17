@@ -7,7 +7,7 @@
  */
 
 import { t } from "@/shared/CliLocale.js";
-import { Markdown, truncateToWidth, type Component } from "@earendil-works/pi-tui";
+import { Markdown, truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
 
 import { ToolActivityComponent } from "@/city/agent/tui/components/ToolActivity.js";
 import {
@@ -34,7 +34,7 @@ export class AssistantMessageComponent implements Component {
   private readonly tool_views = new Map<string, ToolActivityComponent>();
 
   /** @param message 初次渲染的 canonical Assistant Message 快照。 */
-  constructor(message: SessionAgentMessage) {
+  constructor(message: SessionAgentMessage, private readonly agent_name: string) {
     this.message = structuredClone(message);
     this.synchronize_part_views();
   }
@@ -66,15 +66,17 @@ export class AssistantMessageComponent implements Component {
     const streaming = this.message.state === "streaming";
     if (visible_parts.length === 0 && !streaming) return [];
 
-    const role = current_theme.bold_fg("primary", t({ zh: "助手", en: "Assistant" }));
     const waiting_for_user = this.message.parts.some(
       (part) => part.type === "tool" && part.state === "waiting-user",
     );
     const state = waiting_for_user
       ? current_theme.bold_fg("warning", ` · ${t({ zh: "等待你的操作", en: "waiting for you" })}`)
       : streaming
-        ? current_theme.dim_fg("primary", ` · ${get_working_frame()} ${t({ zh: "处理中", en: "working" })}`)
+        ? current_theme.fg("primary", ` · ${get_working_frame()} ${t({ zh: "处理中", en: "working" })}`)
         : "";
+    // 长名称先收短，正在生成和等待确认不能被截在右侧屏幕外。
+    const name_width = Math.max(1, safe_width - visibleWidth(state));
+    const role = current_theme.bold_fg("primary", truncateToWidth(this.agent_name, name_width, "…"));
     const lines: string[] = ["", `${role}${state}`];
     for (const part of visible_parts) {
       if (part.type === "text" || part.type === "reasoning") {
@@ -96,9 +98,7 @@ export class AssistantMessageComponent implements Component {
         continue;
       }
       if (part.type === "input") {
-        const source = part.source?.tool_call_id ?? part.source?.turn_id;
-        const label = `Input · ${part.kind}${source ? ` · ${source}` : ""}`;
-        lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", label));
+        lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", input_label(part.kind)));
         const view = this.text_views.get(part.part_id);
         for (const content_line of view?.component.render(Math.max(1, safe_width - MESSAGE_INDENT.length)) ?? []) {
           lines.push(MESSAGE_INDENT + content_line);
@@ -155,6 +155,17 @@ export class AssistantMessageComponent implements Component {
 function get_working_frame(): string {
   const frame_index = Math.floor(Date.now() / 80) % BRAILLE_SPINNER_FRAMES.length;
   return BRAILLE_SPINNER_FRAMES[frame_index] ?? BRAILLE_SPINNER_FRAMES[0];
+}
+
+/** 只标明补充内容的用途，内部种类、调用和轮次编号不作为标题。 */
+function input_label(kind: string): string {
+  switch (kind) {
+    case "shell_result": return t({ zh: "命令结果", en: "Command result" });
+    case "delegation_result": return t({ zh: "协作结果", en: "Delegated result" });
+    case "tool_media": return t({ zh: "工具附件", en: "Tool attachment" });
+    case "runtime_notice": return t({ zh: "运行提示", en: "Runtime notice" });
+    default: return t({ zh: "补充信息", en: "Additional context" });
+  }
 }
 
 /** Input 保留独立输入标签；正文只展示内容，不展开请求记账。 */

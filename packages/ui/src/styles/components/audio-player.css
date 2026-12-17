@@ -90,13 +90,16 @@
   }
   .dc-media-slot[data-visible] { width: 1.75rem; opacity: 1; visibility: visible; }
   .dc-media-trigger { -webkit-app-region: no-drag; flex: none; }
-  .dc-media-trigger :is(g, rect) { transform-origin: center; transform-box: view-box; }
-  .dc-media-trigger g { transform: scaleY(0.22); }
-  .dc-media-trigger [data-playing] g { transform: scaleY(1); }
-  .dc-media-trigger g:nth-child(1) { --peak: 0.62; --phase: -320ms; }
-  .dc-media-trigger g:nth-child(2) { --peak: 1; --phase: -80ms; }
-  .dc-media-trigger g:nth-child(3) { --peak: 0.84; --phase: -580ms; }
-  .dc-media-trigger g:nth-child(4) { --peak: 0.58; --phase: -160ms; }
+  .dc-media-trigger rect { transform-origin: center; transform-box: view-box; }
+  .dc-media-trigger g:nth-child(1) { --rest: 6px; --peak: 0.62; --phase: -320ms; }
+  .dc-media-trigger g:nth-child(2) { --rest: 12px; --peak: 1; --phase: -80ms; }
+  .dc-media-trigger g:nth-child(3) { --rest: 8px; --peak: 0.84; --phase: -580ms; }
+  .dc-media-trigger g:nth-child(4) { --rest: 4px; --peak: 0.58; --phase: -160ms; }
+  /* 静态声波在 16px 画布上居中，直接设高度以保留圆头。 */
+  .dc-media-trigger svg:not([data-playing]) rect {
+    height: var(--rest);
+    y: calc((16px - var(--rest)) / 2);
+  }
   .dc-media-trigger [data-playing] rect { transform: scaleY(var(--peak)); }
   .dc-media-trigger.dc-button, .dc-media-head .dc-button, .dc-media-row .dc-button {
     display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
@@ -116,10 +119,10 @@
       transition: width var(--ui-duration-normal) var(--ui-ease-out), opacity var(--ui-duration-fast) var(--ui-ease-out), visibility 0s var(--ui-duration-normal);
     }
     .dc-media-slot[data-visible] { transition-delay: 0s; }
-    .dc-media-trigger g { transition: transform var(--ui-duration-fast) var(--ui-ease-out); }
-    .dc-media-trigger rect { animation: dc-media-pulse 880ms var(--ui-ease-standard) var(--phase) infinite paused; }
-    .dc-media-trigger [data-playing] rect { animation-play-state: running; }
-    .dc-media-trigger :not([data-playing]) > g > rect { animation-name: none; }
+    .dc-media-trigger rect {
+      transition: height var(--ui-duration-fast) var(--ui-ease-out), y var(--ui-duration-fast) var(--ui-ease-out);
+    }
+    .dc-media-trigger [data-playing] rect { animation: dc-media-pulse 880ms var(--ui-ease-standard) var(--phase) infinite; }
     /* 仅媒体浮层使用位移；方向跟着碰撞调整后的实际展开方向。 */
     .dc-media-popover.dc-floating-motion {
       --media-offset: -4px;

@@ -25,6 +25,8 @@ import type { TranscriptNotice } from "@/city/agent/tui/types/TranscriptNotice.j
 
 /** 消息流构造选项。 */
 export interface MessageListOptions {
+  /** 当前会话所属 Agent 的展示名，历史和流式消息共用。 */
+  agent_name: string;
   /** 获取当前可视区高度，单位为终端行。 */
   get_viewport_height: () => number;
   /** 仅在空会话已就绪、编辑器获得焦点且没有执行时展示示例。 */
@@ -40,12 +42,14 @@ export class MessageListComponent implements Component {
   private components = new Map<string, Component>();
   private scroll_offset = 0;
   private last_rendered_line_count = 0;
+  private readonly agent_name: string;
   private readonly get_viewport_height_fn: () => number;
   private readonly show_empty_hint?: MessageListOptions["show_empty_hint"];
   private readonly on_scroll_change?: MessageListOptions["on_scroll_change"];
 
   /** @param options 可视区与滚动状态依赖。 */
   constructor(options: MessageListOptions) {
+    this.agent_name = options.agent_name;
     this.get_viewport_height_fn = options.get_viewport_height;
     this.on_scroll_change = options.on_scroll_change;
     this.show_empty_hint = options.show_empty_hint;
@@ -276,7 +280,7 @@ export class MessageListComponent implements Component {
   private create_component(item: SessionMessage | TranscriptNotice): Component {
     if (is_transcript_notice(item)) {
       return item.kind === "local-error"
-        ? new NoticeMessageComponent("Error", item.text)
+        ? new NoticeMessageComponent(t({ zh: "出错了", en: "Error" }), item.text)
         : new StatusMessageComponent(item.text);
     }
     switch (item.role) {
@@ -285,7 +289,7 @@ export class MessageListComponent implements Component {
           item.parts.flatMap((part) => part.type === "text" ? [part.text] : []).join(""),
         );
       case "agent":
-        return new AssistantMessageComponent(item);
+        return new AssistantMessageComponent(item, this.agent_name);
     }
   }
 

@@ -258,7 +258,7 @@ Workspace A  [▶ 24]─4─名称    ＋  ⋯
 | `SidebarLeading` | `SidebarLeading.tsx` | 行首槽（16 / 32；头像模式不声明图标尺寸） |
 | `SidebarHeader` / `SidebarContent` / `SidebarPanel` | `SidebarHeader.tsx` / `SidebarPanel.tsx` | 面板骨架 |
 | `EmptyPlaceholder` | `components/ui/empty-placeholder.tsx` | Desktop 统一居中空态；侧栏、BayBar、任务、文件、模型列表与 Power 共用，支持紧凑与默认尺寸 |
-| `ShellPanel` | `../ShellPanel.tsx` | **可折叠面板外壳**：Sidebar 与 BayBar 共用的列结构、折叠动画与宽度持久化 |
+| `Layout.Panel` | `@downcity/ui` | **可折叠面板外壳**：Sidebar 与 BayBar 共用的宽度过渡、内容裁切与调宽把手 |
 | `MainView` / `MainViewHeader` / `MainViewBody` | `../MainViewLayout.tsx` | 正文区、正文顶栏、正文列 |
 
 ### 8.3 壳层与全局导航
@@ -271,9 +271,9 @@ Shell 最外层横向排列左侧工作区与右侧 BayBar。左侧工作区纵�
 | Mainview | `main` 无内边距，直接承载当前页面；正文下限由统一几何的 `main_min` 落在 main，使用 `bg-background` 填满剩余空间 |
 | BayBar | 位于 main 之外最右侧的辅助区，默认 400、最小 360 设计像素；资源详情与编辑，可收起，拖左边缘调宽 |
 
-公共顶栏保持同一实例，切换业务同步恢复业务列表与当前页面。Sidebar 与 BayBar 共用可折叠面板规则，收起时各自宽度动画到 0；公共顶栏保持可用。
+公共顶栏保持同一实例，切换业务同步恢复业务列表与当前页面。Sidebar 与 BayBar 收起后宽度为 0，公共顶栏保持可用。
 Shell 只观察最外层窗口行，先扣除左侧外围留白，再统一计算 Sidebar、BayBar 与 Mainview 的宽度预算。BayBar 人工收起时布局宽度为零，不保留 rail 或空白列。窗口尺寸、UI scale 与面板拖拽共用这份预算，内部不新增面板测量。
-BayBar 开关是单一常驻实例，始终固定在窗口右上角，top/right 均为 8 设计像素并使用 rem；展开、收起与调宽不改变按钮坐标或挂载状态，只切换图标与状态。BayBar 标签行右侧保留 40px 槽，正文填满下方区域；主 Header 始终保留固定按钮安全槽，不随面板动画逐帧变化。面板只使用普通布局流，主 Header 跟随左侧工作区自然伸缩。业务 Header 不再避让面板开关，窗口 chrome 避让归主 Header。
+BayBar 开关是单一常驻实例，始终固定在窗口右上角，top/right 均为 8 设计像素并使用 rem；展开、收起与调宽不改变按钮坐标或挂载状态，只切换图标与状态。BayBar 标签行右侧保留 40px 槽，正文填满下方区域。主 Header 随左侧工作区伸缩。
 BayBar 标签、草稿与关闭 guard 按既有视图契约保留。
 
 ### 8.3.1 正文区与 BayBar 表面
@@ -283,29 +283,20 @@ BayBar 标签、草稿与关闭 guard 按既有视图契约保留。
 - 主 Header 与 BayBar 自己的 Header 均高 40 设计像素；Sidebar 与 Mainview 的业务 Header 在主 Header 下方对齐。BayBar 不继承左侧留白。
 - 正文目标最小宽度来自 `SHELL_MAIN_VIEW_MIN_WIDTH`，经统一预算计算成 `main_min` 后只在 main 落一次下限；工作区外围留白另行扣除。
 - Sidebar 的右缘与 BayBar 的左缘为拖拽边界，把手不进入裁切层。
-- BayBar 控件固定距窗口右缘 8px（设计像素，样式使用 rem）；标签行保留 40px 右槽。主 Header 固定保留 32px 额外右安全槽，不依赖面板动画宽度；面板仅运行普通列宽动画。
+- Shell 根据两侧面板的目标宽度计算安全留白，通过 `Layout` 的 `header_left_reserve` 和 `header_right_reserve` 传入。`Layout.Header` 使用 CSS 过渡与面板同步调整左右留白。
 
 
-### 8.4 Sidebar 与 BayBar 共用 `ShellPanel`
+### 8.4 Sidebar 与 BayBar 共用 `Layout.Panel`
 
-Sidebar 位于 Mainview 左方，BayBar 位于 Mainview 之外右方，把手分别贴 Sidebar 右缘和 BayBar 左缘。统一几何提供宽度范围并保存偏好；`ShellPanel` 共用折叠动画、裁切层与把手接线。两侧共用纯宽度动画，不向窗口行发布逐帧继承变量。Navbar 单独缓存标签 border box，容器 ResizeObserver 只用快照宽度计算溢出；标签名称、计数、字体或密度变化时更新缓存。胶囊选中背景观察选项尺寸与目录变化，不观察仅改变宽度的根容器。
+Shell 计算宽度范围并保存偏好。`Layout.Panel` 的调宽把手与裁切层同级，分别贴 Sidebar 右缘和 BayBar 左缘，保留完整抓握区。
 
-```text
-div（列，relative：把手定位基准）
-├── motion.aside（折叠动画的裁切层，overflow-hidden；带 data-shell-panel）
-│   └── div（固定宽度内容层，收起时 inert）
-└── PanelResizeHandle（与裁切层同级）
-```
+面板外壳通过 CSS `transition: width 300ms cubic-bezier(0.4, 0, 0.2, 1)` 在展开宽度与 0 之间切换，中途反向时从当前宽度折返。内容保持展开宽度，Sidebar 贴左、BayBar 贴右，由外壳裁切。拖拽调宽、窗口尺寸校准或开启减少动态效果时直接到位。`animate_visibility={false}` 可禁用面板动效。
 
-三条约束写进这一层而不是各自的调用点：
+Navbar 单独缓存标签 border box，容器 ResizeObserver 只用快照宽度计算溢出；标签名称、计数、字体或密度变化时更新缓存。胶囊选中背景观察选项尺寸与目录变化，不观察仅改变宽度的根容器。
 
-- **把手与裁切层同级。** 两个把手都朝向正文；裁切层带 overflow-hidden，把手放在同级保留完整抓握区；
-- **宽度只有一份。** 裁切层动画到 0、内容层保持固定宽度：内容是被裁掉，不是被压扁；
-- **收起时内容带 `inert`。** 宽度归零的面板里仍有可聚焦元素，键盘用户会 Tab 进一片看不见的区域。
+收起开始时，面板立即设置 `inert` 和 `aria-hidden`，禁止点击和键盘聚焦。BayBar 在裁切期间继续显示收起前的标签画面。编辑器和草稿按实际可见性立即交接，独立于画面保留和挂载状态。
 
-内容收起后是否卸载由调用方决定，因此收起动画完成的信号交回调用方：
-**Sidebar 保持挂载**（导航树的展开状态与滚动位置不是业务状态，卸载会丢），
-**BayBar 普通标签在收起动画后卸载，已访问的 keep_mounted 内容按策略保留**；输入区按实际可见性立即交接编辑器，避免与正文争用同一份草稿。
+Sidebar 保持挂载，保留导航树展开状态与滚动位置。BayBar 在 `on_collapse_complete` 后卸载普通标签内容，已访问的 `keep_mounted` 内容保持挂载。
 
 ### 8.4.1 宽度上限由窗口实时算出，两个面板同一条规则
 
@@ -321,7 +312,7 @@ Sidebar 宽 = 业务列表宽
 `另一面板保留宽度` 读取统一几何中的实际布局宽度，关闭或覆盖时为零。拖拽开始时记录另一面板的当前宽度，拖动期间保持它稳定；窗口尺寸或 UI scale 变化后快照失效。
 
 测量统一使用当前 CSS 像素，Sidebar 总宽随 UI scale 更新；正文下限与面板宽度使用同一缩放口径。
-Sidebar 的 `ShellPanel` 位于左侧内容行，与 Mainview 直接同级，BayBar 的 `ShellPanel` 位于最外层窗口行。Shell 只观察整个窗口行及根字号，拖拽通过统一状态重新分配，不观察兄弟面板。两侧面板总是计入布局宽度；三列不能同时容纳舒适下限时保留最后展开侧并折叠另一侧，恢复面板使用 48 设计像素余量防止反复开合；极窄时正文与当前面板共同收窄。不保留第二套覆盖定位或视觉宽度预算。
+Sidebar 的 `Layout.Panel` 位于左侧内容行，与 Mainview 直接同级，BayBar 的 `Layout.Panel` 位于最外层窗口行。Shell 只观察整个窗口行及根字号，拖拽通过统一状态重新分配，不观察兄弟面板。两侧面板总是计入布局宽度；三列不能同时容纳舒适下限时保留最后展开侧并折叠另一侧，恢复面板使用 48 设计像素余量防止反复开合；极窄时正文与当前面板共同收窄。不保留第二套覆盖定位或视觉宽度预算。
 
 被窗口挤窄时（上限低于本侧最小宽度）下限退到上限，**且不把宽度写回偏好**：
 那个宽度用户并没选过，写回去会让「缩一次窗口」永久覆盖用户原本的宽度。

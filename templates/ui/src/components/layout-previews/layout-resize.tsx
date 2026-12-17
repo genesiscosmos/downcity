@@ -5,7 +5,7 @@ import { Layout } from "@downcity/ui";
 export default function layout_resize_preview() {
   const [width, set_width] = useState(180);
   return <div className="flex h-44 w-full overflow-hidden rounded-lg border border-border">
-    <div className="dc-surface-canvas relative shrink-0 p-3 text-xs" style={{ width }} data-surface="bar">
+    <div className="bg-muted relative shrink-0 p-3 text-xs" style={{ width }}>
       {Math.round(width)}px
       <Layout.ResizeHandle side="right" label="Resize example column" width={width} min_width={100} max_width={260} on_width_change={set_width} />
     </div>

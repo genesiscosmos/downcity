@@ -219,6 +219,7 @@ test("排队消息组件显示数量、最新预览与召回提示", () => {
 test("MessageList 可以离开底部查看历史并重新返回最新消息", () => {
   const scroll_offsets = [];
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 4,
     on_scroll_change: (scroll_offset) => scroll_offsets.push(scroll_offset),
   });
@@ -271,9 +272,9 @@ test("角色消息和 Assistant 内 Tool Call 保持稳定层级且不超过可�
       text: "I am checking the build.",
       state: "streaming",
     }],
-  });
+  }, "Ada Lovelace");
   const assistant = plain(assistant_component.render(48));
-  assert.match(assistant.join("\n"), /Assistant · .* working/);
+  assert.match(assistant.join("\n"), /Ada Lovelace · .* working/);
 
   const tool = new ToolActivityComponent({
     part_id: "tool:call-1",
@@ -298,6 +299,7 @@ test("角色消息和 Assistant 内 Tool Call 保持稳定层级且不超过可�
 
 test("canonical Assistant Message 的完整快照直接驱动 working 与终态", () => {
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 30,
   });
   const streaming_ui = new StreamingUIController({
@@ -344,7 +346,7 @@ test("canonical Assistant Message 的完整快照直接驱动 working 与终态"
     revision: 1,
   });
   streaming_ui.handle_event(create_agent_message_event(streaming_message));
-  assert.match(plain(message_list.render(80)).join("\n"), /Assistant · .* working/);
+  assert.match(plain(message_list.render(80)).join("\n"), /Ada Lovelace · .* working/);
 
   streaming_ui.handle_event(create_agent_message_event({
     ...streaming_message,
@@ -380,11 +382,12 @@ test("历史 Tool Call 保留 canonical Assistant 所有权且不展示 output",
   })];
 
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 20,
   });
   message_list.set_messages(messages);
   const rendered = plain(message_list.render(80)).join("\n");
-  assert.match(rendered, /Assistant/);
+  assert.match(rendered, /Ada Lovelace/);
   assert.match(rendered, /Tool · read · Completed/);
   assert.match(rendered, /path\s+\/workspace\/README\.md/);
   assert.doesNotMatch(rendered, /HISTORY OUTPUT MUST STAY HIDDEN/);
@@ -443,12 +446,13 @@ test("Text → Tool → Text 保持一个 Assistant 容器和 canonical Part 顺
   assert.equal(messages.length, 2);
 
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 30,
   });
   message_list.set_messages(messages);
   const rendered = plain(message_list.render(96)).join("\n");
   const user_index = rendered.indexOf("You");
-  const assistant_index = rendered.indexOf("Assistant");
+  const assistant_index = rendered.indexOf("Ada Lovelace");
   const first_text_index = rendered.indexOf("I will inspect it.");
   const tool_index = rendered.indexOf("Tool · shell_exec · Completed");
   const second_text_index = rendered.indexOf("The build is clean.");
@@ -457,12 +461,13 @@ test("Text → Tool → Text 保持一个 Assistant 容器和 canonical Part 顺
   assert.ok(assistant_index < first_text_index);
   assert.ok(first_text_index < tool_index);
   assert.ok(tool_index < second_text_index);
-  assert.equal((rendered.match(/Assistant/g) || []).length, 1);
+  assert.equal((rendered.match(/Ada Lovelace/g) || []).length, 1);
   assert.doesNotMatch(rendered, /HIDDEN ORDER OUTPUT/);
 });
 
 test("Assistant 内 Tool Call 跟随 canonical 六态更新且不展示 JSON 与 output", () => {
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 30,
   });
   const streaming_ui = new StreamingUIController({
@@ -501,7 +506,7 @@ test("Assistant 内 Tool Call 跟随 canonical 六态更新且不展示 JSON 与
   });
 
   const preparing = plain(message_list.render(80)).join("\n");
-  assert.match(preparing, /Assistant · .* working/);
+  assert.match(preparing, /Ada Lovelace · .* working/);
   assert.match(preparing, /Tool · shell_exec · Preparing input/);
 
   streaming_ui.handle_event({
@@ -595,7 +600,7 @@ test("Assistant 内 Tool Call 跟随 canonical 六态更新且不展示 JSON 与
 
   const approval_required = plain(message_list.render(80)).join("\n");
   assert.equal((approval_required.match(/ls -la ~\/Desktop/g) || []).length, 1);
-  assert.match(approval_required, /Assistant · waiting for you/);
+  assert.match(approval_required, /Ada Lovelace · waiting for you/);
   assert.match(approval_required, /Tool · shell_exec · Waiting for approval/);
   assert.match(approval_required, /command\s+ls -la ~\/Desktop/);
   assert.doesNotMatch(approval_required, /approval-streaming-input/);
@@ -682,6 +687,7 @@ test("Assistant 内 Tool Call 跟随 canonical 六态更新且不展示 JSON 与
 
 test("审批 part 展示请求详情且 Esc 按安全语义拒绝", () => {
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 20,
   });
   const approval_request = {
@@ -758,7 +764,7 @@ test("审批 part 展示请求详情且 Esc 按安全语义拒绝", () => {
   assert.equal(approval_request.source.tool_name, "shell_exec");
   assert.match(
     plain(message_list.render(64)).join("\n"),
-    /Assistant · waiting for you[\s\S]*Tool · shell_exec · Waiting for approval[\s\S]*command\s+rm -rf build/,
+    /Ada Lovelace · waiting for you[\s\S]*Tool · shell_exec · Waiting for approval[\s\S]*command\s+rm -rf build/,
   );
 
   let decision;
@@ -870,6 +876,7 @@ test("Question Interaction 逐项收集文本、单选和多选答案", () => {
 
 test("reasoning Part 与 Delta 按 canonical 顺序实时渲染", () => {
   const message_list = new MessageListComponent({
+    agent_name: "Ada Lovelace",
     get_viewport_height: () => 20,
   });
   const streaming_ui = new StreamingUIController({

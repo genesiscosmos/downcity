@@ -6,7 +6,8 @@
  * - Chat 退出 alternate screen 后才会进入这里，避免多个 TUI 同时控制终端。
  */
 
-import { formatAgentConfigPanelDescription, loadAgentSummaries } from "@/city/agent/AgentManagerHelpers.js";
+import { chat_agent_name } from "./tui/utils/text.js";
+import { formatAgentDetail, loadAgentSummaries } from "@/city/agent/AgentManagerHelpers.js";
 import { configure_agent_model } from "@/city/agent/AgentModel.js";
 import { run_interactive_env_manager } from "@/city/env/InteractiveEnvManager.js";
 import { t } from "@/shared/CliLocale.js";
@@ -18,25 +19,26 @@ export async function run_agent_configuration(agent_id: string): Promise<void> {
     const agent = (await loadAgentSummaries()).find((item) => item.id === agent_id);
     if (!agent) return;
 
-    const runtime = new ManagedTuiRuntime({ title: `Downcity · ${agent.id} · Configuration` });
+    const name = chat_agent_name(agent.id, agent.name);
+    const title = t({ zh: `${name} · 配置`, en: `${name} · Configuration` });
+    const runtime = new ManagedTuiRuntime({ title: `Downcity · ${title}` });
     let action: string | undefined;
     try {
       action = await runtime.select({
-        title: t({ zh: `${agent.id} · 配置`, en: `${agent.id} · Configuration` }),
-        subtitle: formatAgentConfigPanelDescription(agent),
+        title,
         footer: t({ zh: "Enter 打开 · Esc / q 返回对话", en: "Enter open · Esc / q back to chat" }),
         options: [
           {
             label: t({ zh: "默认模型", en: "Default model" }),
             value: "configure_model",
-            hint: t({ zh: "选择 Agent 的默认对话模型", en: "Choose the Agent default chat model" }),
+            hint: formatAgentDetail(agent),
           },
           {
-            label: "Workspace Env",
+            label: t({ zh: "工作区环境变量", en: "Workspace environment" }),
             value: "configure_env",
             hint: t({ zh: "编辑当前 Workspace 的环境变量", en: "Edit environment variables for this Workspace" }),
           },
-          { label: t({ zh: "返回对话", en: "Back to chat" }), value: "back" },
+          { label: t({ zh: "返回对话", en: "Back to chat" }), value: "back", hint: "" },
         ],
         show_detail: true,
       });

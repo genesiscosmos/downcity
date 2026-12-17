@@ -14,8 +14,11 @@
   --theme-sidebar-tile-pressed: color-mix(in srgb, var(--palette-foundation-000000) 28%, transparent);
 }
 
-/* 浅色 Downcity 加强图块中的选中反馈。 */
-[data-theme="downcity"]:not(.dark, [data-mode="dark"]) {
-  --theme-sidebar-tile-selected-background: color-mix(in srgb, var(--palette-foundation-000000) 5%, transparent);
-  --theme-sidebar-tile-selected-foreground: var(--foreground);
+/* Downcity 普通图标不再叠一层底色。只保留行选中与独立操作反馈，头像不变。 */
+@scope ([data-theme="downcity"]) to ([data-theme]) {
+  [data-sidebar-leading="icon"] {
+    --theme-sidebar-tile-background: transparent;
+    --theme-sidebar-tile-selected-background: transparent;
+    --theme-sidebar-tile-selected-foreground: var(--foreground);
+  }
 }

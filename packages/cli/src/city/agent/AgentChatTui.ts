@@ -21,11 +21,7 @@ import type {
 export async function run_agent_chat_tui(
   params: AgentChatTuiCoordinatorOptions,
 ): Promise<AgentChatTuiResult> {
-  const coordinator = new AgentChatTuiCoordinator({
-    agent_id: params.agent_id,
-    session_id: params.session_id,
-    remote_agent: params.remote_agent,
-  });
+  const coordinator = new AgentChatTuiCoordinator(params);
 
   return await coordinator.run();
 }

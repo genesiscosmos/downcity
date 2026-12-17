@@ -76,8 +76,8 @@ export const darkColors: ColorPalette = {
 
   text: "#E0E0E0",
   textStrong: "#F5F5F5",
-  textDim: "#888888",
-  textMuted: "#6B6B6B",
+  textDim: "#B9B9B9",
+  textMuted: "#A6A6A6",
 
   border: "#5A5A5A",
   borderFocus: "#E8A838",

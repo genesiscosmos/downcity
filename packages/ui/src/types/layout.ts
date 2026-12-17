@@ -126,8 +126,6 @@ export interface LayoutPanelProps extends Omit<LayoutResizeHandleProps, "label">
   children: ReactNode;
   /** Optional target for aria-controls on a host toggle. */
   id?: string;
-  /** Publish animated pixel width to this variable on the closest shell row. */
-  width_variable?: string;
 }
 
 /** Sidebar header/body/footer with an optional rail and stable header portal hosts. */

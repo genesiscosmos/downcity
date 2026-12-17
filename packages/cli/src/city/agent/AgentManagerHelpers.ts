@@ -9,15 +9,14 @@
 import type { AgentListData } from "../resources/ResourceResults.js";
 import { ResourceClient } from "../resources/ResourceClient.js";
 import { t } from "@/shared/CliLocale.js";
-import { format_agent_display_label } from "@/city/agent/AgentSelection.js";
 import type { AgentManagerAgentSummary } from "@/city/agent/AgentManagerTypes.js";
 
 export function isInteractiveTerminal(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
-export async function loadAgentSummaries(): Promise<AgentManagerAgentSummary[]> {
-  const result = await new ResourceClient().call("agent.list");
+export async function loadAgentSummaries(root?: string): Promise<AgentManagerAgentSummary[]> {
+  const result = await new ResourceClient({ root }).call("agent.list");
   return (result.data as AgentListData).items.map((config) => {
     return {
       id: config.agent_id,
@@ -35,18 +34,4 @@ export function formatAgentDetail(agent: AgentManagerAgentSummary): string {
     : agent.needs_model
       ? t({ zh: "按 Enter 设置聊天模型", en: "Press Enter to set up a chat model" })
       : t({ zh: "尚未设置默认模型", en: "No default model set" });
-}
-
-export function formatAgentConfigPanelDescription(agent: AgentManagerAgentSummary): string {
-  const label = format_agent_display_label({ agent_id: agent.id, name: agent.name });
-  return t({
-    zh: [
-      `Agent ${label} · 模型 ${agent.execution_binding || "未配置"}`,
-      "配置默认模型、Env，以及内建或第三方 Power Binding。",
-    ].join("\n"),
-    en: [
-      `Agent ${label} · Model ${agent.execution_binding || "not configured"}`,
-      "Configure the default model, Env, and built-in or installed Power bindings.",
-    ].join("\n"),
-  });
 }

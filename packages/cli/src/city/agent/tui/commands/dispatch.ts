@@ -2,6 +2,7 @@
  * city agent chat TUI slash 命令分发器。
  */
 
+import { t } from "@/shared/CliLocale.js";
 import type { SlashCommandHost } from "@/city/agent/tui/commands/host.js";
 import type { SlashCommandIntent } from "@/city/agent/tui/commands/types.js";
 
@@ -21,13 +22,14 @@ export async function dispatchSlashCommand(
       await host.send_normal_user_input(intent.input);
       return;
     case "invalid":
-      host.show_error(`Invalid slash command: /${intent.command_name}`);
+      host.show_error(t({ zh: `命令无效：/${intent.command_name}`, en: `Invalid command: /${intent.command_name}` }));
       return;
     case "blocked":
-      host.show_error(`Cannot /${intent.command_name} while streaming.`);
+      host.show_error(t({ zh: `请等本轮结束后再使用 /${intent.command_name}`, en: `Wait for this turn to finish before using /${intent.command_name}.` }));
       return;
     case "builtin":
-      await handle_built_in_slash_command(host, intent.name, intent.args);
+      // 别名只在注册表解析一次，帮助、补全和直接输入共用同一处理分支。
+      await handle_built_in_slash_command(host, intent.command.name, intent.args);
       return;
   }
 }
@@ -49,7 +51,6 @@ async function handle_built_in_slash_command(
       host.show_help();
       return;
     case "quit":
-    case "exit":
       await host.stop();
       return;
     case "clear":
@@ -59,18 +60,15 @@ async function handle_built_in_slash_command(
       await host.create_new_session();
       return;
     case "session":
-    case "sessions":
       await host.show_session_picker();
       return;
     case "config":
-    case "configuration":
       await host.open_agent_configuration();
       return;
     case "attach":
-    case "file":
       await host.attach_files();
       return;
     default:
-      host.show_error(`Unknown slash command: /${name}`);
+      host.show_error(t({ zh: `未知命令：/${name}`, en: `Unknown command: /${name}` }));
   }
 }

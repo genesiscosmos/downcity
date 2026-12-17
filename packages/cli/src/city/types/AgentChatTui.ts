@@ -19,8 +19,8 @@ export interface AgentChatTuiResult {
 
 /** AgentChatTuiCoordinator 的构造依赖。 */
 export interface AgentChatTuiCoordinatorOptions {
-  /** 目标 Agent 的稳定标识。 */
-  agent_id: string;
+  /** 页头、终端标题与回复署名共用的 Agent 展示名。 */
+  agent_name: string;
   /** 首次进入 TUI 时激活的 Session 标识。 */
   session_id: string;
   /** Chat TUI 生命周期内唯一的远程 Agent 客户端。 */
@@ -29,6 +29,8 @@ export interface AgentChatTuiCoordinatorOptions {
 
 /** Agent Chat 完整导航流程的启动参数。 */
 export interface AgentChatNavigationOptions extends AgentChatTuiCoordinatorOptions {
+  /** 仅用于配置导航，不能作为对话页署名。 */
+  agent_id: string;
   /** 打开当前 Agent 配置页；该回调只会在 Chat TUI 完全关闭后执行。 */
   configure_agent: (agent_id: string) => Promise<void>;
 }

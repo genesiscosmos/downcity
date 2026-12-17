@@ -9,7 +9,8 @@
  */
 
 import { t } from "@/shared/CliLocale.js";
-import { type Component } from "@earendil-works/pi-tui";
+import { display_text } from "./utils/text.js";
+import { matchesKey, type Component } from "@earendil-works/pi-tui";
 import {
   AgentHeaderComponent,
   ChatEditorComponent,
@@ -30,7 +31,6 @@ import { has_private_questions, supports_private_submission } from "@/city/agent
 import { GenericInteractionPanelComponent } from "@/city/agent/tui/dialogs/InteractionDialog.js";
 import type {
   AgentChatPendingInteractionView,
-  AgentChatSessionSummaryView,
 } from "@/city/agent/AgentChatTypes.js";
 import {
   createRemoteChatSession,
@@ -83,7 +83,8 @@ export class AgentChatTuiCoordinator {
   private stopped = false;
   private resolve_run: ((result: AgentChatTuiResult) => void) | null = null;
   private remove_input_listener: (() => void) | null = null;
-  private command_panel_loading = false;
+  /** 只允许当前会话选择器接收异步列表，避免返回后迟到的结果抢走焦点。 */
+  private session_picker?: SessionPickerComponent;
   private draining_input_queue = false;
 
   /** 待处理的 Session Interaction 队列；并行请求按到达顺序依次展示。 */
@@ -135,7 +136,7 @@ export class AgentChatTuiCoordinator {
     this.options = options;
     this.current_session_id = options.session_id;
     this.app_state = {
-      agent_id: options.agent_id,
+      agent_name: options.agent_name,
       session_id: options.session_id,
       session_title: undefined,
       model_label: undefined,
@@ -157,8 +158,9 @@ export class AgentChatTuiCoordinator {
     this.command_panel = new InlinePanelSlotComponent();
 
     this.message_list = new MessageListComponent({
+      agent_name: this.app_state.agent_name,
       get_viewport_height: () => this.get_message_list_viewport_height(),
-      show_empty_hint: () => !!this.app_state.session_title && this.editor.focused && !this.editor.getText()
+      show_empty_hint: () => !this.app_state.session_transition && !!this.app_state.session_title && this.editor.focused && !this.editor.getText()
         && !this.app_state.is_executing && !this.app_state.live_execution && !this.app_state.prompt_pending,
       on_scroll_change: (scroll_offset) => {
         this.app_state.transcript_scroll_offset = scroll_offset;
@@ -248,14 +250,13 @@ export class AgentChatTuiCoordinator {
       this.handle_global_input(data),
     );
 
-    // 先建立订阅并合并快照，再启动 TUI，避免启动期间遗漏 Session Mutation。
-    await this.activate_session(this.current_session_id);
-
-    this.tui.start();
-
-    return await new Promise<AgentChatTuiResult>((resolve) => {
+    // 先接管终端，等待首个快照时也能编辑草稿或退出。订阅仍先于快照建立。
+    const result = new Promise<AgentChatTuiResult>((resolve) => {
       this.resolve_run = resolve;
     });
+    this.tui.start();
+    if (!this.stopped) void this.switch_session(this.current_session_id);
+    return result;
   }
 
   /** 将 canonical pending Interaction 加入当前 Session 的展示队列。 */
@@ -353,6 +354,7 @@ export class AgentChatTuiCoordinator {
           },
         });
 
+    this.session_picker = undefined;
     this.command_panel.clear();
     this.interaction_panel.show(panel);
     this.tui.setFocus(this.interaction_panel as Component);
@@ -423,12 +425,14 @@ export class AgentChatTuiCoordinator {
         ? await session.submit_private_question(input)
         : await session.respond(input);
       if (result.status === "resolved") return true;
-      this.add_status_message(
-        `Interaction ${interaction_id} is already ${result.status}.`,
-      );
+      this.add_status_message({
+        denied: t({ zh: "已拒绝请求", en: "Request denied" }),
+        cancelled: t({ zh: "请求已取消", en: "Request cancelled" }),
+        failed: t({ zh: "请求处理失败", en: "Request failed" }),
+      }[result.status]);
       return true;
     } catch (error) {
-      this.add_error_message(private_question ? "Private answer submission failed. Please enter the values again." : this.format_error(error));
+      this.add_error_message(private_question ? t({ zh: "私密回答提交失败，请重新输入。", en: "Private answer submission failed. Please enter the values again." }) : this.format_error(error));
     }
     return false;
   }
@@ -557,7 +561,8 @@ export class AgentChatTuiCoordinator {
     }
     const current_text = this.editor.getText().trim();
     this.editor.set_text([...result.tags, current_text].filter(Boolean).join("\n\n"));
-    this.add_status_message(`Attached ${result.tags.length} file${result.tags.length === 1 ? "" : "s"}.`);
+    const count = result.tags.length;
+    this.add_status_message(t({ zh: `已添加 ${count} 个附件`, en: `Attached ${count} file${count === 1 ? "" : "s"}.` }));
     this.request_render();
   }
 
@@ -579,7 +584,7 @@ export class AgentChatTuiCoordinator {
   private async run_turn(message: string): Promise<boolean> {
     const session = this.session_subscription.session;
     if (!session) {
-      this.add_error_message("Active Session is not available.");
+      this.add_error_message(t({ zh: "当前会话不可用", en: "This session is unavailable." }));
       this.request_render();
       return false;
     }
@@ -634,9 +639,11 @@ export class AgentChatTuiCoordinator {
     const dropped_inputs = this.input_queue.clear();
     this.sync_input_queue_state();
     if (dropped_inputs.length <= 0 || this.stopped) return;
-    this.add_error_message(
-      `Dropped ${dropped_inputs.length} queued message${dropped_inputs.length === 1 ? "" : "s"} because the previous turn failed.`,
-    );
+    const count = dropped_inputs.length;
+    this.add_error_message(t({
+      zh: `上一轮失败，已移除 ${count} 条待发送消息。`,
+      en: `The previous turn failed. Removed ${count} unsent message${count === 1 ? "" : "s"} from the queue.`,
+    }));
     this.request_render();
   }
 
@@ -648,24 +655,10 @@ export class AgentChatTuiCoordinator {
   /** 在输入框下方显示 Session 选择器。 */
   private async show_session_picker(): Promise<void> {
     if (!this.can_open_command_panel()) return;
-    this.command_panel_loading = true;
-
-    let sessions: AgentChatSessionSummaryView[] = [];
-    try {
-      sessions = await listRemoteChatSessions({
-        remote_agent: this.options.remote_agent,
-      });
-    } catch (error) {
-      this.add_error_message(this.format_error(error));
-      this.request_render();
-      return;
-    } finally {
-      this.command_panel_loading = false;
-    }
-    if (this.stopped || this.interaction_panel.is_active) return;
-
+    // 先转移焦点，慢连接下用户已经输入的搜索词也不会成为聊天草稿。
     const picker = new SessionPickerComponent({
-      sessions,
+      sessions: [],
+      loading: true,
       current_session_id: this.current_session_id,
       on_select: (result) => {
         this.hide_session_picker();
@@ -680,13 +673,25 @@ export class AgentChatTuiCoordinator {
       },
     });
 
+    this.session_picker = picker;
     this.command_panel.show(picker);
     this.tui.setFocus(this.command_panel as Component);
+    this.request_render();
+    try {
+      const sessions = await listRemoteChatSessions({ remote_agent: this.options.remote_agent });
+      if (this.stopped || this.session_picker !== picker) return;
+      picker.refresh(sessions, this.current_session_id);
+    } catch (error) {
+      if (this.stopped || this.session_picker !== picker) return;
+      this.hide_session_picker();
+      this.add_error_message(this.format_error(error));
+    }
     this.request_render();
   }
 
   /** 隐藏 Session 选择器。 */
   private hide_session_picker(): void {
+    this.session_picker = undefined;
     this.hide_command_panel();
   }
 
@@ -703,7 +708,6 @@ export class AgentChatTuiCoordinator {
   /** 判断当前是否允许打开输入框下方交互面板。 */
   private can_open_command_panel(): boolean {
     return !this.stopped
-      && !this.command_panel_loading
       && !this.command_panel.is_active
       && !this.interaction_panel.is_active;
   }
@@ -719,17 +723,14 @@ export class AgentChatTuiCoordinator {
    * 创建新 session 并切换视图。
    */
   private async create_new_session(): Promise<void> {
-    this.add_status_message(t({ zh: "正在创建会话…", en: "Creating session…" }));
-    this.request_render();
-
+    this.set_session_transition("creating");
     try {
-      const created = await createRemoteChatSession({
-        remote_agent: this.options.remote_agent,
-      });
-      await this.switch_session(created.id);
+      const created = await createRemoteChatSession({ remote_agent: this.options.remote_agent });
+      if (!this.stopped) await this.switch_session(created.id);
     } catch (error) {
-      this.add_error_message(this.format_error(error));
-      this.request_render();
+      if (this.stopped) return;
+      this.add_error_message(t({ zh: "新建会话失败", en: "Could not create session" }) + `: ${this.format_error(error)}`);
+      this.set_session_transition("create_failed");
     }
   }
 
@@ -739,6 +740,7 @@ export class AgentChatTuiCoordinator {
    * @param session_id 目标 session id。
    */
   private async switch_session(session_id: string): Promise<void> {
+    this.set_session_transition("opening");
     this.interaction_panel.clear();
     this.interaction_queue = [];
     this.received_interaction_ids.clear();
@@ -752,20 +754,20 @@ export class AgentChatTuiCoordinator {
     this.message_list.clear();
 
     try {
-      await this.activate_session(session_id);
+      await this.session_subscription.activate(session_id);
+      if (!this.stopped) this.set_session_transition(undefined);
     } catch (error) {
-      this.add_error_message(this.format_error(error));
+      if (this.stopped) return;
+      this.add_error_message(t({ zh: "打开会话失败", en: "Could not open session" }) + `: ${this.format_error(error)}`);
+      this.set_session_transition("open_failed");
     }
-    this.request_render();
   }
 
-  /** 建立当前 Session 的长期订阅，并以快照校准初始化状态。 */
-  private async activate_session(session_id: string): Promise<void> {
-    try {
-      await this.session_subscription.activate(session_id);
-    } catch (error) {
-      throw new Error(`Failed to activate Session: ${this.format_error(error)}`);
-    }
+  /** 在编辑器清空草稿前阻止提交，避免把新消息发给仍在订阅的旧会话。 */
+  private set_session_transition(transition: AppState["session_transition"]): void {
+    this.app_state.session_transition = transition;
+    this.editor.disableSubmit = !!transition;
+    this.request_render();
   }
 
   /** 用完整 Session 快照替换 TUI 状态，随后由订阅资源回放缓冲 Mutation。 */
@@ -815,7 +817,7 @@ export class AgentChatTuiCoordinator {
     }
 
     if (mutation.variant === "session" && mutation.type === "title") {
-      this.app_state.session_title = mutation.title.trim() || t({ zh: "未命名会话", en: "Untitled" });
+      this.app_state.session_title = display_text(mutation.title) || t({ zh: "未命名会话", en: "Untitled" });
       this.header.set_state(this.app_state);
       this.terminal.setTitle(this.build_title());
       this.request_render();
@@ -890,6 +892,15 @@ export class AgentChatTuiCoordinator {
       return undefined;
     }
 
+    const transition = this.app_state.session_transition;
+    if (transition === "open_failed" && matchesKey(data, "ctrl+r")) {
+      void this.switch_session(this.current_session_id);
+      return { consume: true };
+    }
+    if (transition === "create_failed" && matchesKey(data, "escape") && !this.editor.isShowingAutocomplete()) {
+      this.set_session_transition(undefined);
+      return { consume: true };
+    }
     const page_size = Math.max(1, this.get_message_list_viewport_height() - 1);
     const scroll_delta = resolve_transcript_scroll_delta(data, page_size);
     if (scroll_delta === null) return undefined;
@@ -912,8 +923,8 @@ export class AgentChatTuiCoordinator {
    * 构建终端标题。
    */
   private build_title(): string {
-    const title = this.app_state.session_title?.trim() || t({ zh: "未命名会话", en: "Untitled" });
-    return `Agent chat · ${this.app_state.agent_id} · ${title} · ${this.current_session_id}`;
+    const title = display_text(this.app_state.session_title) || t({ zh: "未命名会话", en: "Untitled" });
+    return `${this.app_state.agent_name} · ${title}`;
   }
 
   /**

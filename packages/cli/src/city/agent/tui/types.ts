@@ -46,8 +46,8 @@ export interface QueuedInput {
  * TUI 应用状态。
  */
 export interface AppState {
-  /** 当前 agent id。 */
-  agent_id: string;
+  /** 当前 Agent 的用户可见名称，不含路由 ID。 */
+  agent_name: string;
 
   /** 当前 session id。 */
   session_id: string;
@@ -60,6 +60,9 @@ export interface AppState {
    * - 标题可能为空，UI 层需回退到占位文案。
    */
   session_title?: string;
+
+  /** 会话尚未就绪时保留编辑能力，暂停提交。创建失败可返回原会话，读取失败只重试读取。 */
+  session_transition?: "creating" | "opening" | "create_failed" | "open_failed";
 
   /** 当前 Session 已接受的模型可读名称；快照加载前为空。 */
   model_label?: string;

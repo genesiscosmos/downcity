@@ -9,6 +9,7 @@
  * - 远程连接、session 创建/列表等操作委托给 `AgentChatRemote.ts`。
  */
 
+import { loadAgentSummaries } from "./AgentManagerHelpers.js";
 import { emitCliBlock } from "@/shared/CliReporter.js";
 import { run_agent_chat_navigation } from "@/city/agent/AgentChatNavigation.js";
 import { run_agent_configuration } from "@/city/agent/AgentConfiguration.js";
@@ -66,8 +67,11 @@ export async function chatCommand(options: AgentChatCliOptions): Promise<void> {
     return;
   }
 
+  // 直接命令没有首页选中项，必须在同一数据根按完整 ID 取展示名。
+  const agent = (await loadAgentSummaries(options.root)).find((item) => item.id === agent_id);
   const interactive = await resolveAgentChatEntry({
     agent_id,
+    agent_name: agent?.name,
     options,
     transport: {
       host: options.host,
@@ -87,7 +91,8 @@ export async function chatCommand(options: AgentChatCliOptions): Promise<void> {
 
   try {
     await run_agent_chat_navigation({
-      agent_id: agent_id,
+      agent_id,
+      agent_name: agent?.name ?? "",
       session_id: interactive.target.session_id,
       remote_agent: interactive.remote_agent,
       configure_agent: run_agent_configuration,

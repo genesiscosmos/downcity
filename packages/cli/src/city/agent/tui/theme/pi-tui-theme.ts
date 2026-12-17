@@ -28,14 +28,14 @@ export function createMarkdownTheme(): MarkdownTheme {
   const stripHash = (text: string): string => text.replace(HEADING_HASH_PREFIX, "$1");
 
   return {
-    heading: (text: string) => chalk.bold.hex(current_theme.color("text"))(stripHash(text)),
+    heading: (text: string) => current_theme.bold_fg("text", stripHash(text)),
     link: (text: string) => chalk.hex(current_theme.color("primary"))(text),
-    linkUrl: (text: string) => chalk.hex(current_theme.color("textMuted"))(text),
+    linkUrl: (text: string) => current_theme.fg("textMuted", text),
     code: (text: string) => chalk.hex(current_theme.color("primary"))(text),
     codeBlock: (text: string) => text,
-    codeBlockBorder: (text: string) => chalk.hex(current_theme.color("textMuted"))(text),
-    quote: (text: string) => chalk.hex(current_theme.color("textDim"))(text),
-    quoteBorder: (text: string) => chalk.hex(current_theme.color("textDim"))(text),
+    codeBlockBorder: (text: string) => current_theme.fg("textMuted", text),
+    quote: (text: string) => current_theme.fg("textDim", text),
+    quoteBorder: (text: string) => current_theme.fg("textDim", text),
     hr: (text: string) => chalk.hex(current_theme.color("border"))(text),
     // 让列表 bullet 与助手消息的 bullet 一致，将默认的 "-" 替换为 "•"。
     listBullet: (text: string) => chalk.hex(current_theme.color("text"))(text.replace(/^-/, "•")),
@@ -68,9 +68,9 @@ export function createEditorTheme(): EditorTheme {
     selectList: {
       selectedPrefix: (text: string) => chalk.hex(current_theme.color("primary"))(text),
       selectedText: (text: string) => chalk.hex(current_theme.color("primary"))(text),
-      description: (text: string) => chalk.hex(current_theme.color("textMuted"))(text),
-      scrollInfo: (text: string) => chalk.hex(current_theme.color("textMuted"))(text),
-      noMatch: (text: string) => chalk.hex(current_theme.color("textMuted"))(text),
+      description: (text: string) => current_theme.fg("textMuted", text),
+      scrollInfo: (text: string) => current_theme.fg("textMuted", text),
+      noMatch: (text: string) => current_theme.fg("textMuted", text),
     },
   };
 }

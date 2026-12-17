@@ -23,7 +23,7 @@ import { SESSION_PICKER_MAX_VISIBLE } from "@/city/agent/tui/constant/rendering.
 import { CURRENT_MARK, SELECT_POINTER } from "@/city/agent/tui/constant/symbols.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import { formatRelativeTime } from "@/city/agent/tui/utils/time.js";
-import { singleLine } from "@/city/agent/tui/utils/text.js";
+import { singleLine, session_list_title, display_text } from "@/city/agent/tui/utils/text.js";
 import { resolve_tui_visible_scroll } from "@/shared/tui/TuiText.js";
 import type { AgentChatSessionSummaryView } from "@/city/agent/AgentChatTypes.js";
 
@@ -64,6 +64,7 @@ export class SessionPickerComponent implements Component, Focusable {
   private selected_index = 0;
   private scroll_offset = 0;
   private query = "";
+  private loading: boolean;
   private max_visible: number;
   private on_select: (result: SessionPickerResult) => void;
   private on_cancel: () => void;
@@ -78,12 +79,15 @@ export class SessionPickerComponent implements Component, Focusable {
    * @param max_visible 最大可见项数。
    */
   constructor(params: {
+    /** 列表尚在读取时允许提前输入搜索词，但不能提交选择。 */
+    loading?: boolean;
     sessions: AgentChatSessionSummaryView[];
     current_session_id: string;
     on_select: (result: SessionPickerResult) => void;
     on_cancel: () => void;
     max_visible?: number;
   }) {
+    this.loading = params.loading ?? false;
     this.current_session_id = params.current_session_id;
     this.on_select = params.on_select;
     this.on_cancel = params.on_cancel;
@@ -101,7 +105,8 @@ export class SessionPickerComponent implements Component, Focusable {
    */
   refresh(sessions: AgentChatSessionSummaryView[], current_session_id: string): void {
     this.current_session_id = current_session_id;
-    const selected = this.filtered_items[this.selected_index]?.value;
+    const selected = this.loading ? undefined : this.filtered_items[this.selected_index]?.value;
+    this.loading = false;
     this.items = this.build_items(sessions);
     this.apply_filter(selected);
   }
@@ -133,7 +138,7 @@ export class SessionPickerComponent implements Component, Focusable {
       return;
     }
     if (matchesKey(data, Key.enter)) {
-      this.confirm_selection();
+      if (!this.loading) this.confirm_selection();
       return;
     }
     if (matchesKey(data, Key.escape) || matchesKey(data, "ctrl+c")) {
@@ -185,12 +190,25 @@ export class SessionPickerComponent implements Component, Focusable {
       current_theme.fg("border", BORDER_HORIZONTAL.repeat(safe_width)),
       current_theme.bold_fg("primary", ` ${title}${position}`),
     ];
-    for (const item of this.get_visible_items()) lines.push(this.render_item(item, inner_width));
-    if (!total) lines.push(current_theme.dim_fg("textMuted", t({ zh: "  没有匹配的会话", en: "  No matching sessions" })));
     const cancel = this.query ? t({ zh: "Esc 清空", en: "Esc clear" }) : t({ zh: "Esc 返回", en: "Esc back" });
-    const choose = total ? t({ zh: "↑↓ 选择 · Enter 打开", en: "↑↓ move · Enter open" }) : "";
-    const hints = [cancel, choose, total > this.max_visible ? "PgUp/PgDn" : ""].filter(Boolean);
-    lines.push(current_theme.dim_fg("textMuted", ` ${hints.join(" · ")}`));
+    if (this.loading) {
+      const loading = safe_width < 32 ? t({ zh: "读取中…", en: "Loading…" }) : t({ zh: "正在读取会话…", en: "Loading sessions…" });
+      lines.push(current_theme.fg("textMuted", ` ${loading} · ${cancel}`));
+      return lines.map((line) => truncateToWidth(line, safe_width, ELLIPSIS));
+    }
+    for (const item of this.get_visible_items()) lines.push(this.render_item(item, inner_width));
+    if (!total) lines.push(current_theme.fg("textMuted", `  ${t({ zh: "没有匹配的会话", en: "No matching sessions" })}`));
+    const selected = this.filtered_items[this.selected_index];
+    const confirm = selected?.is_create ? t({ zh: "Enter 新建", en: "Enter create" })
+      : selected?.is_current ? t({ zh: "Enter 返回", en: "Enter back" }) : t({ zh: "Enter 打开", en: "Enter open" });
+    // 操作提示按完整按键放入；窄屏优先保留取消和确认。
+    let hints = ` ${cancel}`;
+    if (selected) {
+      for (const item of [confirm, t({ zh: "↑↓ 选择", en: "↑↓ move" }), ...(total > this.max_visible ? ["PgUp/PgDn"] : [])]) {
+        if (visibleWidth(`${hints} · ${item}`) <= safe_width) hints += ` · ${item}`;
+      }
+    }
+    lines.push(current_theme.dim_fg("textMuted", hints));
     return lines.map((line) => truncateToWidth(line, safe_width, ELLIPSIS));
   }
 
@@ -206,7 +224,7 @@ export class SessionPickerComponent implements Component, Focusable {
     const session_items = sessions
       .map((session) => ({
         value: session.id,
-        label: singleLine(session.title ?? "") || session.id,
+        label: session_list_title(session.title, session.preview_text),
         description: this.build_session_description(session),
         is_current: session.id === this.current_session_id,
         is_create: false,
@@ -220,7 +238,9 @@ export class SessionPickerComponent implements Component, Focusable {
     const parts = [t({ zh: `${count} 条`, en: `${count} msg` })];
     if (session.executing) parts.unshift(t({ zh: "运行中", en: "running" }));
     if (session.updated_at) parts.push(formatRelativeTime(session.updated_at));
-    if (session.preview_text) parts.push(singleLine(session.preview_text));
+    const title = display_text(session.title);
+    const preview = display_text(session.preview_text);
+    if (title && preview && preview !== title) parts.push(preview);
     return parts.filter(Boolean).join(" · ");
   }
 

@@ -5,66 +5,47 @@
  */
 import { use_surface } from "../surface-provider";
 import { useLayoutEffect, useRef } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { LayoutPanelProps } from "../../types/layout";
 import { PanelResizeHandle } from "./panel-resize-handle";
-/** Only visibility changes animate; external resize is applied immediately. */
-const panel_transition = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as [number, number, number, number] };
 
 /** 两侧面板始终处于普通布局流，宽度动画与调宽把手复用同一宿主原语。 */
 export function ShellPanel({ "data-surface": surface, side, collapsed, animate_visibility = true, width, min_width, max_width, label, resize_label,
-  on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id, width_variable }: LayoutPanelProps) {
-  const target_width = collapsed ? 0 : width;
-  const last_content_width = useRef(width);
-  if (!collapsed) last_content_width.current = width;
-  const previous_collapsed = useRef(collapsed);
-  // 动画截止时间跨 resize 帧保留，展开期间目标宽度变化也只使用剩余时长。
-  const transition_deadline = useRef(0);
-  const animated_width = useMotionValue(target_width);
+  on_collapse_complete, children, on_width_change, on_width_commit, resize_context, id }: LayoutPanelProps) {
   const panel_ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const row = panel_ref.current?.closest<HTMLElement>("[data-shell-row]");
-    if (!row || !width_variable) return;
-    const property = width_variable;
-    const publish = (value: number) => row.style.setProperty(property, `${value}px`);
-    publish(animated_width.get());
-    const unsubscribe = animated_width.on("change", publish);
-    return () => { unsubscribe(); row.style.removeProperty(property); };
-  }, [animated_width, width_variable]);
-  const reduce_motion = useReducedMotion();
+  const previous = useRef({ collapsed, width, resize_context });
+  const content_width = collapsed ? previous.current.width : width;
+  const calibrating = !animate_visibility || previous.current.resize_context !== resize_context;
+  const resizing = !collapsed && !previous.current.collapsed && previous.current.width !== width;
   const complete_ref = useRef(on_collapse_complete);
-  complete_ref.current = on_collapse_complete;
-
   useLayoutEffect(() => {
-    const changed = previous_collapsed.current !== collapsed;
-    previous_collapsed.current = collapsed;
-    const now = performance.now();
-    if (changed) transition_deadline.current = now + panel_transition.duration * 1000;
-    const remaining = Math.max(0, transition_deadline.current - now);
-    animated_width.stop();
-    const complete = () => {
-      if (collapsed) complete_ref.current?.();
-    };
-    if (remaining > 0 && !reduce_motion && animate_visibility) {
-      const animation = animate(animated_width, target_width, {
-        ...panel_transition,
-        duration: remaining / 1000,
-        onComplete: () => { transition_deadline.current = 0; complete(); },
-      });
-      return () => animation.stop();
+    previous.current = { collapsed, width: content_width, resize_context };
+    complete_ref.current = on_collapse_complete;
+  });
+
+  // 只等待本次外壳的宽度过渡。反向展开先清理订阅；减少动态效果、无位移或
+  // 途中改为立即校准时也能结束收起，不依赖固定时长或子元素冒泡事件。
+  useLayoutEffect(() => {
+    if (!collapsed || !complete_ref.current) return;
+    const transition = panel_ref.current?.getAnimations().find(animation =>
+      "transitionProperty" in animation && animation.transitionProperty === "width");
+    if (!transition) {
+      complete_ref.current();
+      return;
     }
-    transition_deadline.current = 0;
-    animated_width.set(target_width);
-    complete();
-  }, [animated_width, collapsed, reduce_motion, target_width, animate_visibility]);
+    let current = true;
+    const finish = () => { if (current) complete_ref.current?.(); };
+    void transition.finished.then(finish, finish);
+    return () => { current = false; };
+  }, [collapsed]);
 
   return <div className="ui-shell-panel-host">
-    <motion.aside ref={panel_ref} id={id} style={{ width: animated_width }}
+    <aside ref={panel_ref} id={id} style={{ width: collapsed ? 0 : width }}
+      data-calibrating={calibrating || undefined} data-resizing={resizing || undefined}
       aria-label={label} aria-hidden={collapsed} data-shell-panel={side}
       data-surface={use_surface(side === "left" ? "Sidebar" : "BayBar", surface)}
       className="ui-shell-panel">
-      <div inert={collapsed} aria-hidden={collapsed} className="ui-shell-panel-content" style={{ width: last_content_width.current }}>{children}</div>
-    </motion.aside>
+      <div inert={collapsed} aria-hidden={collapsed} className="ui-shell-panel-content" style={{ width: content_width }}>{children}</div>
+    </aside>
     {!collapsed ? <PanelResizeHandle side={side === "left" ? "right" : "left"} label={resize_label}
       width={width} min_width={Math.min(min_width, max_width)} max_width={max_width}
       on_width_change={on_width_change} on_width_commit={on_width_commit} resize_context={resize_context} /> : null}

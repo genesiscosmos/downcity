@@ -47,9 +47,9 @@ import { Layout } from "@downcity/ui";
 
 ## 折叠面板
 
-只有展开/收起使用 200ms 动画，常规窗口变化和调宽直接生效。收起时内部内容锁住最后一次展开宽度，避免文字逐帧重排；立即设置 `inert` 与 `aria-hidden`。系统开启减少动画时立即完成折叠。
+展开和收起时，面板外壳使用 CSS `transition: width 300ms cubic-bezier(0.4, 0, 0.2, 1)`。内容保持展开宽度，左栏贴左、右栏贴右，由外壳裁切。中途反向切换时从当前宽度折返。拖拽调宽、窗口尺寸校准或系统开启减少动态效果时，宽度直接到位。
 
-宿主应在实际隐藏时立即释放独占编辑器的业务所有权，不能让收起动画延长草稿所有权。
+开始收起时，面板立即设置 `inert` 和 `aria-hidden`。宿主按实际可见性交接编辑器和草稿，无需等待过渡结束。
 
 <ComponentDemo component_id="layout-panel" />
 
@@ -96,7 +96,7 @@ Layout 外层统一提供左右窗口留白；Sidebar、Layout.Main 与 BayBar �
 | `main_min_width` | 宿主仲裁后的正文最小宽度，CSS 像素，默认 0。 |
 | `workspace_padding / main_radius` | 外围留白和正文圆角，默认 `0.3125rem` / `0.75rem`（100% 缩放时为 5px / 12px）。 |
 | `header_height` | 共享顶栏高度，默认 `2.5rem`。 |
-| `header_left_reserve / header_right_reserve` | 传给 Layout.Header 的安全区 CSS 长度，可使用面板动画宽度变量。 |
+| `header_left_reserve / header_right_reserve` | `Layout.Header` 左右两侧的目标安全留白（CSS 长度）。Header 使用 CSS 过渡与面板同步调整留白。 |
 | `window_drag` | 显式开启 Electron 拖拽区；默认 false，按钮和输入区始终 no-drag。 |
 | `ref / className` | 外层唯一测量节点和布局扩展类名。 |
 
@@ -122,12 +122,11 @@ Layout 外层统一提供左右窗口留白；Sidebar、Layout.Main 与 BayBar �
 | --- | --- |
 | `side` | 面板身份：`left` 使用右侧把手，`right` 使用左侧把手。 |
 | `collapsed / width` | 受控可见性与展开总宽度（CSS 像素）；作为 Layout 的 BayBar 时包含左侧栏间距。collapsed 时外壳与栏间距一同归零。 |
-| `animate_visibility` | 默认 true。响应式视口校准时设为 false，让可见性立即生效并保持内容挂载；用户主动收放时可继续使用动画。 |
+| `animate_visibility` | 默认 `true`。设为 `false` 可禁用面板展开和收起动效。 |
 | `min_width / max_width` | 宿主计算的合法调宽范围，可随窗口变化。 |
 | `on_width_change / on_width_commit` | 逐帧即时更新；拖拽结束或键盘操作后提交，可用于持久化。 |
 | `resize_context` | 布局、密度或窗口宽度变化时更换此值，取消过期拖拽。 |
 | `label / resize_label / id` | 面板名称、必填把手名称和可选 aria-controls 目标。 |
-| `width_variable` | 将动画中的宽度发布到最近 Layout 行的指定 CSS 变量。 |
 | `on_collapse_complete` | 裁切结束回调；宿主可据此卸载普通内容。 |
 | `children` | 内容挂载策略由宿主拥有；SDK 不管理标签或编辑器。 |
 

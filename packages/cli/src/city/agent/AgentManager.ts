@@ -13,7 +13,7 @@ import {
   loadAgentSummaries,
 } from "@/city/agent/AgentManagerHelpers.js";
 import { resolveAgentChatEntry } from "@/city/agent/AgentChatHelpers.js";
-import { format_agent_display_label } from "@/city/agent/AgentSelection.js";
+import { display_text } from "./tui/utils/text.js";
 import { run_agent_chat_navigation } from "@/city/agent/AgentChatNavigation.js";
 import { run_agent_configuration } from "@/city/agent/AgentConfiguration.js";
 import { prepare_agent_chat } from "./setup/FirstChat.js";
@@ -50,14 +50,14 @@ export async function runInteractiveAgentManager(
         const created = await create_agent_tui(agents.length === 0);
         if (!created) continue;
         selected_value = `agent:${created.agent_id}`;
-        if (created.start_chat) await run_agent_chat(created.agent_id, "first");
+        if (created.start_chat) await run_agent_chat(created.agent_id, created.agent_name, "first");
       } else if (selection === "resources") {
         await manage_resources_tui();
       } else if (is_city_action(selection)) {
         await options.run_city_action?.(selection);
       } else if (selection.startsWith("agent:")) {
         const agent = agents.find((item) => `agent:${item.id}` === selection);
-        if (agent) await run_agent_chat(agent.id, agent.needs_model ? "setup" : "browse");
+        if (agent) await run_agent_chat(agent.id, agent.name, agent.needs_model ? "setup" : "browse");
       }
     } catch (error) {
       await show_message("error", error instanceof Error ? error.message : String(error));
@@ -66,10 +66,10 @@ export async function runInteractiveAgentManager(
 }
 
 /** 选择模式、项目与会话后进入对话；退出后回到 Agents 列表。 */
-async function run_agent_chat(agent_id: string, mode: "first" | "setup" | "browse"): Promise<void> {
-  const options = mode === "browse" ? {} : await prepare_agent_chat(agent_id, mode);
+async function run_agent_chat(agent_id: string, agent_name: string, mode: "first" | "setup" | "browse"): Promise<void> {
+  const options = mode === "browse" ? {} : await prepare_agent_chat(agent_id, mode, agent_name);
   if (!options) return;
-  const interactive = await resolveAgentChatEntry({ agent_id, options });
+  const interactive = await resolveAgentChatEntry({ agent_id, agent_name, options });
   if (!interactive.success) {
     if (interactive.error) await show_message("error", interactive.error);
     return;
@@ -77,6 +77,7 @@ async function run_agent_chat(agent_id: string, mode: "first" | "setup" | "brows
   try {
     await run_agent_chat_navigation({
       agent_id,
+      agent_name,
       session_id: interactive.target.session_id,
       remote_agent: interactive.remote_agent,
       configure_agent: run_agent_configuration,
@@ -91,11 +92,15 @@ function build_agent_options(
   agents: AgentManagerAgentSummary[],
   include_settings: boolean,
 ): tui_prompt_option[] {
+  // 日常选择使用名字；仅重名时在选中项的详情中补充区分信息。
+  const names = agents.map((agent) => display_text(agent.name) || "Agent");
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) ?? 0) + 1);
   return [
-    ...agents.map((agent) => ({
-      label: format_agent_display_label({ agent_id: agent.id, name: agent.name }),
+    ...agents.map((agent, index) => ({
+      label: names[index],
       value: `agent:${agent.id}`,
-      hint: formatAgentDetail(agent),
+      hint: counts.get(names[index]) === 1 ? formatAgentDetail(agent) : `${formatAgentDetail(agent)} · ${agent.id}`,
     })),
     ...(agents.length ? [{
       label: t({ zh: "管理", en: "Manage" }),

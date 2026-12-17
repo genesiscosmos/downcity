@@ -9,6 +9,8 @@ import { get_agent_main_workspace_id, get_agent_main_workspace_path, ResourceErr
 export interface ChatEntryInput {
   /** 完整 Agent ID。 */
   agent: string;
+  /** 列表或命令入口已经解析的 Agent 名称。 */
+  agent_name?: string;
   /** 会话来源分类；交互入口未指定时选择模式。 */
   type?: string;
   /** 创建用途或列表过滤；省略时列出所选类型的会话。 */
@@ -46,7 +48,7 @@ export async function resolve_chat_entry(client: ResourceClient, input: ChatEntr
   let session_id = input.session_id;
   if (!session_id && !input.new_session) {
     if (!input.interactive) throw new ResourceError("usage_error", "Non-interactive chat requires session-id or new-session", 2);
-    const selected = await select_chat_entry(client, { agent: input.agent, type, workspace: workspace_id, workspaces, kind });
+    const selected = await select_chat_entry(client, { agent: input.agent, agent_name: input.agent_name, type, workspace: workspace_id, workspaces, kind });
     if (!selected) return;
     type = selected.type;
     workspace_id = selected.workspace;

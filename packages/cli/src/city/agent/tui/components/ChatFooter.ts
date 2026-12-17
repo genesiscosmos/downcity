@@ -43,26 +43,42 @@ export class ChatFooterComponent implements Component {
     if (!this.editor_active() || width <= 0) return [];
     const offset = this.app_state.transcript_scroll_offset;
     const queuing = this.app_state.live_execution || this.app_state.prompt_pending;
-    const items = offset > 0
+    const transition = this.app_state.session_transition;
+    const compact = width < 48;
+    const exit = compact ? t({ zh: "Ctrl+C 退出", en: "Ctrl+C exit" }) : t({ zh: "Ctrl+C 退出聊天", en: "Ctrl+C exit chat" });
+    const items = transition
+      ? [transition_hint(transition), exit, t({ zh: "草稿不会自动发送", en: "Drafts won't send automatically" })]
+      : offset > 0
       ? [
           t({ zh: "Ctrl+L 回到最新", en: "Ctrl+L latest" }),
           t({ zh: `↑ 历史 · ${offset} 行`, en: `↑ HISTORY · ${offset} lines` }),
           t({ zh: "PgUp/PgDn 翻页", en: "PgUp/PgDn page" }),
         ]
       : [
-          queuing ? t({ zh: "Enter 排队", en: "Enter queue" }) : t({ zh: "Enter 发送", en: "Enter send" }),
+          queuing ? t({ zh: compact ? "Enter 排队" : "Enter 加入队列", en: "Enter queue" }) : t({ zh: "Enter 发送", en: "Enter send" }),
+          exit,
           t({ zh: "Ctrl+J 换行", en: "Ctrl+J newline" }),
           "/help",
           ...(!queuing ? ["/session"] : []),
-          t({ zh: "Ctrl+C 退出聊天", en: "Ctrl+C exit chat" }),
         ];
     // 按实际列宽逐项放入，不展示被截断的组合键或半句提示。
-    let hint = current_theme.fg(offset || queuing ? "primary" : "text", items[0]);
+    let hint = current_theme.fg(transition || offset || queuing ? "primary" : "text", items[0]);
+    const gap = width < 25 ? " " : compact ? "  " : "   ";
     for (const item of items.slice(1)) {
-      if (visibleWidth(hint) + visibleWidth(item) + 4 <= width) {
-        hint += current_theme.dim_fg("textMuted", `   ${item}`);
+      if (visibleWidth(hint) + visibleWidth(item) + gap.length + 1 <= width) {
+        hint += current_theme.dim_fg("textMuted", gap + item);
       }
     }
     return [truncateToWidth(` ${hint}`, width, "…")];
+  }
+}
+
+/** 会话还不能接收消息时，提示等待原因或下一步操作。 */
+function transition_hint(transition: NonNullable<AppState["session_transition"]>): string {
+  switch (transition) {
+    case "creating": return t({ zh: "正在新建…", en: "Creating…" });
+    case "opening": return t({ zh: "正在打开…", en: "Opening…" });
+    case "create_failed": return t({ zh: "Esc 返回原会话", en: "Esc back to chat" });
+    case "open_failed": return t({ zh: "Ctrl+R 重试", en: "Ctrl+R retry" });
   }
 }

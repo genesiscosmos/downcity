@@ -8,7 +8,7 @@
 import { truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
 
 import { t } from "@/shared/CliLocale.js";
-import { singleLine } from "../utils/text.js";
+import { display_text } from "../utils/text.js";
 import { current_theme } from "@/city/agent/tui/theme/index.js";
 import type { AppState } from "@/city/agent/tui/types.js";
 
@@ -41,17 +41,19 @@ export class AgentHeaderComponent implements Component {
    */
   render(width: number): string[] {
     const safe_width = Math.max(1, width);
-    const agent = singleLine(this.app_state.agent_id);
-    const title = singleLine(this.app_state.session_title ?? "") || t({ zh: "未命名会话", en: "Untitled" });
-    const model = singleLine(this.app_state.model_label ?? "") || t({ zh: "未知", en: "Unknown" });
+    const agent = this.app_state.agent_name;
+    const title = display_text(this.app_state.session_title) || t({ zh: "未命名会话", en: "Untitled" });
+    const model = display_text(this.app_state.model_label);
     const model_text = t({ zh: `模型：${model}`, en: `Model: ${model}` });
     const meta = current_theme.dim_fg("textMuted", model_text);
     const divider = current_theme.fg("border", "─".repeat(safe_width));
     // 优先保留 Agent 和会话；右侧模型放不下时独立成行，不随长标题一起截掉。
     const budget = Math.max(1, safe_width - 2);
-    const name = current_theme.bold_fg("textStrong", truncateToWidth(agent, Math.max(1, Math.floor(budget * 0.42)), "…"));
+    const name_width = Math.max(1, budget - 3 - Math.min(8, visibleWidth(title)));
+    const name = current_theme.bold_fg("textStrong", truncateToWidth(agent, name_width, "…"));
     const prefix = ` ${name}${current_theme.dim_fg("textMuted", " · ")}`;
     const context = prefix + current_theme.fg("text", title);
+    if (!model) return [truncateToWidth(context, safe_width, "…"), divider];
     const gap = safe_width - visibleWidth(context) - visibleWidth(meta) - 1;
     if (gap >= 3) return [context + " ".repeat(gap) + meta, divider];
     return [
