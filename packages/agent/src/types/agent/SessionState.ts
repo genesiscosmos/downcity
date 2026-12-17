@@ -28,7 +28,10 @@ export interface AgentSessionStateValues {
   /** 当前 Session 持久化的 Workspace 标识；创建时无归属才为 undefined。 */
   workspace_id: string | undefined;
 
-  /** 所属 Agent 当前配置的模型投影；不表示活动 Turn 正在使用的模型，执行事实应读取消息。 */
+  /** 当前 Session 的配置副本，默认跟随 Agent。 */
+  model_config: import("@downcity/type").ModelConfig;
+
+  /** 下一轮生效的模型投影；不表示活动 Turn 正在使用的模型，执行事实应读取消息。 */
   model: ModelClient | undefined;
 
   /** 当前模型的轻量可读标签。 */
@@ -61,7 +64,7 @@ export type AgentSessionStateKey = keyof AgentSessionStateValues;
  */
 export type RemoteSessionStateKey = Exclude<
   AgentSessionStateKey,
-  "workspace" | "model" | "model_context_window"
+  "workspace" | "model" | "model_config" | "model_context_window"
 >;
 
 /** 远程 `session.get(key)` 支持的值。 */

@@ -144,7 +144,7 @@ export class SessionState {
   async ensure_runnable(model: ModelClient | undefined): Promise<void> {
     await this.ensure_ready_for_execution();
     if (!model) {
-      throw Object.assign(new Error("Agent model is not configured. Configure the Agent model before execution."), { code: "agent_model_required" });
+      throw Object.assign(new Error("Choose a Session model or configure the Agent default before execution."), { code: "agent_model_required" });
     }
   }
 

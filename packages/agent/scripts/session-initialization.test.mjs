@@ -27,6 +27,8 @@ function create_session(overrides = {}) {
       })();
       await initialize_promise;
     },
+    read_model_selection: async () => undefined,
+    write_model_selection: async () => {},
     read_context_usage: async () => ({ revision: 1, usage: null }),
     list_messages: async () => [],
     list_recoverable_agent_messages: async () => [],

@@ -42,5 +42,5 @@ export interface AgentReconfigureInput {
    *
    * 省略字段时保持当前模型；显式传入 undefined 清空默认模型，活动 Turn 继续使用已捕获的实例。
    */
-  model?: ModelClient;
+  model?: ModelClient | import("@downcity/type").ModelConfig;
 }

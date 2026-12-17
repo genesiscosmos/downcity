@@ -11,6 +11,7 @@ import { type ModelClient, read_model_context_window, read_model_label, type Age
 import { submit_with_execution_lease } from "./SessionExecutionLease.js";
 import { SessionPromptTiming } from "./SessionPromptTiming.js";
 import { SessionMessages } from "@/session/messages/SessionMessages.js";
+import { SessionModel } from "./SessionModel.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
@@ -81,6 +82,7 @@ export class Session implements AgentSession {
   private readonly read_result_session: SessionOptions["read_result_session"];
   /** 集合提供的短 ID 分配器，新建 fork 时检查碰撞。 */
   private readonly allocate_session_id: () => Promise<string>;
+  private readonly session_model: SessionModel;
   private readonly register_forked_session: SessionOptions["register_forked_session"];
   private readonly get_tools: SessionOptions["get_tools"];
   /** 可信配置撤销后同步封闭后续执行和能力变更。 */
@@ -144,6 +146,7 @@ export class Session implements AgentSession {
     };
     this.logger = options.logger;
     this.agent = options.agent;
+    this.session_model = new SessionModel(options.agent, this.store);
     this.get_hooks = options.get_hooks;
     this.completions = options.completions;
     this.child_work = options.child_work;
@@ -192,7 +195,7 @@ export class Session implements AgentSession {
       store: this.store,
       composer: this.composer,
       get_tools: this.get_tools,
-      get_model: () => this.agent.model,
+      get_model: () => this.session_model.model,
       get_instruction_system_blocks: this.get_instruction_system_blocks,
       get_hooks: this.get_hooks,
       get_workspace: () => this.local_state.current_workspace,
@@ -214,7 +217,7 @@ export class Session implements AgentSession {
     });
     this.session_loop = new SessionLoop({
       acquire_execution: this.acquire_execution,
-      agent: this.agent,
+      get_model: () => this.session_model.model,
       completions: options.completions,
       child_work: this.child_work,
       session_id: this.id,
@@ -246,6 +249,7 @@ export class Session implements AgentSession {
           this.step_input.initialize(),
           this.session_messages.initialize(),
           this.state.initialize(),
+          this.session_model.initialize(),
         ]);
         this.session_loop.execution.record_context_usage(await this.store.read_context_usage());
       })();
@@ -280,12 +284,14 @@ export class Session implements AgentSession {
         return this.local_state.current_workspace as AgentSessionStateValues[K];
       case "workspace_id":
         return this.workspace_id as AgentSessionStateValues[K];
+      case "model_config":
+        return this.session_model.config as AgentSessionStateValues[K];
       case "model":
-        return this.agent.model as AgentSessionStateValues[K];
+        return this.session_model.model as AgentSessionStateValues[K];
       case "model_label":
-        return read_model_label(this.agent.model) as AgentSessionStateValues[K];
+        return read_model_label(this.session_model.model) as AgentSessionStateValues[K];
       case "model_context_window":
-        return read_model_context_window(this.agent.model) as AgentSessionStateValues[K];
+        return read_model_context_window(this.session_model.model) as AgentSessionStateValues[K];
       case "title":
         return this.local_state.title as AgentSessionStateValues[K];
       case "timezone":
@@ -314,7 +320,7 @@ export class Session implements AgentSession {
         kind: "maintenance",
         execute: async (turn) => {
           try {
-            resolve(await this.advance_context("manual", turn ? turn.model : this.agent.model, turn?.lifecycle.abort_signal));
+            resolve(await this.advance_context("manual", turn ? turn.model : this.session_model.model, turn?.lifecycle.abort_signal));
           } catch (error) {
             reject(error);
           }
@@ -326,6 +332,16 @@ export class Session implements AgentSession {
   /** 修改当前 Session 的用户可见标题。 */
   async rename(title: string): Promise<string> {
     return await this.state.set_title(title);
+  }
+
+  /** 选择下一轮模型。专用后台 Session 只允许使用已登记的执行配置。 */
+  async set(input: { /** 当前 Session 的具体模型或 @agent。 */ model: import("@downcity/type").ModelConfig }): Promise<void> {
+    if (this.assert_execution_profile) throw new Error("execution_profile_immutable");
+    if (this.archive_state !== "active") throw new Error("session_archived");
+    if (!input || Object.keys(input).some(key => key !== "model")) throw new Error("model_config_invalid");
+    await this.initialize();
+    await this.session_model.set(input.model);
+    this.session_loop.model_retry.notify_input("configuration_changed");
   }
 
   /**
@@ -483,7 +499,7 @@ export class Session implements AgentSession {
 
   /** 读取当前 Session 详情与当前活动投影。 */
   async get_info(): Promise<AgentSessionInfo> {
-    return await read_session_information({ store: this.store, model: this.agent.model,
+    return await read_session_information({ store: this.store, model: this.session_model.model,
       project_root: this.get_workspace_path(), agent_id: this.agent_id,
       session_id: this.id, executing: this.is_executing(),
     });
@@ -516,7 +532,7 @@ export class Session implements AgentSession {
    * 读取当前 session 生效的 system 快照。
    */
   async system(): Promise<AgentSessionSystemSnapshot> {
-    return await this.step_input.read_system(this.agent.model);
+    return await this.step_input.read_system(this.session_model.model);
   }
 
   /** 原 Turn、接收及收尾仍有效时保护资源；当前 failed 或等待也必须可停止。 */
@@ -671,6 +687,7 @@ export class Session implements AgentSession {
   private async create_fork_session(session_id: string): Promise<this> {
     const store = this.create_session_store(session_id);
     await store.initialize();
+    await this.session_model.copy_to(store);
     return this.create_child_session({
       completions: this.completions,
       child_work: this.child_work,
@@ -832,7 +849,7 @@ export class Session implements AgentSession {
       input,
     );
     if (!appended) return;
-    this.state.schedule_title_generation(this.agent.model);
+    this.state.schedule_title_generation(this.session_model.model);
   }
 
   /** 追加外部 Assistant Message，并统一提交 Metadata。 */

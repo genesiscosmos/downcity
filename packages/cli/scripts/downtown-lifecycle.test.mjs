@@ -126,6 +126,52 @@ test("内置模板生成严格的新 Downtown 配置", async () => {
   }
 });
 
+test("town create 接受位置目录并保留已有 AI 配置，重复创建不会覆盖", () => {
+  const project_dir = create_temp_dir("downcity-town-create-");
+  const cli_path = fileURLToPath(new URL("../bin/downtown.js", import.meta.url));
+  const create_args = [cli_path, "create", ".", "--name", "localtown", "--target", "local"];
+  const ai_path = path.join(project_dir, "ai.toml");
+  try {
+    fs.writeFileSync(ai_path, "# existing presets\n");
+    execFileSync(process.execPath, create_args, { cwd: project_dir, stdio: "pipe" });
+    const config = parse_toml(fs.readFileSync(path.join(project_dir, "downtown.toml"), "utf8"));
+    assert.equal(config.name, "localtown");
+    assert.equal(config.deployment.target, "local");
+    assert.equal(fs.readFileSync(ai_path, "utf8"), "# existing presets\n");
+    assert.throws(() => execFileSync(process.execPath, create_args, { cwd: project_dir, stdio: "pipe" }), (error) =>
+      error.status === 1 && /already exist/.test(`${error.stdout}${error.stderr}`));
+    assert.equal(parse_toml(fs.readFileSync(path.join(project_dir, "downtown.toml"), "utf8")).id, config.id);
+  } finally {
+    fs.rmSync(project_dir, { recursive: true, force: true });
+  }
+});
+
+test("本地 release 内置携带 ai.toml，不复制 .env，拒绝无效预设", async () => {
+  const project_dir = create_temp_dir("downcity-town-preset-source-");
+  const release_dir = create_temp_dir("downcity-town-preset-release-");
+  const invalid_dir = create_temp_dir("downcity-town-preset-invalid-");
+  try {
+    const { build_node_release, read_node_release } = await import("../bin/downtown/deploy/release/NodeReleaseBuilder.js");
+    const { read_downtown_project_config } = await import("../bin/downtown/deploy/config/DowntownProjectConfigReader.js");
+    write_local_release_fixture(project_dir, {
+      schema: 1, type: "downtown", id: "fed_preset", name: "preset", entry: "index.ts", deployment: { target: "local" },
+    });
+    const config = read_downtown_project_config(project_dir);
+    const ai_path = path.join(project_dir, "ai.toml");
+    const preset = '[provider.sample]\ntype = "openai_responses"\napi_key_env = "TEST_API_KEY"\n';
+    fs.writeFileSync(ai_path, preset);
+    const manifest = await build_node_release(config, release_dir);
+    assert.equal(fs.readFileSync(path.join(release_dir, "app/ai.toml"), "utf8"), preset);
+    assert.equal(fs.existsSync(path.join(release_dir, "app/.env")), false);
+    await read_node_release(release_dir, config.config.id, manifest.release_id);
+    fs.writeFileSync(ai_path, preset.replace("api_key_env", "api_key"));
+    await assert.rejects(build_node_release(config, invalid_dir), /ai.toml provider.sample/);
+    assert.equal(fs.existsSync(path.join(invalid_dir, "app/ai.toml")), false);
+  } finally {
+    for (const directory of [project_dir, release_dir, invalid_dir]) fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("Cloudflare 模板通过统一 deployment 配置生成 Wrangler binding", async () => {
   const project_dir = create_temp_dir("downcity-fed-cloudflare-");
   try {

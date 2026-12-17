@@ -107,6 +107,15 @@ export class AgentSessionStorage implements SessionStorage {
   }
 
 
+  async read_model_selection() {
+    const { model_selection } = await this.configuration();
+    return model_selection == null ? undefined : JSON.parse(model_selection) as import("@/types/store/AgentSessionConfiguration.js").StoredSessionModel;
+  }
+
+  async write_model_selection(model_selection: import("@/types/store/AgentSessionConfiguration.js").StoredSessionModel): Promise<void> {
+    await this.configure({ model_selection });
+  }
+
   async bind_execution_profile(reference: SessionExecutionProfileReference): Promise<void> { await this.configure({ execution_profile: reference }); }
 
   /** 持久事实读取不依赖 Session 执行现场。 */

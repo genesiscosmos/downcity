@@ -11,8 +11,8 @@
       "import": "./bin/index.js"
     },
     "./node": {
-      "types": "./bin/node/LoopbackLogin.d.ts",
-      "import": "./bin/node/LoopbackLogin.js"
+      "types": "./bin/node/index.d.ts",
+      "import": "./bin/node/index.js"
     }
   },
   "types": "./bin/index.d.ts",
@@ -58,6 +58,7 @@
     "drizzle-orm": "^0.45.2",
     "hono": "^4.12.23",
     "jose": "^6.2.3",
+    "smol-toml": "^1.7.1",
     "zod": "^4.4.3"
   }
 }

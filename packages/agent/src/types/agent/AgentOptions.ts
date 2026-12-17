@@ -97,7 +97,9 @@ export interface AgentOptions {
    * - Agent 不选择或恢复模型，只持有宿主传入的实例。
    * - Session 未显式设置模型时，执行自动回退到该实例。
    */
-  model?: ModelClient;
+  model?: ModelClient | import("@downcity/type").ModelConfig;
+  /** 宿主同步提供授权绑定的模型句柄，目录加载可通过 DeferredModelClient 延迟至执行。 */
+  resolve_model?: (reference: import("@downcity/type").ModelReference, binding_id?: string) => ModelClient;
 
   /**
    * 新建 Session 时注入的默认目录。

@@ -2,7 +2,7 @@
  * 目标 Agent DB 的只读投影；元数据、消息和配置独立查询。
  * 所有视图操作重新校验记录身份和归档状态，防止归档重建后旧活动地址读到新记录。
  */
-import { normalize_session_descriptor } from "@downcity/type";
+import { normalize_session_descriptor, read_model_config } from "@downcity/type";
 import type { AgentSessionRecord, AgentSessionConfigurationRow } from "@/types/store/AgentSessionDatabase.js";
 import type { AgentSessionRuntimeLease } from "@/types/store/AgentSessionRuntime.js";
 import type { AgentSessionMessagePage } from "@/types/store/AgentSessionMessages.js";
@@ -47,6 +47,7 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
       await assert_record();
       const config = await lease.read<AgentSessionConfigurationRow>({ command: "configuration", session_id: row.session_id });
       return {
+        ...(config.model_selection ? { model: read_model_config(JSON.parse(config.model_selection).config, true) } : {}),
         ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) } : {}),
       };
     },

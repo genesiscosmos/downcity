@@ -5,6 +5,7 @@
  * 同事务读取。文件删除仅登记清理日志，数据库提交失败时不会先删附件。
  */
 import type { SessionSql, SessionSqlValue } from "@/types/store/SessionSql.js";
+import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { assert_session_id } from "../../SessionIdentity.js";
 import { normalize_session_descriptor, normalize_session_type, normalize_session_kind } from "@downcity/type";
 import type { AgentSessionAddress, AgentSessionConfigurationRow, AgentSessionCreateRecord, AgentSessionListQuery, AgentSessionRecord, AgentSessionRecordPage, AgentSessionEnsureCreationInput } from "@/types/store/AgentSessionDatabase.js";
@@ -82,8 +83,9 @@ export class AgentSessionCatalog {
 
   /** 独立读取不可变执行配置，不参与消息和列表加载。 */
   configuration(session_id: string): AgentSessionConfigurationRow {
-    const row = this.owner.database.prepare(`SELECT configuration.session_key, configuration.execution_profile FROM session_configuration AS configuration
-      JOIN sessions USING (session_key) WHERE session_id = ?`).get(session_id);
+    const row = this.owner.database.prepare(`SELECT configuration.session_key, configuration.execution_profile,
+      (SELECT value FROM agent_variables WHERE key = ?) AS model_selection FROM session_configuration AS configuration
+      JOIN sessions USING (session_key) WHERE session_id = ?`).get(SESSION_MODEL_PREFIX + session_id, session_id);
     if (!row) throw new Error("session_not_found");
     return row as unknown as AgentSessionConfigurationRow;
   }
@@ -166,6 +168,7 @@ export class AgentSessionCatalog {
     return this.owner.write(operation_id, { command: "remove", address }, (database) => {
       const record = this.find(address);
       if (!record) return { removed: false, session_id: null };
+      database.prepare("DELETE FROM agent_variables WHERE key = ?").run(SESSION_MODEL_PREFIX + record.session_id);
       database.prepare("DELETE FROM sessions WHERE session_key = ?").run(record.session_key);
       return { removed: true, session_id: record.session_id };
     });

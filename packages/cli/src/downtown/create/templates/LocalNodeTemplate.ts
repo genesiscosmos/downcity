@@ -79,12 +79,20 @@ export function create_local_node_template_files(
       }),
     },
     {
+      path: "ai.toml.example",
+      content: stringify_toml({
+        provider: { openai: { type: "openai_chat_completions", base_url: "https://api.openai.com/v1", api_key_env: "OPENAI_API_KEY" } },
+        model: { chat: { id: "local-chat", name: "Local Chat", provider: "openai", upstream_model: "gpt-4.1-mini" } },
+      }),
+    },
+    {
       path: ".env.example",
       content: [
         "# Local Downtown runtime settings.",
         "DOWNCITY_DOWNTOWN_DATABASE_URL=file:./data.sqlite",
         "HOST=127.0.0.1",
-        "# fed deploy uses deployment.port, defaulting to 12314.",
+        "# town deploy uses deployment.port, defaulting to 12314.",
+        "# OPENAI_API_KEY=",
         "",
       ].join("\n"),
     },
@@ -110,7 +118,9 @@ function create_local_entrypoint(): string {
  * - local_login 仅适用于本机监听地址，不应直接暴露到公网。
  */
 
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parse_ai_presets } from "@downcity/downtown/node";
 import { serve } from "@hono/node-server";
 import { AIService, EnvService, Downtown } from "@downcity/downtown";
 import { Database } from "@downcity/database-sqlite";
@@ -150,6 +160,10 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("PORT must be an integer between 1 and 65535.");
 }
 
+const credits_service = new CreditsService();
+const ai_service = new AIService({ credits: credits_service });
+if (existsSync("ai.toml")) ai_service.use(parse_ai_presets(readFileSync("ai.toml", "utf8")));
+
 const database = new Database({
   filename: resolve_sqlite_path(),
 });
@@ -158,8 +172,6 @@ const downtown = new Downtown({ database });
 downtown.use(new EnvService());
 const accounts_service = new AccountsService({ local_login: true });
 downtown.use(accounts_service);
-const credits_service = new CreditsService();
-const ai_service = new AIService({ credits: credits_service });
 downtown.use(credits_service);
 downtown.use(ai_service);
 downtown.use(new UsageService({

@@ -4,6 +4,9 @@
  * 仅保存宿主提供的数据，不识别 Session 指针或其他业务键。写操作使用现有
  * operation receipt，CAS 在单写事务内比较，读取返回独立反序列化副本。
  */
+/** 只由 Session 配置事务维护的内部命名空间，普通变量 API 禁止读写。 */
+export const SESSION_MODEL_PREFIX = "downcity.internal.session-model:";
+
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import type { AgentVariableValue } from "@/types/agent/AgentVariables.js";
 import type { AgentVariableMutation } from "@/types/store/AgentVariables.js";
@@ -43,7 +46,7 @@ export function encode_agent_variable(value: AgentVariableValue): string {
 
 /** 非空键不做 trim 或别名映射，避免不同宿主键被隐式合并。 */
 export function assert_agent_variable_key(key: string): void {
-  if (typeof key !== "string" || !key.trim()) throw new Error("agent_variable_key_invalid");
+  if (typeof key !== "string" || !key.trim() || key.startsWith(SESSION_MODEL_PREFIX)) throw new Error("agent_variable_key_invalid");
 }
 
 /** 固定命令使用字符串封装缺失语义，避免 Worker JSON 丢失 undefined。 */

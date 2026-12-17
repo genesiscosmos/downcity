@@ -16,14 +16,45 @@ downcity -v
 - `downtown manage --id fed_x` 打开目标 Downtown 的终端管理工作区；缺少有效管理员 Session 时，输入管理员 ID 和密码登录。`downtown query` 可向所选实例发送 HTTP 请求，并自动携带本地 registry 中已保存的管理员 Session Token。
 
 ```bash
-downtown create --path ./my-fed
+town create ./my-fed --name my-fed --target local
 cd my-fed
 pnpm install
 downtown deploy
 downtown
 ```
 
-`downtown create` 和 `downtown deploy` 的 `--path` 默认是 `.`；指定其他目录时使用 `--path <path>`，不接受位置路径参数，例如 `downtown deploy --path ./my-fed`。
+`town create [directory]` 默认写入当前目录，也可用 `--path <path>`；`--name` 跳过命名询问。已有模板文件不会静默覆盖，已有 `ai.toml` 不会被改写。`town deploy` 仍用 `--path <path>` 指定其他目录。
+
+本地模板默认装配 AI Service，但不附带模型或凭据。复制 `ai.toml.example` 为根目录的 `ai.toml`，例如：
+
+```toml
+[provider.openai]
+type = "openai_chat_completions"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+
+[model.chat]
+id = "local-chat"
+name = "Local Chat"
+provider = "openai"
+upstream_model = "gpt-4.1-mini"
+description = "Local chat model"
+context_window = 128000
+tags = ["chat", "fast"]
+
+[model.chat.meta]
+region = "global"
+
+[model.chat.pricing]
+currency = "USD"
+unit = "token"
+scale = 1000000
+[model.chat.pricing.rates]
+input = 0.15
+output = 0.6
+```
+
+`type` 支持 `openai_chat_completions`、`openai_responses`、`anthropic_messages`、`google_gemini`。省略 `base_url` 使用协议的默认地址；省略 `upstream_model` 使用 `id`。模型可选声明 `description`、`context_window`、`tags`、`[model.<别名>.meta]` 和 `[model.<别名>.pricing]`（或多个 `[[model.<别名>.pricing]]`）。密钥放入项目 `.env`，不要写入 TOML。受管部署会校验并把 `ai.toml` 纳入 release；改动后需要重新 `town deploy`。也可以在 `src/index.ts` 通过 `ai_service.use(...)` 注册代码模型；两者共享目录，重复模型 ID 会报错。
 
 Downtown 没有全局 active/default Downtown，也不保存 `active_server_url`。`stop`、`restart`、`clean`、`backup`、`restore`、`status`、`logs`、`query`、`server`、`manage` 与 `server manage` 使用互斥的 `--id <id>` 或 `--name <name>`，ID 和名称均精确匹配。省略选择参数时，TTY 显示列表，选择只用于本次操作；非交互环境缺少参数时报错。名称重名时，TTY 继续选择，非 TTY 报错。列表没有表示全局当前连接的星标。`downtown manage --id fed_x` 直接进入目标管理工作区，不接受 action 位置参数；`downtown server manage --id fed_x` 也支持同样的选择规则。
 

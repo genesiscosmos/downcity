@@ -131,10 +131,10 @@ export class SessionLoop {
   readonly execution: SessionExecutionState;
   private readonly acquire_execution?: () => () => void;
   /** Agent 定义是模型唯一来源；Turn 创建后执行只依赖其上下文。 */
-  private readonly agent: SessionLoopOptions["agent"];
+  private readonly get_model: SessionLoopOptions["get_model"];
 
   constructor(options: SessionLoopOptions) {
-    this.agent = options.agent;
+    this.get_model = options.get_model;
     this.acquire_execution = options.acquire_execution;
     this.session_id = String(options.session_id || "").trim();
     this.completions = options.completions;
@@ -939,7 +939,7 @@ export class SessionLoop {
     });
     this.internal_inputs.set(active_turn.turn_id, internal_input);
     return create_session_turn_context({
-      model: this.agent.model,
+      model: this.get_model(),
       turn_id: active_turn.turn_id,
       execution_id: active_turn.execution_id,
       session_id: this.session_id,

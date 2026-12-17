@@ -19,6 +19,7 @@ import { isBuiltin } from "node:module";
 import path from "node:path";
 import { build } from "esbuild";
 import fast_glob from "fast-glob";
+import { parse_ai_presets } from "@downcity/downtown/node";
 import type { DowntownProjectConfigFile } from "../../types/DowntownProjectConfig.js";
 import type {
   NodeReleaseManifest,
@@ -178,7 +179,7 @@ async function copy_package_files(
   ) : [];
   const runtime_files = new Set([...files, ...expanded_files, ...(project ? [] : ["package.json"])]);
   for (const relative_path of [...runtime_files].sort()) {
-    if (project && (relative_path === "package.json" || relative_path === "index.mjs")) continue;
+    if (project && ["package.json", "index.mjs", "ai.toml"].includes(relative_path)) continue;
     if (workspace && !package_json.files && /^(?:src|test|tests|\.github)\//.test(relative_path)) continue;
     if ((await fs.lstat(path.join(source_dir, relative_path))).isDirectory()) continue;
     await copy_resource(source_dir, output_dir, relative_path, !project);
@@ -329,6 +330,17 @@ export async function build_node_release(
       if (previous_dir && previous_dir !== package_dir) throw new Error(`Conflicting bundled package versions: ${name}`);
       external_packages.set(name, package_dir);
     }
+  }
+  const ai_path = path.join(project_dir, "ai.toml");
+  const ai_stat = await fs.lstat(ai_path).catch((error) => {
+    if (!is_missing(error)) throw error;
+    return undefined;
+  });
+  if (ai_stat) {
+    if (!ai_stat.isFile()) throw new Error("ai.toml must be a regular file");
+    const source = await fs.readFile(ai_path, "utf8");
+    parse_ai_presets(source);
+    await fs.writeFile(path.join(app_dir, "ai.toml"), source);
   }
   await copy_package_files(project_dir, app_dir, package_json, true);
   for (const output_file of result.outputFiles ?? []) {

@@ -9,6 +9,8 @@ import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert } fr
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "../../input/composer/ContextStableUnits.js";
+import { read_model_config } from "@downcity/type";
+import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
 
@@ -28,6 +30,16 @@ export class AgentSessionConfiguration {
       if (input.execution_profile && configuration.execution_profile
         && !is_deep_strict_equal(input.execution_profile, JSON.parse(configuration.execution_profile))) {
         throw new Error("session_execution_profile_conflict");
+      }
+      if (input.model_selection) {
+        if (configuration.execution_profile || input.execution_profile) throw new Error("execution_profile_immutable");
+        const key = SESSION_MODEL_PREFIX + record.session_id;
+        const { config, binding_id } = input.model_selection;
+        read_model_config(config, true);
+        if (binding_id !== null && (typeof binding_id !== "string" || !binding_id.trim() || config.source === "@agent")) throw new Error("session_model_binding_invalid");
+        if (config.source === "@agent" && !config.params) database.prepare("DELETE FROM agent_variables WHERE key = ?").run(key);
+        else database.prepare(`INSERT INTO agent_variables(key, value) VALUES (?, ?)
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, JSON.stringify(input.model_selection));
       }
       database.prepare(`UPDATE sessions SET title = ?, model_label = ?, timezone = ?,
         revision = revision + 1 WHERE session_key = ?`)

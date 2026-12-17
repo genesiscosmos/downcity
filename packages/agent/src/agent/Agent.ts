@@ -10,6 +10,7 @@ import { normalize_agent_role } from "@downcity/type";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { AgentApprovalMode, CityRuntime, ModelClient, AgentTool as Tool, StorageProvider, ToolCallContext, ToolHookSet, WorkspaceRuntime, SessionTurnCommittedHookValue, SessionSystemMessage } from "@downcity/type";
 import { create_instruction_system_blocks, normalize_instruction_input } from "@/agent/AgentInstructions.js";
+import { agent_model } from "@/model/ConfiguredModel.js";
 import type { AgentOptions, AgentSessionConstructor } from "@/types/agent/AgentOptions.js";
 import type { AgentBehavior } from "@/types/agent/AgentBehavior.js";
 import type { AgentReconfigureInput } from "@/types/agent/AgentReconfigureInput.js";
@@ -60,6 +61,8 @@ export class Agent {
 
   /** Agent 默认模型；Turn 开始时捕获，宿主可通过 `reconfigure` 更换。 */
   private agent_model?: ModelClient;
+  /** Agent 和所属 Session 共享宿主注入的地址解析方式。 */
+  readonly resolve_model?: AgentOptions["resolve_model"];
 
   /** 用户控制的唯一审批策略；Session 仅持有实时只读引用。 */
   private agent_approval_mode: AgentApprovalMode;
@@ -172,7 +175,8 @@ export class Agent {
     this.agent_name = String(options.name || "").trim() || this.id;
     this.agent_role = normalize_agent_role(options.role);
     this.agent_description = String(options.description || "").trim();
-    this.agent_model = options.model;
+    this.resolve_model = options.resolve_model;
+    this.agent_model = agent_model(options.model, this.resolve_model);
     this.agent_approval_mode = validate_approval_mode(options.approval_mode ?? "ask");
     this.workspace = options.workspace;
     this.resolve_work_workspace = options.resolve_work_workspace;
@@ -313,6 +317,7 @@ export class Agent {
    */
   reconfigure(input: AgentReconfigureInput): void {
     if (this.dispose_promise) throw new Error("Agent is disposing");
+    const next_model = Object.hasOwn(input, "model") ? agent_model(input.model, this.resolve_model) : this.agent_model;
     if (input.approval_mode !== undefined) this.agent_approval_mode = validate_approval_mode(input.approval_mode);
     if (input.name !== undefined) {
       this.agent_name = String(input.name || "").trim() || this.id;
@@ -324,9 +329,7 @@ export class Agent {
     if (input.instruction !== undefined) {
       this.set_instruction(input.instruction);
     }
-    if (Object.hasOwn(input, "model")) {
-      this.agent_model = input.model;
-    }
+    this.agent_model = next_model;
   }
 
   /** 空闲时替换完整行为；保留 Agent、Session ID 与历史，旧运行句柄不可继续执行。 */

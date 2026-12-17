@@ -100,7 +100,7 @@ type AgentSessionsOptions = {
   session_composer?: SessionComposer;
 
   /** 所属 Agent 的模型定义；集合只把同一只读引用传给 Session。 */
-  agent: Pick<Agent, "model" | "approval_mode">;
+  agent: Pick<Agent, "model" | "approval_mode" | "resolve_model">;
 
   /** 缓存实例时立即装配 Agent 级观察；返回的订阅在释放实例时一并解除。 */
   observe_session?: (session: AgentManagedSession) => () => void;

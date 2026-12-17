@@ -58,6 +58,8 @@ export interface AgentSessionConfigurationRow {
   session_key: number;
   /** 不可变执行配置引用 JSON。 */
   execution_profile: string | null;
+  /** 仅配置读取包含的内部选模 JSON，缺省表示跟随。 */
+  model_selection: string | null;
 }
 
 /** 创建新记录的完整领域身份，不使用文件路径推导。 */

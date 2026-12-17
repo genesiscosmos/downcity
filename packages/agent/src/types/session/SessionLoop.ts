@@ -75,8 +75,8 @@ export interface SessionPromptLookupOptions {
 
 /** SessionLoop 构造参数。 */
 export interface SessionLoopOptions extends SessionCallContext {
-  /** 所属 Agent 的权威模型定义，只在 Turn 创建时读取一次。 */
-  agent: Pick<import("@/agent/Agent.js").Agent, "model">;
+  /** 只在 Turn 创建时读取 Session 当前生效的模型。 */
+  get_model: () => import("@downcity/type").ModelClient | undefined;
   /** Turn 实际执行（包括恢复）的宿主租约，覆盖完整收尾。 */
   acquire_execution?: () => () => void;
   /** Turn 终态前的可靠写前日志；省略时只提供普通 Session Hook。 */

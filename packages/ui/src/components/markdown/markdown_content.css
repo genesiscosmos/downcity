@@ -104,6 +104,8 @@
 .markdown-view [data-streamdown="code-block-body"] code,
 .markdown-view [data-streamdown="code-block-body"] code > span,
 .markdown-view [data-streamdown="code-block-body"] code > span > span {
+  /* 显式继承 pre 的等宽字体，避免宿主的全局字体规则改变高亮后的字宽。 */
+  font-family: inherit;
   padding: 0 !important;
   border: 0 !important;
   border-radius: 0;

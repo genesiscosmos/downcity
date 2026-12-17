@@ -67,6 +67,10 @@ export interface SessionStorage extends SessionDescriptor {
   read_metadata(): Promise<SessionHistoryMeta>;
   /** 原子覆盖当前 Session configured 状态。 */
   write_metadata(metadata: SessionHistoryMeta): Promise<void>;
+  /** 读取已有选模，不解析授权或访问模型目录。 */
+  read_model_selection(): Promise<import("./AgentSessionConfiguration.js").StoredSessionModel | undefined>;
+  /** 只更新选模，不覆盖并发的标题和时区写入。 */
+  write_model_selection(selection: import("./AgentSessionConfiguration.js").StoredSessionModel): Promise<void>;
   /** 原子绑定不可变执行配置；已有配置不一致时拒绝，供幂等创建和恢复使用。 */
   bind_execution_profile(reference: import("@/types/agent/SessionExecutionProfile.js").SessionExecutionProfileReference): Promise<void>;
 

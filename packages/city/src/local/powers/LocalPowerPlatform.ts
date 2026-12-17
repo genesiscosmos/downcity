@@ -5,7 +5,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { is_model_reference, type ModelReference } from "@downcity/type";
-import type { AgentOptions } from "@downcity/agent";
+import type { AgentBehavior, AgentOptions } from "@downcity/agent";
 import type { ModelClient } from "@downcity/type";
 import type { City } from "../../city/runtime/City.js";
 import type { AgentRepository } from "../repositories/AgentRepository.js";
@@ -21,6 +21,9 @@ import { PowerSourceModelRegistry } from "./PowerSourceModelRegistry.js";
 import { resolve_power_source_host_modules } from "./PowerSourceModules.js";
 import { PowerSourceFailure } from "./PowerSourceError.js";
 
+/** 扩展使用已注册的模型句柄，宿主负责解析配置地址。 */
+type LocalAgentDefaults = Partial<AgentOptions> & AgentBehavior;
+
 /** 每个产品根只装配一份；构造不执行作者代码，attach 连接 City 后才能加载 Power。 */
 export class LocalPowerPlatform {
   readonly catalog: PowerSourceCatalog = { agents: new Map(), downtowns: new Map(), models: new PowerSourceModelRegistry() };
@@ -31,7 +34,7 @@ export class LocalPowerPlatform {
   private invalidate: (change: import("../resources/types/ResourceChange.js").ResourceChange) => void = () => {};
   private city?: City;
   private readonly reserved_power_ids = new Set<string>();
-  private readonly agent_defaults = new Map<string, Partial<AgentOptions>>();
+  private readonly agent_defaults = new Map<string, LocalAgentDefaults>();
 
   constructor(readonly root_path: string, private readonly agents: AgentRepository, private readonly renderer_protocols: readonly string[] = []) {
     this.repository = new PowerSourceRepository(root_path, true);
@@ -150,7 +153,7 @@ export class LocalPowerPlatform {
   }
 
   /** 创建新 Agent 前解析定义并只返回行为，不接管身份或存储。 */
-  behavior(config: LocalAgentConfig): Partial<AgentOptions> {
+  behavior(config: LocalAgentConfig): LocalAgentDefaults {
     const id = config.execution?.definition_id;
     if (typeof id !== "string") return {};
     const definition = this.catalog.agents.get(id);
@@ -164,7 +167,7 @@ export class LocalPowerPlatform {
   }
 
   /** 保存产品默认工具等装配输入，用于重载时更新原 Agent 而不新建身份。 */
-  agent_behavior(config: LocalAgentConfig, defaults: Partial<AgentOptions>): Partial<AgentOptions> {
+  agent_behavior(config: LocalAgentConfig, defaults: LocalAgentDefaults): LocalAgentDefaults {
     this.agent_defaults.set(config.agent_id, defaults);
     const behavior = this.behavior(config);
     return { ...defaults, ...behavior, instruction: config.instruction || behavior.instruction || defaults.instruction, tools: { ...defaults.tools, ...behavior.tools }, model: is_model_reference(config.execution?.model) ? this.model(config.execution.model) ?? defaults.model : behavior.model ?? defaults.model };

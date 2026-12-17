@@ -1,5 +1,5 @@
 /**
- * `fed create` 命令实现。
+ * `town create` 命令实现。
  *
  * 关键说明（中文）
  * - 默认在目标目录生成 Local Node.js Downtown。
@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -34,6 +35,12 @@ import type { DowntownTemplateFile } from "@/downtown/types/DowntownTemplate.js"
 
 /** Commander 传入的 create 选项。 */
 export interface DowntownCreateCommandOptions {
+  /** 通过 --path 指定的项目目录，与位置参数互斥。 */
+  path?: string;
+  /** 显式名称用于跳过名称交互。 */
+  name?: string;
+  /** 选择与部署目标对应的内置模板。 */
+  target?: string;
   /** 是否允许覆盖内置模板将要写入的已有文件。 */
   force?: boolean;
   /** 内置模板 ID 或 Git URL。 */
@@ -47,7 +54,12 @@ export async function create_downtown_project(
 ): Promise<void> {
   const project_dir = resolve(String(dir || ".").trim() || ".");
   const default_name = infer_project_name(project_dir);
-  const name_input = await text({
+  if (options.target !== undefined && options.target !== "local" && options.target !== "cloudflare-workers") {
+    throw new CliError({ title: "--target must be local or cloudflare-workers" });
+  }
+  if (options.target && options.template !== undefined) throw new CliError({ title: "Specify either --target or --template" });
+  if (options.name !== undefined && !normalize_project_name(options.name)) throw new CliError({ title: "Invalid Downtown name" });
+  const name_input = options.name ?? await text({
     message: "Downtown name",
     initialValue: default_name,
   });
@@ -55,7 +67,7 @@ export async function create_downtown_project(
 
   const name = normalize_project_name(String(name_input || default_name)) || default_name;
   const fed_id = create_fed_id();
-  const template_input = String(options.template || DEFAULT_DOWNTOWN_TEMPLATE_ID).trim();
+  const template_input = options.target === "cloudflare-workers" ? options.target : (options.template ?? DEFAULT_DOWNTOWN_TEMPLATE_ID).trim();
 
   if (is_git_url(template_input)) {
     await create_from_git_template({ project_dir, template_url: template_input, fed_id, name });
@@ -79,7 +91,7 @@ export async function create_downtown_project(
       { label: "target", value: config_file.config.deployment.target },
       { label: "dir", value: project_dir },
     ],
-    note: "Run `fed deploy` from the project directory.",
+    note: "Run `pnpm install` and `town deploy` from the project directory.",
   });
 }
 
@@ -160,13 +172,22 @@ async function confirm_file_overwrite(
   files: DowntownTemplateFile[],
   force: boolean,
 ): Promise<void> {
-  const existing_files = files
-    .map((file) => join(project_dir, file.path))
-    .filter((file_path) => existsSync(file_path));
+  const existing_files = files.flatMap((file) => {
+    const file_path = join(project_dir, file.path);
+    for (let parent = dirname(file_path); parent !== project_dir; parent = dirname(parent)) {
+      const entry = lstatSync(parent, { throwIfNoEntry: false });
+      if (entry && !entry.isDirectory()) throw new CliError({ title: "Template parent must be a directory", note: parent });
+    }
+    const entry = lstatSync(file_path, { throwIfNoEntry: false });
+    if (!entry) return [];
+    if (!entry.isFile()) throw new CliError({ title: "Template destination must be a regular file", note: file_path });
+    return [file.path];
+  });
   if (existing_files.length === 0 || force) return;
+  if (!process.stdin.isTTY) throw new CliError({ title: "Downtown project files already exist", note: existing_files.join(", ") });
 
   const should_overwrite = await confirm({
-    message: `${existing_files.length} files already exist. Overwrite them?`,
+    message: `Overwrite existing files (${existing_files.join(", ")})?`,
     initialValue: false,
   });
   if (isCancel(should_overwrite) || should_overwrite !== true) {

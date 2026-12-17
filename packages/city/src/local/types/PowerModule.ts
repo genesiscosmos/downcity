@@ -1,5 +1,5 @@
 /** Power作者的单入口协议；Agent 定义只提供行为，身份和存储始终由宿主分配。 */
-import type { AgentOptions } from "@downcity/agent";
+import type { AgentBehavior } from "@downcity/agent";
 import type { ModelClient } from "@downcity/type";
 import type { Downtown } from "@downcity/downtown";
 import type { PowerDefinition } from "../../power/index.js";
@@ -23,7 +23,7 @@ export interface PowerSourceAgentDefinition {
   /** 创建界面可展示的短说明。 */
   description?: string;
   /** 行为配置；不允许覆盖宿主 ID、存储与 Workspace。 */
-  behavior: Pick<AgentOptions, "instruction" | "tools" | "hooks" | "session_class" | "session_composer" | "model">;
+  behavior: AgentBehavior;
 }
 
 /** 标准 Downtown 的稳定条目身份由作者实例提供。 */

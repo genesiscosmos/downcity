@@ -4,6 +4,14 @@
  */
 import type { SessionExecutionProfileReference } from "../agent/SessionExecutionProfile.js";
 
+/** 宿主绑定只随具体选择一起保存。继承配置从所属 Agent 动态取得授权。 */
+export interface StoredSessionModel {
+  /** Session 自己选择的地址与参数。 */
+  config: import("@downcity/type").ModelConfig;
+  /** 明确选择时捕获的非秘密授权身份，未绑定的独立客户端为 null。 */
+  binding_id: string | null;
+}
+
 /** 一次 configured 值提交，身份、计数和来源不允许由调用方覆盖。 */
 export interface AgentSessionConfigurationUpdate {
   /** 幂等事务 UUID。 */
@@ -12,6 +20,8 @@ export interface AgentSessionConfigurationUpdate {
   session_id: string;
   /** 可选目录乐观 revision，省略不执行目录 CAS。 */
   expected_revision?: number;
+  /** 同事务保存选择和授权，缺省维持当前选择。 */
+  model_selection?: StoredSessionModel;
   /** 省略保留，null 清除用户标题。 */
   title?: string | null;
   /** 省略保留，null 清除模型展示标签。 */

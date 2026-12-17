@@ -72,6 +72,7 @@ export async function create_cli_agent(input: {
     description: input.config.description,
     instruction: input.config.instruction || behavior.instruction,
     model: model ?? behavior.model,
+    resolve_model: (ref, binding_id) => create_bound_cli_model(ref, input.town, undefined, binding_id),
     tools: { ...tools, ...behavior.tools },
   });
 }

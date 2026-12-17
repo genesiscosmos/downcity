@@ -124,8 +124,10 @@ export async function run_downtown_cli(): Promise<void> {
   register_root_downtown_query_command(program);
 
   program
-    .command("create")
-    .option("--path <path>", t({ zh: "创建路径，默认当前路径", en: "project path; defaults to the current path" }), ".")
+    .command("create [directory]")
+    .option("--path <path>", t({ zh: "创建路径，默认当前路径", en: "project path; defaults to the current path" }))
+    .option("--name <name>", t({ zh: "项目名称，跳过名称询问", en: "project name; skip the name prompt" }))
+    .option("--target <target>", t({ zh: "部署目标 local 或 cloudflare-workers", en: "deployment target: local or cloudflare-workers" }))
     .description(t({
       zh: "交互式创建 Downtown 项目骨架",
       en: "interactively scaffold a Downtown project",
@@ -140,12 +142,11 @@ export async function run_downtown_cli(): Promise<void> {
     }))
     .helpOption("--help", helpText())
     .action(createVersionBanner(packageJson.version, async (
-      options: DowntownCreateCommandOptions & {
-        /** 本次创建目录，缺省为当前路径。 */
-        path: string;
-      },
+      directory: string | undefined,
+      options: DowntownCreateCommandOptions,
     ) => {
-      await create_downtown_project(options.path, options);
+      if (directory !== undefined && options.path !== undefined) throw new CliError({ title: "Specify either directory or --path" });
+      await create_downtown_project(directory ?? options.path, options);
     }));
 
   program
