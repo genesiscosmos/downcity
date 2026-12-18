@@ -39,6 +39,15 @@
   --fill-pressed: var(--_chat-next);
 }
 :where([data-chat-bubble]) { --background: var(--_chat-fill); }
+
+/* 已发送的用户引用使用独立底色；附件和 @ 提及共用胶囊外观，保留各自的配色。 */
+:where([data-chat-bubble="user"]) .chat-reference-block[data-reference-kind]:not([data-reference-kind="attachment"]) {
+  --chat-reference-background: var(--popover);
+  --chat-reference-foreground: var(--foreground);
+  --chat-reference-hover-background: var(--fill-hover);
+  --chat-reference-pressed-background: var(--fill-pressed);
+}
+
 .chat-composer {
   --composer-background: var(--_chat-fill);
   --composer-hover: var(--_chat-hover);

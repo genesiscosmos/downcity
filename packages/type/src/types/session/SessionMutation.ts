@@ -80,6 +80,10 @@ interface SessionTextDeltaMutation extends SessionDeltaMutationBase {
 
 /** Assistant Tool 输入的原始增量 Mutation。 */
 interface SessionToolInputDeltaMutation extends SessionDeltaMutationBase {
+  /** 摘要订阅只发增量字符数，delta 为空，不允许还原参数原文。 */
+  input_characters?: number;
+  /** 摘要流可选的已解析展示内容，不含原始调用参数。 */
+  preview?: import("./SessionContent.js").SessionViewContent;
   /** Delta 属于 Tool 输入参数原文。 */
   type: "tool_input";
   /** 当前 Delta 所属 Tool Call 标识。 */

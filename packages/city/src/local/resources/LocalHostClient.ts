@@ -4,7 +4,7 @@
  * 关闭只撤销客户端等待，不关闭、重启或释放被借用宿主。
  */
 import { read_city_host_state, type CityHostState } from "../../city/host/CityHostRegistry.js";
-import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport } from "../types/LocalHostClient.js";
+import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport, LocalSessionWatch } from "../types/LocalHostClient.js";
 import { request_management, MANAGEMENT_VERSION } from "./ManagementChannel.js";
 import { get_root_identity, resolve_resource_root } from "./RootLease.js";
 import { ResourceError } from "./ResourceError.js";
@@ -49,12 +49,23 @@ export class LocalHostClient {
 
   /** 每次请求沿用同一实例/root身份与系统用户认证，不重发已提交业务。 */
   async call(method: string, input: Record<string, unknown> = {}, options: LocalHostCallOptions = {}): Promise<unknown> {
+    return this.request(method, input, options);
+  }
+
+  /** 订阅和普通调用遵守相同的实例、权限及关闭规则。 */
+  async watch(input: Record<string, unknown>, watch: LocalSessionWatch): Promise<() => void> {
+    const controller = new AbortController();
+    await this.request("session.watch", input, { abort_signal: controller.signal }, watch);
+    return () => controller.abort();
+  }
+
+  private async request(method: string, input: Record<string, unknown>, options: LocalHostCallOptions, watch?: LocalSessionWatch): Promise<unknown> {
     if (this.controller.signal.aborted) throw new ResourceError("client_closed", "City client connection is closed", 5);
     this.require_capabilities([method]);
     const signals = [this.controller.signal, this.caller_signal, options.abort_signal].filter((signal): signal is AbortSignal => Boolean(signal));
     const signal = AbortSignal.any(signals);
     if (signal.aborted) throw new ResourceError("cancelled", "Client cancelled before request submission", 130, false, { outcome: "not_accepted" });
-    const operation = this.transport.request(this.state, this.root_path, method, input, options.timeout_ms ?? 30000, signal);
+    const operation = this.transport.request(this.state, this.root_path, method, input, options.timeout_ms ?? 30000, signal, watch);
     this.pending.add(operation);
     try { return await operation; } finally { this.pending.delete(operation); }
   }

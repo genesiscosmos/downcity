@@ -1,0 +1,25 @@
+/** 在 SDK 编译后打包本地进程，SDK 本身不依赖 CLI 和官方 Power 包。 */
+import { build } from 'esbuild';
+import { cp, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const result = await build({
+  metafile: true,
+  absWorkingDir: root,
+  entryPoints: ['../../scripts/city/Host.mjs'],
+  outfile: 'bin/local/process/Host.mjs',
+  platform: 'node', format: 'esm', target: 'node24', bundle: true,
+  // 直接构建实现源码，避免首次构建依赖尚未生成的 Powers/Sandbox bin。
+  alias: {
+    '@downcity/powers': '../implementations/powers/src',
+    '@downcity/sandbox-native': '../implementations/sandboxes/native/src/index.ts',
+  },
+  banner: { js: 'import { createRequire as host_require } from "node:module"; const require = host_require(import.meta.url);' },
+  external: ['@downcity/city', ...Object.keys(manifest.dependencies)],
+});
+// 独立入口不得通过相对路径重新引入 CLI 源码。
+if (Object.keys(result.metafile.inputs).some(file => /(?:^|\/)cli\/src\//.test(file))) {
+  throw new Error('City host must build independently of CLI sources');
+}
+await cp(new URL('../../implementations/powers/readmes/', import.meta.url), new URL('../bin/readmes/', import.meta.url), { recursive: true });

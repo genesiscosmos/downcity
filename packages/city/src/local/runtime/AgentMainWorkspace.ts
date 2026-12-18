@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import { mkdir } from "node:fs/promises";
-import type { City } from "../../city/runtime/City.js";
+import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { WorkspaceRuntime } from "@downcity/type";
 import type { LocalWorkspaceConfig } from "../types/LocalConfig.js";
 

@@ -156,7 +156,11 @@ export class RpcRemoteAgentTransport implements RemoteAgentTransport {
   async archived_snapshot(session_id: string): Promise<import("@downcity/agent").SessionArchivedSnapshot> {
     return await this.client.archived_request("get", session_id);
   }
-  async archived_messages(session_id: string, input?: ListSessionMessagesInput): Promise<SessionMessagePage> {
+  /** 只读归档中的单个 Part，沿用绑定的 Agent。 */
+  async archived_part(session_id: string, part_id: string, message_id?: string): Promise<import("@downcity/type").SessionMessage["parts"][number]> {
+    return await this.client.archived_request("part", session_id, undefined, part_id, message_id);
+  }
+  async archived_messages(session_id: string, input?: import("@downcity/agent").SessionReadMessagesInput): Promise<SessionMessagePage> {
     return await this.client.archived_request("messages", session_id, input);
   }
   async archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration> {

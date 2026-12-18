@@ -9,11 +9,11 @@ const builtin_names = new Set(["read", "write", "edit", "grep", "find", "ask_use
 /** 用于折叠行的有限长度目标；正文保留完整目标。 */
 function target_of(part: SessionAgentToolPart): string {
   const fields = part.tool_name === "grep" ? ["query", "pattern"] : part.tool_name === "find" ? ["pattern", "glob"] : part.tool_name === "ask_user" ? ["title"] : ["file_path", "path"];
-  return read_input(part, fields);
+  return part.detail === "summary" ? text_value(part.summary?.target) : read_input(part, fields);
 }
 /** 业务失败和生命周期失败均不宣称成功。 */
 export function builtin_failed(part: SessionAgentToolPart): boolean {
-  return part.state === "failed" || part.state === "completed" && (object_value(part.output)?.success === false || part.interactions?.some(item => item.status === "failed") === true);
+  return part.state === "failed" || part.state === "completed" && ((part.detail === "summary" ? part.summary : object_value(part.output))?.success === false || part.interactions?.some(item => item.status === "failed") === true);
 }
 /** 本批内置工具才使用请求中的等待状态。 */
 export function builtin_waiting(part: SessionAgentToolPart): boolean {
@@ -79,7 +79,7 @@ function read_question_detail(part: SessionAgentToolPart): ActivityReadableDetai
 /** 在稳定身份判定之后覆盖非 Power 工具；其他活动保持已有规则。 */
 export function resolve_builtin_activity(part: SessionAgentToolPart, identity: AgentToolIdentity, base: AgentActivityPresentation): AgentActivityPresentation {
   if (identity.kind !== "builtin" || !builtin_names.has(part.tool_name)) return base;
-  const output = object_value(part.output);
+  const output = part.detail === "summary" ? part.summary : object_value(part.output);
   const failed = builtin_failed(part);
   const waiting = builtin_waiting(part);
   const success = part.state === "completed" && output?.success === true && !failed;
@@ -92,9 +92,10 @@ export function resolve_builtin_activity(part: SessionAgentToolPart, identity: A
     else if (part.state === "completed" && !success) state_key = "activity.detail.result_unavailable";
     else if (success && (part.tool_name === "grep" || part.tool_name === "find")) {
       const items = part.tool_name === "grep" ? output.matches : output.files;
-      if (Array.isArray(items)) {
+      const count = Array.isArray(items) ? items.length : part.detail === "summary" ? output.count : undefined;
+      if (typeof count === "number") {
         state_key = `activity.detail.${part.tool_name === "grep" ? "matches_returned" : "files_returned"}${output.truncated === true ? "_partial" : ""}`;
-        state_values = { count: String(items.length) };
+        state_values = { count: String(count) };
       }
     }
   }

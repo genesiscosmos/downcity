@@ -127,7 +127,7 @@ test("读取旧历史不启动模型；明确发送后在同一分支连续对�
   const agent = new Agent({ id: "agent", model });
   const workspace = new Workspace({ id: "missing-workspace", path: root });
   let city;
-  city = new City({ agents: [agent], workspaces: [workspace], work: create_local_work_host({ root_path: root, get_agent: id => city.agents.get(id), require_workspace: async () => workspace, assert_available() {} }) });
+  city = new City({ name: "test", agents: [agent], workspaces: [workspace], work: create_local_work_host({ root_path: root, get_agent: id => city.agents.get(id), require_workspace: async () => workspace, assert_available() {} }) }).host;
   try {
     const work = city.workspace(workspace.id).sessions("local").get(ids.case_id);
     const before = await work.messages(ids.session_id);
@@ -167,8 +167,8 @@ test("绑定Work宿主后显式Chat仍由Agent创建、读取、列表及连续�
   const agent = new Agent({ id: "agent", model });
   const workspace = new Workspace({ id: "agent-main:agent", path: root });
   let city;
-  city = new City({ agents: [agent], workspaces: [workspace], work: create_local_work_host({ root_path: root,
-    get_agent: id => city.agents.get(id), require_workspace: async () => workspace, assert_available() {} }) });
+  city = new City({ name: "test", agents: [agent], workspaces: [workspace], work: create_local_work_host({ root_path: root,
+    get_agent: id => city.agents.get(id), require_workspace: async () => workspace, assert_available() {} }) }).host;
   try {
     const chat = await agent.sessions.create({ workspace, type: "chat", kind: "desktop" });
     assert.equal(chat.type, "chat"); assert.equal(chat.kind, "desktop");

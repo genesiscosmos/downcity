@@ -1,9 +1,11 @@
 /**
  * 受本机用户权限保护的管理通道。它只调度显式注册的资源用例，
  * 不暴露远程 HTTP 管理、任意方法执行或文件访问。每次请求都核对实例和 root。
- * 普通 Session 订阅仍通过 City SDK transport，不在这里实现第二套 Session actor。
+ * 订阅直接转发已有 Session 的 Mutation，不在通道内维护业务状态。
  */
 
+import type { LocalSessionWatch } from "../types/LocalHostClient.js";
+import type { SessionMutation, SessionMutationSubscriber } from "@downcity/agent";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -24,6 +26,8 @@ export interface ResourceDispatcher {
   capabilities: readonly string[];
   /** 执行已验证身份的用例；input 由各用例继续校验。 */
   dispatch: (method: string, input: Record<string, unknown>) => Promise<unknown>;
+  /** 只转发指定 Session 的未来事件，连接释放时取消。 */
+  watch?: (input: Record<string, unknown>, subscriber: SessionMutationSubscriber) => Promise<() => void>;
   /** 宿主关闭时取消本 dispatcher 自有的响应句柄；不得关闭借用的 City 或数据库。 */
   dispose?: () => Promise<void>;
 }
@@ -92,10 +96,11 @@ export class ManagementChannel {
       let buffer = "";
       let received = false;
       socket.setTimeout(30_000, () => { if (!received) socket.destroy(); });
+      socket.setEncoding("utf8");
       socket.on("data", (chunk) => {
         if (received) return;
         if (channel.closing) { socket.destroy(); return; }
-        buffer += chunk.toString("utf8");
+        buffer += chunk;
         if (Buffer.byteLength(buffer) > MAX_FRAME_BYTES) { socket.destroy(); return; }
         const newline = buffer.indexOf("\n");
         if (newline < 0) return;
@@ -116,6 +121,27 @@ export class ManagementChannel {
             if (request.version !== MANAGEMENT_VERSION) throw new ResourceError("capability_missing", "Management protocol version is incompatible", 5);
             if (request.instance_id !== state.instance_id || request.root_identity !== identity) {
               throw new ResourceError("host_identity_mismatch", "City instance or root changed; discover the host again", 5);
+            }
+            if (request.method === "session.watch" && dispatcher.watch && dispatcher.capabilities.includes(request.method)) {
+              let sequence = 0;
+              const send = (data?: SessionMutation) => {
+                if (socket.destroyed) return;
+                const frame = encode_management_frame({ id, success: true, sequence: sequence++, data }, auth_key);
+                // 慢读者必须重新同步，不能无限积压或静默丢事件。
+                if (socket.writableLength + Buffer.byteLength(frame) > MAX_FRAME_BYTES) socket.destroy();
+                else socket.write(`${frame}\n`);
+              };
+              // 注册和 Promise 返回之间也可能收到事件，第一帧始终是就绪确认。
+              const unsubscribe = await dispatcher.watch(request.input, mutation => {
+                if (!sequence) send();
+                send(mutation);
+              });
+              if (socket.destroyed) unsubscribe();
+              else {
+                socket.once("close", unsubscribe);
+                if (!sequence) send();
+              }
+              return;
             }
             const data = request.method === "handshake"
               ? { ...state, management_version: MANAGEMENT_VERSION, root_identity: identity, capabilities: dispatcher.capabilities }
@@ -193,6 +219,7 @@ export async function request_management(
   input: Record<string, unknown> = {},
   timeout_ms = 30_000,
   abort_signal?: AbortSignal,
+  watch?: LocalSessionWatch,
 ): Promise<unknown> {
   if (!state.management_endpoint || state.management_version !== MANAGEMENT_VERSION || state.state !== "ready") {
     throw new ResourceError("capability_missing", "Current City host does not expose a ready management channel", 5);
@@ -204,25 +231,42 @@ export async function request_management(
     const id = randomUUID();
     let buffer = "";
     let settled = false;
+    let ready = false;
+    let sequence = 0;
     const finish = (error?: unknown, data?: unknown): void => {
       if (settled) return;
       settled = true;
       abort_signal?.removeEventListener("abort", abort);
       socket.destroy();
-      if (error) reject(error); else resolve(data);
+      if (ready) {
+        if (error && !abort_signal?.aborted) {
+          try { watch?.on_close(error instanceof Error ? error : new Error(String(error))); }
+          catch { /* 消费者回调异常不能中断连接清理。 */ }
+        }
+      } else if (error) reject(error); else resolve(data);
     };
     const abort = (): void => finish(new ResourceError("cancelled", "Client interrupted; accepted host work continues", 130, false, { outcome: "unknown" }));
     abort_signal?.addEventListener("abort", abort, { once: true });
     if (abort_signal?.aborted) { abort(); return; }
     socket.setTimeout(timeout_ms, () => finish(new ResourceError("operation_timeout", "Management request timed out; an accepted operation may continue", 7, false, { outcome: "unknown" })));
     socket.once("connect", () => socket.write(`${encode_management_frame({ id, issued_at: Date.now(), version: MANAGEMENT_VERSION, instance_id: state.instance_id, root_identity: state.root_identity, method, input }, auth_key)}\n`));
+    socket.setEncoding("utf8");
     socket.on("data", (chunk) => {
-      buffer += chunk.toString("utf8");
-      if (Buffer.byteLength(buffer) > MAX_FRAME_BYTES) { finish(new ResourceError("internal_error", "Management response exceeds frame limit", 1)); return; }
-      const newline = buffer.indexOf("\n");
-      if (newline < 0) return;
+      buffer += chunk;
+      while (!settled) {
+        const newline = buffer.indexOf("\n");
+        const line = newline < 0 ? buffer : buffer.slice(0, newline);
+        if (Buffer.byteLength(line) > MAX_FRAME_BYTES) { finish(new ResourceError("internal_error", "Management response exceeds frame limit", 1)); return; }
+        if (newline < 0) return;
+        buffer = buffer.slice(newline + 1);
+        receive(line);
+      }
+    });
+    const receive = (line: string) => {
       try {
-        const frame = decode_management_frame(buffer.slice(0, newline), auth_key) as {
+        const frame = decode_management_frame(line, auth_key) as {
+          /** 当前订阅中的连续帧编号。 */
+          sequence?: number;
           /** 呼应随机请求 ID，拒绝伪造或交叉响应。 */
           id: string;
           /** 本次业务语义是否成功。 */
@@ -237,10 +281,19 @@ export async function request_management(
           const error = frame.error;
           throw new ResourceError(error?.code ?? "internal_error", error?.message ?? "Management operation failed", error?.exit_code ?? 1, error?.retryable === true, error?.details ?? {});
         }
-        finish(undefined, frame.data);
+        if (!watch) return finish(undefined, frame.data);
+        if (frame.sequence !== sequence++) throw new Error("Session stream sequence mismatch");
+        if (!ready) {
+          if (frame.data !== undefined) throw new Error("Expected session stream handshake");
+          ready = true;
+          socket.setTimeout(0);
+          resolve(undefined);
+        } else {
+          void Promise.resolve(watch.subscriber(frame.data as SessionMutation)).catch(finish);
+        }
       } catch (error) { finish(error); }
-    });
+    };
     socket.once("error", () => finish(new ResourceError("host_unreachable", "Current City management channel is unreachable", 5, true, { outcome: "unknown" })));
-    socket.once("close", () => finish(new ResourceError("host_unreachable", "Management connection closed before a response", 5, true, { outcome: "unknown" })));
+    socket.once("close", () => finish(new ResourceError("host_unreachable", ready ? "Session stream disconnected" : "Management connection closed before a response", 5, true, { outcome: "unknown" })));
   });
 }

@@ -12,29 +12,16 @@ import fs from "fs-extra";
 import path from "node:path";
 import { generate_id } from "@downcity/agent";
 import { ensure_messenger_access_schema } from "@/messenger/access/MessengerAccessSchema.js";
+import { randomBytes as random_bytes } from "node:crypto";
 import type {
-  MessengerAccessEffect,
-  MessengerAccessGrant,
-  MessengerAccessPrincipal,
-  MessengerAccessPrincipalView,
-  MessengerAccessRequest,
-  MessengerAccessRequestStatus,
-  MessengerAccessRequestView,
-  MessengerAccessScope,
-  CreateMessengerAccessRequestInput,
-  CreateMessengerAccessRequestResult,
-  InsertMessengerAccessAuditEventInput,
-  ResolveMessengerAccessRequestStoreInput,
-  ResolvePendingMessengerAccessRequestsInput,
-  UpsertMessengerAccessGrantInput,
-  UpsertMessengerAccessPrincipalInput,
+  MessengerAccessAccount, MessengerAccessSnapshot, MessengerAccessPrincipal, UpsertMessengerAccessPrincipalInput, QqOwnerGroup,
 } from "@/messenger/types/MessengerAccess.js";
 import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
 
 type SqlRow = Record<string, unknown>;
 
 /**
- * 返回 Agent private runtime directory Messenger Access 数据库路径。
+ * 返回 Messenger Power 私有存储内的账号策略数据库路径。
  */
 export function get_messenger_access_db_path(data_path: string): string {
   return path.join(path.resolve(data_path), "messenger", "access.db");
@@ -79,52 +66,7 @@ function to_principal(row: SqlRow | undefined): MessengerAccessPrincipal | null 
   };
 }
 
-function to_grant(row: SqlRow | undefined): MessengerAccessGrant | null {
-  if (!row) return null;
-  const grant_id = normalize_text(row.grant_id);
-  const principal_id = normalize_text(row.principal_id);
-  const scope = normalize_text(row.scope) as MessengerAccessScope;
-  const effect = normalize_text(row.effect) as MessengerAccessEffect;
-  if (!grant_id || !principal_id || !scope || !effect) return null;
-  return {
-    grant_id,
-    principal_id,
-    scope,
-    effect,
-    created_by: normalize_text(row.created_by),
-    created_at: normalize_text(row.created_at),
-    updated_at: normalize_text(row.updated_at),
-  };
-}
-
-function to_request(row: SqlRow | undefined): MessengerAccessRequest | null {
-  if (!row) return null;
-  const request_id = normalize_text(row.request_id);
-  const principal_id = normalize_text(row.principal_id);
-  const scope = normalize_text(row.scope) as MessengerAccessScope;
-  const status = normalize_text(row.status) as MessengerAccessRequestStatus;
-  if (!request_id || !principal_id || !scope || !status) return null;
-  return {
-    request_id,
-    principal_id,
-    scope,
-    chat_id: normalize_text(row.chat_id),
-    chat_type: normalize_text(row.chat_type),
-    status,
-    ...(optional_text(row.resolved_by)
-      ? { resolved_by: optional_text(row.resolved_by) }
-      : {}),
-    created_at: normalize_text(row.created_at),
-    last_requested_at: normalize_text(row.last_requested_at),
-    ...(optional_text(row.resolved_at)
-      ? { resolved_at: optional_text(row.resolved_at) }
-      : {}),
-  };
-}
-
-/**
- * 当前 Agent 的 Messenger Access SQLite Store。
- */
+/** 管理账号策略与短期配对码的 SQLite 连接。 */
 export class MessengerAccessStore {
   private readonly database: DatabaseSync;
 
@@ -161,38 +103,104 @@ export class MessengerAccessStore {
     }
   }
 
-  /** 读取 Store 元信息。 */
-  get_meta(key: string): string | null {
-    const row = this.database
-      .prepare("SELECT value FROM messenger_access_meta WHERE key = ? LIMIT 1")
-      .get(normalize_text(key)) as SqlRow | undefined;
-    return row ? normalize_text(row.value) : null;
+
+  /** 账号配置只向微信提供已扫码身份，绝不从第一位发言者推断本人。 */
+  snapshot(account: MessengerAccessAccount): MessengerAccessSnapshot {
+    const row = this.database.prepare("SELECT * FROM bot_access WHERE channel=? AND issuer=?")
+      .get(account.provider, account.account_id);
+    const verified = account.provider === "wechat" ? account.user_id?.trim() : undefined;
+    return {
+      owner_id: verified || optional_text(row?.owner_id) || null,
+      mode: (row?.mode ?? "owner") as MessengerAccessSnapshot["mode"],
+      user_ids: row ? JSON.parse(String(row.user_ids)) : [],
+      allow_groups: account.provider !== "wechat" && row?.allow_groups === 1,
+    };
   }
 
-  /** 写入 Store 元信息。 */
-  set_meta(key: string, value: string): void {
-    const current_time = now_iso();
-    this.database.prepare(`
-      INSERT INTO messenger_access_meta (key, value, updated_at)
-      VALUES (?, ?, ?)
-      ON CONFLICT(key) DO UPDATE SET
-        value = excluded.value,
-        updated_at = excluded.updated_at
-    `).run(normalize_text(key), normalize_text(value), current_time);
+  /** 整体写入策略，避免切换访问模式时出现中间状态。 */
+  save(account: MessengerAccessAccount, value: MessengerAccessSnapshot): void {
+    this.database.prepare(`INSERT OR REPLACE INTO bot_access(channel, issuer, owner_id, mode, user_ids, allow_groups)
+      VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(account.provider, account.account_id, value.owner_id, value.mode, JSON.stringify(value.user_ids), Number(value.allow_groups));
   }
 
-  /** 判断是否已经存在业务数据。 */
-  has_access_data(): boolean {
-    const row = this.database.prepare(`
-      SELECT
-        (SELECT COUNT(*) FROM messenger_access_principals) +
-        (SELECT COUNT(*) FROM messenger_access_grants) +
-        (SELECT COUNT(*) FROM messenger_access_requests) AS total
-    `).get() as { total?: unknown } | undefined;
-    return Number(row?.total || 0) > 0;
+  /** 同一用户在有效期内复用一个码；只由原私聊返回。 */
+  pairing_code(account: MessengerAccessAccount, subject_id: string): string {
+    const now = Date.now();
+    this.database.prepare("DELETE FROM bot_pairing WHERE expires_at<=?").run(now);
+    const existing = this.database.prepare("SELECT code FROM bot_pairing WHERE channel=? AND issuer=? AND subject_id=?")
+      .get(account.provider, account.account_id, subject_id);
+    if (existing) return String(existing.code);
+    const code = random_bytes(6).toString("hex").toUpperCase();
+    this.database.prepare("INSERT INTO bot_pairing VALUES (?, ?, ?, ?, ?)")
+      .run(account.provider, account.account_id, subject_id, code, now + 600_000);
+    return code;
   }
 
-  /** 读取指定平台身份对应主体。 */
+  /** 配对成功后同时作废当前 Bot 所有尚未使用的码。 */
+  consume_code(account: MessengerAccessAccount, code: string): string {
+    const row = this.database.prepare("SELECT subject_id FROM bot_pairing WHERE channel=? AND issuer=? AND code=? AND expires_at>?")
+      .get(account.provider, account.account_id, code.trim().toUpperCase(), Date.now());
+    if (!row) throw new Error("配对码无效或已过期，请重新私聊 Bot");
+    this.clear_codes(account);
+    return String(row.subject_id);
+  }
+
+  private clear_codes(account: MessengerAccessAccount): void {
+    this.database.prepare("DELETE FROM bot_pairing WHERE channel=? AND issuer=?").run(account.provider, account.account_id);
+  }
+
+  /** Desktop 仅列出已确认的关联，不暴露群内其他人的临时引用。 */
+  owner_groups(issuer: string, owner_id: string): QqOwnerGroup[] {
+    return this.database.prepare(`SELECT chat_id, member_id, display_name FROM qq_owner_groups
+      WHERE issuer=? AND owner_id=? AND reference IS NULL ORDER BY chat_id`).all(issuer, owner_id)
+      .map(row => ({ chat_id: String(row.chat_id), member_id: String(row.member_id),
+        ...(row.display_name ? { display_name: String(row.display_name) } : {}) }));
+  }
+
+  /** 不能在其他群复用 member_openid，也不能将其当作私聊身份。 */
+  group_owner(issuer: string, owner_id: string, chat_id: string): string | undefined {
+    const row = this.database.prepare(`SELECT member_id FROM qq_owner_groups
+      WHERE issuer=? AND owner_id=? AND chat_id=? AND reference IS NULL`).get(issuer, owner_id, chat_id);
+    return optional_text(row?.member_id);
+  }
+
+  /** 群里只发公开引用，引用不能用于私聊配对，也不能改变绑定。 */
+  group_reference(issuer: string, owner_id: string, group: QqOwnerGroup): string {
+    const now = Date.now();
+    this.database.prepare("DELETE FROM qq_owner_groups WHERE expires_at<=?").run(now);
+    const existing = this.database.prepare(`SELECT reference FROM qq_owner_groups
+      WHERE issuer=? AND owner_id=? AND chat_id=? AND member_id=?`).get(issuer, owner_id, group.chat_id, group.member_id);
+    if (existing?.reference) return String(existing.reference);
+    const reference = `G-${random_bytes(5).toString("hex").toUpperCase()}`;
+    this.database.prepare(`INSERT INTO qq_owner_groups(issuer, owner_id, chat_id, member_id, display_name, reference, expires_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(issuer, owner_id, group.chat_id, group.member_id, group.display_name || null, reference, now + 600_000);
+    return reference;
+  }
+
+  /** 同群只允许一位本人。确认后清除该群的其他待用引用。 */
+  link_group(issuer: string, owner_id: string, reference: string): void {
+    const row = this.database.prepare(`UPDATE qq_owner_groups SET reference=NULL, expires_at=NULL
+      WHERE issuer=? AND owner_id=? AND reference=? AND expires_at>? RETURNING chat_id`)
+      .get(issuer, owner_id, reference.trim().toUpperCase(), Date.now());
+    if (!row) throw new Error("群关联码无效或已过期，请在群里重新 @Bot 发送 /pair");
+    this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=? AND chat_id=? AND reference IS NOT NULL")
+      .run(issuer, String(row.chat_id));
+  }
+
+  /** 按当前账号和群撤销本人关联，不调整私聊权限。 */
+  unlink_group(issuer: string, chat_id: string): void {
+    this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=? AND chat_id=?").run(issuer, chat_id);
+  }
+
+  /** 移除账号时同步清理策略和未使用的配对码。 */
+  remove(account: MessengerAccessAccount): void {
+    this.clear_codes(account);
+    if (account.provider === "qq") this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=?").run(account.account_id);
+    this.database.prepare("DELETE FROM bot_access WHERE channel=? AND issuer=?").run(account.provider, account.account_id);
+  }
+
+  /** 按平台、账号和发送者定位稳定身份。 */
   get_principal_by_identity(input: {
     channel: MessengerDispatchChannel;
     issuer: string;
@@ -210,17 +218,7 @@ export class MessengerAccessStore {
     return to_principal(row);
   }
 
-  /** 按 Principal ID 读取主体。 */
-  get_principal(principal_id: string): MessengerAccessPrincipal | null {
-    const row = this.database.prepare(`
-      SELECT * FROM messenger_access_principals
-      WHERE principal_id = ?
-      LIMIT 1
-    `).get(normalize_text(principal_id)) as SqlRow | undefined;
-    return to_principal(row);
-  }
-
-  /** 新增或更新观测主体。 */
+  /** 保存跨消息复用的身份标识，供交互及审批复核。 */
   upsert_principal(input: UpsertMessengerAccessPrincipalInput): MessengerAccessPrincipal {
     const existing = this.get_principal_by_identity(input);
     const current_time = now_iso();
@@ -251,220 +249,5 @@ export class MessengerAccessStore {
     const principal = this.get_principal_by_identity(input);
     if (!principal) throw new Error("Failed to persist Messenger Access principal");
     return principal;
-  }
-
-  /** 读取指定主体和范围的 Grant。 */
-  get_grant(principal_id: string, scope: MessengerAccessScope): MessengerAccessGrant | null {
-    const row = this.database.prepare(`
-      SELECT * FROM messenger_access_grants
-      WHERE principal_id = ? AND scope = ?
-      LIMIT 1
-    `).get(normalize_text(principal_id), scope) as SqlRow | undefined;
-    return to_grant(row);
-  }
-
-  /** 新增或更新 Grant。 */
-  upsert_grant(input: UpsertMessengerAccessGrantInput): MessengerAccessGrant {
-    const existing = this.get_grant(input.principal_id, input.scope);
-    const current_time = now_iso();
-    const grant_id = existing?.grant_id || `grant_${generate_id()}`;
-    this.database.prepare(`
-      INSERT INTO messenger_access_grants (
-        grant_id, principal_id, scope, effect, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(principal_id, scope) DO UPDATE SET
-        effect = excluded.effect,
-        created_by = excluded.created_by,
-        updated_at = excluded.updated_at
-    `).run(
-      grant_id,
-      normalize_text(input.principal_id),
-      input.scope,
-      input.effect,
-      normalize_text(input.operator) || "unknown",
-      existing?.created_at || current_time,
-      current_time,
-    );
-    const grant = this.get_grant(input.principal_id, input.scope);
-    if (!grant) throw new Error("Failed to persist Messenger Access grant");
-    return grant;
-  }
-
-  /** 删除指定主体和范围的 Grant。 */
-  delete_grant(principal_id: string, scope: MessengerAccessScope): boolean {
-    const result = this.database.prepare(`
-      DELETE FROM messenger_access_grants
-      WHERE principal_id = ? AND scope = ?
-    `).run(normalize_text(principal_id), scope);
-    return result.changes > 0;
-  }
-
-  /** 读取指定主体全部 Grant。 */
-  list_grants(principal_id: string): MessengerAccessGrant[] {
-    const rows = this.database.prepare(`
-      SELECT * FROM messenger_access_grants
-      WHERE principal_id = ?
-      ORDER BY scope ASC
-    `).all(normalize_text(principal_id)) as SqlRow[];
-    return rows.map((row) => to_grant(row)).filter((item): item is MessengerAccessGrant => !!item);
-  }
-
-  /** 读取 Request。 */
-  get_request(request_id: string): MessengerAccessRequest | null {
-    const row = this.database.prepare(`
-      SELECT * FROM messenger_access_requests
-      WHERE request_id = ?
-      LIMIT 1
-    `).get(normalize_text(request_id)) as SqlRow | undefined;
-    return to_request(row);
-  }
-
-  /** 创建或复用 pending Request。 */
-  create_or_touch_request(input: CreateMessengerAccessRequestInput): CreateMessengerAccessRequestResult {
-    const pending_row = this.database.prepare(`
-      SELECT * FROM messenger_access_requests
-      WHERE principal_id = ? AND scope = ? AND status = 'pending'
-      LIMIT 1
-    `).get(normalize_text(input.principal_id), input.scope) as SqlRow | undefined;
-    const pending = to_request(pending_row);
-    const current_time = now_iso();
-    if (pending) {
-      this.database.prepare(`
-        UPDATE messenger_access_requests
-        SET chat_id = ?, chat_type = ?, last_requested_at = ?
-        WHERE request_id = ?
-      `).run(
-        normalize_text(input.chat_id),
-        normalize_text(input.chat_type),
-        current_time,
-        pending.request_id,
-      );
-      const updated = this.get_request(pending.request_id);
-      if (!updated) throw new Error("Failed to update Messenger Access request");
-      return { request: updated, created: false };
-    }
-
-    const request_id = `req_${generate_id()}`;
-    this.database.prepare(`
-      INSERT INTO messenger_access_requests (
-        request_id, principal_id, scope, chat_id, chat_type, status,
-        created_at, last_requested_at
-      ) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)
-    `).run(
-      request_id,
-      normalize_text(input.principal_id),
-      input.scope,
-      normalize_text(input.chat_id),
-      normalize_text(input.chat_type),
-      current_time,
-      current_time,
-    );
-    const request = this.get_request(request_id);
-    if (!request) throw new Error("Failed to create Messenger Access request");
-    return { request, created: true };
-  }
-
-  /** 解决指定 Request。 */
-  resolve_request(input: ResolveMessengerAccessRequestStoreInput): MessengerAccessRequest {
-    const current_time = now_iso();
-    const result = this.database.prepare(`
-      UPDATE messenger_access_requests
-      SET status = ?, resolved_by = ?, resolved_at = ?, last_requested_at = ?
-      WHERE request_id = ? AND status = 'pending'
-    `).run(
-      input.status,
-      normalize_text(input.operator) || "unknown",
-      current_time,
-      current_time,
-      normalize_text(input.request_id),
-    );
-    if (result.changes === 0) {
-      throw new Error(`Pending Messenger Access request not found: ${input.request_id}`);
-    }
-    const request = this.get_request(input.request_id);
-    if (!request) throw new Error(`Messenger Access request not found: ${input.request_id}`);
-    return request;
-  }
-
-  /** 解决指定主体和范围内的全部 pending Request。 */
-  resolve_pending_requests(input: ResolvePendingMessengerAccessRequestsInput): void {
-    if (input.scopes.length === 0) return;
-    const current_time = now_iso();
-    const placeholders = input.scopes.map(() => "?").join(", ");
-    this.database.prepare(`
-      UPDATE messenger_access_requests
-      SET status = ?, resolved_by = ?, resolved_at = ?, last_requested_at = ?
-      WHERE principal_id = ?
-        AND status = 'pending'
-        AND scope IN (${placeholders})
-    `).run(
-      input.status,
-      normalize_text(input.operator) || "unknown",
-      current_time,
-      current_time,
-      normalize_text(input.principal_id),
-      ...input.scopes,
-    );
-  }
-
-  /** 列出 Request 及主体详情。 */
-  list_requests(status?: MessengerAccessRequestStatus): MessengerAccessRequestView[] {
-    const rows = status
-      ? this.database.prepare(`
-          SELECT * FROM messenger_access_requests
-          WHERE status = ?
-          ORDER BY last_requested_at DESC
-        `).all(status) as SqlRow[]
-      : this.database.prepare(`
-          SELECT * FROM messenger_access_requests
-          ORDER BY last_requested_at DESC
-        `).all() as SqlRow[];
-    const views: MessengerAccessRequestView[] = [];
-    for (const row of rows) {
-      const request = to_request(row);
-      if (!request) continue;
-      const principal = this.get_principal(request.principal_id);
-      if (!principal) continue;
-      views.push({ ...request, principal });
-    }
-    return views;
-  }
-
-  /** 列出所有主体和 Grant。 */
-  list_principals(): MessengerAccessPrincipalView[] {
-    const rows = this.database.prepare(`
-      SELECT * FROM messenger_access_principals
-      ORDER BY last_seen_at DESC
-    `).all() as SqlRow[];
-    const views: MessengerAccessPrincipalView[] = [];
-    for (const row of rows) {
-      const principal = to_principal(row);
-      if (!principal) continue;
-      views.push({
-        principal,
-        grants: this.list_grants(principal.principal_id),
-      });
-    }
-    return views;
-  }
-
-  /** 写入审计事件。 */
-  insert_audit_event(input: InsertMessengerAccessAuditEventInput): void {
-    this.database.prepare(`
-      INSERT INTO messenger_access_audit_events (
-        event_id, principal_id, request_id, action, scope,
-        decision, operator, detail_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      `audit_${generate_id()}`,
-      optional_text(input.principal_id) || null,
-      optional_text(input.request_id) || null,
-      normalize_text(input.action),
-      input.scope || null,
-      optional_text(input.decision) || null,
-      optional_text(input.operator) || null,
-      input.detail ? JSON.stringify(input.detail) : null,
-      now_iso(),
-    );
   }
 }

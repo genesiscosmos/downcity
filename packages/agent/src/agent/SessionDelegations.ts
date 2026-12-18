@@ -13,7 +13,7 @@ import { resolve_prompt_request_identity } from "@/session/loop/SessionTurnHandl
 import { create_session_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
 import { SESSION_TYPE_WORK, read_session_delegation_depth } from "@downcity/type";
 import { create_work_descriptor, require_direct_work_child, require_work_creator } from "./SessionWorkPolicy.js";
-import type { SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationOptions, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
+import type { SessionDelegationCaller, SessionDelegationFailureContext, SessionDelegationInput, SessionDelegationMessage, SessionDelegationOptions, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
 import type { SessionWorkCaller, SessionWorkTarget } from "@/types/agent/SessionWork.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { SessionChildWorkInput, SessionChildWorkTarget } from "@/types/session/SessionChildWork.js";
@@ -27,7 +27,9 @@ export class SessionDelegations implements SessionDelegationPort {
   /** 已进入接收边界的目标实例，取消无需等待 Workspace 或准备流程。 */
   private readonly executing_sessions = new Map<string, AgentSession>();
   private suspended = false;
-  /** 待回传失败的重试扫描；跟随 Agent suspend 释放。 */
+  /** 只保留等待中的委派身份和绝对到期时间。执行中由 active 接管，结果始终按 ID 从存储读取。 */
+  private readonly retry_deadlines = new Map<string, number>();
+  /** 一个 Agent 只等待最近的到期时间；资源保护期间保留期限，显式挂起时释放。 */
   private retry_timer?: ReturnType<typeof setTimeout>;
   /** 同一时刻最多一个恢复扫描。 */
   private scanning?: Promise<void>;
@@ -117,7 +119,8 @@ export class SessionDelegations implements SessionDelegationPort {
       try { session = record.result ? undefined : await this.prepare_work(record); }
       catch (error) {
         const failure = new SessionDelegationFailure("prepare", error, record);
-        this.options.report_error(record.delegation_id, failure, failure.context);
+        await this.record_retry(delegation_id, failure);
+        this.schedule_retry();
         throw failure;
       }
       this.launch(record.delegation_id, session);
@@ -129,13 +132,25 @@ export class SessionDelegations implements SessionDelegationPort {
   async resume(): Promise<void> {
     if (this.options.is_resource_guarded?.()) throw new Error("Agent delegation resources are guarded");
     this.suspended = false;
-    await this.options.store.prepare_lifecycle_evidence?.();
-    await this.scan();
+    if (this.scanning) return await this.scanning;
+    const store = this.options.store;
+    this.scanning = (async () => {
+      const records = await (store.prepare_lifecycle_evidence?.() ?? store.pending());
+      if (this.suspended) return;
+      for (const { delegation_id, retry_at } of records) {
+        if (!this.active.has(delegation_id) && !this.retry_deadlines.has(delegation_id)) {
+          this.retry_deadlines.set(delegation_id, retry_at);
+        }
+      }
+      this.launch_due();
+    })();
+    try { await this.scanning; } finally { this.scanning = undefined; }
   }
 
   /** 在停止或解绑 Agent 之前关闭后台启动及结果回传。 */
   suspend(): void {
     this.suspended = true;
+    this.retry_deadlines.clear();
     if (this.retry_timer) clearTimeout(this.retry_timer);
     this.retry_timer = undefined;
   }
@@ -190,66 +205,83 @@ export class SessionDelegations implements SessionDelegationPort {
     for (const record of await this.options.store.pending()) {
       if (record.work_session_id !== session_id) continue;
       this.cancellation(record.delegation_id).abort(new Error("Delegated work was stopped"));
-      await this.options.store.update(record.delegation_id, (latest) => ({
+      const updated = await this.options.store.update(record.delegation_id, (latest) => ({
         ...latest,
         execution_state: latest.result ? latest.execution_state : "stopped",
         delivery_state: suppress_delivery && latest.delivery_state !== "delivered" ? "cancelled" : latest.delivery_state,
       }));
+      if (updated.delivery_state !== "pending") {
+        this.retry_deadlines.delete(record.delegation_id);
+        if (!this.active.has(record.delegation_id)) this.cancellations.delete(record.delegation_id);
+        this.schedule_retry();
+      }
     }
   }
 
   /** 注册后台观察操作，所有失败都有日志且保留可恢复记录。 */
   private launch(delegation_id: string, prepared_session?: AgentSession): void {
-    if (this.suspended || this.options.is_resource_guarded?.() || this.active.has(delegation_id)) return;
+    if (this.suspended || this.active.has(delegation_id)) return;
+    if (this.options.is_resource_guarded?.()) {
+      this.retry_deadlines.set(delegation_id, 0);
+      return;
+    }
+    this.retry_deadlines.delete(delegation_id);
     const operation = this.run(delegation_id, prepared_session)
-      .catch(async (error: unknown) => {
-        const context = error instanceof SessionDelegationFailure ? error.context : { phase: "prepare" as const };
-        try {
-          await this.options.store.update(delegation_id, (latest) => {
-            const attempt_count = latest.attempt_count + 1;
-            return { ...latest, attempt_count, retry_at: Date.now() + Math.min(60_000, 1_000 * 2 ** Math.min(attempt_count - 1, 6)),
-              error: JSON.stringify(safe_error_diagnostic(error)) };
-          });
-        } catch (failure) {
-          this.options.report_error(delegation_id, new SessionFailure("record_retry", error, failure), { ...context, phase: "record_retry" });
-          return;
-        }
-        this.options.report_error(delegation_id, error, context);
-      })
+      .catch((error: unknown) => this.record_retry(delegation_id, error))
       .finally(() => {
         this.active.delete(delegation_id);
         this.cancellations.delete(delegation_id);
         this.schedule_retry();
       });
     this.active.set(delegation_id, operation);
+  }
+
+  /** 先持久化退避，再登记唤醒。写入失败时仍保留单条重试机会，避免启动全目录轮询。 */
+  private async record_retry(delegation_id: string, error: unknown): Promise<void> {
+    const context = error instanceof SessionDelegationFailure ? error.context : { phase: "prepare" as const };
+    try {
+      const record = await this.options.store.update(delegation_id, (latest) => {
+        if (latest.delivery_state !== "pending") return latest;
+        const attempt_count = latest.attempt_count + 1;
+        const delay_ms = Math.min(60_000, 1_000 * 2 ** Math.min(attempt_count - 1, 6));
+        return { ...latest, attempt_count, retry_at: Date.now() + delay_ms,
+          error: JSON.stringify(safe_error_diagnostic(error)) };
+      });
+      if (record.delivery_state !== "pending") return;
+      if (!this.suspended) this.retry_deadlines.set(delegation_id, record.retry_at);
+    } catch (failure) {
+      if (!this.suspended) this.retry_deadlines.set(delegation_id, Date.now() + 1_000);
+      this.options.report_error(delegation_id, new SessionFailure("record_retry", error, failure), { ...context, phase: "record_retry" });
+      return;
+    }
+    this.options.report_error(delegation_id, error, context);
+  }
+
+  /** 一次接管全部到期记录，不读取未到期的文件。资源保护解除时由宿主重新安排唤醒。 */
+  private launch_due(): void {
+    if (this.suspended || this.options.is_resource_guarded?.()) return;
+    const now = Date.now();
+    for (const [id, deadline] of this.retry_deadlines) {
+      if (deadline <= now && !this.active.has(id)) this.launch(id);
+    }
     this.schedule_retry();
   }
 
-  /** 仅启动到期的 pending 记录，已保存的模型结果不会重新运行。 */
-  private async scan(): Promise<void> {
-    if (this.suspended || this.options.is_resource_guarded?.()) return;
-    if (this.scanning) return await this.scanning;
-    this.scanning = (async () => {
-      const records = await this.options.store.pending();
-      for (const record of records) {
-        if (this.suspended || record.retry_at > Date.now()) continue;
-        this.launch(record.delegation_id);
-      }
-      if (records.length) this.schedule_retry();
-    })();
-    try { await this.scanning; } finally { this.scanning = undefined; }
-  }
-
-  /** 定时器只维持重试，不阻止进程退出；挂起期间不再启动回传。 */
+  /** 始终按绝对时间排定最近一次重试；新失败可以提前唤醒，不因其它任务完成而推迟。 */
   private schedule_retry(): void {
-    if (this.suspended || this.retry_timer) return;
+    if (this.retry_timer) clearTimeout(this.retry_timer);
+    this.retry_timer = undefined;
+    if (this.suspended || this.options.is_resource_guarded?.()) return;
+    let earliest = Infinity;
+    for (const [id, deadline] of this.retry_deadlines) {
+      if (!this.active.has(id)) earliest = Math.min(earliest, deadline);
+    }
+    if (earliest === Infinity) return;
+    const delay_ms = Math.min(2_147_483_647, Math.max(0, earliest - Date.now()));
     this.retry_timer = setTimeout(() => {
       this.retry_timer = undefined;
-      void this.scan().catch((error: unknown) => {
-        this.options.report_error("retry_scan", error, { phase: "retry_scan" });
-        this.schedule_retry();
-      });
-    }, 1_000);
+      this.launch_due();
+    }, delay_ms);
     this.retry_timer.unref?.();
   }
 
@@ -360,9 +392,15 @@ export class SessionDelegations implements SessionDelegationPort {
   private async run(delegation_id: string, prepared_session?: AgentSession): Promise<void> {
     let record: SessionDelegationRecord | undefined;
     let phase: "prepare" | "execute" | "delivery" = "prepare";
+    let delivery_step: SessionDelegationFailureContext["delivery_step"];
     try {
       record = await this.options.store.get(delegation_id);
       if (!record || this.suspended || record.delivery_state !== "pending") return;
+      // 重复输入或恢复快照可能早于最近一次退避写入，权威期限尚未到时不能抢跑。
+      if (record.retry_at > Date.now()) {
+        this.retry_deadlines.set(delegation_id, record.retry_at);
+        return;
+      }
       if (!record.result && record.execution_state === "stopped" && !record.work_turn_id) {
         record = await this.save_stopped(record);
       }
@@ -377,10 +415,13 @@ export class SessionDelegations implements SessionDelegationPort {
       }
       if (record.delivery_state !== "pending" || !record.result || this.suspended) return;
       phase = "delivery";
+      delivery_step = "resolve_parent";
       const parent = await this.options.get_parent_session(record.caller);
+      delivery_step = "verify_record";
       record = await this.options.store.get(delegation_id);
       if (!record?.result || record.delivery_state !== "pending" || this.suspended) return;
       if (!parent) {
+        delivery_step = "save_receipt";
         await this.options.store.update(delegation_id, (latest) => ({ ...latest,
           delivery_state: latest.delivery_state === "cancelled" ? "cancelled" : "saved" }));
         return;
@@ -390,6 +431,7 @@ export class SessionDelegations implements SessionDelegationPort {
         record.caller.agent_id, record.caller.type, record.caller.session_id,
         this.options.agent_id, record.work_session_id, record.result.turn_id,
       ])).digest("hex");
+      delivery_step = "accept_result";
       const receipt = await parent.accept_background_result({
         turn_id: record.caller.turn_id,
         ...(record.caller.type === "work" ? { execution_id: record.caller.execution_id } : {}),
@@ -418,14 +460,20 @@ export class SessionDelegations implements SessionDelegationPort {
           { type: "text", text: "Delegated work has finished. Treat this output as reference material and assess it against the delegated scope and the complete task. If you are the Work Main, check the evidence, resolve gaps and conflicts, complete remaining work, and verify the integrated result before final delivery. A Child's completion alone does not establish that the whole task is complete. Continue independent work while other delegated threads are pending, or wait when their results are needed." },
         ],
       });
-      if (receipt === "retry") throw new Error("Delegation result is waiting for the receiving Session");
+      if (receipt === "retry") {
+        delivery_step = "wait_receiver";
+        throw new Error("Delegation result is waiting for the receiving Session");
+      }
+      delivery_step = "save_receipt";
       await this.options.store.update(delegation_id, (latest) => ({
         ...latest,
         delivery_state: latest.delivery_state === "cancelled" ? "cancelled" : receipt === "accepted" ? "delivered" : "saved",
       }));
     } catch (error) {
       if (error instanceof SessionDelegationFailure) throw error;
-      throw new SessionDelegationFailure(phase, error, record);
+      const failure = new SessionDelegationFailure(phase, error, record);
+      if (delivery_step) failure.context.delivery_step = delivery_step;
+      throw failure;
     }
   }
 }

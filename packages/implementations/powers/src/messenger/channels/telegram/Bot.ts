@@ -245,6 +245,7 @@ export class TelegramBot extends BaseMessengerChannel {
         },
         executeAndReply: async (params) => {
           await this.executeAndReply(
+            params.is_owner,
             params.chatId,
             params.instructions,
             params.from,
@@ -311,6 +312,7 @@ export class TelegramBot extends BaseMessengerChannel {
    * 执行并回复。
    */
   private async executeAndReply(
+    is_owner: boolean,
     chatId: string,
     instructions: string,
     from?: TelegramUser,
@@ -325,6 +327,7 @@ export class TelegramBot extends BaseMessengerChannel {
       const user_id = from?.id ? String(from.id) : undefined;
       const username = from?.username ? String(from.username) : undefined;
       await this.enqueueMessage({
+        is_owner,
         chatId,
         text: instructions,
         chatType,

@@ -60,6 +60,10 @@
       "types": "./bin/browser.d.ts",
       "import": "./bin/browser.js"
     },
+    "./local/host": {
+      "types": "./bin/local/runtime/LocalHost.d.ts",
+      "import": "./bin/local/runtime/LocalHost.js"
+    },
     "./local": {
       "types": "./bin/local/index.d.ts",
       "import": "./bin/local/index.js"
@@ -89,7 +93,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs",
+    "build": "node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && node scripts/build-host.mjs",
     "migrate:power-config-v2": "node scripts/migrate-power-config-v2.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs test/local/*.test.mjs",
@@ -102,6 +106,7 @@
     "@downcity/downtown": "workspace:^",
     "@downcity/type": "workspace:*",
     "@downcity/workspace-ssh": "workspace:*",
+    "@larksuiteoapi/node-sdk": "^1.73.3",
     "commander": "^15.0.0",
     "dotenv": "^17.4.2",
     "esbuild": "0.28.1",
@@ -112,7 +117,9 @@
     "npm": "11.6.2",
     "picomatch": "^4.0.7",
     "pinyin-pro": "^3.27.0",
+    "playwright-core": "^1.62.1",
     "pnpm": "10.34.9",
+    "qrcode-generator": "^2.0.4",
     "quickjs-emscripten": "0.31.0",
     "smol-toml": "^1.7.1",
     "typescript": "^6.0.3",

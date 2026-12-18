@@ -5,8 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
 import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
-import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository } from "@downcity/city/local";
-import { CliTownHost } from "../runtime/CliTownHost.js";
+import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository, LocalTownHost, resolve_local_agent_model } from "@downcity/city/local";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
 export interface ResourceClientOptions {
@@ -75,7 +74,7 @@ export class ResourceClient {
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
     let store: ResourceStore | undefined;
     let service: ResourceService | undefined;
-    let town_host: CliTownHost | undefined;
+    let town_host: LocalTownHost | undefined;
     let town: Town | undefined;
     try {
       // 租约内重查，避免离线判断与宿主启动之间的竞争。
@@ -85,15 +84,14 @@ export class ResourceClient {
       if (is_model_reference(input.model) && method.startsWith("agent.") && store.database) {
         const town_connections = new TownConnectionRepository(store.database);
         town_connections.migrate();
-        town_host = new CliTownHost({ database: store.database, town_connections });
+        town_host = new LocalTownHost({ database: store.database, town_connections });
         town = new Town("cli_model_selection", town_host.options);
         town_host.attach(town);
       }
       const selection_town = town;
       service = new ResourceService({ root_path: this.root_path, agents: store.agents, groups: store.groups, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
         resolve_model: selection_town ? async (model_id) => {
-          const { resolve_cli_agent_model } = await import("../runtime/AgentAssembly.js");
-          return resolve_cli_agent_model(model_id, selection_town);
+          return resolve_local_agent_model(model_id, selection_town);
         } : undefined,
         power_configuration_agent_ids: power_config
           ? (power_id, config) => power_config.read_power_configuration_agent_ids(this.root_path, power_id, config)

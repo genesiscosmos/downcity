@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { MessengerAccessService } from "../bin/index.js";
+import { MessengerAccessService } from "../bin/messenger.js";
 import { TelegramBot } from "../bin/messenger/channels/telegram/Bot.js";
 
 function create_project_root() {
@@ -29,25 +29,28 @@ function telegram_identity(issuer, chat_type = "private") {
   };
 }
 
-test("Chat Access 按 issuer 隔离并复用 pending request", () => {
+const account = { provider: "telegram", account_id: "telegram-main" };
+
+test("配对码绑定私聊身份，不能跨账号或重复使用", () => {
   const project_root = create_project_root();
   try {
     const service = new MessengerAccessService({ data_path: project_root });
-    const first = service.evaluate(telegram_identity("telegram-main"));
-    const repeated = service.evaluate(telegram_identity("telegram-main"));
-    const other_issuer = service.evaluate(telegram_identity("telegram-backup"));
-
-    assert.equal(first.reason, "request_pending");
-    assert.equal(repeated.request_id, first.request_id);
-    assert.notEqual(other_issuer.principal_id, first.principal_id);
-    assert.notEqual(other_issuer.request_id, first.request_id);
-    assert.equal(service.list_requests("pending").length, 2);
+    const sender = telegram_identity(account.account_id);
+    const first = service.evaluate(sender, account);
+    assert.equal(first.allowed, false);
+    assert.match(first.pairing_code, /^[A-F0-9]{12}$/);
+    assert.equal(service.evaluate(sender, account).pairing_code, first.pairing_code);
+    assert.equal(service.check(sender, account).pairing_code, undefined);
+    assert.throws(() => service.pair({ ...account, account_id: "other" }, first.pairing_code));
+    assert.equal(service.pair(account, first.pairing_code).owner_id, sender.subject_id);
+    assert.throws(() => service.pair(account, first.pairing_code));
+    assert.equal(service.evaluate(sender, account).allowed, true);
   } finally {
     remove_project_root(project_root);
   }
 });
 
-test("Telegram 授权提示保留完整标识符并指向 Desktop Access", () => {
+test("Telegram 在私聊展示配对码，不展示 Agent 或请求编号", () => {
   const project_root = create_project_root();
   try {
     const bot = new TelegramBot(
@@ -72,57 +75,36 @@ test("Telegram 授权提示保留完整标识符并指向 Desktop Access", () =>
     const text = bot.buildAccessBlockedText({
       result: {
         allowed: false,
-        reason: "request_pending",
-        request_id: "req_dFij9rOzsDnDPOVJ",
+        reason: "pairing", scope: "direct", pairing_code: "ABC123456789",
       },
     });
-
-    assert.match(text, /Agent "lucas_whitman"/);
-    assert.match(text, /访问请求：req_dFij9rOzsDnDPOVJ/);
-    assert.match(text, /Desktop 的 Messengers > Access/);
+    assert.match(text, /ABC123456789/);
+    assert.doesNotMatch(text, /lucas_whitman|访问请求/);
   } finally {
     remove_project_root(project_root);
   }
 });
 
-test("approve all、revoke 和 deny 保持明确状态语义", () => {
+test("群聊开关不放宽用户范围；公开聊天不赋予本人身份", () => {
   const project_root = create_project_root();
   try {
     const service = new MessengerAccessService({ data_path: project_root });
-    const pending = service.evaluate(telegram_identity("telegram-main"));
-    assert.ok(pending.request_id);
-
-    const grants = service.approve_request({
-      request_id: pending.request_id,
-      scope: "all",
-      operator: "test",
-    });
-    assert.deepEqual(grants.map((grant) => grant.scope).sort(), ["direct", "group"]);
-    assert.equal(service.evaluate(telegram_identity("telegram-main")).allowed, true);
-    assert.equal(service.evaluate(telegram_identity("telegram-main", "supergroup")).allowed, true);
-
-    assert.equal(service.revoke_grant({
-      principal_id: pending.principal_id,
-      scope: "direct",
-      operator: "test",
-    }), 1);
-    const requested_again = service.evaluate(telegram_identity("telegram-main"));
-    assert.equal(requested_again.reason, "request_pending");
-    assert.ok(requested_again.request_id);
-
-    service.deny_request({
-      request_id: requested_again.request_id,
-      operator: "test",
-    });
-    const denied = service.evaluate(telegram_identity("telegram-main"));
-    assert.equal(denied.reason, "grant_denied");
-    assert.equal(denied.request_id, undefined);
-    assert.equal(service.list_requests("pending").length, 0);
-    assert.throws(() => service.revoke_grant({
-      principal_id: "principal_missing",
-      scope: "all",
-      operator: "test",
-    }), /principal not found/);
+    const sender = telegram_identity(account.account_id);
+    const group = telegram_identity(account.account_id, "supergroup");
+    const other = { ...group, subject_id: "someone-else" };
+    assert.equal(service.evaluate(group, account, true).pairing_code, undefined);
+    const policy = { mode: "selected", user_ids: [sender.subject_id], allow_groups: false };
+    service.configure(account, policy);
+    assert.equal(service.evaluate(sender, account).allowed, true);
+    assert.equal(service.evaluate(group, account).allowed, false);
+    service.configure(account, { ...policy, allow_groups: true });
+    assert.equal(service.evaluate(group, account).allowed, true);
+    assert.equal(service.evaluate(other, account).allowed, false);
+    service.configure(account, { ...policy, mode: "everyone", allow_groups: true });
+    assert.equal(service.evaluate(other, account).allowed, true);
+    assert.equal(service.check(other, account).is_owner, false);
+    service.configure(account, { ...policy, mode: "owner" });
+    assert.equal(service.check(sender, account).allowed, false);
   } finally {
     remove_project_root(project_root);
   }

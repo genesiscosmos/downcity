@@ -10,7 +10,7 @@ import type {
   AgentSessionCollection,
   SessionSystemMessage,
 } from "@downcity/agent";
-import type { City } from "@downcity/city";
+import type { CityHost as City } from "@downcity/city";
 import type { WorkspaceRuntime } from "@downcity/type/workspace";
 
 /** City 为一个 Agent/Workspace 投影的 Power 调用面。 */

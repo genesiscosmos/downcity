@@ -55,6 +55,8 @@ export type ChannelSendActionParams = ChannelMessengerKeyParams & {
  * - 该结构只描述“接收侧”，不包含平台发送参数。
  */
 export type IncomingMessengerMessage = {
+  /** 此条消息入站时由 Bot 账号确认的本人身份；缺失时不能视为本人。 */
+  is_owner?: boolean;
   /** 已通过准入并暂存在本账号私有目录的附件。 */
   files?: import("../runtime/InboundFiles.js").InboundFile[];
   chatId: string;
@@ -102,6 +104,8 @@ export type IncomingMessengerMessage = {
  * 入站 Messenger Access 判定输入。
  */
 export type IncomingMessengerAccessParams = {
+  /** 原消息是否为显式请求本人配对码的私聊命令。 */
+  pairing?: boolean;
   chatId: string;
   chatType?: string;
   user_id?: string;
@@ -184,7 +188,7 @@ export abstract class BaseMessengerChannel {
   protected async sendAccessText(params: {
     /** 平台原始会话 ID，用于发送及隔离会话限频。 */
     chatId: string;
-    /** 已根据 pending/denied 状态生成的准入提示。 */
+    /** 直接回复的配对或访问提示。 */
     text: string;
     /** 当前被阻止的发送者 ID，不代表整个群的授权状态。 */
     user_id: string;
@@ -194,11 +198,14 @@ export abstract class BaseMessengerChannel {
     message_id?: string;
     /** Telegram topic ID，确保反馈留在来源话题。 */
     messageThreadId?: number;
+    /** 区分显式请求的群关联码和普通准入提示的限频窗口。 */
+    group_link?: boolean;
   }): Promise<void> {
     const notice_key = JSON.stringify([
       this.connector_context.account_id,
       params.chatId,
       params.user_id,
+      params.group_link === true,
     ]);
     const current_time = Date.now();
     const last_sent_at = this.access_notice_sent_at.get(notice_key);
@@ -238,26 +245,24 @@ export abstract class BaseMessengerChannel {
   protected buildAccessBlockedText(params: {
     result: IncomingMessengerAccessResult;
   }): string {
-    const agent_id = String(this.connector_context.agent_id || "agent").trim() || "agent";
-    const displayed_agent_id = this.format_access_code(agent_id);
-    if (params.result.reason === "identity_missing") {
-      return "当前平台身份无法识别，请联系管理员检查 Messenger 账号配置。";
+    const { result } = params;
+    if (result.reason === "identity_missing") return "无法识别发送者，请检查账号配置。";
+    if (result.reason === "groups_disabled") return "此 Bot 未开启群聊。";
+    if (result.pairing_code && result.scope === "direct") {
+      return `配对码：${this.format_access_code(result.pairing_code)}（10 分钟内有效）\n在 Desktop 打开此 Bot 的「访问权限」，输入配对码绑定本人。绑定后请重新发送消息。`;
     }
-    const access_target = params.result.scope === "group" ? "群聊" : "私聊";
-    const blocked_text = `当前发送者尚未获得 Agent "${displayed_agent_id}" 的${access_target}访问授权。`;
-    if (params.result.reason === "grant_denied") {
-      return [
-        blocked_text,
-        "访问已被拒绝，请联系管理员在 Desktop 的 Messengers > Access（Messenger Access）中调整授权。",
-      ].join("\n");
+    if (result.reason === "pairing") {
+      if (result.scope === "group") {
+        if (result.group_reference) return `群关联码：${result.group_reference}（10 分钟内有效），仅用于在 Desktop 关联本次发言的成员。`;
+        if (result.is_owner) return "已识别本人。";
+        return "请在 Desktop 查看此 Bot 的访问权限。";
+      }
+      if (result.is_owner) return "你已绑定此 Bot，可以直接聊天。";
+      return `此 Bot 已绑定本人。你的用户 ID：${this.format_access_code(result.subject_id || "")}`;
     }
-    const request_id = String(params.result.request_id || "").trim();
-    return [
-      blocked_text,
-      ...(request_id ? [`访问请求：${this.format_access_code(request_id)}`] : []),
-      "访问请求待审核，请管理员在 Desktop 的 Messengers > Access（Messenger Access）中批准。",
-      "批准后请重新发送消息。",
-    ].join("\n");
+    return result.scope === "direct" && result.subject_id
+      ? `你暂时无法使用此 Bot。你的用户 ID：${this.format_access_code(result.subject_id)}`
+      : "你暂时无法使用此 Bot。";
   }
 
   /**

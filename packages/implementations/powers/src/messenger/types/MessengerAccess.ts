@@ -1,51 +1,49 @@
-/**
- * Messenger Access 领域类型。
- *
- * 关键点（中文）
- * - Messenger Access 只负责外部身份通过当前 Bot Account 进入 Conversation 前的准入判定。
- * - 用户唯一身份由 channel、issuer、subject_id 共同确定。
- * - `all` 仅用于管理命令输入，持久化时展开为 direct/group 两条明确记录。
- */
-
+/** Bot Account 的聊天策略、平台身份与单次入站判定。Owner 只能由可信扫码或 Desktop 配对确定。 */
 import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
 
-/** Messenger Power 对外暴露的 Access Action。 */
-export const MESSENGER_ACCESS_ACTIONS = {
-  /** 读取 Principal、Grant 和 Request 快照。 */
-  snapshot: "access-snapshot",
-  /** 批准待处理 Request。 */
-  approve: "access-approve",
-  /** 拒绝待处理 Request。 */
-  deny: "access-deny",
-  /** 直接设置已知 Principal 的 Access。 */
-  set: "access-set",
-  /** 撤销已知 Principal 的 Access。 */
-  revoke: "access-revoke",
-} as const;
-
-/** Messenger Access 支持的消息范围。 */
+/** 群聊仅增加一道开关，使用和私聊相同的用户列表。 */
 export type MessengerAccessScope = "direct" | "group";
 
-/** Messenger Access 管理入口支持的范围。 */
-export type MessengerAccessScopeInput = MessengerAccessScope | "all";
+/** Bot 账号的可编辑访问范围。 */
+export interface MessengerAccessPolicy {
+  /** owner 仅本人，selected 额外允许指定用户，everyone 允许所有已识别的用户。 */
+  mode: "owner" | "selected" | "everyone";
+  /** 平台用户 ID；切换模式不丢失列表，但仅 selected 模式读取。 */
+  user_ids: string[];
+  /** 用户满足访问范围后是否也允许从群聊进入。 */
+  allow_groups: boolean;
+}
 
-/** Messenger Access Grant 效果。 */
-export type MessengerAccessEffect = "allow" | "deny";
+/** QQ 群身份只对当前账号和该群生效，不能作为私聊凭证。 */
+export interface QqOwnerGroup {
+  /** QQ 群的完整平台聊天地址，包含 group: 前缀。 */
+  chat_id: string;
+  /** 此群中经 Desktop 确认的 member_openid。 */
+  member_id: string;
+  /** 关联时平台返回的群昵称，仅用于方便本人辨认。 */
+  display_name?: string;
+}
 
-/** Messenger Access Request 状态。 */
-export type MessengerAccessRequestStatus =
-  | "pending"
-  | "approved"
-  | "denied"
-  | "expired";
+/** Desktop 读取的账号状态；配对码绝不通过快照返回。 */
+export interface MessengerAccessSnapshot extends MessengerAccessPolicy {
+  /** 平台返回或通过私聊验证的本人 ID，尚未配对时为空。 */
+  owner_id: string | null;
+  /** 仅 QQ 账号返回已确认的群身份，供 Desktop 解除关联。 */
+  owner_groups?: QqOwnerGroup[];
+}
 
-/** Messenger Access 判定原因。 */
-export type MessengerAccessDecisionReason =
-  | "grant_allowed"
-  | "grant_denied"
-  | "request_pending"
-  | "identity_missing";
+/** 仅取自宿主账号配置，不接受渲染层提供的所有者。 */
+export interface MessengerAccessAccount {
+  /** 账号对应的消息平台。 */
+  provider: MessengerDispatchChannel;
+  /** 当前 Bot 的稳定账号 ID。 */
+  account_id: string;
+  /** 微信扫码返回的用户 ID，其他平台忽略。 */
+  user_id?: string;
+}
 
+/** 配对与拒绝均由平台直接回复，不产生模型输入。 */
+export type MessengerAccessDecisionReason = "allowed" | "restricted" | "groups_disabled" | "identity_missing" | "pairing";
 /**
  * Messenger 平台提供的原始身份与消息来源。
  */
@@ -90,73 +88,7 @@ export interface MessengerAccessPrincipal {
   last_chat_type?: string;
 }
 
-/**
- * Messenger Access Grant。
- */
-export interface MessengerAccessGrant {
-  /** Grant 稳定 ID。 */
-  grant_id: string;
-  /** 关联主体 ID。 */
-  principal_id: string;
-  /** Grant 适用范围。 */
-  scope: MessengerAccessScope;
-  /** Allow 或 Deny。 */
-  effect: MessengerAccessEffect;
-  /** 执行该变更的可信操作者。 */
-  created_by: string;
-  /** 创建时间。 */
-  created_at: string;
-  /** 最近更新时间。 */
-  updated_at: string;
-}
-
-/**
- * Messenger Access Request。
- */
-export interface MessengerAccessRequest {
-  /** Request 稳定 ID。 */
-  request_id: string;
-  /** 关联主体 ID。 */
-  principal_id: string;
-  /** 请求准入范围。 */
-  scope: MessengerAccessScope;
-  /** 触发请求的平台会话 ID。 */
-  chat_id: string;
-  /** 触发请求的平台会话类型。 */
-  chat_type: string;
-  /** 当前请求状态。 */
-  status: MessengerAccessRequestStatus;
-  /** 解决该请求的可信操作者。 */
-  resolved_by?: string;
-  /** 创建时间。 */
-  created_at: string;
-  /** 最近一次重复请求时间。 */
-  last_requested_at: string;
-  /** 请求解决时间。 */
-  resolved_at?: string;
-}
-
-/**
- * 带主体详情的请求展示项。
- */
-export interface MessengerAccessRequestView extends MessengerAccessRequest {
-  /** 当前请求对应主体。 */
-  principal: MessengerAccessPrincipal;
-}
-
-/**
- * 带 Grant 的主体展示项。
- */
-export interface MessengerAccessPrincipalView {
-  /** 当前主体。 */
-  principal: MessengerAccessPrincipal;
-  /** 当前主体所有 Grant。 */
-  grants: MessengerAccessGrant[];
-}
-
-/**
- * Messenger Access 入站判定结果。
- */
+/** 连接器对当前消息的处理依据。 */
 export interface MessengerAccessDecision {
   /** 是否允许进入 Agent。 */
   allowed: boolean;
@@ -166,65 +98,23 @@ export interface MessengerAccessDecision {
   scope: MessengerAccessScope;
   /** 稳定判定原因。 */
   reason: MessengerAccessDecisionReason;
-  /** 未批准时创建或复用的 Request ID。 */
-  request_id?: string;
+  /** 仅在原始私聊返回的短期配对码。 */
+  pairing_code?: string;
+  /** QQ 群内指向本次发言者的公开引用，只能由 Desktop 确认。 */
+  group_reference?: string;
+  /** 拒绝时向本人展示的用户 ID，便于加入指定用户列表。 */
+  subject_id?: string;
+  /** 是否为已验证的本人；远程审批仍需单独授权。 */
+  is_owner?: boolean;
 }
 
-/**
- * 批准请求输入。
- */
-export interface ApproveMessengerAccessRequestInput {
-  /** Request ID。 */
-  request_id: string;
-  /** 可选范围覆盖；默认使用请求自身范围。 */
-  scope?: MessengerAccessScopeInput;
-  /** 执行批准的可信操作者。 */
-  operator: string;
-}
-
-/**
- * 拒绝请求输入。
- */
-export interface DenyMessengerAccessRequestInput {
-  /** Request ID。 */
-  request_id: string;
-  /** 可选范围覆盖；默认使用请求自身范围。 */
-  scope?: MessengerAccessScopeInput;
-  /** 执行拒绝的可信操作者。 */
-  operator: string;
-}
-
-/**
- * 撤销 Grant 输入。
- */
-export interface RevokeMessengerAccessGrantInput {
-  /** Principal ID。 */
-  principal_id: string;
-  /** 要撤销的范围。 */
-  scope: MessengerAccessScopeInput;
-  /** 执行撤销的可信操作者。 */
-  operator: string;
-}
-
-/** MessengerAccessService 构造参数。 */
+/** 准入服务的本机存储位置。 */
 export interface MessengerAccessServiceOptions {
   /** Messenger Power 生命周期私有数据根目录。 */
   data_path: string;
 }
 
-/** 直接设置 Principal Grant 的输入。 */
-export interface SetMessengerAccessPrincipalEffectInput {
-  /** Principal 稳定 ID。 */
-  principal_id: string;
-  /** 要设置的 Messenger 消息范围。 */
-  scope: MessengerAccessScopeInput;
-  /** 要写入的 Allow/Deny 效果。 */
-  effect: MessengerAccessEffect;
-  /** 执行设置的可信操作者。 */
-  operator: string;
-}
-
-/** Store 新增或更新 Principal 的输入。 */
+/** 连接器观测到的身份信息。 */
 export interface UpsertMessengerAccessPrincipalInput {
   /** Principal 来源渠道。 */
   channel: MessengerDispatchChannel;
@@ -242,94 +132,4 @@ export interface UpsertMessengerAccessPrincipalInput {
   first_seen_at?: string;
   /** 迁移时提供的最近观测时间。 */
   last_seen_at?: string;
-}
-
-/** Store 新增或更新 Grant 的输入。 */
-export interface UpsertMessengerAccessGrantInput {
-  /** 关联 Principal 稳定 ID。 */
-  principal_id: string;
-  /** Grant 适用范围。 */
-  scope: MessengerAccessScope;
-  /** Grant 的 Allow/Deny 效果。 */
-  effect: MessengerAccessEffect;
-  /** 执行变更的可信操作者。 */
-  operator: string;
-}
-
-/** Store 创建或复用 Request 的输入。 */
-export interface CreateMessengerAccessRequestInput {
-  /** 关联 Principal 稳定 ID。 */
-  principal_id: string;
-  /** 请求准入范围。 */
-  scope: MessengerAccessScope;
-  /** 触发请求的平台会话 ID。 */
-  chat_id: string;
-  /** 触发请求的平台会话类型。 */
-  chat_type?: string;
-}
-
-/** Store 创建或复用 Request 的结果。 */
-export interface CreateMessengerAccessRequestResult {
-  /** 创建或复用后的 Request。 */
-  request: MessengerAccessRequest;
-  /** 本次是否创建了新 Request。 */
-  created: boolean;
-}
-
-/** Store 解决单个 Request 的输入。 */
-export interface ResolveMessengerAccessRequestStoreInput {
-  /** 要解决的 Request ID。 */
-  request_id: string;
-  /** Request 最终状态。 */
-  status: "approved" | "denied";
-  /** 执行操作的可信操作者。 */
-  operator: string;
-}
-
-/** Store 批量解决 Principal pending Request 的输入。 */
-export interface ResolvePendingMessengerAccessRequestsInput {
-  /** 关联 Principal 稳定 ID。 */
-  principal_id: string;
-  /** 要解决的明确范围集合。 */
-  scopes: MessengerAccessScope[];
-  /** Request 最终状态。 */
-  status: "approved" | "denied";
-  /** 执行操作的可信操作者。 */
-  operator: string;
-}
-
-/** Store 写入审计事件的输入。 */
-export interface InsertMessengerAccessAuditEventInput {
-  /** 可选关联 Principal ID。 */
-  principal_id?: string;
-  /** 可选关联 Request ID。 */
-  request_id?: string;
-  /** 稳定审计动作名称。 */
-  action: string;
-  /** 可选 Messenger 消息范围。 */
-  scope?: MessengerAccessScope;
-  /** 可选判定或 Grant 效果。 */
-  decision?: string;
-  /** 可选可信操作者。 */
-  operator?: string;
-  /** 可选结构化审计详情。 */
-  detail?: Record<string, unknown>;
-}
-
-/**
- * 请求列表过滤条件。
- */
-export interface ListMessengerAccessRequestsInput {
-  /** 可选状态过滤。 */
-  status?: MessengerAccessRequestStatus;
-}
-
-/**
- * Messenger Access 快照。
- */
-export interface MessengerAccessSnapshot {
-  /** 当前 Principal 列表。 */
-  principals: MessengerAccessPrincipalView[];
-  /** 当前 Request 列表。 */
-  requests: MessengerAccessRequestView[];
 }

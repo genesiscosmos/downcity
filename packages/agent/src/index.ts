@@ -27,7 +27,9 @@ export { AgentSessionBrowser } from "./session/storage/AgentSessionBrowser.js";
 /** 宿主只读门禁复用存储拥有者的版本与身份规则，不初始化或迁移数据库。 */
 export { AGENT_SESSION_SCHEMA_VERSION, assert_agent_session_schema } from "./session/storage/agent-db/AgentSessionSchema.js";
 export type { AgentSessionBrowserOptions, AgentArchivedSessionAddress } from "./types/store/AgentSessionBrowser.js";
-export type { SessionReadView } from "./types/store/SessionReadView.js";
+export { project_tool_result } from "./model/messages/ToolResultProjection.js";
+export { summarize_session_tool } from "./session/messages/SessionToolSummary.js";
+export type { SessionReadView, SessionReadMessagesInput } from "./types/store/SessionReadView.js";
 export type { SessionReadConfiguration } from "./types/store/SessionReadConfiguration.js";
 export type { SessionArchivedSnapshot } from "./types/store/SessionArchivedSnapshot.js";
 
@@ -54,6 +56,7 @@ export { bound_json, json_bytes, HISTORY_PAGE_MAX_BYTES } from "./model/messages
 export type { SessionBackgroundInput, SessionBackgroundReceipt } from "./types/session/SessionBackgroundInput.js";
 export type { SessionContextResolution } from "./types/agent/SessionContext.js";
 export type {
+  AgentSessionSettings,
   AgentSessionStateKey,
   AgentSessionStateValues,
   RemoteSessionStateKey,

@@ -90,7 +90,7 @@ export function format_host_status(data: Awaited<ReturnType<typeof read_host_sta
     facts.push({ label: t({ zh: "下一步", en: "Next" }), value: t({ zh: `打开 Desktop 或运行 ${start}`, en: `Open Desktop or run ${start}` }) });
     return formatCliBlock({ title: "City", summary: t({ zh: "离线", en: "offline" }), facts });
   }
-  const owner = data.owner === "desktop" ? "Desktop" : "CLI";
+  const owner = data.owner === "desktop" ? "Desktop" : data.owner === "city" ? "City" : "CLI";
   facts.push({ label: "PID", value: String(data.pid) });
   if (data.rpc) {
     const host = field(data.rpc.host);

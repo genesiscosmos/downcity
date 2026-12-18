@@ -382,10 +382,17 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   async archived_snapshot(session_id: string): Promise<import("@downcity/agent").SessionArchivedSnapshot> {
     return await this.archived_read(session_id, "");
   }
-  async archived_messages(session_id: string, input?: ListSessionMessagesInput): Promise<SessionMessagePage> {
+  /** 只读归档中的单个 Part，沿用绑定的 Agent。 */
+  async archived_part(session_id: string, part_id: string, message_id?: string): Promise<import("@downcity/type").SessionMessage["parts"][number]> {
+    const query = new URLSearchParams({ part_id });
+    if (message_id !== undefined) query.set("message_id", message_id);
+    return await this.archived_read(session_id, `/part?${query}`);
+  }
+  async archived_messages(session_id: string, input?: import("@downcity/agent").SessionReadMessagesInput): Promise<SessionMessagePage> {
     const query = new URLSearchParams();
     if (input?.limit !== undefined) query.set("limit", String(input.limit));
     if (input?.before_sequence !== undefined) query.set("before_sequence", String(input.before_sequence));
+    if (input?.detail) query.set("detail", input.detail);
     return await this.archived_read(session_id, `/messages?${query}`);
   }
   async archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration> {

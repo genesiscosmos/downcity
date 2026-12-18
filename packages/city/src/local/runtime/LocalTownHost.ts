@@ -1,21 +1,25 @@
 /**
- * CLI Town 宿主：恢复多连接、固定凭据来源、编排身份事务并拥有 SDK 客户端生命周期。
- * 同一实现用于常驻 CLI City 和持有独占 root 租约的离线命令；不启动监听或进程。
+ * 本地 Town 宿主：恢复多连接、固定凭据来源、编排身份事务并拥有 SDK 客户端生命周期。
+ * 同一实现用于常驻 City 和持有独占 root 租约的离线命令；不启动监听或进程。
  */
-import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "@downcity/city";
-import { ResourceError, UserSessionRepository, TownImageJobRepository, normalize_town_url, TownServiceDispatcher, TOWN_SERVICE_CAPABILITIES } from "@downcity/city/local";
+import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../index.js";
+import { ResourceError } from '../resources/ResourceError.js';
+import { UserSessionRepository } from '../repositories/UserSessionRepository.js';
+import { TownImageJobRepository } from '../repositories/TownImageJobRepository.js';
+import { normalize_town_url } from './TownConnectionMigration.js';
+import { TownServiceDispatcher, TOWN_SERVICE_CAPABILITIES } from '../resources/TownServiceDispatcher.js';
 import { Downtown, type UserSessionCredentials } from "@downcity/downtown";
-import type { CliLocalData } from "./LocalData.js";
+import type { LocalCityData } from "../types/LocalHost.js";
 
 /** 本机管理通道明确允许的 Town 操作。 */
-export const CLI_TOWN_CAPABILITIES = [
+export const LOCAL_TOWN_CAPABILITIES = [
   "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.rename",
   "town.connection.remove", "town.connection.restore", "town.connection.accounts", "town.connection.login", "town.connection.logout",
   "town.connection.whoami", "town.models", "town.services", ...TOWN_SERVICE_CAPABILITIES,
 ] as const;
 
 /** 成对环境来源不读取其他连接凭据，不覆盖持久连接。 */
-export function read_cli_town_environment(): { /** 临时 endpoint。 */ url: string; /** 临时凭据，仅进程内使用。 */ user_token: string } | undefined {
+export function read_local_town_environment(): { /** 临时 endpoint。 */ url: string; /** 临时凭据，仅进程内使用。 */ user_token: string } | undefined {
   const url = process.env.DOWNCITY_DOWNTOWN_URL?.trim();
   const user_token = process.env.DOWNCITY_USER_TOKEN?.trim();
   if (Boolean(url) !== Boolean(user_token)) throw new ResourceError("validation_error", "DOWNCITY_DOWNTOWN_URL and DOWNCITY_USER_TOKEN must be provided together", 2);
@@ -23,7 +27,7 @@ export function read_cli_town_environment(): { /** 临时 endpoint。 */ url: st
 }
 
 /** Town 选项先于 City 构造，attach 之后才允许管理操作。 */
-export class CliTownHost {
+export class LocalTownHost {
   readonly options: TownOptions;
   private town?: Town;
   /** 实际响应 reader 归当前 owner，不随单次管理请求结束释放。 */
@@ -35,11 +39,11 @@ export class CliTownHost {
   /** 历史任务查询客户端按精确授权来源缓存，不影响当前身份。 */
   private readonly image_clients = new Map<string, Downtown>();
 
-  constructor(private readonly data: Pick<CliLocalData, "database" | "town_connections">) {
+  constructor(private readonly data: Pick<LocalCityData, "database" | "town_connections">) {
     // 仅从持有 root 写租约的组合入口构造；通用配置读取不得触发连接迁移。
     data.town_connections.migrate();
     this.sessions = new UserSessionRepository(data.database);
-    const environment = read_cli_town_environment();
+    const environment = read_local_town_environment();
     const connections: Record<string, TownRegistration> = {};
     for (const connection of data.town_connections.list()) {
       const credentials = data.town_connections.credentials(connection.downtown_id);
@@ -71,7 +75,7 @@ export class CliTownHost {
 
   /** 只向管理通道返回非秘密资料；密码、Token 和刷新信息从不进入返回值。 */
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
-    if (!(CLI_TOWN_CAPABILITIES as readonly string[]).includes(method)) throw new ResourceError("capability_missing", "Unsupported Town operation", 5);
+    if (!(LOCAL_TOWN_CAPABILITIES as readonly string[]).includes(method)) throw new ResourceError("capability_missing", "Unsupported Town operation", 5);
     try {
       if ((TOWN_SERVICE_CAPABILITIES as readonly string[]).includes(method)) return await this.service_bridge!.dispatch(method, input);
       return await this.dispatch_operation(method, input);
@@ -154,7 +158,7 @@ export class CliTownHost {
     const results = await Promise.allSettled([...this.owned].map((client) => client.dispose()));
     this.owned.clear(); this.clients.clear();
     const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
-    if (errors.length) throw new AggregateError(errors, "CLI Town client cleanup failed");
+    if (errors.length) throw new AggregateError(errors, "本地 Town client cleanup failed");
   }
 
   private create_auth_adapter(): TownAuthAdapter {

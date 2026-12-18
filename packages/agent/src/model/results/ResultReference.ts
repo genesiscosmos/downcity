@@ -4,9 +4,9 @@
  * 分支可先验证本地复制的 Part 和保留的引用，再退回原会话；不得接受内容不同的同名 Part。
  */
 import { createHash } from "node:crypto";
-import { default_result_bytes, content_result_bytes, max_result_bytes, type ModelJsonValue, type SessionAgentToolPart } from "@downcity/type";
+import type { ModelJsonValue, SessionAgentToolPart } from "@downcity/type";
 import { project_tool_result } from "../messages/ToolResultProjection.js";
-import { DISCLOSURE_VERSION, result_bytes } from "./ResultDisclosure.js";
+import { DISCLOSURE_VERSION, PREVIEW_TOKENS, RESULT_TOKENS, result_tokens } from "./ResultDisclosure.js";
 import { assert_session_id } from "../../session/SessionIdentity.js";
 import type { ResultLocation, ResultSnapshot } from "@/types/model/ResultReference.js";
 
@@ -15,6 +15,17 @@ export type { ResultLocation, ResultSnapshot } from "@/types/model/ResultReferen
 /** 只对已清理的阅读值计算固定格式摘要。 */
 export function result_digest(value: ModelJsonValue): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("base64url");
+}
+
+/**
+ * Part 定位符进入每个预览和续读页。限制转义后的长度，避免供应商的超长 ID 占满预览。
+ * 独立前缀与普通 tool: 身份互斥；原始 tool_call_id 仍完整用于模型协议及工具事件匹配。
+ */
+export function tool_part_id(tool_call_id: string): string {
+  // 扣除 JSON 字符串的两个引号，最多直接嵌入 64 个转义后的字节。
+  return Buffer.byteLength(JSON.stringify(tool_call_id)) - 2 <= 64
+    ? `tool:${tool_call_id}`
+    : `tool-hash:${result_digest(tool_call_id)}`;
 }
 
 /** 生成可跨重启解析的引用；调用方只在持久化成功后向模型发布。 */
@@ -61,7 +72,13 @@ function assert_json_value(value: unknown, ancestors = new Set<object>()): void 
 
 /** Enforce the persisted v10 Tool contract without deriving or replacing its fixed view. */
 export function assert_tool_terminal(part: SessionAgentToolPart): void {
-  if (part.disclosure_version !== undefined && part.disclosure_version !== 1 && part.disclosure_version !== DISCLOSURE_VERSION) {
+  if (part.detail !== undefined || part.preview !== undefined) throw new Error("tool_summary_not_canonical");
+  if (part.summary !== undefined) {
+    if (!part.summary || typeof part.summary !== "object" || Array.isArray(part.summary)) throw new Error("tool_summary_invalid");
+    assert_json_value(part.summary);
+    if (Buffer.byteLength(JSON.stringify(part.summary)) > 8192) throw new Error("tool_summary_too_large");
+  }
+  if (part.disclosure_version !== undefined && part.disclosure_version !== 1 && part.disclosure_version !== 2 && part.disclosure_version !== DISCLOSURE_VERSION) {
     throw new Error("tool_disclosure_version_unsupported");
   }
   const terminal = part.state === "completed" || part.state === "failed";
@@ -75,19 +92,26 @@ export function assert_tool_terminal(part: SessionAgentToolPart): void {
     throw new Error("tool_terminal_snapshot_required");
   }
   assert_json_value(part.model_output);
-  // 历史首次视图沿用原格式的预算，不按当前工具配置重新生成或放宽。
-  const budget = part.disclosure_version === 1 ? default_result_bytes : part.disclosure_budget;
-  if (part.disclosure_version === 1 ? part.disclosure_budget !== undefined
-    : budget !== default_result_bytes && budget !== content_result_bytes && budget !== max_result_bytes) {
-    throw new Error("tool_disclosure_budget_invalid");
-  }
-  if (result_bytes(part.model_output) > budget!) throw new Error("result_disclosure_budget_exceeded");
   const view = part.model_output;
-  if (view && typeof view === "object" && !Array.isArray(view) && view.view === "folded_result"
-    && (view.result_ref !== part.result_ref || view.status !== part.state)) {
+  const folded = view && typeof view === "object" && !Array.isArray(view) && view.view === "folded_result";
+  if (folded && (view.result_ref !== part.result_ref || view.status !== part.state)) {
     throw new Error("tool_terminal_model_view_conflict");
   }
+  // 只校验写入时的计量规则，绝不按今天的阈值重新生成历史首次视图。
+  if (part.disclosure_version === DISCLOSURE_VERSION) {
+    if (part.disclosure_budget !== RESULT_TOKENS) throw new Error("tool_disclosure_budget_invalid");
+    if (result_tokens(view) > (folded ? PREVIEW_TOKENS : RESULT_TOKENS)) throw new Error("result_disclosure_budget_exceeded");
+  } else {
+    const budget = part.disclosure_version === 1 ? 16_384 : part.disclosure_budget;
+    if ((part.disclosure_version === 1 && part.disclosure_budget !== undefined)
+      || (budget !== 16_384 && budget !== 32_768 && budget !== 65_536)) throw new Error("tool_disclosure_budget_invalid");
+    if (Buffer.byteLength(JSON.stringify(view)) > budget) throw new Error("result_disclosure_budget_exceeded");
+  }
   const snapshot = parse_result_ref(part.result_ref);
+  // 完整视图必须等于隐私投影的摘要，拒绝错误的共享标记将原始二进制带入上下文。
+  if (part.disclosure_version === DISCLOSURE_VERSION && !folded && result_digest(view) !== snapshot.digest) {
+    throw new Error("tool_terminal_model_view_conflict");
+  }
   if (snapshot.part_id !== part.part_id || snapshot.digest !== result_digest(tool_result_value(part))) {
     throw new Error("tool_terminal_result_ref_conflict");
   }

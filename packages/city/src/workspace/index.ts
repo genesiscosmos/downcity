@@ -18,3 +18,5 @@ export {
 export type { WorkspaceOptions } from "@/types/workspace/Workspace.js";
 export type { LocalFileSystemOptions } from "@/types/workspace/LocalFileSystem.js";
 export type * from "@downcity/type/workspace";
+
+export { workspace_tool_summary } from "./tool/ToolSummary.js";

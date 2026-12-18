@@ -73,6 +73,7 @@ class RemoteAgentSessions implements AgentSessions<RemoteAgentSession> {
     const snapshot = await this.transport.archived_snapshot(session_id);
     if (snapshot.session_id !== session_id || !snapshot.archived) throw new Error("session_address_conflict");
     return { ...snapshot,
+      part: async (part_id, message_id) => { this.assert_open(); return await this.transport.archived_part(session_id, part_id, message_id); },
       messages: async input => { this.assert_open(); return await this.transport.archived_messages(session_id, input); },
       configuration: async () => { this.assert_open(); return await this.transport.archived_configuration(session_id); },
       read_context_usage: async () => { this.assert_open(); return await this.transport.archived_context_usage(session_id); },

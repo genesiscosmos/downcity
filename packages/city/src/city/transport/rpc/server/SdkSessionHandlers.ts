@@ -51,6 +51,7 @@ export async function handle_sdk_session_rpc_request(params: {
 
   switch (request.method) {
     case "sdk.sessions.archived.get":
+    case "sdk.sessions.archived.part":
     case "sdk.sessions.archived.messages":
     case "sdk.sessions.archived.configuration":
     case "sdk.sessions.archived.interactions":
@@ -63,7 +64,8 @@ export async function handle_sdk_session_rpc_request(params: {
         return true;
       }
       const view = await options.sessions.read_archived(session_id);
-      const data = request.method === "sdk.sessions.archived.messages" ? await view.messages(request.params.input)
+      const data = request.method === "sdk.sessions.archived.part" ? await view.part(request.params.part_id ?? "", request.params.message_id)
+        : request.method === "sdk.sessions.archived.messages" ? await view.messages(request.params.input)
         : request.method === "sdk.sessions.archived.configuration" ? await view.configuration()
         : request.method === "sdk.sessions.archived.interactions" ? await view.interactions()
         : request.method === "sdk.sessions.archived.context_usage" ? await view.read_context_usage()

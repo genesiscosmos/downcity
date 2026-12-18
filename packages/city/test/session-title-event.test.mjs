@@ -191,9 +191,10 @@ test("Session logs title generation failure without blocking the session", async
     path: agent_path,
   });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
     workspaces: [workspace],
-  });
+  }).host;
   const agent = new Agent({
     id: "title_log_agent",
     model: create_failing_title_model(),

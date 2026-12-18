@@ -5,9 +5,10 @@
  * 串行写入 Agent Message 状态与运行缓存。它不理解 UI Message 或 Provider 私有事件。
  */
 
+import { tool_summary_facts } from "./SessionToolSummary.js";
 import type { ModelStreamEvent, SessionAgentContent, SessionAgentErrorPart, SessionAgentMessage, SessionAgentMessagePart, SessionAgentInputPart, SessionInputContent, SessionAgentToolPart } from "@downcity/type";
 import { finalize_tool } from "@/model/results/ToolTerminal.js";
-import { assert_tool_terminal } from "@/model/results/ResultReference.js";
+import { assert_tool_terminal, tool_part_id } from "@/model/results/ResultReference.js";
 import type { SessionAgentMessageState } from "@/session/messages/SessionAgentMessageState.js";
 import type { SessionMessageCache } from "@/session/messages/SessionMessageCache.js";
 import { to_session_json_value } from "@/session/messages/SessionJsonValue.js";
@@ -114,10 +115,14 @@ export class SessionAgentMessageWriter {
         location: { session_id: message.session_id, message_id: message.message_id,
           message_sequence: message.sequence, part_id: tool.part_id, type: this.type },
         state: result.succeeded ? "completed" : "failed", output: result.output,
-        disclosed: result.disclosed, result_budget: result.result_budget,
+        disclosed: result.disclosed,
         ...(!result.succeeded ? { error: read_tool_error(result.output) } : {}),
       });
       if (terminal === tool) return structuredClone(tool);
+      if (result.summarize) {
+        const summary = tool_summary_facts(terminal, part => result.summarize!(structuredClone(part)));
+        if (summary) terminal.summary = summary;
+      }
       // Terminal and first model view are committed atomically before publishing a reference.
       await this.state.commit_parts(this.message_id, [{ ...terminal, tool_name: result.tool_name }]);
       // Tool 结果向外返回时隔离缓存引用，后续 delta 可以安全共享稳定 Parts。
@@ -434,7 +439,7 @@ export class SessionAgentMessageWriter {
       throw new Error(`Assistant canonical Tool Part already exists: ${tool_call_id}`);
     }
     await this.upsert_part({
-      part_id: `tool:${tool_call_id}`,
+      part_id: tool_part_id(tool_call_id),
       sequence: this.next_part_sequence(),
       step_id: this.require_step_id(),
       type: "tool",

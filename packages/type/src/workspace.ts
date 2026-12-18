@@ -8,6 +8,8 @@ export type {
 export type * from "./types/storage/Records.js";
 export type { FileSystem, FileRangeReader, WorkspaceDirectoryEntry } from "./types/workspace/FileSystem.js";
 export type * from "./types/workspace/FileTool.js";
+/** 本地和 SSH 的文件源读取窗口，独立于模型可见的工具结果预算。 */
+export const file_read_window_bytes = 32 * 1024;
 export { expected_file_version, observe_file_version } from "./types/workspace/FileObservation.js";
 export { estimate_image_tokens, read_image_dimensions, image_header_bytes, unknown_image_tokens, type ImageDimensions } from "./types/workspace/ImageBudget.js";
 export { max_explicit_media_bytes, max_request_media_bytes, file_read_version } from "./types/workspace/AttachmentPolicy.js";

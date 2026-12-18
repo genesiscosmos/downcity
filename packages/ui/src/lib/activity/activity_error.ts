@@ -39,5 +39,5 @@ export function activity_error_original(tool: SessionAgentToolPart): string | un
 
 /** 只有本次调用信封失败；不从目标对象的 state/status/failure 猜测。 */
 export function activity_call_failed(tool: SessionAgentToolPart): boolean {
-  return tool.state === "failed" || tool.state === "completed" && object_value(tool.output)?.success === false;
+  return tool.state === "failed" || tool.state === "completed" && (tool.detail === "summary" ? tool.summary : object_value(tool.output))?.success === false;
 }

@@ -101,6 +101,20 @@ function failure_result(error: unknown): PowerActionResult<PowerJsonObject> {
 export class WebPower implements PowerDefinition {
   /** 当前 power 稳定名称。 */
   readonly name = "web";
+  /** 只记录本次调用明确可展示的字段，不保存正文、stdin 或完整参数。 */
+  readonly summarize: import("@downcity/type").SessionToolSummarizer = part => {
+    const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    const { action, args: raw_args } = record(part.input);
+    const args = record(raw_args);
+    const data = record(record(part.output).data);
+    const facts: import("@downcity/type").JsonObject = {};
+    if (typeof action === "string") facts.action = action;
+    if (typeof args.query === "string") facts.query = args.query.slice(0, 240);
+    if (typeof data.title === "string") facts.title = data.title.slice(0, 240);
+    if (Array.isArray(data.items)) facts.count = data.items.length;
+    facts.has_detail = Boolean(data.content || part.state === "failed");
+    return facts;
+  };
 
   /** 插件标题。 */
   readonly title = "Web";
@@ -380,7 +394,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.open]: create_action({
-      result_budget: "content",
       description: "Read a known URL with the configured document provider.",
       returns: "url, title, text, truncated",
       access: "read",
@@ -402,7 +415,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_create_session]: create_action({
-      result_budget: "content",
       description: "Create a browser session with an optional initial URL.",
       returns: "session_id, provider, url",
       access: "write",
@@ -423,7 +435,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_observe]: create_action({
-      result_budget: "content",
       description: "Observe the current browser page as text and an optional screenshot.",
       returns: "url, title, text, screenshot_path",
       access: "read",
@@ -439,7 +450,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_act]: create_action({
-      result_budget: "content",
       description: "Execute one deterministic browser action and return the resulting observation.",
       returns: "ok, action, url, observation",
       access: "write",
@@ -463,7 +473,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_semantic_act]: create_action({
-      result_budget: "content",
       description: "Execute one natural-language browser action through a semantic provider.",
       returns: "ok, instruction, url, observation",
       access: "write",
@@ -486,7 +495,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_extract]: create_action({
-      result_budget: "content",
       description: "Extract text from the page body or a CSS selector.",
       returns: "url, text, truncated, selector",
       access: "read",
@@ -503,7 +511,6 @@ export class WebPower implements PowerDefinition {
     }),
 
     [WEB_POWER_ACTIONS.browser_semantic_extract]: create_action({
-      result_budget: "content",
       description: "Extract page content through a semantic provider.",
       returns: "url, text, extracted, truncated",
       access: "read",

@@ -7,7 +7,7 @@ import path from "node:path";
 import { is_model_reference, type ModelReference } from "@downcity/type";
 import type { AgentBehavior, AgentOptions } from "@downcity/agent";
 import type { ModelClient } from "@downcity/type";
-import type { City } from "../../city/runtime/City.js";
+import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { PowerSourceCatalog } from "../types/PowerSourceHost.js";

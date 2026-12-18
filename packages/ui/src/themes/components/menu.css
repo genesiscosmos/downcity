@@ -1,5 +1,7 @@
 /** Menu color contract shared by SDK primitives and Desktop adapters; drawing lives in styles. */
 :where(:root), [data-theme] {
+  /* 嵌套主题沿用各自的默认边框，避免继承外层菜单的强调色。 */
+  --menu-border: initial;
   --menu-item-focus-ring: var(--tone-neutral-border-strong);
   --menu-danger-foreground: var(--tone-danger-text);
   --menu-danger-hover-background: var(--tone-danger-fill-subtle);
@@ -9,6 +11,10 @@
   --menu-danger-active-background: var(--tone-danger-fill-strong);
   --menu-danger-active-foreground: var(--tone-danger-text-strong);
   --menu-danger-focus-ring: var(--tone-danger-border-strong);
+}
+
+[data-theme="downcity"]:where(:not(.dark, [data-mode="dark"])) {
+  --menu-border: var(--palette-neutral-6);
 }
 
 .dc-menu-item:where([data-variant="destructive"], [data-tone="danger"]) {

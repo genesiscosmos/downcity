@@ -10,7 +10,7 @@
  * - 这一层存在的意义是让上下文注入点唯一：工具实现永远拿到完整的 ToolCallContext。
  */
 
-import type { ModelMessage, ModelJsonValue, ToolResultBudget, ToolResultBudgetSelector } from "@downcity/type";
+import type { ModelMessage, ModelJsonValue } from "@downcity/type";
 
 /** 一次模型工具调用自身携带的信息。 */
 export interface ToolCallSite {
@@ -37,12 +37,12 @@ export interface PreparedAgentToolInput {
 
 /** 已完成 Session 上下文绑定的工具；执行时只需补充本次调用信息。 */
 export interface BoundAgentTool<TInput = unknown, TOutput = unknown> {
+  /** 可选纯函数，提取公开展示摘要；不接收运行上下文或私密替换后的参数。 */
+  readonly summarize?: import("@downcity/type").SessionToolSummarizer;
   /** 面向模型的工具用途说明。 */
   readonly description?: string;
   /** JSON Schema 或可转换为 JSON Schema 的输入定义。 */
   readonly input_schema: unknown;
-  /** 注册时明确声明的结果预算；聚合工具按输入动作选择，省略为普通预算。 */
-  readonly result_budget?: ToolResultBudget | ToolResultBudgetSelector<TInput>;
   /** Tool 执行前的统一输入预处理；缺少时原样执行。 */
   readonly prepare_input?: (
     input: ModelJsonValue,

@@ -102,7 +102,7 @@ type AgentSessionsOptions = {
   session_composer?: SessionComposer;
 
   /** 所属 Agent 的模型定义；集合只把同一只读引用传给 Session。 */
-  agent: Pick<Agent, "model" | "approval_mode" | "resolve_model">;
+  agent: Pick<Agent, "model" | "approval_mode" | "resolve_model" | "context_windows">;
 
   /** 缓存实例时立即装配 Agent 级观察；返回的订阅在释放实例时一并解除。 */
   observe_session?: (session: AgentManagedSession) => () => void;
@@ -827,6 +827,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
         model: execution_model,
         // 可信执行配置只冻结模型；审批策略始终属于实际执行 Agent。
         get approval_mode() { return executing_agent.approval_mode; },
+        get context_windows() { return executing_agent.context_windows; },
       }) : this.agent,
       get_program_executor: profile ? undefined : context.get_program_executor,
       get_hooks: () => { assert_profile(); return profile?.resources.session_hooks ?? context.get_hooks(); },

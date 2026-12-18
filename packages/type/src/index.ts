@@ -4,12 +4,11 @@
  * 导出跨 package 的稳定协议与共享模型流期限，业务执行和恢复由各 SDK 负责。
  */
 
-export { default_result_bytes, content_result_bytes, max_result_bytes, tool_result_bytes, type ToolResultBudget, type ToolResultBudgetSelector } from "./types/model/ToolResultBudget.js";
-
 export { format_model_source, parse_model_source, read_model_config, type ModelParams, type ModelConfig } from "./types/model/ModelConfig.js";
 export { normalize_agent_role } from "./AgentIdentity.js";
 export { validate_ui_action, read_ui_action, type UIActionPayload, type UIActionSubmission, type UIActionData } from "./types/session/UIAction.js";
 
+export * from "./types/session/ContextWindow.js";
 export type { SessionContextUsage, SessionContextUsageState, SessionRuntimeSnapshot, SessionRuntimeState } from "./types/session/SessionRuntime.js";
 export type { SessionPromptActor } from "./types/session/SessionPromptActor.js";
 

@@ -25,6 +25,8 @@ export type SessionTurnInputInput = Omit<SessionInputContent, "input_id"> & {
 export interface SessionTurnContextInit extends SessionCallContext {
   /** Turn 开始时从所属 Agent 读取的模型；后续 Agent 重配不改变本次执行依赖。 */
   model?: ModelClient;
+  /** Turn 启动时捕获的会话窗口上限，省略时自动。 */
+  context_window?: number;
   /** 当前执行所属的 Session 标识。 */
   session_id: string;
 
@@ -71,6 +73,8 @@ export interface SessionTurnContextInit extends SessionCallContext {
 export interface SessionTurnContext {
   /** 本轮唯一的模型执行依赖，整个 Turn 和本轮压缩共用；没有模型的恢复收口可以为空。 */
   readonly model: ModelClient | undefined;
+  /** 整轮固定的会话窗口上限，模型解析完成后再按真实容量收紧。 */
+  readonly context_window?: number;
   /** 当前运行的稳定身份与项目归属。 */
   readonly session: SessionDescriptor & {
     /** 当前执行所属的 Session 标识。 */

@@ -25,8 +25,8 @@ export interface ActivityItemProps {
   open?: boolean;
   /** 本地状态的初始展开选择；受控 open 优先。 */
   default_open?: boolean;
-  /** 请求改变展开状态；宿主可先确认草稿或保持阅读锚点。 */
-  on_open_change?: (open: boolean) => void;
+  /** 请求改变展开状态；原生交互附带触发标题，供宿主保持阅读锚点。 */
+  on_open_change?: (open: boolean, header?: HTMLElement) => void;
   /** 详情 region 的可访问名称；未提供时引用当前头部。 */
   detail_label?: string;
   /** 条目表面、位置或领域语气样式；不替代面板内容排版。 */
@@ -72,5 +72,5 @@ export interface ActivityItemState {
   /** 可选的具体结果名称，用于 Header 和 region。 */
   detail_label?: string;
   /** 头部请求翻转状态；确认与持久化由宿主回调决定。 */
-  toggle: () => void;
+  toggle: (header?: HTMLElement) => void;
 }

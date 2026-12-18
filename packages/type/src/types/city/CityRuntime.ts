@@ -25,6 +25,8 @@ export interface PowerSurface {
 
 /** 主体加入容器后可以使用的容器运行环境。 */
 export interface CityRuntime {
+  /** City 级普通会话窗口策略，Agent 在每轮开始时读取。 */
+  readonly context_window?: import("../session/ContextWindow.js").ContextWindowPolicy;
   /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */
   readonly program_executor?: import("../session/SessionProgram.js").SessionProgramExecutor;
   /** 容器为主体私有运行数据提供的底层存储。 */

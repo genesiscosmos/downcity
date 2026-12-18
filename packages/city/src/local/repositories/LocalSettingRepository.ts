@@ -1,10 +1,22 @@
 /** 本地明文设置仓储。 */
 
+import { read_context_window, type ContextWindowPolicy } from "@downcity/type";
 import type { LocalDatabase } from "@/local/database/LocalDatabase.js";
 
 /** 管理平台级 JSON 键值配置。 */
 export class LocalSettingRepository {
   constructor(private readonly database: LocalDatabase) {}
+
+  /** 当前数据根的默认窗口，由 Desktop 和 CLI 在 City 启动时恢复。 */
+  get context_window(): ContextWindowPolicy | undefined {
+    return read_context_window(this.get("city.context_window") ?? undefined);
+  }
+
+  /** 清除后回到模型默认容量，不写入下级策略。 */
+  set context_window(value: ContextWindowPolicy | undefined) {
+    if (value === undefined) this.remove("city.context_window");
+    else this.set("city.context_window", read_context_window(value));
+  }
 
   /** 读取一个结构化设置。 */
   get<T>(key_input: string): T | null {

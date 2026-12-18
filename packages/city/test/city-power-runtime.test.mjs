@@ -59,10 +59,11 @@ test("City owns one Power instance and exposes it to every Agent", async () => {
   const scope_a = create_scope("a");
   const scope_b = create_scope("b");
   const city = new City({
+    name: "test",
     powers: [power],
     workspaces: [scope_a.workspace, scope_b.workspace],
     agents: [scope_a.agent, scope_b.agent],
-  });
+  }).host;
 
   await Promise.all([
     scope_a.agent.sessions.create({ workspace: scope_a.workspace }),
@@ -96,7 +97,7 @@ test("City dynamically adds and removes one Power for every Agent", async () => 
   const events = [];
   const power = new ObservablePower(events);
   const scope = create_scope("dynamic");
-  const city = new City({ workspaces: [scope.workspace], agents: [scope.agent] });
+  const city = new City({ name: "test", workspaces: [scope.workspace], agents: [scope.agent] }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
 
   await city.powers.add(power);
@@ -132,10 +133,11 @@ test("City creates a fresh PowerContext for every call", async () => {
   };
   const scope = create_scope("fresh-context");
   const city = new City({
+    name: "test",
     powers: [power],
     workspaces: [scope.workspace],
     agents: [scope.agent],
-  });
+  }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
   const runtime = city.powers.scope({
     agent_id: scope.agent.id,
@@ -173,6 +175,7 @@ test("PowerContext captures one deeply immutable Config snapshot per call", asyn
   };
   const scope = create_scope("config-snapshot");
   const city = new City({
+    name: "test",
     powers: [power],
     workspaces: [scope.workspace],
     agents: [scope.agent],
@@ -185,7 +188,7 @@ test("PowerContext captures one deeply immutable Config snapshot per call", asyn
       }),
       notifications: () => ({ publish: async () => {}, dismiss: async () => {} }),
     },
-  });
+  }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
   const runtime = city.powers.scope({
     agent_id: scope.agent.id,
@@ -228,10 +231,11 @@ test("Agent removal does not own or dispose the City Power", async () => {
   };
   const scope = create_scope("detach");
   const city = new City({
+    name: "test",
     powers: [power],
     workspaces: [scope.workspace],
     agents: [scope.agent],
-  });
+  }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
 
   const action = city.powers.scope({
@@ -274,10 +278,11 @@ test("City 撤销 Power 入口后等待执行中的 Session Hook，再释放实�
   };
   const scope = create_scope("hook-removal");
   const city = new City({
+    name: "test",
     powers: [power],
     workspaces: [scope.workspace],
     agents: [scope.agent],
-  });
+  }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
   const runtime = city.powers.scope({
     agent_id: scope.agent.id,
@@ -298,7 +303,7 @@ test("City 撤销 Power 入口后等待执行中的 Session Hook，再释放实�
 });
 
 test("City rejects a second instance with the same Power ID", async () => {
-  const city = new City({ powers: [new ObservablePower([])] });
+  const city = new City({ name: "test", powers: [new ObservablePower([])] }).host;
   await assert.rejects(city.powers.add(new ObservablePower([])), {
     message: "Power already exists in City: observable",
   });
@@ -306,7 +311,7 @@ test("City rejects a second instance with the same Power ID", async () => {
 });
 
 test("City Power add exposes asynchronous initialization failure", async () => {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const power = new ObservablePower([]);
   power.name = "broken-initialize";
   power.initialize = async () => {
@@ -340,9 +345,10 @@ test("City never publishes a Power whose initialization fails", async () => {
     throw new Error("initialize-failed");
   };
   const city = new City({
+    name: "test",
     workspaces: [scope_a.workspace, scope_b.workspace],
     agents: [scope_a.agent, scope_b.agent],
-  });
+  }).host;
   await Promise.all([
     scope_a.agent.sessions.create({ workspace: scope_a.workspace }),
     scope_b.agent.sessions.create({ workspace: scope_b.workspace }),
@@ -397,7 +403,7 @@ test("City initializes one Power instance and disposes it on close", async () =>
       },
     }),
   };
-  const city = new City({ powers: [registration] });
+  const city = new City({ name: "test", powers: [registration] }).host;
 
   assert.deepEqual(await Promise.all([
     city.powers.invoke("main-test", "ping", { order: 1 }),
@@ -420,6 +426,7 @@ test("City waits for an active Power host action before disposal", async () => {
     mark_action_started = resolve;
   });
   const city = new City({
+    name: "test",
     powers: [{
       readme: import.meta.filename,
       has_config: false,
@@ -445,7 +452,7 @@ test("City waits for an active Power host action before disposal", async () => {
         },
       }),
     }],
-  });
+  }).host;
 
   const invocation = city.powers.invoke("host-lease", "wait");
   await action_started;
@@ -460,7 +467,7 @@ test("City waits for an active Power host action before disposal", async () => {
 });
 
 test("City close immediately rejects new Power operations", async () => {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const closing = city.close();
 
   assert.throws(
@@ -477,6 +484,7 @@ test("City close immediately rejects new Power operations", async () => {
 test("City config actions use the Power-owned config store", async () => {
   const requests = [];
   const city = new City({
+    name: "test",
     power_host: {
       config(power_id) {
         requests.push(power_id);
@@ -503,7 +511,7 @@ test("City config actions use the Power-owned config store", async () => {
         },
       }),
     }],
-  });
+  }).host;
 
   assert.deepEqual(
     await city.powers.invoke_config("config-main", "read"),

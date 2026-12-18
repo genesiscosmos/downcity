@@ -10,7 +10,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { Downtown } from "@downcity/downtown";
 import type { ModelClient } from "@downcity/type";
-import type { City } from "../../city/runtime/City.js";
+import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { CityPowerBatch } from "../../city/types/CityPowerBatch.js";
 import { bind_power_source } from "./PowerSourceEntry.js";
 import type { PowerSourceRuntime, PowerSourceRecord, PowerSourceCapabilityCounts, PowerSourceError } from "../types/PowerSource.js";
@@ -255,7 +255,7 @@ export class PowerSourceHost implements PowerSourceRuntime {
 }
 
 /** Power仅使用 City 唯一 Town，不读取全局连接或创建平行目录。 */
-function get_town(city: import("../../city/runtime/City.js").City) { return city.town; }
+function get_town(city: City) { return city.town; }
 
 /** 在初始化或发布任何条目前校验全部导出与各类型本地 ID。 */
 function validate_power_contributions(value: unknown): PowerModule {

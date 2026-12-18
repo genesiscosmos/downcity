@@ -26,6 +26,8 @@ export interface MarkdownViewProviderProps {
   text_size?: MarkdownViewTextSize;
   /** 将已校验的图片路径解析为宿主资源 URL；返回 undefined 时不加载图片。 */
   resolve_image_src?: (src: string, document_url?: string) => string | undefined;
+  /** 以文件形式将完整 SVG 写入系统剪贴板，写入失败时拒绝。未提供时隐藏全屏文件复制按钮。 */
+  copy_mermaid_svg_file?: (svg: string) => Promise<void>;
   /** 翻译图表操作等辅助文本；未提供时使用内置英文文案。 */
   translate?: (key: string) => string;
 }

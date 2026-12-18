@@ -6,6 +6,8 @@ import type { SessionExecutionProfileReference } from "../agent/SessionExecution
 
 /** 宿主绑定只随具体选择一起保存。继承配置从所属 Agent 动态取得授权。 */
 export interface StoredSessionModel {
+  /** 会话的独立窗口策略，auto 跳过上级限制。 */
+  context_window?: import("@downcity/type").ContextWindowPolicy;
   /** Session 自己选择的地址与参数。 */
   config: import("@downcity/type").ModelConfig;
   /** 明确选择时捕获的非秘密授权身份，未绑定的独立客户端为 null。 */

@@ -79,3 +79,9 @@ export type { AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResu
 
 export { read_power_manifest, resolve_power_entry } from "./powers/PowerManifest.js";
 export type { PowerManifest } from "./powers/PowerManifest.js";
+
+export { local_agent_profiles } from './runtime/LocalResources.js';
+export { create_local_agent, resolve_local_agent_model } from './runtime/AgentAssembly.js';
+export { create_local_data, with_local_data } from './runtime/LocalData.js';
+export { LocalTownHost } from './runtime/LocalTownHost.js';
+export type { LocalHostOptions, LocalCityData } from './types/LocalHost.js';

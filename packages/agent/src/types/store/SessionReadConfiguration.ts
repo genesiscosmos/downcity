@@ -5,6 +5,8 @@ import type { SessionExecutionProfileReference } from "../agent/SessionExecution
 export interface SessionReadConfiguration {
   /** 会话自己的选模配置，省略时跟随 Agent，不公开授权。 */
   model?: import("@downcity/type").ModelConfig;
+  /** 会话的独立窗口策略，auto 跳过上级限制。 */
+  context_window?: import("@downcity/type").ContextWindowPolicy;
   /** 不可变执行配置引用，仅作为持久化事实展示。 */
   execution_profile?: SessionExecutionProfileReference;
 }

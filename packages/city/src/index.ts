@@ -7,7 +7,10 @@
  */
 
 export type { CityEnvironment, CityPersistence, CityUserProfile } from "./city/types/CityEnvironment.js";
-export { City } from "./city/runtime/City.js";
+export { City } from "./city/City.js";
+export type { CityAgent, CityAgentInput, CitySession, CitySessionInfo } from "./city/types/CitySession.js";
+export type { CityOptions, CityCreateOptions, CityEndpointOptions, CityStatus } from "./city/types/CityOptions.js";
+export type { CityCore as CityHost } from "./city/runtime/CityCore.js";
 export type { CityCreateAgent, CityCreateAgentInput } from "./city/types/CityCreateAgent.js";
 export { Agent, Group } from "@downcity/agent";
 export { RemoteAgent } from "./remote/RemoteAgent.js";
@@ -48,7 +51,6 @@ export type {
   CityAgents,
   CityGroups,
   CityListenOptions,
-  CityOptions,
   CityRuntimeOptions,
   CityProgramContext,
   CityWorkspaces,

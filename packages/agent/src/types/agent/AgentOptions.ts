@@ -31,6 +31,8 @@ export type AgentSessionConstructor = new (
  * 本地 Agent 构造参数。
  */
 export interface AgentOptions {
+  /** 所属会话的默认窗口策略，缺省时继承上级，auto 使用模型完整容量。 */
+  context_window?: import("@downcity/type").ContextWindowPolicy;
   /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */
   readonly program_executor?: import("@downcity/type").SessionProgramExecutor;
   /** 宿主同步取得执行租约；覆盖排队和整个 Turn，返回幂等释放函数。只读历史不调用。 */

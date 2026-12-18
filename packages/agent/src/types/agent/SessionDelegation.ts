@@ -52,15 +52,15 @@ export interface SessionDelegationRecord {
 
 /** 委派存储边界，事务实现由具体存储提供。 */
 export interface SessionDelegationStore {
-  /** 仅在宿主显式恢复时，把已经读取的旧权威记录按原状态原子发布有界生命周期头。 */
-  prepare_lifecycle_evidence?: () => Promise<void>;
+  /** 显式恢复时补齐生命周期头，复用同一次遍历返回待处理记录，避免重新读取整个目录。 */
+  prepare_lifecycle_evidence?: () => Promise<SessionDelegationRecord[]>;
   /** 按稳定标识读取委派，不存在时返回空。 */
   get(delegation_id: string): Promise<SessionDelegationRecord | undefined>;
   /** 原子创建；同一标识已存在时返回原记录。 */
   create(record: SessionDelegationRecord): Promise<SessionDelegationRecord>;
   /** 在独占锁内根据最新快照更新单条记录。 */
   update(delegation_id: string, mutate: (record: SessionDelegationRecord) => SessionDelegationRecord): Promise<SessionDelegationRecord>;
-  /** 读取尚未投递且尚未取消的委派，供显式恢复或重试。 */
+  /** 读取尚未投递且尚未取消的委派，供恢复及显式停止时核对。 */
   pending(): Promise<SessionDelegationRecord[]>;
   /** 读取全部直接子会话的创建记录；包含已结束和已取消记录。 */
   children(agent_id: string, type: string, session_id: string): Promise<SessionDelegationRecord[]>;
@@ -102,6 +102,8 @@ export interface SessionDelegationOptions {
 export interface SessionDelegationFailureContext {
   /** 失败所在的固定执行、准备、回传或记录阶段。 */
   phase: SessionFailurePhase;
+  /** 回传失败的具体步骤；区分父会话恢复、记录复核、接收异常、等待接收和回执落盘，不记录业务正文。 */
+  delivery_step?: "resolve_parent" | "verify_record" | "accept_result" | "wait_receiver" | "save_receipt";
   /** 实际发起委派的 Agent 标识。 */
   parent_agent_id?: string;
   /** 实际发起委派的父会话标识。 */

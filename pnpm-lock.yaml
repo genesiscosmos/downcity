@@ -77,6 +77,9 @@ importers:
       '@downcity/workspace-ssh':
         specifier: workspace:*
         version: link:../implementations/workspaces/ssh
+      '@larksuiteoapi/node-sdk':
+        specifier: ^1.73.3
+        version: 1.74.0
       commander:
         specifier: ^15.0.0
         version: 15.0.0
@@ -107,9 +110,15 @@ importers:
       pinyin-pro:
         specifier: ^3.27.0
         version: 3.29.3
+      playwright-core:
+        specifier: ^1.62.1
+        version: 1.62.1
       pnpm:
         specifier: 10.34.9
         version: 10.34.9
+      qrcode-generator:
+        specifier: ^2.0.4
+        version: 2.0.4
       quickjs-emscripten:
         specifier: 0.31.0
         version: 0.31.0

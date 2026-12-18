@@ -6,7 +6,7 @@
  * - 能力与 Transport 由容器持有，Agent 只收下容器在绑定时推送的能力，不持有容器引用。
  * - Session 由 AgentSessions 统一持有；Workspace 只在单个 Session 创建或恢复时提供。
  */
-import { normalize_agent_role } from "@downcity/type";
+import { normalize_agent_role, read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, type ContextWindows } from "@downcity/type";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { AgentApprovalMode, CityRuntime, ModelClient, AgentTool as Tool, StorageProvider, ToolCallContext, ToolHookSet, WorkspaceRuntime, SessionTurnCommittedHookValue, SessionSystemMessage } from "@downcity/type";
 import { create_instruction_system_blocks, normalize_instruction_input } from "@/agent/AgentInstructions.js";
@@ -61,6 +61,8 @@ export class Agent {
 
   /** Agent 默认模型；Turn 开始时捕获，宿主可通过 `reconfigure` 更换。 */
   private agent_model?: ModelClient;
+  /** 仅保存本层选择，不缓存 City 默认值。 */
+  private window_policy?: ContextWindowPolicy;
   /** Agent 和所属 Session 共享宿主注入的地址解析方式。 */
   readonly resolve_model?: AgentOptions["resolve_model"];
 
@@ -182,6 +184,7 @@ export class Agent {
     this.agent_role = normalize_agent_role(options.role);
     this.agent_description = String(options.description || "").trim();
     this.resolve_model = options.resolve_model;
+    this.window_policy = read_context_window(options.context_window);
     this.agent_model = agent_model(options.model, this.resolve_model);
     this.agent_approval_mode = validate_approval_mode(options.approval_mode ?? "ask");
     this.workspace = options.workspace;
@@ -303,6 +306,18 @@ export class Agent {
   /** 返回用户配置的审批策略；每次审批读取，不随 Session 持久化。 */
   get approval_mode(): AgentApprovalMode {
     return this.agent_approval_mode;
+  }
+
+  /** 每次返回当前绑定下的两级配置，Session 独立选模时也沿用它们。 */
+  get context_windows(): ContextWindows {
+    return { city: this.host?.context_window, agent: this.window_policy };
+  }
+
+  /** 更新本 Agent 的会话默认策略，不替换模型或打断活动 Turn。 */
+  set(input: ContextWindowUpdate): void {
+    if (this.dispose_promise) throw new Error("Agent is disposing");
+    if (input.context_window === undefined) throw new Error("session_context_window_invalid");
+    this.window_policy = read_context_window(input.context_window ?? undefined);
   }
 
   /** 返回 Agent 当前的默认模型。 */

@@ -27,12 +27,12 @@ import type {
 import { consume_model_stream, type ModelStreamDiagnostic } from "@/model/ModelStreamConsumer.js";
 import { ModelStreamFailure } from "./ModelStreamFailure.js";
 import { validate_tool_input } from "@/model/ToolInputValidation.js";
-import { tool_result_bytes } from "@downcity/type";
 import { is_lookup_tool } from "./results/LookupTool.js";
 import { ModelResponseCommitFailure } from "./ModelResponseCommitFailure.js";
 import { ResultSaveFailure } from "./results/ResultSaveFailure.js";
 import { project_tool_result } from "./messages/ToolResultProjection.js";
-import { result_bytes } from "./results/ResultDisclosure.js";
+import { tool_part_id } from "./results/ResultReference.js";
+import { RESULT_TOKENS, result_tokens } from "./results/ResultDisclosure.js";
 
 /** 单个工具调用的执行事实。 */
 export interface ModelStepToolCall {
@@ -237,7 +237,7 @@ class StepEventCollector {
         input: {},
       });
       this.parts_by_content_id.set(event.content_id, {
-        part_id: `tool:${event.tool_call_id}`,
+        part_id: tool_part_id(event.tool_call_id),
         sequence: this.parts_by_content_id.size + 1,
         type: "tool",
         tool_call_id: event.tool_call_id,
@@ -311,15 +311,15 @@ async function execute_tools(
   for (const call of calls) {
     input.abort_signal.throwIfAborted();
     const tool = input.tools[call.tool_name];
-    const result_budget = typeof tool?.result_budget === "function" ? tool.result_budget(call.input) : tool?.result_budget;
     const result = await execute_tool(call, input, messages);
     try {
       const saved = await input.assistant_output?.write_tool_result({
         tool_call_id: result.tool_call_id, tool_name: result.tool_name,
-        succeeded: result.success, output: result.output, disclosed: is_lookup_tool(tool), result_budget,
+        summarize: tool?.summarize,
+        succeeded: result.success, output: result.output, disclosed: result.success && is_lookup_tool(tool),
       });
       if (saved) result.saved_part = saved;
-      else if (result_bytes(project_tool_result(result.output)) > tool_result_bytes(result_budget)) {
+      else if (result_tokens(project_tool_result(result.output)) > RESULT_TOKENS) {
         throw new Error("canonical result storage unavailable");
       }
     } catch (error) {

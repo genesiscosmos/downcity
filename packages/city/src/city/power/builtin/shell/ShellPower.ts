@@ -258,8 +258,6 @@ function create_shell_action(input: {
     description: input.description,
     returns: input.returns,
     access: input.access,
-    // 输出正文与会话日志使用内容预算，列表和停止回执保持普通预算。
-    result_budget: ["exec", "session_start", "session_send", "session_read"].includes(input.action) ? "content" : "default",
     input_schema: {
       zod: input.args_schema,
       ...(json_schema ? { json_schema } : {}),
@@ -286,6 +284,19 @@ function create_shell_action(input: {
 export class ShellPower implements PowerDefinition {
   /** Power 稳定名称，即模型侧工具名。 */
   readonly name = "shell";
+  /** 只记录本次调用明确可展示的字段，不保存正文、stdin 或完整参数。 */
+  readonly summarize: import("@downcity/type").SessionToolSummarizer = part => {
+    const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+    const { action, args: raw_args } = record(part.input);
+    const args = record(raw_args);
+    const data = record(record(part.output).data);
+    const facts: import("@downcity/type").JsonObject = {};
+    if (typeof action === "string") facts.action = action;
+    if ((action === "exec" || action === "session_start") && typeof args.cmd === "string") facts.command = args.cmd.slice(0, 240);
+    if (typeof data.exit_code === "number") facts.exit_code = data.exit_code;
+    facts.has_detail = Boolean(facts.command || data.output || part.state === "failed");
+    return facts;
+  };
 
   /** Power 用户可见标题。 */
   readonly title = "Shell";

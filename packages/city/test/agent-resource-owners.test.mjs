@@ -13,7 +13,7 @@ class FixturePower {
 }
 
 test("Power membership guard fixes the owner collection until release without stopping calls", async () => {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   try {
     await city.powers.settled();
     const release = city.powers.guard_membership();

@@ -19,10 +19,8 @@ export {
   MessengerAccessService,
   is_messenger_access_channel,
   resolve_messenger_access_scope,
-  resolve_messenger_access_scopes,
 } from "./messenger/access/MessengerAccessService.js";
 export { get_messenger_access_db_path } from "./messenger/access/MessengerAccessStore.js";
-export { MESSENGER_ACCESS_ACTIONS } from "./messenger/types/MessengerAccess.js";
 export type {
   WechatAccountConfig,
   MessengerAccountConfig,
@@ -32,23 +30,13 @@ export type {
   MessengerProvider,
 } from "./messenger/types/MessengerAccount.js";
 export type {
-  ApproveMessengerAccessRequestInput,
+  MessengerAccessAccount,
+  MessengerAccessPolicy,
   MessengerAccessDecision,
   MessengerAccessDecisionReason,
-  MessengerAccessEffect,
-  MessengerAccessGrant,
   MessengerAccessIdentityInput,
   MessengerAccessPrincipal,
-  MessengerAccessPrincipalView,
-  MessengerAccessRequest,
-  MessengerAccessRequestStatus,
-  MessengerAccessRequestView,
   MessengerAccessScope,
-  MessengerAccessScopeInput,
   MessengerAccessServiceOptions,
   MessengerAccessSnapshot,
-  DenyMessengerAccessRequestInput,
-  ListMessengerAccessRequestsInput,
-  RevokeMessengerAccessGrantInput,
-  SetMessengerAccessPrincipalEffectInput,
 } from "./messenger/types/MessengerAccess.js";

@@ -131,7 +131,7 @@ export class MessengerRuntime {
         const account = this.accounts.get(binding.account_id)?.account;
         if (!account?.enabled) throw new Error("Messenger account is unavailable");
         return access.check({ channel: account.provider, issuer: account.account_id,
-          subject_id: binding.user_id, chat_id: binding.chat_id, chat_type: binding.chat_type });
+          subject_id: binding.user_id, chat_id: binding.chat_id, chat_type: binding.chat_type }, account);
       },
     });
   }
@@ -415,9 +415,9 @@ export class MessengerRuntime {
         const decision = access.evaluate({ channel: account.provider, issuer: account.account_id,
           subject_id: String(input.user_id || "").trim(), display_name: String(input.username || "").trim() || undefined,
           chat_id: String(input.chatId || "").trim(), chat_type: String(input.chatType || "").trim() || undefined,
-          chat_title: String(input.chatTitle || "").trim() || undefined });
+          chat_title: String(input.chatTitle || "").trim() || undefined }, account, input.pairing);
         // 认证私聊可作为宿主设置的候选接收位置；观测不授予管理权限。
-        if (decision.principal_id && account.provider === "telegram" && input.chatType === "private") {
+        if ((decision.is_owner || decision.pairing_code) && decision.principal_id && account.provider === "telegram" && input.chatType === "private") {
           await this.context.system.create_interaction_actor({ principal_id: decision.principal_id,
             identity: { channel: account.provider, issuer: account.account_id, subject_id: String(input.user_id),
               chat_id: String(input.chatId), chat_type: input.chatType } });
@@ -479,6 +479,7 @@ export class MessengerRuntime {
       ...(typeof input.messageThreadId === "number"
         ? { thread_id: String(input.messageThreadId) }
         : {}),
+      is_owner: input.is_owner === true,
       sender_id: String(input.user_id || "").trim(),
       ...(input.username ? { sender_name: input.username } : {}),
       ...(input.chatTitle ? { title: input.chatTitle } : {}),
@@ -656,6 +657,7 @@ export class MessengerRuntime {
         info: {
           message_id: inbound.message.external_message_id,
           user_id: inbound.message.sender_id,
+          is_owner: inbound.message.is_owner === true,
           username: inbound.message.sender_name,
           receivedAt: new Date(inbound.message.received_at).toISOString(),
           text: inbound.message.text,

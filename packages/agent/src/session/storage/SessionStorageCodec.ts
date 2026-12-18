@@ -8,7 +8,7 @@ import { validate_provider_metadata } from "@downcity/type";
 import { validate_session_view_content } from "@downcity/type";
 import { assert_tool_terminal, parse_result_ref } from "@/model/results/ResultReference.js";
 import { decode_session_input_part } from "./SessionInputCodec.js";
-import { validate_session_stable_prefix } from "./SessionStablePrefix.js";
+import { is_terminal_part, validate_session_stable_prefix } from "./SessionStablePrefix.js";
 import { session_prompt_actor_schema } from "@/types/sdk/SessionPromptActor.js";
 import type { JsonObject, JsonValue, SessionAgentInteraction, SessionAgentMessage, SessionAgentMessagePart, SessionInteractionRequest, SessionInteractionResponse, SessionMessage, SessionMessageMeta, SessionUserMessagePart } from "@downcity/type";
 
@@ -83,6 +83,39 @@ export function encode_session_message_row(message: SessionMessage): SessionMess
   };
 }
 
+/**
+ * v3 终态仅压缩可逐字还原的字段。显式标记区分「相同」与「缺失」，保留 null、
+ * 参数空白、字段顺序及原始转义；早期版本保持原编码以便稳定前缀逐项核对。
+ */
+function compact_tool_content(content: Record<string, unknown>): void {
+  if (content.disclosure_version !== 3) return;
+  if (content.input_text !== undefined && content.input_text === JSON.stringify(content.input)) {
+    delete content.input_text;
+    content.input_text_from_input = true;
+  }
+  // 折叠包与原文天然不同，避免为比较再序列化一次大结果。
+  const view = content.model_output;
+  if (view && typeof view === "object" && "view" in view && view.view === "folded_result") return;
+  if (content.output !== undefined && (content.output === view || JSON.stringify(view) === JSON.stringify(content.output))) {
+    delete content.model_output;
+    content.model_output_from_output = true;
+  }
+}
+
+/** 在领域校验前恢复快照。禁止矛盾标记，不把缺失的披露快照默认为完整输出。 */
+function expand_tool_content(content: Record<string, unknown>, row: SessionMessagePartRow): void {
+  if (content.input_text_from_input !== undefined) {
+    if (content.disclosure_version !== 3 || content.input_text_from_input !== true
+      || content.input_text !== undefined || content.input === undefined) throw invalid_part(row, "invalid input_text reference");
+    content.input_text = JSON.stringify(content.input);
+  }
+  if (content.model_output_from_output !== undefined) {
+    if (content.disclosure_version !== 3 || content.model_output_from_output !== true
+      || content.model_output !== undefined || content.output === undefined) throw invalid_part(row, "invalid model_output reference");
+    content.model_output = content.output;
+  }
+}
+
 /** 把一个领域 Part 拆为独立数据库 row。 */
 export function encode_session_part_row(
   message: SessionMessage,
@@ -94,6 +127,7 @@ export function encode_session_part_row(
     ? content.step_id
     : null;
   if ("step_id" in content) delete content.step_id;
+  if (part.type === "tool") compact_tool_content(content);
   return {
     part_id,
     message_id: message.message_id,
@@ -156,17 +190,33 @@ export function decode_session_message(
     parts: agent_parts,
     ...(row.meta ? decode_agent_meta(row) : {}),
   };
-  for (const part of agent_parts) {
-    if (part.type !== "tool" || !part.result_ref) continue;
-    const location = parse_result_ref(part.result_ref);
-    if (location.session_id === session_id) {
-      if (location.message_id !== message.message_id || location.message_sequence !== message.sequence) {
-        throw new Error("tool_terminal_location_conflict");
-      }
-    } else if (!origin) throw new Error("tool_terminal_source_origin_required");
-  }
+  for (const part of agent_parts) validate_part_location(part, row, session_id);
   validate_session_stable_prefix(message);
   return message;
+}
+
+/** 精确读取与整页共用引用定位规则；分叉保留原始引用，不跨库跟随它。 */
+function validate_part_location(part: SessionAgentMessagePart, row: SessionMessageRow, session_id: string): void {
+  if (part.type !== "tool" || !part.result_ref) return;
+  const location = parse_result_ref(part.result_ref);
+  if (location.session_id === session_id) {
+    if (location.message_id !== row.message_id || location.message_sequence !== row.sequence) {
+      throw new Error("tool_terminal_location_conflict");
+    }
+  } else if (!row.origin_session_id || !row.origin_message_id) throw new Error("tool_terminal_source_origin_required");
+}
+
+/** 单行不伪造完整消息或稳定前缀，仅校验本行身份、归属与终态证据。 */
+export function decode_single_part(row: SessionMessagePartRow, message: SessionMessageRow, session_id: string) {
+  if (row.message_id !== message.message_id || !Number.isSafeInteger(row.sequence) || row.sequence < 1) {
+    throw invalid_part(row, "Invalid Part identity");
+  }
+  const part = decode_session_part(row, message.role);
+  if (message.role === "user" && is_session_user_part(part)) return part;
+  if (message.role !== "agent" || !is_session_agent_part(part)) throw invalid_part(row, "Invalid Part role");
+  if (row.sequence <= message.stable_part_sequence && !is_terminal_part(part)) throw invalid_part(row, "Stable Part must be terminal");
+  validate_part_location(part, message, session_id);
+  return part;
 }
 
 /** 解码单个 Part 的类型专属 content。 */
@@ -219,6 +269,8 @@ function decode_session_part(
         ...decode_provider_metadata(content),
       };
     case "tool": {
+      if (content.detail !== undefined || content.preview !== undefined) throw invalid_part(row, "Display-only tool");
+      expand_tool_content(content, row);
       const part = {
         ...identity,
         type: "tool" as const,
@@ -230,6 +282,7 @@ function decode_session_part(
           ["input-streaming", "ready", "waiting-user", "running", "completed", "failed"],
           row,
         ),
+        ...(content.summary === undefined ? {} : { summary: read_json_object(content, "summary", row) }),
         ...optional_string(content, "input_text", row),
         ...decode_provider_metadata(content),
         ...optional_json(content, "input"),

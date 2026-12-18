@@ -6,6 +6,8 @@ import type { AgentSessionRuntimeLease } from "./AgentSessionRuntime.js";
 
 /** 独立浏览入口的资源范围。 */
 export interface AgentSessionBrowserOptions {
+  /** 本地只读宿主的摘要投影，用于补足历史工具展示；不会跨进程传递。 */
+  summarize?: import("@downcity/type").SessionToolSummarizer;
   /** Agent 私有绝对根目录，不能使用 Workspace 项目目录。 */
   storage_root_path: string;
   /** 必须与数据库权威拥有者一致的 Agent ID。 */

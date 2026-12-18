@@ -25,10 +25,10 @@ export function ActivityItem({ item_id, header, render_detail, render_items, ope
   };
   const state: ActivityItemState = {
     item_id, has_detail, open, header_id: `${instance_id}-header`, detail_id: `${instance_id}-detail`, detail_label,
-    toggle: () => {
+    toggle: trigger => {
       const next = !open;
       if (controlled_open === undefined) set_local_open(next);
-      on_open_change?.(next);
+      on_open_change?.(next, trigger);
     },
   };
   const content = <activity_item_context.Provider value={state}>

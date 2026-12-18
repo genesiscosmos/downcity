@@ -18,10 +18,11 @@ async function create_session(t) {
   const agent = new Agent({ id: "fork_test_agent", model });
   const workspace = new Workspace({ id: "fork_workspace", path: root_path, data_root_path: path.join(root_path, "data") });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(root_path, "city-data")),
     agents: [agent],
     workspaces: [workspace],
-  });
+  }).host;
   t.after(async () => await city.close());
   return {
     root_path,

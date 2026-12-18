@@ -12,7 +12,6 @@ import type {
   AuthRoutePolicy,
   SessionAgentContent,
   SessionModelUserContent,
-  ToolResultBudget,
 } from "@downcity/type";
 import type { PowerContext } from "./PowerContext.js";
 import type { PowerJsonObject, PowerJsonValue } from "./Json.js";
@@ -135,8 +134,6 @@ export interface PowerAction<TInput extends PowerJsonValue = PowerJsonValue, TRe
    *   不静默放行，也不生成无人响应的 pending Interaction。
    */
   readonly approval?: boolean | "always";
-  /** 模型可见结果预算类别；正文/日志动作声明 content，省略为普通工具预算。 */
-  readonly result_budget?: ToolResultBudget;
   /** Action 输入 schema。 */
   readonly input_schema?: PowerActionInputSchema<TInput>;
   /** Action 示例。 */
@@ -234,6 +231,8 @@ export interface PowerHttpDefinition {
 
 /** City 中一个 PowerDefinition 的 Agent 执行模块。 */
 export interface PowerDefinition {
+  /** 从本次调用的公开快照提取可持久化的小字段；不可执行动作或依赖实时资源。 */
+  readonly summarize?: import("@downcity/type").SessionToolSummarizer;
   /** 本 Power 自行提供 Agent 关联与运行占用的报告/门禁；宿主按端口注册，不按 Power 类型分支。 */
   readonly agent_resources?: import("../../city/types/AgentResourceOwner.js").AgentResourceOwner;
   /** 按完整宿主协议声明的静态前端集合，由宿主选择且不影响后端生命周期。 */

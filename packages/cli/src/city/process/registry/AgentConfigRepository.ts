@@ -5,7 +5,7 @@
  */
 
 import type { LocalAgentConfig } from "@downcity/city/local";
-import { with_cli_local_data } from "@/city/runtime/LocalData.js";
+import { with_local_data } from "@downcity/city/local";
 import type { JsonObject } from "@downcity/agent";
 import type {
   CreateAgentConfigInput,
@@ -32,7 +32,7 @@ function to_agent_config(config: LocalAgentConfig): AgentConfig {
 
 /** 按 ID 读取 Agent。 */
 export function get_agent_config(agent_id: string): AgentConfig | null {
-  return with_cli_local_data((data) => {
+  return with_local_data((data) => {
     const config = data.agents.get(agent_id);
     return config ? to_agent_config(config) : null;
   });
@@ -40,12 +40,12 @@ export function get_agent_config(agent_id: string): AgentConfig | null {
 
 /** 列出全部 Agent。 */
 export function list_agent_configs(): AgentConfig[] {
-  return with_cli_local_data((data) => data.agents.list().map(to_agent_config));
+  return with_local_data((data) => data.agents.list().map(to_agent_config));
 }
 
 /** 创建独立于 Workspace 的 Agent 配置。 */
 export function create_agent_config(input: CreateAgentConfigInput): AgentConfig {
-  return with_cli_local_data((data) => {
+  return with_local_data((data) => {
     const config = data.agents.create({
       agent_id: input.agent_id,
       approval_mode: input.approval_mode,
@@ -63,7 +63,7 @@ export function create_agent_config(input: CreateAgentConfigInput): AgentConfig 
 
 /** 更新 Agent 配置。 */
 export function update_agent_config(input: UpdateAgentConfigInput): AgentConfig {
-  return with_cli_local_data((data) => {
+  return with_local_data((data) => {
     const current = data.agents.get(input.agent_id);
     if (!current) throw new Error(`Agent not found: ${input.agent_id}`);
     const saved = to_agent_config(data.agents.save({
@@ -84,7 +84,7 @@ export function update_agent_config(input: UpdateAgentConfigInput): AgentConfig 
 
 /** 保存完整 Agent 配置。 */
 export function save_agent_config(input: AgentConfig): AgentConfig {
-  return with_cli_local_data((data) => {
+  return with_local_data((data) => {
     const saved = to_agent_config(data.agents.save({
       agent_id: input.agent_id,
       approval_mode: input.approval_mode,

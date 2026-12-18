@@ -12,7 +12,7 @@ import type {
   AgentSessionAppendMessage, AgentSessionMessageCommit, AgentSessionMessagePage,
   AgentSessionMessagePageInput, AgentSessionTruncateMessages, AgentSessionUpdateMessage,
 } from "@/types/store/AgentSessionMessages.js";
-import { decode_session_message, encode_session_message_row, encode_session_part_row,
+import { decode_single_part, decode_session_message, encode_session_message_row, encode_session_part_row,
   type SessionMessageRow, type SessionMessagePartRow } from "../SessionStorageCodec.js";
 import { resolve_session_message_preview } from "../SessionMessagePreview.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
@@ -112,6 +112,21 @@ export class AgentSessionMessages {
   /** 精确读取单条消息，不因其他 Session 使用相同 message_id 而串读。 */
   message(session_id: string, message_id: string): SessionMessage | null {
     return this.owner.read((database) => this.message_unsafe(database, this.catalog.by_session_id(session_id), message_id));
+  }
+
+  /** 主键直达目标行；只获取父消息 envelope，避免读出同消息的其他工具结果。 */
+  part(session_id: string, archived: boolean, part_id: string, message_id?: string) {
+    return this.owner.read(database => {
+      const record = this.catalog.by_session_id(session_id);
+      if (Boolean(record.archived) !== archived) throw new Error("session_address_changed");
+      const part = database.prepare("SELECT * FROM message_parts WHERE session_key = ? AND part_id = ?")
+        .get(record.session_key, part_id) as unknown as SessionMessagePartRow | undefined;
+      if (!part || (message_id !== undefined && part.message_id !== message_id)) throw new Error("session_part_not_found");
+      const row = database.prepare("SELECT * FROM messages WHERE session_key = ? AND message_id = ?")
+        .get(record.session_key, part.message_id) as unknown as SessionMessageRow | undefined;
+      if (!row) throw new Error("session_message_not_found");
+      return decode_single_part(part, row, session_id);
+    });
   }
 
   /** 按稳定 Part ID 找到所属 Message；fork 保留的结果引用仍限定本 Session。 */

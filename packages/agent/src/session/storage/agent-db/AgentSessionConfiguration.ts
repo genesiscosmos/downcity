@@ -9,7 +9,7 @@ import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert } fr
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "../../input/composer/ContextStableUnits.js";
-import { read_model_config } from "@downcity/type";
+import { read_model_config, read_context_window } from "@downcity/type";
 import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
@@ -36,8 +36,9 @@ export class AgentSessionConfiguration {
         const key = SESSION_MODEL_PREFIX + record.session_id;
         const { config, binding_id } = input.model_selection;
         read_model_config(config, true);
+        const limit = read_context_window(input.model_selection.context_window);
         if (binding_id !== null && (typeof binding_id !== "string" || !binding_id.trim() || config.source === "@agent")) throw new Error("session_model_binding_invalid");
-        if (config.source === "@agent" && !config.params) database.prepare("DELETE FROM agent_variables WHERE key = ?").run(key);
+        if (config.source === "@agent" && !config.params && limit === undefined) database.prepare("DELETE FROM agent_variables WHERE key = ?").run(key);
         else database.prepare(`INSERT INTO agent_variables(key, value) VALUES (?, ?)
           ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, JSON.stringify(input.model_selection));
       }

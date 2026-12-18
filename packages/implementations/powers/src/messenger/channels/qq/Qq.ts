@@ -46,10 +46,10 @@ export class QqChannel extends BaseMessengerChannel implements MessengerConnecto
     const message = parse_qq_message(group, data);
     if (!message) return;
     const { attachments, text, ...route } = message;
-    const result = await this.evaluateIncomingAccess(route);
+    const result = await this.evaluateIncomingAccess({ ...route, pairing: text.trim() === "/pair" });
     this.controller.signal.throwIfAborted();
     if (!result.allowed) {
-      await this.sendAccessText({ ...route, text: this.buildAccessBlockedText({ result }) });
+      await this.sendAccessText({ ...route, group_link: Boolean(result.group_reference), text: this.buildAccessBlockedText({ result }) });
       return;
     }
     const { files, notes } = await receive_qq_files(attachments, this.dataPath, this.controller.signal, this.models);
@@ -58,7 +58,7 @@ export class QqChannel extends BaseMessengerChannel implements MessengerConnecto
       await this.sendTextToPlatform({ ...route, text: "请发送文字、图片、文件或语音。" });
       return;
     }
-    await this.enqueueMessage({ ...route, text: body || "[QQ 附件]", ...(files.length ? { files } : {}) });
+    await this.enqueueMessage({ ...route, is_owner: result.is_owner, text: body || "[QQ 附件]", ...(files.length ? { files } : {}) });
   }
 
   async send_interaction(): Promise<string> { throw new Error("QQ interactions require the original host Session"); }

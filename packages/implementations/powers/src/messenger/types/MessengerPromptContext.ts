@@ -72,6 +72,8 @@ export interface MessengerEnvironmentPromptInput {
  * 入站用户与请求元信息输入。
  */
 export interface InboundUserInfoInput {
+  /** 此条消息入站时由 Bot 账号确认的本人身份；缺失时不能视为本人。 */
+  is_owner?: boolean;
   /**
    * 当前消息 ID。
    *

@@ -14,7 +14,7 @@ Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, QQ, and
 
 Create a bot on the [QQ Open Platform](https://bot.q.qq.com/open). In **Messenger → Add Bot Account → QQ**, enter a name and choose the default Agent. Scan with mobile QQ, confirm one bot, check the App ID, and save. A scan session lasts five minutes. You can also enter the App ID and App Secret manually. Update the secret or scan again for the same bot in Settings. Configuration uses `provider: "qq"`, `app_id`, and `app_secret`. Each App ID can be added once.
 
-The WebSocket connection receives direct messages and group @mentions without a public callback URL. After the first message, approve the sender in **Access** and ask them to resend. Direct chats support a typing indicator during execution. QQ channels, threads, reactions, and buttons are unsupported. Handle questions and approvals in the original Session.
+The WebSocket connection receives direct messages and group @mentions without a public callback URL. Enable **Allow groups** in **Access** to use group mentions. Direct chats support a typing indicator during execution. QQ channels, threads, reactions, and buttons are unsupported. Handle questions and approvals in the original Session.
 
 - Receive text, images, files, and voice, with up to eight attachments totaling 8 MiB per message. Messenger uses QQ transcripts when provided. Otherwise it tries transcription if the model catalog is complete and exactly one ASR model is available.
 - For `send`, preserve the full `chat_id` from `targets`: `c2c:<user_openid>` for direct chats or `group:<group_openid>` for groups. Send text, local images (PNG/JPEG), and local files up to 5 MiB each. Captions follow as separate messages.
@@ -24,7 +24,7 @@ The WebSocket connection receives direct messages and group @mentions without a 
 
 In **Messenger → Add Bot Account → WeChat**, enter a name and select the default Agent, then choose **扫码登录** (scan to sign in). Scan with WeChat and confirm on your phone. If prompted for pairing digits, enter the digits shown by WeChat on your phone. After confirmation, choose **保存账号** (save account). Login sessions expire after five minutes. Leaving the page or choosing Cancel cancels an unsaved login.
 
-WeChat supports direct text messages, default Agent routing, Access admission, and reliable message queues. Scanning does not grant chat Access. After the first inbound message, an administrator approves the sender in the Account's **Access** tab; the sender then resends the message. Incoming images, files, voice, and video receive an unsupported-content notice; text in mixed messages is still accepted. Outgoing media, groups, Thread/Topic targets, reactions, and buttons are unsupported. Unsupported outgoing content is rejected before enqueueing.
+WeChat supports direct text messages, default Agent routing and reliable message queues. The QR sign-in binds the owner automatically when it returns a user ID. Otherwise, pair in a private chat. Incoming images, files, voice, and video receive an unsupported-content notice; text in mixed messages is still accepted. Outgoing media, groups, Thread/Topic targets, reactions, and buttons are unsupported. Unsupported outgoing content is rejected before enqueueing.
 
 When the Account reports an expired login, open **Settings → 重新登录** (sign in again), scan with the original WeChat identity, and choose **保存登录** (save login). This preserves the Account ID, Conversations, and routing. Network failures reconnect with Account backoff; expired authentication waits for a fresh scan.
 
@@ -68,15 +68,30 @@ Local sources are read through the calling Workspace's controlled `read_file` an
 
 `context` reads current IM context and accepts an optional `session_id` belonging to the calling Agent. Use Session tools to read canonical history.
 
-## Access feedback
+## Bot access
 
-For unauthorized Telegram and Feishu group messages, the Bot replies to the source message with a pending-review or denied notice and directs the sender to an administrator in **Messenger Access**. Notices are limited to once per minute for each Account, chat, and sender. Access approval does not replay blocked messages; the sender must resend them.
+Open **Access** on the bot account in Desktop. New accounts default to **Only me** with groups off.
+
+If the account has no owner, send `/pair` in a private chat with the bot. Enter your own code in Desktop and select **Pair**. The code is valid for this bot for 10 minutes. Send a new message after pairing. Blocked messages are not replayed.
+
+- **Only me** lets the paired owner use the bot.
+- **Selected users** includes the owner and the platform user IDs you add. Once paired, the bot shows blocked private senders their own ID.
+- **Everyone** accepts any identified sender.
+
+Turn on **Allow groups** to apply the same user policy in groups. WeChat supports private chats only.
+
+**Identifying the owner in groups**
+
+- Telegram matches the sender's personal user ID automatically. Messages sent anonymously or on behalf of a channel do not enter the conversation.
+- QQ may assign different IDs in private chats and groups. If the bot does not recognize you, first pair in private and enable groups. Mention the bot with `/pair` in the target group. Under **Access → My QQ group identities**, enter the code from the bot's reply to your own message within 10 minutes. The group code is public and cannot pair a private account. The link applies only to this bot and group. You can unlink it in the same place.
+
+The `is_owner` flag identifies the paired bot owner on each message, independently of group ownership or admin status. The agent can tailor replies to the sender. Group replies should stay within shared context even when the owner asks. The flag grants no approval rights.
 
 ## Questions and approvals
 
 Telegram sends Session questions one at a time. Reply to each text question's message; use inline buttons for a single choice, or select multiple options and press **Submit**. Only after all questions are answered does Messenger submit the complete answer set to the original Session interaction.
 
-The unique sender from the original source Turn can answer their own public questions. Cross-source management requires a separate host grant: have the user message the Telegram Bot privately, allow chat Access, then select the verified private chat and Agents in the Account's **Access → Interaction 管理** settings and grant management and approval permission. Access alone never grants approval authority.
+The original sender can answer their own public questions. After pairing your Telegram account, open **Access → Remote approvals** and enable the agents you want to manage. Only the paired owner can receive these questions and approvals in private. Chat access alone does not grant approval rights.
 
 Selected Agent requests, including Desktop and Work requests, are automatically projected to that private chat. `/inbox` lists current requests, with 20 entries per page (`/inbox 2` for the next page), and opens their existing bound messages. Commands and buttons are handled by Connector/Runtime without a model Turn or a model approval Action.
 

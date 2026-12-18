@@ -90,6 +90,8 @@ export type TelegramMessageExecutor = (params: {
   chatType?: NonNullable<TelegramUpdate["message"]>["chat"]["type"];
   messageThreadId?: number;
   receivedAt?: string;
+  /** 本条消息的准入判定，不能从正文或引用推断。 */
+  is_owner: boolean;
   extra?: PowerJsonObject;
 }) => Promise<void>;
 
@@ -192,6 +194,8 @@ export async function handleTelegramMessage(
     typeof message.message_thread_id === "number"
       ? message.message_thread_id
       : undefined;
+  // 匿名管理员和频道代发不具备可核验的个人身份。
+  if (message.sender_chat) return;
   const from = message.from;
   const botId = options.platform.getBotId();
   const botUsername = options.platform.getBotUsername();
@@ -214,6 +218,7 @@ export async function handleTelegramMessage(
   }
 
   const access_result = await options.evaluateIncomingAccess({
+    pairing: rawText.trim() === "/pair",
     chatId,
     chatType: message.chat.type,
     chatTitle,
@@ -382,6 +387,7 @@ export async function handleTelegramMessage(
       chatType: message.chat.type,
       messageThreadId,
       receivedAt,
+      is_owner: access_result.is_owner === true,
       extra: buildReplyContextExtra(replyContext),
     });
   });

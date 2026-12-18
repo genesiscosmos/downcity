@@ -37,7 +37,7 @@ export interface SessionComposeIdentity extends SessionCallContext {
 export interface SessionComposeState {
   /** 当前 Step 使用的模型实例。 */
   model?: ModelClient;
-  /** 当前模型声明的上下文窗口。 */
+  /** 普通请求的有效窗口，取模型容量与会话上限中较小的值。 */
   model_context_window?: number;
   /** 当前 Step 生效的 Workspace 环境变量。 */
   env: Readonly<Record<string, string>>;
@@ -108,7 +108,7 @@ export interface SessionContextAdvanceInput {
   trigger: SessionContextAdvanceTrigger;
   /** 用于生成派生摘要的当前模型。 */
   model?: ModelClient;
-  /** 宿主提供的模型窗口优先于模型目录中的默认值。 */
+  /** 摘要使用模型声明的完整窗口，容量未知时才沿用普通请求的有效窗口。 */
   context_window?: number;
   /** 当前 Turn 的取消信号；取消后禁止提交 checkpoint。 */
   abort_signal?: AbortSignal;

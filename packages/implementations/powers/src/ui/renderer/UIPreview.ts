@@ -22,6 +22,7 @@ function read_string(text: string, start: number): { /** 解码值。 */ value: 
 /** 只读识别根 action 和 args.content，避免用正则误匹配字符串正文。 */
 export function preview_ui_tool(tool: SessionAgentToolPart): SessionViewContent | null {
   if (tool.tool_name !== "ui" || !["input-streaming", "ready", "running"].includes(tool.state)) return null;
+  if (tool.detail === "summary") return tool.preview ?? null;
   const text = tool.input_text ?? JSON.stringify(tool.input ?? {});
   if (text.length > 300 * 1024) return null;
   let depth = 0;

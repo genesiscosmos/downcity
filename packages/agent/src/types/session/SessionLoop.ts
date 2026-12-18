@@ -77,6 +77,8 @@ export interface SessionPromptLookupOptions {
 export interface SessionLoopOptions extends SessionCallContext {
   /** 只在 Turn 创建时读取 Session 当前生效的模型。 */
   get_model: () => import("@downcity/type").ModelClient | undefined;
+  /** 读取会话的显式上限，活动 Turn 保留启动时的值。 */
+  get_context_window?: () => number | undefined;
   /** Turn 实际执行（包括恢复）的宿主租约，覆盖完整收尾。 */
   acquire_execution?: () => () => void;
   /** Turn 终态前的可靠写前日志；省略时只提供普通 Session Hook。 */
@@ -109,8 +111,7 @@ export interface SessionLoopOptions extends SessionCallContext {
   /** 请求推进派生上下文；Provider 上下文超限时由执行器调用。 */
   advance_context: (
     trigger: SessionContextAdvanceTrigger,
-    model: import("@downcity/type").ModelClient | undefined,
-    signal?: AbortSignal,
+    turn: SessionTurnContext,
   ) => Promise<boolean>;
   /** 当前 Session 的配置与 Metadata 状态。 */
   state: SessionState;

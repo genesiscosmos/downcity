@@ -14,6 +14,14 @@
 
 import type { ModelClient, WorkspaceRuntime } from "@downcity/type";
 
+/** Session 的局部更新，省略的字段保持不变。 */
+export interface AgentSessionSettings {
+  /** 独立选择模型或通过 @agent 跟随默认模型。 */
+  model?: import("@downcity/type").ModelConfig;
+  /** 会话的独立窗口策略，auto 跳过上级限制。传 null 恢复继承。 */
+  context_window?: import("@downcity/type").ContextWindowPolicy | null;
+}
+
 /**
  * `session.get(key)` 支持的键到值类型的映射。
  *
@@ -36,6 +44,9 @@ export interface AgentSessionStateValues {
 
   /** 当前模型的轻量可读标签。 */
   model_label: string | undefined;
+
+  /** 会话独立配置的窗口策略，继承时为 undefined。 */
+  context_window: import("@downcity/type").ContextWindowPolicy | undefined;
 
   /** 当前模型声明的上下文窗口长度，单位为 token。 */
   model_context_window: number | undefined;
@@ -64,7 +75,7 @@ export type AgentSessionStateKey = keyof AgentSessionStateValues;
  */
 export type RemoteSessionStateKey = Exclude<
   AgentSessionStateKey,
-  "workspace" | "model" | "model_config" | "model_context_window"
+  "workspace" | "model" | "model_config" | "model_context_window" | "context_window"
 >;
 
 /** 远程 `session.get(key)` 支持的值。 */

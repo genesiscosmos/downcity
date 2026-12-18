@@ -18,7 +18,7 @@ async function create_agent(root, agent_id) {
 test("Agent 绑定 City 后可使用 City Workspace 并拒绝重复 ID", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-city-add-"));
   const first_workspace = await create_agent(root, "first");
-  const city = new City({ workspaces: [first_workspace] });
+  const city = new City({ name: "test", workspaces: [first_workspace] }).host;
   const first = new Agent({ id: "first" });
   city.agents.add(first);
   try {
@@ -38,7 +38,7 @@ test("Agent 绑定 City 后可使用 City Workspace 并拒绝重复 ID", async (
 test("Agent 创建无 City Session 后不能再切换到 City 存储", async () => {
   const agent = new Agent({ id: "memory-first-agent" });
   const replacement = new Agent({ id: "memory-first-agent" });
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   try {
     await agent.sessions.create();
     assert.throws(
@@ -57,7 +57,7 @@ test("City 删除 Workspace 前释放全部 Agent 执行作用域", async () => 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-workspace-remove-"));
   const workspace = await create_agent(root, "workspace-remove");
   const agent = new Agent({ id: "workspace-remove" });
-  const city = new City({ agents: [agent], workspaces: [workspace] });
+  const city = new City({ name: "test", agents: [agent], workspaces: [workspace] }).host;
   try {
     await agent.sessions.create({ workspace });
     assert.equal(await city.workspaces.remove(workspace.id), workspace);
@@ -75,7 +75,7 @@ test("City 删除 Workspace 期间不阻塞其他 Workspace 的进入", async ()
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-workspace-removing-"));
   const workspace = await create_agent(root, "workspace-removing");
   const agent = new Agent({ id: "workspace-removing" });
-  const city = new City({ agents: [agent], workspaces: [workspace] });
+  const city = new City({ name: "test", agents: [agent], workspaces: [workspace] }).host;
   try {
     await agent.sessions.create({ workspace });
     let finish_leave;
@@ -105,8 +105,8 @@ test("City 删除 Workspace 期间不阻塞其他 Workspace 的进入", async ()
 test("City 连带删除 Agent Group 时解除 Group Storage 所有权", async () => {
   const agent = new Agent({ id: "group-owner-agent" });
   const group = new Group({ id: "group-owner", members: [agent] });
-  const city = new City({ agents: [agent], groups: [group] });
-  const next_city = new City();
+  const city = new City({ name: "test", agents: [agent], groups: [group] }).host;
+  const next_city = new City({ name: "test" }).host;
   try {
     assert.equal(await city.agents.remove(agent.id), agent);
     assert.equal(city.groups.get(group.id), null);
@@ -122,7 +122,7 @@ test("City 运行时添加 Workspace 后 Agent 可以进入", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-city-workspace-add-"));
   const workspace_path = path.join(root, "runtime");
   await fs.mkdir(workspace_path, { recursive: true });
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "runtime-agent" });
   city.agents.add(agent);
   const workspace = new Workspace({
@@ -145,7 +145,7 @@ test("City 运行时添加 Workspace 后 Agent 可以进入", async () => {
 test("City.close 释放绑定 Agent 与 City Workspace", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-city-close-"));
   const workspace = await create_agent(root, "owned");
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   const agent = new Agent({ id: "owned" });
   city.agents.add(agent);
   try {
@@ -164,7 +164,7 @@ test("City.close 后拒绝继续添加 Agent 或 Workspace", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-city-closed-"));
   const workspace_path = path.join(root, "workspace");
   await fs.mkdir(workspace_path, { recursive: true });
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   await city.close();
   assert.throws(() => city.agents.add(new Agent({ id: "closed-agent" })), /City is closed/u);
   assert.throws(() => city.workspaces.add(new Workspace({ id: "closed-workspace", path: workspace_path })), /City is closed/u);
@@ -176,7 +176,7 @@ test("City.close 后拒绝继续添加 Agent 或 Workspace", async () => {
 test("Agent dispose 在绑定容器时被拒绝", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-city-remove-"));
   const workspace = await create_agent(root, "retry_remove");
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   const agent = new Agent({ id: "retry_remove" });
   city.agents.add(agent);
   try {
@@ -195,7 +195,7 @@ test("Agent dispose 在绑定容器时被拒绝", async () => {
 });
 
 test("City.listen 失败只回滚本次新启动的 transport", async () => {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   let rpc_listen_count = 0;
   let rpc_close_count = 0;
   let rpc_binding = null;

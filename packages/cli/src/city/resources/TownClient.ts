@@ -1,8 +1,6 @@
 /** CLI Town 管理客户端：在线固定 owner；离线取得独占租约后使用临时 Town，不启动 City。 */
 import { Town, read_city_host_state } from "@downcity/city";
-import { LocalHostClient, ResourceError, RootLease, resolve_resource_root } from "@downcity/city/local";
-import { create_cli_local_data } from "../runtime/LocalData.js";
-import { CliTownHost } from "../runtime/CliTownHost.js";
+import { LocalHostClient, ResourceError, RootLease, resolve_resource_root, create_local_data, LocalTownHost } from "@downcity/city/local";
 
 /** 单个操作范围内固定 owner 实例；读取响应分块期间不重新发现或隐式重发。 */
 export async function with_cli_town<T>(root: string | undefined, operation: (call: TownManagementCall) => Promise<T>): Promise<T> {
@@ -13,13 +11,13 @@ export async function with_cli_town<T>(root: string | undefined, operation: (cal
     finally { await owner.close(); }
   }
   const lease = RootLease.acquire_write(root_path);
-  let data: ReturnType<typeof create_cli_local_data> | undefined;
-  let host: CliTownHost | undefined;
+  let data: ReturnType<typeof create_local_data> | undefined;
+  let host: LocalTownHost | undefined;
   let town: Town | undefined;
   try {
     if (await read_city_host_state(root_path)) throw new ResourceError("host_unreachable", "City became active; retry through its owner", 5);
-    data = create_cli_local_data(root_path);
-    host = new CliTownHost(data);
+    data = create_local_data(root_path);
+    host = new LocalTownHost(data);
     town = new Town("cli_management", host.options);
     host.attach(town);
     const dispatcher = host;

@@ -4,7 +4,7 @@
  * 核对 Town 当前身份和持久来源后返回快照，不读取凭据或回退到其他来源。
  */
 import { DeferredModelClient } from "@downcity/agent";
-import type { City } from "@downcity/city";
+import type { CityHost as City } from "@downcity/city";
 import type { ModelClient } from "@downcity/type";
 import type { TaskModelBinding, TaskModelHost } from "../task/types/TaskModelBinding.js";
 import type { MemoryModelResolver } from "../memory/types/MemoryModelBinding.js";

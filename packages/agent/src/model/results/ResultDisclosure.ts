@@ -1,18 +1,19 @@
 /**
  * Action 结果的无状态披露契约。完整返回阈值与折叠预览预算独立，所有预算按最终
- * JSON 的 UTF-8 字节计算；原文采用版本固定的 JSON 缩进或原始文本。
+ * JSON 的估算 token 计算；原文采用版本固定的 JSON 缩进或原始文本。
  * 主动分页不再次折叠，不改变共享位置，也不拆开 Unicode 代理对。
  * 游标绑定引用、格式版本与位置的摘要用于拒绝损坏/错配；授权由 canonical 读取边界负责。
  */
 import { createHash } from "node:crypto";
-import { default_result_bytes, content_result_bytes, max_result_bytes, type ModelJsonValue } from "@downcity/type";
+import type { ModelJsonValue } from "@downcity/type";
+import { estimate_context_tokens } from "../../session/input/composer/ContextTokenBudget.js";
 
-/** 普通工具预算；历史 v1 快照固定使用此上限。 */
-export const RESULT_BYTES = default_result_bytes;
-/** 持久化披露格式版本；v2 将实际预算与首次视图一起固定。 */
-export const DISCLOSURE_VERSION = 2;
-/** 折叠首次视图的完整 JSON 上限，包含元信息、引用、游标及正文转义。 */
-const preview_result_bytes = 8 * 1024;
+/** v3 固定当前文本估算规则；改变计量方式必须升级披露版本。 */
+export const DISCLOSURE_VERSION = 3;
+/** 所有工具的首次完整结果及每个 lookup 页共用同一上限。 */
+export const RESULT_TOKENS = 1_500;
+/** 超限时只发送头尾预览，引用及游标也计入预算。 */
+export const PREVIEW_TOKENS = 600;
 
 /** 将 JSON 值转换为版本固定的稳定阅读文本。 */
 export function result_text(value: ModelJsonValue): string {
@@ -20,8 +21,8 @@ export function result_text(value: ModelJsonValue): string {
 }
 
 /** 计算最终载荷大小，包含 JSON 转义和信封。 */
-export function result_bytes(value: unknown): number {
-  return Buffer.byteLength(JSON.stringify(value), "utf8");
+export function result_tokens(value: ModelJsonValue): number {
+  return estimate_context_tokens(JSON.stringify(value));
 }
 
 /** 将内部 UTF-16 边界编码为绑定同一快照的不透明游标。 */
@@ -47,7 +48,8 @@ function decode_cursor(result_ref: string, cursor: string | undefined, text: str
 /** 在预算单调增长的前缀中查找最大 Unicode 码点边界。 */
 function fit_prefix(text: string, budget: number, fits: (prefix: string) => boolean): string {
   let low = 0;
-  let high = Math.min(text.length, budget);
+  // ASCII 最多三个码元一个 token，限制每次二分试算的临时字符串长度。
+  let high = Math.min(text.length, budget * 3);
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
     let end = middle;
@@ -59,10 +61,9 @@ function fit_prefix(text: string, budget: number, fits: (prefix: string) => bool
   return text.slice(0, low);
 }
 
-/** 阈值内保持业务结构，超过阈值才生成最多 8 KiB 的头尾预览；调用者先持久化后发布。 */
-export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed", fold_threshold = default_result_bytes): ModelJsonValue {
-  if (!Number.isSafeInteger(fold_threshold) || fold_threshold < default_result_bytes || fold_threshold > max_result_bytes) throw new Error("result_budget_invalid");
-  if (result_bytes(value) <= fold_threshold) return value;
+/** 预览游标接在头部之后；尾部只作提示，不参与续读位置计算。 */
+export function disclose_result(value: ModelJsonValue, result_ref: string, status: "completed" | "failed"): ModelJsonValue {
+  if (result_tokens(value) <= RESULT_TOKENS) return value;
   const text = result_text(value);
   let total_characters = 0;
   let total_lines = text === "" ? 0 : 1;
@@ -71,8 +72,8 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
     if (character === "\n") total_lines += 1;
   }
   const total_bytes = Buffer.byteLength(text);
-  const tail_characters = Array.from(text.slice(-preview_result_bytes)).slice(-1500);
-  const tail_source = tail_characters.reverse().join("");
+  const reverse_text = (item: string): string => Array.from(item).reverse().join("");
+  const tail_source = reverse_text(text.slice(-PREVIEW_TOKENS * 3));
   const make_packet = (head: string, tail: string): ModelJsonValue => {
     const omitted_characters = total_characters - Array.from(head).length - Array.from(tail).length;
     return { view: "folded_result", status, result_ref, format: typeof value === "string" ? "text" : "json_text",
@@ -80,13 +81,19 @@ export function disclose_result(value: ModelJsonValue, result_ref: string, statu
       omitted_characters, preview: `${head}\n……（已折叠 ${omitted_characters} 个字符）……\n${tail}`,
       next_cursor: encode_cursor(result_ref, head.length) };
   };
-  // 尾部及信封控制在预览预算约四分之一内；完整视图始终按独立的 8 KiB 预算裁剪。
-  const reverse_text = (item: string): string => Array.from(item).reverse().join("");
-  const tail = reverse_text(fit_prefix(tail_source, preview_result_bytes,
-    (item) => result_bytes(make_packet("", reverse_text(item))) <= Math.floor(preview_result_bytes / 4)));
-  let head = fit_prefix(text, preview_result_bytes, (item) => result_bytes(make_packet(item, tail)) <= preview_result_bytes);
+  // 引用长度可变，扣掉固定开销后再把约四分之一的正文空间分给尾部。
+  const overhead = result_tokens(make_packet("", ""));
+  if (overhead > PREVIEW_TOKENS) {
+    // 特长标识可能挤掉全部正文；保留从头读取所需的最小信息。
+    return { view: "folded_result", status, result_ref };
+  }
+  const tail_budget = Math.floor((PREVIEW_TOKENS - overhead) / 4);
+  const tail = reverse_text(fit_prefix(tail_source, tail_budget,
+    item => result_tokens(make_packet("", reverse_text(item))) <= overhead + tail_budget));
+  const fits = (item: string) => result_tokens(make_packet(item, tail)) <= PREVIEW_TOKENS;
+  let head = fit_prefix(text, PREVIEW_TOKENS, fits);
   const line_end = head.lastIndexOf("\n");
-  if (line_end >= head.length / 2) head = head.slice(0, line_end + 1);
+  if (line_end >= head.length / 2 && fits(head.slice(0, line_end + 1))) head = head.slice(0, line_end + 1);
   return make_packet(head, tail);
 }
 
@@ -105,11 +112,14 @@ export function read_result_page(value: ModelJsonValue, result_ref: string, curs
     return { view: "result_page", result_ref, format: typeof value === "string" ? "text" : "json_text", text: body,
       next_cursor: next === text.length ? null : encode_cursor(result_ref, next), eof: next === text.length };
   };
-  let body = fit_prefix(text.slice(start, end), content_result_bytes, (item) => result_bytes(packet(item)) <= content_result_bytes);
+  const window = text.slice(start, end);
+  const fits = (item: string) => result_tokens(packet(item)) <= RESULT_TOKENS;
+  // 最后一页无游标，先试完整页，再按有游标的包装开销截取。
+  let body = window.length <= RESULT_TOKENS * 3 && fits(window) ? window : fit_prefix(window, RESULT_TOKENS, fits);
   if (start + body.length < end) {
     const newline = body.lastIndexOf("\n");
     if (newline >= 0) body = body.slice(0, newline + 1);
   }
-  if (!body && start < text.length) throw new Error("result_page_budget_exhausted");
+  if ((!body && start < text.length) || !fits(body)) throw new Error("result_page_budget_exhausted");
   return packet(body);
 }

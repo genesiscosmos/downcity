@@ -1,7 +1,7 @@
 /**
  * City 宿主进程协调协议。
  *
- * 该模块只协调 CLI 与 Desktop 的 City 宿主，不保存 Agent 配置，也不改变
+ * 该模块协调独立进程、CLI 与 Desktop 的 City 宿主，不保存 Agent 配置，也不改变
  * Agent 的生命周期模型。宿主启动前读取状态，确认后可以请求已有宿主退出。
  */
 
@@ -12,7 +12,7 @@ import { createConnection } from "node:net";
 import { randomUUID } from "node:crypto";
 
 /** City 宿主类型。 */
-export type CityHostOwner = "cli" | "desktop";
+export type CityHostOwner = "city" | "cli" | "desktop";
 
 /** City 宿主状态文件内容。 */
 export interface CityHostState {
@@ -68,7 +68,7 @@ export async function read_city_host_state(root_path_input?: string): Promise<Ci
       await file_handle.close();
     }
     const value = JSON.parse(content) as Partial<CityHostState>;
-    if (!value || (value.owner !== "cli" && value.owner !== "desktop") || !Number.isInteger(value.pid) || Number(value.pid) <= 0 || !String(value.instance_id || "").trim() || !String(value.started_at || "").trim()) {
+    if (!value || (value.owner !== "city" && value.owner !== "cli" && value.owner !== "desktop") || !Number.isInteger(value.pid) || Number(value.pid) <= 0 || !String(value.instance_id || "").trim() || !String(value.started_at || "").trim()) {
       throw Object.assign(new Error(`Invalid City host descriptor: ${file_path}`), { code: "host_identity_mismatch" });
     }
     if (!is_process_alive(Number(value.pid))) return null;

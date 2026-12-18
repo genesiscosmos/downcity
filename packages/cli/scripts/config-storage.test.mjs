@@ -196,9 +196,9 @@ test("City HTTP Bearer Token 按允许的 Agent 范围隔离", async () => {
   const platform_root = create_temp_root();
   process.env.DC_PLATFORM_ROOT = platform_root;
   try {
-    const { create_cli_local_data } = await import("../bin/city/runtime/LocalData.js");
+    const { create_local_data } = await import("@downcity/city/local");
     const { AuthService } = await import("../bin/city/runtime/auth/AuthService.js");
-    const data = create_cli_local_data();
+    const data = create_local_data();
     const first = new AuthService({ agent_id: "agent_one", repository: data.city_tokens });
     const token = data.city_tokens.create({ name: "test", all_agents: false, agent_ids: ["agent_one"], expires_at: null });
     assert.equal(first.authenticate_bearer_header(`Bearer ${token.token}`).agent_id, "agent_one");
@@ -223,7 +223,7 @@ test("第三方 Power 使用 definition ID 目录和统一入口协议", async (
     fs.writeFileSync(path.join(power_source, "tsup.config.ts"), "export default {};\n");
     const powers = await import("../bin/city/process/registry/PowerRepository.js");
     const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("../bin/city/runtime/LocalData.js");
+    const local_data = await import("@downcity/city/local");
     const assembly = await import("../bin/city/runtime/AgentAssembly.js");
 
     const installed = await installer.install_power(power_source);
@@ -250,7 +250,7 @@ test("第三方 Power 使用 definition ID 目录和统一入口协议", async (
     });
     assert.match(fs.readFileSync(path.join(power_dir, "config.toml"), "utf8"), /plain-secret/u);
 
-    const data = local_data.create_cli_local_data();
+    const data = local_data.create_local_data();
     try {
       const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
       const registration = await loader.load_power_registration("example");
@@ -294,7 +294,7 @@ test("Power 在 City 级只有一个实例和一份配置", async () => {
     const agents = await import("../bin/city/process/registry/AgentConfigRepository.js");
     const powers = await import("../bin/city/process/registry/PowerRepository.js");
     const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("../bin/city/runtime/LocalData.js");
+    const local_data = await import("@downcity/city/local");
     const assembly = await import("../bin/city/runtime/AgentAssembly.js");
     agents.create_agent_config({ agent_id: "agent_one" });
     agents.create_agent_config({ agent_id: "agent_two" });
@@ -304,7 +304,7 @@ test("Power 在 City 级只有一个实例和一份配置", async () => {
       timeout_ms: 10000,
     });
 
-    const data = local_data.create_cli_local_data();
+    const data = local_data.create_local_data();
     try {
       const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
       const registrations = await loader.list_registrations();
@@ -479,10 +479,10 @@ test("Power 安装不执行入口，City 加载注册时才执行 main", async (
       renderer_source: 'throw new Error("renderer executed");',
     });
     const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("../bin/city/runtime/LocalData.js");
+    const local_data = await import("@downcity/city/local");
     const assembly = await import("../bin/city/runtime/AgentAssembly.js");
     await assert.doesNotReject(() => installer.install_power(power_source));
-    const data = local_data.create_cli_local_data();
+    const data = local_data.create_local_data();
     try {
       const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
       await assert.rejects(
@@ -526,10 +526,10 @@ test("Power 实例 ID 必须匹配 power.json", async () => {
   try {
     write_power_source(power_source, { id: "declared", runtime_id: "unexpected" });
     const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("../bin/city/runtime/LocalData.js");
+    const local_data = await import("@downcity/city/local");
     const assembly = await import("../bin/city/runtime/AgentAssembly.js");
     await installer.install_power(power_source);
-    const data = local_data.create_cli_local_data();
+    const data = local_data.create_local_data();
     try {
       const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
       await assert.rejects(

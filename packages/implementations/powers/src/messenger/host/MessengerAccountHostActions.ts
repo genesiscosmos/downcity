@@ -35,58 +35,40 @@ export function register_messenger_account_host_actions(
     run: async () => as_json(await create_snapshot(context, resolve_runtime())),
   });
   const access = new MessengerAccessService({ data_path: context.storage.path });
+  const access_account = (source: PowerJsonObject) => {
+    const account_id = read_required_string(source, "account_id");
+    const account = read_messenger_accounts_config(context.config.get()).accounts.find(item => item.account_id === account_id);
+    if (!account) throw new Error("Messenger Account not found");
+    return account;
+  };
   context.power.action({
-    id: "access.approve",
-    run: async (input) => {
+    id: "access.pair",
+    run: async input => account_mutations.run(async () => {
       const source = read_object(input);
-      const scope = read_optional_scope(source.scope);
-      return as_json(access.approve_request({
-        request_id: read_required_string(source, "request_id"),
-        operator: "desktop",
-        ...(scope ? { scope } : {}),
-      }));
-    },
+      return as_json(access.pair(access_account(source), read_required_string(source, "code")));
+    }),
   });
   context.power.action({
-    id: "access.deny",
-    run: async (input) => {
+    id: "access.qq_group",
+    run: async input => account_mutations.run(async () => {
       const source = read_object(input);
-      const scope = read_optional_scope(source.scope);
-      return as_json(access.deny_request({
-        request_id: read_required_string(source, "request_id"),
-        operator: "desktop",
-        ...(scope ? { scope } : {}),
-      }));
-    },
+      const account = access_account(source);
+      if (source.action === "link") return as_json(access.update_group(account, { reference: read_required_string(source, "reference") }));
+      if (source.action === "unlink") return as_json(access.update_group(account, { chat_id: read_required_string(source, "chat_id") }));
+      throw new Error("Invalid QQ group action");
+    }),
   });
   context.power.action({
-    id: "access.set",
-    run: async (input) => {
+    id: "access.configure",
+    run: async input => account_mutations.run(async () => {
       const source = read_object(input);
-      const effect = source.effect === "allow" || source.effect === "deny"
-        ? source.effect
-        : undefined;
-      if (!effect) throw new Error("Messenger Access effect must be allow or deny");
-      return as_json(access.set_principal_effect({
-        principal_id: read_required_string(source, "principal_id"),
-        scope: read_scope(source.scope),
-        effect,
-        operator: "desktop",
-      }));
-    },
-  });
-  context.power.action({
-    id: "access.revoke",
-    run: async (input) => {
-      const source = read_object(input);
-      return as_json({
-        removed_count: access.revoke_grant({
-          principal_id: read_required_string(source, "principal_id"),
-          scope: read_scope(source.scope),
-          operator: "desktop",
-        }),
-      });
-    },
+      const { mode, user_ids, allow_groups } = source;
+      if ((mode !== "owner" && mode !== "selected" && mode !== "everyone") || typeof allow_groups !== "boolean"
+        || !Array.isArray(user_ids) || !user_ids.every((id): id is string => typeof id === "string")) {
+        throw new Error("Invalid Messenger access policy");
+      }
+      return as_json(access.configure(access_account(source), { mode, user_ids, allow_groups }));
+    }),
   });
   context.power.action({
     id: "accounts.detail",
@@ -130,6 +112,8 @@ export function register_messenger_account_host_actions(
       const next = delete_messenger_account(current, account_id);
       await resolve_runtime().stop_account(account_id);
       await context.config.set(serialize_messenger_accounts_config(next));
+      const account = current.accounts.find(item => item.account_id === account_id);
+      if (account) access.remove(account);
       if (read_boolean(input, "delete_data")) {
         resolve_runtime().store.delete_account_data(account_id);
       }
@@ -297,18 +281,16 @@ async function create_detail(
   const account = config.accounts.find((item) => item.account_id === account_id);
   if (!account) throw new Error(`Messenger Account not found: ${account_id}`);
   const management = await context.system.interaction_management_snapshot();
+  const access = new MessengerAccessService({ data_path: context.storage.path }).snapshot(account);
   return {
     interaction_management: {
-      recipients: management.recipients.filter((entry) => entry.issuer === account_id),
+      recipients: management.recipients.filter(entry => entry.issuer === account_id && entry.subject_id === access.owner_id),
       grants: management.grants.filter((entry) => entry.issuer === account_id),
     },
     account: to_messenger_account_view(account, runtime.get_account_state(account_id)),
     conversations: runtime.store.list_conversations(account_id),
     activity: runtime.store.list_activity(account_id),
-    access: filter_access_snapshot(
-      new MessengerAccessService({ data_path: context.storage.path }).snapshot(),
-      account_id,
-    ),
+    access,
     reliability_failures: [
       ...runtime.store.list_failed_inbound(account_id).map((item) => ({
         direction: "inbox" as const,
@@ -327,19 +309,6 @@ async function create_detail(
         updated_at: item.updated_at,
       })),
     ].sort((left, right) => right.updated_at - left.updated_at),
-  };
-}
-
-/** 只返回 Principal issuer 属于当前 Bot Account 的 Access 数据。 */
-function filter_access_snapshot(
-  snapshot: import("@/messenger/types/MessengerAccess.js").MessengerAccessSnapshot,
-  account_id: string,
-): import("@/messenger/types/MessengerAccess.js").MessengerAccessSnapshot {
-  const principals = snapshot.principals.filter((item) => item.principal.issuer === account_id);
-  const principal_ids = new Set(principals.map((item) => item.principal.principal_id));
-  return {
-    principals,
-    requests: snapshot.requests.filter((item) => principal_ids.has(item.principal_id)),
   };
 }
 
@@ -371,17 +340,4 @@ function read_required_string(source: PowerJsonObject, key: string): string {
 /** 读取布尔字段。 */
 function read_boolean(input: PowerJsonValue | undefined, key: string): boolean {
   return read_object(input)[key] === true;
-}
-
-/** 读取 Messenger Access Scope。 */
-function read_scope(value: PowerJsonValue | undefined): "direct" | "group" | "all" {
-  if (value === "direct" || value === "group" || value === "all") return value;
-  throw new Error("Messenger Access scope must be direct, group, or all");
-}
-
-/** 读取可选 Messenger Access Scope。 */
-function read_optional_scope(
-  value: PowerJsonValue | undefined,
-): "direct" | "group" | "all" | undefined {
-  return value === undefined ? undefined : read_scope(value);
 }

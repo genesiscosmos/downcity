@@ -9,7 +9,7 @@ import { create_work_origin } from "../bin/agent/SessionWorkPolicy.js";
 async function fixture(generate = async () => ({ text: "result" })) {
   const model = new MockModelClient({ id: "history-model", generate });
   const workspace = new Workspace({ id: "project", path: process.cwd() });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   const agent = city.agents.add(new Agent({ id: "owner", model }));
   const main = await agent.sessions.create({ type: "chat", kind: "conversation" });
   const tool = city.power_tools.session;

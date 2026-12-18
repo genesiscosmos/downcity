@@ -74,7 +74,7 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
   const root = await mkdtemp(path.join(os.tmpdir(), "task-turn-authorization-"));
   const workspace = new Workspace({ id: "workspace", path: root });
   const storage = new LocalStorageProvider(path.join(root, "data"));
-  const city = new City({ storage, workspaces: [workspace] });
+  const city = new City({ name: "test", storage, workspaces: [workspace] }).host;
   let host;
   let unauthorized_calls = 0;
   class AuthorizationPower {

@@ -3,14 +3,13 @@
  * UTF-8 与带 BOM 的 UTF-16 在编码边界截断；行模式返回相同的字节游标供超长行继续读取。
  */
 import { open, constants, type FileHandle } from "node:fs/promises";
-import { content_result_bytes } from "@downcity/type";
 import type { ReadFileToolInput, ReadFileToolSuccess } from "@downcity/type/workspace";
-import { file_read_version } from "@downcity/type/workspace";
+import { file_read_window_bytes, file_read_version } from "@downcity/type/workspace";
 import { create_file_sha256, count_text_lines, detect_file_mime_type, detect_text_encoding, normalize_text_to_lf, type SupportedFileEncoding } from "./FileEncoding.js";
 import { FileToolRuntimeError } from "./FileToolError.js";
 
 /** 完整文件页的 JSON UTF-8 上限，包含元信息与转义。 */
-export const MAX_TEXT_WINDOW_BYTES = content_result_bytes;
+export const MAX_TEXT_WINDOW_BYTES = file_read_window_bytes;
 
 /** 与显式媒体披露使用相同的源文件版本。 */
 export { file_read_version } from "@downcity/type/workspace";

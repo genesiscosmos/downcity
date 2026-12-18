@@ -103,14 +103,21 @@ function ActivityContent({ parts, host: explicit_host }: AgentActivityProps) {
     </>;
     };
     if (!row.render_body && part.interactions?.length) row.render_body = () => <>{part.interactions!.map(item => <p key={item.interaction_id}>{item.request.title || item.request.type} · {translate(`interaction.${item.status}`)}</p>)}</>;
-    if (part.state === "input-streaming") row.summary = `${read_input(part, ["file_path", "path", "query"])} · ${translate("activity.received_characters", { count: String(part.input_text?.length ?? 0) })}`;
+    if (part.state === "input-streaming") row.summary = `${read_input(part, ["file_path", "path", "query"])} · ${translate("activity.received_characters", { count: String(part.summary?.input_characters ?? part.input_text?.length ?? 0) })}`;
     return row;
   };
   const visible = parts.filter(part => describe(part, true) !== null);
   const Row = host?.row_component;
   return <ActivityFlow parts={visible} summarize={part => describe(part, true)!} render_item={part => {
-    const props = { ...describe(part)!, item_id: part.part_id, show_chevron: part.type !== "reasoning" };
-    return Row ? <Row {...props} display_key={part.part_id} display_kind={part.type === "input" ? "input.detail.expanded" : `activity.${part.type}.expanded`} /> : <ActivityRow {...props} />;
+    const row = describe(part)!;
+    let tool_summary: import("@downcity/type").SessionAgentToolPart | undefined;
+    if (part.type === "tool" && part.detail === "summary" && host?.render_tool_detail &&
+        (row.render_body || host.show_tool_details !== false && part.summary?.has_detail === true)) {
+      tool_summary = part;
+      row.render_body = () => host.render_tool_detail!(part, detail => describe(detail)?.render_body?.());
+    }
+    const props = { ...row, item_id: part.part_id, show_chevron: part.type !== "reasoning" };
+    return Row ? <Row {...props} tool_summary={tool_summary} display_key={part.part_id} display_kind={part.type === "input" ? "input.detail.expanded" : `activity.${part.type}.expanded`} /> : <ActivityRow {...props} />;
   }} render_group={(props, id) => Row ? <Row {...props} display_key={id} display_kind="activity.group.expanded" /> : <ActivityRow {...props} />} />;
 }
 /** 未知工具只在展开后序列化，结构化内容保持有界。 */

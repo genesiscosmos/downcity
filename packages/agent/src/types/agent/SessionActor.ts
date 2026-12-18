@@ -11,7 +11,7 @@ import type { SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSess
 import type { AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle } from "@/types/sdk/AgentSessionTurn.js";
-import type { AgentSessionStateKey, AgentSessionStateValues, RemoteSessionStateKey, RemoteSessionStateValues } from "@/types/agent/SessionState.js";
+import type { AgentSessionSettings, AgentSessionStateKey, AgentSessionStateValues, RemoteSessionStateKey, RemoteSessionStateValues } from "@/types/agent/SessionState.js";
 
 /**
  * SDK Session 集合入口。
@@ -114,8 +114,8 @@ export interface AgentSession extends AgentSessionActor {
 
   /** 修改当前 Session 的用户可见标题并发布 canonical mutation。 */
   rename(title: string): Promise<string>;
-  /** 写入当前会话的模型选择，已开始的 Turn 不受影响。 */
-  set(input: { /** 本会话的独立模型或 @agent 继承配置。 */ model: import("@downcity/type").ModelConfig }): Promise<void>;
+  /** 更新当前会话的模型选择或上下文窗口，已开始的 Turn 不受影响。 */
+  set(input: AgentSessionSettings): Promise<void>;
 
   /** 排队压缩 Session 的稳定历史；运行中也可提交，执行后返回是否产生新摘要，失败时拒绝。 */
   compact(): Promise<boolean>;

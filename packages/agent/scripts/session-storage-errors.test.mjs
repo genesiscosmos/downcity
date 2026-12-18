@@ -50,7 +50,8 @@ for (const memory of [true, false]) {
       } });
       const before = await lease.read({ command: "record", session_id });
       await assert.rejects(lease.write(session_id, { command: "configure", input: {
-        operation_id: random_uuid(), session_id, updated_at: 2, approval_mode: "private-invalid-value",
+        // 执行配置必须是 JSON 对象，触发约束时前面的目录更新也应回滚。
+        operation_id: random_uuid(), session_id, title: "rollback", execution_profile: "private-invalid-value",
       } }), error => {
         assert.ok(error instanceof AgentSessionStorageError);
         assert.equal(error.message, "session_storage_constraint_failed");
@@ -60,9 +61,12 @@ for (const memory of [true, false]) {
       });
       assert.deepEqual(await lease.read({ command: "record", session_id }), before);
       await lease.write(session_id, { command: "configure", input: {
-        operation_id: random_uuid(), session_id, updated_at: 3, approval_mode: "ask",
+        operation_id: random_uuid(), session_id,
+        model_selection: { config: { source: "@agent" }, binding_id: null, context_window: 272_000 },
       } });
       assert.equal((await lease.read({ command: "record", session_id })).revision, before.revision + 1);
+      const configuration = await lease.read({ command: "configuration", session_id });
+      assert.equal(JSON.parse(configuration.model_selection).context_window, 272_000);
     } finally { await lease.release(); await fs.rm(directory, { recursive: true, force: true }); }
   });
 }

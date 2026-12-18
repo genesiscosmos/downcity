@@ -105,7 +105,9 @@ export type RemoteAgentTransport = RemoteSessionTransport & import("@/types/remo
   /** 读取精确归档记录元数据，不获取可执行actor。 */
   archived_snapshot(session_id: string): Promise<import("@downcity/agent").SessionArchivedSnapshot>;
   /** 分页读取该UUID的canonical历史。 */
-  archived_messages(session_id: string, input?: ListSessionMessagesInput): Promise<SessionMessagePage>;
+  /** 只读归档中的单个 Part，沿用绑定的 Agent。 */
+  archived_part(session_id: string, part_id: string, message_id?: string): Promise<import("@downcity/type").SessionMessage["parts"][number]>;
+  archived_messages(session_id: string, input?: import("@downcity/agent").SessionReadMessagesInput): Promise<SessionMessagePage>;
   /** 独立读取该UUID的持久化配置。 */
   archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration>;
   /** 读取该 UUID 的持久实际计量和版本，不恢复归档 Session 或执行器。 */

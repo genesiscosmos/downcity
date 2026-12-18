@@ -1,7 +1,7 @@
 /**
- * Mermaid 图表的 SVG 复制与 PNG 导出。
+ * Mermaid 图表的 PNG 导出。
  *
- * 两种操作共用挂载后的主题快照，忽略外层的平移和缩放。复制保留完整矢量图，
+ * 与 SVG 文件复制共用挂载后的主题快照，忽略外层的平移和缩放。
  * PNG 则回到 SVG 自己的 viewBox：按原始尺寸的固定倍数栅格化，
  * 先铺一层当前主题底色（否则透明背景在浅色文档里会变成黑底白字看不清），再落成 PNG。
  *
@@ -73,21 +73,6 @@ function canvas_to_png(canvas: HTMLCanvasElement): Promise<Blob> {
       else reject(new Error("Failed to encode Mermaid PNG"));
     }, "image/png");
   });
-}
-
-/** 同一个剪贴板条目提供矢量图和 SVG 源码，让粘贴目标选择可用格式。 */
-export async function copy_mermaid_svg(svg_element: SVGSVGElement): Promise<void> {
-  const svg = snapshot_mermaid_svg(svg_element);
-  const mime = "image/svg+xml";
-  if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined" || !ClipboardItem.supports?.(mime)) {
-    await navigator.clipboard.writeText(svg);
-    return;
-  }
-  const item = new ClipboardItem({
-    [mime]: new Blob([svg], { type: mime }),
-    "text/plain": new Blob([svg], { type: "text/plain" }),
-  });
-  await navigator.clipboard.write([item]);
 }
 
 /** 把 SVG 栅格化成 PNG 并触发下载。 */

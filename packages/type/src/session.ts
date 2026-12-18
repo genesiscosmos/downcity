@@ -8,6 +8,7 @@ export type {
   JsonPrimitive,
   JsonValue,
 } from "./types/json/Json.js";
+export * from "./types/session/ContextWindow.js";
 export * from "./types/session/SessionDescriptor.js";
 export * from "./types/session/SessionCallContext.js";
 export type * from "./types/session/SessionContent.js";

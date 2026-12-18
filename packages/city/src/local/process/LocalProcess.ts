@@ -1,0 +1,89 @@
+/** 本地 City 独立进程。发现和停止都经过同一管理通道，禁止按 PID 发送信号。 */
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { read_city_host_state } from '../../city/host/CityHostRegistry.js';
+import type { CityStatus } from '../../city/types/CityOptions.js';
+import { LocalHostClient } from '../resources/LocalHostClient.js';
+import { ResourceError } from '../resources/ResourceError.js';
+import { resolve_resource_root, RootLease } from '../resources/RootLease.js';
+
+/** 只在写租约空闲时确认离线，避免将正在启动的目标误报成离线。 */
+export async function local_status(root_path: string): Promise<CityStatus> {
+  const client = await LocalHostClient.connect({ root_path });
+  if (client) {
+    const { pid, instance_id } = client.state;
+    await client.close();
+    return { state: 'ready', pid, instance_id };
+  }
+  try { RootLease.acquire_read(resolve_resource_root(root_path)).release(); }
+  catch (error) {
+    if (error instanceof ResourceError && error.code === 'host_unreachable') return { state: 'starting' };
+    if (!(error instanceof ResourceError && error.code === 'coordination_required')) throw error;
+  }
+  return { state: 'offline' };
+}
+
+/** 同进程并发连接只拉起一个候选宿主，每个调用方独立握手、独立关闭。 */
+const starting = new Map<string, Promise<void>>();
+
+export async function connect_local_city(root_path: string): Promise<LocalHostClient> {
+  const current = await LocalHostClient.connect({ root_path });
+  if (current) return current;
+  const root = resolve_resource_root(root_path);
+  let startup = starting.get(root);
+  if (!startup) {
+    startup = launch(root).finally(() => starting.delete(root));
+    starting.set(root, startup);
+  }
+  await startup;
+  const client = await LocalHostClient.connect({ root_path: root });
+  if (!client) throw new ResourceError('host_unreachable', 'City exited during startup', 5, true);
+  return client;
+}
+
+/** 子进程只借助启动管道报告失败，完成发现后不保留父进程依赖。 */
+async function launch(root_path: string): Promise<void> {
+  const entry = fileURLToPath(new URL('./Host.mjs', import.meta.url));
+  const env = { ...process.env, DC_PLATFORM_ROOT: root_path };
+  // 新启动的实例不能继承调用进程的 daemon 身份。
+  Reflect.deleteProperty(env, 'DOWNCITY_DAEMON_INSTANCE_ID');
+  const child = spawn(process.execPath, [entry], {
+    env,
+    detached: true, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+  });
+  let failure: Error | undefined;
+  child.once('error', error => { failure = error; });
+  child.once('message', message => {
+    if (typeof message === 'string') failure = new Error(message);
+  });
+  child.once('exit', code => {
+    if (code !== 0) failure ??= new Error(`City host failed to start (${code})`);
+  });
+  try {
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+      if (await read_city_host_state(root_path)) return;
+      if (failure) throw failure;
+      await delay(50);
+    }
+    throw new Error('Timed out waiting for City host');
+  } finally {
+    if (child.connected) child.disconnect();
+    child.unref();
+  }
+}
+
+/** 已打开的连接不能将停止请求转交给同目录的后继实例。 */
+export async function stop_local_city(root_path: string, existing?: LocalHostClient): Promise<void> {
+  const client = existing ?? await LocalHostClient.connect({ root_path });
+  if (!client) return;
+  try {
+    await client.call('city.stop');
+    const deadline = Date.now() + 15000;
+    while ((await read_city_host_state(root_path))?.instance_id === client.state.instance_id) {
+      if (Date.now() >= deadline) throw new Error('Timed out waiting for City shutdown');
+      await delay(50);
+    }
+  } finally { if (!existing) await client.close(); }
+}

@@ -150,6 +150,8 @@ export interface FeishuMessageHandlerOptions {
     actorId?: string;
     actorName?: string;
     chatTitle?: string;
+    /** 本条消息的准入判定，不能从正文或引用推断。 */
+    is_owner: boolean;
     extra?: PowerJsonObject;
   }): Promise<void>;
   /**
@@ -363,6 +365,7 @@ async function handleAuthorizedMessage(params: {
   const chatTitle = resolvedMessengerTitle || (chatType === "p2p" ? actorName : undefined);
 
   const access_result = await options.evaluateIncomingAccess({
+    pairing: userMessage.trim() === "/pair",
     chatId,
     chatType,
     chatTitle,
@@ -456,6 +459,7 @@ async function handleAuthorizedMessage(params: {
       actorId,
       actorName,
       chatTitle,
+      is_owner: access_result.is_owner === true,
       extra: buildReplyContextExtra(replyContext),
     });
   });

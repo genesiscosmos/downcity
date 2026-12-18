@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command, Option, CommanderError } from "commander";
-import { resolve_resource_root } from "@downcity/city/local";
+import { assert_current_data_layout, resolve_resource_root } from "@downcity/city/local";
 import { register_city_token_command } from "@/city/command/TokenCommand.js";
 import { register_city_remote_command } from "@/city/command/RemoteCommand.js";
 import { registerAgentCommands } from "@/city/command/AgentCommand.js";
@@ -142,10 +142,13 @@ export async function runDowncityCli(): Promise<void> {
 async function run_downcity_cli(): Promise<void> {
   const argv = process.argv.slice(2);
   const invoked_name = resolve_invoked_name();
+  // 交互入口先检查旧布局。帮助、版本和带独立数据根的资源命令不能访问默认目录。
+  const read_local_settings = !argv.some(item => ["agent", "workspace", "session", "token", "env", "power", "on", "off", "restart", "status", "--help", "--version", "-h", "-v"].includes(item));
+  if (read_local_settings) assert_current_data_layout(resolve_resource_root());
   const cli_locale = resolveCliLocale({
     argv,
     // 资源命令在发现/租约前不能打开会初始化 DB 的全局配置读取。
-    persisted_locale: argv.some((item) => ["agent", "workspace", "session", "token", "env", "power", "on", "off", "restart", "status", "--help", "--version"].includes(item)) ? undefined : read_persisted_downcity_cli_locale(),
+    persisted_locale: read_local_settings ? read_persisted_downcity_cli_locale() : undefined,
   });
   setCliLocale(cli_locale);
 

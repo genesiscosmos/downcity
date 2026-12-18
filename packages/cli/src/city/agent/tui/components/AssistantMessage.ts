@@ -7,7 +7,7 @@
  */
 
 import { t } from "@/shared/CliLocale.js";
-import { Markdown, truncateToWidth, visibleWidth, type Component } from "@earendil-works/pi-tui";
+import { Markdown, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Component } from "@earendil-works/pi-tui";
 
 import { ToolActivityComponent } from "@/city/agent/tui/components/ToolActivity.js";
 import {
@@ -63,6 +63,11 @@ export class AssistantMessageComponent implements Component {
         part.text.trim().length > 0
       );
     });
+    // 当前错误独立于正文，重试时随快照清除，只加入本次渲染列表。
+    const { current_error } = this.message;
+    if (current_error && !visible_parts.some((part) => part.part_id === current_error.part_id)) {
+      visible_parts.push(current_error);
+    }
     const streaming = this.message.state === "streaming";
     if (visible_parts.length === 0 && !streaming) return [];
 
@@ -78,11 +83,11 @@ export class AssistantMessageComponent implements Component {
     const name_width = Math.max(1, safe_width - visibleWidth(state));
     const role = current_theme.bold_fg("primary", truncateToWidth(this.agent_name, name_width, "…"));
     const lines: string[] = ["", `${role}${state}`];
+    const content_width = Math.max(1, safe_width - MESSAGE_INDENT.length);
     for (const part of visible_parts) {
       if (part.type === "text" || part.type === "reasoning") {
         const view = this.text_views.get(part.part_id);
         if (!view) continue;
-        const content_width = Math.max(1, safe_width - MESSAGE_INDENT.length);
         if (part.type === "reasoning") {
           lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", t({ zh: "思考", en: "Reasoning" })));
         }
@@ -100,7 +105,7 @@ export class AssistantMessageComponent implements Component {
       if (part.type === "input") {
         lines.push(MESSAGE_INDENT + current_theme.dim_fg("textDim", input_label(part.kind)));
         const view = this.text_views.get(part.part_id);
-        for (const content_line of view?.component.render(Math.max(1, safe_width - MESSAGE_INDENT.length)) ?? []) {
+        for (const content_line of view?.component.render(content_width) ?? []) {
           lines.push(MESSAGE_INDENT + content_line);
         }
         continue;
@@ -115,7 +120,11 @@ export class AssistantMessageComponent implements Component {
         lines.push(MESSAGE_INDENT + current_theme.dim_fg(part.state === "failed" ? "error" : "textDim", detail));
         continue;
       }
-      if (part.type === "error") lines.push(MESSAGE_INDENT + current_theme.fg("error", part.message));
+      if (part.type === "error") {
+        for (const line of wrapTextWithAnsi(part.message, content_width)) {
+          lines.push(MESSAGE_INDENT + current_theme.fg("error", line));
+        }
+      }
     }
 
     return lines.map((line) => truncateToWidth(line, safe_width, "…"));

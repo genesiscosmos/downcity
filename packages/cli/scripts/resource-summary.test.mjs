@@ -133,7 +133,7 @@ test("根帮助与实际命令树一致；帮助和轻量查询不加载宿主�
     import { registerHooks } from "node:module";
     registerHooks({
       resolve(id, context, next) {
-        if (id === "@downcity/powers" || id === "@downcity/sandbox-native" || id.endsWith("/CliCityRuntime.js")) {
+        if (id === "@downcity/powers" || id === "@downcity/sandbox-native" || id === "@downcity/city/local/host" || id.endsWith("/LocalHost.js")) {
           throw new Error("Unexpected runtime dependency: " + id);
         }
         if (process.argv.at(-1) === "--help" && id.startsWith("@downcity/")) {

@@ -25,7 +25,7 @@ test("deletion stops both active Sessions with Powers loaded and preserves a sam
   } }) };
   const agent = new Agent({ id: "target", model });
   const workspace = new Workspace({ id: "shared", path: root, data_root_path: path.join(root, "workspace_runtime") });
-  const city = new City({ storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] }).host;
   let service;
   try {
     await city.powers.add(new TaskPower());

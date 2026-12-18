@@ -1,6 +1,7 @@
 /** Messenger 的通道管理事实源：已验证接收位置、显式授权和响应审计。
  * 授权变更与人工响应共用串行提交链；核心宿主在链内执行最终请求校验。
  */
+import { MessengerAccessService } from "../access/MessengerAccessService.js";
 import { parse_interaction_management } from "../storage/MessengerInteractionManagementStore.js";
 import type { MessengerAgentResources } from "./MessengerAgentResources.js";
 import { randomUUID as random_uuid } from "node:crypto";
@@ -10,9 +11,11 @@ import type { PowerLifecycleContext, PowerInteractionManagementAuthority, PowerI
 export class MessengerInteractionManagement implements PowerInteractionManagementAuthority {
   private chain: Promise<unknown> = Promise.resolve();
   private readonly files;
+  private readonly access: MessengerAccessService;
 
   constructor(private readonly context: PowerLifecycleContext, private readonly resources: MessengerAgentResources) {
     this.files = context.storage.files;
+    this.access = new MessengerAccessService({ data_path: context.storage.path });
   }
 
   /** 快照等待所有已接纳的变更提交。 */
@@ -20,7 +23,15 @@ export class MessengerInteractionManagement implements PowerInteractionManagemen
 
   /** 授权、撤权和响应提交按同一顺序生效。 */
   with_management<T>(operation: (snapshot: PowerInteractionManagementSnapshot) => Promise<T>): Promise<T> {
-    return this.serial(async () => await operation(await this.read()));
+    return this.serial(async () => {
+      const snapshot = await this.read();
+      // 历史授权仍可由 Desktop 撤销，但不向 City 提交非本人的审批权限。
+      return await operation({ ...snapshot, grants: snapshot.grants.filter(grant => this.is_owner(grant)) });
+    });
+  }
+
+  private is_owner(recipient: PowerInteractionRecipient): boolean {
+    return this.access.snapshot({ provider: "telegram", account_id: recipient.issuer }).owner_id === recipient.subject_id;
   }
 
   /** 身份由 City 的 Connector 对象能力入口验证；观测不自动授权。 */
@@ -61,6 +72,7 @@ export class MessengerInteractionManagement implements PowerInteractionManagemen
         if (!recipient || !agent_ids.length || agent_ids.some((id) => typeof id !== "string" || !agents.some(agent => agent.agent_id === id))) {
           throw new Error("Choose a verified Telegram private chat and existing Agents");
         }
+        if (!this.is_owner(recipient)) throw new Error("Only the paired Telegram owner can receive approvals");
         const current = snapshot.grants.find((grant) => grant.principal_id === recipient.principal_id);
         if (current && current.issuer === recipient.issuer && current.subject_id === recipient.subject_id && current.chat_id === recipient.chat_id
           && JSON.stringify([...current.agent_ids].sort()) === JSON.stringify([...agent_ids].sort())) return current;

@@ -56,12 +56,10 @@ export function compile_power_tool(record: PowerRuntimeRecord, host: PowerRuntim
   if (!power_name) return null;
   if (Object.keys(power.actions || {}).length === 0) return null;
   return define_agent_tool<PowerToolInput>({
+    summarize: power.summarize,
     description: describe_tool(power),
     is_available: context => !record.retired && !session_denial(power, context.session_kind),
     input_schema: power_tool_input_schema,
-    // 预算由注册的 Action 决定，模型输入仅选择动作，业务结果不能声明豁免。
-    result_budget: (input) => input && typeof input.action === "string"
-      ? power.actions?.[input.action]?.result_budget ?? "default" : "default",
     execute: async (input: PowerToolInput, call_context: ToolCallContext) =>
       await record.use(() => invoke_tool(power, host, call_context, input)),
   });

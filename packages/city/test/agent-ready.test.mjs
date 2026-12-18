@@ -144,7 +144,7 @@ test("pending Power 初始化不阻塞 session.prompt", async () => {
   });
   const agent = new Agent({ id: "ready_agent", model });
   const workspace = new Workspace({ id: "ready_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：这个 Power 的 initialize 会一直挂起，必须不等待注册；
   // 本用例验证的正是「Power 未就绪不阻塞主流程」。
   void city.powers.add(create_power_registration(blocking_power)).catch(() => undefined);
@@ -206,7 +206,7 @@ test("未就绪的 Power 直接调用立即失败，不等待初始化", async (
   });
   const agent = new Agent({ id: "power_ready_agent" });
   const workspace = new Workspace({ id: "power_ready_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：initialize 挂起，因此不能等待注册；未就绪的 Power 不进入 Registry。
   void city.powers.add(create_power_registration(power)).catch(() => undefined);
   city.agents.add(agent);
@@ -263,7 +263,7 @@ test("首次 Session 操作等待初始化并隔离 Power lifecycle 初始化失
   });
   const agent = new Agent({ id: "ready_isolation_agent" });
   const workspace = new Workspace({ id: "isolation_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：一个 Power 初始化失败、一个成功；两个都独立启动，不互相影响。
   void city.powers.add(create_power_registration(failing_power)).catch(() => undefined);
   await add_test_power(city, healthy_power);
@@ -291,7 +291,7 @@ test("Agent registers PowerRegistry tools and removes them with the last action 
     id: "state_power_tools_agent",
   });
   const workspace = new Workspace({ id: "power_tools_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   const action_power = create_power({
     name: "dynamic_action",
@@ -340,10 +340,11 @@ test("初始化中的 City Power 发布后会刷新已创建 Workspace 的 tools
     },
   });
   const city = new City({
+    name: "test",
     powers: [create_power_registration(power)],
     workspaces: [workspace],
     agents: [agent],
-  });
+  }).host;
   try {
     const powers = city.powers.scope({ agent_id: agent.id, workspace_id: workspace.id });
     assert.equal(powers.list().some((item) => item.name === "pending_action"), false);

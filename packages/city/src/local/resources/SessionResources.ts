@@ -2,7 +2,7 @@
 import path from "node:path";
 import fs from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { AgentSessionBrowser, type AgentSession, type AgentSessionInfo } from "@downcity/agent";
+import { AgentSessionBrowser, type AgentSession, type AgentSessionInfo, type SessionMutationSubscriber } from "@downcity/agent";
 import type { SessionReadView } from "@downcity/agent";
 import type { ResourceDependencies } from "./types.js";
 import { get_agent_main_workspace_id } from "../runtime/AgentMainWorkspace.js";
@@ -69,6 +69,28 @@ export class SessionResources {
     return await view.messages({ limit: integer_option(input.limit, 50, 1, 200), ...(input.before_sequence !== undefined ? { before_sequence: integer_option(input.before_sequence, 1, 1, Number.MAX_SAFE_INTEGER) } : {}) });
   }
 
+  /** 订阅与发送在同一协调器中定位同一个执行实例，订阅本身不触发模型。 */
+  async watch(input: Record<string, unknown>, subscriber: SessionMutationSubscriber) {
+    return this.dependencies.coordinator.mutate(async () => (await this.resolve_session(input)).subscribe(subscriber));
+  }
+
+  private async resolve_session(input: Record<string, unknown>) {
+    const agent_id = this.agent_id(input);
+    const session_id = this.session_id(input);
+    const type = this.type(input);
+    const host = this.require_host();
+    const view = await this.browser(agent_id).get(session_id, type);
+    if (view.archived) throw new ResourceError("dependency_conflict", "Archived Sessions cannot execute", 4);
+    const workspace_id = view.metadata.workspace_id;
+    if (!workspace_id) throw new ResourceError("workspace_missing", "Session has no Workspace", 4);
+    await this.validate_workspace(input, workspace_id);
+    this.dependencies.coordinator.assert_available(agent_id, workspace_id);
+    const agent = host.city.agents.get(agent_id);
+    if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
+    const workspace = await this.execution_workspace(agent_id, type, workspace_id);
+    return await agent.sessions.get(session_id, type, { workspace });
+  }
+
   /** 接收与完成分开，no_wait 关闭客户端后由宿主持有执行。 */
   async send(input: Record<string, unknown>) {
     const agent_id = this.agent_id(input);
@@ -79,16 +101,7 @@ export class SessionResources {
     require_resource_value(request_id.trim(), "request_id must not be empty");
     const host = this.require_host();
     const receipt = await this.dependencies.coordinator.mutate(async () => {
-      const view = await this.browser(agent_id).get(session_id, type);
-      if (view.archived) throw new ResourceError("dependency_conflict", "Archived Sessions cannot execute", 4);
-      const workspace_id = view.metadata.workspace_id;
-      if (!workspace_id) throw new ResourceError("workspace_missing", "Session has no Workspace", 4);
-      await this.validate_workspace(input, workspace_id);
-      this.dependencies.coordinator.assert_available(agent_id, workspace_id);
-      const agent = host.city.agents.get(agent_id);
-      if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
-      const workspace = await this.execution_workspace(agent_id, type, workspace_id);
-      const session = await agent.sessions.get(session_id, type, { workspace });
+      const session = await this.resolve_session(input);
       await host.prepare_session?.(agent_id, session);
       if (!session.get("model")) throw new ResourceError("validation_error", "Configure the Agent model before sending", 2);
       const handle = await session.prompt({ query: input.message as string, request_id });

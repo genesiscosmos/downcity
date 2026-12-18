@@ -44,6 +44,8 @@ export interface StepInputOptions extends SessionCallContext {
   get_tools: () => Record<string, Tool>;
   /** 读取 Agent 当前配置的模型来源；恢复时核对原来源是否仍有效。 */
   get_model?: () => import("@downcity/type").ModelClient | undefined;
+  /** 读取会话的显式上限，活动 Turn 保留启动时的值。 */
+  get_context_window?: () => number | undefined;
   /** 读取当前 Session 的当前目录；未绑定时返回 undefined。 */
   get_workspace?: () => WorkspaceRuntime | undefined;
   /** 每个 Turn 捕获基线时读取 Agent 最新 instruction system blocks。 */

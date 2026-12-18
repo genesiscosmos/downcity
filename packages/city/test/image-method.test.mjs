@@ -33,10 +33,11 @@ async function create_fixture(options = {}) {
   const workspace = new Workspace({ id: "image_workspace", path: workspace_path });
   const agent = new Agent({ id: "image_agent" });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(root),
     workspaces: [workspace],
     downtown: { user: { ai: current_image_ai } },
-  });
+  }).host;
   city.agents.add(agent);
   // power 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
   await city.powers.settled();

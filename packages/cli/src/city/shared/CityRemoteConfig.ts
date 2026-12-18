@@ -3,7 +3,7 @@
  * 启动时读取快照；写入只修改配置，不负责监听、隧道或 daemon 生命周期。
  */
 import type { LocalSettingRepository } from "@downcity/city/local";
-import { create_cli_local_data } from "@/city/runtime/LocalData.js";
+import { create_local_data } from "@downcity/city/local";
 
 import type { CityRemoteConfig } from "@/city/types/config/CityRemoteConfig.js";
 
@@ -44,14 +44,14 @@ export function read_city_remote_settings(settings: LocalSettingRepository): Cit
 
 /** 短连接读取当前 root 的保存值，不从 daemon 启动参数推测公开地址。 */
 export function read_city_remote_config(root_path: string): CityRemoteConfig {
-  const data = create_cli_local_data(root_path);
+  const data = create_local_data(root_path);
   try { return read_city_remote_settings(data.settings); }
   finally { data.database.close(); }
 }
 
 /** 在一个事务内合并显式字段；调用方负责在写入前收集完整交互输入。 */
 export function update_city_remote_config(root_path: string, update: Partial<CityRemoteConfig>): CityRemoteConfig {
-  const data = create_cli_local_data(root_path);
+  const data = create_local_data(root_path);
   try {
     return data.database.transaction(() => {
       const config = { ...read_city_remote_settings(data.settings), ...update };

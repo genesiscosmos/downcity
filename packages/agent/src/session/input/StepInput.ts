@@ -9,7 +9,7 @@
  */
 
 import { SessionRecoveryInvalidation } from "../runner/SessionRecoveryInvalidation.js";
-import { read_model_context_window } from "@downcity/type";
+import { effective_context_window, read_model_context_window } from "@downcity/type";
 import { model_input_digest } from "../runner/SessionModelInput.js";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
 import type { JsonValue, ModelClient, AgentTool as Tool, SessionHookContextBlock, SessionTurnContextHookValue, ToolCallContext, WorkspaceRuntime } from "@downcity/type";
@@ -105,6 +105,7 @@ export class StepInput {
         : {}),
     };
     const configured_model = turn_context.model;
+    const configured_window = turn_context.context_window;
     const configured_tools = Object.entries(this.options.get_tools()).map(([name, tool]) => ({ name, execute: tool.execute, is_available: tool.is_available }));
     const config_digest = () => model_input_digest({
       model_id: this.options.get_model ? this.options.get_model()?.id : configured_model?.id, timezone: this.options.get_timezone(),
@@ -115,7 +116,9 @@ export class StepInput {
     request.validate_retry = async () => {
       if (powers.some(power => power.abort_signal?.aborted)) throw new SessionRecoveryInvalidation("released", "Original Power execution is unavailable");
       const current_tools = this.options.get_tools();
-      if (this.options.get_model && this.options.get_model() !== configured_model || configured_tools.some(tool => current_tools[tool.name]?.execute !== tool.execute
+      if (this.options.get_model && this.options.get_model() !== configured_model
+        || this.options.get_context_window?.() !== configured_window
+        || configured_tools.some(tool => current_tools[tool.name]?.execute !== tool.execute
         || current_tools[tool.name]?.is_available !== tool.is_available)
         || config_digest() !== original_config) {
         throw new SessionRecoveryInvalidation("configuration_changed", "Model or tool configuration changed; start a new request");
@@ -132,7 +135,7 @@ export class StepInput {
     const power_blocks = structuredClone(turn_context.step.power_context_blocks);
     const user_messages = structuredClone(turn_context.input.user_messages());
     const rebind_retry = async (context: SessionTurnContext): Promise<SessionStepExecutionInput> => {
-      if (context.model !== configured_model) throw new Error("Session model changed; start a new request");
+      if (context.model !== configured_model || context.context_window !== configured_window) throw new Error("Session model changed; start a new request");
       this.turn_systems.set(context, Promise.resolve(structuredClone(retry_baseline)));
       if (powers.length) set_turn_prompt_powers(context, powers);
       context.step.commit(structuredClone(step_state));
@@ -308,7 +311,7 @@ export class StepInput {
       attachment_root: this.options.store.attachments.root_path,
       state: {
         model,
-        model_context_window: read_model_context_window(model),
+        model_context_window: effective_context_window(read_model_context_window(model), turn_context ? turn_context.context_window : this.options.get_context_window?.()),
         env: workspace_env,
         systems: Object.freeze(
           instruction_system_blocks.map((block) => block.content),

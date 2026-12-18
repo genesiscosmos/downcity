@@ -75,7 +75,7 @@ test("重建 City 后按保存的 callback 名称和参数恢复，不重跑任�
   const root = await mkdtemp(path.join(os.tmpdir(), "downcity-request-callback-"));
   let calls = 0;
   const model = new MockModelClient({ id: "m", generate: async () => { calls++; return { text: "saved result" }; } });
-  const first_city = new City({ storage: new LocalStorageProvider(root) });
+  const first_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const first = first_city.agents.add(new Agent({ id: "persistent", model, callbacks: { saved: async () => { throw new Error("Offline"); } } }));
   const session = await first.sessions.create({ type: "chat", kind: "conversation" });
   await (await session.prompt({ actor: user, request_id: "r", query: "work", callback: { name: "saved", data: { job_id: 7 } } })).finished;
@@ -83,7 +83,7 @@ test("重建 City 后按保存的 callback 名称和参数恢复，不重跑任�
   await first_city.close();
   const before_recovery = calls;
   const received = deferred();
-  const second_city = new City({ storage: new LocalStorageProvider(root) });
+  const second_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const second = second_city.agents.add(new Agent({ id: "persistent", model, callbacks: { saved: async (input) => { received.resolve(input); } } }));
   try {
     await second_city.powers.settled();

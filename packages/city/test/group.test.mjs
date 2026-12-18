@@ -71,7 +71,7 @@ class RecordingSession extends Session {
 
 test("Group broadcasts user messages and collects member replies", async () => {
   RecordingSession.created = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const architect = new Agent({ id: "architect", session_class: RecordingSession });
   const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
@@ -108,7 +108,7 @@ test("Group decision selects responders and receives the whole completed round",
       })) };
     },
   };
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const architect = new Agent({ id: "architect", name: "架构师", description: "系统设计", session_class: RecordingSession });
   const reviewer = new Agent({ id: "reviewer", name: "审查员", description: "代码审查", session_class: RecordingSession });
   city.agents.add(architect);
@@ -137,7 +137,7 @@ test("Group decision selects responders and receives the whole completed round",
 
 test("Idle user input selects one fallback member and empty auto selection ends", async () => {
   RecordingSession.created = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "empty-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "empty-group", members: [agent], model: {
@@ -155,7 +155,7 @@ test("Idle user input selects one fallback member and empty auto selection ends"
 test("Custom dispatch rejects unknown and duplicate members", async () => {
   for (const member_ids of [["unknown"], ["known", "known"]]) {
     RecordingSession.created = [];
-    const city = new City();
+    const city = new City({ name: "test" }).host;
     const agent = new Agent({ id: "known", session_class: RecordingSession });
     city.agents.add(agent);
     const group = new Group({ id: "invalid-group", members: [agent], dispatch_strategy: {
@@ -172,7 +172,7 @@ test("Custom dispatch rejects unknown and duplicate members", async () => {
 });
 
 test("Group 没有 model 且未注入策略时记录调度失败", async () => {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "model-required-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "model-required-group", members: [agent] });
@@ -197,7 +197,7 @@ test("Decision failures and incomplete answers stop dispatch without implicit fa
   ];
   for (const model of models) {
     RecordingSession.created = [];
-    const city = new City();
+    const city = new City({ name: "test" }).host;
     const agent = new Agent({ id: "known", session_class: RecordingSession });
     city.agents.add(agent);
     const group = new Group({ id: "failure-group", model, members: [agent] });
@@ -213,7 +213,7 @@ test("Decision failures and incomplete answers stop dispatch without implicit fa
 
 test("GroupSession publishes messages and member runtime through one event stream", async () => {
   const events = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "status-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "status-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -247,7 +247,7 @@ test("GroupSession 不请求模型生成标题，显式改名仍可持久化", a
     modelId: "group-title-model",
     doGenerate: async () => { title_calls += 1; return { text: "不应生成" }; },
   });
-  const city = new City({ storage: new LocalStorageProvider(root_path) });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const agent = new Agent({ id: "title-agent", model: title_model, session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({
@@ -273,7 +273,7 @@ test("GroupSession 不请求模型生成标题，显式改名仍可持久化", a
   assert.equal(title_calls, 0);
   await city.close();
 
-  const restored_city = new City({ storage: new LocalStorageProvider(root_path) });
+  const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const restored_agent = new Agent({ id: "title-agent", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
   const restored_group = new Group({ id: "title-group", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
@@ -298,7 +298,7 @@ test("Group 成员执行失败时把失败事实写入共享消息", async () =>
       };
     }
   }
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "failing-agent", session_class: FailingSession });
   city.agents.add(agent);
   const group = new Group({ id: "failure-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -322,7 +322,7 @@ test("Group 普通消息只投递一个成员", async () => {
     }
   }
   RecordingSession.created = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const failing_agent = new Agent({ id: "failing-agent", session_class: RejectingSession });
   const healthy_agent = new Agent({ id: "healthy-agent", session_class: RecordingSession });
   city.agents.add(failing_agent);
@@ -344,7 +344,7 @@ test("Group 普通消息只投递一个成员", async () => {
 });
 
 test("Group 本身不绑定 Workspace，GroupSession 才绑定 Workspace", async () => {
-  const city = new City({ workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const agent = new Agent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "valid", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -357,7 +357,7 @@ test("Group 本身不绑定 Workspace，GroupSession 才绑定 Workspace", async
 test("Group 成员 Session 使用 Group 的共享 Workspace", async () => {
   RecordingSession.created = [];
   const workspace = new Workspace({ id: "shared-project", path: process.cwd() });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   const agent = new Agent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "build-team", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -376,7 +376,7 @@ test("Group 成员 Session 使用 Group 的共享 Workspace", async () => {
 
 test("Group 从 City 释放后可以在同一 City 重新装配", async () => {
   const group = new Group({ id: "reattachable-group", members: [new Agent({ id: "reattachable-agent", session_class: RecordingSession })], dispatch_strategy: test_dispatch_strategy });
-  const first_city = new City();
+  const first_city = new City({ name: "test" }).host;
   first_city.agents.add(group.members[0]);
   first_city.groups.add(group);
   await first_city.groups.remove(group.id);
@@ -390,7 +390,7 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
   RecordingSession.created = [];
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-session-"));
   const storage = new LocalStorageProvider(root_path);
-  const city = new City({ storage });
+  const city = new City({ name: "test", storage }).host;
   const agent = new Agent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "persistent-team", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -400,7 +400,7 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
   await wait_for_group_idle(created);
   await city.close();
 
-  const restored_city = new City({ storage });
+  const restored_city = new City({ name: "test", storage }).host;
   const restored_agent = new Agent({ id: "builder", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
   const restored_group = new Group({ id: "persistent-team", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
@@ -426,7 +426,7 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
 test("GroupSession 持久化自己的调度 Turn", async () => {
   RecordingSession.created = [];
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-dispatch-session-"));
-  const city = new City({ storage: new LocalStorageProvider(root_path) });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const agent = new Agent({ id: "dispatch-member", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "dispatch-session-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -480,7 +480,7 @@ test("GroupSession stop 会中断当前调度且不记录失败消息", async ()
       return create_test_decision();
     },
   };
-  const city = new City({ storage: new LocalStorageProvider(root_path) });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const agent = new Agent({ id: "unused-member", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "dispatch-stop-group", members: [agent], dispatch_strategy: strategy });
@@ -525,7 +525,7 @@ test("GroupSession 恢复时重新执行中断的用户调度", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-dispatch-recovery-"));
   let original_abort_signal;
   let original_dispatch_started = false;
-  const original_city = new City({ storage: new LocalStorageProvider(root_path) });
+  const original_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const original_agent = new Agent({ id: "recovery-member", session_class: RecordingSession });
   original_city.agents.add(original_agent);
   const original_group = new Group({
@@ -549,7 +549,7 @@ test("GroupSession 恢复时重新执行中断的用户调度", async () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 
-  const restored_city = new City({ storage: new LocalStorageProvider(root_path) });
+  const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const restored_agent = new Agent({ id: "recovery-member", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
   const restored_group = new Group({
@@ -587,7 +587,7 @@ test("GroupSession 持久化调度检查点并在收口后清理", async () => {
       };
     }
   }
-  const city = new City({ storage });
+  const city = new City({ name: "test", storage }).host;
   const agent = new Agent({ id: "checkpoint-agent", session_class: BlockingSession });
   city.agents.add(agent);
   const group = new Group({ id: "checkpoint-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -627,7 +627,7 @@ test("GroupSession 列表与恢复拒绝 v1 metadata 并保留原始字节", asy
     pending_message_ids: ["legacy-message", "legacy-message", "", 42],
   }, null, 2)}\n`);
 
-  const city = new City({ storage: new LocalStorageProvider(root_path) });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const agent = new Agent({ id: "metadata-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: group_id, members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -645,7 +645,7 @@ test("GroupSession 列表与恢复拒绝 v1 metadata 并保留原始字节", asy
 test("GroupSession 恢复时修复尾部损坏的消息记录", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-tail-"));
   const storage = new LocalStorageProvider(root_path);
-  const city = new City({ storage });
+  const city = new City({ name: "test", storage }).host;
   const agent = new Agent({ id: "tail-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({ id: "tail-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -657,7 +657,7 @@ test("GroupSession 恢复时修复尾部损坏的消息记录", async () => {
   const messages_path = path.join(root_path, "groups", "tail-group", "sessions", encodeURIComponent(session.id), "messages.jsonl");
   await fs.appendFile(messages_path, "{\"id\":\"incomplete");
 
-  const restored_city = new City({ storage: new LocalStorageProvider(root_path) });
+  const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
   const restored_agent = new Agent({ id: "tail-agent", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
   const restored_group = new Group({ id: "tail-group", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
@@ -681,7 +681,7 @@ test("GroupSession prompt 立即返回并合并未执行的用户输入",  async
       };
     }
   }
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "ordered", session_class: OrderedSession });
   city.agents.add(agent);
   const group = new Group({ id: "ordered-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
@@ -700,7 +700,7 @@ test("GroupSession prompt 立即返回并合并未执行的用户输入",  async
 
 test("下一轮成员收到上一轮成员的完整回复",  async () => {
   RecordingSession.created = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const architect = new Agent({ id: "architect", session_class: RecordingSession });
   const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
@@ -727,7 +727,7 @@ test("下一轮成员收到上一轮成员的完整回复",  async () => {
 
 test("Dispatch 允许同一成员在不同轮次重复参与",  async () => {
   RecordingSession.created = [];
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const members = ["a", "d", "e", "f"].map((id) => new Agent({ id, session_class: RecordingSession }));
   for (const member of members) city.agents.add(member);
   let round_index = 0;
@@ -768,7 +768,7 @@ test("唯一 auto dispatch 等待并合并并发输入批次", async () => {
       };
     }
   }
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "batch-agent", session_class: DelayedSession });
   city.agents.add(agent);
   const group = new Group({
@@ -808,7 +808,7 @@ test("成员返回空内容时记录失败且不继续投递下游节点", async
       };
     }
   }
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const architect = new Agent({ id: "architect", session_class: EmptySession });
   const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
@@ -835,7 +835,7 @@ test("成员返回空内容时记录失败且不继续投递下游节点", async
 test("auto dispatch 检测重复路由并停止传播", async () => {
   RecordingSession.created = [];
   let auto_calls = 0;
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "loop-agent", session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({
@@ -878,7 +878,7 @@ test("GroupSession stop 会停止正在执行的成员，但已写入的 prompt 
       return { stopped: true };
     }
   }
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = new Agent({ id: "stoppable", session_class: StoppableSession });
   city.agents.add(agent);
   const group = new Group({ id: "stoppable-group", members: [agent], dispatch_strategy: test_dispatch_strategy });

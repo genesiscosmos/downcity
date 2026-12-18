@@ -88,7 +88,10 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
     const zh = chinese_ui();
     const qq_login = use_qq_login(power, account_id);
     const qq_active = qq_login.state === "pending" || qq_login.state === "ready";
-    const [view, set_view] = useState("overview");
+    const [group_reference, set_group_reference] = useState("");
+    const [pairing_code, set_pairing_code] = useState("");
+    const [user_id, set_user_id] = useState("");
+    const [view, set_view] = useState<string>();
     const [snapshot, set_snapshot] = useState<MessengerDesktopSnapshot>();
     const [detail, set_detail] = useState<MessengerAccountDetailSnapshot>();
     const [draft, set_draft] = useState<MessengerAccountDraft>(() => empty_draft(create_provider));
@@ -329,12 +332,41 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
       set_baseline(next);
       set_edit_draft(current => current === edit_draft ? next : current);
     };
-    const account = detail.account;
+    const { account, access } = detail;
+    const active_view = view ?? (access.owner_id ? "overview" : "access");
+    const configure = async (patch: Partial<Omit<typeof access, "owner_id">>) => {
+      const { mode, allow_groups, user_ids } = access;
+      const next = await mutate<typeof access>("access.configure", { account_id, mode, allow_groups, user_ids, ...patch },
+        zh ? "访问权限已更新" : "Access updated");
+      if (next) {
+        set_detail(current => current && { ...current, access: next });
+        if (patch.user_ids) set_user_id("");
+      }
+    };
+    const pair = async () => {
+      const next = await mutate<typeof access>("access.pair", { account_id, code: pairing_code.trim() },
+        zh ? "已绑定，可在私聊中发送消息" : "Paired. Send a new message to start chatting.");
+      if (next) {
+        set_detail(current => current && { ...current, access: next });
+        set_view("access");
+        set_pairing_code("");
+      }
+    };
+    const update_group = async (chat_id?: string) => {
+      const change = chat_id ? { action: "unlink", chat_id } : { action: "link", reference: group_reference.trim() };
+      const next = await mutate<typeof access>("access.qq_group", { account_id, ...change }, chat_id
+        ? (zh ? "已解除群身份关联" : "Group identity unlinked") : (zh ? "已关联群身份" : "Group identity linked"));
+      if (next) {
+        set_detail(current => current && { ...current, access: next });
+        if (!chat_id) set_group_reference("");
+      }
+    };
+    const group_label = zh ? "允许群聊" : "Allow groups";
     const tabs = [
       { value: "overview", label: zh ? "概览" : "Overview" },
       { value: "settings", label: zh ? "设置" : "Settings" },
       { value: "routing", label: zh ? "路由" : "Routing" },
-      { value: "access", label: zh ? "授权" : "Access" },
+      { value: "access", label: zh ? "访问权限" : "Access" },
       { value: "conversations", label: zh ? "会话" : "Conversations", count: detail.conversations.length || undefined },
       { value: "reliability", label: zh ? "可靠性" : "Reliability", count: detail.reliability_failures.length || undefined },
       { value: "activity", label: zh ? "活动" : "Activity", count: detail.activity.length || undefined },
@@ -353,10 +385,12 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
         leading={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>}
         actions={<><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.test", { account_id }, "连接测试已完成")}>测试连接</Button><Button disabled={busy || !account.enabled} on_click={() => void mutate("accounts.restart", { account_id }, "Bot 已重连")}>重连</Button><Button variant="destructive" disabled={busy} on_click={() => void remove()}>删除</Button></>}
       />
-      <Tabs variant="segmented" value={view} label="Bot Account 管理页面" items={tabs} on_value_change={set_view} />
+      <Tabs variant="segmented" value={active_view} label="Bot Account 管理页面" items={tabs} on_value_change={set_view} />
       {error ? <Callout tone="danger">{error}</Callout> : null}
       {account.last_error ? <Callout tone="danger">{account.last_error}</Callout> : null}
-      {view === "overview" ? <Stack>
+      {active_view === "overview" ? <Stack>
+        {!access.owner_id ? <Group><Row label={zh ? "尚未绑定本人" : "Not paired"}
+          trailing={<Button on_click={() => set_view("access")}>{zh ? "绑定本人" : "Pair account"}</Button>} /></Group> : null}
         <Section title="Connection"><Group>
           <Row label="Status" trailing={<Status tone={status_tone(account.connection_state)}>{status_label(account.connection_state)}</Status>} />
           <Row label="Platform" trailing={provider_label(account.provider)} />
@@ -370,7 +404,7 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
           <Row label="Conversations" trailing={String(detail.conversations.length)} />
         </Group></Section>
       </Stack> : null}
-      {view === "settings" && edit_draft ? <Stack>
+      {active_view === "settings" && edit_draft ? <Stack>
         <Section title="Account" description={zh ? "保存后只重启当前 Bot Connector，其他 Account 不受影响。" : "Saving restarts only this bot's connector."}><Group>
           <Row label="Name" trailing={<Input value={edit_draft.name} on_value_change={(name) => set_edit_draft({ ...edit_draft, name })} />} />
           <Row label="Enabled" trailing={<Switch checked={edit_draft.enabled} on_checked_change={(enabled) => set_edit_draft({ ...edit_draft, enabled })} aria_label="启用 Bot Account" />} />
@@ -393,34 +427,59 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
         </Group>}</Section>
         <div><Button variant="primary" disabled={busy || qq_active} on_click={() => void save_changes(zh ? "Bot Account 已更新" : "Bot Account updated")}>{zh ? "保存并应用" : "Save and apply"}</Button></div>
       </Stack> : null}
-      {view === "routing" ? <Section title="Default routing" description="只影响之后首次建立的 Conversation；已有 Conversation 保持自己的路由。"><Group>
+      {active_view === "routing" ? <Section title="Default routing" description="只影响之后首次建立的 Conversation；已有 Conversation 保持自己的路由。"><Group>
         <Row label="Agent" trailing={<Select value={edit_draft?.agent_id ?? account.agent_id ?? ""} options={agent_options} on_value_change={(agent_id) => set_edit_draft({ ...(edit_draft ?? account_view_to_draft(account)), agent_id })} />} />
         <Row label="Apply" trailing={<Button variant="primary" disabled={busy || !edit_draft} on_click={() => void save_changes("默认路由已更新")}>保存默认路由</Button>} />
       </Group></Section> : null}
-      {view === "access" ? <Stack>
-        <Messenger_interaction_management power={power} ui={ui} detail={detail} agents={snapshot.agents} />
-        <Section title="Pending requests" description="未批准的外部身份不会进入 Agent。">
-          {detail.access.requests.filter((request) => request.status === "pending").length
-            ? <Group>{detail.access.requests.filter((request) => request.status === "pending").map((request) => <Row
-              key={request.request_id}
-              label={request.principal.display_name || request.principal.subject_id}
-              description={`${request.scope} · ${request.request_id}`}
-              trailing={<><Button disabled={busy} on_click={() => void mutate("access.approve", { request_id: request.request_id }, "访问申请已批准")}>允许</Button><Button variant="destructive" disabled={busy} on_click={() => void mutate("access.deny", { request_id: request.request_id }, "访问申请已拒绝")}>拒绝</Button></>}
-            />)}</Group>
-            : <EmptyState title="没有待审批申请" />}
+      {active_view === "access" ? <Stack>
+        <Section title={zh ? "访问权限" : "Access"}>
+          <Group>
+            {access.owner_id ? <Row label={zh ? "本人" : "Owner"} trailing={access.owner_id} /> : <Row
+              label={zh ? "绑定本人" : "Pair account"}
+              description={zh ? "私聊 Bot 发送 /pair，输入自己收到的配对码。" : "Send /pair to the bot in private and enter your own code."}
+              trailing={<Inline>
+                <Input value={pairing_code} placeholder={zh ? "配对码" : "Pairing code"} on_value_change={set_pairing_code} />
+                <Button variant="primary" disabled={busy || !pairing_code.trim()} on_click={() => void pair()}>{zh ? "绑定" : "Pair"}</Button>
+              </Inline>} />}
+            <Row label={zh ? "谁可以使用此 Bot" : "Who can use this bot"} trailing={<Select value={access.mode} disabled={busy}
+              options={[
+                { value: "owner", label: zh ? "仅自己" : "Only me" },
+                { value: "selected", label: zh ? "指定用户" : "Selected users" },
+                { value: "everyone", label: zh ? "所有人" : "Everyone" },
+              ]} on_value_change={mode => {
+                if (mode === "owner" || mode === "selected" || mode === "everyone") void configure({ mode });
+              }} />} />
+            {access.mode === "selected" ? <>
+              {access.user_ids.map(id => <Row key={id} label={id} trailing={<Button disabled={busy}
+                on_click={() => void configure({ user_ids: access.user_ids.filter(item => item !== id) })}>{zh ? "移除" : "Remove"}</Button>} />)}
+              <Row label={zh ? "添加用户" : "Add user"} trailing={<Inline>
+                <Input value={user_id} placeholder={zh ? "平台用户 ID" : "Platform user ID"} on_value_change={set_user_id} />
+                <Button disabled={busy || !user_id.trim() || user_id.trim() === access.owner_id || access.user_ids.includes(user_id.trim())}
+                  on_click={() => void configure({ user_ids: [...access.user_ids, user_id.trim()] })}>{zh ? "添加" : "Add"}</Button>
+              </Inline>} />
+            </> : null}
+            {account.provider !== "wechat" ? <Row label={group_label} trailing={<Switch checked={access.allow_groups} disabled={busy}
+              aria_label={group_label} on_checked_change={allow_groups => void configure({ allow_groups })} />} /> : null}
+          </Group>
         </Section>
-        <Section title="Known identities">
-          {detail.access.principals.length
-            ? <Group>{detail.access.principals.map((item) => <Row
-              key={item.principal.principal_id}
-              label={item.principal.display_name || item.principal.subject_id}
-              description={`${item.principal.channel} · ${item.principal.subject_id}`}
-              trailing={item.grants.length ? item.grants.map((grant) => `${grant.scope}:${grant.effect}`).join(" · ") : "未授权"}
-            />)}</Group>
-            : <EmptyState title="还没有外部身份" />}
-        </Section>
+        {account.provider === "qq" && access.owner_id && (access.allow_groups || Boolean(access.owner_groups?.length)) ?
+          <Section title={zh ? "我的 QQ 群身份" : "My QQ group identities"}>
+            <Group>
+              {access.owner_groups?.map(group => <Row key={group.chat_id} label={group.display_name || group.member_id}
+                description={group.chat_id} trailing={<Button disabled={busy} on_click={() => void update_group(group.chat_id)}>
+                  {zh ? "解除关联" : "Unlink"}</Button>} />)}
+              {access.allow_groups ? <Row label={zh ? "关联当前群身份" : "Link a group identity"}
+                description={zh ? "如果群里认不出你，请在群内 @Bot 发送 /pair。只填写 Bot 回复你本人那条消息的关联码。"
+                  : "If unrecognized, mention the bot with /pair in the group. Enter only the code in its reply to your own message."}
+                trailing={<Inline>
+                  <Input value={group_reference} placeholder={zh ? "群关联码" : "Group code"} on_value_change={set_group_reference} />
+                  <Button disabled={busy || !group_reference.trim()} on_click={() => void update_group()}>{zh ? "关联" : "Link"}</Button>
+                </Inline>} /> : null}
+            </Group>
+          </Section> : null}
+        <Messenger_interaction_management zh={zh} power={power} ui={ui} detail={detail} agents={snapshot.agents} />
       </Stack> : null}
-      {view === "conversations" ? <Section title="Conversations" description="每个外部聊天及话题拥有独立的 Channel Session，历史与 Agent 主对话分开。">
+      {active_view === "conversations" ? <Section title="Conversations" description="每个外部聊天及话题拥有独立的 Channel Session，历史与 Agent 主对话分开。">
         {detail.conversations.length ? <Stack>{detail.conversations.map((conversation) => <Group key={conversation.conversation_id} label={conversation.title || conversation.external_chat_id}>
           <Row label="Type" trailing={conversation.chat_type} />
           <Row label="Agent" trailing={<Select value={conversation.agent_id} options={agent_options} on_value_change={(agent_id) => void mutate("conversations.update_route", { conversation_id: conversation.conversation_id, agent_id }, "Conversation Agent 已更新")} />} />
@@ -429,7 +488,7 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
           <Row label="Session actions" trailing={<Button disabled={busy} on_click={() => void mutate("conversations.reset_session", { conversation_id: conversation.conversation_id }, "Conversation Session 已重置")}>新建 Session</Button>} />
         </Group>)}</Stack> : <EmptyState title="还没有 Conversation" description="Bot 收到第一条允许访问的消息后会自动创建。" />}
       </Section> : null}
-      {view === "reliability" ? <Section title="Failed messages" description={account.provider === "wechat" || account.provider === "qq"
+      {active_view === "reliability" ? <Section title="Failed messages" description={account.provider === "wechat" || account.provider === "qq"
         ? (zh ? "投递未确认时请先核对对端是否收到，再决定是否重试。" : "Check with the recipient before retrying an unconfirmed delivery.")
         : (zh ? "达到自动重试上限的 Inbox/Outbox 会停在这里，确认后可以人工重试。" : "You can retry messages here after automatic retries stop.")}>
         {detail.reliability_failures.length ? <Group>{detail.reliability_failures.map((failure) => <Row
@@ -439,7 +498,7 @@ function Messenger_account({ power, input, ui, visible = true, create_provider }
           trailing={<Button disabled={busy} on_click={() => void mutate("reliability.retry", { account_id, direction: failure.direction, item_id: failure.item_id }, "消息已重新加入队列")}>重试</Button>}
         />)}</Group> : <EmptyState title="没有失败任务" description="当前可靠消息队列运行正常。" />}
       </Section> : null}
-      {view === "activity" ? <Section title="Activity" description="这里只展示运行诊断，不复制完整 Session 对话。">
+      {active_view === "activity" ? <Section title="Activity" description="这里只展示运行诊断，不复制完整 Session 对话。">
         {detail.activity.length ? <Group>{detail.activity.map((activity) => <Row key={activity.activity_id} label={activity.type} description={new Date(activity.created_at).toLocaleString()} />)}</Group> : <EmptyState title="暂无 Activity" />}
       </Section> : null}
     </Page>;

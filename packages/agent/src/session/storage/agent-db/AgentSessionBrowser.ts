@@ -57,7 +57,7 @@ export class AgentSessionBrowser {
     if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/iu.test(session_id)) throw new Error("session_validation_error");
     const lease = await this.connection();
     const record = await lease.read<AgentSessionRecord>({ command: "record", session_id });
-    return agent_session_read_view(lease, this.options.agent_id, record);
+    return agent_session_read_view(lease, this.options.agent_id, record, this.options.summarize);
   }
 
   async categories(archived = false): Promise<string[]> {
@@ -73,7 +73,7 @@ export class AgentSessionBrowser {
       archived: false, type: normalize_session_type(type), session_id,
     } });
     if (!record) throw new Error("session_not_found");
-    return agent_session_read_view(lease, this.options.agent_id, record);
+    return agent_session_read_view(lease, this.options.agent_id, record, this.options.summarize);
   }
 
   /** 精确打开某一归档记录；同逻辑 ID 可以同时存在活动记录和多条归档。 */
@@ -85,7 +85,7 @@ export class AgentSessionBrowser {
       || (address.type !== undefined && normalize_session_type(address.type) !== record.type)) {
       throw new Error("session_address_conflict");
     }
-    return agent_session_read_view(lease, this.options.agent_id, record);
+    return agent_session_read_view(lease, this.options.agent_id, record, this.options.summarize);
   }
 
   /** 配置按记录身份独立读取，不阻塞目录或消息页。 */

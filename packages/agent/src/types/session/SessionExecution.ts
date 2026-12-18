@@ -108,7 +108,7 @@ export interface SessionStepExecutionInput {
   /** 最终通过预检的估算输入与可用预算的比值；窗口未知时省略，不发送给模型。 */
   input_budget_ratio?: number;
 
-  /** 当前模型支持的上下文窗口长度。 */
+  /** 本次普通请求的有效上下文窗口，包含会话设置的限制。 */
   context_window?: number;
 
 }

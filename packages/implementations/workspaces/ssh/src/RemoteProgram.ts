@@ -3,7 +3,7 @@
  * 请求通过 stdin JSON 传递；文件路径以目录描述符逐段打开并拒绝 symlink 竞态。
  * 只依赖已安装的 Python 3.8+、POSIX 文件系统和搜索时使用的 ripgrep。
  */
-import { content_result_bytes } from "@downcity/type";
+import { file_read_window_bytes } from "@downcity/type/workspace";
 
 export const remote_program = String.raw `
 import os, sys, json, stat, base64, hashlib, tempfile, datetime, subprocess, errno, fcntl, ctypes, shutil, codecs, signal, time, re
@@ -26,7 +26,7 @@ except:
     raise
 MAX_FILE = 64 * 1024 * 1024
 MAX_WRITE = 1024 * 1024
-MAX_WINDOW = ${content_result_bytes}
+MAX_WINDOW = ${file_read_window_bytes}
 
 def fail(code, message):
     raise ValueError(code + ': ' + message)

@@ -147,7 +147,7 @@ test("multiple session prompts use only their owning Agent power registry", asyn
   });
   const workspace_a = new Workspace({ id: "workspace_a", path: root_a, data_root_path: path.join(root_a, "data") });
   const workspace_b = new Workspace({ id: "workspace_b", path: root_b, data_root_path: path.join(root_b, "data") });
-  const city = new City({ workspaces: [workspace_a, workspace_b] });
+  const city = new City({ name: "test", workspaces: [workspace_a, workspace_b] }).host;
   const registration = create_power_registration(create_owner_power(executed_owners));
   await city.powers.add(registration);
   city.agents.add(agent_a);

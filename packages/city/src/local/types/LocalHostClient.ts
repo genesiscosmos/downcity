@@ -1,12 +1,20 @@
 /** 本机共享宿主客户端的身份、传输与启动选择协议，不包含 City/DB 的所有权。 */
 import type { CityHostState } from "../../city/host/CityHostRegistry.js";
 
+/** 本机事件连接，握手完成后持续接收同一会话的变更。 */
+export interface LocalSessionWatch {
+  /** 按接收顺序处理事件。 */
+  subscriber: import("@downcity/agent").SessionMutationSubscriber;
+  /** 连接异常中断时通知调用者刷新。 */
+  on_close: (error: Error) => void;
+}
+
 /** 同机管理端口；生产使用受用户权限保护的管理通道，fixture 可注入内存端口。 */
 export interface LocalHostTransport {
   /** 只读发现当前根的宿主，不创建租约或业务存储。 */
   discover(root_path: string): Promise<CityHostState | null>;
   /** 按已发现实例和根身份请求；取消等待不等于取消已接受业务。 */
-  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal): Promise<unknown>;
+  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal, watch?: LocalSessionWatch): Promise<unknown>;
 }
 
 /** 连接策略明确区分离线和宿主不可达，后者禁止本地 fallback。 */

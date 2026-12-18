@@ -548,10 +548,11 @@ test("TaskPower initialize 无需 Session 调用即可恢复已有 schedule", as
   });
 
   const city = new City({
+    name: "test",
     storage: storage_provider,
     workspaces: [workspace],
     agents: [agent],
-  });
+  }).host;
   try {
     await city.powers.add(create_task_registration(new TaskPower()));
     await wait_until(async () => {
@@ -591,10 +592,11 @@ test("统一 Store 仍按 Task 的 agent_id 向 Agent 投影", async () => {
   const agent_a = new Agent({ id: "agent-a", model });
   const agent_b = new Agent({ id: "agent-b", model });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(root_path, "city-data")),
     workspaces: [workspace],
     agents: [agent_a, agent_b],
-  });
+  }).host;
   try {
     await city.powers.add(create_task_registration(new TaskPower()));
     const scope_a = city.powers.scope({ agent_id: agent_a.id, workspace_id: workspace.id });
@@ -628,10 +630,11 @@ test("Task 定义通过 Storage 文件端口支持 City 默认内存存储", asy
     model: new MockModelClient({ generate: async () => ({ text: "ok" }) }),
   });
   const city = new City({
+    name: "test",
     storage: new MemoryStorageProvider(),
     workspaces: [workspace],
     agents: [agent],
-  });
+  }).host;
   try {
     await city.powers.add(create_task_registration(new TaskPower()));
     const scope = city.powers.scope({ agent_id: agent.id, workspace_id: workspace.id });
@@ -674,10 +677,11 @@ test("Task 重新绑定执行 Agent 后仍向原始 Agent Session 交付结果",
     model: new MockModelClient({ generate: async () => ({ text: "CROSS_AGENT_RESULT" }) }),
   });
   const city = new City({
+    name: "test",
     storage: storage_provider,
     workspaces: [workspace],
     agents: [agent_a, agent_b],
-  });
+  }).host;
   try {
     const delivery_session = await agent_a.sessions.create({ workspace });
     const definitions_repository = new TaskDefinitionRepository(
@@ -774,10 +778,11 @@ test("City close 会停止 Task Session 并等待后台执行收口", async () =
   const workspace = new Workspace({ id: "close-workspace", path: root_path });
   const agent = new Agent({ id: "close-agent", model });
   const city = new City({
+    name: "test",
     storage: new MemoryStorageProvider(),
     workspaces: [workspace],
     agents: [agent],
-  });
+  }).host;
 
   try {
     await city.powers.add(create_task_registration(new TaskPower()));

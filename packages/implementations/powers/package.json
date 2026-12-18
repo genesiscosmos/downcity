@@ -38,6 +38,10 @@
       "types": "./bin/ui.d.ts",
       "import": "./bin/ui.js"
     },
+    "./activities": {
+      "types": "./bin/activities.d.ts",
+      "import": "./bin/activities.js"
+    },
     "./renderers": {
       "types": "./bin/renderers.d.ts",
       "import": "./bin/renderers.js"

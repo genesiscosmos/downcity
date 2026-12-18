@@ -25,7 +25,7 @@ function wait_event(session, predicate) {
 
 /** 统一注册测试群聊与成员。 */
 async function create_group_session(strategy, members) {
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   for (const member of members) city.agents.add(member);
   const group = new Group({ id: "input-group", members, dispatch_strategy: strategy });
   city.groups.add(group);

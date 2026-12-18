@@ -24,6 +24,6 @@ export function ActivityHeader({ children, description_id, metadata, trailing, a
       // 使用最近交互节点识别来源与关闭按钮；原生 summary 不接管其独立动作。
       if (event.target instanceof Element && event.target.closest("a[href], button, input, textarea, select, [role=button]")) return;
       event.preventDefault();
-      item.toggle();
+      item.toggle(event.currentTarget);
     }}>{content}</summary>;
 }

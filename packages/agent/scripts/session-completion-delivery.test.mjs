@@ -115,7 +115,7 @@ test("写前提交后 canonical 收口中断，重建 Agent 后复用结果且�
   const root = await mkdtemp(path.join(os.tmpdir(), "downcity-completion-wal-"));
   let model_calls = 0;
   const model = create_model(() => { model_calls++; });
-  const first_city = new City({ storage: new LocalStorageProvider(root) });
+  const first_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const first = first_city.agents.add(create_agent(named_handler("result_outbox", async () => {}), model));
   const first_queue = first.resolve_completions();
   const prepare = first_queue.prepare.bind(first_queue);
@@ -129,7 +129,7 @@ test("写前提交后 canonical 收口中断，重建 Agent 后复用结果且�
   await first_city.close();
   const before_recovery = model_calls;
   const received = deferred();
-  const second_city = new City({ storage: new LocalStorageProvider(root) });
+  const second_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const second = second_city.agents.add(create_agent(named_handler("result_outbox", async (event) => { received.resolve(event); }), model));
   try {
     await second_city.powers.settled();
@@ -180,7 +180,7 @@ test("关闭会取消 callback，即使业务忽略信号也不阻塞 City.close
   const entered = deferred();
   const blocked = deferred();
   let signal;
-  const city = new City();
+  const city = new City({ name: "test" }).host;
   const agent = city.agents.add(create_agent(named_handler("blocking", async (_event, context) => {
     signal = context.abort_signal;
     entered.resolve();
@@ -218,7 +218,7 @@ test("callback 超时保留待投递状态且不会并发重入忽略取消的�
 
 test("Chat Turn 已结束后结果继续交付，临时恢复失败不会重跑子任务", async () => {
   let worker_calls = 0;
-  const city = new City({ workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const caller = city.agents.add(new Agent({ id: "caller", model: create_model() }));
   const worker = city.agents.add(new Agent({ id: "worker", model: create_model(() => { worker_calls++; }) }));
   const delivered = deferred();
@@ -266,7 +266,7 @@ test("停止Chat只结束当前回复，已派Main继续并交付", async () => 
   const release_work = deferred();
   const delivered = deferred();
   let chat_calls = 0;
-  const city = new City({ workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const caller = city.agents.add(new Agent({ id: "independent-caller", model: new MockModelClient({ id: "chat", generate: async () => {
     if (++chat_calls === 1) { chat_entered.resolve(); await release_chat.promise; }
     return { text: "Main result received" };
@@ -301,7 +301,7 @@ test("Task Main 等待跨Agent Child，并在停止时收口Child", async () => 
   const child_entered = deferred();
   const release_child = deferred();
   const main_returned = deferred();
-  const city = new City({ workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const owner = city.agents.add(new Agent({ id: "main-owner", model: new MockModelClient({ id: "main", generate: async () => {
     main_entered.resolve(); await release_main.promise; main_returned.resolve(); return { text: "await child" };
   } }) }));
@@ -338,7 +338,7 @@ test("Child问题留在原Session，用户回答后仅将执行结果回传Main"
   const main_returned = deferred();
   const release_question = deferred();
   const question_seen = deferred();
-  const city = new City({ workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   let main_calls = 0;
   let child_calls = 0;
   const owner = city.agents.add(new Agent({ id: "question-main", model: new MockModelClient({ id: "main", generate: async () => {

@@ -23,7 +23,10 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
     const path = this.record_path(delegation_id);
     if (!(await this.files.path_exists(path))) return undefined;
     const record = JSON.parse((await this.files.read_file(path)).toString("utf8")) as SessionDelegationRecord;
-    if (record.delegation_id !== delegation_id || !record.caller?.session_id || !record.work_session_id) {
+    // 无效期限会令最早到期时间变成 NaN，使整个 Agent 的定时器持续空转。
+    if (record.delegation_id !== delegation_id || !record.caller?.session_id || !record.work_session_id
+      || (record.delivery_state === "pending" && (!Number.isSafeInteger(record.retry_at) || record.retry_at < 0
+        || !Number.isSafeInteger(record.attempt_count) || record.attempt_count < 0))) {
       throw new Error(`Invalid delegation record: ${delegation_id}`);
     }
     return record;
@@ -62,28 +65,39 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
     });
   }
 
-  /** 显式恢复已有权威记录的同状态投影；删除预检不调用此写入入口。 */
-  async prepare_lifecycle_evidence(): Promise<void> {
-    await this.with_resource(async () => {
-      for (const record of await this.list_records()) {
-        if (!("lifecycle_header" in record)) await this.transaction(record.delegation_id, async () => {
+  /** 显式恢复时一次遍历补齐生命周期头并收集待处理记录。删除预检不调用此写入入口。 */
+  async prepare_lifecycle_evidence(): Promise<SessionDelegationRecord[]> {
+    return await this.with_resource(async () => {
+      const pending: SessionDelegationRecord[] = [];
+      for await (const record of this.list_records()) {
+        const current = "lifecycle_header" in record ? record : await this.transaction(record.delegation_id, async () => {
           const latest = await this.get(record.delegation_id);
           if (latest && !("lifecycle_header" in latest)) await this.save(latest);
+          return latest;
         });
+        if (current?.delivery_state === "pending") pending.push(current);
       }
+      return pending;
     });
   }
 
   /** 返回待执行或待投递的记录；不把终态委派重新启动。 */
   async pending(): Promise<SessionDelegationRecord[]> {
-    return (await this.list_records()).filter((record) => record.delivery_state === "pending");
+    const pending: SessionDelegationRecord[] = [];
+    for await (const record of this.list_records()) {
+      if (record.delivery_state === "pending") pending.push(record);
+    }
+    return pending;
   }
 
   /** 从创建记录恢复全部直接子关系，包含已结束和已归档的子会话。 */
   async children(agent_id: string, type: string, session_id: string): Promise<SessionDelegationRecord[]> {
-    return (await this.list_records()).filter((record) => !record.followup
-      && record.caller.agent_id === agent_id && record.caller.type === type
-      && record.caller.session_id === session_id);
+    const children: SessionDelegationRecord[] = [];
+    for await (const record of this.list_records()) {
+      if (!record.followup && record.caller.agent_id === agent_id && record.caller.type === type
+        && record.caller.session_id === session_id) children.push(record);
+    }
+    return children;
   }
 
   /** 取消与创建共用事务锁，只拒绝所属执行代次的迟到请求。 */
@@ -105,16 +119,14 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
     return `delegations/cancelled/${key}`;
   }
 
-  /** 扫描权威快照，不额外维护可能漂移的父子关系索引。 */
-  private async list_records(): Promise<SessionDelegationRecord[]> {
-    if (!(await this.files.path_exists("delegations"))) return [];
-    const records: SessionDelegationRecord[] = [];
+  /** 逐条读取权威快照，调用方只保留命中项，避免同时持有整段历史的输入和结果。 */
+  private async *list_records(): AsyncGenerator<SessionDelegationRecord> {
+    if (!(await this.files.path_exists("delegations"))) return;
     for (const entry of await this.files.read_directory("delegations")) {
       if (!entry.is_file || !/^[a-f0-9]{64}\.json$/.test(entry.name)) continue;
       const record = await this.get(entry.name.slice(0, -5));
-      if (record) records.push(record);
+      if (record) yield record;
     }
-    return records;
   }
 
   /** 校验稳定标识后映射到 Agent 私有相对路径。 */

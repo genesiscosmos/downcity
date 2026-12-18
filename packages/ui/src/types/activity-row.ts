@@ -32,8 +32,8 @@ export interface ActivityRowProps extends ActivityRowSummary {
   item_id?: string;
   /** 宿主持有的展开状态；省略时由当前挂载实例持有。 */
   open?: boolean;
-  /** 展开变化回调；宿主可按完整消息与 Part 身份保存阅读状态。 */
-  on_open_change?(open: boolean): void;
+  /** 展开变化回调；第二个参数是发起操作的标题元素，可用作阅读锚点。 */
+  on_open_change?(open: boolean, header?: HTMLElement): void;
   /** 活动组额外记录数；单条 Input 不使用徽标。 */
   badge?: string;
   /** 活动分组的惰性条目列表；直接展开原有缩进列表，不套业务详情面板。 */

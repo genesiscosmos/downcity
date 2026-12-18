@@ -15,6 +15,8 @@ export interface TelegramConfig {
 export interface TelegramUpdate {
   update_id: number;
   message?: {
+    /** 以群或频道身份发言时，from 不能用作个人身份。 */
+    sender_chat?: { /** 平台提供的发言聊天 ID。 */ id: number };
     message_id?: number;
     message_thread_id?: number;
     date?: number;

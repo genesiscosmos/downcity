@@ -1,5 +1,5 @@
 /** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除交给独立编排。 */
-import { normalize_agent_role, is_model_reference } from "@downcity/type";
+import { normalize_agent_role, is_model_reference, read_context_window, type ContextWindowPolicy } from "@downcity/type";
 import { create_agent_id } from "../repositories/AgentRepository.js";
 import { assert_session_storage_ready } from "./SessionStorageReadiness.js";
 import { AgentDeletion } from "./AgentDeletion.js";
@@ -61,6 +61,27 @@ export class AgentResources {
         if (this.dependencies.host) this.dependencies.host.city.agents.add(await this.dependencies.host.create_agent(config));
       } catch (error) { this.application_failed(config, error); }
       return this.saved_result(config, true);
+    });
+  }
+
+  /** 只修改 Agent 的会话默认值，离线目录不应阻止窗口调整或改变原模型绑定。 */
+  async set_context_window(agent_id: string, value: ContextWindowPolicy | null): Promise<void> {
+    require_agent_id(agent_id);
+    require_resource_value(value !== undefined, "context_window is required");
+    const policy = read_context_window(value ?? undefined);
+    const { coordinator, agents, host } = this.dependencies;
+    await coordinator.mutate(async () => {
+      coordinator.assert_available(agent_id);
+      await this.deletion.store.assert_reusable(agent_id);
+      const current = this.require_registered(agent_id);
+      const execution = { ...current.execution };
+      if (policy === undefined) delete execution.context_window;
+      else execution.context_window = policy;
+      const changed = current.execution?.context_window !== policy;
+      const config = changed ? agents.save({ ...current, execution }) : current;
+      try { host?.city.agents.get(agent_id)?.set({ context_window: value }); }
+      catch (error) { this.application_failed(config, error); }
+      if (changed) host?.invalidate({ kind: "agent", id: agent_id, operation: "updated", revision: resource_revision(config) });
     });
   }
 

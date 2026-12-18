@@ -7,7 +7,7 @@ import type { AgentSessionCollection } from "@downcity/agent";
 
 /** 由已认证的Agent HTTP组合根注册，身份不取自请求Agent字段。 */
 export function register_archived_session_routes(app: Hono, sessions: AgentSessionCollection): void {
-  for (const suffix of ["", "/messages", "/configuration", "/interactions", "/context-usage"] as const) {
+  for (const suffix of ["", "/part", "/messages", "/configuration", "/interactions", "/context-usage"] as const) {
     app.get(`/api/sdk/archived-sessions/:session_id${suffix}`, async c => {
       try {
         const session_id = c.req.param("session_id");
@@ -17,9 +17,12 @@ export function register_archived_session_routes(app: Hono, sessions: AgentSessi
         if (suffix === "/messages") {
           const limit = c.req.query("limit");
           const before = c.req.query("before_sequence");
-          data = await view.messages({ ...(limit === undefined ? {} : { limit: Number(limit) }),
+          const detail = c.req.query("detail");
+          if (detail !== undefined && detail !== "full" && detail !== "summary") throw new Error("session_message_detail_invalid");
+          data = await view.messages({ detail, ...(limit === undefined ? {} : { limit: Number(limit) }),
             ...(before === undefined ? {} : { before_sequence: Number(before) }) });
-        } else if (suffix === "/configuration") data = await view.configuration();
+        } else if (suffix === "/part") data = await view.part(c.req.query("part_id") ?? "", c.req.query("message_id"));
+        else if (suffix === "/configuration") data = await view.configuration();
         else if (suffix === "/interactions") data = await view.interactions();
         else if (suffix === "/context-usage") data = await view.read_context_usage();
         else data = { session_id: view.session_id, metadata: view.metadata, archived: true };

@@ -1,34 +1,21 @@
-/**
- * CLI City 生命周期命令。
- *
- * `on/off/restart/status` 只管理唯一 City daemon。Agent 配置、Workspace 与 Session
- * 数据保持独立，不会被生命周期命令创建、删除或改绑。
- */
-
+/** CLI 与 SDK 通过同一个本机管理通道核实正在运行的实例。 */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build_city_run_args } from "@/city/process/daemon/CliArgs.js";
-import {
-  cleanup_stale_daemon_files,
-  diagnose_daemon_stale_reasons,
-  get_daemon_log_path,
-  is_process_alive,
-  read_daemon_meta,
-  read_daemon_pid,
-  start_daemon_process,
-  stop_daemon_process,
-} from "@/city/process/daemon/Manager.js";
+import { start_daemon_process } from "@/city/process/daemon/Manager.js";
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 import { emitCliBlock } from "@/shared/CliReporter.js";
 import { CliError } from "@/shared/CliError.js";
-import { read_city_host_state } from "@downcity/city";
+import { City } from "@downcity/city";
 
 /** 启动 City；foreground=true 时由当前进程直接持有。 */
 export async function city_on(options: CityDaemonOptions): Promise<void> {
-  const existing_host = await read_city_host_state();
-  if (existing_host) {
-    throw new CliError({ title: "City is already running", note: `Current host: ${existing_host.owner} (pid ${existing_host.pid}). Resource commands connect to this host. Stop it explicitly before switching hosts.` });
+  const existing_host = await new City().status();
+  if (existing_host.state === "ready") {
+    emitCliBlock({ tone: "info", title: "City is already running", facts: [{ label: "PID", value: String(existing_host.pid) }] });
+    return;
   }
+  if (existing_host.state !== "offline") throw new CliError({ title: "City is starting" });
   if (options.foreground) {
     // 只有前台宿主进程需要装配 City、Power 和监听器。
     const { run_city_foreground } = await import("./Run.js");
@@ -69,63 +56,25 @@ export async function city_on(options: CityDaemonOptions): Promise<void> {
   }
 }
 
-/** 幂等停止 City daemon。 */
+/** 停止握手确认的实例。未开启停止权限的宿主会明确拒绝。 */
 export async function city_off(): Promise<void> {
+  const city = new City();
   try {
-    const result = await stop_daemon_process();
-    emitCliBlock({
-      tone: result.stopped ? "success" : "info",
-      title: result.stopped ? "City stopped" : "City is not running",
-      ...(result.pid ? { facts: [{ label: "PID", value: String(result.pid) }] } : {}),
-    });
+    const status = await city.status();
+    if (status.state === "offline") {
+      emitCliBlock({ tone: "info", title: "City is not running" });
+      return;
+    }
+    if (status.state !== "ready") throw new Error("City is starting");
+    await city.stop();
+    emitCliBlock({ tone: "success", title: "City stopped" });
   } catch (error) {
-    throw new CliError({
-      title: "Failed to stop City",
-      note: error instanceof Error ? error.message : String(error),
-    });
-  }
+    throw new CliError({ title: "Failed to stop City", note: error instanceof Error ? error.message : String(error) });
+  } finally { await city.close(); }
 }
 
-/** 重启 City daemon，并重新恢复最新 Agent/Power 配置。 */
+/** 确认旧实例停止后再使用调用者指定的监听选项。 */
 export async function city_restart(options: CityDaemonOptions): Promise<void> {
-  await stop_daemon_process();
+  await city_off();
   await city_on(options);
-}
-
-/** 输出唯一 City daemon 状态。 */
-export async function city_status(options?: { fix?: boolean }): Promise<void> {
-  const pid = await read_daemon_pid();
-  const meta = await read_daemon_meta();
-  if (pid && is_process_alive(pid) && meta?.pid === pid) {
-    emitCliBlock({
-      tone: "success",
-      title: "City status",
-      summary: "running",
-      facts: [
-        { label: "PID", value: String(pid) },
-        { label: "Started at", value: meta.started_at },
-        { label: "Agents", value: meta.agent_ids.join(", ") || "0" },
-        { label: "HTTP", value: `http://${meta.host}:${meta.http_port}` },
-        { label: "RPC", value: `rpc://${meta.rpc_host}:${meta.rpc_port}/<agent_id>` },
-        { label: "Log", value: get_daemon_log_path() },
-      ],
-    });
-    return;
-  }
-  if (pid || meta) {
-    const reasons = await diagnose_daemon_stale_reasons();
-    if (options?.fix) await cleanup_stale_daemon_files();
-    emitCliBlock({
-      tone: "warning",
-      title: "City status",
-      summary: options?.fix ? "stale state cleaned" : "stale",
-      facts: [{
-        label: "Reason",
-        value: reasons.map((reason) => reason.message).join("; ") || "identity unavailable",
-      }],
-      ...(!options?.fix ? { note: "Run `city status --fix` to clean stale state." } : {}),
-    });
-    return;
-  }
-  emitCliBlock({ tone: "info", title: "City status", summary: "stopped" });
 }

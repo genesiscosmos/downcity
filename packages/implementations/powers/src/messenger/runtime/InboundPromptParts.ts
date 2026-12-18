@@ -29,7 +29,7 @@ import { render_messenger_environment_body } from "./MessengerEnvironment.js";
  */
 function normalize_info_value(value: unknown): string {
   return String(value ?? "")
-    .replace(/\r?\n/g, " ")
+    .replace(/[\r\n\u0085\u2028\u2029]+/gu, " ")
     .trim();
 }
 
@@ -48,6 +48,7 @@ function render_user_info_body(input: InboundUserInfoInput): string {
   const lines = [
     `message_id: ${normalize_info_value(input.message_id) || "unknown"}`,
     `user_id: ${normalize_info_value(input.user_id) || "unknown"}`,
+    `is_owner: ${input.is_owner === true}`,
     `username: ${normalize_info_value(input.username) || "unknown"}`,
     `received_at: ${received_at}`,
     `received_at_local: ${format_date_time_in_timezone(new Date(received_at), runtime_timezone)}`,

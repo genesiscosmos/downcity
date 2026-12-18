@@ -11,7 +11,7 @@ import type { SessionAgentMessagePart, SessionMessage } from "@downcity/type";
 import { encode_session_part_row, type SessionMessagePartRow } from "./SessionStorageCodec.js";
 
 /** 判断会改变执行结果的 Part 是否已经终态。 */
-function is_terminal_part(part: SessionAgentMessagePart): boolean {
+export function is_terminal_part(part: SessionAgentMessagePart): boolean {
   switch (part.type) {
     case "text":
     case "reasoning":

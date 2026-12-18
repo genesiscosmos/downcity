@@ -1,5 +1,5 @@
 /** Power执行宿主的显式依赖及运行目录类型；持久仓储不接触真实能力实例。 */
-import type { City } from "../../city/runtime/City.js";
+import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { PowerSourceAgentDefinition, PowerSourceDowntown } from "./PowerModule.js";
 import type { PowerSourceModelRegistry } from "../powers/PowerSourceModelRegistry.js";
 

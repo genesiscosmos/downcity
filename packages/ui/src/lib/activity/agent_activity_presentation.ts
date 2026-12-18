@@ -154,7 +154,7 @@ export function resolve_agent_tool_identity(
   part: SessionAgentToolPart,
   power_names?: ReadonlySet<string>,
 ): AgentToolIdentity {
-  const action = read_input(part, ["action"]);
+  const action = part.detail === "summary" && typeof part.summary?.action === "string" ? part.summary.action : read_input(part, ["action"]);
   if (power_names?.has(part.tool_name) || CITY_OWNED_POWER_NAMES.has(part.tool_name)) {
     return { kind: "power", power_name: part.tool_name, action_name: action };
   }
@@ -212,6 +212,10 @@ export function resolve_agent_tool_presentation(
  */
 function resolve_diff_stat(part: SessionAgentToolPart, identity: AgentToolIdentity): AgentActivityDiffStat | null {
   if (identity.kind !== "builtin") return null;
+  if (part.detail === "summary") {
+    const { additions, deletions } = part.summary ?? {};
+    return typeof additions === "number" && typeof deletions === "number" ? { additions, deletions } : null;
+  }
   if (!MUTATING_BUILTIN_TOOLS.has(part.tool_name)) return null;
   if (part.state !== "completed") return null;
   const output = object_value(part.output);

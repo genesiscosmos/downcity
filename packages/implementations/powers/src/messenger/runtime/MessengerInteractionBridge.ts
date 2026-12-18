@@ -189,7 +189,8 @@ export class MessengerInteractionBridge {
   /** 当前准入与宿主授权均重读；来源公开问答仍要求原始唯一发送者。 */
   private async authorized(binding: MessengerInteractionBinding): Promise<boolean> {
     if (!this.options.accounts().some((account) => account.account_id === binding.account_id && account.enabled)) return false;
-    if (!(await this.options.evaluate_access(binding)).allowed) return false;
+    const access = await this.options.evaluate_access(binding);
+    if (!access.allowed || (binding.mode === "management" && !access.is_owner)) return false;
     if (binding.mode !== "management") return source_valid(this.options, binding);
     return Boolean(management_grant(binding, (await this.options.context.system.interaction_management_snapshot()).grants));
   }

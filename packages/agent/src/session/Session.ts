@@ -7,11 +7,12 @@
  * - 内部使用 `SessionMessages` 管理 SQLite 中的 canonical Message 聚合。
  */
 
-import { type ModelClient, read_model_context_window, read_model_label, type AgentTool as Tool, normalize_session_descriptor, session_call_context } from "@downcity/type";
+import { read_model_context_window, read_model_label, type AgentTool as Tool, normalize_session_descriptor, session_call_context } from "@downcity/type";
 import { submit_with_execution_lease } from "./SessionExecutionLease.js";
 import { SessionPromptTiming } from "./SessionPromptTiming.js";
 import { SessionMessages } from "@/session/messages/SessionMessages.js";
 import { SessionModel } from "./SessionModel.js";
+import type { SessionTurnContext } from "@/types/turn/SessionTurnContext.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
@@ -27,7 +28,7 @@ import { bind_program } from "./loop/SessionProgram.js";
 import { SessionLoop } from "@/session/loop/SessionLoop.js";
 import { SessionQueue } from "@/session/loop/SessionQueue.js";
 import type { SessionLocalState } from "@/types/session/SessionLocalState.js";
-import type { AgentSessionStateKey, AgentSessionStateValues } from "@/types/agent/SessionState.js";
+import type { AgentSessionSettings, AgentSessionStateKey, AgentSessionStateValues } from "@/types/agent/SessionState.js";
 import type { SessionOptions } from "@/types/session/SessionOptions.js";
 import { SessionInteractions } from "@/session/messages/SessionInteractions.js";
 import { DefaultSessionComposer } from "@/session/input/composer/DefaultSessionComposer.js";
@@ -200,6 +201,7 @@ export class Session implements AgentSession {
       composer: this.composer,
       get_tools: this.get_tools,
       get_model: () => this.session_model.model,
+      get_context_window: () => this.session_model.window_limit,
       get_instruction_system_blocks: this.get_instruction_system_blocks,
       get_hooks: this.get_hooks,
       get_workspace: () => this.local_state.current_workspace,
@@ -222,15 +224,16 @@ export class Session implements AgentSession {
     this.session_loop = new SessionLoop({
       acquire_execution: this.acquire_execution,
       get_model: () => this.session_model.model,
+      get_context_window: () => this.session_model.window_limit,
       completions: options.completions,
       child_work: this.child_work,
       session_id: this.id,
       ...session_call_context(this),
       get_workspace_path: () => this.get_workspace_path(),
       step_input: this.step_input,
-      advance_context: async (trigger, model, signal) => await this.advance_context(trigger, model, signal),
+      advance_context: (trigger, turn) => this.advance_context(trigger, turn),
       maintain_context: async (turn) => {
-        await this.advance_context("usage_pressure", turn.model, turn.lifecycle.abort_signal);
+        await this.advance_context("usage_pressure", turn);
       },
       state: this.state,
       events: this.events,
@@ -294,6 +297,8 @@ export class Session implements AgentSession {
         return this.session_model.model as AgentSessionStateValues[K];
       case "model_label":
         return read_model_label(this.session_model.model) as AgentSessionStateValues[K];
+      case "context_window":
+        return this.session_model.context_window as AgentSessionStateValues[K];
       case "model_context_window":
         return read_model_context_window(this.session_model.model) as AgentSessionStateValues[K];
       case "title":
@@ -324,7 +329,7 @@ export class Session implements AgentSession {
         kind: "maintenance",
         execute: async (turn) => {
           try {
-            resolve(await this.advance_context("manual", turn ? turn.model : this.session_model.model, turn?.lifecycle.abort_signal));
+            resolve(await this.advance_context("manual", turn));
           } catch (error) {
             reject(error);
           }
@@ -338,13 +343,14 @@ export class Session implements AgentSession {
     return await this.state.set_title(title);
   }
 
-  /** 选择下一轮模型。专用后台 Session 只允许使用已登记的执行配置。 */
-  async set(input: { /** 当前 Session 的具体模型或 @agent。 */ model: import("@downcity/type").ModelConfig }): Promise<void> {
+  /** 设置下一轮模型或会话窗口。专用后台 Session 只允许使用已登记的执行配置。 */
+  async set(input: AgentSessionSettings): Promise<void> {
     if (this.assert_execution_profile) throw new Error("execution_profile_immutable");
     if (this.archive_state !== "active") throw new Error("session_archived");
-    if (!input || Object.keys(input).some(key => key !== "model")) throw new Error("model_config_invalid");
+    if (!input || (input.model === undefined && input.context_window === undefined)
+      || Object.keys(input).some(key => key !== "model" && key !== "context_window")) throw new Error("model_config_invalid");
     await this.initialize();
-    await this.session_model.set(input.model);
+    await this.session_model.set(input);
     this.session_loop.model_retry.notify_input("configuration_changed");
   }
 
@@ -761,7 +767,10 @@ export class Session implements AgentSession {
    * 写入派生边界后记为 completed，抛错时记为 failed，整个生命周期复用同一个 Action。
    * Composer 判定没有可推进区间时返回 false；手动请求记录反馈，自动推进不产生空 Action。
    */
-  private async advance_context(trigger: SessionContextAdvanceTrigger, selected_model: ModelClient | undefined, abort_signal?: AbortSignal): Promise<boolean> {
+  private async advance_context(trigger: SessionContextAdvanceTrigger, turn?: SessionTurnContext): Promise<boolean> {
+    const selected_model = turn ? turn.model : this.session_model.model;
+    const limit = turn ? turn.context_window : this.session_model.window_limit;
+    const abort_signal = turn?.lifecycle.abort_signal;
     const turn_id = this.session_loop.current_turn_id();
     const action_id = `context-compaction:${this.id}:${generate_id()}`;
     try {
@@ -770,7 +779,7 @@ export class Session implements AgentSession {
       const advanced = await this.composer.advance_context({
         session: this.step_input.identity(),
         model,
-        context_window: read_model_context_window(model), abort_signal,
+        context_window: read_model_context_window(model) ?? limit, abort_signal,
         history: await this.store.list_messages(),
         derived: this.store.derived_store(this.composer.name),
         trigger,

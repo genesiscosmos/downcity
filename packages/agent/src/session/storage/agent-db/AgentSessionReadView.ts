@@ -2,7 +2,7 @@
  * 目标 Agent DB 的只读投影；元数据、消息和配置独立查询。
  * 所有视图操作重新校验记录身份和归档状态，防止归档重建后旧活动地址读到新记录。
  */
-import { normalize_session_descriptor, read_model_config } from "@downcity/type";
+import { normalize_session_descriptor, read_model_config, read_context_window } from "@downcity/type";
 import type { AgentSessionRecord, AgentSessionConfigurationRow } from "@/types/store/AgentSessionDatabase.js";
 import type { AgentSessionRuntimeLease } from "@/types/store/AgentSessionRuntime.js";
 import type { AgentSessionMessagePage } from "@/types/store/AgentSessionMessages.js";
@@ -10,6 +10,7 @@ import type { SessionReadView } from "@/types/store/SessionReadView.js";
 import type { SessionHistoryMeta } from "@/types/store/SessionHistoryMeta.js";
 import type { AgentSessionSummary } from "@/types/agent/SessionTypes.js";
 import type { SessionMessage } from "@downcity/type";
+import { summarize_session_tool } from "../../messages/SessionToolSummary.js";
 import { collect_pending_interactions } from "../SessionInteractionReader.js";
 import { decode_session_record } from "./AgentSessionRelations.js";
 
@@ -33,7 +34,7 @@ export function project_agent_session_metadata(agent_id: string, row: AgentSessi
 }
 
 /** 保留精确记录引用，不恢复 Session 或执行环境。 */
-export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_id: string, row: AgentSessionRecord): SessionReadView {
+export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_id: string, row: AgentSessionRecord, summarize?: import("@downcity/type").SessionToolSummarizer): SessionReadView {
   const archived = Boolean(row.archived);
   const assert_record = async () => {
     const current = await lease.read<AgentSessionRecord | null>({ command: "find", address: archived
@@ -46,19 +47,36 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
     configuration: async () => {
       await assert_record();
       const config = await lease.read<AgentSessionConfigurationRow>({ command: "configuration", session_id: row.session_id });
+      const selection = config.model_selection ? JSON.parse(config.model_selection) : undefined;
+      const context_window = read_context_window(selection?.context_window);
       return {
-        ...(config.model_selection ? { model: read_model_config(JSON.parse(config.model_selection).config, true) } : {}),
+        ...(selection ? { model: read_model_config(selection.config, true) } : {}),
+        ...(context_window === undefined ? {} : { context_window }),
         ...(config.execution_profile ? { execution_profile: JSON.parse(config.execution_profile) } : {}),
       };
     },
+    part: async (part_id, message_id) => {
+      if (typeof part_id !== "string" || !part_id.trim() || (message_id !== undefined && (typeof message_id !== "string" || !message_id.trim()))) {
+        throw new Error("session_part_address_invalid");
+      }
+      return await lease.read<SessionMessage["parts"][number]>({ command: "part", session_id: row.session_id, archived, part_id, message_id });
+    },
     messages: async (input) => {
       await assert_record();
+      const detail = input?.detail ?? "full";
+      if (detail !== "full" && detail !== "summary") throw new Error("session_message_detail_invalid");
       const limit = input?.limit ?? 50;
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new Error("session_message_page_limit_invalid");
       const page = await lease.read<AgentSessionMessagePage>({ command: "messages", session_id: row.session_id,
         input: { before_sequence: input?.before_sequence, limit: limit + 1 } });
       const has_more = page.items.length > limit;
       const items = has_more ? page.items.slice(1) : page.items;
+      if (detail === "summary") {
+        for (const message of items) {
+          if (message.role !== "agent") continue;
+          message.parts = message.parts.map(part => part.type === "tool" ? summarize_session_tool(part, summarize) : part);
+        }
+      }
       const start_sequence = items[0]?.sequence;
       const end_sequence = items.at(-1)?.sequence;
       return { items, total: page.total, has_more,

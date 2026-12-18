@@ -6,6 +6,7 @@
  * - 工具只负责 schema 与 action 转发，文件语义由 FileActionRuntime 统一实现。
  */
 
+import { workspace_tool_summary } from "./ToolSummary.js";
 import path from "node:path";
 import { max_explicit_media_bytes, max_request_media_bytes, estimate_image_tokens } from "@downcity/type/workspace";
 import { define_agent_tool, type ToolEffect } from "@downcity/type";
@@ -30,9 +31,9 @@ import {
 /** 创建 Workspace 持有的结构化文件工具。 */
 export function create_file_tools(runner: FileToolRunner): FileToolSet {
   const read = define_agent_tool<ReadFileToolInput, WorkspaceToolActionResult<ReadFileToolResult>>({
+    summarize: workspace_tool_summary,
     description:
-      "Read a project file or an attachment owned by this Session. Attachments always include a path reference. Small static PNG/JPEG/WebP images may already be included; call read when content_delivery is reference_only or other content is needed. Images and PDFs up to 2 MiB are explicitly attached to the next model step. For images, PDFs, and the default first text read, pass only file_path. Optional text range must choose one mode: {type:'lines',offset:0,limit:100} or {type:'bytes',offset:<next_byte_offset>,expected_version:<file_version>}. Do not invent versions. Each complete text JSON page is bounded to 32 KiB, with 500 lines by default. Continue with next_byte_offset and file_version. Other binary files return metadata only and may require conversion tools. Successful project reads update this Session’s tracked version for edits; attachment reads do not.",
-    result_budget: "content",
+      "Read a project file or an attachment owned by this Session. Attachments always include a path reference. Small static PNG/JPEG/WebP images may already be included; call read when content_delivery is reference_only or other content is needed. Images and PDFs up to 2 MiB are explicitly attached to the next model step. For images, PDFs, and the default first text read, pass only file_path. Optional text range must choose one mode: {type:'lines',offset:0,limit:100} or {type:'bytes',offset:<next_byte_offset>,expected_version:<file_version>}. Do not invent versions. Text reads default to 500 lines. Use lookup for a folded result; use next_byte_offset and file_version for the next file window. Other binary files return metadata only and may require conversion tools. Successful project reads update this Session’s tracked version for edits; attachment reads do not.",
     input_schema: read_file_tool_input_schema,
     execute: async (
       input: ReadFileToolInput,
@@ -85,6 +86,7 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
   });
 
   const write = define_agent_tool<WriteFileToolInput, WorkspaceToolActionResult<WriteFileToolResult>>({
+    summarize: workspace_tool_summary,
     description:
       "Create a new UTF-8 text file or atomically replace an existing file when overwrite=true. Parent directories are created automatically. Emit file_path before content. Use edit for changes to existing files. Replacing an existing file also checks this Session’s latest observed version; overwrite=true does not bypass file_changed. Read again and review current content after a conflict. Keep each call small enough to finish generating; organize long documents by section and save large SVG illustrations as separate files.",
     input_schema: write_file_tool_input_schema,
@@ -106,6 +108,7 @@ export function create_file_tools(runner: FileToolRunner): FileToolSet {
   });
 
   const edit = define_agent_tool<EditFileToolInput, WorkspaceToolActionResult<EditFileToolResult>>({
+    summarize: workspace_tool_summary,
     description:
       "Atomically edit one text file using exact replacements. Every edits[].old_text must match exactly once in the original file, and edit regions must not overlap. Combine related changes to one file in a single call. Pass edits as a JSON array, never a JSON-encoded string. If validation fails, correct the original edit input instead of rewriting the entire file. Keep large changes scoped to sections. Read first. The runtime tracks the latest successful project read/edit/write version in this Session, so sequential edits can omit expected_version. When supplied, expected_version must match the latest observation. On file_changed, read again and re-evaluate your edits; never use overwrite to bypass conflicts. Combine related edits; perform dependent calls in order.",
     input_schema: edit_file_tool_input_schema,

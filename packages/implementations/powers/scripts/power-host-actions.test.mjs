@@ -810,7 +810,7 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-notification-lifecycle-"));
   const notification = new NotificationPower();
   let calls = 0;
-  const city = new City({ storage: new LocalStorageProvider(root), powers: [notification], workspaces: [new Workspace({ id: "project", path: process.cwd() })] });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root), powers: [notification], workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const agent = city.agents.add(new Agent({ id: "inbox-agent", tools: { ask_question: AskQuestionsTool }, model: new MockModelClient({ id: "inbox-model", generate: async (call) => {
     if (!call.tools?.length) return { text: "Inbox work" };
     if (++calls === 1) return { content: [{ type: "tool_call", tool_name: "ask_question", tool_call_id: "ask", input: { title: "Audience", questions: [{ question: "Who is the audience?", type: "text" }] } }] };

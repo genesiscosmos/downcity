@@ -7,7 +7,7 @@
  */
 
 import { UserSessionRepository } from "@downcity/city/local";
-import { with_cli_local_data } from "@/city/runtime/LocalData.js";
+import { with_local_data } from "@downcity/city/local";
 import type { UserSessionCredentials } from "@downcity/downtown";
 import prompts from "@/city/tui/Prompts.js";
 import {
@@ -289,7 +289,7 @@ async function build_verified_user_session(input: DowntownLoginInput & {
 }): Promise<DowntownUserSession> {
   const verified = await read_user_session_from_token(input);
   if (input.accept_credentials) input.accept_credentials(input.credentials);
-  else with_cli_local_data((data) => new UserSessionRepository(data.database).save(input.downtown_url, input.credentials));
+  else with_local_data((data) => new UserSessionRepository(data.database).save(input.downtown_url, input.credentials));
   return build_user_session({
     ...input,
     user_id: verified.user_id || input.user_id,

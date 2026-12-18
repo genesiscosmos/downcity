@@ -178,7 +178,7 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
     const message = normalize_inbound(raw, this.account.bot_id);
     if (!message || this.state.is_handled(message.peer_id, message.message_id)) return;
     if (message.context_token) this.state.save_context(message.peer_id, message.context_token);
-    const access = await this.evaluateIncomingAccess({ chatId: message.peer_id, chatType: "private", user_id: message.peer_id });
+    const access = await this.evaluateIncomingAccess({ pairing: message.text?.trim() === "/pair", chatId: message.peer_id, chatType: "private", user_id: message.peer_id });
     signal.throwIfAborted();
     if (!access.allowed) {
       // 准入结论已持久化；提示失败不能让拒绝消息阻塞整个轮询批次。
@@ -200,7 +200,7 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
     if (message.unsupported) {
       // 混合内容先可靠接收文本，再记录处理结论，避免失败重放时丢失正文。
       if (message.text) {
-        await this.enqueueMessage({ chatId: message.peer_id, chatType: "private", message_id: message.message_id,
+        await this.enqueueMessage({ is_owner: access.is_owner, chatId: message.peer_id, chatType: "private", message_id: message.message_id,
           user_id: message.peer_id, text: `${message.text}\n\n[微信附件尚未支持，未读取附件内容]`, receivedAt: message.received_at });
         signal.throwIfAborted();
       }
@@ -211,7 +211,7 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
       await this.send_text(message.peer_id, "当前微信通道支持私聊文本，暂不支持图片、文件、语音或视频。请发送文字。").catch(() => { this.logger.warn("微信未支持内容的提示未获投递确认"); });
       return;
     }
-    if (message.text.trim()) await this.enqueueMessage({ chatId: message.peer_id, chatType: "private", message_id: message.message_id,
+    if (message.text.trim()) await this.enqueueMessage({ is_owner: access.is_owner, chatId: message.peer_id, chatType: "private", message_id: message.message_id,
       user_id: message.peer_id, text: message.text, receivedAt: message.received_at });
   }
 }

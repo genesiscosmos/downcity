@@ -168,6 +168,9 @@ export interface SessionAgentReasoningPart {
   provider_metadata?: import("../model/ModelContent.js").ModelProviderMetadata;
 }
 
+/** 工具提供的同步只读投影，只从已公开的调用快照提取可展示字段。 */
+export type SessionToolSummarizer = (part: Readonly<SessionAgentToolPart>) => JsonObject | undefined;
+
 /** Agent 工具 Part。 */
 export interface SessionAgentToolPart {
   /** Agent Message 内稳定的 Part 标识。 */
@@ -178,6 +181,12 @@ export interface SessionAgentToolPart {
   step_id?: string;
   /** part 类型固定为 tool。 */
   type: "tool";
+  /** 仅只读摘要页设置；终态摘要不携带参数、结果或模型快照，不可用于执行恢复。 */
+  detail?: "summary";
+  /** 仅展示流使用的已解析 Power 视图；不属于持久工具参数。 */
+  preview?: SessionViewContent;
+  /** 工具声明的有界展示事实。与模型输出、结果引用和授权无关。 */
+  summary?: JsonObject;
   /** 模型工具调用稳定标识。 */
   tool_call_id: string;
   /** 工具注册名称。 */
@@ -196,7 +205,7 @@ export interface SessionAgentToolPart {
   model_output?: JsonValue;
   /** 固定视图的披露格式版本；completed/failed 必须为支持的版本，codec/写入/投影统一校验。 */
   disclosure_version?: number;
-  /** v2 首次披露固定的完整 JSON UTF-8 预算；包含包装与转义，历史 v1 固定为 16 KiB。 */
+  /** 首次视图的完整 JSON 预算，含包装与转义；v3 按估算 token，v2 按 UTF-8 字节，v1 不写此字段。 */
   disclosure_budget?: number;
   /** 完整结果的稳定引用，与调用 ID 分离；completed/failed 必需，fork 保留来源引用，不重新生成。 */
   result_ref?: string;

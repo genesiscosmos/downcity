@@ -41,10 +41,11 @@ async function create_city(runtime = {}) {
     path: path.join(root, "second"),
   });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(root, "city-data")),
     workspaces: [first_workspace, second_workspace],
     runtime,
-  });
+  }).host;
   const first_agent = new Agent({ id: "first_agent" });
   const second_agent = new Agent({ id: "second_agent" });
   city.agents.add(first_agent);

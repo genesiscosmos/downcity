@@ -54,7 +54,7 @@ import type {
   SessionStepExecutionInput,
   SessionTurnExecutionResult,
 } from "@/types/session/SessionExecution.js";
-import type { ModelClient, SessionAgentMessagePart } from "@downcity/type";
+import type { SessionAgentMessagePart } from "@downcity/type";
 import { SESSION_APPROVAL_RESPONSE_SCHEMA } from "@downcity/type";
 import { create_session_agent_content_part } from "@/session/messages/SessionAgentContent.js";
 import { generate_id } from "@/utils/Id.js";
@@ -86,8 +86,7 @@ export interface SessionExecutorOptions {
    */
   advance_context: (
     trigger: SessionContextAdvanceTrigger,
-    model: ModelClient | undefined,
-    signal?: AbortSignal,
+    turn: SessionTurnContext,
   ) => Promise<boolean>;
 }
 
@@ -194,7 +193,7 @@ export class SessionExecutor implements SessionExecutorPort {
     checkpoint: SessionStepCheckpoint,
   ): Promise<boolean> {
     try {
-      const advanced = await this.advance_context(trigger, turn.model, turn.lifecycle.abort_signal);
+      const advanced = await this.advance_context(trigger, turn);
       if (advanced) checkpoint.compact_required = false;
       return advanced;
     } catch (error) {

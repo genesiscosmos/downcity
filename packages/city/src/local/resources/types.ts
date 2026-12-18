@@ -1,7 +1,7 @@
 /** 本机资源用例的装配依赖；CLI 和 Desktop 注入自身模型、Workspace 与展示失效适配。 */
 import type { Agent } from "@downcity/agent";
 import type { ModelReference, ModelClient } from "@downcity/type";
-import type { City } from "../../city/runtime/City.js";
+import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { LocalAgentConfig, LocalWorkspaceConfig } from "../types/LocalConfig.js";
 import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { WorkspaceRepository } from "../repositories/WorkspaceRepository.js";

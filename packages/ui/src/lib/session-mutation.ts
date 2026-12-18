@@ -116,7 +116,9 @@ export function apply_indexed_session_mutations(
       if (part_index === undefined) continue;
       const target = draft.parts[part_index];
       if (mutation.type === "tool_input" && target.type === "tool" && target.tool_call_id === mutation.tool_call_id) {
-        draft.parts[part_index] = { ...target, input_text: `${target.input_text ?? ""}${mutation.delta}` };
+        draft.parts[part_index] = target.detail === "summary"
+          ? { ...target, preview: mutation.preview ?? target.preview, summary: { ...target.summary, input_characters: Number(target.summary?.input_characters ?? 0) + (mutation.input_characters ?? mutation.delta.length) } }
+          : { ...target, input_text: `${target.input_text ?? ""}${mutation.delta}` };
       } else if ((mutation.type === "text" || mutation.type === "reasoning") && target.type === mutation.type) {
         draft.parts[part_index] = { ...target, text: target.text + mutation.delta };
       } else {

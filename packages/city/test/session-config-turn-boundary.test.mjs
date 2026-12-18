@@ -135,7 +135,7 @@ test("Agent instruction changes preserve the active Turn and apply next Turn", a
     model,
     instruction: ["instruction:old"],
   });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   await add_test_power(city, runtime_power);
   city.agents.add(agent);
 
@@ -213,7 +213,7 @@ test("system previews read the current Power registry without changing Turn base
     model: new MockModelClient({ modelId: "fixed-power-system-model" }),
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   const runtime_power = create_power({
     name: "runtime-system",
@@ -268,7 +268,7 @@ test("system previews read the current Power registry without changing Turn base
 test("restored Sessions ignore residual system text and use current instructions", async () => {
   const agent_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-current-system-"));
   const workspace = new Workspace({ id: "test_workspace", path: agent_path });
-  const city = new City({ storage: new LocalStorageProvider(path.join(agent_path, "city-data")), workspaces: [workspace] });
+  const city = new City({ name: "test", storage: new LocalStorageProvider(path.join(agent_path, "city-data")), workspaces: [workspace] }).host;
   const model = new MockModelClient({ modelId: "current-system-model" });
   const first_agent = new Agent({ id: "current_system_agent", model, instruction: ["instruction:old"] });
   city.agents.add(first_agent);
@@ -347,7 +347,7 @@ test("Agent model changes preserve every Step of the active Turn and apply next 
     session_composer: new ModelBoundaryComposer(),
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   await add_test_power(city, runtime_power);
   city.agents.add(agent);
 
@@ -446,7 +446,7 @@ test("running session approval mode changes stay queued until the maintenance ch
     model,
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   await add_test_power(city, runtime_power);
   city.agents.add(agent);
 
@@ -639,9 +639,10 @@ test("restored Session rebinds the same model without emitting a configuration M
     data_root_path: path.join(agent_path, "workspace-data"),
   });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
     workspaces: [workspace],
-  });
+  }).host;
   const create_model = () => new MockModelClient({
     modelId: "restored-session-model",
     doStream: async () => create_stream_text_result("restored"),

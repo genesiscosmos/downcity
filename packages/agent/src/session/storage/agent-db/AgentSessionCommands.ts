@@ -72,6 +72,7 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
     case "text_page": return new AgentSessionText(owner).page(operation.session_id, operation.input);
     case "messages": return messages.page(operation.session_id, operation.input);
     case "message": return messages.message(operation.session_id, operation.id);
+    case "part": return messages.part(operation.session_id, operation.archived, operation.part_id, operation.message_id);
     case "part_message": return messages.part_message(operation.session_id, operation.id);
     case "input_message": return messages.input_message(operation.session_id, operation.id);
     case "has_attachment": return messages.has_attachment(operation.session_id, operation.file_path);

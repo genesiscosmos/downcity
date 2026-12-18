@@ -56,7 +56,7 @@ test("one Agent enters multiple Workspaces with contextual Power execution", asy
     path: path.join(root, "homepage"),
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ workspaces: [first_workspace, second_workspace] });
+  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
   await add_test_power(city, power);
   city.agents.add(agent);
 
@@ -121,7 +121,7 @@ test("PowerContext sessions keep the current Workspace binding", async () => {
     path: root,
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   await add_test_power(city, power);
   city.agents.add(agent);
 
@@ -197,7 +197,7 @@ test("Power runtime data is isolated by Agent and shared across Workspaces", asy
   const first_workspace = new Workspace({ id: "one", path: path.join(root, "one"), data_root_path: path.join(root, "data") });
   const second_workspace = new Workspace({ id: "two", path: path.join(root, "two"), data_root_path: path.join(root, "data") });
   const third_workspace = new Workspace({ id: "three", path: path.join(root, "three"), data_root_path: path.join(root, "data") });
-  const city = new City({ workspaces: [first_workspace, second_workspace, third_workspace] });
+  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace, third_workspace] }).host;
   const registration = create_power_registration(power);
   await city.powers.add(registration);
   city.agents.add(agent_a);
@@ -253,7 +253,7 @@ test("Power can ignore Workspace while still receiving its Context", async () =>
     path: path.join(root, "two"),
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ workspaces: [first_workspace, second_workspace] });
+  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
   await add_test_power(city, power);
   city.agents.add(agent);
   try {
@@ -276,7 +276,7 @@ test("Workspace cleanup is independent from Power lifecycle", async () => {
     path: root,
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   await add_test_power(city, power);
   city.agents.add(agent);
 

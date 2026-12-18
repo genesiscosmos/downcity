@@ -6,6 +6,7 @@
  * - 工具只负责 schema、abort signal 与 action 转发，搜索语义由运行时实现。
  */
 
+import { workspace_tool_summary } from "./ToolSummary.js";
 import {
   define_agent_tool,
   type ToolCallContext,
@@ -27,6 +28,7 @@ import {
 /** 创建 Workspace 持有的结构化搜索工具。 */
 export function create_search_tools(runner: SearchToolRunner): SearchToolSet {
   const grep = define_agent_tool<GrepToolInput, WorkspaceToolActionResult<GrepToolResult>>({
+    summarize: workspace_tool_summary,
     description:
       "Search project file contents with ripgrep instead of running rg through the shell. Returns structured file, line, column, and matched text data; respects ignore files by default.",
     input_schema: grep_tool_input_schema,
@@ -44,6 +46,7 @@ export function create_search_tools(runner: SearchToolRunner): SearchToolSet {
   });
 
   const find = define_agent_tool<FindToolInput, WorkspaceToolActionResult<FindToolResult>>({
+    summarize: workspace_tool_summary,
     description:
       "Find project files with a POSIX glob pattern instead of running shell find. Respects .gitignore, includes dotfiles, and does not follow symbolic links.",
     input_schema: find_tool_input_schema,

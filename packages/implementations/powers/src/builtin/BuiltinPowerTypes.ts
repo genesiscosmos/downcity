@@ -6,7 +6,7 @@
  */
 
 import { fileURLToPath } from "node:url";
-import type { City } from "@downcity/city";
+import type { CityHost as City } from "@downcity/city";
 import { create_background_model_host } from "./BackgroundModelHost.js";
 import type { CityPowerRegistration } from "@downcity/city/power";
 import { MessengerPower } from "@/messenger.js";

@@ -22,7 +22,7 @@ import { ShellPower } from "@/city/power/builtin/shell/ShellPower.js";
 import type { PowerDefinition } from "@/power/index.js";
 import type { CityPowers } from "@/city/types/CityPower.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import { session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
+import { read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
 import { CityHTTP } from "@/city/transport/http/CityHTTP.js";
@@ -39,7 +39,7 @@ import type {
 import type { CityRuntimeAccess } from "@/city/types/CityRuntimeAccess.js";
 
 /** Agent 实例索引与 transport 宿主。 */
-export class City implements CityRuntime {
+export class CityCore implements CityRuntime {
   /** 当前 City 的稳定来源标签，不承担身份或权限证明。 */
   readonly city_id: string;
   /** 只在已绑定的本地工作 Session 内调用，实际程序目录和版本授权由宿主提供。 */
@@ -112,11 +112,25 @@ export class City implements CityRuntime {
   /** City 关闭流程；并发调用共享同一个 Promise。 */
   private close_promise?: Promise<void>;
 
+  /** 当前 City 的会话默认策略。 */
+  private window_policy?: ContextWindowPolicy;
+
+  /** 缺省时所有未覆盖的会话使用模型容量。 */
+  get context_window(): ContextWindowPolicy | undefined { return this.window_policy; }
+
+  /** 更新运行时默认值，不遍历 Agent 或改写已保存的会话。 */
+  set(input: ContextWindowUpdate): void {
+    this.assert_active();
+    if (input.context_window === undefined) throw new Error("session_context_window_invalid");
+    this.window_policy = read_context_window(input.context_window ?? undefined);
+  }
+
   /** 运行环境中的工作区绑定策略与会话持久化入口，构造后不再切换。 */
   private readonly workspace_binding: CityOptions["workspace_binding"];
   private readonly open_sessions: import("../types/CityEnvironment.js").CityPersistence["sessions"];
 
   constructor(options: CityOptions = {}) {
+    this.window_policy = read_context_window(options.context_window);
     this.workspace_binding = options.workspace_binding;
     this.open_sessions = options.persistence?.sessions;
     this.city_id = options.city_id ?? `city_${globalThis.crypto.randomUUID()}`;

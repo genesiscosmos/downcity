@@ -26,9 +26,10 @@ test("Shell Provider 为每个 Workspace 创建独立 Sandbox", async (t) => {
     shell: new Shell({ sandbox_provider: provider }),
   });
   const city = new City({
+    name: "test",
     storage: new LocalStorageProvider(path.join(root_path, "runtime")),
     workspaces: [first_workspace, second_workspace],
-  });
+  }).host;
   t.after(async () => {
     await city.close();
     await fs.rm(root_path, { recursive: true, force: true });

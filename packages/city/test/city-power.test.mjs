@@ -129,7 +129,7 @@ async function create_city_tool_fixture() {
   const agent = create_test_agent("test-agent");
   const workspace = await create_test_workspace(root, "test-workspace");
   current_workspace = workspace;
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   // power 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
   await city.powers.settled();
@@ -337,7 +337,7 @@ test("领域 power 在 Workspace 没有 Shell 时明确回答沙箱不可用", a
   await fs.mkdir(workspace_path, { recursive: true });
   const workspace = new Workspace({ id: "no-shell-workspace", path: workspace_path });
   current_workspace = workspace;
-  const city = new City({ workspaces: [workspace] });
+  const city = new City({ name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   try {
     await city.powers.settled();

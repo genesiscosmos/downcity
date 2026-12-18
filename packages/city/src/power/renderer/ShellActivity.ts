@@ -52,6 +52,18 @@ function safe_terminal_text(props: PowerActivityProps, text: string): string {
   return output.slice(0, 24_000);
 }
 
+/** 宿主在跨进程前复用相同的回显保护；不向展示端发送真实 stdin。 */
+export function shell_send_display(tool: PowerActivityProps["tool"]) {
+  const props = { tool, locale: "en" };
+  const output = safe_terminal_text(props, text_value(output_data(props).output));
+  const error = safe_terminal_text(props, failure_text(props));
+  return {
+    input: { action: "session_send", args: { input: "[input hidden]" } },
+    ...(output ? { output: { data: { output } } } : {}),
+    ...(error ? { error } : {}),
+  };
+}
+
 /** 轻量描述只选择命令或列表数量，绝不读取 stdin 作为摘要。 */
 function describe_shell(props: PowerActivityProps): PowerActivityDescription {
   if (props.tool.state === "input-streaming") return { title: preparing_sentence[is_chinese(props.locale) ? 0 : 1], tone: "running", has_detail: false };

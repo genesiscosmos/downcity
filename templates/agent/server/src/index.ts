@@ -27,6 +27,7 @@ function allow_request(request: Request): boolean {
   return request.headers.get("sec-fetch-site") !== "cross-site";
 }
 const city = new City({
+  name: "template",
   agents: [agent], workspaces: [workspace],
   storage: new LocalStorageProvider(resolve(process.env.AGENT_STORAGE_PATH || `${homedir()}/.downcity-template-agent`)),
   runtime: { http: {
@@ -35,6 +36,7 @@ const city = new City({
     city_router: web_router,
   } },
 });
+await city.start();
 // 重新启动时恢复同一 Agent 的最近 Web Session，避免每次启动创建新历史。
 const sessions = await agent.sessions.list({ type: "chat", workspace_id: workspace.id, limit: 1 });
 const session = sessions.items[0]

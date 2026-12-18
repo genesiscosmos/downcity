@@ -90,6 +90,17 @@ export type AgentSessionReadCommand = {
   /** 页大小及 sequence 边界。 */
   input: AgentSessionMessagePageInput;
 } | {
+  /** 只读访问单个完整 Part，不装载所属消息的其他 Part。 */
+  command: "part";
+  /** 租约绑定的会话永久 UUID。 */
+  session_id: string;
+  /** 调用视图的归档状态，读取事务内复核。 */
+  archived: boolean;
+  /** 会话内唯一 Part 标识。 */
+  part_id: string;
+  /** 可选的所属消息限制。 */
+  message_id?: string;
+} | {
   /** 指定消息或 Part 对应消息或 Input 对应消息。 */
   command: "message" | "part_message" | "input_message";
   /** 目标永久会话 UUID。 */

@@ -260,6 +260,7 @@ export class FeishuBot extends BaseMessengerChannel {
       },
       executeAndReply: async (params) => {
         await this.executeAndReply(
+          params.is_owner,
           params.chatId,
           params.chatType,
           params.message_id,
@@ -332,6 +333,7 @@ Available commands:
    * 执行指令并回复。
    */
   private async executeAndReply(
+    is_owner: boolean,
     chatId: string,
     chatType: string,
     message_id: string,
@@ -343,6 +345,7 @@ Available commands:
   ): Promise<void> {
     try {
       const { chat_key } = await this.enqueueMessage({
+        is_owner,
         chatId,
         text: instructions,
         chatType,
