@@ -13,6 +13,8 @@ const default_labels: Readonly<Record<string, string>> = {
   "mermaid.render_failed": "Unable to render this diagram",
   "mermaid.retry": "Retry",
   "mermaid.copy_source": "Copy Mermaid source",
+  "mermaid.copy_svg": "Copy as SVG",
+  "mermaid.copy_failed": "Unable to copy the SVG",
   "mermaid.copied": "Copied",
   "mermaid.fullscreen": "View fullscreen",
   "mermaid.exit_fullscreen": "Exit fullscreen",

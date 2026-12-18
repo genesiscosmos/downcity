@@ -19,6 +19,9 @@ const overlay_theme_tokens = [
   "--fill", "--fill-hover", "--fill-pressed",
   "--divider", "--subtle-border", "--brand-muted-fill",
   "--diagram-node", "--diagram-node-border", "--diagram-line",
+  "--tone-info-text", "--tone-info-fill", "--tone-info-solid",
+  "--tone-warning-fill", "--tone-warning-solid",
+  "--tone-success-fill", "--tone-success-solid",
 ];
 
 /** 从正文画布读取计算值；局部 ThemeContainer 的令牌不再依赖 body 继承。 */

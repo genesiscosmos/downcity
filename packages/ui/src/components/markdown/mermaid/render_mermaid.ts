@@ -9,7 +9,8 @@
  * 的 marker、clipPath 等 SVG 引用冲突，同时保留离屏卸载后的缓存复用。
  */
 
-import { forgetTextWidths, render } from "pele";
+import { forgetTextWidths, parse, render } from "pele";
+import { flowchart_defaults, flowchart_measurer, style_flowchart } from "./flowchart.ts";
 
 const render_cache_limit = 32;
 const cached_id_prefix = "downcity-pele-cache-";
@@ -24,7 +25,7 @@ export function invalidate_mermaid_fonts(): void {
 /**
  * 按容器内容宽度渲染；字体在调用时从宿主读取，主题颜色保留为 CSS 变量。
  *
- * 字号读取正文实际计算值，传入引擎布局；宽图保留原生尺寸供画布滚动。禁止外部图片或链接，
+ * 字号读取正文实际计算值，传入引擎布局；SVG 保留原始尺寸，由正文画布按需等比缩小。禁止外部图片或链接，
  * 让模型生成的图表保持为纯展示内容；源码中的节点文字与样式由 Pele 转义、过滤。
  */
 export function render_mermaid_svg(source: string, max_width: number, canvas: HTMLElement, id_prefix: string): string {
@@ -48,7 +49,16 @@ export function render_mermaid_svg(source: string, max_width: number, canvas: HT
   if (svg !== undefined) {
     render_cache.delete(cache_key);
   } else {
-    svg = render(source, options).svg;
+    // 在解析时给出默认值，让源码中的 flowchart 指令仍可覆盖它们。
+    const model = parse(source, { config: { flowchart: flowchart_defaults } });
+    if (model.type === "flowchart") {
+      // 允许引擎在窄栏压缩间距和换行，但不把 LR/RL 自动翻转成纵向图。
+      const measurer = flowchart_measurer(canvas.ownerDocument, options.fontFamily, options.fontFamilyMono, font_size, options.maxWidth);
+      const flowchart = render(model, { ...options, autoDirection: false, padding: 14, measurer });
+      svg = style_flowchart(flowchart.svg, canvas.ownerDocument);
+    } else {
+      svg = render(model, options).svg;
+    }
   }
   render_cache.set(cache_key, svg);
   while (render_cache.size > render_cache_limit) {

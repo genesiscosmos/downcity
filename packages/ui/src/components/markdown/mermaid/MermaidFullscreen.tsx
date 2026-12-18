@@ -2,7 +2,7 @@
  * MarkdownView 的 Mermaid 全屏查看与局部主题隔离。
  *
  * 图表在消息流里只能按列宽展示，密集的时序图、状态图在那个宽度下基本没法读。全屏层负责
- * 与编辑器一致的一组操作：滚轮缩放、拖拽平移、一键回到适应窗口、导出 PNG，以及 ESC 退出。
+ * 与编辑器一致的一组操作：滚轮缩放、拖拽平移、一键回到适应窗口、复制 SVG、导出 PNG，以及 ESC 退出。
  *
  * 这里只消费内联视图已经渲染好的 Pele SVG，不重新布局。主题通过 CSS 变量跟随，
  * 下载时从当前 SVG 读取样式快照，使独立 PNG 保留全屏中看到的颜色与字体。
@@ -10,9 +10,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Download as TbDownload, RotateCcw as TbRestore, X as TbX, ZoomIn as TbZoomIn, ZoomOut as TbZoomOut } from "lucide-react";
+import { Check as TbCheck, Copy as TbCopy, Download as TbDownload, RotateCcw as TbRestore, X as TbX, ZoomIn as TbZoomIn, ZoomOut as TbZoomOut } from "lucide-react";
 import { TransformComponent, TransformWrapper, type ReactZoomPanPinchContentRef } from "react-zoom-pan-pinch";
-import { download_mermaid_png, read_mermaid_svg_size } from "./mermaid_image";
+import { copy_mermaid_svg, download_mermaid_png, read_mermaid_svg_size } from "./mermaid_image";
 import { mermaid_overlay_button_class_name } from "./mermaid_styles";
 import { read_mermaid_overlay_style } from "./mermaid_theme";
 import { use_document_theme_revision } from "../use_document_theme_revision";
@@ -57,7 +57,8 @@ export function MermaidFullscreen({ svg, theme_source_ref, on_close }: {
   const container_ref = useRef<HTMLDivElement>(null);
   const transform_ref = useRef<ReactZoomPanPinchContentRef | null>(null);
   const canvas_ref = useRef<HTMLDivElement>(null);
-  const [download_failed, set_download_failed] = useState(false);
+  const [copied, set_copied] = useState(false);
+  const [export_error, set_export_error] = useState<"mermaid.copy_failed" | "mermaid.download_failed" | null>(null);
   // 缩放层需要一个确定尺寸的内容才能计算适配；尺寸取自 SVG 自己的 viewBox。
   const svg_size = useMemo(() => read_mermaid_svg_size(svg), [svg]);
 
@@ -85,16 +86,28 @@ export function MermaidFullscreen({ svg, theme_source_ref, on_close }: {
   const zoom_out = useCallback(() => void transform_ref.current?.zoomOut(zoom_step, zoom_animation_time), []);
   const fit_to_view = useCallback(() => void transform_ref.current?.fitToView({ mode: "contain" }), []);
 
-  const download = useCallback(async () => {
-    set_download_failed(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => set_copied(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+
+  const export_diagram = async (action: "copy" | "download") => {
+    set_export_error(null);
     try {
       const svg_element = canvas_ref.current?.querySelector("svg");
       if (!svg_element) throw new Error("Diagram is unavailable");
-      await download_mermaid_png(svg_element, "mermaid-diagram.png");
+      if (action === "copy") {
+        await copy_mermaid_svg(svg_element);
+        set_copied(true);
+      } else {
+        await download_mermaid_png(svg_element, "mermaid-diagram.png");
+      }
     } catch {
-      set_download_failed(true);
+      set_copied(false);
+      set_export_error(action === "copy" ? "mermaid.copy_failed" : "mermaid.download_failed");
     }
-  }, []);
+  };
 
   return createPortal(
     <div ref={container_ref} className="markdown-mermaid-overlay markdown-mermaid-fullscreen" style={overlay_style} role="dialog" aria-modal="true" aria-label={translate("mermaid.diagram")} tabIndex={-1}>
@@ -124,7 +137,10 @@ export function MermaidFullscreen({ svg, theme_source_ref, on_close }: {
       </TransformWrapper>
 
       <div className="markdown-mermaid-float is-actions">
-        <button type="button" className={mermaid_overlay_button_class_name} title={translate("mermaid.download_png")} aria-label={translate("mermaid.download_png")} onClick={() => void download()}>
+        <button type="button" className={mermaid_overlay_button_class_name} title={translate(copied ? "mermaid.copied" : "mermaid.copy_svg")} aria-label={translate("mermaid.copy_svg")} onClick={() => void export_diagram("copy")}>
+          {copied ? <TbCheck aria-hidden /> : <TbCopy aria-hidden />}
+        </button>
+        <button type="button" className={mermaid_overlay_button_class_name} title={translate("mermaid.download_png")} aria-label={translate("mermaid.download_png")} onClick={() => void export_diagram("download")}>
           <TbDownload aria-hidden />
         </button>
         <button type="button" className={mermaid_overlay_button_class_name} title={translate("mermaid.exit_fullscreen")} aria-label={translate("mermaid.exit_fullscreen")} onClick={on_close}>
@@ -144,9 +160,9 @@ export function MermaidFullscreen({ svg, theme_source_ref, on_close }: {
         </button>
       </div>
 
-      {download_failed ? (
-        <p className="markdown-mermaid-download-error" role="alert">
-          {translate("mermaid.download_failed")}
+      {export_error ? (
+        <p className="markdown-mermaid-export-error" role="alert">
+          {translate(export_error)}
         </p>
       ) : null}
     </div>,
