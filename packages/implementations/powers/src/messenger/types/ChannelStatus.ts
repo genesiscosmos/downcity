@@ -9,7 +9,7 @@
 /**
  * 支持的 messenger 渠道名称。
  */
-export type MessengerChannelName = "telegram" | "feishu" | "wechat";
+export type MessengerChannelName = import("./MessengerAccount.js").MessengerProvider;
 
 /**
  * 渠道链路状态枚举。

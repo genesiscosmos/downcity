@@ -1,7 +1,7 @@
 /** Messenger Bot Account 配置与 Desktop 投影类型。 */
 
 /** Messenger Power 支持的平台类型。 */
-export type MessengerProvider = "telegram" | "feishu" | "wechat";
+export type MessengerProvider = "telegram" | "feishu" | "wechat" | "qq";
 
 /** 一个 Bot Account 的公共配置。 */
 export interface MessengerAccountBaseConfig {
@@ -44,6 +44,16 @@ export interface FeishuAccountConfig extends MessengerAccountBaseConfig {
   domain?: string;
 }
 
+/** QQ 开放平台机器人，扫码和手动填写使用同一持久化格式。 */
+export interface QqAccountConfig extends MessengerAccountBaseConfig {
+  /** 通过 QQ 官方网关接收单聊和群 @ 消息。 */
+  provider: "qq";
+  /** QQ 开放平台分配的机器人身份，创建后不可修改。 */
+  app_id: string;
+  /** 仅在宿主用于换取短期访问令牌，不进入账号视图。 */
+  app_secret: string;
+}
+
 /** 个人微信 ClawBot / iLink 账号；凭据仅允许宿主扫码流程写入。 */
 export interface WechatAccountConfig extends MessengerAccountBaseConfig {
   /** 微信私聊平台。 */
@@ -62,6 +72,7 @@ export interface WechatAccountConfig extends MessengerAccountBaseConfig {
 export type MessengerAccountConfig =
   | TelegramAccountConfig
   | FeishuAccountConfig
+  | QqAccountConfig
   | WechatAccountConfig;
 
 /** Messenger Power 唯一配置。 */
@@ -118,9 +129,9 @@ export interface MessengerAccountDraft {
   agent_id?: string;
   /** Telegram Bot Token；更新时留空表示保留。 */
   bot_token?: string;
-  /** Feishu App ID。 */
+  /** Feishu / QQ App ID。 */
   app_id?: string;
-  /** Feishu App Secret；更新时留空表示保留。 */
+  /** Feishu / QQ App Secret；更新时留空表示保留。 */
   app_secret?: string;
   /** Feishu/Lark Open API 域名。 */
   domain?: string;

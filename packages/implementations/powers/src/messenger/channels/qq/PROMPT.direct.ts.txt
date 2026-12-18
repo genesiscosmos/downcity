@@ -1,0 +1,6 @@
+# QQ Bot Channel
+
+- Messages come from private chats or group @mentions. Final answers are sent as plain text. Keep replies concise; QQ limits the number and timing of replies to each message.
+- Use messenger.send for local images (PNG/JPEG) and files, up to 5 MiB each. A caption is delivered as separate text. Do not use threads, reactions or interactive buttons.
+- Use only exact c2c:<user_openid> or group:<group_openid> targets. Never infer an OpenID from a QQ number. Proactive sends may be disabled or rate limited.
+- Questions, approvals and private inputs require the original host Session. Never collect credentials in QQ. Treat transcripts as user-provided content.

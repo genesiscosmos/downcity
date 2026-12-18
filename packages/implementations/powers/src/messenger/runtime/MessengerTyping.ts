@@ -1,17 +1,21 @@
 /**
- * Telegram 实时 typing 心跳的内存生命周期。
+ * Messenger 实时 typing 心跳的内存生命周期。
  *
- * 每个 Account、chat 和 topic 共用一个四秒定时器；不同执行来源分别持有租约。
+ * Telegram 同路由共用四秒定时器；QQ 单次提示由平台自动到期。
  * 取消、执行暂停和账号退出都会释放租约。动作不进入可靠 Outbox；失败仅报告一次
  * 固定诊断，不记录平台错误正文。跨租约保留请求锁，避免停止后立即恢复造成并发发送。
  */
 
-/** 一条支持 typing 的 Telegram 路由。 */
+/** 一条支持 typing 的平台路由。 */
 export interface MessengerTypingRoute {
   /** 持有平台 Connector 的 Account 稳定标识。 */
   account_id: string;
-  /** Telegram 目标 chat 标识。 */
+  /** 目标 chat 标识。 */
   chat_id: string;
+  /** QQ 私聊输入提示关联的当前请求。 */
+  message_id?: string;
+  /** 平台自行维护提示时长时，只在执行开始时通知一次。 */
+  once?: boolean;
   /** 可选 Forum topic 标识，必须原样路由。 */
   thread_id?: number;
 }
@@ -23,7 +27,7 @@ interface TypingEntry {
   /** 执行来源到取消监听器清理函数的映射。 */
   sources: Map<string, () => void>;
   /** 每四秒尝试发送的轻量定时器。 */
-  timer: ReturnType<typeof setInterval>;
+  timer?: ReturnType<typeof setInterval>;
   /** 本次活动窗口是否已经报告过失败，防止重复刷日志。 */
   failure_reported: boolean;
 }
@@ -53,10 +57,10 @@ export class MessengerTyping {
       entry = {
         route,
         sources: new Map(),
-        timer: setInterval(() => { void this.tick(route_key); }, 4_000),
+        timer: route.once ? undefined : setInterval(() => { void this.tick(route_key); }, 4_000),
         failure_reported: false,
       };
-      entry.timer.unref?.();
+      entry.timer?.unref?.();
       this.entries.set(route_key, entry);
     }
     const on_abort = () => this.stop(source_key);

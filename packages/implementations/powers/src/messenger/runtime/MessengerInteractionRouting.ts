@@ -77,6 +77,7 @@ export async function interaction_bindings(options: MessengerInteractionBridgeOp
   if (!route || route.agent_id !== source_agent || route.session_id !== source_session || route.status !== "active" || !account) return existing;
   if (existing.some((binding) => binding.account_id === route.account_id && binding.user_id === first.message.sender_id
     && binding.chat_id === route.external_chat_id && binding.thread_id === route.thread_id && binding.state !== "closed")) return existing;
+  if (account.provider === "qq") return existing;
   const questions = public_questions(item);
   if (account.provider === "feishu" && !FEISHU_CARD_CALLBACK_AVAILABLE && questions?.some((question) => question.type !== "text")) return existing;
   const binding: MessengerInteractionBinding = {

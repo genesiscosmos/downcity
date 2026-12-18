@@ -2,6 +2,8 @@
 
 import { MessengerAccountMutations } from "./host/MessengerAccountMutations.js";
 import { WechatLoginService } from "./accounts/WechatLogin.js";
+import { QqLoginService } from "./accounts/QqLogin.js";
+import { register_qq_login_host_actions } from "./host/QqLoginHostActions.js";
 import { register_wechat_login_host_actions } from "./host/WechatLoginHostActions.js";
 import type { PowerDefinition } from "@downcity/city/power";
 import { SESSION_HOOK_POINTS, SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue, type SessionExecutionStateHookValue } from "@downcity/type";
@@ -75,6 +77,8 @@ export class MessengerPower implements PowerDefinition {
 
   /** 微信凭据留在宿主，扫码会话随 Power 释放。 */
   private readonly wechat_login = new WechatLoginService();
+  /** 仅宿主持有 QQ 扫码返回的凭据。 */
+  private readonly qq_login = new QqLoginService();
 
   /** 扫码与普通编辑共用配置写入队列，避免并发覆盖账号。 */
   private readonly account_mutations = new MessengerAccountMutations();
@@ -108,6 +112,7 @@ export class MessengerPower implements PowerDefinition {
       context.power.action({ id: action_id, run: async input => await management.invoke(action_id, input) as import("@downcity/city/power").PowerJsonValue });
     }
     register_messenger_account_host_actions(context, () => this.require_runtime(), this.feishu_registration, this.account_mutations);
+    register_qq_login_host_actions(context, () => this.require_runtime(), this.qq_login, this.account_mutations);
     register_wechat_login_host_actions(context, () => this.require_runtime(), this.wechat_login, this.account_mutations);
     await runtime.initialize(config.accounts);
     context.abort_signal.throwIfAborted();
@@ -117,6 +122,7 @@ export class MessengerPower implements PowerDefinition {
   async dispose(): Promise<void> {
     const runtime = this.runtime;
     this.feishu_registration.dispose();
+    await this.qq_login.dispose();
     await this.wechat_login.dispose();
     if (runtime) await runtime.dispose();
     if (this.runtime === runtime) this.runtime = undefined;

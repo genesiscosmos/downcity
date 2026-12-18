@@ -55,6 +55,8 @@ export type ChannelSendActionParams = ChannelMessengerKeyParams & {
  * - 该结构只描述“接收侧”，不包含平台发送参数。
  */
 export type IncomingMessengerMessage = {
+  /** 已通过准入并暂存在本账号私有目录的附件。 */
+  files?: import("../runtime/InboundFiles.js").InboundFile[];
   chatId: string;
   text: string;
   chatType?: string;

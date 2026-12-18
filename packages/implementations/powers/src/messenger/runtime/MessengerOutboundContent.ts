@@ -2,6 +2,7 @@
  * 出站附件在调用方执行上下文中读取并快照，Worker 仅消费私有快照和 URL。
  * 读取完全委托 Workspace 的 bounded read：本地挂载、sandbox 和 SSH 使用既有文件策略。
  */
+import { QQ_UPLOAD_LIMIT, validate_qq_content } from "../channels/qq/QqTarget.js";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import fs from "fs-extra";
@@ -14,6 +15,10 @@ export const MESSENGER_ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 
 /** 入队前拒绝平台明确不支持的目标与来源，避免已发送正文后才发现附件不可用。 */
 export function validate_messenger_outbound(provider: MessengerProvider, target: MessengerOutboundTarget, content: MessengerContentBlock[] = []): void {
+  if (provider === "qq") {
+    if (target.thread_id) throw new Error("QQ does not support thread_id");
+    validate_qq_content(target.chat_id, content);
+  }
   if (provider === "wechat") {
     if (target.thread_id) throw new Error("微信不支持 Thread/Topic");
     if (content.some((block) => block.type !== "text")) throw new Error("微信当前只支持文本消息，不支持媒体或附件");
@@ -38,6 +43,8 @@ export function messenger_outbound_files_root(storage_path: string): string {
 
 /** 在一个独立目录中固定本次调用的本地字节；入队失败由调用方清理目录。 */
 export async function stage_messenger_content(input: {
+  /** 目标平台决定附件读取上限。 */
+  provider?: MessengerProvider;
   /** 调用方声明的原始有序内容。 */
   content: MessengerContentBlock[];
   /** 发起本次调用的 Workspace，绝不从外部目标查找。 */
@@ -61,7 +68,9 @@ export async function stage_messenger_content(input: {
         continue;
       }
       if (!input.workspace) throw new Error("Local attachments require the calling Session Workspace");
-      const bytes = await input.workspace.read_file(source, MESSENGER_ATTACHMENT_MAX_BYTES, input.abort_signal);
+      const limit = input.provider === "qq" ? QQ_UPLOAD_LIMIT : MESSENGER_ATTACHMENT_MAX_BYTES;
+      const bytes = await input.workspace.read_file(source, limit, input.abort_signal);
+      if (input.provider === "qq" && (!bytes.length || bytes.length > limit)) throw new Error("QQ file must be nonempty and at most 5 MiB");
       if (!staging_path) {
         staging_path = path.join(messenger_outbound_files_root(input.storage_path), randomUUID());
         await fs.ensureDir(staging_path, { mode: 0o700 });

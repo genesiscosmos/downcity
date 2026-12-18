@@ -35,6 +35,8 @@ export interface MessengerConversationRecord {
 
 /** Connector 交给 Messenger Runtime 的标准化入站消息。 */
 export interface MessengerInboundMessage {
+  /** 可靠投递所需的附件快照键，不包含平台 URL 或文件正文。 */
+  files?: import("../runtime/InboundFiles.js").InboundFile[];
   /** 收到该消息的 Bot Account。 */
   account_id: string;
   /** 当前消息的平台类型。 */

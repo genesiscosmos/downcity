@@ -1,6 +1,8 @@
 /** Messenger Power 的 City 级 Bot Account、Inbox、Outbox 与 Agent Turn 运行时。 */
 
 import path from "node:path";
+import { inbound_file_parts, release_inbound_files } from "./InboundFiles.js";
+import { QqChannel } from "../channels/qq/Qq.js";
 import { WechatChannel } from "../channels/wechat/Wechat.js";
 import { MessengerAgentResources } from "./MessengerAgentResources.js";
 import { MessengerInteractionBridge } from "./MessengerInteractionBridge.js";
@@ -107,9 +109,10 @@ export class MessengerRuntime {
       return await connector.sendToolAction({
         chatId: route.chat_id,
         messageThreadId: route.thread_id,
+        ...(route.message_id ? { message_id: route.message_id } : {}),
         action: "typing",
       });
-    }, () => { this.context.logger.warn("Telegram typing heartbeat failed; reply execution continues"); });
+    }, () => { this.context.logger.warn("Messenger typing heartbeat failed; reply execution continues"); });
     this.account_lifecycle = new MessengerAccounts({
       logger: context.logger,
       store: this.store,
@@ -141,9 +144,14 @@ export class MessengerRuntime {
     const conversation = this.store.get_conversation_by_session(event.session_id);
     if (!conversation || conversation.agent_id !== agent_id || conversation.status !== "active" || conversation.chat_type === "channel") return;
     const runtime = this.accounts.get(conversation.account_id);
-    if (runtime?.account.provider !== "telegram" || !runtime.connector) return;
+    if (!runtime?.connector) return;
+    const qq = runtime.account.provider === "qq" && conversation.chat_type === "private";
+    if (!qq && runtime.account.provider !== "telegram") return;
+    const message_id = qq ? this.store.processing_message_id(conversation.conversation_id) : undefined;
+    if (qq && !message_id) return;
     const thread_id = Number(conversation.thread_id);
     this.typing.start(source_key, {
+      ...(message_id ? { message_id, once: true } : {}),
       account_id: conversation.account_id,
       chat_id: conversation.external_chat_id,
       ...(Number.isSafeInteger(thread_id) && thread_id > 0 ? { thread_id } : {}),
@@ -155,7 +163,7 @@ export class MessengerRuntime {
     const started_at = performance.now();
     // 平台没有幂等保证时，旧 sending 先转为人工核对项，不能进入通用自动恢复。
     for (const account of configured_accounts) {
-      if (account.provider === "wechat") this.store.recover_unconfirmed_outbound(account.account_id);
+      if (account.provider === "wechat" || account.provider === "qq") this.store.recover_unconfirmed_outbound(account.account_id);
     }
     this.store.recover_expired_leases();
     // 关键点（中文）：旧 Work 历史仍归原 Agent 所有，外部聊天从新 Channel Session 继续。
@@ -273,7 +281,7 @@ export class MessengerRuntime {
       const content = messenger_content_schema.parse(input.content);
       validate_messenger_outbound(account.provider, input, content);
       const staged = await stage_messenger_content({
-        content, workspace: input.workspace, storage_path: this.context.storage.path, abort_signal: input.abort_signal,
+        provider: account.provider, content, workspace: input.workspace, storage_path: this.context.storage.path, abort_signal: input.abort_signal,
       });
       try {
         input.abort_signal?.throwIfAborted();
@@ -383,6 +391,7 @@ export class MessengerRuntime {
         connector_context,
       );
     }
+    if (account.provider === "qq") return new QqChannel(account, connector_context, this.context.town?.models);
     if (account.provider === "wechat") return new WechatChannel(account, connector_context);
     // 平台类型已在上方穷尽；新增平台时这里会先产生编译错误，避免静默走错分支。
     const exhaustive_account: never = account;
@@ -474,9 +483,11 @@ export class MessengerRuntime {
       ...(input.username ? { sender_name: input.username } : {}),
       ...(input.chatTitle ? { title: input.chatTitle } : {}),
       text: input.text,
+      ...(input.files?.length ? { files: input.files } : {}),
       received_at,
     });
     if (inserted.inserted) this.received.notify();
+    else if (input.files) await release_inbound_files(path.join(this.context.storage.path, "accounts", account.account_id), input.files);
     if (!inserted.inserted && inserted.record.conversation_id) {
       return { chat_key: inserted.record.conversation_id, position: 0 };
     }
@@ -640,6 +651,7 @@ export class MessengerRuntime {
       return;
     }
     try {
+      const files_root = path.join(this.context.storage.path, "accounts", inbound.account_id);
       const query = build_inbound_prompt_parts({
         info: {
           message_id: inbound.message.external_message_id,
@@ -663,6 +675,7 @@ export class MessengerRuntime {
         query: [
           { type: "context", tag: "messenger_request", context: JSON.stringify({ inbound_id: inbound.inbound_id }) },
           ...query,
+          ...await inbound_file_parts(files_root, inbound.message.files),
         ],
       });
       this.active_turns.add(turn);
@@ -689,6 +702,7 @@ export class MessengerRuntime {
         return;
       }
       this.store.complete_inbound(inbound.inbound_id);
+      if (inbound.message.files) await release_inbound_files(files_root, inbound.message.files);
       this.store.append_activity({
         account_id: conversation.account_id,
         conversation_id: conversation.conversation_id,
@@ -743,7 +757,7 @@ export class MessengerRuntime {
             ...(Number.isSafeInteger(thread_value) && thread_value > 0 ? { messageThreadId: thread_value } : {}),
           };
           const content = delivery.operation === "message" ? messenger_content_schema.parse(payload.content) : [];
-          // lease 已持久化 sending；微信进程中断由 initialize 收口为人工核对项。
+          // lease 已持久化 sending；微信、QQ 进程中断由 initialize 收口为人工核对项。
           const result = delivery.operation === "reaction"
             ? await runtime.connector.sendToolAction({
                 ...route,
@@ -774,8 +788,8 @@ export class MessengerRuntime {
             this.context.logger.warn("Messenger delivery bookkeeping failed after confirmation", { error: normalize_error(error) });
             continue;
           }
-          if (runtime.account.provider === "wechat") {
-            this.store.fail_outbound(delivery.delivery_id, `微信投递未确认，请核对对端后人工重试：${normalize_error(error)}`);
+          if (runtime.account.provider === "wechat" || runtime.account.provider === "qq") {
+            this.store.fail_outbound(delivery.delivery_id, `${runtime.account.provider === "qq" ? "QQ" : "微信"}投递未确认，请核对对端后人工重试：${normalize_error(error)}`);
             continue;
           }
           if (this.disposed || this.accounts.get(delivery.account_id) !== runtime

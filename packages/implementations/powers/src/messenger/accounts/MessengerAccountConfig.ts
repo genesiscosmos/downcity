@@ -18,11 +18,16 @@ export function read_messenger_accounts_config(value: PowerJsonObject): Messenge
   const accounts_value = value.accounts;
   if (accounts_value === undefined) return { accounts: [] };
   if (!Array.isArray(accounts_value)) throw new Error("Messenger accounts must be an array");
+  const qq_apps = new Set<string>();
   const account_ids = new Set<string>();
   const accounts = accounts_value.map((item) => normalize_persisted_account(item));
   for (const account of accounts) {
     if (account_ids.has(account.account_id)) {
       throw new Error(`Messenger Account ID is duplicated: ${account.account_id}`);
+    }
+    if (account.provider === "qq") {
+      if (qq_apps.has(account.app_id)) throw new Error("QQ Bot already exists");
+      qq_apps.add(account.app_id);
     }
     account_ids.add(account.account_id);
   }
@@ -40,6 +45,9 @@ export function create_messenger_account(
     throw new Error(`Messenger Account already exists: ${account_id}`);
   }
   const account = normalize_account_draft({ ...draft, account_id });
+  if (account.provider === "qq" && config.accounts.some(item => item.provider === "qq" && item.app_id === account.app_id)) {
+    throw new Error("QQ Bot already exists");
+  }
   return { config: { accounts: [...config.accounts, account] }, account };
 }
 
@@ -55,6 +63,9 @@ export function update_messenger_account(
   if (current.provider !== draft.provider) {
     throw new Error("Messenger Account provider cannot be changed");
   }
+  if (current.provider === "qq" && draft.app_id && draft.app_id !== current.app_id) {
+    throw new Error("QQ Bot App ID cannot be changed");
+  }
   const account = current.provider === "wechat" ? normalize_wechat_account({
     ...current, name: draft.name, enabled: draft.enabled, agent_id: draft.agent_id,
   }) : normalize_account_draft({
@@ -62,8 +73,9 @@ export function update_messenger_account(
     ...(draft.provider === "telegram" && !normalize_text(draft.bot_token)
       ? { bot_token: current.provider === "telegram" ? current.bot_token : "" }
       : {}),
-    ...(draft.provider === "feishu" && !normalize_text(draft.app_secret)
-      ? { app_secret: current.provider === "feishu" ? current.app_secret : "" }
+    ...(current.provider === "qq" ? { app_id: current.app_id } : {}),
+    ...("app_secret" in current && !normalize_text(draft.app_secret)
+      ? { app_secret: current.app_secret }
       : {}),
   });
   return {
@@ -98,12 +110,12 @@ export function to_messenger_account_view(
     provider: account.provider,
     enabled: account.enabled,
     ...(account.agent_id ? { agent_id: account.agent_id } : {}),
-    credential_configured: account.provider === "feishu"
+    credential_configured: "app_secret" in account
       ? Boolean(account.app_id && account.app_secret)
       : Boolean(account.bot_token),
     connection_state: account.enabled ? runtime?.state ?? "disconnected" : "disabled",
     ...(runtime?.last_error ? { last_error: runtime.last_error } : {}),
-    ...(account.provider === "feishu" ? { app_id: account.app_id } : {}),
+    ...("app_id" in account ? { app_id: account.app_id } : {}),
     ...(account.provider === "wechat" ? { bot_id: account.bot_id } : {}),
     ...(account.provider === "feishu" && account.domain ? { domain: account.domain } : {}),
   };
@@ -162,6 +174,11 @@ function normalize_account_draft(draft: MessengerAccountDraft & { account_id?: s
       bot_token: normalize_required(draft.bot_token, "bot_token"),
     };
   }
+  if (draft.provider === "qq") {
+    const app_id = normalize_required(draft.app_id, "app_id");
+    if (!/^\d+$/.test(app_id)) throw new Error("QQ App ID must be numeric");
+    return { ...common, provider: "qq", app_id, app_secret: normalize_required(draft.app_secret, "app_secret") };
+  }
   if (draft.provider === "feishu") {
     const domain = normalize_text(draft.domain);
     return {
@@ -203,7 +220,7 @@ function as_object(value: PowerJsonValue | undefined, label: string): PowerJsonO
 /** 读取支持的平台类型。 */
 function read_provider(value: PowerJsonValue | undefined): MessengerProvider {
   const provider = normalize_text(value).toLowerCase();
-  if (provider === "telegram" || provider === "feishu" || provider === "wechat") return provider;
+  if (provider === "telegram" || provider === "feishu" || provider === "wechat" || provider === "qq") return provider;
   throw new Error(`Unsupported Messenger provider: ${provider || "empty"}`);
 }
 

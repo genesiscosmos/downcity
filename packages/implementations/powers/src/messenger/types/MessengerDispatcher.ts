@@ -6,7 +6,7 @@
  * - sendText 是必需能力；sendAction（如 typing）是可选能力
  */
 
-export type MessengerDispatchChannel = "telegram" | "feishu" | "wechat";
+export type MessengerDispatchChannel = import("./MessengerAccount.js").MessengerProvider;
 
 export type MessengerDispatchAction = "typing" | "react";
 

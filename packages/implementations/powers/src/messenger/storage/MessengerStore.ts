@@ -283,6 +283,14 @@ export class MessengerStore {
     return { record, inserted: Number(result.changes) > 0 };
   }
 
+  /** 同一会话同一时间只处理一个入站请求；QQ 私聊输入提示需要该消息 ID。 */
+  processing_message_id(conversation_id: string): string | undefined {
+    const row = this.database.prepare(`
+      SELECT external_message_id FROM messenger_inbox WHERE conversation_id = ? AND status = 'processing' LIMIT 1
+    `).get(conversation_id);
+    return typeof row?.external_message_id === "string" ? row.external_message_id : undefined;
+  }
+
   /** 读取一条 Inbox 记录。 */
   get_inbound(inbound_id: string): MessengerInboxRecord | null {
     const row = this.database.prepare(`
@@ -556,7 +564,7 @@ export class MessengerStore {
     this.database.prepare(`
       UPDATE messenger_outbox
       SET status = 'failed', lease_expires_at = NULL, updated_at = ?,
-          error = '微信发送结果待核对；请确认对端未收到后再人工重试'
+          error = '发送结果待核对；请确认对端未收到后再人工重试'
       WHERE account_id = ? AND status = 'sending'
     `).run(Date.now(), normalize_required(account_id, "account_id"));
   }

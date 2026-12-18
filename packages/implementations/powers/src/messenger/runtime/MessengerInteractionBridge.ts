@@ -205,8 +205,10 @@ export class MessengerInteractionBridge {
     try {
       const access = await this.options.evaluate_access(binding);
       if (!access.allowed || !await this.authorized(binding)) throw new Error("Authorization changed");
+      const channel = this.options.accounts().find(account => account.account_id === binding.account_id)?.provider;
+      if (!channel || channel === "qq") throw new Error("Channel does not support interaction responses");
       const actor = await this.options.context.system.create_interaction_actor({ principal_id: access.principal_id,
-        identity: { channel: this.options.accounts().find((account) => account.account_id === binding.account_id)!.provider,
+        identity: { channel,
           issuer: binding.account_id, subject_id: input.user_id, chat_id: input.chat_id, chat_type: input.chat_type!, thread_id: input.thread_id },
         ...(binding.mode !== "management" ? { source: { agent_id: binding.agent_id, reference: binding.reference } } : {}),
       });

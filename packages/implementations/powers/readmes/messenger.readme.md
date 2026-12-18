@@ -1,6 +1,6 @@
 # Messenger
 
-Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, and personal WeChat (ClawBot / iLink).
+Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, QQ, and personal WeChat (ClawBot / iLink).
 
 ## Bot Accounts
 
@@ -9,6 +9,16 @@ Connects Bot Accounts to Agent Sessions through Telegram, Feishu / Lark, and per
 - Each Account selects a default Agent for inbound routing; no Workspace binding is required. This binding does not restrict which Agent may send through the Bot.
 - Credentials stay in City Power Config and are never copied into Agent state.
 - Desktop applies Account changes immediately by restarting only that Connector.
+
+## QQ Bot
+
+Create a bot on the [QQ Open Platform](https://bot.q.qq.com/open). In **Messenger → Add Bot Account → QQ**, enter a name and choose the default Agent. Scan with mobile QQ, confirm one bot, check the App ID, and save. A scan session lasts five minutes. You can also enter the App ID and App Secret manually. Update the secret or scan again for the same bot in Settings. Configuration uses `provider: "qq"`, `app_id`, and `app_secret`. Each App ID can be added once.
+
+The WebSocket connection receives direct messages and group @mentions without a public callback URL. After the first message, approve the sender in **Access** and ask them to resend. Direct chats support a typing indicator during execution. QQ channels, threads, reactions, and buttons are unsupported. Handle questions and approvals in the original Session.
+
+- Receive text, images, files, and voice, with up to eight attachments totaling 8 MiB per message. Messenger uses QQ transcripts when provided. Otherwise it tries transcription if the model catalog is complete and exactly one ASR model is available.
+- For `send`, preserve the full `chat_id` from `targets`: `c2c:<user_openid>` for direct chats or `group:<group_openid>` for groups. Send text, local images (PNG/JPEG), and local files up to 5 MiB each. Captions follow as separate messages.
+- Recipient settings and platform quotas govern proactive sends. Reply windows and counts are limited. If delivery is unconfirmed, check with the recipient before retrying manually in **Reliability** to avoid duplicates.
 
 ## Personal WeChat (ClawBot / iLink)
 
@@ -50,9 +60,9 @@ messenger({
 });
 ```
 
-`send` takes `account_id`, `chat_id`, optional `thread_id`, ordered `content`, and optional `available_at` (earliest delivery time as Unix milliseconds). `content` contains 1–64 blocks; `thread_id` supports only a positive-integer Telegram Topic ID and is unsupported on Feishu/Lark and WeChat. Blocks are `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text is literal and does not parse attachment instructions. No `session_id` or Conversation ownership is required.
+`send` takes `account_id`, `chat_id`, optional `thread_id`, ordered `content`, and optional `available_at` (earliest delivery time as Unix milliseconds). `content` contains 1–64 blocks; `thread_id` supports only a positive-integer Telegram Topic ID and is unsupported on Feishu/Lark, QQ, and WeChat. Blocks are `{ type: "text", text }` or `{ type: "file" | "image" | "voice" | "audio" | "video", source, caption? }`. Text is literal and does not parse attachment instructions. No `session_id` or Conversation ownership is required.
 
-Local sources are read through the calling Workspace's controlled `read_file` and snapshotted before enqueueing, with a current 8 MiB limit per local file. Telegram also accepts HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark requires local files: images upload as images, other media types upload as files, and captions follow as text. Platform media constraints and permissions still apply; the Bot must be able to reach the target chat, even when its ID is known.
+Local sources are read through the calling Workspace's controlled `read_file` and snapshotted before enqueueing, with a current 8 MiB limit per local file (5 MiB on QQ). Telegram also accepts HTTP(S) attachment URLs; each attachment caption is limited to 1024 characters. Feishu/Lark requires local files: images upload as images, other media types upload as files, and captions follow as text. Platform media constraints and permissions still apply; the Bot must be able to reach the target chat, even when its ID is known.
 
 `messenger({ action: "react", args: { account_id, chat_id, message_id, emoji } })` enqueues a Telegram reaction; `thread_id` and `is_big` are optional. `emoji` must be a supported Unicode emoji. Send/react receipts confirm enqueue acceptance, not platform delivery; do not automatically repeat an uncertain send.
 
@@ -84,6 +94,6 @@ Automatic final replies do not interpret frontmatter or attachment instructions.
 
 Agent journals completion events and retries callback failures independently from model execution. Custom SDK hosts call `agent.resume_work()` after assembling agents, Powers, Workspaces, and subscriptions to restore pending callbacks. Application callbacks can use the same Hook and must deduplicate by `completion_id`.
 
-In Desktop, use the add button on the Messengers page to choose Telegram, Feishu/Lark, or WeChat and create the corresponding Bot Account.
+In Desktop, use the add button on the Messengers page to choose Telegram, Feishu/Lark, WeChat, or QQ and create the corresponding Bot Account.
 
 Protocol reference and Tencent MIT notice: [WeChat protocol reference](./wechat-protocol-notice.md).

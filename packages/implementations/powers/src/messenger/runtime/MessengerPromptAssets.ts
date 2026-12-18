@@ -6,6 +6,7 @@
  * - 这里统一做 `trim()`，避免多渠道 prompt 行为不一致。
  */
 
+import qq_prompt_text from "../channels/qq/PROMPT.direct.js";
 import wechat_prompt_text from "../channels/wechat/PROMPT.direct.js";
 import messengerPowerPromptText from "@/messenger/PROMPT.direct.js";
 import feishuMessengerPromptText from "@/messenger/channels/feishu/PROMPT.direct.js";
@@ -28,3 +29,6 @@ export const TELEGRAM_MESSENGER_CHANNEL_PROMPT = telegramMessengerPromptText.tri
 
 /** 微信私聊纯文本能力与宿主交互边界。 */
 export const WECHAT_MESSENGER_CHANNEL_PROMPT = wechat_prompt_text.trim();
+
+/** QQ 单聊及群 @ 回复约束。 */
+export const QQ_MESSENGER_CHANNEL_PROMPT = qq_prompt_text.trim();
