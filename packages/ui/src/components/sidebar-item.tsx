@@ -6,7 +6,7 @@
 
 import { use_surface } from "./surface-provider";
 import * as React from "react";
-import { TbChevronRight, TbPin } from "react-icons/tb";
+import { TbChevronRight, TbPinFilled } from "react-icons/tb";
 import { cn } from "../lib/utils";
 import { SidebarLeading } from "./sidebar-leading";
 import {
@@ -45,9 +45,12 @@ import type {
 function SidebarRowTitleArea({ title, title_suffix, tag, description, pinned = false, pinned_label = "Pinned", tone = "default", title_class_name }: SidebarRowTitleAreaProps) {
   return <span className="min-w-0 flex-1">
     <span className="flex min-w-0 items-center gap-1.5">
-      <span className={cn("inline-flex min-w-0 shrink items-center gap-1", tag ? "max-w-[55%]" : "max-w-full")}>
+      <span className={cn("inline-flex min-w-0 shrink items-center gap-1.5", tag ? "max-w-[55%]" : "max-w-full")}>
         <span className={cn(sidebar_row_title_class_name, "min-w-0 shrink", tone === "secondary" && "text-muted-foreground group-hover/item:text-foreground", title_class_name)}>{title}</span>
-        {pinned ? <><TbPin data-sidebar-pin="" aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" /><span className="sr-only">{`, ${pinned_label}`}</span></> : null}
+        {pinned ? <span data-sidebar-pin="" data-tone="neutral" data-emphasis="strong" title={pinned_label} className="dc-tag inline-flex size-4 shrink-0 items-center justify-center">
+          <TbPinFilled aria-hidden="true" className="size-2.5" />
+          <span className="sr-only">{`, ${pinned_label}`}</span>
+        </span> : null}
       </span>
       {title_suffix != null ? <span data-sidebar-title-suffix="" className="flex shrink-0 items-center">{title_suffix}</span> : null}
       {/* 元信息（如成员数）不抢主标签：悬停或键盘聚焦时才让位给它。 */}
@@ -166,17 +169,19 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
    * 树行没有箭头时占一个**同宽空位**——它与有箭头的兄弟节点并列，不占位就会错开一列。
    * 这个占位由组件自己做（它总是成立），不像图标位那样需要调用点声明。
    */
-  const leading_node = tree
+  // 树的折叠列与身份按钮独立，叶节点保留同宽的折叠列。
+  const tree_control = tree
     ? (tree.disclosure
       ? <SidebarDisclosure expanded={tree.disclosure.expanded} label={tree.disclosure.label} on_toggle={tree.disclosure.on_toggle} disabled={disabled} />
       : tree.leading !== undefined
         ? tree.leading
         : <span aria-hidden="true" className={sidebar_tree_chevron_placeholder_class_name} />)
-    : leading != null && leading !== false
+    : null;
+  const leading_node = leading != null && leading !== false
       ? <SidebarLeading shape={leading_shape ?? (variant === "rich" ? "avatar" : "icon")} indicator={leading_indicator}>{leading}</SidebarLeading>
       : null;
-  // 非树行的行首始终独立命中。未绑定动作时，按钮只提供交互反馈，名称沿用主标签。
-  const has_leading_button = !tree && leading_node != null;
+  // 身份图块始终独立命中。未绑定动作时，按钮只提供交互反馈，名称沿用主标签。
+  const has_leading_button = leading_node != null;
   const action = has_leading_button ? leading_action : undefined;
   const generated_id = React.useId();
   const label_id = id ?? (has_leading_button && !action ? generated_id : undefined);
@@ -208,6 +213,7 @@ export const SidebarItem = React.forwardRef<HTMLButtonElement, SidebarItemProps>
    */
   // 收窄时保留标签供行首引用，但隐藏的标签不再接收点击或键盘焦点。
   const content = <>
+    {tree_control}
     {leading_content}
     <SidebarRowLabel
       id={label_id}

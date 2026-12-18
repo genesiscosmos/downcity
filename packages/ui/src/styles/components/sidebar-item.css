@@ -172,3 +172,10 @@
   opacity: 1;
   pointer-events: auto;
 }
+
+/* 置顶图块沿用工作区圆角比例，图钉比标题低一档。 */
+.dc-tag[data-sidebar-pin] {
+  --tag-foreground: var(--tone-neutral-icon);
+  border-radius: calc(var(--ui-radius-workspace) * .5);
+  corner-shape: var(--ui-corner-shape);
+}

@@ -199,7 +199,7 @@ export function sidebar_item_base_class_name(options: {
   class_name?: string;
 }): string {
   return cn(
-    options.tree ? sidebar_tree_row_layout_class_name
+    options.tree ? cn(sidebar_tree_row_layout_class_name, options.variant === "compact" && "ui-sidebar-item-compact")
       : options.variant === "compact" ? sidebar_compact_row_layout_class_name : sidebar_row_layout_class_name,
     sidebar_item_height_class_name(options.variant, options.multi_line),
     row_shape_class_name,

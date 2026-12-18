@@ -16,15 +16,15 @@ export type SidebarItemTone = "default" | "secondary";
 
 /** 名称旁的置顶语义；标记只负责展示，操作由宿主菜单提供。 */
 export interface SidebarPinProps {
-  /** 是否在名称后常显小 pin；icon_only 下随名称隐藏，仍保留可访问语义。 */
+  /** 是否在名称后常显图钉图标标签；icon_only 下随名称隐藏，仍保留可访问语义。 */
   readonly pinned?: boolean;
-  /** 置顶状态的本地化读屏文本，默认 Pinned；不用于可见大标签。 */
+  /** 置顶状态的本地化悬停提示和读屏文本，默认 Pinned。 */
   readonly pinned_label?: string;
 }
 
 /** 可聚焦标签区；原生按钮属性转发到标签按钮。 */
 export interface SidebarRowLabelProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
-  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  /** 名称与置顶标签后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
   readonly title_suffix?: React.ReactNode;
   /** 主标签；字符串时会自动成为行的 `title` 属性。 */
   readonly title: React.ReactNode;
@@ -78,7 +78,7 @@ export type SidebarLeadingAction = {
 
 /** 通用侧栏行，独立组合行首、标签、尾随状态与操作。 */
 export interface SidebarItemProps extends SidebarPinProps, Omit<React.ComponentPropsWithoutRef<"button">, "title" | "children" | "className" | "onSelect" | "disabled" | "onDoubleClick"> {
-  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  /** 名称与置顶标签后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
   readonly title_suffix?: React.ReactNode;
   /** 仅显示行首，保留行高与头像尺寸；存在独立行首按钮时，隐藏的主标签不再响应。 */
   readonly icon_only?: boolean;
@@ -174,7 +174,7 @@ export interface SidebarTreeProps {
 
 /** SidebarRowTitleArea 展示参数。 */
 export interface SidebarRowTitleAreaProps extends SidebarPinProps {
-  /** 名称与 pin 后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
+  /** 名称与置顶标签后的非交互补充内容（如后代计数）；独立保留宽度，不受名称省略影响。 */
   readonly title_suffix?: React.ReactNode;
   /** 主标签。 */
   readonly title: React.ReactNode;
