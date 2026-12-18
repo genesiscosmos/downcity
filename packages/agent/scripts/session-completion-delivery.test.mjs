@@ -44,7 +44,7 @@ function create_model(on_call = () => {}) {
 
 /** 构造带完成回调的 Agent。 */
 function create_agent(handler, model = create_model()) {
-  return new Agent({ id: "completion-agent", model, hooks: {
+  return new Agent({ id: "completion-agent", model, session_hooks: {
     pipeline: {}, guard: {}, effect: { "session.turn_committed": [handler] },
   } });
 }

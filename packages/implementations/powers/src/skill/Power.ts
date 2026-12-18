@@ -8,7 +8,7 @@
  * - skills overview 通过 `power.system` 注入，清单与 `list` 默认结果保持一致。
  */
 
-import { Power, create_action } from "@downcity/city/power";
+import { type PowerDefinition, create_action } from "@downcity/city/power";
 import type {
   PowerActions,
   PowerContext,
@@ -208,7 +208,7 @@ function create_skill_power_actions(input: {
 /**
  * SkillPower：按 Agent 划分的技能发现、读取与 system 注入。
  */
-export class SkillPower extends Power {
+export class SkillPower implements PowerDefinition {
   /** MCP connections, configuration and assignments owned by this single Power. */
   private readonly mcp_runtime = new McpRuntime();
   /** Power 稳定名称，即模型侧工具名。 */
@@ -230,7 +230,6 @@ export class SkillPower extends Power {
   readonly actions: PowerActions;
 
   constructor(options: SkillPowerOptions = {}) {
-    super();
     this.options = resolveSkillPowerOptions(options);
     this.actions = create_skill_power_actions({
       get_agent_skill_dir: resolve_agent_skill_dir,

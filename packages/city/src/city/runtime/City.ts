@@ -6,6 +6,8 @@
  * Workspace/Town 资源和统一 transport。
  */
 
+import { AgentHookRuntime } from "../../hooks/AgentHookRuntime.js";
+import { CityClock } from "../../clock/Clock.js";
 import { Agent, Group } from "@downcity/agent";
 import { create_city_user } from "../power/CityLocalUser.js";
 import { Town } from "@/town/Town.js";
@@ -17,10 +19,10 @@ import { RuntimeService } from "../power/builtin/runtime/RuntimeService.js";
 import { create_core_objects } from "../../application/CoreObjects.js";
 import { ContextPower } from "@/city/power/builtin/ContextPower.js";
 import { ShellPower } from "@/city/power/builtin/shell/ShellPower.js";
-import type { Power } from "@/power/index.js";
+import type { PowerDefinition } from "@/power/index.js";
 import type { CityPowers } from "@/city/types/CityPower.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import type { CityRuntime, PowerSurface } from "@downcity/type";
+import { session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
 import { CityHTTP } from "@/city/transport/http/CityHTTP.js";
@@ -40,6 +42,12 @@ import type { CityRuntimeAccess } from "@/city/types/CityRuntimeAccess.js";
 export class City implements CityRuntime {
   /** 当前 City 的稳定来源标签，不承担身份或权限证明。 */
   readonly city_id: string;
+  /** 只在已绑定的本地工作 Session 内调用，实际程序目录和版本授权由宿主提供。 */
+  readonly program_executor: CityRuntime["program_executor"];
+  private readonly hook_executor: CityRuntimeOptions["program_executor"];
+  private readonly clock = new CityClock();
+  private readonly clock_ready: Promise<void>;
+  private readonly hook_runtimes = new Map<string, AgentHookRuntime>();
   /** City 持有的底层 Storage；默认是进程内存储。 */
   readonly storage: NonNullable<CityOptions["storage"]>;
 
@@ -159,6 +167,8 @@ export class City implements CityRuntime {
       await options.runtime?.application_policy?.authorize(path, input, call);
     } });
     // City 内置 Power 与 Shell 走同一条注册路径，统一从调用上下文读取领域服务。
+    this.clock_ready = this.powers.add(this.clock);
+    void this.clock_ready.catch(() => undefined);
     for (const power of this.create_city_powers(options.runtime?.create_agent)) {
       void this.powers.add(power).catch(() => undefined);
     }
@@ -181,6 +191,44 @@ export class City implements CityRuntime {
     const runtime_options = options.runtime ?? {};
     this.resolve_workspace = runtime_options.resolve_workspace;
     this.assert_resource_access = runtime_options.assert_resource_access;
+    const program_executor = runtime_options.program_executor;
+    this.hook_executor = program_executor;
+    this.program_executor = async (input, context) => {
+      this.assert_active();
+      const session = this.agents_by_id.get(context.agent_id)?.sessions.peek(context.session_id, "work");
+      if (!session || session.workspace_id !== context.workspace_id) throw new Error("session_program_owner_unavailable");
+      if (context.workspace_id) this.assert_resource_access?.(context.agent_id, context.workspace_id);
+      context.abort_signal.throwIfAborted();
+      // 程序只能借用本次会话，返回后引用失效；未等待的调用也必须在本轮内结算。
+      let active = true;
+      const pending = new Set<Promise<unknown>>();
+      const run_action: import("../types/City.js").CityProgramContext["run_action"] = (power, action, payload) => {
+        this.assert_active();
+        context.abort_signal.throwIfAborted();
+        if (!active || this.agents_by_id.get(context.agent_id)?.sessions.peek(context.session_id, "work") !== session) {
+          throw new Error("session_program_owner_unavailable");
+        }
+        const workspace = context.workspace_id ? this.require_workspace(context.agent_id, context.workspace_id) : undefined;
+        const call = this.power_runtime.run_program_action({ power, action, payload, site: {
+          agent_id: context.agent_id, session_id: context.session_id, turn_id: context.turn_id,
+          ...session_call_context(session), workspace, abort_signal: context.abort_signal,
+        } });
+        pending.add(call);
+        void call.then(() => pending.delete(call), () => pending.delete(call));
+        return call;
+      };
+      try {
+        const bound = Object.freeze({ ...context, run_action });
+        if (input.program_ref.id.startsWith("city:hook:")) {
+          const hooks = this.hook_runtimes.get(context.agent_id);
+          if (!hooks) throw new Error("agent_hooks_unavailable");
+          return await hooks.execute(input, bound);
+        }
+        if (!program_executor) throw new Error("session_program_executor_unavailable");
+        return await program_executor(input, bound);
+      }
+      finally { active = false; await Promise.allSettled(pending); }
+    };
     this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http);
     this.rpc_transport = new CityRPC(this.runtime_access, runtime_options.rpc);
     this.agents = Object.freeze({
@@ -232,7 +280,7 @@ export class City implements CityRuntime {
    * 关键点（中文）：领域能力统一由 PowerContext 提供；构造时只注入宿主创建与运行器服务，
    * 文件资源统一使用当前 Agent/Power 的 storage.files。
    */
-  private create_city_powers(create_agent?: CityRuntimeOptions["create_agent"]): Power[] {
+  private create_city_powers(create_agent?: CityRuntimeOptions["create_agent"]): PowerDefinition[] {
     return [new ContextPower(this.context_runtime), new AiPower(), new AgentPower(create_agent), new SessionPower()];
   }
 
@@ -394,6 +442,9 @@ export class City implements CityRuntime {
     const agent = this.agents_by_id.get(agent_id) ?? null;
     if (!agent) return null;
     this.agents_by_id.delete(agent_id);
+    const hooks = this.hook_runtimes.get(agent_id);
+    this.hook_runtimes.delete(agent_id);
+    await hooks?.close();
     this.power_runtime.detach_agent_notifications(agent);
     const errors: unknown[] = [];
     try {
@@ -469,10 +520,12 @@ export class City implements CityRuntime {
     if (this.city_status === "closed") return;
     if (!this.close_promise) {
       this.city_status = "closing";
+      const closing_hooks = [...this.hook_runtimes.values()].map(runtime => runtime.close());
       this.power_runtime.begin_shutdown();
       const close_operation = this.enqueue_transport_operation(async () => {
         const results: PromiseSettledResult<unknown>[] = [];
         results.push(...await Promise.allSettled([
+          ...closing_hooks,
           this.http_transport.close(),
           this.rpc_transport.close(),
         ]));
@@ -518,6 +571,7 @@ export class City implements CityRuntime {
         assert_settled();
         results.push(...await Promise.allSettled([this.storage.dispose?.() ?? Promise.resolve()]));
         assert_settled();
+        this.hook_runtimes.clear();
         this.agents_by_id.clear();
         this.groups_by_id.clear();
         this.workspaces_by_id.clear();
@@ -544,14 +598,36 @@ export class City implements CityRuntime {
       throw new Error(`Agent already exists in City: ${agent.id}`);
     }
     const open_sessions = this.open_sessions;
-    agent.bind(this, {
-      ...(open_sessions ? { open_sessions: () => open_sessions(agent.id) } : {}),
-      list_agents: () => [...this.agents_by_id.values()],
-      resolve_agent: (agent_id) => this.require_agent(agent_id),
-      resolve_workspace: async (workspace_id) => await this.enter_workspace(agent.id, workspace_id),
+    const hooks = new AgentHookRuntime(agent, this.storage, this.clock, {
+      execute: this.hook_executor,
+      ready: this.clock_ready,
+      check: workspace_id => {
+        this.assert_active();
+        if (this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");
+        if (this.require_agent(agent.id) !== agent) throw new Error("hook_owner_changed");
+        this.assert_resource_access?.(agent.id, workspace_id);
+        if (!this.resolve_workspace && !this.get_workspace(workspace_id)) throw new Error("hook_workspace_unavailable");
+      },
+      enter: async workspace_id => {
+        await this.powers.settled();
+        return this.enter_workspace(agent.id, workspace_id);
+      },
     });
     try {
+      agent.bind(this, {
+        hooks: hooks.api,
+        ...(open_sessions ? { open_sessions: () => open_sessions(agent.id) } : {}),
+        list_agents: () => [...this.agents_by_id.values()],
+        resolve_agent: (agent_id) => this.require_agent(agent_id),
+        resolve_workspace: async (workspace_id) => await this.enter_workspace(agent.id, workspace_id),
+      });
+    } catch (error) {
+      void hooks.close();
+      throw error;
+    }
+    try {
       this.power_runtime.attach_agent_execution_profiles(agent);
+      this.hook_runtimes.set(agent.id, hooks);
       this.agents_by_id.set(agent.id, agent);
       const release_removed = agent.sessions.on_removed(event => this.context_runtime.release_session(agent.id, event.session_id, event.type));
       const release_unloaded = agent.sessions.on_released(session => {
@@ -559,6 +635,8 @@ export class City implements CityRuntime {
       });
       this.context_session_subscriptions.set(agent.id, () => { release_removed(); release_unloaded(); });
     } catch (error) {
+      this.hook_runtimes.delete(agent.id);
+      void hooks.close();
       this.agents_by_id.delete(agent.id);
       agent.unbind();
       throw error;

@@ -64,6 +64,8 @@ export interface AgentManagedSession extends AgentSession {
  * 本地 Session 构造参数。
  */
 export interface SessionOptions extends SessionDescriptor {
+  /** 在程序真正开始时读取当前宿主端口，避免持有已卸载 City 的执行权限。 */
+  get_program_executor?: () => import("@downcity/type").SessionProgramExecutor | undefined;
   /** 在任何输入初始化 await 前同步取得租约，完整 Turn 结算后释放；读取不调用。 */
   acquire_execution?: () => () => void;
   /** 当前 Agent 已授权会话的只读访问；包含归档，不恢复执行器。 */

@@ -1,6 +1,6 @@
 # Notes Power
 
-默认入口为 `src/power.ts`，默认导出唯一的 `notes_power` 实例。可选 `src/renderer.tsx` 提供 Desktop 界面，使用明确的布尔字面量 `capabilities` 契约与宿主 `ui.components`，无需 `power.json`。共享类型与界面模块都在 `src/`，目录可按业务自行组织。
+默认入口为 `src/power.ts`，具名导出 `title`、`description` 和 `initialize`，身份由目录提供。可选 `src/renderer.tsx` 提供 Desktop 界面，使用明确的布尔字面量 `capabilities` 契约与宿主 `ui.components`，无需 `power.json`。共享类型与界面模块都在 `src/`，目录可按业务自行组织。
 
 ```sh
 city power install ./notes-power --json
@@ -15,7 +15,7 @@ city power update notes_power --json
 
 ## English
 
-`src/power.ts` default-exports the unique `notes_power` instance. Optional `src/renderer.tsx` declares literal boolean `capabilities` and uses host UI components. No manifest is required. Shared types and views live in `src/`; authors can organize internal modules as needed.
+`src/power.ts` exports `title`, `description` and `initialize` by name. The directory supplies the Power ID. Optional `src/renderer.tsx` declares literal boolean `capabilities` and uses host UI components. No manifest is required. Shared types and views live in `src/`; authors can organize internal modules as needed.
 
 Install this directory with the commands above. The product stores editable source, immutable builds, unique configuration, scoped business data and runtime records in `powers/notes_power/`. Reload applies installed edits; update explicitly synchronizes the saved source. Offline preparation does not execute entries or start a host.
 

@@ -6,10 +6,9 @@ import path from "node:path";
 import os from "node:os";
 import { randomUUID } from "node:crypto";
 import { City } from "../bin/index.js";
-import { Power } from "../bin/power/index.js";
 import { ResourceStore, ResourceService, ResourceCoordinator } from "../bin/local/index.js";
 
-class FixturePower extends Power {
+class FixturePower {
   name = "fixture";
 }
 

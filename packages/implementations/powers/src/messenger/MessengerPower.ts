@@ -3,11 +3,11 @@
 import { MessengerAccountMutations } from "./host/MessengerAccountMutations.js";
 import { WechatLoginService } from "./accounts/WechatLogin.js";
 import { register_wechat_login_host_actions } from "./host/WechatLoginHostActions.js";
-import { Power } from "@downcity/city/power";
+import type { PowerDefinition } from "@downcity/city/power";
 import { SESSION_HOOK_POINTS, SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT, type SessionTurnCommittedHookValue, type SessionExecutionStateHookValue } from "@downcity/type";
 import type {
   PowerActions,
-  PowerHooks,
+  PowerSessionHooks,
   PowerContext,
   StepSnapshot,
   PowerLifecycleContext,
@@ -21,7 +21,7 @@ import { buildMessengerPowerSystem } from "./runtime/MessengerPowerSystem.js";
 import { create_messenger_agent_actions } from "./runtime/MessengerAgentActions.js";
 
 /** Messenger Power 的唯一 City 级实现。 */
-export class MessengerPower extends Power {
+export class MessengerPower implements PowerDefinition {
   /** Power 稳定 ID。 */
   readonly name = "messenger";
 
@@ -45,7 +45,7 @@ export class MessengerPower extends Power {
   readonly actions: PowerActions;
 
   /** 完成事件统一负责自动回复，不依赖入站等待者是否仍在内存。 */
-  readonly hooks: PowerHooks = {
+  readonly session_hooks: PowerSessionHooks = {
     effect: {
       [SESSION_HOOK_POINTS.execution_state]: [({ context, value }) => {
         if (context.session?.kind !== SESSION_KIND_CHANNEL || !context.turn) return;
@@ -55,7 +55,7 @@ export class MessengerPower extends Power {
           context.turn.abort_signal,
         );
       }],
-      [SESSION_HOOK_POINTS.turn_committed]: [Object.assign(async ({ context, value }: Parameters<NonNullable<PowerHooks["effect"]>[string][number]>[0]) => {
+      [SESSION_HOOK_POINTS.turn_committed]: [Object.assign(async ({ context, value }: Parameters<NonNullable<PowerSessionHooks["effect"]>[string][number]>[0]) => {
         if (context.session?.kind !== SESSION_KIND_CHANNEL) return;
         this.require_runtime().commit_completion(context.agent.id, value as unknown as SessionTurnCommittedHookValue);
       }, { handler_id: "channel_reply" })],
@@ -79,7 +79,6 @@ export class MessengerPower extends Power {
 
   /** 创建稳定 Action 定义；执行时解析 initialize 后的唯一 Runtime。 */
   constructor() {
-    super();
     this.actions = create_messenger_agent_actions(() => this.require_runtime());
   }
 

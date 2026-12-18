@@ -3,14 +3,13 @@
  *
  * 关键点（中文）
  * - Registry 只持有 City Power 唯一实例，不拥有实例生命周期。
- * - 不存在 execution lease：调用是一次性的，不持有实例引用计数。
+ * - 同一代次的所有执行入口共用占用记录，撤销后不允许旧工具继续使用。
  * - 工具与 Hook 在这里编译成 Agent 可直接调用的产物；执行时只有编译产物与
  *   容器运行时端口参与，不再回到 Registry 做二次查找。
  */
 
 import { to_power_view } from "@/power/core/PowerCatalog.js";
 import type {
-  PowerActionReadView,
   PowerActionResult,
   PowerAvailability,
   PowerDefinition,
@@ -27,6 +26,7 @@ import type {
   GuardHook,
   PipelineHook,
 } from "@downcity/type";
+import { compile_power_tool, compile_session_hooks, to_action_summary, session_denial } from "./PowerCompiler.js";
 import { execute_power_action } from "@/power/core/PowerActionExecution.js";
 import { assert_public_execution_input } from "./PowerPrivateValues.js";
 import type {
@@ -65,10 +65,22 @@ function merge_tool_hook_sets(sets: readonly ToolHookSet[]): ToolHookSet {
 }
 
 function create_record(power: PowerDefinition): PowerRuntimeRecord {
+  let retired = false;
+  let users = 0;
+  let finish: (() => void) | undefined;
   return {
-    power,
-    registered_at: Date.now(),
-    retired: false,
+    power, registered_at: Date.now(),
+    get retired() { return retired; },
+    async use(operation) {
+      if (retired) throw new Error(`Power retired: ${power.name}`);
+      users++;
+      try { return await operation(); }
+      finally { if (--users === 0) finish?.(); }
+    },
+    async retire() {
+      retired = true;
+      if (users) await new Promise<void>(resolve => { finish = resolve; });
+    },
   };
 }
 
@@ -112,12 +124,13 @@ export class PowerRegistry {
   /**
    * 把当前 Power 集合编译为 Agent 可直接调用的工具。
    *
-   * 关键点（中文）：编译由各 Power 自己完成；Registry 只负责集合与查询。
+   * 关键点（中文）：编译由 City 统一完成，捕获登记时的执行记录。
    */
   tools(host: PowerRuntimeHost): Record<string, Tool> {
     const tools: Record<string, Tool> = {};
-    for (const power of this.active_definitions()) {
-      const tool = power.compile_tool(host);
+    for (const record of this.active_records()) {
+      const { power } = record;
+      const tool = compile_power_tool(record, host);
       if (!tool) continue;
       tools[String(power.name || "").trim()] = tool;
     }
@@ -127,16 +140,15 @@ export class PowerRegistry {
   /** 把当前 Power 集合编译为按检查点索引的处理器。 */
   hooks(host: PowerRuntimeHost): ToolHookSet {
     return merge_tool_hook_sets(
-      this.active_definitions().map((power) => power.compile_hooks(host)),
+      this.active_records().map(record => compile_session_hooks(record, host)),
     );
   }
 
   /** 返回当前仍然有效的 power 定义，顺序稳定。 */
-  private active_definitions(): PowerDefinition[] {
+  private active_records(): PowerRuntimeRecord[] {
     return Array.from(this.records.values())
       .filter((record) => !record.retired)
-      .map((record) => record.power)
-      .sort((left, right) => left.name.localeCompare(right.name));
+      .sort((left, right) => left.power.name.localeCompare(right.power.name));
   }
 
   /**
@@ -221,7 +233,7 @@ export class PowerRegistry {
   /**
    * 从 Registry 卸载指定 power。
    *
-   * 关键点（中文）：配置与调用入口立即移除；已经在执行的调用按各自实现自行收口。
+   * 关键点（中文）：先移除可见入口，再等待真实在途调用。
    */
   async unregister(power_name: string): Promise<boolean> {
     const key = normalize_power_name(power_name);
@@ -230,7 +242,9 @@ export class PowerRegistry {
     if (!record) return false;
 
     this.records.delete(key);
+    const drained = record.retire();
     this.publish_change({ type: "unregister", power_name: key });
+    await drained;
     return true;
   }
 
@@ -279,13 +293,13 @@ export class PowerRegistry {
     if (!key) return value;
     let current = value as JsonValue;
     for (const record of this.records.values()) {
-      const handlers = record.power.hooks?.pipeline?.[key] || [];
+      const handlers = record.power.session_hooks?.pipeline?.[key] || [];
       for (const handler of handlers) {
-        current = await handler({
+        current = await record.use(() => handler({
           context: host.context_for(record.power.name, site),
           value: current,
           power: record.power.name,
-        });
+        }));
       }
     }
     return current as T;
@@ -301,13 +315,13 @@ export class PowerRegistry {
     const key = String(point_name || "").trim();
     if (!key) return;
     for (const record of this.records.values()) {
-      const handlers = record.power.hooks?.guard?.[key] || [];
+      const handlers = record.power.session_hooks?.guard?.[key] || [];
       for (const handler of handlers) {
-        await handler({
+        await record.use(() => handler({
           context: host.context_for(record.power.name, site),
           value: value as JsonValue,
           power: record.power.name,
-        });
+        }));
       }
     }
   }
@@ -322,13 +336,13 @@ export class PowerRegistry {
     const key = String(point_name || "").trim();
     if (!key) return;
     for (const record of this.records.values()) {
-      const handlers = record.power.hooks?.effect?.[key] || [];
+      const handlers = record.power.session_hooks?.effect?.[key] || [];
       for (const handler of handlers) {
-        await handler({
+        await record.use(() => handler({
           context: host.context_for(record.power.name, site),
           value: value as JsonValue,
           power: record.power.name,
-        });
+        }));
       }
     }
   }
@@ -345,11 +359,11 @@ export class PowerRegistry {
     for (const record of this.records.values()) {
       const handler = record.power.resolves?.[key];
       if (!handler) continue;
-      return await handler({
+      return await record.use(() => handler({
         context: host.context_for(record.power.name, site),
         value: value as JsonValue,
         power: record.power.name,
-      }) as TOutput;
+      })) as TOutput;
     }
     throw new Error(`No power resolver registered for point: ${key}`);
   }
@@ -373,27 +387,6 @@ export class PowerRegistry {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  /** 读取 action metadata。 */
-  private read_action(
-    action_name: string,
-    action: NonNullable<PowerDefinition["actions"]>[string],
-  ): PowerActionReadView {
-    return {
-      name: action_name,
-      description: String(action.description || "").trim(),
-      access: action.access === "write" ? "write" : "read",
-      approval: action.approval ?? false,
-      returns: String(action.returns || "").trim(),
-      has_input_schema: Boolean(action.input_schema),
-      ...(action.input_schema?.json_schema
-        ? { input_schema: action.input_schema.json_schema }
-        : {}),
-      ...(action.examples ? { examples: action.examples } : {}),
-      has_command: Boolean(action.command),
-      has_api: Boolean(action.api),
-    };
-  }
-
   /** 读取 power / action metadata。 */
   read(params: {
     power?: string;
@@ -414,12 +407,14 @@ export class PowerRegistry {
     const actions = Object.entries(power.actions || {})
       .filter(([name]) => !action_name || name === action_name)
       .sort(([left], [right]) => left.localeCompare(right))
-      .map(([name, action]) => this.read_action(name, action));
+      .map(([name, action]) => to_action_summary(name, action));
     return {
       name: power.name,
       title: String(power.title || power.name || "").trim(),
       description: String(power.description || "").trim(),
       actions,
+      watches: Object.entries(power.watches ?? {}).sort(([a], [b]) => a.localeCompare(b))
+        .map(([name, { description, input, output }]) => structuredClone({ name, description, input, output })),
     };
   }
 
@@ -439,9 +434,7 @@ export class PowerRegistry {
       };
     }
     if (record.power.availability) {
-      return await record.power.availability(
-        host.context_for(key, site),
-      );
+      return await record.use(() => record.power.availability!(host.context_for(key, site)));
     }
     return { enabled: true, available: true, reasons: [] };
   }
@@ -485,7 +478,11 @@ export class PowerRegistry {
       };
     }
 
-    const action = record.power.actions?.[action_name];
+    const site = params.execution_context ? { ...params.site, ...params.execution_context } : params.site;
+    const denied = session_denial(record.power, site.session_kind);
+    if (denied) return { success: false, message: denied, error: denied };
+    const actions = record.power.actions;
+    const action = actions && Object.hasOwn(actions, action_name) ? actions[action_name] : undefined;
     if (!action) {
       return {
         success: false,
@@ -494,15 +491,13 @@ export class PowerRegistry {
       };
     }
 
-    return await execute_power_action({
+    return await record.use(() => execute_power_action({
       host: params.host,
       power_name: record.power.name,
       action_name,
       action,
       payload: (params.payload ?? {}) as JsonValue,
-      site: params.execution_context
-        ? { ...params.site, ...params.execution_context }
-        : params.site,
-    });
+      site,
+    }));
   }
 }

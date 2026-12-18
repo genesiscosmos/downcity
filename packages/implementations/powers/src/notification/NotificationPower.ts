@@ -2,8 +2,8 @@
  * Notification Power：用户Inbox。聚合原Interaction并保存普通更新，不拥有执行或审批状态。
  * Desktop 默认装配唯一实例；用户动作只注册宿主入口，不编译为模型工具。
  */
-import { Power } from "@downcity/city/power";
-import type { PowerLifecycleContext, PowerHooks, PowerJsonValue, PowerInteractionResponse, PowerNotificationTarget, PowerNotificationFact, PowerNotificationInput, PowerNotificationSource } from "@downcity/city/power";
+import type { PowerDefinition } from "@downcity/city/power";
+import type { PowerLifecycleContext, PowerSessionHooks, PowerJsonValue, PowerInteractionResponse, PowerNotificationTarget, PowerNotificationFact, PowerNotificationInput, PowerNotificationSource } from "@downcity/city/power";
 import type { SessionTurnCommittedHookValue } from "@downcity/type";
 import { z } from "zod";
 import { NotificationStore } from "./NotificationStore.js";
@@ -24,7 +24,7 @@ const update_reference_schema = z.object({ notification_id: z.string().min(1), c
 const update_snapshot_schema = z.object({ updates: z.array(update_reference_schema) }).strict();
 
 /** 一个City中的通知插件；每条更新保留发布Agent与Power归属。 */
-export class NotificationPower extends Power {
+export class NotificationPower implements PowerDefinition {
   readonly name = "notification";
   readonly title = "Inbox";
   /** 当前 Power 的中英文展示标题，宿主按界面语言选择。 */
@@ -41,7 +41,7 @@ export class NotificationPower extends Power {
   private in_flight?: Promise<NotificationListResult>;
   private readonly visible_targets = new Map<string, PowerNotificationTarget>();
 
-  constructor(private readonly options: NotificationPowerOptions = {}) { super(); }
+  constructor(private readonly options: NotificationPowerOptions = {}) {}
 
   /** 宿主刷新失败只影响展示，不改变已经提交的业务事实。 */
   private changed(): void {
@@ -52,7 +52,7 @@ export class NotificationPower extends Power {
     });
   }
 
-  readonly hooks: PowerHooks = { effect: { "session.turn_committed": [Object.assign(async ({ context, value }) => {
+  readonly session_hooks: PowerSessionHooks = { effect: { "session.turn_committed": [Object.assign(async ({ context, value }) => {
     const event = value as unknown as SessionTurnCommittedHookValue;
     const input = session_notification(context.agent.id, context.session, event);
     if (input) await this.publish({ source_kind: "session", power_id: this.name, agent_id: context.agent.id }, input);

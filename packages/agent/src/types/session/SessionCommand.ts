@@ -8,6 +8,8 @@
 export type SessionCommandKind =
   /** Prompt Command 需要创建或加入一个 Turn。 */
   | "prompt"
+  /** 已绑定执行端的程序请求，只能独立开启一轮，不参与模型的输入合并。 */
+  | "program"
   /** 原失败模型 Step 的同 Turn 继续调用，无新增用户输入。 */
   | "retry"
   /** Maintenance Command 可以在 Session 空闲期独立执行。 */

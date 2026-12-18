@@ -111,6 +111,13 @@ export type SessionUserPartContent =
  * - 它是消息级只读数据：写入方是 SDK 输入接收链路，宿主与 UI 只读取。
  */
 export interface SessionMessageMeta {
+  /** 由本地程序入口记录的版本和数据摘要，仅用于归属、去重和回执，不进入模型输入。 */
+  program?: {
+    /** 此次受理时的确切程序身份。 */
+    ref: import("./SessionProgram.js").SessionProgramRef;
+    /** 规则输入的规范 JSON SHA-256，原始数据不随请求记账落盘。 */
+    digest: string;
+  };
   /** 本条输入的发起方；归一化后必然存在。 */
   from: SessionPromptActor;
   /** 本次请求装配的 Power 描述快照；未使用 `powers` 时省略。 */

@@ -3,7 +3,7 @@
  * 凭据属于 Power 配置；Agent 不获得密码、任意文件读取或宿主邮件客户端权限。
  * 邮件动作通过统一 Agent 执行权限检查，外发必须经过统一审批流水线。
  */
-import { Power, create_action } from "@downcity/city/power";
+import { type PowerDefinition, create_action } from "@downcity/city/power";
 import type {
   PowerContext,
   PowerLifecycleContext,
@@ -176,7 +176,7 @@ function public_error(error: unknown): string {
     : "Email operation failed. Check account settings, credentials and server connectivity. SMTP failures may have an uncertain delivery outcome; do not retry automatically.";
 }
 
-export class EmailPower extends Power {
+export class EmailPower implements PowerDefinition {
   /** Power 唯一名称与模型工具名。 */
   readonly name = "email";
   /** 目录显示名称。 */

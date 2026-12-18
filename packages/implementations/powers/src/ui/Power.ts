@@ -1,6 +1,6 @@
 /** UI Power：校验完整声明式界面，并通过标准 Action 消息输出发布。 */
 import { ui_catalog_id } from "./ViewProtocol.js";
-import { Power, create_action, type PowerActions, type PowerActionResult, type PowerContext, type PowerLifecycleContext } from "@downcity/city/power";
+import { type PowerDefinition, create_action, type PowerActions, type PowerActionResult, type PowerContext, type PowerLifecycleContext } from "@downcity/city/power";
 import { validate_session_view_content } from "@downcity/type";
 import { z } from "zod";
 import { parse_ui_content, ui_catalog_prompt } from "./OpenUICatalog.js";
@@ -11,7 +11,7 @@ import { validate_ui_image } from "./ImageValidation.js";
 import type { UIShowInput } from "./types/UI.js";
 
 /** 正文交互界面能力；不拥有 Session、模型或用户视图状态。 */
-export class UIPower extends Power {
+export class UIPower implements PowerDefinition {
   /** 稳定工具身份与消息归属。 */
   readonly name = "ui";
   /** 用户可见能力名称。 */

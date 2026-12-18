@@ -18,7 +18,7 @@ import {
   resolveTaskWhenCronExpression,
   resolveTaskWhenOneShotMs,
 } from "./runtime/Model.js";
-import { TaskCronTriggerEngine } from "./runtime/CronTrigger.js";
+import { CronTriggerEngine, type CronEngine } from "@downcity/city/power";
 import { inspect_task_definitions, readTask } from "./runtime/Store.js";
 import { normalize_task_state, task_work_is_closed, task_occurrence_key } from "./runtime/TaskWorkflowModel.js";
 import { register_task_occurrence, save_task_workflow } from "./runtime/TaskWorkflowState.js";
@@ -28,7 +28,6 @@ import type {
   ScheduledTaskActionResult,
   TaskCronRegisterResult,
 } from "./types/TaskPowerTypes.js";
-import type { TaskCronEngine } from "./types/Cron.js";
 
 const TASK_LOG_PREFIX = "[TASK]";
 
@@ -54,7 +53,7 @@ export class TaskSchedulerCoordinator {
     /** TaskPower 唯一的定义事务入口。 */
     private readonly definitions: TaskDefinitionRepository,
     /** 当前 Power 实例唯一的 timer engine；测试可以注入确定性实现。 */
-    private readonly engine: TaskCronEngine = new TaskCronTriggerEngine(),
+    private readonly engine: CronEngine = new CronTriggerEngine(),
     /** 当前 TaskPower 的统一提交通知出口。 */
     private readonly notification_dispatcher?: TaskNotificationChannel,
   ) {}

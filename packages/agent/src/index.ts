@@ -255,6 +255,7 @@ export type {
   AgentSessions,
   RemoteAgentSession,
 } from "./types/agent/SessionActor.js";
+export type { SessionProgramInput, SessionProgramRef, SessionProgramExecutor, SessionProgramResult, SessionProgramContext } from "@downcity/type";
 export type { AgentManagedSession } from "./types/session/SessionOptions.js";
 export type {
   AgentSessionActionCallback,
@@ -354,3 +355,5 @@ export {
 export type { JsonObject, JsonPrimitive, JsonValue } from "@downcity/type";
 
 export { resolve_session_id } from "./utils/ResolveSessionId.js";
+
+export type * from "./types/agent/AgentHook.js";

@@ -579,7 +579,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     assert.equal((await actions.get("notification.list").run({})).badge_count, 1);
     await receiver.dismiss(source, { topic_key: input.topic_key });
     assert.equal((await actions.get("notification.list").run({})).items.length, 0);
-    const commit = async (origin, id = "done") => await power.hooks.effect["session.turn_committed"][0]({
+    const commit = async (origin, id = "done") => await power.session_hooks.effect["session.turn_committed"][0]({
       context: { agent: { id: "a" }, snapshot: { session_origin: origin } },
       value: { storage_id, completion_id: id, session_id: "s", status: "completed", result: { text: "Result" } },
     });

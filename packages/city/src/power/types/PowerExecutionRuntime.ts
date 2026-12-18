@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - Agent 不认识 Registry：它拿到的工具与 Hook 已经是编译产物。
  * - 这份接口只服务 Power 之间的嵌套调用与 Context 投影，不进入 Agent。
- * - 不存在 execution lease：调用是一次性的，不持有实例引用计数。
+ * - Registry 保护当前执行中的能力使用，调用者不直接操作释放句柄。
  */
 
 import type {
@@ -72,7 +72,7 @@ export interface AgentPowerRuntime {
 export type {
   PowerEffectHook,
   PowerGuardHook,
-  PowerHooks,
+  PowerSessionHooks,
   PowerPipelineHook,
   PowerResolveHook,
   PowerResolves,

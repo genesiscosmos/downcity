@@ -23,6 +23,7 @@ import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle } from "@/types/sdk/AgentSessionTurn.js";
 import { SessionEventHub } from "@/session/messages/SessionEventHub.js";
 import { create_session_local_state, SessionState } from "@/session/loop/SessionState.js";
+import { bind_program } from "./loop/SessionProgram.js";
 import { SessionLoop } from "@/session/loop/SessionLoop.js";
 import { SessionQueue } from "@/session/loop/SessionQueue.js";
 import type { SessionLocalState } from "@/types/session/SessionLocalState.js";
@@ -112,6 +113,8 @@ export class Session implements AgentSession {
   /** 当前 Session 独享的 Command FIFO。 */
   private readonly session_queue = new SessionQueue();
   private readonly session_loop: SessionLoop;
+  /** 仅本地普通工作 Session 可使用宿主提供的程序端口。 */
+  private readonly get_program_executor: SessionOptions["get_program_executor"];
   private runtime_port: SessionPort | null = null;
   /** 原地重写期间阻止新的 Prompt 进入执行队列。 */
   private replacing_history = false;
@@ -138,6 +141,7 @@ export class Session implements AgentSession {
     this.register_forked_session = options.register_forked_session;
     this.get_tools = () => options.get_tools(this.local_state.current_workspace);
     this.assert_execution_profile = options.assert_execution_profile;
+    this.get_program_executor = options.get_program_executor;
     this.acquire_execution = () => {
       if (!this.assert_execution_profile && this.workspace_id && !this.local_state.current_workspace) {
         throw new Error("session_workspace_unavailable: restore the original Workspace before execution");
@@ -356,16 +360,33 @@ export class Session implements AgentSession {
     } catch (error) { timing.finish("rejected"); throw error; }
   }
 
+  /** 程序只能通过本地宿主绑定，不接受远端源码、执行身份或临时工具。 */
+  async execute(input: import("@downcity/type").SessionProgramInput): Promise<AgentSessionTurnHandle> {
+    if (this.type !== "work" || this.assert_execution_profile) throw new Error("session_program_requires_work");
+    return await submit_with_execution_lease(this.acquire_execution, async () => {
+      const program = bind_program(input, {
+        agent_id: this.agent_id, session_id: this.id, workspace_id: this.workspace_id,
+      }, this.get_program_executor ?? (() => undefined));
+      await this.prepare_submission(input.abort_signal);
+      return await this.session_loop.execute(program);
+    }, this.id, input.request_id);
+  }
+
+  /** 两种入口共享存储初始化与归档检查，模型只在需要推理的阶段校验。 */
+  private async prepare_submission(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    if (this.archive_state !== "active") throw new Error(`Session is ${this.archive_state}: ${this.id}`);
+    await this.step_input.initialize();
+    signal?.throwIfAborted();
+    if (this.archive_state !== "active") throw new Error(`Session is ${this.archive_state}: ${this.id}`);
+    if (this.replacing_history) throw new Error("Session history is being replaced");
+  }
+
   /** 租约在调用本方法前已同步取得，覆盖初始化等待和排队。 */
   private async submit_prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
     this.assert_execution_profile?.();
     if (this.assert_execution_profile && input.powers?.length) throw new Error("execution_profile_immutable: Prompt Powers are not allowed");
-    input.abort_signal?.throwIfAborted();
-    if (this.archive_state !== "active") throw new Error(`Session is ${this.archive_state}: ${this.id}`);
-    await this.step_input.initialize();
-    input.abort_signal?.throwIfAborted();
-    if (this.archive_state !== "active") throw new Error(`Session is ${this.archive_state}: ${this.id}`);
-    if (this.replacing_history) throw new Error("Session history is being replaced");
+    await this.prepare_submission(input.abort_signal);
     if (input.powers?.length) {
       const tools = this.get_tools();
       for (const power of input.powers) {
@@ -714,6 +735,7 @@ export class Session implements AgentSession {
       get_workspace: () => this.local_state.current_workspace,
       get_hooks: this.get_hooks,
       agent: this.agent,
+      get_program_executor: this.get_program_executor,
       composer: this.composer,
     });
   }

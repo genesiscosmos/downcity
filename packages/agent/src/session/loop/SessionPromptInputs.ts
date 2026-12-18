@@ -6,7 +6,12 @@ import { create_turn_handle, create_completed_turn_handle } from "./SessionTurnH
 import { completion_unavailable } from "./SessionInputAcceptance.js";
 import { nanoid } from "nanoid";
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
-import { describe_prompt_powers } from "../input/PromptPowers.js";
+import { z } from "zod";
+import { program_namespace } from "./SessionProgram.js";
+import type { SessionCompletionPort } from "@/types/agent/SessionCompletion.js";
+import { local_user_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
+import { is_agent_session_prompt_input_empty, type AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
+import { snapshot_prompt_powers, describe_prompt_powers } from "../input/PromptPowers.js";
 import type { SessionAgentInputPart, SessionUserMessage } from "@downcity/type";
 import type { NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import { same_session_prompt_actor, session_prompt_actor_schema } from "@/types/sdk/SessionPromptActor.js";
@@ -27,6 +32,9 @@ export function assert_prompt_actor(fact: SessionInputFact, input: NormalizedAge
 /** 同一次 canonical 读取同时校验调用对象、Power 与 callback 绑定。 */
 export function assert_prompt_binding(previous: SessionInputFact, input: NormalizedAgentSessionPromptInput): void {
   assert_prompt_actor(previous, input);
+  if (!is_deep_strict_equal(previous.meta?.program, input.program?.binding)) {
+    throw new Error("request_id already belongs to a different program version or input");
+  }
   if (!is_deep_strict_equal(previous.meta?.powers ?? [], describe_prompt_powers(input.powers ?? []))) {
     throw new Error("request_id already belongs to different Prompt Powers or query");
   }
@@ -77,4 +85,27 @@ export async function resolve_idempotent_prompt(options: import("@/types/session
   if (prepared) return create_completed_turn_handle({ turn_id, ...prepared.result });
   if (completions) return null;
   throw completion_unavailable(turn_id);
+}
+
+/** 校验可并入对话的输入；程序端口只能由独立的本地提交入口装配。 */
+export function normalize_prompt(input: AgentSessionPromptInput, force_input: boolean, completions?: SessionCompletionPort): NormalizedAgentSessionPromptInput {
+  input.abort_signal?.throwIfAborted();
+  const actor = session_prompt_actor_schema.parse(input.actor ?? local_user_prompt_actor);
+  if (actor.kind === "runtime" && actor.namespace === program_namespace) throw new Error("session_program_actor_reserved");
+  let normalized: NormalizedAgentSessionPromptInput = {
+    ...input, program: undefined, actor, input_kind: force_input || actor.kind !== "user" ? "input" : "user",
+  };
+  if (is_agent_session_prompt_input_empty(normalized)) throw new Error("session.prompt requires a non-empty query");
+  if (normalized.powers?.length) {
+    normalized = { ...normalized, powers: snapshot_prompt_powers(normalized.powers) };
+  }
+  if (normalized.callback) {
+    if (!normalized.request_id?.trim()) throw new Error("Session callback requires request_id");
+    if (!completions) throw new Error("Session callbacks require an Agent completion runtime");
+    completions.validate_callback(normalized.callback.name);
+    // JSON 数据先校验再占用，不接受无法重启恢复的函数或循环引用。
+    const data = z.json().parse(normalized.callback.data ?? null);
+    normalized = { ...normalized, callback: { name: normalized.callback.name, data: structuredClone(data) } };
+  }
+  return normalized;
 }

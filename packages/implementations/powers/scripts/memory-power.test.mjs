@@ -77,8 +77,8 @@ test("unmigrated material blocks system and turn hooks, and required errors surv
   const { power, storage } = await start(context);
   await storage.write("user/6c6f63616c/runtime/knowledge/current.json", "{}");
   const runtime = { agent: { id: "synthetic_agent" }, workspace: { id: "project" }, session: { kind: "chat" } };
-  const system_hook = power.hooks.pipeline["session.system_context"][0];
-  const turn_hook = power.hooks.pipeline["session.turn_context"][0];
+  const system_hook = power.session_hooks.pipeline["session.system_context"][0];
+  const turn_hook = power.session_hooks.pipeline["session.turn_context"][0];
   for (const hook of [system_hook, turn_hook]) {
     await assert.rejects(hook({ context: runtime, value: { blocks: [], system_blocks: [] } }), (error) => error.code === "SESSION_CONTEXT_REQUIRED" && String(error.cause).includes("MIGRATION_REQUIRED"));
   }
@@ -89,7 +89,7 @@ test("first-use empty scopes allow system and turn hooks including unregistered 
   const { power, provider } = await start(context, true);
   for (const workspace_id of ["project", "agent-main:synthetic_agent", "group-main:synthetic_group"]) {
     const runtime = { agent: { id: "synthetic_agent" }, workspace: { id: workspace_id }, session: { kind: "chat" } };
-    for (const hook of [power.hooks.pipeline["session.system_context"][0], power.hooks.pipeline["session.turn_context"][0]]) {
+    for (const hook of [power.session_hooks.pipeline["session.system_context"][0], power.session_hooks.pipeline["session.turn_context"][0]]) {
       await hook({ context: runtime, value: { blocks: [], system_blocks: [] } });
     }
     assert.equal((await provider.transactions.read_version({ access: { agent_id: "synthetic_agent", workspace_id, city_memory_available: true }, scope: "workspace" })).scope_version, "0");
@@ -102,7 +102,7 @@ test("default builtin composition protects an external User Profile while a new 
   await fs.writeFile(path.join(root, "user/PROFILE.md"), "synthetic legacy rule");
   const access = { agent_id: "synthetic_agent", workspace_id: "agent-main:synthetic_agent", city_memory_available: true };
   assert.equal((await provider.transactions.read_version({ access, scope: "agent" })).scope_version, "0");
-  const hook = power.hooks.pipeline["session.system_context"][0];
+  const hook = power.session_hooks.pipeline["session.system_context"][0];
   await assert.rejects(hook({ context: { agent: { id: access.agent_id }, workspace: { id: access.workspace_id }, session: { kind: "chat" } }, value: { blocks: [], system_blocks: [] } }), /Memory context unavailable/);
   await assert.rejects(fs.stat(path.join(root, "host/user/runtime/records/current.json")), { code: "ENOENT" });
 });

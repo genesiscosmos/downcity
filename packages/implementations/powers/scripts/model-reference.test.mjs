@@ -7,14 +7,14 @@ import path from "node:path";
 import { Town, City, Workspace, LocalStorageProvider } from "@downcity/city";
 import { Agent } from "@downcity/agent";
 import { MockModelClient } from "../../../agent/scripts/ModelClientMock.mjs";
-import { Power } from "@downcity/city/power";
 import { authorize_task_session, task_execution_hooks, TASK_EXECUTION_PROFILE } from "../bin/task/runtime/TaskSessionAuthorization.js";
 import { SESSION_HOOK_POINTS } from "@downcity/type";
 import { MemoryJobStore } from "../bin/memory/storage/MemoryJobStore.js";
 import { require_memory_model } from "../bin/memory/application/MemoryModelBinding.js";
 import { register_memory_session_profile } from "../bin/memory/runtime/MemorySession.js";
 import { buildTaskToml, parseTaskDefinition } from "../bin/task/runtime/Model.js";
-import { validate_task_model } from "../bin/task/runtime/TaskModelBinding.js";
+import { assert_execution_model } from "../bin/builtin/ExecutionModelAuthorization.js";
+import { resolve_task_model } from "../bin/task/runtime/TaskModelBinding.js";
 
 const reference = { downtown: "original", id: "shared-model" };
 
@@ -43,19 +43,20 @@ test("Memory profile 只约束执行 Agent 已捕获模型，跨来源和授权�
   const reference = town.models.register({ source_id: "original", client: model });
   let profile;
   const job_id = "a".repeat(64);
-  const job = { execution_agent_id: "memory-agent", access: { agent_id: "business-agent" }, session_id: "session", model: reference, binding_id: "original-account" };
+  const job = { attempt: 1, execution_agent_id: "memory-agent", access: { agent_id: "business-agent" }, session_id: "session", model: reference, binding_id: "original-account" };
   const host = { town, system: { register_execution_profile(value) { profile = value; return () => {}; } } };
   const unregister = register_memory_session_profile(host, { jobs: { read: async () => job } });
   try {
     const context = { agent_id: "memory-agent", session_id: "session", creation_key: `memory:${job_id}:1` };
     const resources = await profile.resolve(context);
-    assert.equal("model" in resources, false);
-    const guard = resources.hooks.guard[SESSION_HOOK_POINTS.model_execution][0];
+    assert.deepEqual(resources.model.model_reference, reference);
+    assert.equal(resources.model.binding_id, job.binding_id);
+    const guard = resources.session_hooks.guard[SESSION_HOOK_POINTS.model_execution][0];
     const actual = { model_id: reference.id, model_reference: reference, binding_id: "original-account" };
     await guard(actual, context);
     await assert.rejects(guard({ ...actual, model_reference: { client: "other", id: reference.id } }, context), { code: "execution_model_authorization_changed" });
     await assert.rejects(guard({ ...actual, binding_id: "another-account" }, context), { code: "execution_model_authorization_changed" });
-    await assert.rejects(profile.resolve({ ...context, agent_id: "business-agent" }), /execution Agent/);
+    await assert.rejects(profile.resolve({ ...context, agent_id: "business-agent" }), /execution identity/);
   } finally { unregister(); await town.close(); }
 });
 
@@ -65,17 +66,20 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
   const parsed = parseTaskDefinition({ taskId: "task", data_path: "/tmp/tasks", task_file_path: "/tmp/tasks/task/task.toml", text });
   assert.equal(parsed.ok, true, parsed.error);
   assert.deepEqual(parsed.task.model, reference);
-  await validate_task_model(parsed.task, { read: async () => ({ model: { ...reference }, binding_id: "saved-account" }) });
-  await assert.rejects(validate_task_model(parsed.task, { read: async () => ({ model: { downtown: "other", id: reference.id }, binding_id: "saved-account" }) }), { code: "task_model_binding_changed" });
+  const binding = await resolve_task_model(parsed.task, { read: async () => ({ model: { ...reference }, binding_id: "saved-account" }) });
+  assert.deepEqual(binding.model, reference);
+  assert.throws(() => assert_execution_model(binding, {
+    model_id: reference.id, model_reference: { downtown: "other", id: reference.id }, binding_id: binding.binding_id,
+  }), { code: "execution_model_authorization_changed" });
   const root = await mkdtemp(path.join(os.tmpdir(), "task-turn-authorization-"));
   const workspace = new Workspace({ id: "workspace", path: root });
   const storage = new LocalStorageProvider(path.join(root, "data"));
   const city = new City({ storage, workspaces: [workspace] });
   let host;
   let unauthorized_calls = 0;
-  class AuthorizationPower extends Power {
+  class AuthorizationPower {
     name = "task";
-    hooks = task_execution_hooks(() => host);
+    session_hooks = task_execution_hooks(() => host);
     async initialize(context) { host = context; context.system.register_execution_profile({ ...TASK_EXECUTION_PROFILE, resolve: () => ({}) }); }
   }
   try {
@@ -91,7 +95,7 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
     changed.model_reference = { client: "other", id: client.id };
     changed.binding_id = "saved-account";
     agent.reconfigure({ model: changed });
-    await assert.rejects(session.prompt({ query: "reject changed Agent before title or model request" }), /differs from the confirmed/);
+    await assert.rejects(session.prompt({ query: "reject changed Agent before title or model request" }), /differs from this run/);
     assert.equal(unauthorized_calls, 0);
     await session.stop();
     await city.powers.remove("task");

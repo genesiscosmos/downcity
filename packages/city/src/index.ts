@@ -50,6 +50,7 @@ export type {
   CityListenOptions,
   CityOptions,
   CityRuntimeOptions,
+  CityProgramContext,
   CityWorkspaces,
 } from "./city/types/City.js";
 export type {
@@ -85,3 +86,6 @@ export type { AgentRpcRuntimeOptions } from "./city/transport/types/AgentRpcRunt
 export type { CityRpcRuntimeOptions } from "./city/transport/types/CityRpcRuntime.js";
 
 export type { AgentResourceOwner, AgentResourceFinding } from "./city/types/AgentResourceOwner.js";
+
+export { clock } from "./clock/Clock.js";
+export type { AgentHook, AgentHooks, AgentHookView, AgentHookRun, ClockSource } from "@downcity/agent";

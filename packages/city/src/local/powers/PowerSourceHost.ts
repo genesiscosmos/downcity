@@ -12,7 +12,7 @@ import { Downtown } from "@downcity/downtown";
 import type { ModelClient } from "@downcity/type";
 import type { City } from "../../city/runtime/City.js";
 import type { CityPowerBatch } from "../../city/types/CityPowerBatch.js";
-import type { PowerDefinition } from "../../power/index.js";
+import { bind_power_source } from "./PowerSourceEntry.js";
 import type { PowerSourceRuntime, PowerSourceRecord, PowerSourceCapabilityCounts, PowerSourceError } from "../types/PowerSource.js";
 import type { PowerModule, PowerSourceContext, PowerSourceEntry } from "../types/PowerModule.js";
 import type { PowerSourceHostOptions } from "../types/PowerSourceHost.js";
@@ -164,28 +164,19 @@ export class PowerSourceHost implements PowerSourceRuntime {
       await fs.mkdir(data_path, { recursive: true, mode: 0o700 });
       const entry_url = pathToFileURL(path.join(snapshot_path, snapshot.entry));
       entry_url.searchParams.set("generation", run.generation);
-      const loaded = await import(entry_url.href) as { /** Unique backend instance or factory. */ default?: PowerSourceEntry; /** Optional Agent behavior contributions. */ agents?: PowerModule["agents"]; /** Optional model contributions. */ models?: PowerModule["models"]; /** Optional Downtown contributions. */ downtowns?: PowerModule["downtowns"] };
-      const raw = typeof loaded.default === "function" ? await loaded.default(context) : loaded.default;
-      // 在整个协议校验前接管可识别资源，即使另一个条目无效也不会丢失清理责任。
-      const candidate: PowerModule = { powers: raw && typeof raw === "object" ? [raw] : [], agents: loaded.agents, models: loaded.models, downtowns: loaded.downtowns };
+      const loaded = await import(entry_url.href) as PowerSourceEntry;
+      // 先登记附属资源的清理责任，再校验具名导出；所有版本只允许一个目录身份。
+      const candidate: PowerModule = { agents: loaded.agents, models: loaded.models, downtowns: loaded.downtowns };
       for (const entries of [candidate.models, candidate.downtowns]) {
         if (!Array.isArray(entries)) continue;
         for (const resource of entries) {
           if (resource && typeof resource === "object" && typeof resource.dispose === "function") run.cleanup.set(resource, async () => await resource.dispose());
         }
       }
-      const powers: PowerDefinition[] = Array.isArray(candidate.powers) ? candidate.powers.filter((power) => power && typeof power.name === "string" && typeof power.compile_tool === "function" && typeof power.compile_hooks === "function") : [];
-      const unique_powers = [...new Set(powers)];
-      const adapters = unique_powers.map((power, index) => {
-        // 无效的重复本地 ID 也先取得不同清理上下文，随后统一协议校验拒绝发布。
-        const duplicated = unique_powers.filter((item) => item.name === power.name).length > 1;
-        const local_id = duplicated ? `${power.name}\0invalid-${index}` : power.name;
-        return new SourcePower(record.power_id, power, run.gate);
-      });
-      run.power_batch = this.options.city.powers.prepare(adapters);
-      if (!raw || typeof raw !== "object" || raw.name !== record.power_id) throw new PowerSourceFailure("power_id_conflict", "Entry must default export one Power whose name matches its directory ID", "load", 2);
-      for (const power of powers) run.cleanup.delete(power);
-      const contributions = validate_power_contributions(candidate);
+      const definition = bind_power_source(loaded, context);
+      const adapter = new SourcePower(record.power_id, definition, run.gate);
+      run.power_batch = this.options.city.powers.prepare([adapter]);
+      const contributions = validate_power_contributions({ ...candidate, powers: [definition] });
       for (const power of contributions.powers ?? []) {
         const power_id = record.power_id;
         if ("renderer" in power) throw new PowerSourceFailure("renderer_invalid", "Declare renderers by protocol ID", "load", 2);
@@ -268,7 +259,7 @@ function get_town(city: import("../../city/runtime/City.js").City) { return city
 
 /** 在初始化或发布任何条目前校验全部导出与各类型本地 ID。 */
 function validate_power_contributions(value: unknown): PowerModule {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new PowerSourceFailure("exports_invalid", "Entry must default export a contributions object or one configuration function", "load", 2);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new PowerSourceFailure("exports_invalid", "Invalid Power contributions", "load", 2);
   const contributions = value as PowerModule;
   if (Object.keys(value).some((key) => !["powers", "agents", "models", "downtowns"].includes(key))) throw new PowerSourceFailure("exports_invalid", "Power source contains unknown export fields", "load", 2);
   let total = 0;
@@ -281,12 +272,11 @@ function validate_power_contributions(value: unknown): PowerModule {
       const id = kind === "powers" ? (entry as NonNullable<PowerModule["powers"]>[number])?.name : (entry as { /** 原始本地条目身份。 */ id?: string })?.id;
       if (typeof id !== "string" || !id.trim() || ids.has(id)) throw new PowerSourceFailure("duplicate_or_invalid_id", `${kind} requires unique nonempty local IDs`, "load", 2);
       ids.add(id);
-      if (kind === "powers" && (typeof entry.compile_tool !== "function" || typeof entry.compile_hooks !== "function")) throw new PowerSourceFailure("exports_invalid", "Power must implement the SDK Power protocol", "load", 2);
       if (kind === "models" && (typeof entry.stream !== "function" || !Number.isSafeInteger(entry.context_window) || Number(entry.context_window) <= 0)) throw new PowerSourceFailure("exports_invalid", "Text models require stream() and a positive context_window", "load", 2);
       if (kind === "downtowns" && !(entry instanceof Downtown)) throw new PowerSourceFailure("sdk_incompatible", "Downtown must use the host SDK instance", "load", 2);
       if (kind === "agents") {
         const behavior = entry.behavior;
-        if (!behavior || typeof behavior !== "object" || Object.keys(behavior).some((key) => !["instruction", "tools", "hooks", "session_class", "session_composer", "model"].includes(key))) throw new PowerSourceFailure("exports_invalid", "Agent definition must provide only supported behavior fields", "load", 2);
+        if (!behavior || typeof behavior !== "object" || Object.keys(behavior).some((key) => !["instruction", "tools", "session_hooks", "session_class", "session_composer", "model"].includes(key))) throw new PowerSourceFailure("exports_invalid", "Agent definition must provide only supported behavior fields", "load", 2);
       }
       total++;
     }

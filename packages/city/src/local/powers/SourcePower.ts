@@ -1,8 +1,6 @@
 /**
- * 原始 Power 的最薄宿主身份适配。原实例保持只读身份，SDK 基类负责以宿主 ID
- * 编译工具/hooks；动作保持原声明的接收者，生命周期方法保持原实例接收者。
+ * 本地来源装配：为具名模块的执行入口绑定在途保护，生命周期只交给 City。
  */
-import { Power } from "../../power/Power.js";
 import type { PowerDefinition } from "../../power/index.js";
 import type { PowerActions } from "../../power/types/PowerRuntime.js";
 import type { PowerContext } from "../../power/types/PowerContext.js";
@@ -11,7 +9,7 @@ import type { StepSnapshot } from "../../power/types/StepSnapshot.js";
 import { track_power_source_stream, PowerSourceGate } from "./PowerSourceGate.js";
 
 /** City 独占初始化和释放此适配器，Power 运行层不重复释放原 Power。 */
-export class SourcePower extends Power {
+export class SourcePower implements PowerDefinition {
   /** Preserve the source Power's Agent deletion owner and write-admission port. */
   get agent_resources(): PowerDefinition["agent_resources"] { return this.source.agent_resources; }
   /** Preserve author localization without introducing another identity. */
@@ -19,24 +17,27 @@ export class SourcePower extends Power {
   readonly title: string;
   readonly description: string;
   readonly actions: PowerActions;
-  readonly hooks: PowerDefinition["hooks"];
+  readonly session_hooks: PowerDefinition["session_hooks"];
+  readonly watches: PowerDefinition["watches"];
+  readonly blocked_session_kinds: PowerDefinition["blocked_session_kinds"];
   readonly resolves: PowerDefinition["resolves"];
   readonly http: PowerDefinition["http"];
   /** 原始 Power 的静态宿主协议集合，宿主目录独立保存已校验的选择快照。 */
   readonly renderers: PowerDefinition["renderers"];
 
   constructor(readonly name: string, private readonly source: PowerDefinition, private readonly gate: PowerSourceGate) {
-    super();
+    this.blocked_session_kinds = source.blocked_session_kinds;
+    this.watches = source.watches;
     this.renderers = source.renderers;
     this.title = source.title;
     this.title_locales = source.title_locales;
     this.description = source.description;
-    const hooks = source.hooks;
+    const hooks = source.session_hooks;
     const wrap_handlers = <TInput, TOutput>(groups?: Readonly<Record<string, readonly ((input: TInput) => TOutput | Promise<TOutput>)[]>>) => Object.fromEntries(Object.entries(groups ?? {}).map(([point, handlers]) => [point, handlers.map((handler) => Object.assign(async (input: TInput): Promise<TOutput> => {
       const release = gate.acquire(`power:${name}:hook:${point}`);
       try { return await handler(input); } finally { release(); }
     }, { handler_id: (handler as typeof handler & { /** 完成 hook 的持久幂等身份。 */ handler_id?: string }).handler_id }))]));
-    this.hooks = { pipeline: wrap_handlers(hooks?.pipeline), guard: wrap_handlers(hooks?.guard), effect: wrap_handlers(hooks?.effect) };
+    this.session_hooks = { pipeline: wrap_handlers(hooks?.pipeline), guard: wrap_handlers(hooks?.guard), effect: wrap_handlers(hooks?.effect) };
     this.resolves = Object.fromEntries(Object.entries(source.resolves ?? {}).map(([point, handler]) => [point, async (input) => {
       const release = gate.acquire(`power:${name}:resolve:${point}`);
       try { return await handler(input); } finally { release(); }

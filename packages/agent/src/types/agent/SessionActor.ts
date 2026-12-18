@@ -88,6 +88,8 @@ export interface AgentSessionActor extends SessionDescriptor {
  * 本地 Agent 返回的公开 session 接口。
  */
 export interface AgentSession extends AgentSessionActor {
+  /** 执行已授权的程序版本；只在本地工作会话开放，接受后返回统一 Turn 句柄。 */
+  execute(input: import("@downcity/type").SessionProgramInput): Promise<AgentSessionTurnHandle>;
   /** 本地可信宿主接收；选项不进入远程输入协议。 */
   prompt(input: AgentSessionPromptInput, options?: import("../sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle>;
   /** 受信宿主提交私密问答；只持久化引用，明文仅存当前 Session 内存。 */

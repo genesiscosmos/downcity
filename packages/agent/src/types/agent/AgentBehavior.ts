@@ -2,7 +2,7 @@
 import type { AgentOptions } from "./AgentOptions.js";
 
 /** 完整行为快照，替换仅允许在 Agent 全部会话空闲时进行。 */
-export type AgentBehavior = Pick<AgentOptions, "instruction" | "tools" | "hooks" | "session_class" | "session_composer"> & {
+export type AgentBehavior = Pick<AgentOptions, "instruction" | "tools" | "session_hooks" | "session_class" | "session_composer"> & {
   /** 行为定义可直接注入的可执行客户端。 */
   model?: import("@downcity/type").ModelClient;
 };

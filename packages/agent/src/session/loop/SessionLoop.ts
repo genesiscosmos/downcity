@@ -16,15 +16,15 @@ import { ResultSaveFailure } from "@/model/results/ResultSaveFailure.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { reject_failed_session_turn } from "./SessionTurnFailure.js";
 import { finalize_session_execution } from "./SessionTurnFinalization.js";
-import { z } from "zod";
+import { execute_program_stage, program_namespace } from "./SessionProgram.js";
+import type { SessionProgramSubmission } from "@/types/sdk/SessionProgram.js";
 import type { PromptPowerDescriptor, SessionActionEvent, SessionInteractionLifecycle, SessionInteractionPort } from "@downcity/type";
 import type { AgentSessionPromptInput, NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle, AgentSessionTurnResult } from "@/types/sdk/AgentSessionTurn.js";
-import { snapshot_prompt_powers, describe_prompt_powers, set_turn_prompt_powers, clear_turn_prompt_powers } from "@/session/input/PromptPowers.js";
+import { describe_prompt_powers, set_turn_prompt_powers, clear_turn_prompt_powers } from "@/session/input/PromptPowers.js";
 import { latest_session_input, read_prompt_input, session_input_facts, type SessionInputFact } from "./SessionInputFacts.js";
-import { assert_prompt_binding, persist_prompt_input, resolve_idempotent_prompt } from "./SessionPromptInputs.js";
-import { is_agent_session_prompt_input_empty } from "@/types/sdk/AgentSessionPrompt.js";
+import { normalize_prompt, assert_prompt_binding, persist_prompt_input, resolve_idempotent_prompt } from "./SessionPromptInputs.js";
 import type { SessionStepExecutionInput, SessionTurnExecutionResult } from "@/types/session/SessionExecution.js";
 import { is_provider_context_limit_error, SessionExecutor, type SessionExecutorPort } from "@/session/runner/SessionExecutor.js";
 import type { StepInput } from "@/session/input/StepInput.js";
@@ -123,7 +123,7 @@ export class SessionLoop {
   private readonly failed_releases: Array<() => void> = [];
   private active_turn: ActiveSessionTurnState | null = null;
   /** 尚未完成 canonical 接收的幂等 Prompt，防止进程内并发重复入队。 */
-  private readonly pending_power_descriptors = new Map<string, PromptPowerDescriptor[]>();
+  private readonly pending_bindings = new Map<string, PromptPowerDescriptor[] | SessionProgramSubmission["binding"]>();
   private readonly pending_request_handles = new Map<string, Promise<AgentSessionTurnHandle>>();
   /** 手动重试与输入接收共用 Session 的步骤检查点。 */
   readonly model_retry: SessionModelRetryControl;
@@ -204,7 +204,7 @@ export class SessionLoop {
         await this.step_input?.assert_model(active_turn.turn_context?.model, active_turn.turn_context ?? undefined);
         await (active_turn.turn_context!.output.assistant as SessionAssistantOutputAdapter).resume_message();
         await this.state.ensure_runnable(active_turn.turn_context?.model);
-        return await this.execute_prompt_turn({ active_turn });
+        return await this.execute_turn({ active_turn });
       },
       release: active_turn => {
         this.internal_inputs.delete(active_turn.turn_id);
@@ -213,6 +213,15 @@ export class SessionLoop {
       },
     }));
     return finished.promise;
+  }
+  /** 程序绑定只作为运行时输入记账，禁止重试时自动接管不确定的执行。 */
+  async execute(program: SessionProgramSubmission): Promise<AgentSessionTurnHandle> {
+    const { abort_signal, request_id, program_ref } = program.input;
+    return await this.submit_normalized_prompt({
+      program, abort_signal, request_id, input_kind: "input",
+      actor: { kind: "runtime", namespace: program_namespace, object_id: program_ref.id },
+      query: [{ type: "context", tag: program_namespace, context: "Program input accepted" }],
+    }, { resume_interrupted: false });
   }
   /** 接收普通输入；缺省身份为本地用户，归一化后用于占用、去重与恢复。 */
   async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
@@ -224,23 +233,7 @@ export class SessionLoop {
   }
   /** 所有接收入口共享取消、Powers 快照及 callback 校验。 */
   private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
-    input.abort_signal?.throwIfAborted();
-    const actor = session_prompt_actor_schema.parse(input.actor ?? local_user_prompt_actor);
-    let normalized: NormalizedAgentSessionPromptInput = {
-      ...input, actor, input_kind: force_input || actor.kind !== "user" ? "input" : "user",
-    };
-    if (is_agent_session_prompt_input_empty(normalized)) throw new Error("session.prompt requires a non-empty query");
-    if (normalized.powers?.length) {
-      normalized = { ...normalized, powers: snapshot_prompt_powers(normalized.powers) };
-    }
-    if (normalized.callback) {
-      if (!normalized.request_id?.trim()) throw new Error("Session callback requires request_id");
-      if (!this.completions) throw new Error("Session callbacks require an Agent completion runtime");
-      this.completions.validate_callback(normalized.callback.name);
-      // JSON 数据先校验再占用，不接受无法重启恢复的函数或循环引用。
-      const data = z.json().parse(normalized.callback.data ?? null);
-      normalized = { ...normalized, callback: { name: normalized.callback.name, data: structuredClone(data) } };
-    }
+    const normalized = normalize_prompt(input, force_input, this.completions);
     timing?.bind(normalized);
     return await this.submit_normalized_prompt(normalized, options);
   }
@@ -328,7 +321,7 @@ export class SessionLoop {
       }
       if (history.some(message => message.turn_id === latest.turn_id && message.role === "agent"
         && message.parts.some(part => part.type === "error"))
-        || actor.kind === "runtime" && actor.namespace === "session_background") {
+        || actor.kind === "runtime" && ["session_background", program_namespace].includes(actor.namespace)) {
         const interrupted = create_active_session_turn_state(latest.turn_id);
         if (execution_id) interrupted.execution_id = execution_id;
         interrupted.turn_context = this.create_turn_context(interrupted);
@@ -374,9 +367,6 @@ export class SessionLoop {
   }
   /** 已通过占用校验的请求沿用幂等接收和 Session 队列。 */
   private async submit_prompt(input: NormalizedAgentSessionPromptInput, stop_generation: number, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions): Promise<AgentSessionTurnHandle> {
-    if (is_agent_session_prompt_input_empty(input)) {
-      throw new Error("session.prompt requires a non-empty query");
-    }
     await this.state.ensure_ready_for_execution();
     input.abort_signal?.throwIfAborted();
     if (this.stopping || stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
@@ -387,14 +377,14 @@ export class SessionLoop {
       return await this.enqueue_prompt(input, undefined, undefined, options?.on_queued);
     }
     const pending_handle = this.pending_request_handles.get(request_identity.turn_id);
-    const powers_descriptors = describe_prompt_powers(input.powers ?? []);
+    const binding = input.program?.binding ?? describe_prompt_powers(input.powers ?? []);
     if (pending_handle) {
-      if (!isDeepStrictEqual(this.pending_power_descriptors.get(request_identity.turn_id), powers_descriptors)) throw new Error("request_id already belongs to different Prompt Powers or query");
+      if (!isDeepStrictEqual(this.pending_bindings.get(request_identity.turn_id), binding)) throw new Error(input.program ? "request_id already belongs to a different program version or input" : "request_id already belongs to different Prompt Powers or query");
       const handle = await pending_handle;
       input.abort_signal?.throwIfAborted();
       return handle;
     }
-    this.pending_power_descriptors.set(request_identity.turn_id, powers_descriptors);
+    this.pending_bindings.set(request_identity.turn_id, binding);
     const operation = this.prompt_with_identity(input, request_identity, stop_generation, options);
     this.pending_request_handles.set(request_identity.turn_id, operation);
     try {
@@ -402,7 +392,7 @@ export class SessionLoop {
     } finally {
       if (this.pending_request_handles.get(request_identity.turn_id) === operation) {
         this.pending_request_handles.delete(request_identity.turn_id);
-        this.pending_power_descriptors.delete(request_identity.turn_id);
+        this.pending_bindings.delete(request_identity.turn_id);
       }
     }
   }
@@ -442,7 +432,7 @@ export class SessionLoop {
       : request_identity, persisted_message ?? undefined, options?.on_queued);
   }
 
-  /** 把一个已校验的 Prompt 加入 Session FIFO。 */
+  /** 共用 Session FIFO。只有对话输入能在模型检查点合并；程序始终单独成轮。 */
   private async enqueue_prompt(
     input: NormalizedAgentSessionPromptInput,
     request_identity?: PromptRequestIdentity,
@@ -452,9 +442,9 @@ export class SessionLoop {
     input.abort_signal?.throwIfAborted();
     const deferred_handle = create_deferred<AgentSessionTurnHandle>();
     const generation = this.stop_generation;
-    this.pending_prompt_count += 1;
+    if (!input.program) this.pending_prompt_count += 1;
     this.enqueue_command({
-      kind: "prompt",
+      kind: input.program ? "program" : "prompt",
       ...((this.recovered_turn_id || request_identity) ? { turn_id: this.recovered_turn_id ?? request_identity!.turn_id } : {}),
       execute: async () => {
         await this.execute_prompt_command(
@@ -466,7 +456,7 @@ export class SessionLoop {
         );
       },
       cancel: () => {
-        this.pending_prompt_count = Math.max(0, this.pending_prompt_count - 1);
+        if (!input.program) this.pending_prompt_count = Math.max(0, this.pending_prompt_count - 1);
         // 幂等输入尚未写入 canonical history 时，取消代表提交失败。
         // 明确拒绝使调用方保留待投递记录，避免把合成取消句柄当作接受回执。
         deferred_handle.reject(new Error(QUEUED_PROMPT_CANCELLED_MESSAGE));
@@ -648,7 +638,7 @@ export class SessionLoop {
   /** 下一 Step 检查点按入队顺序提交配置与 steer。 */
   private async drain_queued_inputs(): Promise<void> {
     for (const command of this.queue.snapshot()) {
-      if (!this.queue.take(command)) continue;
+      if (command.kind === "program" || !this.queue.take(command)) continue;
       // 不恢复已经执行的 Command；输入边界失败必须终止 Step，不能继续请求模型。
       await this.execute_command(command);
     }
@@ -671,7 +661,7 @@ export class SessionLoop {
       messages: this.messages, logger: this.logger });
   }
 
-  /** 执行一个出队 Prompt；首条 Prompt 启动 Turn，后续 Prompt 作为 steer 合并。 */
+  /** 接收首个执行输入，后续仅允许同轮对话补充。 */
   private async execute_prompt_command(
     input: NormalizedAgentSessionPromptInput,
     deferred_handle: SessionDeferred<AgentSessionTurnHandle>,
@@ -693,7 +683,7 @@ export class SessionLoop {
         if (persisted_message) return persisted_message.input;
         const fact = await persist_prompt_input({ prompt: input, turn_context, messages: this.messages,
           project_root: this.get_workspace_path(), identity, assert_receivable });
-        this.state.schedule_title_generation(this.require_active_turn().turn_context?.model);
+        if (!input.program) this.state.schedule_title_generation(turn_context.model);
         return fact;
       },
       accepted: () => {
@@ -702,7 +692,7 @@ export class SessionLoop {
         deferred_handle.resolve(create_turn_handle(active_turn));
       },
     });
-    this.pending_prompt_count = Math.max(0, this.pending_prompt_count - 1);
+    if (!input.program) this.pending_prompt_count = Math.max(0, this.pending_prompt_count - 1);
     if (active_turn.prompt_started) {
       try { await receive(true); } catch (error) {
         if (accepted) throw error;
@@ -719,10 +709,9 @@ export class SessionLoop {
       if (persisted_message?.meta?.powers !== undefined) {
         throw new Error("Caller Power execution was interrupted; automatic replay is unavailable");
       }
-      await this.state.ensure_runnable(turn_context.model);
-      await this.step_input?.assert_model(turn_context.model, turn_context);
+      if (!input.program) await this.require_model(turn_context);
       await receive(false);
-      const result = await this.execute_prompt_turn({ active_turn });
+      const result = await this.execute_turn({ active_turn, program: input.program });
       const final_result = await complete_session_turn(
         this.turn_completion_options(),
         active_turn,
@@ -802,8 +791,15 @@ export class SessionLoop {
     this.execution.publish();
   }
 
-  /** 执行一个 Turn 内的模型与 Tool Step Loop。 */
-  private async execute_prompt_turn(input: {
+  /** 只在明确进入模型路径时检查模型配置与授权。 */
+  private async require_model(turn: SessionTurnContext): Promise<void> {
+    await this.state.ensure_runnable(turn.model);
+    await this.step_input?.assert_model(turn.model, turn);
+  }
+
+  private async execute_turn(input: {
+    /** 程序只在首次执行时提供；模型重试只从模型检查点恢复。 */
+    program?: SessionProgramSubmission;
     /** 当前活动 Turn。 */
     active_turn: ActiveSessionTurnState;
   }): Promise<{
@@ -818,7 +814,9 @@ export class SessionLoop {
     }
     let result: SessionTurnExecutionResult;
     try {
-      result = await this.run_turn_with_context_advance(turn_context);
+      const done = input.program && await execute_program_stage(input.program, turn_context);
+      if (input.program && !done) await this.require_model(turn_context);
+      result = done ?? await this.run_turn_with_context_advance(turn_context);
     } catch (error) {
       if (error instanceof SessionFailure) throw error;
       result = {

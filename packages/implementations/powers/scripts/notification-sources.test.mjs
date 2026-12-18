@@ -57,7 +57,7 @@ function fixture(context, agent_count = 10) {
     },
   };
   context.after(() => power.dispose());
-  const commit = async event_id => power.hooks.effect['session.turn_committed'][0]({
+  const commit = async event_id => power.session_hooks.effect['session.turn_committed'][0]({
     context: { agent: { id: 'a0' }, snapshot: { session_origin: { category: 'work', type: 'work', delegation_depth: 1 } } },
     value: { storage_id: old_id, completion_id: event_id, session_id: 's', status: 'completed', result: { text: '结果' } },
   });

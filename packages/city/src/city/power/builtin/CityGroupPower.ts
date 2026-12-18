@@ -2,7 +2,7 @@
  * City 领域 Power 基类：把动作组装配为一个模型可见工具。
  *
  * 关键点（中文）
- * - 继承 `Power` 基类，与其它 power 同构；`name` 即模型侧工具名。
+ * - 实现 `PowerDefinition` 声明，与其它 power 同构；`name` 即模型侧工具名。
  * - 一个领域 power 持有若干动作组，动作 id 仍由组名拼成 `${group}.${action}`，
  *   因此领域拆分不会改变模型侧已有的动作 id。
  * - 动作直接使用调用绑定的 `PowerContext`，身份、City 目录与私有存储只有一份来源。
@@ -15,7 +15,7 @@ import type {
   PowerJsonObject,
   PowerJsonValue,
 } from "@/power/index.js";
-import { Power } from "@/power/index.js";
+import type { PowerDefinition } from "@/power/index.js";
 import { CityActionError } from "@/city/power/builtin/CityAction.js";
 import type { AnyCityAction } from "@/city/power/builtin/CityAction.js";
 import type { CityActionGroup } from "@/city/power/builtin/CityActionGroup.js";
@@ -25,7 +25,7 @@ import type { CityActionGroup } from "@/city/power/builtin/CityActionGroup.js";
  *
  * 关键点（中文）：子类只声明身份与动作组，动作展开与 system 合并由基类完成。
  */
-export abstract class CityGroupPower extends Power {
+export abstract class CityGroupPower implements PowerDefinition {
   /** Power 稳定名称，即模型侧工具名。 */
   abstract readonly name: string;
 
@@ -42,7 +42,6 @@ export abstract class CityGroupPower extends Power {
   readonly actions: PowerActions;
 
   constructor(groups: readonly CityActionGroup[]) {
-    super();
     this.groups = groups;
     const actions: PowerActions = {};
     for (const group of this.groups) {

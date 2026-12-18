@@ -2,11 +2,12 @@
  * @downcity/city/power 主入口。
  *
  * 该入口只定义 Power 与 City 之间的最小协议，不包含 Agent 或 Electron 实现。
- * Power 包直接导出一个实例，由 City 统一管理完整生命周期。
+ * Power 模块声明能力，City 统一编译工具、装配检查点并管理生命周期。
  */
 
 export { create_action } from "./runtime.js";
-export { Power } from "./Power.js";
+export type * from "./types/PowerWatch.js";
+export { PowerResources } from "./PowerResources.js";
 export { DESKTOP_REACT_RENDERER_PROTOCOL, DESKTOP_RENDERER_PROTOCOLS, select_power_renderer, validate_power_renderers, power_renderer_files } from "./RendererBindings.js";
 export type { PowerRendererBinding, PowerRendererBindings, PowerRendererSelection } from "./types/PowerRendererBinding.js";
 export { export_prompt_power } from "./PromptPower.js";
@@ -80,7 +81,7 @@ export type {
   PowerAvailability,
   PowerEffectHook,
   PowerGuardHook,
-  PowerHooks,
+  PowerSessionHooks,
   PowerHttpDefinition,
   PowerHttpRegistration,
   PowerPipelineHook,
@@ -123,3 +124,6 @@ export type { PowerInteractionActor, PowerInteractionIdentity, PowerInteractionR
 export type {
   AgentPowerRuntime,
 } from "./types/PowerExecutionRuntime.js";
+
+export { CronTriggerEngine } from "../clock/CronTrigger.js";
+export type { CronEngine, CronTriggerDefinition } from "../types/clock/Cron.js";

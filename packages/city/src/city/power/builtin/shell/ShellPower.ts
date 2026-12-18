@@ -2,7 +2,7 @@
  * Shell Power：Workspace 命令与长期进程能力在模型侧的具名 power。
  *
  * 关键点（中文）
- * - 继承 `Power` 基类，与 `city` 同构，由 City 注册，工具名即 `shell`。
+ * - 实现 `PowerDefinition` 声明，与 `city` 同构，由 City 注册，工具名即 `shell`。
  * - 动作 id 是点号形式（`shell.exec`、`shell.session_start`），
  *   取代此前 `shell_exec` + `shell_session({ action })` 两个工具与其中的动作开关。
  * - 真正的执行、输出游标与响应整理仍由 Workspace 持有的 Shell 负责：
@@ -22,7 +22,7 @@ import type {
   PowerJsonValue,
   PowerContext,
 } from "@/power/index.js";
-import { Power } from "@/power/index.js";
+import type { PowerDefinition } from "@/power/index.js";
 
 /** shell 工具在 Shell 持有的工具集中的稳定名字。 */
 const SHELL_EXEC_TOOL = "shell_exec";
@@ -283,7 +283,7 @@ function create_shell_action(input: {
  * - Shell 本身属于 Workspace；本 power 是它在模型面的唯一入口。
  * - 动作与已注册 power 同构：省略 action 返回索引，参数由 Zod 声明。
  */
-export class ShellPower extends Power {
+export class ShellPower implements PowerDefinition {
   /** Power 稳定名称，即模型侧工具名。 */
   readonly name = "shell";
 

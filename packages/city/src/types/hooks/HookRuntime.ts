@@ -1,0 +1,34 @@
+/** 持久声明与临时投递端口。Agent 只接收自己的规则集合，不持有 City 时钟或存储实现。 */
+import type { z } from "zod";
+import type { WorkspaceRuntime } from "@downcity/type";
+import type { hook_record } from "../../hooks/HookStore.js";
+import type { CityRuntimeOptions } from "../../city/types/City.js";
+
+/** 校验后的内部记录，所有写入均使用新快照。 */
+export type HookRecord = z.infer<typeof hook_record>;
+/** 已接受的单次时间发生项。 */
+export type HookRun = HookRecord["runs"][number];
+
+/** 绑定当前 Agent 的权限和资源解析路径。 */
+export interface HookHost {
+  /** 只等待时钟发布，不与其他 Power 初始化相互等待。 */
+  readonly ready: Promise<void>;
+  /** 只校验所有者和资源授权，未命中时不创建 Workspace。 */
+  check(workspace_id: string): void;
+  /** 投递前由 City 装配已有或按需创建的 Workspace。 */
+  enter(workspace_id: string): Promise<WorkspaceRuntime>;
+  /** 已配置的宿主程序执行器，文本规则不依赖它。 */
+  readonly execute?: CityRuntimeOptions["program_executor"];
+}
+
+/** 仅在调用 Session.execute 期间存在；不允许普通请求借用后台规则身份。 */
+export interface HookDelivery {
+  /** 受理时固定的规则版本和动作快照。 */
+  readonly record: HookRecord;
+  /** 当前投递的请求与来源身份。 */
+  readonly run: HookRun;
+  /** 规则更新、移除或宿主关闭时撤销本次调用。 */
+  readonly controller: AbortController;
+  /** 绑定实际创建的本地 Work Session。 */
+  readonly session_id: string;
+}

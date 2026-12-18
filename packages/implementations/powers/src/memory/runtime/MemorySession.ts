@@ -41,7 +41,7 @@ export function register_memory_session_profile(
         model,
         instruction: [MEMORY_INSTRUCTION], composer: new MemoryComposer(),
         tools: create_memory_session_tools(options, job_id),
-        hooks: { guard: { [SESSION_HOOK_POINTS.model_execution]: [async (actual, call) => {
+        session_hooks: { guard: { [SESSION_HOOK_POINTS.model_execution]: [async (actual, call) => {
           const current = await options.jobs.read(job_id);
           if (!current || current.attempt !== job.attempt || (current.execution_agent_id ?? current.access.agent_id) !== call.agent_id || current.session_id !== call.session_id) throw new Error("Memory execution is outside its Job");
           assert_execution_model(baseline, actual, host.town);

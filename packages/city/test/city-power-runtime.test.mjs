@@ -6,15 +6,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Agent } from "@downcity/agent";
 import { City, Workspace } from "@downcity/city";
-import { Power, create_action } from "@downcity/city/power";
+import { create_action } from "@downcity/city/power";
 
-/** 用基类语义创建一个无隐藏生命周期的测试 Power。 */
+/** 用模块声明创建一个无隐藏生命周期的测试 Power。 */
 function make_power(definition) {
   const { lifecycle, ...fields } = definition;
-  class TestPower extends Power {
-    name = definition.name;
-  }
-  return Object.assign(new TestPower(), fields, lifecycle || {});
+  return { ...fields, ...lifecycle };
 }
 
 /** 创建一个 Agent/Workspace 测试范围。 */
@@ -25,13 +22,12 @@ function create_scope(id) {
   };
 }
 
-class ObservablePower extends Power {
+class ObservablePower {
   name = "observable";
   title = "Observable";
   description = "Observes City lifecycle";
 
   constructor(events) {
-    super();
     this.events = events;
   }
 
@@ -254,7 +250,7 @@ test("Agent removal does not own or dispose the City Power", async () => {
   assert.deepEqual(events.at(-1), "dispose");
 });
 
-test("City 移除 Power 时不再等待进行中的 hook", async () => {
+test("City 撤销 Power 入口后等待执行中的 Session Hook，再释放实例", async () => {
   const events = [];
   let release_hook;
   const hook_released = new Promise((resolve) => {
@@ -265,7 +261,7 @@ test("City 移除 Power 时不再等待进行中的 hook", async () => {
     mark_hook_started = resolve;
   });
   const power = new ObservablePower(events);
-  power.hooks = {
+  power.session_hooks = {
     pipeline: {
       wait: [async ({ value }) => {
         events.push("hook:start");
@@ -291,15 +287,13 @@ test("City 移除 Power 时不再等待进行中的 hook", async () => {
   const hook = runtime.pipeline("wait", { ready: true });
   await hook_started;
 
-  // 关键点（中文）：新契约下移除立即收口，不再持有 execution lease；
-  // 已经在执行的 hook 自行跑完，City 不等待它。
-  await city.powers.remove(power.name);
+  const removal = city.powers.remove(power.name);
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(city.powers.get(power.name), null);
-  assert.equal(events.includes("dispose"), true);
-
+  assert.equal(events.includes("dispose"), false);
   release_hook();
-  await hook;
-  assert.equal(events.includes("hook:finish"), true);
+  await Promise.all([hook, removal]);
+  assert.deepEqual(events.slice(-2), ["hook:finish", "dispose"]);
   await city.close();
 });
 
@@ -516,7 +510,7 @@ test("City config actions use the Power-owned config store", async () => {
     { token: "secret" },
   );
   assert.deepEqual(
-    requests.filter((id) => !["context", "ai", "agent", "session", "shell"].includes(id)),
+    requests.filter((id) => !["clock", "context", "ai", "agent", "session", "shell"].includes(id)),
     ["config-main"],
   );
   await city.close();

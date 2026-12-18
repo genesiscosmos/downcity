@@ -23,10 +23,10 @@ import { register_power_model_config_actions } from "../shared/host/PowerModelCo
 import { is_model_reference } from "@downcity/type";
 import type { Command } from "commander";
 import path from "node:path";
-import { Power, create_action } from "@downcity/city/power";
+import { type PowerDefinition, create_action } from "@downcity/city/power";
 import type {
   PowerJsonValue,
-  PowerHooks,
+  PowerSessionHooks,
   PowerActions,
   PowerContext,
   PowerLifecycleContext,
@@ -72,7 +72,7 @@ import { register_memory_dream_host_actions } from "./host/MemoryDreamHostAction
 import { register_memory_record_host_actions } from "./host/MemoryRecordHostActions.js";
 
 /** Agent 长期记忆 Power。 */
-export class MemoryPower extends Power {
+export class MemoryPower implements PowerDefinition {
   /** 离线内建装配可经现有包导出的类复用配置投影，无需启动 Power 或新增宿主 API。 */
   static readonly configuration_agent_ids = memory_configuration_agent_ids;
 
@@ -148,7 +148,6 @@ export class MemoryPower extends Power {
   }
 
   constructor(options: MemoryPowerOptions = {}) {
-    super();
     this.options = options;
     const shared_root_path = options.shared_root_path?.trim();
     const platform_root_path = options.platform_root_path?.trim();
@@ -184,7 +183,7 @@ export class MemoryPower extends Power {
   }
 
   /** 每轮完整加载 Profile，同轮在下一 Step 请求前检查并替换已更正的内容。 */
-  readonly hooks: PowerHooks = {
+  readonly session_hooks: PowerSessionHooks = {
     pipeline: {
       [SESSION_HOOK_POINTS.system_context]: [async ({ context, value }) => {
         try {

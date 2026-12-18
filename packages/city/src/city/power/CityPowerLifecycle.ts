@@ -5,6 +5,7 @@
  * Registry 可见性与资源所有权分开：清理失败的记录继续占有 ID 和存储上下文，
  * 只有成功的释放步骤才标记完成。此处不抢占执行中的 Hook，也不提前放弃初始化。
  */
+import { validate_power_definition } from "../../power/core/PowerCompiler.js";
 import { get_logger } from "@downcity/agent";
 import type { CityPowerBatch } from "../types/CityPowerBatch.js";
 import type { CityPowerInput } from "@/city/types/CityPower.js";
@@ -106,6 +107,10 @@ export class CityPowerLifecycle {
       const existing = this.records.get(power_id);
       if (refresh && existing) {
         this.assert_ready(existing);
+        // 原地更新只能更换纯声明，不能让旧连接失去释放入口或跳过新版本初始化。
+        if ([existing.power, registration.power].some(power => power.initialize || power.dispose || Object.keys(power.watches ?? {}).length)) {
+          throw new Error(`Stateful Power requires remove/add or directory reload: ${power_id}`);
+        }
         existing.registration = registration;
         existing.power = registration.power;
         existing.updated_at = Date.now();
@@ -367,6 +372,7 @@ function error_message(error: unknown): string {
 
 /** 统一直接 Power 与注册项输入。 */
 function normalize_registration(input: CityPowerInput): CityPowerRegistration {
+  validate_power_definition("power" in input ? input.power : input);
   if ("power" in input) return input;
   return { power: input, readme: "", has_config: false, has_mainview: false };
 }

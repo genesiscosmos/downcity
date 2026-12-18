@@ -15,6 +15,7 @@ export function build_session_message_meta(
 ): SessionMessageMeta {
   return {
     from: structuredClone(input.actor),
+    ...(input.program ? { program: structuredClone(input.program.binding) } : {}),
     ...(input.powers?.length
       ? {
           powers: JSON.parse(

@@ -8,7 +8,7 @@
  * - 配置属于 Web 工作区，不声明独立的设置中心 Config 面板。
  */
 
-import { Power, create_action } from "@downcity/city/power";
+import { type PowerDefinition, type PowerActions, PowerResources, create_action } from "@downcity/city/power";
 import type {
   PowerJsonObject,
   PowerActionResult,
@@ -36,7 +36,7 @@ import { WEB_POWER_ACTIONS } from "@/web/types/WebPower.js";
 import { PlaywrightBrowserProvider } from "@/web/providers/PlaywrightBrowserProvider.js";
 import { LocalBrowserProvider } from "@/web/providers/LocalBrowserProvider.js";
 import { KernelBrowserProvider } from "@/web/providers/KernelBrowserProvider.js";
-import { run_browser_operation, wait_for_browser } from "@/web/providers/BrowserOperation.js";
+import { run_browser_operation } from "@/web/providers/BrowserOperation.js";
 import { TavilySearchProvider } from "@/web/providers/TavilySearchProvider.js";
 import { ExaSearchProvider } from "@/web/providers/ExaSearchProvider.js";
 import { DeepSeekSearchProvider } from "@/web/providers/DeepSeekSearchProvider.js";
@@ -98,7 +98,7 @@ function failure_result(error: unknown): PowerActionResult<PowerJsonObject> {
 }
 
 /** WebPower：组合显式注入的 Web provider。 */
-export class WebPower extends Power {
+export class WebPower implements PowerDefinition {
   /** 当前 power 稳定名称。 */
   readonly name = "web";
 
@@ -124,12 +124,11 @@ export class WebPower extends Power {
   private readonly browser_provider_factory: BrowserProviderFactory | undefined;
 
   /** 按 Agent 与 Workspace 执行作用域持有的浏览器 Provider。 */
-  private readonly browser_providers = new Map<string, Promise<BrowserProvider>>();
+  private readonly browser_providers = new PowerResources<BrowserProvider>(provider => provider.dispose());
   /** 已成功释放的注入 Provider，不因另一个资源失败而重复释放。 */
   private readonly released_providers = new WeakSet<WebSearchProvider | WebDocumentProvider>();
 
   constructor(options: WebPowerOptions = {}) {
-    super();
     assert_supported_config(options.config);
     this.options = {
       ...(options.config ? { config: { ...options.config } } : {}),
@@ -148,7 +147,7 @@ export class WebPower extends Power {
   initialize(context: import("@downcity/city/power").PowerLifecycleContext): void {
     context.abort_signal.throwIfAborted();
     register_web_power_config_actions(context, {
-      after_save: async () => await this.dispose_all_browser_providers(),
+      after_save: () => this.browser_providers.clear(),
     });
     register_web_power_host_actions(context);
   }
@@ -160,7 +159,7 @@ export class WebPower extends Power {
       ...(this.document_provider ? [this.document_provider] : []),
     ]);
     const results = await Promise.allSettled([
-      this.dispose_all_browser_providers(),
+      this.browser_providers.dispose(),
       ...[...providers].map(async (provider) => {
         if (this.released_providers.has(provider)) return;
         await provider.dispose?.();
@@ -173,68 +172,28 @@ export class WebPower extends Power {
     }
   }
 
-  /** 关闭全部按旧配置创建的浏览器 provider。 */
-  private async dispose_all_browser_providers(): Promise<void> {
-    const providers = [...this.browser_providers.entries()];
-    const results = await Promise.allSettled(providers.map(async ([key, provider_promise]) => {
-      let provider: BrowserProvider;
-      try { provider = await provider_promise; }
-      catch (error) {
-        // 创建失败没有可释放实例，不让已拒绝的缓存阻挡后续重新创建。
-        if (this.browser_providers.get(key) === provider_promise) this.browser_providers.delete(key);
-        throw error;
-      }
-      await provider.dispose();
-      if (this.browser_providers.get(key) === provider_promise) this.browser_providers.delete(key);
-    }));
-    const errors = rejected_reasons(results);
-    if (errors.length > 0) {
-      throw new AggregateError(errors, "WebPower browser providers disposal failed");
-    }
-  }
-
   /** 为 Provider 初始化和实际操作共用完整期限，并传播会话取消。 */
   private async execute_browser_action(
     context: import("@downcity/city/power").PowerContext,
     execute: (provider: BrowserProvider, signal: AbortSignal) => Promise<PowerActionResult<PowerJsonObject>>,
   ): Promise<PowerActionResult<PowerJsonObject>> {
     try {
-      return await run_browser_operation(this.resolve_config(context).timeout_ms, context.abort_signal, async (signal) => {
-        const provider = await wait_for_browser(this.ensure_browser_provider(context), signal);
-        if (!provider) return failure_result("WebPower browser provider is not configured");
-        return await execute(provider, signal);
-      });
+      const config = this.resolve_config(context);
+      const factory = this.browser_provider_factory ?? resolve_builtin_browser_factory(config);
+      if (!factory) return failure_result("WebPower browser provider is not configured");
+      return await run_browser_operation(config.timeout_ms, context.abort_signal, signal =>
+        this.browser_providers.use(web_provider_key(context), () => factory({
+          agent_id: context.agent.id,
+          ...(context.workspace ? { workspace_id: context.workspace.id } : {}),
+          data_path: context.storage.path,
+          env: context.workspace?.env ?? {},
+          config,
+        }), async provider => {
+          signal.throwIfAborted();
+          return await execute(provider, signal);
+        }));
     } catch (error) {
       return failure_result(error);
-    }
-  }
-
-  /** 返回当前作用域配置的浏览器 provider。 */
-  private async ensure_browser_provider(
-    context: import("@downcity/city/power").PowerContext,
-  ): Promise<BrowserProvider | undefined> {
-    const scope_key = web_provider_key(context);
-    const existing = this.browser_providers.get(scope_key);
-    if (existing) return await existing;
-    const config = this.resolve_config(context);
-    const factory = this.browser_provider_factory
-      ?? resolve_builtin_browser_factory(config);
-    if (!factory) return undefined;
-    const provider_promise = Promise.resolve(factory({
-      agent_id: context.agent.id,
-      ...(context.workspace ? { workspace_id: context.workspace.id } : {}),
-      data_path: context.storage.path,
-      env: context.workspace?.env ?? {},
-      config,
-    }));
-    this.browser_providers.set(scope_key, provider_promise);
-    try {
-      return await provider_promise;
-    } catch (error) {
-      if (this.browser_providers.get(scope_key) === provider_promise) {
-        this.browser_providers.delete(scope_key);
-      }
-      throw error;
     }
   }
 
@@ -581,7 +540,7 @@ export class WebPower extends Power {
         message: "browser sessions listed",
       })),
     }),
-  } as unknown as Power["actions"];
+  } as unknown as PowerActions;
 }
 
 /** 返回浏览器资源的 Agent 配置隔离键。 */

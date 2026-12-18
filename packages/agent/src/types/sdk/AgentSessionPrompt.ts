@@ -2,7 +2,7 @@
  * Agent Session prompt 输入类型定义。
  *
  * 关键点（中文）
- * - `prompt()` 是 Session actor 模型下唯一的输入入口。
+ * - `prompt()` 负责可合并的对话输入，程序请求由本地 `execute()` 单独受理。
  * - 首条输入、运行中补充输入、排队到下一轮的输入，调用侧都使用同一结构。
  */
 
@@ -86,6 +86,8 @@ export type NormalizedAgentSessionPromptInput =
     actor: SessionPromptActor;
     /** canonical 输入主体；可信后台结果可在用户占用下明确写入 input。 */
     input_kind: "user" | "input";
+    /** 仅本地 Session.execute 可构造的受信程序提交，普通 prompt 不得注入。 */
+    program?: import("./SessionProgram.js").SessionProgramSubmission;
   };
 
 /**

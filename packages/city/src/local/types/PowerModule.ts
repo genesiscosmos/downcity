@@ -2,7 +2,7 @@
 import type { AgentBehavior } from "@downcity/agent";
 import type { ModelClient } from "@downcity/type";
 import type { Downtown } from "@downcity/downtown";
-import type { PowerDefinition } from "../../power/index.js";
+import type { PowerAction, PowerContext, PowerDefinition, PowerJsonValue, PowerLifecycleContext } from "../../power/index.js";
 
 /** 请求宿主补齐配置的字段，秘密值不进入普通配置记录。 */
 export interface PowerSourceConfigurationField {
@@ -29,12 +29,12 @@ export interface PowerSourceAgentDefinition {
 /** 标准 Downtown 的稳定条目身份由作者实例提供。 */
 export type PowerSourceDowntown = Downtown;
 
-/** Power Power 直接复用通用多协议 Renderer 声明。 */
+/** 由来源模块绑定目录身份后的能力定义。 */
 export interface SourcePowerDefinition extends PowerDefinition {}
 
-/** 内部能力所有权记录；作者默认导出唯一 Power，其余为具名附属导出。 */
+/** 内部能力所有权记录；目录贡献唯一 Power，附属导出共用同一装载代次。 */
 export interface PowerModule {
-  /** 唯一默认 Power 的内部列表，稳定 ID 与目录保持一致。 */
+  /** 唯一目录 Power 的内部列表，稳定 ID 与目录保持一致。 */
   powers?: readonly SourcePowerDefinition[];
   /** 可创建的 Agent 行为，不自动实例化。 */
   agents?: readonly PowerSourceAgentDefinition[];
@@ -62,5 +62,17 @@ export interface PowerSourceContext {
   on_dispose: (callback: () => void | Promise<void>, resource?: object) => void;
 }
 
-/** 唯一默认导出是一个 Power 实例或返回该实例的配置工厂。 */
-export type PowerSourceEntry = PowerDefinition | ((context: PowerSourceContext) => PowerDefinition | Promise<PowerDefinition>);
+/** 无框架依赖的短动作，隐式按写操作逐次审批；显式描述权限使用 PowerAction。 */
+export type PowerSourceAction = (input: PowerJsonValue, context: PowerContext) => PowerJsonValue | Promise<PowerJsonValue>;
+
+/** 受信本地源码的具名导出。模块 ID 来自目录，加载期配置只在 initialize 显式传入。 */
+export interface PowerSourceEntry extends Omit<PowerDefinition, "name" | "title" | "description" | "actions" | "initialize">, Omit<PowerModule, "powers"> {
+  /** 可选展示标题，缺省使用目录 ID。 */
+  readonly title?: string;
+  /** 可选说明，缺省为空。 */
+  readonly description?: string;
+  /** 公开动作；函数接收业务参数及本次调用上下文。 */
+  readonly actions?: Readonly<Record<string, PowerAction | PowerSourceAction>>;
+  /** 模块资源的创建入口；第二参数用于明确声明配置需求与读取来源密钥。 */
+  initialize?(context: PowerLifecycleContext, source: PowerSourceContext): void | Promise<void>;
+}

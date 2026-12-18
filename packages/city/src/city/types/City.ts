@@ -8,7 +8,8 @@ import type { ApplicationObject, ApplicationPolicy } from "../../application/typ
 import type { CityCreateAgent } from "@/city/types/CityCreateAgent.js";
 import type { CityHttpRuntimeOptions } from "@/city/transport/types/CityHttpRuntime.js";
 import type { CityRpcRuntimeOptions } from "@/city/transport/types/CityRpcRuntime.js";
-import type { Agent } from "@downcity/agent";
+import type { Agent, SessionProgramContext, SessionProgramExecutor } from "@downcity/agent";
+import type { PowerJsonValue, PowerActionResult } from "../../power/index.js";
 import type { TownOptions } from "@/town/types/Town.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
 import type { CityEnvironment } from "./CityEnvironment.js";
@@ -42,8 +43,16 @@ export interface CityOptions extends CityEnvironment {
   runtime?: CityRuntimeOptions;
 }
 
+/** 仅限已装配的本地宿主程序。动作继承本次 Session，不能从输入覆盖调用身份。 */
+export interface CityProgramContext extends SessionProgramContext {
+  /** 通过 City 的统一校验和审批路径执行；工具专属审批无法在程序中伪造。 */
+  run_action(power: string, action: string, payload?: PowerJsonValue): Promise<PowerActionResult>;
+}
+
 /** City 构造时可注入的 transport 扩展能力。 */
 export interface CityRuntimeOptions {
+  /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */
+  readonly program_executor?: (input: Parameters<SessionProgramExecutor>[0], context: CityProgramContext) => ReturnType<SessionProgramExecutor>;
   /** 宿主显式挂载的公开应用对象；真实服务不进入通用 PowerContext。 */
   application_objects?: readonly ApplicationObject[];
   /** 宿主应用能力授权策略；不能通过脚本或普通配置修改。 */

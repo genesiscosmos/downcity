@@ -8,6 +8,7 @@
  * - action 的 messages 与 output 分开返回，由 Executor 的统一边界分流。
  */
 
+import { PowerRegistry } from "../bin/power/core/PowerRegistry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { power_tool_input_schema } from "../bin/power/tool/PowerToolSchemas.js";
@@ -76,7 +77,7 @@ test("每个 power 生成一个以 power 名命名的工具，并派生动作描
       "env.list": create_action({ description: "List env.", returns: "{ b }", execute: async () => ({ success: true }) }),
     },
   });
-  const tools = { [power.name]: power.compile_tool(create_host()) };
+  const tools = { [power.name]: new PowerRegistry([power]).tools(create_host())[power.name] ?? null };
   assert.deepEqual(Object.keys(tools), ["catalog"]);
   assert.match(tools.catalog.description, /- env\.get: Read env\./u);
   assert.match(tools.catalog.description, /- env\.list: List env\./u);
@@ -89,7 +90,7 @@ test("没有动作的 power 不产生空壳工具", async () => {
     description: "No actions.",
     actions: {},
   });
-  assert.equal(power.compile_tool(create_host()), null);
+  assert.equal(new PowerRegistry([power]).tools(create_host())[power.name] ?? null, null);
 });
 
 test("工具省略 action 时返回动作索引，包含 access 与 returns", async () => {
@@ -112,7 +113,7 @@ test("工具省略 action 时返回动作索引，包含 access 与 returns", as
       }),
     },
   });
-  const tool = power.compile_tool(create_host());
+  const tool = new PowerRegistry([power]).tools(create_host())[power.name] ?? null;
   const result = await tool.execute({}, create_call_context());
   assert.equal(result.output.success, true);
   assert.equal(result.output.action, null);
@@ -144,7 +145,7 @@ test("power action 的 messages 原样交给统一 Tool Result 边界", async ()
       }),
     },
   });
-  const tool = power.compile_tool(create_host());
+  const tool = new PowerRegistry([power]).tools(create_host())[power.name] ?? null;
   const result = await tool.execute({ action: "emit", args: { text: "hi" } }, create_call_context());
   assert.equal(result.output.success, true);
   assert.deepEqual(result.output.data, { ok: true });
@@ -161,7 +162,7 @@ test("未知动作返回可读失败而不是抛错", async () => {
       only: create_action({ description: "Only.", returns: "{}", execute: async () => ({ success: true }) }),
     },
   });
-  const tool = power.compile_tool(create_host());
+  const tool = new PowerRegistry([power]).tools(create_host())[power.name] ?? null;
   const result = await tool.execute({ action: "absent" }, create_call_context());
   assert.equal(result.output.success, false);
   assert.match(result.output.error, /does not implement action/u);

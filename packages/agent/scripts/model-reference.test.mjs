@@ -22,7 +22,7 @@ test("来源经过 JSON 恢复仍能解析，账号不匹配时拒绝", async ()
 
 test("后台执行配置只持有能力与限制，不持有模型定义或模型快照", async () => {
   const profiles = new SessionExecutionProfiles();
-  const resources = { instruction: [], composer: {}, tools: {}, hooks: {} };
+  const resources = { instruction: [], composer: {}, tools: {}, session_hooks: {} };
   let resolved_context;
   profiles.register({ id: "test", version: 1, resolve: async context => { resolved_context = context; return resources; } });
   const selection = { execution_profile_id: "test", execution_profile_version: 1, creation_key: "job:test" };

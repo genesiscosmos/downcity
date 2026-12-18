@@ -34,13 +34,14 @@ export function to_power_view(power: PowerDefinition): PowerView {
     actions: Object.keys(power.actions || {}).sort((left, right) =>
       left.localeCompare(right),
     ),
-    pipelines: Object.keys(power.hooks?.pipeline || {}).sort((left, right) =>
+    watches: Object.keys(power.watches ?? {}).sort(),
+    pipelines: Object.keys(power.session_hooks?.pipeline || {}).sort((left, right) =>
       left.localeCompare(right),
     ),
-    guards: Object.keys(power.hooks?.guard || {}).sort((left, right) =>
+    guards: Object.keys(power.session_hooks?.guard || {}).sort((left, right) =>
       left.localeCompare(right),
     ),
-    effects: Object.keys(power.hooks?.effect || {}).sort((left, right) =>
+    effects: Object.keys(power.session_hooks?.effect || {}).sort((left, right) =>
       left.localeCompare(right),
     ),
     resolves: Object.keys(power.resolves || {}).sort((left, right) =>

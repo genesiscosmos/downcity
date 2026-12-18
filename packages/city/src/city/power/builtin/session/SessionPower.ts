@@ -9,21 +9,20 @@ import { z } from "zod";
 import { history_page, read_history_part } from "./SessionHistoryView.js";
 import type { SessionWorkContract } from "@downcity/agent";
 import { require_session_reader, session_work_caller, session_delegation_caller } from "./SessionCaller.js";
-import { Power, type PowerAction, type PowerActions, type PowerContext, type PowerJsonObject, type PowerJsonValue } from "@/power/index.js";
+import { type PowerDefinition, type PowerAction, type PowerActions, type PowerContext, type PowerJsonObject, type PowerJsonValue } from "@/power/index.js";
 import {
   session_start_input, session_input_schema, session_check_input,
   session_messages_input, session_part_input, session_archive_input, session_reply_input, session_stop_input,
 } from "./SessionSchemas.js";
 
 /** 由 City 注册的会话协作入口，动作能力与输入 Schema 一起发布。 */
-export class SessionPower extends Power {
+export class SessionPower implements PowerDefinition {
   readonly name = "session";
   readonly title = "Session";
   readonly description = "Read the current agent's sessions with check/messages, including Task and archived history. Chat can start autonomous Work Main Sessions. A Work Main first understands the complete task, then delegates bounded, independently actionable threads to Children while retaining substantive execution, integration, and verification. Complete simple or tightly coupled work directly; do not forward the entire task to one Child. Each Child stays scoped to one coherent job; assess user supplements before forwarding them. Use input only to continue that job; handle a different objective in Main or start a new Child. Task Sessions and Child Sessions cannot delegate. Input/reply/stop/archive only control directly created Work Sessions. Stopping a Chat reply does not stop its Main Sessions; explicitly stopping a Main also stops its Children. Execution results return automatically. Questions and approvals stay in the original Session for the user to handle. Use optional agent_id to start work with another Agent and address its directly created Work Sessions. Cross-agent reads and controls require the immutable direct parent relation and creation record; no foreign session lists. Exact IDs grant no authority.";
   readonly actions: PowerActions;
 
   constructor() {
-    super();
     this.actions = {
       start: this.action(session_start_input, "Start project work using the selected Agent model and permissions. Requires workspace_id and query; optional agent_id and title. Omit agent_id for the current Agent; discover other Agents with agent.list. Returns agent_id, session_id and delegation_id for exact follow-up addressing. Chat starts a Work Main. A Work Main must first understand the task and dependencies, then delegate only a bounded work thread with a specific goal, context, scope, expected output, and completion criteria. Retain substantive work and final integration; do not hand off the entire task or force a split. Create a new Child for a different objective; use input only for a direct continuation of an existing Child's assigned job. Task Sessions and Children cannot delegate. Select workspace_id from context.workspaces.list and write a self-contained query. Returns immediately; execution results return automatically. Questions and approvals stay in the original Session for the user to handle. Do not poll.", "write", async (args, context) => {
         const work = this.select_work(context, args.agent_id);

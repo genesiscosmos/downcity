@@ -18,8 +18,8 @@ const generate_schema = z.object({ text: z.string().trim().min(1).max(24000).opt
 import { capture_task, revise_task } from "./application/TaskIntakeService.js";
 import { recover_task_executions } from "./application/TaskExecutionRecovery.js";
 import { TaskPreparationCoordinator } from "./application/TaskPreparationCoordinator.js";
-import { Power, create_action } from "@downcity/city/power";
-import { SESSION_KIND_TASK, type AgentTool } from "@downcity/type";
+import { type PowerDefinition, create_action } from "@downcity/city/power";
+import { SESSION_KIND_TASK } from "@downcity/type";
 import { z } from "zod";
 import type { PowerJsonValue } from "@downcity/city/power";
 import type { TaskWorkspaceSnapshot } from "@/task/types/TaskWorkflow.js";
@@ -29,7 +29,6 @@ import type { TaskFact, TaskFactQuery } from "./types/TaskFact.js";
 import type {
   PowerActions,
   PowerAvailability,
-  PowerRuntimeHost,
   PowerContext,
   PowerLifecycleContext,
   PowerStorage,
@@ -55,7 +54,7 @@ import { register_task_workspace_actions } from "@/task/host/TaskWorkspaceAction
 const task_session_blocked_reason = "Task Sessions execute the current run and cannot manage tasks or schedules.";
 
 /** task power 类实现。 */
-export class TaskPower extends Power {
+export class TaskPower implements PowerDefinition {
   /** 当前 Power 稳定 ID。 */
   readonly name = "task";
 
@@ -68,7 +67,7 @@ export class TaskPower extends Power {
   readonly description = "Manages reusable tasks and their trigger runtime.";
 
   /** Task 运行时的授权限制，独立于任务管理工具是否可用。 */
-  readonly hooks = task_execution_hooks(() => this.require_lifecycle_context());
+  readonly session_hooks = task_execution_hooks(() => this.require_lifecycle_context());
 
   /** Task system 文本不承担 scheduler 启动副作用。 */
   readonly system = async (_context: PowerContext): Promise<string> =>
@@ -83,22 +82,8 @@ export class TaskPower extends Power {
       : [],
   });
 
-  /** 工具发现与直接工具调用使用相同边界，省略 action 的索引也不能绕过限制。 */
-  override compile_tool(host: PowerRuntimeHost): AgentTool | null {
-    const tool = super.compile_tool(host);
-    if (!tool) return null;
-    return {
-      ...tool,
-      is_available: (context) => context.session_kind !== SESSION_KIND_TASK,
-      execute: async (input, context) => {
-        if (context.session_kind === SESSION_KIND_TASK) {
-          const message = task_session_blocked_reason;
-          return { output: { success: false, power: this.name, error: message, message }, messages: [] };
-        }
-        return await tool.execute!(input, context);
-      },
-    };
-  }
+  /** 执行专用会话的工具发现和调用均由 City 拒绝，授权检查点仍保持生效。 */
+  readonly blocked_session_kinds = { [SESSION_KIND_TASK]: task_session_blocked_reason };
 
   /** Task Agent actions。 */
   readonly actions: PowerActions;
@@ -137,7 +122,6 @@ export class TaskPower extends Power {
   >;
 
   constructor(options?: TaskPowerOptions) {
-    super();
     this.options = options || {};
     this.notification_dispatcher = new TaskNotificationDispatcher(() => this.require_lifecycle_context(), this.options.notification_channel);
     this.actions = {

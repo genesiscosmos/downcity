@@ -20,6 +20,9 @@ function is_session_chat(descriptor: SessionDescriptor): boolean {
 
 /** 提交事实只决定一次关注事项更新；停止和内部执行不会产生重复交付。 */
 export function session_notification(agent_id: string, descriptor: SessionDescriptor | undefined, event: SessionTurnCommittedHookValue, session_title?: string): PowerNotificationInput | undefined {
+  // 后台程序由业务决定是否提醒；成功提交的原始 JSON 回执不能变成普通 Work 通知。
+  if (event.status === "completed" && event.messages?.some(message => message.role === "agent"
+    && message.parts.some(part => part.type === "input" && part.meta?.program))) return;
   if (!descriptor || event.status === "stopped" || !(is_session_chat(descriptor) || is_work_main(descriptor))) return;
   const failed = event.status === "failed";
   const reply = is_session_chat(descriptor) && !failed;

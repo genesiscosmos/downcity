@@ -38,8 +38,8 @@ export interface SessionExecutionProfileResources {
   composer?: SessionComposer;
   /** 提供时作为完整工具白名单；省略时沿用 Agent 已授权工具。 */
   tools?: Record<string, AgentTool>;
-  /** 提供时替换 hooks；省略时沿用 Agent 的 hooks。 */
-  hooks?: ToolHookSet;
+  /** 提供时替换 Session 检查点；省略时沿用 Agent 的 Session 检查点。 */
+  session_hooks?: ToolHookSet;
 }
 
 /** 仅供宿主注册的可信执行配置；模型输入不能提供此对象。 */

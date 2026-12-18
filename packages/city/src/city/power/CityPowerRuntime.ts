@@ -7,7 +7,7 @@
  *
  * 关键点（中文）
  * - 不存在全局生命周期屏障：单个 Power 的初始化只影响它自己。
- * - 不存在 execution lease：Power 被移除时正在执行的调用按各自实现收口。
+ * - 移除前由 Registry 等待已开始的 Action 和检查点处理器。
  */
 
 import { create_power_town } from "@/power/core/PowerTown.js";
@@ -297,6 +297,17 @@ export class CityPowerRuntime implements PowerRuntimeHost {
   /** 列出当前全部 power 快照。 */
   snapshots(): PowerSnapshot[] {
     return this.registry.snapshots();
+  }
+
+  /** 程序通过调用期身份借用同一目录和动作管线，不能绕过宿主的可用性检查。 */
+  async run_program_action(input: Parameters<CityPowerRuntime["run_action"]>[0]): Promise<PowerActionResult<PowerJsonValue>> {
+    return await this.with_record_execution(input.power, async record => {
+      const available = await this.registry.availability(this, input.site, input.power);
+      if (!available.available || this.require_power(input.power) !== record.power) {
+        return { success: false, error: available.reasons.join("; ") || "Power unavailable" };
+      }
+      return await this.run_action(input);
+    });
   }
 
   /** 执行一次 power action。 */

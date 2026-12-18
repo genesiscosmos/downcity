@@ -13,5 +13,9 @@ export interface PowerRuntimeRecord {
   /** Power 注册时间。 */
   registered_at: number;
   /** 当前记录是否已经从可见集合移除。 */
-  retired: boolean;
+  readonly retired: boolean;
+  /** 只在模块仍可调用时进入，真实异步操作退出时结束占用。 */
+  use<T>(operation: () => T | Promise<T>): Promise<T>;
+  /** 同步关闭当前代次的全部编译入口，等最后一个已开始操作退出。 */
+  retire(): Promise<void>;
 }

@@ -77,6 +77,8 @@ type AgentSessionsOptions = {
     logger: Logger;
     get_tools: () => Record<string, Tool>;
     get_workspace: () => WorkspaceRuntime | undefined;
+    /** 按当前 Agent 的宿主绑定解析程序执行端口。 */
+    get_program_executor: NonNullable<import("@/types/session/SessionOptions.js").SessionOptions["get_program_executor"]>;
     get_hooks: () => ToolHookSet;
     store: SessionStore;
   };
@@ -826,7 +828,8 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
         // 可信执行配置只冻结模型；审批策略始终属于实际执行 Agent。
         get approval_mode() { return executing_agent.approval_mode; },
       }) : this.agent,
-      get_hooks: () => { assert_profile(); return profile?.resources.hooks ?? context.get_hooks(); },
+      get_program_executor: profile ? undefined : context.get_program_executor,
+      get_hooks: () => { assert_profile(); return profile?.resources.session_hooks ?? context.get_hooks(); },
       completions: profile ? context.result_completions : context.completions,
       child_work: profile ? undefined : context.child_work,
       archive_session: async (session_id) => await this.archive({ id: session_id, type: resolved_descriptor.type }),

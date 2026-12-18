@@ -79,6 +79,12 @@ export class Agent {
   /** Agent 面向用户的 Session 创建入口。 */
   readonly sessions: AgentSessionCollection;
 
+  /** 持续规则由当前宿主恢复与投递，独立 Agent 不会隐式启动时钟。 */
+  get hooks(): import("@/types/agent/AgentHook.js").AgentHooks {
+    if (!this.work_host?.hooks) throw new Error("agent_hooks_unavailable");
+    return this.work_host.hooks;
+  }
+
   /** 宿主定义的 Agent 级 JSON 状态，与 Session 共用存储生命周期。 */
   get variables(): import("@/types/agent/AgentVariables.js").AgentVariables {
     if (this.dispose_promise) throw new Error("Agent is disposing");
@@ -187,7 +193,7 @@ export class Agent {
     this.custom_tools = options.tools && typeof options.tools === "object"
       ? { ...options.tools }
       : {};
-    const base_hooks = options.hooks ?? EMPTY_TOOL_HOOK_SET;
+    const base_hooks = options.session_hooks ?? EMPTY_TOOL_HOOK_SET;
     this.custom_hooks = {
       ...base_hooks,
       effect: {
@@ -204,6 +210,8 @@ export class Agent {
       if (!id || completion_ids.has(id)) throw new Error("Agent completion callbacks require unique, stable handler_id values");
       completion_ids.add(id);
     }
+    const local_executor = options.program_executor;
+    const get_program_executor = () => this.host ? this.host.program_executor : local_executor;
     this.session_manager = new AgentSessions({
       guard_resources: () => this.guard_background_resources(),
       has_pending_resources: () => this.has_pending_resources(),
@@ -241,6 +249,7 @@ export class Agent {
         if (!workspace) return {
           workspace_path: ".",
           child_work,
+          get_program_executor,
           completions: this.resolve_completions(),
           result_completions: this.resolve_completions().result_only_port(),
           logger: this.logger,
@@ -255,6 +264,7 @@ export class Agent {
         return {
           workspace_path: workspace.path,
           child_work,
+          get_program_executor,
           completions: this.resolve_completions(),
           result_completions: this.resolve_completions().result_only_port(),
           workspace_id: workspace.id,
@@ -342,7 +352,7 @@ export class Agent {
     this.agent_model = behavior.model;
     for (const key of Object.keys(this.custom_tools)) delete this.custom_tools[key];
     Object.assign(this.custom_tools, behavior.tools ?? {});
-    this.custom_hooks = behavior.hooks ?? EMPTY_TOOL_HOOK_SET;
+    this.custom_hooks = behavior.session_hooks ?? EMPTY_TOOL_HOOK_SET;
   }
 
   /** 返回 Agent 指令快照。 */

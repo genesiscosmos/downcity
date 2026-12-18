@@ -1,0 +1,66 @@
+/**
+ * Agent 私有规则与投递进度处于同一原子记录。内存、文件和数据库宿主共享校验与条件更新。
+ * 用当前快照比较写入，冲突时拒绝旧实例继续领取，不把不明状态当作空库覆盖。
+ */
+import { isDeepStrictEqual } from "node:util";
+import type { JsonValue, StorageProvider } from "@downcity/type";
+import { z } from "zod";
+import { clock_source } from "../clock/Clock.js";
+
+const identifier = z.string().trim().min(1).max(512);
+export const hook_rule = z.strictObject({
+  id: z.string().regex(/^[\w-][\w.-]{0,127}$/u),
+  workspace_id: identifier,
+  on: clock_source,
+  filter: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+  attention: z.string().trim().min(1).max(8192).optional(),
+  action: z.union([z.string().trim().min(1).max(32768), z.strictObject({ id: identifier, version: identifier })]),
+  paused: z.boolean().optional(),
+}).refine(rule => !rule.attention || typeof rule.action === "string", "attention requires a text action")
+  .refine(rule => Object.keys(rule.filter ?? {}).every(key => (rule.on.watch === "clock.at" ? ["at"] :
+    ["date", "time", "timezone", "weekday"]).includes(key)), "Unknown clock field");
+
+const run_schema = z.strictObject({
+  occurrence: identifier, version: z.uuid(), occurred_at: z.int(), request_id: identifier,
+  session_id: identifier.optional(), turn_id: identifier.optional(), error: identifier.optional(),
+  status: z.enum(["pending", "running", "done", "failed", "filtered", "cancelled"]),
+});
+export const hook_record = z.strictObject({ rule: hook_rule, version: z.uuid(), runs: z.array(run_schema) });
+const records_schema = z.array(hook_record).refine(items => new Set(items.map(item => item.rule.id)).size === items.length);
+
+/** 每个已绑定主体只打开自己的存储域；未配置记录后端时使用同一私有目录下的文件锁。 */
+export class HookStore {
+  private snapshot?: JsonValue;
+  private readonly records;
+  private readonly files;
+
+  constructor(storage: StorageProvider, agent_id: string) {
+    const path = ["agents", agent_id, "hooks"];
+    const scope = storage.records ? undefined : storage.open_scope(path);
+    this.records = storage.records?.(...path) ?? scope?.records;
+    this.files = scope?.files;
+  }
+
+  private async read_file(): Promise<JsonValue | undefined> {
+    if (!await this.files!.path_exists("rules.json")) return undefined;
+    return JSON.parse((await this.files!.read_file("rules.json")).toString("utf8"));
+  }
+
+  async load() {
+    this.snapshot = this.records ? await this.records.get("hooks", "rules") : await this.read_file();
+    return records_schema.parse(this.snapshot === undefined ? [] : this.snapshot);
+  }
+
+  async commit(items: readonly z.infer<typeof hook_record>[]): Promise<void> {
+    const next = JSON.parse(JSON.stringify(items)) as JsonValue;
+    if (this.records) {
+      if (!await this.records.compare_exchange("hooks", "rules", this.snapshot, next)) throw new Error("hook_store_changed");
+    } else {
+      await this.files!.with_file_lock("rules.lock", async () => {
+        if (!isDeepStrictEqual(this.snapshot, await this.read_file())) throw new Error("hook_store_changed");
+        await this.files!.write_file_atomically("rules.json", JSON.stringify(next));
+      });
+    }
+    this.snapshot = next;
+  }
+}

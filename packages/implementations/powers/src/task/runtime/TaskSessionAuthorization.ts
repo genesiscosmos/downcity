@@ -1,7 +1,7 @@
 /** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Town 授权。 */
 import { z } from "zod";
 import { is_model_reference, SESSION_HOOK_POINTS, SESSION_KIND_TASK } from "@downcity/type";
-import type { PowerHooks, PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
+import type { PowerSessionHooks, PowerLifecycleContext, PowerStorage } from "@downcity/city/power";
 import type { TaskDefinitionV1 } from "../types/Task.js";
 import { require_task_model } from "./TaskModelBinding.js";
 import { assert_execution_model } from "../../builtin/ExecutionModelAuthorization.js";
@@ -51,7 +51,7 @@ export async function authorize_task_session(storage: PowerStorage, task: TaskDe
 }
 
 /** 守卫使用模型请求捕获的身份，不读取 Agent 当前模型来代替本轮实际模型。 */
-export function task_execution_hooks(host: () => PowerLifecycleContext): PowerHooks {
+export function task_execution_hooks(host: () => PowerLifecycleContext): PowerSessionHooks {
   return { guard: { [SESSION_HOOK_POINTS.model_execution]: [async ({ context, value }) => {
     if (context.session?.kind !== SESSION_KIND_TASK) return;
     const current = host();

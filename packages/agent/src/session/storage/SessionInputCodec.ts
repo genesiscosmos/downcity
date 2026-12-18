@@ -28,6 +28,10 @@ const input_payload_schema = z.object({
   created_at: z.number().finite(),
   meta: z.object({
     from: session_prompt_actor_schema,
+    program: z.object({
+      ref: z.object({ id: z.string().min(1), version: z.string().min(1) }).strict(),
+      digest: z.string().regex(/^[a-f0-9]{64}$/u),
+    }).strict().optional(),
     powers: z.json().optional(),
     callback: z.json().optional(),
   }).strict().optional(),

@@ -31,6 +31,8 @@ export type AgentSessionConstructor = new (
  * 本地 Agent 构造参数。
  */
 export interface AgentOptions {
+  /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */
+  readonly program_executor?: import("@downcity/type").SessionProgramExecutor;
   /** 宿主同步取得执行租约；覆盖排队和整个 Turn，返回幂等释放函数。只读历史不调用。 */
   acquire_execution?: () => () => void;
   /** 用户指定的 Agent 审批策略；省略为 ask，所有 Session 每次审批读取当前值。仅向可信宿主暴露写入。 */
@@ -78,7 +80,7 @@ export interface AgentOptions {
    * - 与容器提供的 Power hooks 合并；同名检查点按「容器在前、自有在后」顺序执行。
    * - 不传入时只使用容器提供的 hooks。
    */
-  hooks?: ToolHookSet;
+  session_hooks?: ToolHookSet;
 
   /**
    * 调用方显式传入的静态基础指令。
