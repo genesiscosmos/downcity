@@ -87,6 +87,7 @@ export class KernelBrowserProvider implements BrowserProvider {
         throw new Error("Kernel returned an invalid browser CDP endpoint");
       }
       resource.delegate = new PlaywrightBrowserProvider({
+        dedicated_browser: true,
         cdp_url: body.cdp_ws_url,
         default_url: this.options.default_url,
         timeout_ms: this.options.timeout_ms,

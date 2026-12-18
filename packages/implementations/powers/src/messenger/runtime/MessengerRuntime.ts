@@ -23,6 +23,7 @@ import type { BaseMessengerChannel, IncomingMessengerMessage } from "@/messenger
 import { createTelegramBot } from "@/messenger/channels/telegram/Bot.js";
 import { createFeishuBot } from "@/messenger/channels/feishu/Feishu.js";
 import { MessengerAccessService } from "@/messenger/access/MessengerAccessService.js";
+import { MessengerReceived } from "./MessengerReceived.js";
 import { build_inbound_prompt_parts } from "./InboundPromptParts.js";
 import { build_messenger_environment_input } from "./MessengerEnvironment.js";
 import { MessengerStore } from "@/messenger/storage/MessengerStore.js";
@@ -59,6 +60,8 @@ export interface MessengerRuntimeAccountState {
 /** 一个 City 中唯一的 Messenger 可靠消息运行时。 */
 export class MessengerRuntime {
   /** 当前 Power 的唯一可靠状态 Store。 */
+  /** 共用当前账号运行时的接收记录。 */
+  readonly received: MessengerReceived;
   readonly store: MessengerStore;
   /** 本 Runtime 自行持有的 Agent 引用与短写准入。 */
   readonly agent_resources: MessengerAgentResources;
@@ -97,6 +100,7 @@ export class MessengerRuntime {
   /** 创建 Runtime 并打开生命周期 Store。 */
   constructor(private readonly context: PowerLifecycleContext) {
     this.store = new MessengerStore(context.storage.path);
+    this.received = new MessengerReceived(this.store);
     this.typing = new MessengerTyping(async (route) => {
       const connector = this.accounts.get(route.account_id)?.connector;
       if (!connector) return { success: false };
@@ -327,6 +331,7 @@ export class MessengerRuntime {
   /** 先禁止新增工作并停止连接，再等待所有回调和投递落盘后关闭 Store。 */
   private async run_dispose(): Promise<void> {
     this.disposed = true;
+    this.received.close();
     this.typing.dispose();
     await this.interactions.dispose();
     if (this.inbox_timer) clearInterval(this.inbox_timer);
@@ -471,12 +476,15 @@ export class MessengerRuntime {
       text: input.text,
       received_at,
     });
+    if (inserted.inserted) this.received.notify();
     if (!inserted.inserted && inserted.record.conversation_id) {
       return { chat_key: inserted.record.conversation_id, position: 0 };
     }
 
     const conversation = await this.resolve_conversation(account, input, received_at);
-    this.store.accept_inbound(inserted.record.inbound_id, conversation.conversation_id);
+    if (!this.store.accept_inbound(inserted.record.inbound_id, conversation.conversation_id)) {
+      return { chat_key: conversation.conversation_id, position: 0 };
+    }
     this.store.append_activity({
       account_id: account.account_id,
       conversation_id: conversation.conversation_id,

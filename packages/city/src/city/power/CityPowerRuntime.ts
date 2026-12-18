@@ -147,6 +147,7 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       tools: this.registry.tools(this),
       hooks: this.registry.hooks(this),
     });
+    this.options.sources_changed?.();
   }
   /** 返回 City 当前持有的唯一 Power 实例。 */
   private require_power(power_id_input: string): PowerDefinition | null {
@@ -177,6 +178,7 @@ export class CityPowerRuntime implements PowerRuntimeHost {
       tools: this.registry.tools(this),
       hooks: this.registry.hooks(this),
     });
+    this.options.sources_changed?.();
   }
 
   /**

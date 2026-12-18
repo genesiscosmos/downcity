@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
-import type { Browser, Locator, Page } from "playwright-core";
+import type { Browser, BrowserContext, Locator, Page } from "playwright-core";
 import type {
   BrowserAction,
   BrowserActInput,
@@ -138,6 +138,9 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
   /** 并发首次操作共享连接，避免连接迟到时覆盖其他连接。 */
   private connection: Promise<Browser> | null = null;
 
+  /** 同一连接下只新建一个上下文；远程端点的默认页和登录状态不属于此 provider。 */
+  private isolated?: Promise<BrowserContext>;
+
   /** 当前 provider 拥有的 session。 */
   private readonly sessions = new Map<string, PlaywrightBrowserSession>();
 
@@ -151,6 +154,7 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
     }
     this.options = {
       cdp_url,
+      dedicated_browser: options.dedicated_browser === true,
       default_url: String(options.default_url || DEFAULT_URL),
       timeout_ms: browser_timeout_ms(options.timeout_ms),
       max_observation_chars: normalize_max_chars(
@@ -179,13 +183,15 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
       );
     }
 
-    const context = browser.contexts()[0];
-    if (!context) {
-      throw create_session_error(
-        "resolve-context",
-        this.options.cdp_url,
-        "Playwright did not expose the browser's default context. Use a compatible Chromium CDP endpoint.",
-      );
+    let context: BrowserContext;
+    try {
+      context = this.options.dedicated_browser ? browser.contexts()[0]!
+        : await wait_for_browser(this.isolated_context(browser), signal);
+      if (!context || this.disposed || browser !== this.browser) throw new Error("Browser context unavailable");
+      signal.throwIfAborted();
+    } catch (error) {
+      throw create_session_error("resolve-context", this.options.cdp_url,
+        "the CDP endpoint could not provide the required browser context.", error);
     }
 
     let acquired_page: Page | undefined;
@@ -207,7 +213,7 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
       throw create_session_error(
         "create-page",
         this.options.cdp_url,
-        "the CDP endpoint does not support creating a page in its default context.",
+        "the CDP endpoint does not support creating a page in the selected context.",
         error,
       );
     }
@@ -331,6 +337,25 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
     return { provider: this.name, sessions };
   }
 
+  /** 并发调用共享初始化。断开或退出后迟到的上下文只可关闭，不能替换下一代。 */
+  private isolated_context(browser: Browser): Promise<BrowserContext> {
+    if (this.disposed || this.browser !== browser) throw new Error("Browser connection closed");
+    if (this.isolated) return this.isolated;
+    const pending = browser.newContext().then(async context => {
+      if (this.disposed || this.browser !== browser || this.isolated !== pending) {
+        await context.close().catch(() => undefined);
+        throw new Error("Browser connection closed");
+      }
+      context.once("close", () => {
+        if (this.isolated === pending) this.isolated = undefined;
+      });
+      return context;
+    });
+    this.isolated = pending;
+    void pending.catch(() => { if (this.isolated === pending) this.isolated = undefined; });
+    return pending;
+  }
+
   /** 关闭所有页面和 CDP 连接。 */
   async dispose(): Promise<void> {
     if (this.disposed) return;
@@ -340,6 +365,10 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
     this.sessions.clear();
     const browser = this.browser;
     this.browser = null;
+    const isolated = this.isolated;
+    this.isolated = undefined;
+    if (isolated) await run_browser_operation(3_000, undefined, signal =>
+      wait_for_browser(isolated.then(context => context.close()), signal)).catch(() => undefined);
     if (browser) await run_browser_operation(3_000, undefined, async (signal) => wait_for_browser(browser.close(), signal)).catch(() => undefined);
     // 连接中的实例由 get_browser 的 disposed 检查清理，不等待失联的连接。
   }
@@ -359,10 +388,12 @@ export class PlaywrightBrowserProvider implements BrowserProvider {
         await run_browser_operation(3_000, undefined, async (signal) => wait_for_browser(browser.close(), signal)).catch(() => undefined);
         throw new Error("PlaywrightBrowserProvider is disposed");
       }
+      this.isolated = undefined;
       this.browser = browser;
       browser.on("disconnected", () => {
         if (this.browser !== browser) return;
         this.browser = null;
+        this.isolated = undefined;
         this.sessions.clear();
       });
       return browser;

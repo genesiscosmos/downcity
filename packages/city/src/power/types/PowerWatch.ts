@@ -9,6 +9,8 @@ export interface PowerWatchEvent {
   readonly occurred_at?: number;
   /** 可回读的领域资源引用，不携带凭据。 */
   readonly ref?: string;
+  /** 有序来源的持久位置。接收者将它与发生项一起提交，不能以时间戳代替。 */
+  readonly cursor?: number;
   /** 允许用于预筛选的事实字段，应符合输出声明。 */
   readonly fields: PowerJsonObject;
 }
@@ -19,6 +21,8 @@ export interface PowerWatchSource {
   readonly input: Readonly<PowerJsonObject>;
   /** 结束该观察时发出的协作停止信号。 */
   readonly abort_signal: AbortSignal;
+  /** 从此位置之后读取。仅支持可恢复的有序来源，未指定时从当前末尾开始。 */
+  readonly after?: number;
   /** 等待 City 接收事实，不等待后续响应完成。 */
   emit(event: PowerWatchEvent): Promise<void>;
 }
@@ -35,8 +39,18 @@ export interface PowerWatchView {
   readonly output: PowerJsonObject;
 }
 
+/** 可恢复的来源只保留一份原始记录。查询是本地同步快照，不跨网络或启动任务。 */
+export interface PowerWatchJournal {
+  /** 当前最后一个已确认位置；新规则以此为起点。 */
+  position(): number;
+  /** 通过不可复用的来源 ID 重建已经接受的事实；记录丢失时返回空。 */
+  read(id: string): PowerWatchEvent | undefined;
+}
+
 /** 观察实现注册于模块，连接归模块，返回的停止操作只撤销当前监听。 */
 export interface PowerWatch extends Omit<PowerWatchView, "name"> {
+  /** 可选的持久日志。规则保存位置和 ID，无需复制消息正文。 */
+  readonly journal?: PowerWatchJournal;
   /** 启动后必须返回可等待的释放函数。 */
   start(source: PowerWatchSource): PowerWatchStop | Promise<PowerWatchStop>;
 }

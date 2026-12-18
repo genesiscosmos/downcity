@@ -4,7 +4,7 @@
  */
 import type { DatabaseSync } from "node:sqlite";
 
-const MESSENGER_STORE_SCHEMA_VERSION = "4";
+const MESSENGER_STORE_SCHEMA_VERSION = "5";
 
 /** 配置连接，并在同一事务中完成建表、历史结构升级和版本提交。 */
 export function ensure_messenger_schema(database: DatabaseSync): void {
@@ -18,6 +18,18 @@ export function ensure_messenger_schema(database: DatabaseSync): void {
     upgrade_inbox_identity(database);
     upgrade_outbox_target(database);
     database.exec(`
+      -- 按实际接收提交排序，避免异步会话解析倒序完成时跳过较早插入的消息。
+      CREATE TABLE IF NOT EXISTS messenger_received (
+        position INTEGER PRIMARY KEY AUTOINCREMENT,
+        inbound_id TEXT UNIQUE NOT NULL REFERENCES messenger_inbox(inbound_id) ON DELETE CASCADE,
+        account_id TEXT NOT NULL
+      );
+      -- 仅首次真实插入产生位置，与入站记录共用一次原子提交，不依赖后续对话路由。
+      CREATE TRIGGER IF NOT EXISTS messenger_inbox_received AFTER INSERT ON messenger_inbox
+      BEGIN
+        INSERT INTO messenger_received(inbound_id, account_id) VALUES (NEW.inbound_id, NEW.account_id);
+      END;
+      CREATE INDEX IF NOT EXISTS messenger_received_account_idx ON messenger_received(account_id, position);
       CREATE INDEX IF NOT EXISTS messenger_inbox_ready_idx
       ON messenger_inbox(status, available_at, created_at);
     `);

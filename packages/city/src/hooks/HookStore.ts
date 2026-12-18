@@ -11,21 +11,22 @@ const identifier = z.string().trim().min(1).max(512);
 export const hook_rule = z.strictObject({
   id: z.string().regex(/^[\w-][\w.-]{0,127}$/u),
   workspace_id: identifier,
-  on: clock_source,
+  on: z.union([clock_source, z.strictObject({ watch: z.literal("messenger.received"), account_id: identifier.optional() })]),
   filter: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   attention: z.string().trim().min(1).max(8192).optional(),
   action: z.union([z.string().trim().min(1).max(32768), z.strictObject({ id: identifier, version: identifier })]),
   paused: z.boolean().optional(),
 }).refine(rule => !rule.attention || typeof rule.action === "string", "attention requires a text action")
   .refine(rule => Object.keys(rule.filter ?? {}).every(key => (rule.on.watch === "clock.at" ? ["at"] :
-    ["date", "time", "timezone", "weekday"]).includes(key)), "Unknown clock field");
+    rule.on.watch === "clock.daily" ? ["date", "time", "timezone", "weekday"] :
+    ["account_id", "provider", "chat_id", "chat_type", "thread_id", "sender_id", "message_id", "text"]).includes(key)), "Unknown source field");
 
 const run_schema = z.strictObject({
   occurrence: identifier, version: z.uuid(), occurred_at: z.int(), request_id: identifier,
   session_id: identifier.optional(), turn_id: identifier.optional(), error: identifier.optional(),
   status: z.enum(["pending", "running", "done", "failed", "filtered", "cancelled"]),
 });
-export const hook_record = z.strictObject({ rule: hook_rule, version: z.uuid(), runs: z.array(run_schema) });
+export const hook_record = z.strictObject({ rule: hook_rule, version: z.uuid(), cursor: z.int().nonnegative().optional(), runs: z.array(run_schema) });
 const records_schema = z.array(hook_record).refine(items => new Set(items.map(item => item.rule.id)).size === items.length);
 
 /** 每个已绑定主体只打开自己的存储域；未配置记录后端时使用同一私有目录下的文件锁。 */

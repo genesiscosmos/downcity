@@ -16,6 +16,7 @@ import { read_messenger_accounts_config } from "./accounts/MessengerAccountConfi
 import { FeishuAppRegistrationService } from "./accounts/FeishuAppRegistration.js";
 import { register_messenger_account_host_actions } from "./host/MessengerAccountHostActions.js";
 import { MessengerInteractionManagement } from "./runtime/MessengerInteractionManagement.js";
+import { received_watch } from "./runtime/MessengerReceived.js";
 import { MessengerRuntime } from "./runtime/MessengerRuntime.js";
 import { buildMessengerPowerSystem } from "./runtime/MessengerPowerSystem.js";
 import { create_messenger_agent_actions } from "./runtime/MessengerAgentActions.js";
@@ -24,6 +25,7 @@ import { create_messenger_agent_actions } from "./runtime/MessengerAgentActions.
 export class MessengerPower implements PowerDefinition {
   /** Power 稳定 ID。 */
   readonly name = "messenger";
+  readonly watches = { received: received_watch(() => this.require_runtime().received) };
 
   /** 宿主按所有者端口注册，引用与入口关闭均由 Messenger Runtime 负责。 */
   get agent_resources() { return this.require_runtime().agent_resources; }

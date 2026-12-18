@@ -88,4 +88,4 @@ export type { CityRpcRuntimeOptions } from "./city/transport/types/CityRpcRuntim
 export type { AgentResourceOwner, AgentResourceFinding } from "./city/types/AgentResourceOwner.js";
 
 export { clock } from "./clock/Clock.js";
-export type { AgentHook, AgentHooks, AgentHookView, AgentHookRun, ClockSource } from "@downcity/agent";
+export type { AgentHook, AgentHooks, AgentHookView, AgentHookRun, ClockSource, MessengerSource } from "@downcity/agent";

@@ -149,6 +149,9 @@ export class City implements CityRuntime {
       has_action: (action_id) => this.has_city_action(action_id),
     });
     this.power_runtime = new CityPowerRuntime({
+      sources_changed: () => {
+        for (const runtime of this.hook_runtimes.values()) runtime.refresh_sources();
+      },
       city_id: this.city_id,
       storage: this.storage,
       user: options.persistence?.user ?? create_city_user(this.storage),
@@ -281,7 +284,20 @@ export class City implements CityRuntime {
    * 文件资源统一使用当前 Agent/Power 的 storage.files。
    */
   private create_city_powers(create_agent?: CityRuntimeOptions["create_agent"]): PowerDefinition[] {
-    return [new ContextPower(this.context_runtime), new AiPower(), new AgentPower(create_agent), new SessionPower()];
+    const agent_power = new AgentPower((context, workspace_id) => {
+      this.assert_active();
+      context.call.abort_signal.throwIfAborted();
+      const agent = this.require_agent(context.agent.id);
+      const caller = context.session;
+      const chat = caller?.type === "chat" ? agent.sessions.peek(caller.id, "chat") : undefined;
+      if (!chat || chat.kind !== "desktop" || !context.turn?.id || !context.call.tool_call_id) {
+        throw new Error("hook_desktop_chat_required");
+      }
+      if (chat.workspace_id && chat.workspace_id !== workspace_id) throw new Error("hook_workspace_mismatch");
+      this.assert_resource_access?.(agent.id, workspace_id);
+      return agent;
+    }, create_agent);
+    return [new ContextPower(this.context_runtime), new AiPower(), agent_power, new SessionPower()];
   }
 
   /**
@@ -601,9 +617,10 @@ export class City implements CityRuntime {
     const hooks = new AgentHookRuntime(agent, this.storage, this.clock, {
       execute: this.hook_executor,
       ready: this.clock_ready,
-      check: workspace_id => {
+      messages: () => this.powers.get("messenger")?.watches?.received,
+      check: (workspace_id, on) => {
         this.assert_active();
-        if (this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");
+        if (on.watch !== "messenger.received" && this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");
         if (this.require_agent(agent.id) !== agent) throw new Error("hook_owner_changed");
         this.assert_resource_access?.(agent.id, workspace_id);
         if (!this.resolve_workspace && !this.get_workspace(workspace_id)) throw new Error("hook_workspace_unavailable");

@@ -16,14 +16,22 @@ export type ClockSource = {
   readonly timezone: string;
 };
 
+/** 只观察 Messenger 已接收的入站消息；不改变原有会话的回复归属。 */
+export interface MessengerSource {
+  /** 以 Messenger Inbox 的首次接收记录作为发生项。 */
+  readonly watch: "messenger.received";
+  /** 指定 Bot 账号的稳定 ID；省略时包含所有已接入账号。 */
+  readonly account_id?: string;
+}
+
 /** 每个 Agent 内只维护一份权威规则，事件内容不能改变工作归属。 */
 export interface AgentHook {
   /** 当前主体内稳定的规则标识。 */
   readonly id: string;
   /** 工作使用的项目，保存和执行时分别核验访问权。 */
   readonly workspace_id: string;
-  /** 宿主可直接解析的时间来源。 */
-  readonly on: ClockSource;
+  /** 时间或已接收消息的来源。 */
+  readonly on: ClockSource | MessengerSource;
   /** 在创建 Session 前对事实字段逐项精确匹配，所有条件必须同时成立。 */
   readonly filter?: Readonly<Record<string, string | number | boolean>>;
   /** 仅用于文本响应，在同一次模型请求中判断是否需要行动。 */
@@ -36,7 +44,7 @@ export interface AgentHook {
 
 /** 一次发生项的执行索引；正文与程序输出只在 Work Session 保留。 */
 export interface AgentHookRun {
-  /** 来源发生项，按绝对时刻或时区内本地日期去重。 */
+  /** 来源发生项，按时刻、本地日期或入站记录 ID 去重。 */
   readonly occurrence: string;
   /** 受理这次发生项的规则版本。 */
   readonly version: string;

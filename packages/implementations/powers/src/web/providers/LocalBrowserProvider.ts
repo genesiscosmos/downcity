@@ -221,6 +221,7 @@ export class LocalBrowserProvider implements BrowserProvider {
   /** 用统一页面参数创建 Playwright CDP Provider。 */
   private create_delegate(cdp_url: string): PlaywrightBrowserProvider {
     return new PlaywrightBrowserProvider({
+      dedicated_browser: true,
       cdp_url,
       ...(this.options.default_url ? { default_url: this.options.default_url } : {}),
       ...(this.options.timeout_ms !== undefined ? { timeout_ms: this.options.timeout_ms } : {}),

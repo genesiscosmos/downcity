@@ -118,8 +118,39 @@ test.beforeEach(() => {
   current_browser = create_browser();
 });
 
+test("共享 CDP 端点只在各自隔离环境中开页，关闭一个不影响另一个", async () => {
+  const contexts = [];
+  current_browser.newContext = async () => {
+    const context = { ...create_browser().context, once() {}, newPage: async () => create_page() };
+    contexts.push(context);
+    return context;
+  };
+  const options = { cdp_url: "http://127.0.0.1:9222" };
+  const a = new PlaywrightBrowserProvider(options);
+  const b = new PlaywrightBrowserProvider(options);
+  await Promise.all([a.create_session({}), a.create_session({})]);
+  assert.equal(contexts.length, 1);
+  await b.create_session({});
+  assert.equal(contexts.length, 2);
+  assert.equal(current_browser.context.new_page_calls, 0);
+  await a.dispose();
+  assert.equal(contexts[0].closed, true);
+  assert.equal(contexts[1].closed, false);
+  await b.dispose();
+  assert.equal(contexts[1].closed, true);
+  assert.equal(current_browser.context.closed, false);
+});
+
+test("远程 CDP 不支持隔离时禁止回退到默认登录环境", async () => {
+  const provider = new PlaywrightBrowserProvider({ cdp_url: "http://127.0.0.1:9222" });
+  await assert.rejects(provider.create_session({}), /during resolve-context/);
+  assert.equal(current_browser.context.new_page_calls, 0);
+  await provider.dispose();
+});
+
 test("连接传递 timeout 和 noDefaults，并在默认 context 创建独占 page", async () => {
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
     timeout_ms: 4_000,
   });
@@ -157,6 +188,7 @@ test("连接传递 timeout 和 noDefaults，并在默认 context 创建独占 pa
 
 test("元素 ref 只在对应 observation generation 内有效", async () => {
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
   });
   const created = await provider.create_session({});
@@ -192,6 +224,7 @@ test("元素 ref 只在对应 observation generation 内有效", async () => {
 test("默认 context 不存在时返回 resolve-context 且不创建隔离 context", async () => {
   current_browser = create_browser({ contexts: () => [] });
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "ws://user:password@127.0.0.1:9222/devtools/browser/id?token=secret",
   });
 
@@ -215,6 +248,7 @@ test("page 创建失败时返回 create-page 且保留默认 context", async () 
     );
   };
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "ws://user:password@127.0.0.1:9222/devtools/browser/id?token=secret",
   });
 
@@ -242,6 +276,7 @@ test("页面初始化失败时关闭新 page 并复用 browser connection", asyn
     return current_browser.context.new_page_calls === 1 ? first_page : second_page;
   };
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
   });
 
@@ -266,6 +301,7 @@ test("连接失败返回脱敏 connect 错误", async () => {
     "connect ECONNREFUSED ws://user:pass@127.0.0.1:9222/devtools/browser/id?token=secret",
   );
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "ws://user:password@127.0.0.1:9222/devtools/browser/id?token=secret",
   });
 
@@ -282,6 +318,7 @@ test("连接失败返回脱敏 connect 错误", async () => {
 
 test("browser disconnected 后清理 session registry", async () => {
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
   });
   const result = await provider.create_session({});
@@ -297,6 +334,7 @@ test("browser disconnected 后清理 session registry", async () => {
 test("旧 browser 延迟断开不会清理新连接的 session", async () => {
   const first_browser = current_browser;
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
   });
   await provider.create_session({});
@@ -313,6 +351,7 @@ test("旧 browser 延迟断开不会清理新连接的 session", async () => {
 
 test("dispose 关闭 provider page 和 CDP connection，不关闭默认 context", async () => {
   const provider = new PlaywrightBrowserProvider({
+    dedicated_browser: true,
     cdp_url: "http://127.0.0.1:9222",
   });
   await provider.create_session({});

@@ -14,7 +14,9 @@ export interface HookHost {
   /** 只等待时钟发布，不与其他 Power 初始化相互等待。 */
   readonly ready: Promise<void>;
   /** 只校验所有者和资源授权，未命中时不创建 Workspace。 */
-  check(workspace_id: string): void;
+  check(workspace_id: string, on: HookRecord["rule"]["on"]): void;
+  /** 当前已发布的接收来源，不为观察者创建新连接。 */
+  messages(): import("../../power/index.js").PowerWatch | undefined;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
   enter(workspace_id: string): Promise<WorkspaceRuntime>;
   /** 已配置的宿主程序执行器，文本规则不依赖它。 */
@@ -32,3 +34,7 @@ export interface HookDelivery {
   /** 绑定实际创建的本地 Work Session。 */
   readonly session_id: string;
 }
+
+/** 城市核对真实调用者及资源权限后，只返回当前主体自己的规则入口。 */
+export type ResolveChatHooks = (context: import("../../power/index.js").PowerContext,
+  workspace_id: string) => Pick<import("@downcity/agent").Agent, "hooks" | "sessions">;

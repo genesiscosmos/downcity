@@ -308,19 +308,31 @@ export class MessengerStore {
     return row ? to_inbox(row) : null;
   }
 
-  /** 将已通过 Access 的消息绑定 Conversation 并置为待处理。 */
-  accept_inbound(inbound_id: string, conversation_id: string): void {
-    this.database.prepare(`
-      UPDATE messenger_inbox
-      SET conversation_id = ?, status = 'pending', available_at = ?,
-          lease_expires_at = NULL, error = NULL, updated_at = ?
-      WHERE inbound_id = ?
-    `).run(
-      normalize_required(conversation_id, "conversation_id"),
-      Date.now(),
-      Date.now(),
-      normalize_required(inbound_id, "inbound_id"),
-    );
+  /** 仅首次绑定 Conversation 时启动回复；并发重投不得复位已被领取的任务。 */
+  accept_inbound(inbound_id: string, conversation_id: string): boolean {
+    const now = Date.now();
+    const result = this.database.prepare(`
+      UPDATE messenger_inbox SET conversation_id = ?, status = 'pending', available_at = ?,
+        lease_expires_at = NULL, error = NULL, updated_at = ?
+      WHERE inbound_id = ? AND conversation_id IS NULL
+    `).run(normalize_required(conversation_id, "conversation_id"), now, now, normalize_required(inbound_id, "inbound_id"));
+    return Number(result.changes) > 0;
+  }
+
+  /** 新规则从接收日志末尾开始；旧版 Inbox 数据不作为新消息再发布。 */
+  received_position(): number {
+    const row = this.database.prepare("SELECT MAX(position) AS position FROM messenger_received").get();
+    return Number(row?.position ?? 0);
+  }
+
+  /** 每次只读取下一条，规则落盘后才能前进。可选账号条件直接使用索引。 */
+  next_received(after: number, account_id?: string) {
+    const row = account_id ? this.database.prepare(`
+      SELECT position, inbound_id FROM messenger_received WHERE account_id = ? AND position > ? ORDER BY position LIMIT 1
+    `).get(account_id, after) : this.database.prepare(`
+      SELECT position, inbound_id FROM messenger_received WHERE position > ? ORDER BY position LIMIT 1
+    `).get(after);
+    return row ? { cursor: Number(row.position), id: String(row.inbound_id) } : undefined;
   }
 
   /** 领取下一条可执行 Inbox，并为其建立有限时 lease。 */
