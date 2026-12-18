@@ -50,7 +50,8 @@ export function create_local_node_template_files(
           typecheck: "tsc -p tsconfig.json --noEmit",
         },
         dependencies: {
-          "@downcity/downtown": "latest",
+          // parse_ai_presets 从 1.6.22 起导出，latest 可能受 pnpm 发布等待期影响。
+          "@downcity/downtown": "^1.6.22",
           "@downcity/database-sqlite": "latest",
           "@downcity/services": "latest",
           "@hono/node-server": "latest",
@@ -61,6 +62,10 @@ export function create_local_node_template_files(
           typescript: "latest",
         },
       }),
+    },
+    {
+      path: "pnpm-workspace.yaml",
+      content: "allowBuilds:\n  esbuild: true\n",
     },
     {
       path: "tsconfig.json",

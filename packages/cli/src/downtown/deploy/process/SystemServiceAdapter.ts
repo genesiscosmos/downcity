@@ -368,13 +368,12 @@ export async function start_system_service(input: SystemServiceSpec): Promise<vo
       } else {
         await write_definition(info.startup_path, render_system_service(spec, info));
         await systemd_command(["daemon-reload"]);
-        // show loads a newly installed unit before reset-failed requires it to exist.
         const installed = await inspect_systemd(spec, info);
         if (!installed.registered) throw new Error("systemd did not load the installed unit");
         await systemd_command([spec.auto_start ? "enable" : "disable", info.id]);
         if (!spec.auto_start) for (const link_path of await default_target_links(info)) await rm(link_path);
-        // Explicit deploy/restart must also recover from a previous native start limit.
-        await systemd_command(["reset-failed", info.id]);
+        // systemd can unload inactive units after show. Only failed units need a reset.
+        if (installed.state === "failed") await systemd_command(["reset-failed", info.id]);
         await systemd_command(["restart", "--no-block", info.id]);
       }
       await wait_for_service_state(spec, info, "active", info.manager === "systemd" ? previous.pid : undefined);

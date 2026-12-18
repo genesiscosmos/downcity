@@ -63,6 +63,10 @@ export function create_cloudflare_workers_template_files(
       }),
     },
     {
+      path: "pnpm-workspace.yaml",
+      content: "allowBuilds:\n  esbuild: true\n  workerd: true\n",
+    },
+    {
       path: "tsconfig.json",
       content: json_file({
         compilerOptions: {
@@ -134,9 +138,11 @@ function create_downtown(env: Env): Downtown {
   const database = new Database({ binding: env.DB });
   const downtown = new Downtown({ database, database_initialization: "prepared" });
   downtown.queue.use({
-    send: (message) => env.DOWNCITY_QUEUE.send(message, message.delay_ms
-      ? { delaySeconds: Math.ceil(message.delay_ms / 1000) }
-      : undefined),
+    send: async (message) => {
+      await env.DOWNCITY_QUEUE.send(message, message.delay_ms
+        ? { delaySeconds: Math.ceil(message.delay_ms / 1000) }
+        : undefined);
+    },
   });
   const public_url_prefix = env.DOWNCITY_STORAGE_PUBLIC_URL_PREFIX?.trim();
   if (public_url_prefix) {

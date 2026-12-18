@@ -21,7 +21,7 @@ export interface RunCommandParams {
   cwd: string;
   /** 额外环境变量。 */
   env?: Record<string, string | undefined>;
-  /** 是否捕获 stdout。 */
+  /** 捕获两路输出；成功只返回 stdout，失败时保留两路诊断。 */
   capture?: boolean;
   /** 进度输出中展示的命令；敏感命令可使用脱敏说明。 */
   display_command?: string;
@@ -50,16 +50,8 @@ export async function runCommand(params: RunCommandParams): Promise<string> {
 
     let stdout = "";
     let stderr = "";
-    if (params.capture && child.stdout) {
-      child.stdout.on("data", (chunk) => {
-        stdout += String(chunk);
-      });
-    }
-    if (params.capture && child.stderr) {
-      child.stderr.on("data", (chunk) => {
-        stderr += String(chunk);
-      });
-    }
+    child.stdout?.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr?.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
 
     child.on("error", (error) => {
       reject(new CliError({
@@ -68,7 +60,8 @@ export async function runCommand(params: RunCommandParams): Promise<string> {
       }));
     });
 
-    child.on("exit", (code) => {
+    // exit 时管道可能还有未读数据，等 close 后再汇总 pnpm 和 tsc 的诊断。
+    child.on("close", (code) => {
       if (code === 0) {
         resolve(params.capture ? stdout.trim() : "");
         return;
@@ -77,8 +70,8 @@ export async function runCommand(params: RunCommandParams): Promise<string> {
         title: `${params.label} failed`,
         note: params.suppress_error_output
           ? "Database preparation failed. Check prepare_database, the migrated active owner and remote binding support; use database_url_env for an independent PostgreSQL connection. Connection details are suppressed."
-          : stderr.trim() || stdout.trim() || `Command exited with code ${code ?? "unknown"}.`,
-        fix: params.command,
+          : [stderr.trim(), stdout.trim()].filter(Boolean).join("\n") || `Command exited with code ${code ?? "unknown"}.`,
+        fix: params.display_command ?? params.command,
       }));
     });
   }));

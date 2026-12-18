@@ -86,10 +86,13 @@ export async function start_release_process(input: LocalReleaseLaunch): Promise<
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
       const receipt = await read_service_receipt(config);
-      const state = await inspect_system_service(spec);
       if (receipt?.state === "rate_limited") throw new Error("System service reached its restart limit");
-      if (receipt && state.active && state.pid === receipt.pid && ["starting", "running"].includes(receipt.state)) {
-        return { pid: receipt.pid, instance_id: receipt.instance_id };
+      // starting 期间运行器仍在校验产物；应用进程启动后才开始计算健康检查时间。
+      if (receipt?.state === "running") {
+        const state = await inspect_system_service(spec);
+        if (state.active && state.pid === receipt.pid) {
+          return { pid: receipt.pid, instance_id: receipt.instance_id };
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
