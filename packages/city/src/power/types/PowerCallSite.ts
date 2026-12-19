@@ -90,6 +90,8 @@ export interface PowerRuntimeHost {
    * 由来源身份派生本次调用，都在这里完成。
    */
   context_for(power_id: string, site: PowerCallSite): PowerContext;
+  /** 在实际执行动作前复核宿主持久化的调用身份。 */
+  check_action?(power: string, action: string, site: PowerCallSite): Promise<void>;
 
   /** 为指定调用来源构造 Power 之间的调用面。 */
   powers_for(site: PowerCallSite): PowerCityPowers;

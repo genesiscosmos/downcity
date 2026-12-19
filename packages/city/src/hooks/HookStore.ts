@@ -12,16 +12,24 @@ export const hook_rule = z.strictObject({
   id: z.string().regex(/^[\w-][\w.-]{0,127}$/u),
   workspace_id: identifier,
   on: z.union([clock_source, z.strictObject({ watch: z.literal("messenger.received"), account_id: identifier.optional() })]),
+  deadline: z.strictObject({
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
+    action: z.string().trim().min(1).max(32768),
+    messenger: z.strictObject({ account_id: identifier, chat_id: identifier, thread_id: identifier.optional() }).optional(),
+  }).optional(),
   filter: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   attention: z.string().trim().min(1).max(8192).optional(),
   action: z.union([z.string().trim().min(1).max(32768), z.strictObject({ id: identifier, version: identifier })]),
   paused: z.boolean().optional(),
 }).refine(rule => !rule.attention || typeof rule.action === "string", "attention requires a text action")
+  .refine(rule => !rule.deadline || (rule.on.watch === "clock.daily" && rule.deadline.time > rule.on.time && !rule.attention),
+    "deadline requires clock.daily, a later same-day time and no conditional attention")
   .refine(rule => Object.keys(rule.filter ?? {}).every(key => (rule.on.watch === "clock.at" ? ["at"] :
     rule.on.watch === "clock.daily" ? ["date", "time", "timezone", "weekday"] :
     ["account_id", "provider", "chat_id", "chat_type", "thread_id", "sender_id", "message_id", "text"]).includes(key)), "Unknown source field");
 
 const run_schema = z.strictObject({
+  phase: z.enum(["start", "deadline"]).optional(), issue: identifier.optional(), delivery_id: identifier.optional(),
   occurrence: identifier, version: z.uuid(), occurred_at: z.int(), request_id: identifier,
   session_id: identifier.optional(), turn_id: identifier.optional(), error: identifier.optional(),
   status: z.enum(["pending", "running", "done", "failed", "filtered", "cancelled"]),

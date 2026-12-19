@@ -166,6 +166,13 @@ export class CityCore implements CityRuntime {
       has_action: (action_id) => this.has_city_action(action_id),
     });
     this.power_runtime = new CityPowerRuntime({
+      check_action: async (power, action, site) => {
+        if (power === "messenger" && action === "send" && site.session_id && site.agent_id) {
+          const hooks = this.hook_runtimes.get(site.agent_id);
+          if (!hooks) throw new Error("hook_owner_unavailable");
+          await hooks.check_delivery(site.session_id, site.turn_id);
+        }
+      },
       sources_changed: () => {
         for (const runtime of this.hook_runtimes.values()) runtime.refresh_sources();
       },
@@ -673,6 +680,10 @@ export class CityCore implements CityRuntime {
       ready: Promise.all([this.clock_ready, this.generated.ready]).then(() => undefined),
       has_program: ref => ref.id.startsWith("gen_") ? this.generated.available(ref) : this.runtime_program_available,
       messages: () => this.powers.get("messenger")?.watches?.received,
+      can_deliver: () => {
+        const actions = this.powers.get("messenger")?.actions;
+        return Boolean(actions?.send && actions.receipt?.access === "read");
+      },
       check: (workspace_id, on) => {
         this.assert_active();
         if (on.watch !== "messenger.received" && this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");

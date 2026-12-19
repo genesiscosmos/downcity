@@ -359,6 +359,13 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     }, this.session_parent_keys(descriptor));
   }
 
+  /** 已删除的业务规则、改名和历史裁剪均不改变普通 Work 的宿主创建身份。 */
+  async matches_creation(session_id: string, prefix: string): Promise<boolean> {
+    if (!prefix.trim()) throw new Error("session_creation_prefix_required");
+    const { store } = this.resolve_session_context({ type: SESSION_TYPE_WORK, kind: SESSION_KIND_WORK });
+    return await store.matches_creation(session_id, `ordinary:${prefix}`);
+  }
+
   /** 普通宿主 Work 的持久幂等创建；不附加父子关系或执行 profile。 */
   async ensure_session(input: {
     /** 宿主业务键，连同用途稳定保存；相同键不允许更换归属。 */

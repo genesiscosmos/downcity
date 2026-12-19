@@ -33,6 +33,8 @@ export interface MessengerOutboundTarget {
 
 /** 发起方声明的有序消息。 */
 export interface MessengerSendInput extends MessengerOutboundTarget {
+  /** 单段文本交付的业务身份；同一主体、项目与目标下重复提交只返回首条发件记录。 */
+  once_key?: string;
   /** 有序正文和附件内容；至少包含一个内容块。 */
   content: MessengerContentBlock[];
   /** 最早允许开始投递的 Unix 毫秒时间。 */

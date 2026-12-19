@@ -13,16 +13,10 @@ import type { MessengerChannelContentParams } from "@/messenger/types/MessengerC
 import { preflight_messenger_content } from "../ContentPreflight.js";
 import { parseTelegramMessageId } from "./TelegramInbound.js";
 
-const TELEGRAM_SEND_MAX_ATTEMPTS = 3;
-const TELEGRAM_SEND_RETRY_DELAYS_MS = [1_000, 3_000];
 /** 普通 Bot API 请求的整体超时。 */
 const TELEGRAM_REQUEST_TIMEOUT_MS = 30_000;
 /** 附件上传与文件下载的整体超时。 */
 const TELEGRAM_TRANSFER_TIMEOUT_MS = 5 * 60_000;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 /**
  * Telegram API 客户端。
@@ -129,61 +123,6 @@ export class TelegramApiClient {
   }
 
   /**
-   * 发送类 JSON 请求的短重试。
-   *
-   * 关键点（中文）
-   * - 只重试网络抖动 / Telegram 5xx 这类瞬时失败。
-   * - 不重试 Telegram 4xx，避免 Markdown 参数错误、权限错误等被重复打扰。
-   */
-  private async requestSendJson<T>(
-    method: string,
-    data: Record<string, unknown>,
-  ): Promise<T> {
-    let lastError: unknown;
-    for (let attempt = 0; attempt < TELEGRAM_SEND_MAX_ATTEMPTS; attempt += 1) {
-      try {
-        return await this.requestJson<T>(method, data);
-      } catch (error) {
-        lastError = error;
-        if (
-          attempt >= TELEGRAM_SEND_MAX_ATTEMPTS - 1 ||
-          !this.isRetryableSendError(error)
-        ) {
-          throw error;
-        }
-
-        const delay_ms =
-          TELEGRAM_SEND_RETRY_DELAYS_MS[attempt] ||
-          TELEGRAM_SEND_RETRY_DELAYS_MS[
-            TELEGRAM_SEND_RETRY_DELAYS_MS.length - 1
-          ];
-        this.logger.warn("Telegram send failed, retrying", {
-          method,
-          attempt: attempt + 1,
-          retryInMs: delay_ms,
-          error: String(error),
-        });
-        await sleep(delay_ms);
-      }
-    }
-
-    throw lastError;
-  }
-
-  /**
-   * 判断发送失败是否适合短重试。
-   */
-  private isRetryableSendError(error: unknown): boolean {
-    const text = String(error || "");
-    if (/Telegram API (HTTP|error)\s+4\d\d/i.test(text)) {
-      return false;
-    }
-    return /fetch failed|network|TLS|ECONN|ETIMEDOUT|EAI_AGAIN|UND_ERR|HTTP\s+5\d\d/i.test(
-      text,
-    );
-  }
-
-  /**
    * 下载 Telegram 文件并保存到当前 Agent private runtime directory 数据目录的 `.cache/telegram`。
    *
    * 说明（中文）
@@ -236,20 +175,22 @@ export class TelegramApiClient {
       /** 要引用的平台消息 ID。 */
       replyToMessageId?: number;
     },
-  ): Promise<void> {
-    for (const chunk of splitTelegramMessage(text)) {
-      if (!chunk.trim()) continue;
-      await this.requestSendJson("sendMessage", {
+  ): Promise<string | undefined> {
+    const chunks = splitTelegramMessage(text).filter(chunk => chunk.trim());
+    for (const chunk of chunks) {
+      const receipt = await this.requestJson<{ /** 平台确认的消息编号。 */ message_id?: number }>("sendMessage", {
         chat_id,
         text: chunk,
         ...(opts?.messageThreadId ? { message_thread_id: opts.messageThreadId } : {}),
         ...(opts?.replyToMessageId ? { reply_to_message_id: opts.replyToMessageId } : {}),
       });
+      if (chunks.length === 1 && receipt?.message_id) return String(receipt.message_id);
     }
+    return undefined;
   }
 
   /** 先预检整批内容，再按块顺序复用文本与附件发送能力。 */
-  async send_content(params: MessengerChannelContentParams): Promise<void> {
+  async send_content(params: MessengerChannelContentParams): Promise<string | undefined> {
     const content = await preflight_messenger_content(params, "telegram");
     const thread_id = params.thread_id?.trim();
     const message_thread_id = params.messageThreadId ?? (thread_id ? Number(thread_id) : undefined);
@@ -262,6 +203,9 @@ export class TelegramApiClient {
     const reply_to_message_id = params.reply_to_message ? parseTelegramMessageId(params.message_id) : undefined;
     if (params.reply_to_message && !reply_to_message_id) throw new Error("Telegram reply requires a numeric message_id");
     const send_options = { messageThreadId: message_thread_id, replyToMessageId: reply_to_message_id };
+    if (content.length === 1 && content[0]?.type === "text") {
+      return await this.sendMessage(params.chatId, content[0].text, send_options);
+    }
     for (const block of content) {
       if (block.type === "text") {
         await this.sendMessage(params.chatId, block.text, send_options);
@@ -278,6 +222,7 @@ export class TelegramApiClient {
         }
       }
     }
+    return undefined;
   }
 
   async sendMessageWithInlineKeyboard(
@@ -291,7 +236,7 @@ export class TelegramApiClient {
         ? opts.messageThreadId
         : undefined;
     try {
-      await this.requestSendJson("sendMessage", {
+      await this.requestJson("sendMessage", {
         chat_id: chatId,
         text,
         ...(message_thread_id ? { message_thread_id } : {}),

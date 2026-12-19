@@ -29,6 +29,9 @@ export interface AgentSessionCollection {
   /** 在指定 Workspace 中创建一个属于当前 Agent 的 Session。 */
   create(options?: AgentCreateSessionOptions): Promise<AgentSession>;
 
+  /** 仅检查普通 Work 是否以指定的宿主业务键前缀创建，不返回键或消息。 */
+  matches_creation(session_id: string, prefix: string): Promise<boolean>;
+
   /** 普通 Work 的可信宿主持久幂等创建，不附加 profile 或父子控制关系。 */
   ensure_session(input: {
     /** 包含业务用途的稳定宿主键；重复键必须保持相同 Workspace。 */

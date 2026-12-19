@@ -355,8 +355,8 @@ export class TelegramPlatformClient {
   }
 
   /** 将显式内容交给 API 层整批预检并顺序发送。 */
-  async send_content(params: MessengerChannelContentParams): Promise<void> {
-    await this.api.send_content(params);
+  async send_content(params: MessengerChannelContentParams): Promise<string | undefined> {
+    return await this.api.send_content(params);
   }
 
   /** 创建或替换单条交互消息，并返回真实平台消息 ID。 */

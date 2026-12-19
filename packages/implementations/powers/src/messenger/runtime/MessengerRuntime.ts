@@ -41,6 +41,14 @@ import type {
   MessengerInboxRecord,
 } from "@/messenger/types/MessengerReliability.js";
 
+/** 只使用宿主绑定的 Agent、Workspace 和规范化目标；正文不参与首次交付身份。 */
+function once_delivery_id(agent_id: string, workspace_id: string | undefined,
+  target: Pick<MessengerSendInput, "account_id" | "chat_id" | "thread_id">, once_key: string): string {
+  return "once:" + createHash("sha256").update(JSON.stringify([
+    agent_id, workspace_id ?? null, target.account_id, target.chat_id, target.thread_id ?? null, once_key,
+  ])).digest("hex");
+}
+
 const WORKER_INTERVAL_MS = 400;
 const INBOX_LEASE_MS = 10 * 60_000;
 const OUTBOX_LEASE_MS = 2 * 60_000;
@@ -161,11 +169,8 @@ export class MessengerRuntime {
   /** 恢复本地可靠状态与路由后返回；账号连接在受管理的后台任务中并行执行。 */
   async initialize(configured_accounts: MessengerAccountConfig[]): Promise<void> {
     const started_at = performance.now();
-    // 平台没有幂等保证时，旧 sending 先转为人工核对项，不能进入通用自动恢复。
-    for (const account of configured_accounts) {
-      if (account.provider === "wechat" || account.provider === "qq") this.store.recover_unconfirmed_outbound(account.account_id);
-    }
-    this.store.recover_expired_leases();
+    // 此时没有存活的发送 Worker；恢复所有账号的未确认项，包括暂时未连接的账号。
+    this.store.recover_on_startup();
     // 关键点（中文）：旧 Work 历史仍归原 Agent 所有，外部聊天从新 Channel Session 继续。
     // 每条路由独立提交，启动中断后仅重试尚未完成的升级。
     for (const conversation of this.store.list_pending_channel_conversations()) {
@@ -267,6 +272,15 @@ export class MessengerRuntime {
     return account;
   }
 
+  /** 只投影发件回执，不读取正文、不要求账号在线，也不触发领取或重试。 */
+  read_receipt(agent_id: string, workspace_id: string | undefined,
+    target: Pick<MessengerSendInput, "account_id" | "chat_id" | "thread_id">, once_key: string) {
+    const delivery_id = once_delivery_id(agent_id, workspace_id, target, once_key);
+    const row = this.store.get_outbound(delivery_id);
+    if (!row) return null;
+    return { delivery_id, status: row.status, ...(row.external_message_id ? { external_message_id: row.external_message_id } : {}) };
+  }
+
   /** 在调用方 Workspace 固定附件，再提交与 Session 无关的可靠消息。 */
   send_from_agent(input: MessengerSendInput & {
     /** 本次 Power 调用的 Agent，仅用于执行期资源准入。 */
@@ -280,6 +294,11 @@ export class MessengerRuntime {
       const account = this.require_outbound_account(input.account_id);
       const content = messenger_content_schema.parse(input.content);
       validate_messenger_outbound(account.provider, input, content);
+      // 只对无附件的单条正文开放幂等提交，不产生无人持有的附件快照。
+      if (input.once_key && (content.length !== 1 || content[0]?.type !== "text")) {
+        throw new Error("once_key requires a single text block");
+      }
+      const delivery_id = input.once_key ? once_delivery_id(input.agent_id, input.workspace?.id, input, input.once_key) : undefined;
       const staged = await stage_messenger_content({
         provider: account.provider, content, workspace: input.workspace, storage_path: this.context.storage.path, abort_signal: input.abort_signal,
       });
@@ -287,6 +306,7 @@ export class MessengerRuntime {
         input.abort_signal?.throwIfAborted();
         this.require_outbound_account(input.account_id);
         const delivery = this.store.insert_outbound({
+          delivery_id,
           account_id: input.account_id,
           operation: "message",
           payload: { chat_id: input.chat_id, ...(input.thread_id ? { thread_id: input.thread_id } : {}), content: staged.content },
@@ -759,7 +779,7 @@ export class MessengerRuntime {
             ...(Number.isSafeInteger(thread_value) && thread_value > 0 ? { messageThreadId: thread_value } : {}),
           };
           const content = delivery.operation === "message" ? messenger_content_schema.parse(payload.content) : [];
-          // lease 已持久化 sending；微信、QQ 进程中断由 initialize 收口为人工核对项。
+          // 发送前已持久化 sending；从这里开始，断连或超时都不能证明平台未接收。
           const result = delivery.operation === "reaction"
             ? await runtime.connector.sendToolAction({
                 ...route,
@@ -774,7 +794,8 @@ export class MessengerRuntime {
                 attachment_roots: [messenger_outbound_files_root(this.context.storage.path)],
               });
           if (!result.success) throw new Error(result.error || "Messenger delivery failed");
-          this.store.complete_outbound(delivery.delivery_id);
+          const message_id = "external_message_id" in result ? result.external_message_id : undefined;
+          this.store.complete_outbound(delivery.delivery_id, typeof message_id === "string" ? message_id : undefined);
           completed = true;
           // 平台已确认后，快照清理失败只记日志，不能重试已经发送的消息。
           await remove_messenger_content_files(this.context.storage.path, content).catch(error => {
@@ -790,24 +811,13 @@ export class MessengerRuntime {
             this.context.logger.warn("Messenger delivery bookkeeping failed after confirmation", { error: normalize_error(error) });
             continue;
           }
-          if (runtime.account.provider === "wechat" || runtime.account.provider === "qq") {
-            this.store.fail_outbound(delivery.delivery_id, `${runtime.account.provider === "qq" ? "QQ" : "微信"}投递未确认，请核对对端后人工重试：${normalize_error(error)}`);
-            continue;
-          }
-          if (this.disposed || this.accounts.get(delivery.account_id) !== runtime
-            || this.get_account_state(delivery.account_id)?.state !== "connected") {
-            this.store.requeue_outbound(delivery.delivery_id, OFFLINE_REQUEUE_DELAY_MS);
-            continue;
-          }
-          const retry_at = delivery.attempt_count < MAX_ATTEMPTS
-            ? Date.now() + retry_delay_ms(delivery.attempt_count)
-            : undefined;
-          this.store.fail_outbound(delivery.delivery_id, error, retry_at);
+          const message = `投递未确认，请核对对端后人工重试：${normalize_error(error)}`;
+          this.store.fail_outbound(delivery.delivery_id, message);
           this.store.append_activity({
             account_id: delivery.account_id,
             conversation_id: delivery.conversation_id,
             type: "delivery_failed",
-            detail: { error: normalize_error(error), retry_at: retry_at ?? null },
+            detail: { error: message, retry_at: null },
           });
         }
       }

@@ -101,8 +101,8 @@ export class TelegramBot extends BaseMessengerChannel {
   }
 
   /** 主动发送有序内容；附件路径仅使用本次调用声明的 roots。 */
-  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<void> {
-    await this.platform.send_content(params);
+  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<string | undefined> {
+    return await this.platform.send_content(params);
   }
 
   /**

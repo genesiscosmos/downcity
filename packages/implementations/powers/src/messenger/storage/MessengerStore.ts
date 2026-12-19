@@ -519,19 +519,13 @@ export class MessengerStore {
     );
   }
 
-  /** 按是否仍可重试记录 Outbox 投递失败。 */
-  fail_outbound(delivery_id: string, error: unknown, retry_at?: number): void {
+  /** 发送结果不明确时保留原始消息。只有用户核对并选择重试才允许再次领取。 */
+  fail_outbound(delivery_id: string, error: unknown): void {
     this.database.prepare(`
       UPDATE messenger_outbox
-      SET status = ?, available_at = ?, lease_expires_at = NULL, error = ?, updated_at = ?
-      WHERE delivery_id = ?
-    `).run(
-      typeof retry_at === "number" ? "retry_wait" : "failed",
-      retry_at ?? Date.now(),
-      normalize_error(error),
-      Date.now(),
-      normalize_required(delivery_id, "delivery_id"),
-    );
+      SET status = 'failed', lease_expires_at = NULL, error = ?, updated_at = ?
+      WHERE delivery_id = ? AND status = 'sending'
+    `).run(normalize_error(error), Date.now(), normalize_required(delivery_id, "delivery_id"));
   }
 
   /** 列出一个 Account 当前需要人工处理的失败 Outbox。 */
@@ -556,32 +550,21 @@ export class MessengerStore {
     return Number(result.changes) > 0;
   }
 
-  /**
-   * 启动时收口不能自动重放的平台发送窗口。调用者必须先确认该账号没有存活 Worker。
-   * 不等待 lease 到期：请求可能已被平台接受，保留 failed 供用户核对后人工重试。
-   */
-  recover_unconfirmed_outbound(account_id: string): void {
-    this.database.prepare(`
-      UPDATE messenger_outbox
-      SET status = 'failed', lease_expires_at = NULL, updated_at = ?,
-          error = '发送结果待核对；请确认对端未收到后再人工重试'
-      WHERE account_id = ? AND status = 'sending'
-    `).run(Date.now(), normalize_required(account_id, "account_id"));
-  }
-
-  /** 将进程退出时遗留的过期 lease 恢复为可重试状态。 */
-  recover_expired_leases(current_time = Date.now()): void {
+  /** 启动时只恢复过期的入站任务。出站是否送达不能靠租约到期判断。 */
+  recover_on_startup(current_time = Date.now()): void {
     this.transaction(() => {
       this.database.prepare(`
         UPDATE messenger_inbox
         SET status = 'retry_wait', available_at = ?, lease_expires_at = NULL, updated_at = ?
         WHERE status = 'processing' AND lease_expires_at <= ?
       `).run(current_time, current_time, current_time);
+      // 旧队列中已尝试的自动重试也需要核对。离线推迟和用户明确重试的计数为零。
       this.database.prepare(`
         UPDATE messenger_outbox
-        SET status = 'retry_wait', available_at = ?, lease_expires_at = NULL, updated_at = ?
-        WHERE status = 'sending' AND lease_expires_at <= ?
-      `).run(current_time, current_time, current_time);
+        SET status = 'failed', lease_expires_at = NULL, updated_at = ?,
+            error = '发送结果待核对；请确认对端未收到后再人工重试'
+        WHERE status = 'sending' OR (status = 'retry_wait' AND attempt_count > 0)
+      `).run(current_time);
     });
   }
 

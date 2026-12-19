@@ -182,6 +182,8 @@ export async function execute_power_action(
         error_message(abort_scope.signal.reason || "Power action cancelled"),
       );
     }
+    await input.host.check_action?.(input.power_name, input.action_name, input.site);
+    abort_scope.signal.throwIfAborted();
     // 超时信号必须传给动作，因此以覆盖后的来源身份交给容器组装环境。
     const context = input.host.context_for(input.power_name, {
       ...input.site,

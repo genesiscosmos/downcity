@@ -182,6 +182,11 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     this.options.sources_changed?.();
   }
 
+  /** 只在动作执行时检查，不影响提示词和配置读取。 */
+  async check_action(power: string, action: string, site: PowerCallSite): Promise<void> {
+    await this.options.check_action?.(power, action, site);
+  }
+
   /**
    * 为一次 Power 调用创建动态上下文工厂。
    *

@@ -41,6 +41,9 @@ export interface SessionStore {
   /** 只读查询所有来源的活动 pending 交互；不恢复 Session 或扫描完整历史。 */
   list_pending_interactions(): Promise<AgentInteraction[]>;
 
+  /** 按普通 Work 的宿主创建键前缀核对用途；不依赖可裁剪的会话内容。 */
+  matches_creation(session_id: string, prefix: string): Promise<boolean>;
+
   /** 判断活动 Session 是否存在。 */
   has_session(session_id: string, type?: string): Promise<boolean>;
 

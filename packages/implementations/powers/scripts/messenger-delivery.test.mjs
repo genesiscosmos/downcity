@@ -55,7 +55,7 @@ test("Telegram 附件投递失败必须上抛，且不得被改写成聊天文�
       "Telegram API HTTP 400: Bad Request: there is no document in the request",
     );
   };
-  client.requestSendJson = async (_method, data) => {
+  client.requestJson = async (_method, data) => {
     sent_texts.push(String(data?.text ?? ""));
     return {};
   };
@@ -101,7 +101,7 @@ test("Telegram 附件路径不存在时给出可读错误而非网络错误", as
   client.requestForm = async () => {
     throw new Error("should not reach network");
   };
-  client.requestSendJson = async (_method, data) => {
+  client.requestJson = async (_method, data) => {
     sent_texts.push(String(data?.text ?? ""));
     return {};
   };
@@ -130,13 +130,14 @@ test("纯文本发送仍然正常，不受附件失败语义影响", async () =>
     data_path: project_root,
     logger: create_logger([]),
   });
-  client.requestSendJson = async (_method, data) => {
+  client.requestJson = async (_method, data) => {
     sent_texts.push(String(data?.text ?? ""));
-    return {};
+    return { message_id: 501 };
   };
   const literal_text = 'hello <file type="document">report.md</file>';
   client.requestForm = async () => assert.fail("Text must not trigger attachment upload");
-  await client.sendMessage("123", literal_text);
+  const receipt = await client.send_content({ chatId: "123", attachment_roots: [project_root], content: [{ type: "text", text: literal_text }] });
+  assert.equal(receipt, "501");
   assert.deepEqual(sent_texts, [literal_text]);
   fs.rmSync(project_root, { recursive: true, force: true });
 });
@@ -244,4 +245,15 @@ test("messenger.react 同样返回受理回执", async () => {
     account_id: "bot",
     chat_id: "123",
   });
+});
+
+test("Telegram 发送后网络中断不在客户端重放", async () => {
+  const client = new TelegramApiClient({ botToken: "fixture", data_path: os.tmpdir(), logger: create_logger([]) });
+  let requests = 0;
+  client.requestJson = async () => {
+    requests++;
+    throw new Error("network timeout");
+  };
+  await assert.rejects(client.sendMessage("local", "report"), /network timeout/u);
+  assert.equal(requests, 1);
 });

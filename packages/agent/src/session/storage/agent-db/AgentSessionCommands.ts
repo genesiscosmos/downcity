@@ -62,6 +62,9 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
         ? by_id.get(address.session_id) : by_record.get(address.session_id, address.type)) ?? null);
     });
     case "list": return catalog.list(operation.input);
+    case "matches_creation": return owner.read(database => Boolean(database.prepare(
+      "SELECT 1 FROM session_creation_keys WHERE session_id = ? AND type = 'work' AND instr(creation_key, ?) = 1",
+    ).get(operation.session_id, operation.prefix)));
     case "find": return catalog.find(operation.address);
     case "record": return catalog.by_session_id(operation.session_id);
     case "configuration": return catalog.configuration(operation.session_id);

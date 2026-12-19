@@ -17,6 +17,8 @@ export interface HookHost {
   check(workspace_id: string, on: HookRecord["rule"]["on"]): void;
   /** 当前已发布的接收来源，不为观察者创建新连接。 */
   messages(): import("../../power/index.js").PowerWatch | undefined;
+  /** 已发布的 Messenger 是否同时支持入队与只读核对，不要求账号在线。 */
+  can_deliver(): boolean;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
   enter(workspace_id: string): Promise<WorkspaceRuntime>;
   /** 保存、查询和执行前检查程序版本是否仍由当前宿主提供。 */
@@ -33,6 +35,8 @@ export interface HookDelivery {
   readonly run: HookRun;
   /** 规则更新、移除或宿主关闭时撤销本次调用。 */
   readonly controller: AbortController;
+  /** 字符串只用于交付定稿；null 只读核对已有记录；未提供时执行规则本身。 */
+  readonly report?: string | null;
   /** 绑定实际创建的本地 Work Session。 */
   readonly session_id: string;
 }

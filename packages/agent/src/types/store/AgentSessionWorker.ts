@@ -59,6 +59,13 @@ export type AgentSessionReadCommand = {
   /** 完整过滤条件和实时游标。 */
   input: AgentSessionListQuery;
 } | {
+  /** 按不可变的会话创建记录检查宿主命名空间，避免向调用方暴露完整键。 */
+  command: "matches_creation";
+  /** 当前 Agent 数据库内的永久会话身份。 */
+  session_id: string;
+  /** 使用字面前缀匹配的宿主业务键，包含创建入口命名空间。 */
+  prefix: string;
+} | {
   /** 活动/归档精确地址读取。 */
   command: "find";
   /** 永久身份及可选分类和状态校验。 */

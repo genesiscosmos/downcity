@@ -32,6 +32,22 @@ export interface AgentHook {
   readonly workspace_id: string;
   /** 时间或已接收消息的来源。 */
   readonly on: ClockSource | MessengerSource;
+  /** 每日开工后的同日截止轮。与开工轮共用 Work Session，按开工日期归属。 */
+  readonly deadline?: {
+    /** 开工时区内严格晚于开工的 HH:mm，不跨日。 */
+    readonly time: string;
+    /** 只根据当期已有材料生成最终正文；需明确缺项处理方式。 */
+    readonly action: string;
+    /** 仅将截止轮成功返回的正文交给指定目标；省略时仅留在 Session。 */
+    readonly messenger?: {
+      /** 发送账号的稳定 ID。 */
+      readonly account_id: string;
+      /** 平台聊天的准确地址，并非本地 Session ID。 */
+      readonly chat_id: string;
+      /** 可选的平台话题，未提供时发送至聊天本身。 */
+      readonly thread_id?: string;
+    };
+  };
   /** 在创建 Session 前对事实字段逐项精确匹配，所有条件必须同时成立。 */
   readonly filter?: Readonly<Record<string, string | number | boolean>>;
   /** 仅用于文本响应，在同一次模型请求中判断是否需要行动。 */
@@ -46,6 +62,12 @@ export interface AgentHook {
 export interface AgentHookRun {
   /** 来源发生项，按时刻、本地日期或入站记录 ID 去重。 */
   readonly occurrence: string;
+  /** 双时刻规则的阶段；单时刻规则省略。 */
+  readonly phase?: "start" | "deadline";
+  /** 截止与开工共享的来源日期身份，包含时区。 */
+  readonly issue?: string;
+  /** Messenger 已受理的稳定发件记录，仅表示入队。 */
+  readonly delivery_id?: string;
   /** 受理这次发生项的规则版本。 */
   readonly version: string;
   /** 来源发生时刻，Unix 毫秒。 */

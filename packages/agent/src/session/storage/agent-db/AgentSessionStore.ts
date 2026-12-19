@@ -112,6 +112,10 @@ export class AgentSessionStore implements SessionStore {
     return agent_session_read_view(lease, this.options.agent_id, row);
   }
 
+  async matches_creation(session_id: string, prefix: string): Promise<boolean> {
+    return await (await this.connection()).read<boolean>({ command: "matches_creation", session_id, prefix });
+  }
+
   async has_session(session_id: string, type = "work"): Promise<boolean> {
     if (this.sessions.has(this.key(session_id, type))) return true;
     try {

@@ -6,6 +6,7 @@ import { messenger_content_schema, messenger_target_fields } from "./MessengerCo
 import { z } from "zod";
 import type { MessengerRuntime } from "./MessengerRuntime.js";
 
+const once_key_schema = z.string().trim().min(1).max(512);
 const session_input = z.object({
   session_id: z.string().min(1).optional(),
 }).strict();
@@ -57,13 +58,24 @@ export function create_messenger_agent_actions(
         })),
       }),
     }),
+    receipt: create_action({
+      description: "Read the existing Outbox receipt for this Agent, Workspace, destination and once_key. Never sends or retries.",
+      returns: "delivery_id, status and optional external_message_id, or null if no entry exists",
+      access: "read",
+      input_schema: z.object({ ...messenger_target_fields, once_key: once_key_schema }).strict(),
+      execute: async ({ context, input }) => ({
+        success: true,
+        data: resolve_runtime().read_receipt(context.agent.id, context.workspace?.id, input, input.once_key),
+      }),
+    }),
     send: create_action({
-      description: "Reliably enqueue ordered text and attachments to a Bot Account and external chat. No Session or Conversation ownership is required. Local files are read from the caller Workspace. The receipt is acceptance, not platform delivery.",
+      description: "Reliably enqueue ordered text and attachments to a Bot Account and external chat. No Session or Conversation ownership is required. Local files are read from the caller Workspace. For one text block, once_key reuses the first Outbox entry for this Agent, Workspace and destination. The receipt is acceptance, not platform delivery.",
       returns: "delivery_id, status, account_id, chat_id, thread_id",
       access: "write",
       input_schema: z.object({
         ...messenger_target_fields,
         content: messenger_content_schema,
+        once_key: once_key_schema.optional(),
         available_at: z.number().int().nonnegative().optional(),
       }).strict(),
       execute: async ({ context, input }) => {

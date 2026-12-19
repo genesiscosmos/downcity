@@ -20,6 +20,8 @@ import type { StorageProvider } from "@/workspace/index.js";
 
 /** City Power Runtime 创建参数。 */
 export interface CityPowerRuntimeOptions {
+  /** 仅对动作执行校验当前 Session 的交付归属，系统提示、读取配置等路径不触发。 */
+  readonly check_action?: (power: string, action: string, site: import("@/power/index.js").PowerCallSite) => Promise<void>;
   /** Power 发布或撤销后，让 Agent 重新检查依赖的观察来源。 */
   readonly sources_changed?: () => void;
   /** 拥有当前运行时的 City 稳定标识。 */

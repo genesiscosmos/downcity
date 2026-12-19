@@ -149,10 +149,10 @@ export abstract class BaseMessengerChannel {
     params: ChannelSendTextParams,
   ): Promise<void>;
 
-  /** 发送显式有序内容；实现必须在首条请求前预检全部内容块。 */
+  /** 预检全部内容再按序发送。若整个交付只产生一条可识别的平台消息，返回其 ID。 */
   protected abstract sendContentToPlatform(
     params: MessengerChannelContentParams,
-  ): Promise<void>;
+  ): Promise<string | void>;
 
   /**
    * SDK 未绑定 City Messenger Account 时的平台稳定 issuer 回退值。
@@ -304,15 +304,22 @@ export abstract class BaseMessengerChannel {
   /** 结构化主动发送入口；平台输入错误和发送异常均作为明确失败返回。 */
   public async sendToolContent(
     params: MessengerChannelContentParams,
-  ): Promise<{ /** 是否已完成平台发送。 */ success: boolean; /** 校验或平台错误原因。 */ error?: string }> {
+  ): Promise<{
+    /** 整批内容是否已获平台确认。 */
+    success: boolean;
+    /** 平台返回的单条消息标识，多条或无标识时省略。 */
+    external_message_id?: string;
+    /** 校验或平台错误原因。 */
+    error?: string;
+  }> {
     const chat_id = String(params.chatId ?? "").trim();
     if (!chat_id) return { success: false, error: "Missing chatId" };
     if (!Array.isArray(params.content) || params.content.length === 0) {
       return { success: false, error: "Messenger content must contain at least one block" };
     }
     try {
-      await this.sendContentToPlatform({ ...params, chatId: chat_id });
-      return { success: true };
+      const external_message_id = await this.sendContentToPlatform({ ...params, chatId: chat_id });
+      return { success: true, ...(external_message_id ? { external_message_id } : {}) };
     } catch (error) {
       return { success: false, error: error instanceof Error ? error.message : String(error) };
     }

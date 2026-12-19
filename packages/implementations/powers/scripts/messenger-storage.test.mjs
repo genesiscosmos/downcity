@@ -88,3 +88,37 @@ test("失败 Inbox 可以由 Desktop 人工恢复", () => {
     fs.rmSync(storage_path, { recursive: true, force: true });
   }
 });
+
+test("重启后区分离线推迟、未确认发送和已确认发送；人工核对只恢复原记录一次", () => {
+  const root = create_storage_path();
+  let store = new MessengerStore(root);
+  try {
+    function take(id) {
+      store.insert_outbound({ delivery_id: id, account_id: "test", operation: "message",
+        payload: { chat_id: "demo", content: [{ type: "text", text: id }] } });
+      assert.equal(store.lease_next_outbound(60000).delivery_id, id);
+    }
+    take("sent");
+    store.complete_outbound("sent", "receipt");
+    take("unknown");
+    take("interrupted");
+    store.fail_outbound("interrupted", "timeout");
+    take("offline");
+    store.requeue_outbound("offline", 0);
+    store.close();
+    store = new MessengerStore(root);
+    store.recover_on_startup();
+    store.recover_on_startup(Date.now() + 120000);
+    assert.deepEqual(store.list_failed_outbound("test").map(row => row.delivery_id).sort(), ["interrupted", "unknown"]);
+    assert.equal(store.lease_next_outbound(1000).delivery_id, "offline");
+    assert.equal(store.lease_next_outbound(1000), null);
+    assert.equal(store.retry_outbound("sent"), false);
+    assert.equal(store.retry_outbound("unknown"), true);
+    assert.equal(store.retry_outbound("unknown"), false);
+    assert.equal(store.lease_next_outbound(1000).delivery_id, "unknown");
+    assert.equal(store.lease_next_outbound(1000), null);
+  } finally {
+    store.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
