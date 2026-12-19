@@ -22,6 +22,7 @@ import { ShellPower } from "@/city/power/builtin/shell/ShellPower.js";
 import type { PowerDefinition } from "@/power/index.js";
 import type { CityPowers } from "@/city/types/CityPower.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
+import { GeneratedPowers } from "../../generated/GeneratedPowers.js";
 import { read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
@@ -44,6 +45,8 @@ export class CityCore implements CityRuntime {
   readonly city_id: string;
   /** 只在已绑定的本地工作 Session 内调用，实际程序目录和版本授权由宿主提供。 */
   readonly program_executor: CityRuntime["program_executor"];
+  private readonly runtime_program_available: boolean;
+  private readonly generated: GeneratedPowers;
   private readonly hook_executor: CityRuntimeOptions["program_executor"];
   private readonly clock = new CityClock();
   private readonly clock_ready: Promise<void>;
@@ -174,6 +177,38 @@ export class CityCore implements CityRuntime {
       ...(options.power_host ? { host: options.power_host } : {}),
     });
     this.powers = this.power_runtime.public_api;
+    this.generated = new GeneratedPowers(this.storage, this.powers, async context => {
+      const agent = this.require_agent(context.agent.id);
+      const caller = context.session;
+      const session = caller?.type === "work" ? agent.sessions.peek(caller.id, "work") : undefined;
+      const turn_id = context.turn?.id;
+      if (!session || session.kind !== "work" || !turn_id || session.workspace_id !== context.workspace?.id) {
+        throw new Error("generated_work_session_required");
+      }
+      const [entry] = await agent.sessions.read_metadata([{ session_id: session.id }]);
+      if (!entry || entry.metadata.execution_profile) throw new Error("generated_work_session_required");
+      const check_caller = () => {
+        this.assert_active();
+        context.call.abort_signal.throwIfAborted();
+        if (this.require_agent(agent.id) !== agent || agent.sessions.peek(session.id, "work") !== session || session.workspace_id !== context.workspace?.id) {
+          throw new Error("generated_caller_changed");
+        }
+        if (session.workspace_id) this.assert_resource_access?.(agent.id, session.workspace_id);
+      };
+      check_caller();
+      return async (request, signal) => {
+        signal.throwIfAborted();
+        check_caller();
+        const workspace = session.workspace_id ? this.require_workspace(agent.id, session.workspace_id) : undefined;
+        const result = await this.power_runtime.run_program_action({ ...request, site: {
+          agent_id: agent.id, session_id: session.id, turn_id, workspace,
+          ...session_call_context(session), abort_signal: signal,
+        } }, check_caller);
+        if (!result.success) throw new Error("generated_read_failed");
+        return result.data ?? null;
+      };
+    });
+    this.power_runtime.track_restore(this.generated.ready);
     this.context_runtime = new RuntimeService([
       ...create_core_objects(options.runtime?.assert_resource_access),
       ...(options.runtime?.application_objects ?? []),
@@ -209,7 +244,12 @@ export class CityCore implements CityRuntime {
     this.resolve_workspace = runtime_options.resolve_workspace;
     this.assert_resource_access = runtime_options.assert_resource_access;
     const program_executor = runtime_options.program_executor;
-    this.hook_executor = program_executor;
+    this.runtime_program_available = !!program_executor;
+    this.hook_executor = async (input, context) => {
+      if (input.program_ref.id.startsWith("gen_")) return await this.generated.execute(input.program_ref, input.data, context);
+      if (!program_executor) throw new Error("session_program_executor_unavailable");
+      return await program_executor(input, context);
+    };
     this.program_executor = async (input, context) => {
       this.assert_active();
       const session = this.agents_by_id.get(context.agent_id)?.sessions.peek(context.session_id, "work");
@@ -241,8 +281,7 @@ export class CityCore implements CityRuntime {
           if (!hooks) throw new Error("agent_hooks_unavailable");
           return await hooks.execute(input, bound);
         }
-        if (!program_executor) throw new Error("session_program_executor_unavailable");
-        return await program_executor(input, bound);
+        return await this.hook_executor!(input, bound);
       }
       finally { active = false; await Promise.allSettled(pending); }
     };
@@ -310,7 +349,7 @@ export class CityCore implements CityRuntime {
       if (chat.workspace_id && chat.workspace_id !== workspace_id) throw new Error("hook_workspace_mismatch");
       this.assert_resource_access?.(agent.id, workspace_id);
       return agent;
-    }, create_agent);
+    }, this.generated, create_agent);
     return [new ContextPower(this.context_runtime), new AiPower(), agent_power, new SessionPower()];
   }
 
@@ -551,6 +590,7 @@ export class CityCore implements CityRuntime {
     if (!this.close_promise) {
       this.city_status = "closing";
       const closing_hooks = [...this.hook_runtimes.values()].map(runtime => runtime.close());
+      closing_hooks.push(this.generated.close());
       this.power_runtime.begin_shutdown();
       const close_operation = this.enqueue_transport_operation(async () => {
         const results: PromiseSettledResult<unknown>[] = [];
@@ -630,7 +670,8 @@ export class CityCore implements CityRuntime {
     const open_sessions = this.open_sessions;
     const hooks = new AgentHookRuntime(agent, this.storage, this.clock, {
       execute: this.hook_executor,
-      ready: this.clock_ready,
+      ready: Promise.all([this.clock_ready, this.generated.ready]).then(() => undefined),
+      has_program: ref => ref.id.startsWith("gen_") ? this.generated.available(ref) : this.runtime_program_available,
       messages: () => this.powers.get("messenger")?.watches?.received,
       check: (workspace_id, on) => {
         this.assert_active();

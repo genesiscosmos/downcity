@@ -338,7 +338,7 @@ export class CityPowerLifecycle {
   }
 
   /** 生命周期失败只影响调用者；关闭仍等待所有已接受任务。 */
-  private track(operation: Promise<unknown>): void {
+  track(operation: Promise<unknown>): void {
     this.settlement = Promise.all([this.settlement, operation.then(() => undefined, () => undefined)]).then(() => undefined);
   }
 

@@ -17,6 +17,8 @@ export interface ExecuteInput {
 export interface EngineInput extends ExecuteInput {
   /** 宿主生成的执行代次标识。 */
   readonly execution_id: string;
+  /** 仅隔离 Power 使用；作为 JSON 值送入解释器，不能参与 TypeScript 源码编译。 */
+  readonly program_data?: string;
   /** 当前 SDK 的完整公开声明。 */
   readonly declarations: string;
   /** 由公开契约生成的 client 导出清单。 */

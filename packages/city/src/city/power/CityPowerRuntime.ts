@@ -36,6 +36,7 @@ import type {
   CityPowerRuntimeOptions,
 } from "@/city/types/CityPowerRuntime.js";
 import { PowerRegistry } from "@/power/core/PowerRegistry.js";
+import { assert_readable } from "../../generated/GeneratedPowers.js";
 import { CityPowerLifecycle } from "./CityPowerLifecycle.js";
 import {
   create_power_context,
@@ -301,12 +302,20 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     return this.registry.snapshots();
   }
 
+  /** 让常规 Power 就绪屏障也等待持久目录恢复。 */
+  track_restore(ready: Promise<void>): void { this.lifecycle.track(ready); }
+
   /** 程序通过调用期身份借用同一目录和动作管线，不能绕过宿主的可用性检查。 */
-  async run_program_action(input: Parameters<CityPowerRuntime["run_action"]>[0]): Promise<PowerActionResult<PowerJsonValue>> {
+  async run_program_action(input: Parameters<CityPowerRuntime["run_action"]>[0], check_read?: () => void): Promise<PowerActionResult<PowerJsonValue>> {
     return await this.with_record_execution(input.power, async record => {
       const available = await this.registry.availability(this, input.site, input.power);
       if (!available.available || this.require_power(input.power) !== record.power) {
         return { success: false, error: available.reasons.join("; ") || "Power unavailable" };
+      }
+      if (check_read) {
+        check_read();
+        input.site.abort_signal?.throwIfAborted();
+        assert_readable(record.power, input.action);
       }
       return await this.run_action(input);
     });
@@ -547,6 +556,7 @@ export class CityPowerRuntime implements PowerRuntimeHost {
         list_agents: async () => this.options.runtime_access.list_agents().map((agent) => ({
           agent_id: agent.id,
           name: agent.name,
+          ...(agent.role?.length ? { role: [...agent.role] } : {}),
         })),
         list_workspaces: async () => this.options.runtime_access.list_workspaces().map((workspace) => ({
           workspace_id: workspace.id,

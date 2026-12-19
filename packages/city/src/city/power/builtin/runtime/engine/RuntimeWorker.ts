@@ -106,7 +106,7 @@ port.on("message", (message) => {
     source_map = new SourceMap(JSON.parse(compiled.source_map));
     const cell_javascript = compiled.javascript.replace(/__cell\(\);?\s*(\/\/# sourceMappingURL=.*)?$/u, "return __cell().then(__encode_result);");
     closed = false;
-    const symbols = ["help", ...input.descriptors.map(item => item.symbol)];
+    const symbols = input.program_data === undefined ? ["help", ...input.descriptors.map(item => item.symbol)] : ["read"];
     // rpc 仅存在于闭包内；保存旧 client 的异步任务仍绑定旧 execution_id。
     install_bindings(execution_id);
     const bootstrap = `(function(rpc, log, symbols) {
@@ -146,6 +146,7 @@ port.on("message", (message) => {
       const downcity = bind_object(symbols);
       const console = Object.fromEntries(['log','info','warn','error'].map(level => [level, (...values) => log(level + ': ' + values.map(value => {try{return encode(value)}catch{return String(value)}}).join(' '))]));
       const __encode_result = value => encode(value === undefined ? null : value);
+      ${input.program_data === undefined ? "" : `const data = parse(${JSON.stringify(input.program_data)}); const read = downcity.read;`}
       ${cell_javascript}
     })(__rpc, __log, ${JSON.stringify(symbols)});`;
     generated_line_offset = bootstrap.slice(0, bootstrap.indexOf(cell_javascript)).split("\n").length - 1;

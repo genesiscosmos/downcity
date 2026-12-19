@@ -19,6 +19,8 @@ export interface HookHost {
   messages(): import("../../power/index.js").PowerWatch | undefined;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
   enter(workspace_id: string): Promise<WorkspaceRuntime>;
+  /** 保存、查询和执行前检查程序版本是否仍由当前宿主提供。 */
+  has_program(ref: import("@downcity/type").SessionProgramRef): boolean;
   /** 已配置的宿主程序执行器，文本规则不依赖它。 */
   readonly execute?: CityRuntimeOptions["program_executor"];
 }

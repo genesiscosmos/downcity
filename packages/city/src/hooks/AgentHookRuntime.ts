@@ -118,7 +118,7 @@ export class AgentHookRuntime {
   private check(rule: HookRecord["rule"]): void {
     this.host.check(rule.workspace_id, rule.on);
     if (rule.on.watch === "messenger.received" && !this.host.messages()?.journal) throw new Error("messenger_unavailable");
-    if (typeof rule.action !== "string" && !this.host.execute) throw new Error("hook_executor_unavailable");
+    if (typeof rule.action !== "string" && (!this.host.execute || !this.host.has_program(rule.action))) throw new Error("hook_executor_unavailable");
   }
 
   private view(item: HookRecord): AgentHookView {

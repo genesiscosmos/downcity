@@ -41,7 +41,7 @@ const CITY_POWER_ACTIONS = {
     "sound.models",
     "sound.tts",
   ],
-  agent: ["agent.create", "agent.list", "hooks.list", "hooks.remove", "hooks.result", "hooks.save"],
+  agent: ["agent.create", "agent.list", "hooks.list", "hooks.remove", "hooks.result", "hooks.save", "powers.activate", "powers.disable", "powers.list", "powers.preview"],
 };
 
 /**
