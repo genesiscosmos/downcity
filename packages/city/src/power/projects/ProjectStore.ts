@@ -1,10 +1,10 @@
 /** City 独有的源码版本目录。只保存已预览源码和激活指针，不保留样例和执行结果。 */
 import { isDeepStrictEqual } from "node:util";
 import type { JsonValue, StorageProvider } from "@downcity/type";
-import { catalog, source_version, type GeneratedCatalog } from "../types/generated/GeneratedPower.js";
+import { catalog, project_name, project_version, source_version, type ProjectCatalog } from "./PowerProject.js";
 
 /** 条件写入避免两个宿主同时改写已审批的版本。损坏记录不能当作新目录。 */
-export class GeneratedStore {
+export class ProjectStore {
   private snapshot?: JsonValue;
   private readonly records;
   private readonly files;
@@ -21,20 +21,21 @@ export class GeneratedStore {
     return JSON.parse((await this.files!.read_file("catalog.json")).toString("utf8"));
   }
 
-  async load(): Promise<GeneratedCatalog> {
+  async load(): Promise<ProjectCatalog> {
     this.snapshot = this.records ? await this.records.get("generated", "catalog") : await this.read_file();
-    if (this.snapshot === undefined) return { versions: [], active: {} };
+    if (this.snapshot === undefined) return { versions: [], active: {}, disabled: {} };
     const value = catalog.parse(this.snapshot);
     for (const entry of value.versions) {
-      if (source_version(entry.source) !== entry.version) throw new Error("generated_version_invalid");
+      if (("project" in entry ? project_version(entry.project) : source_version(entry.source)) !== entry.version) throw new Error("generated_version_invalid");
     }
-    for (const [id, version] of Object.entries(value.active)) {
-      if (!value.versions.some(item => item.source.id === id && item.version === version)) throw new Error("generated_catalog_invalid");
+    for (const [id, version] of [...Object.entries(value.active), ...Object.entries(value.disabled)]) {
+      if (value.active[id] && value.disabled[id]) throw new Error("project_state_conflict");
+      if (!value.versions.some(item => project_name(item) === id && item.version === version)) throw new Error("generated_catalog_invalid");
     }
     return value;
   }
 
-  async save(value: GeneratedCatalog): Promise<void> {
+  async save(value: ProjectCatalog): Promise<void> {
     const text = JSON.stringify(value);
     if (Buffer.byteLength(text) > 4194304) throw new Error("generated_catalog_full");
     const next = JSON.parse(text) as JsonValue;

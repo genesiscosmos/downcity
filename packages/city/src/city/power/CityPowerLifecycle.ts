@@ -10,7 +10,8 @@ import { get_logger } from "@downcity/agent";
 import type { CityPowerBatch } from "../types/CityPowerBatch.js";
 import type { CityPowerInput } from "@/city/types/CityPower.js";
 import type { CityPowerRecord, CityPowerRuntimeOptions } from "@/city/types/CityPowerRuntime.js";
-import type { CityPowerRegistration, PowerLifecycleContext, PowerSnapshot } from "@/power/index.js";
+import { power_manifest } from "../../power/core/PowerCatalog.js";
+import type { PowerDefinition, CityPowerRegistration, PowerLifecycleContext, PowerSnapshot } from "@/power/index.js";
 import type { PowerRegistry } from "@/power/core/PowerRegistry.js";
 
 /** 生命周期所需的同一 City 端口，不创建第二份 Registry 或实例事实源。 */
@@ -87,12 +88,12 @@ export class CityPowerLifecycle {
   }
 
   /** 无长期资源的定义可原地更新；不可执行的旧实例必须先清理。 */
-  refresh(input: CityPowerInput): Promise<void> {
-    return this.submit(input, true);
+  refresh(input: CityPowerInput, expected?: PowerDefinition): Promise<void> {
+    return this.submit(input, true, expected);
   }
 
   /** 共用提交边界，使取消同时覆盖 add 与不存在 ID 的 refresh。 */
-  private submit(input: CityPowerInput, refresh: boolean): Promise<void> {
+  private submit(input: CityPowerInput, refresh: boolean, expected?: PowerDefinition): Promise<void> {
     this.assert_active();
     this.assert_membership_available();
     const registration = normalize_registration(input);
@@ -105,6 +106,7 @@ export class CityPowerLifecycle {
       this.assert_active();
       controller.signal.throwIfAborted();
       const existing = this.records.get(power_id);
+      if (expected && existing?.power !== expected) throw new Error("power_instance_changed");
       if (refresh && existing) {
         this.assert_ready(existing);
         // 原地更新只能更换纯声明，不能让旧连接失去释放入口或跳过新版本初始化。
@@ -228,13 +230,14 @@ export class CityPowerLifecycle {
   }
 
   /** 取消立即送达，撤销及清理仍在同 ID 链内结算；失败可再次 remove。 */
-  remove(power_id_input: string): Promise<boolean> {
+  remove(power_id_input: string, expected?: PowerDefinition): Promise<boolean> {
     this.assert_active();
     this.assert_membership_available();
     const power_id = normalize_id(power_id_input);
-    this.cancel_initialization(power_id);
+    if (!expected) this.cancel_initialization(power_id);
     const operation = this.enqueue(power_id, async () => {
       const record = this.records.get(power_id);
+      if (expected && record?.power !== expected) return false;
       if (!record) return this.failed_snapshots.delete(power_id);
       await this.revoke(record);
       await this.cleanup(record);
@@ -356,7 +359,7 @@ export class CityPowerLifecycle {
 /** 内部记录的稳定诊断投影，原始异常对象仅由 City 持有。 */
 function to_power_snapshot(record: CityPowerRecord): PowerSnapshot {
   return {
-    name: record.power_id, title: record.power.title, description: record.power.description,
+    ...power_manifest(record.power), name: record.power_id,
     status: record.state, registered_at: record.registered_at, updated_at: record.updated_at,
     ...(record.last_error ? { last_error: record.last_error } : {}),
     ...(record.initialization_error !== undefined ? { initialization_error: error_message(record.initialization_error) } : {}),

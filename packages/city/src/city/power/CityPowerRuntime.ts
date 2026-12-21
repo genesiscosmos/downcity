@@ -36,7 +36,7 @@ import type {
   CityPowerRuntimeOptions,
 } from "@/city/types/CityPowerRuntime.js";
 import { PowerRegistry } from "@/power/core/PowerRegistry.js";
-import { assert_readable } from "../../generated/GeneratedPowers.js";
+import { assert_readable } from "../../power/projects/PowerProjects.js";
 import { CityPowerLifecycle } from "./CityPowerLifecycle.js";
 import {
   create_power_context,
@@ -114,8 +114,8 @@ export class CityPowerRuntime implements PowerRuntimeHost {
         await adapter.reload(power_id);
       },
       prepare: (inputs) => this.lifecycle.prepare(inputs),
-      refresh: (input) => this.lifecycle.refresh(input),
-      remove: async (power_id) => await this.lifecycle.remove(power_id),
+      refresh: (input, expected) => this.lifecycle.refresh(input, expected),
+      remove: async (power_id, expected) => await this.lifecycle.remove(power_id, expected),
       cancel_initialization: (power_id) => this.lifecycle.cancel_initialization(power_id),
       snapshots: () => this.lifecycle.snapshots(),
       get: (power_id) => this.require_power(power_id),
@@ -312,7 +312,10 @@ export class CityPowerRuntime implements PowerRuntimeHost {
 
   /** 程序通过调用期身份借用同一目录和动作管线，不能绕过宿主的可用性检查。 */
   async run_program_action(input: Parameters<CityPowerRuntime["run_action"]>[0], check_read?: () => void): Promise<PowerActionResult<PowerJsonValue>> {
+    // 在首次异步等待前绑定实例；同名重装不能接管已经解析并授权的动作。
+    const selected = this.require_power(input.power);
     return await this.with_record_execution(input.power, async record => {
+      if (record.power !== selected) throw new Error("power_instance_changed");
       const available = await this.registry.availability(this, input.site, input.power);
       if (!available.available || this.require_power(input.power) !== record.power) {
         return { success: false, error: available.reasons.join("; ") || "Power unavailable" };

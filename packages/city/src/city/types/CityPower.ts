@@ -60,10 +60,10 @@ export interface CityPowers {
    *   `remove` → `add`，由生命周期链完成 `dispose` 与调用收口。
    * - 用途是工具面原地变更：避免先删后建造成的工具空洞与并发调用失败。
    */
-  refresh(input: CityPowerInput): Promise<void>;
+  refresh(input: CityPowerInput, expected?: PowerDefinition): Promise<void>;
 
   /** 立即请求初始化取消，撤销新调用能力，再等待初始化和宿主管理调用及清理结算。 */
-  remove(power_id: string): Promise<boolean>;
+  remove(power_id: string, expected?: PowerDefinition): Promise<boolean>;
 
   /** 队列外同步请求指定或全部在途初始化取消；仍须等待 add/remove/close 的真实结算。 */
   cancel_initialization(power_id?: string): void;

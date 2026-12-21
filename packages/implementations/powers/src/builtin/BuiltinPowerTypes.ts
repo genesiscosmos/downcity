@@ -8,7 +8,8 @@
 import { fileURLToPath } from "node:url";
 import type { CityHost as City } from "@downcity/city";
 import { create_background_model_host } from "./BackgroundModelHost.js";
-import type { CityPowerRegistration } from "@downcity/city/power";
+import { builtin_power, type CityPowerRegistration } from "@downcity/city/power";
+import powers_package from "../../package.json" with { type: "json" };
 import { MessengerPower } from "@/messenger.js";
 import { MemoryPower, type MemoryChangeHandler } from "@/memory.js";
 import { SkillPower } from "@/skill.js";
@@ -46,7 +47,7 @@ export function create_builtin_power_registrations(input: {
   // Task 持有可靠事实，Memory 低频重放；组合根只接线，不承载做梦业务。
   const model_host = input.get_city ? create_background_model_host(input.get_city) : undefined;
   const task_power = new TaskPower({ model_host: model_host?.task, analyze_task: input.analyze_task, on_changed: input.on_task_changed, notification_channel: input.task_notification_channel });
-  return [
+  const registrations: BuiltinPowerRegistration[] = [
     {
       readme: builtin_readme_path("notification"),
       has_config: false,
@@ -105,6 +106,8 @@ export function create_builtin_power_registrations(input: {
       power: new EmailPower(),
     },
   ];
+  for (const { power } of registrations) builtin_power(power, powers_package.version);
+  return registrations;
 }
 
 /** 返回随 package 发布的官方 Power Markdown 用户文档绝对路径。 */

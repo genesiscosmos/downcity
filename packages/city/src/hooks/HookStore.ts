@@ -16,6 +16,12 @@ export function is_clock(on: z.infer<typeof clock_source> | z.infer<typeof power
   return on.watch === "clock.at" || on.watch === "clock.daily";
 }
 
+const text_action = z.string().trim().min(1).max(32768);
+/** 版本必须在审批前明确，持久化时不隐式查询最新版。 */
+const action_target = z.strictObject({
+  power: identifier, action: identifier, version: identifier, input: z.json().optional(),
+});
+
 export const hook_rule = z.strictObject({
   id: z.string().regex(/^[\w-][\w.-]{0,127}$/u),
   workspace_id: identifier,
@@ -28,13 +34,16 @@ export const hook_rule = z.strictObject({
   }).optional(),
   filter: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   attention: z.string().trim().min(1).max(8192).optional(),
-  action: z.union([z.string().trim().min(1).max(32768), z.strictObject({ id: identifier, version: identifier })]),
+  action: z.union([text_action, action_target, z.strictObject({ id: identifier, version: identifier })]),
   paused: z.boolean().optional(),
 }).refine(rule => !rule.attention || typeof rule.action === "string", "attention requires a text action")
   .refine(rule => !rule.deadline || (is_clock(rule.on) && rule.on.watch === "clock.daily" && rule.deadline.time > rule.on.time && !rule.attention),
     "deadline requires clock.daily, a later same-day time and no conditional attention")
   .refine(rule => !is_clock(rule.on) || Object.keys(rule.filter ?? {}).every(key =>
     (rule.on.watch === "clock.at" ? ["at"] : ["date", "time", "timezone", "weekday"]).includes(key)), "Unknown source field");
+
+/** Chat 只发布用户能直接检查的绑定；底层宿主引用由 SDK 管理。 */
+export const chat_hook_rule = hook_rule.safeExtend({ action: z.union([text_action, action_target]) });
 
 const run_schema = z.strictObject({
   event_ref: z.string().optional(), snapshot: z.record(z.string(), z.json()).optional(),
@@ -68,7 +77,18 @@ export class HookStore {
 
   async load() {
     this.snapshot = this.records ? await this.records.get("hooks", "rules") : await this.read_file();
-    return records_schema.parse(this.snapshot === undefined ? [] : this.snapshot);
+    const items = records_schema.parse(this.snapshot === undefined ? [] : this.snapshot);
+    // 只规范化已批准的旧引用，保留规则版本和执行记录。
+    let changed = false;
+    for (const { rule } of items) {
+      const ref = rule.action;
+      if (typeof ref === "object" && "id" in ref && ref.id.startsWith("gen_")) {
+        rule.action = { power: ref.id, action: "run", version: ref.version };
+        changed = true;
+      }
+    }
+    if (changed) await this.commit(items);
+    return items;
   }
 
   async commit(items: readonly z.infer<typeof hook_record>[]): Promise<void> {

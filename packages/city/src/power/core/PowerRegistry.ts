@@ -8,7 +8,8 @@
  *   容器运行时端口参与，不再回到 Registry 做二次查找。
  */
 
-import { to_power_view } from "@/power/core/PowerCatalog.js";
+import { power_manifest, to_power_view } from "@/power/core/PowerCatalog.js";
+import { power_origin } from "../PowerOrigin.js";
 import type {
   PowerActionResult,
   PowerAvailability,
@@ -87,9 +88,7 @@ function create_record(power: PowerDefinition): PowerRuntimeRecord {
 function to_power_snapshot(record: PowerRuntimeRecord): PowerSnapshot {
   const power = record.power;
   return {
-    name: power.name,
-    title: String(power.title || power.name || "").trim(),
-    description: String(power.description || "").trim(),
+    ...power_manifest(power),
     status: "ready",
     registered_at: record.registered_at,
     updated_at: record.registered_at,
@@ -409,6 +408,7 @@ export class PowerRegistry {
       .sort(([left], [right]) => left.localeCompare(right))
       .map(([name, action]) => to_action_summary(name, action));
     return {
+      ...power_origin(power),
       name: power.name,
       title: String(power.title || power.name || "").trim(),
       description: String(power.description || "").trim(),
@@ -496,7 +496,7 @@ export class PowerRegistry {
       power_name: record.power.name,
       action_name,
       action,
-      payload: (params.payload ?? {}) as JsonValue,
+      payload: params.payload === undefined ? {} : params.payload,
       site,
     }));
   }

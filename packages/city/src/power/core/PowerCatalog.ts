@@ -2,11 +2,12 @@
  * PowerCatalog：通用 power 目录视图工具。
  *
  * 关键点（中文）
- * - 这里不关心 power 来源，不区分内建、外部、本地或远程。
+ * - 每次查询读取宿主当前标记，目录不根据来源选择执行路径。
  * - 调用方只需要传入当前已注册或准备展示的 power 实例集合。
  * - Agent 的视角只有“传入的 power”，目录视图和可用性检查都从这些实例推导。
  */
 
+import { power_origin } from "../PowerOrigin.js";
 import type { PowerDefinition } from "@/power/index.js";
 import type { PowerAvailability, PowerView } from "@/power/index.js";
 import type { PowerContext } from "@/power/index.js";
@@ -24,10 +25,11 @@ export function find_power_by_name<T extends PowerDefinition>(
 }
 
 /**
- * 将 power 定义转换为目录视图。
+ * 生命周期和能力目录共享运行身份及可寻址的能力名。
  */
-export function to_power_view(power: PowerDefinition): PowerView {
+export function power_manifest(power: PowerDefinition) {
   return {
+    ...power_origin(power),
     name: power.name,
     title: String(power.title || power.name || "").trim(),
     description: String(power.description || "").trim(),
@@ -35,6 +37,13 @@ export function to_power_view(power: PowerDefinition): PowerView {
       left.localeCompare(right),
     ),
     watches: Object.keys(power.watches ?? {}).sort(),
+  };
+}
+
+/** 完整目录还包括 Session 组合点。 */
+export function to_power_view(power: PowerDefinition): PowerView {
+  return {
+    ...power_manifest(power),
     pipelines: Object.keys(power.session_hooks?.pipeline || {}).sort((left, right) =>
       left.localeCompare(right),
     ),

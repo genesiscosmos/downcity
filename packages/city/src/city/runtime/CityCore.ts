@@ -22,7 +22,11 @@ import { ShellPower } from "@/city/power/builtin/shell/ShellPower.js";
 import type { PowerDefinition } from "@/power/index.js";
 import type { CityPowers } from "@/city/types/CityPower.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import { GeneratedPowers } from "../../generated/GeneratedPowers.js";
+import manifest from "../../../package.json" with { type: "json" };
+import { builtin_power } from "../../power/PowerOrigin.js";
+import { execute_target, resolve_target } from "../../power/PowerTarget.js";
+import { dispatch_project } from "../../power/projects/ProjectManagement.js";
+import { PowerProjects } from "../../power/projects/PowerProjects.js";
 import { read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
@@ -45,9 +49,8 @@ export class CityCore implements CityRuntime {
   readonly city_id: string;
   /** 只在已绑定的本地工作 Session 内调用，实际程序目录和版本授权由宿主提供。 */
   readonly program_executor: CityRuntime["program_executor"];
-  private readonly runtime_program_available: boolean;
-  private readonly generated: GeneratedPowers;
-  private readonly hook_executor: CityRuntimeOptions["program_executor"];
+  readonly projects: PowerProjects;
+  private readonly host_executor: CityRuntimeOptions["program_executor"];
   private readonly clock = new CityClock();
   private readonly clock_ready: Promise<void>;
   private readonly hook_runtimes = new Map<string, AgentHookRuntime>();
@@ -184,7 +187,7 @@ export class CityCore implements CityRuntime {
       ...(options.power_host ? { host: options.power_host } : {}),
     });
     this.powers = this.power_runtime.public_api;
-    this.generated = new GeneratedPowers(this.storage, this.powers, async context => {
+    this.projects = new PowerProjects(this.storage, this.powers, async context => {
       const agent = this.require_agent(context.agent.id);
       const caller = context.session;
       const session = caller?.type === "work" ? agent.sessions.peek(caller.id, "work") : undefined;
@@ -219,14 +222,14 @@ export class CityCore implements CityRuntime {
       let other_count = 0;
       for (const [agent_id, runtime] of this.hook_runtimes) {
         for (const rule of await runtime.api.list()) {
-          if (typeof rule.action === "string" || rule.action.id !== id || rule.action.version !== version) continue;
+          if (typeof rule.action === "string" || ("power" in rule.action ? rule.action.power : rule.action.id) !== id || rule.action.version !== version) continue;
           if (agent_id === caller && rule.workspace_id === workspace) hooks.push(rule.id);
           else other_count++;
         }
       }
       return { hooks: hooks.sort(), other_count };
     });
-    this.power_runtime.track_restore(this.generated.ready);
+    this.power_runtime.track_restore(this.projects.ready);
     this.context_runtime = new RuntimeService([
       ...create_core_objects(options.runtime?.assert_resource_access),
       ...(options.runtime?.application_objects ?? []),
@@ -237,13 +240,13 @@ export class CityCore implements CityRuntime {
       await options.runtime?.application_policy?.authorize(path, input, call);
     } });
     // City 内置 Power 与 Shell 走同一条注册路径，统一从调用上下文读取领域服务。
-    this.clock_ready = this.powers.add(this.clock);
+    this.clock_ready = this.powers.add(builtin_power(this.clock, manifest.version));
     void this.clock_ready.catch(() => undefined);
     for (const power of this.create_city_powers(options.runtime?.create_agent)) {
-      void this.powers.add(power).catch(() => undefined);
+      void this.powers.add(builtin_power(power, manifest.version)).catch(() => undefined);
     }
     // Shell 属于 Workspace，但只在模型面以 power 形式暴露一次。
-    void this.powers.add(new ShellPower()).catch(() => undefined);
+    void this.powers.add(builtin_power(new ShellPower(), manifest.version)).catch(() => undefined);
     for (const power of collection_values(options.powers)) {
       // 构造函数不能等待异步 lifecycle；Agent ready、Power 调用与 snapshot
       // 会继续使用同一个受控 ready Promise。
@@ -261,13 +264,7 @@ export class CityCore implements CityRuntime {
     const runtime_options = options.runtime ?? {};
     this.resolve_workspace = runtime_options.resolve_workspace;
     this.assert_resource_access = runtime_options.assert_resource_access;
-    const program_executor = runtime_options.program_executor;
-    this.runtime_program_available = !!program_executor;
-    this.hook_executor = async (input, context) => {
-      if (input.program_ref.id.startsWith("gen_")) return await this.generated.execute(input.program_ref, input.data, context);
-      if (!program_executor) throw new Error("session_program_executor_unavailable");
-      return await program_executor(input, context);
-    };
+    this.host_executor = runtime_options.program_executor;
     this.program_executor = async (input, context) => {
       this.assert_active();
       const session = this.agents_by_id.get(context.agent_id)?.sessions.peek(context.session_id, "work");
@@ -299,7 +296,10 @@ export class CityCore implements CityRuntime {
           if (!hooks) throw new Error("agent_hooks_unavailable");
           return await hooks.execute(input, bound);
         }
-        return await this.hook_executor!(input, bound);
+        const target = this.projects.legacy_target(input.program_ref);
+        if (target) return await execute_target(this.powers, target, input.data, bound);
+        if (!this.host_executor) throw new Error("session_program_executor_unavailable");
+        return await this.host_executor(input, bound);
       }
       finally { active = false; await Promise.allSettled(pending); }
     };
@@ -367,7 +367,7 @@ export class CityCore implements CityRuntime {
       if (chat.workspace_id && chat.workspace_id !== workspace_id) throw new Error("hook_workspace_mismatch");
       this.assert_resource_access?.(agent.id, workspace_id);
       return agent;
-    }, this.generated, create_agent);
+    }, this.projects, create_agent);
     return [new ContextPower(this.context_runtime), new AiPower(), agent_power, new SessionPower()];
   }
 
@@ -608,7 +608,7 @@ export class CityCore implements CityRuntime {
     if (!this.close_promise) {
       this.city_status = "closing";
       const closing_hooks = [...this.hook_runtimes.values()].map(runtime => runtime.close());
-      closing_hooks.push(this.generated.close());
+      closing_hooks.push(this.projects.close());
       this.power_runtime.begin_shutdown();
       const close_operation = this.enqueue_transport_operation(async () => {
         const results: PromiseSettledResult<unknown>[] = [];
@@ -687,9 +687,13 @@ export class CityCore implements CityRuntime {
     }
     const open_sessions = this.open_sessions;
     const hooks = new AgentHookRuntime(agent, this.storage, this.clock, {
-      execute: this.hook_executor,
-      ready: Promise.all([this.clock_ready, this.generated.ready]).then(() => undefined),
-      has_program: ref => ref.id.startsWith("gen_") ? this.generated.available(ref) : this.runtime_program_available,
+      execute: async (target, input, context) => {
+        if ("power" in target) return await execute_target(this.powers, target, input.data, context);
+        if (!this.host_executor) throw new Error("session_program_executor_unavailable");
+        return await this.host_executor({ ...input, program_ref: { ...target } }, context);
+      },
+      ready: Promise.all([this.clock_ready, this.projects.ready]).then(() => undefined),
+      has_target: target => "power" in target ? !!resolve_target(this.powers, target) : !!this.host_executor,
       watch: name => {
         const [power, key] = name.split(".");
         const watches = this.powers.get(power)?.watches;
@@ -876,6 +880,11 @@ export class CityCore implements CityRuntime {
   }
 
   /** 拒绝在 City 关闭后继续注入运行时资源。 */
+  /** 仅供自建 City 或已认证的本机管理通道使用，提交时重新检查宿主生命期。 */
+  manage_project(method: string, input: Record<string, unknown>) {
+    return dispatch_project(this.projects, method, input, () => this.assert_active());
+  }
+
   private assert_active(): void {
     if (this.city_status !== "active") {
       throw new Error(`City is ${this.city_status}`);

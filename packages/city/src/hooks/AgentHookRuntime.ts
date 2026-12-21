@@ -140,7 +140,7 @@ export class AgentHookRuntime {
   private check(rule: HookRecord["rule"]): void {
     this.host.check(rule.workspace_id, rule.on);
     if (!is_clock(rule.on)) bind_watch(rule, this.host.watch(rule.on.watch));
-    if (typeof rule.action !== "string" && (!this.host.execute || !this.host.has_program(rule.action))) throw new Error("hook_executor_unavailable");
+    if (typeof rule.action !== "string" && !this.host.has_target(rule.action)) throw new Error("hook_executor_unavailable");
   }
 
   private view(item: HookRecord): AgentHookView {
@@ -476,7 +476,7 @@ export class AgentHookRuntime {
       check();
       return { kind: "ask" as const, instruction: boundary + instruction, data: input.data };
     }
-    const result = await this.host.execute!({ ...input, program_ref: { ...rule.action } }, Object.freeze({
+    const result = await this.host.execute(rule.action, input, Object.freeze({
       ...context, abort_signal: AbortSignal.any([context.abort_signal, controller.signal]),
       run_action: (...args: Parameters<CityProgramContext["run_action"]>) => {
         check();

@@ -1,4 +1,4 @@
-/** Offline GitHub patrol: exercise the default registration, REST projection and the published program in City's isolated engine. */
+/** Offline GitHub patrol: exercise the default registration, REST projection and the published module in City's isolated engine. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,9 +10,10 @@ import { Agent, City, LocalStorageProvider, Workspace } from "@downcity/city";
 import { MockModelClient } from "../../../agent/scripts/ModelClientMock.mjs";
 import { runInNewContext } from "node:vm";
 import { create_builtin_power_registrations, GitHubPower } from "../bin/index.js";
-import { GeneratedEngine } from "../../../city/bin/generated/GeneratedEngine.js";
-import { assert_readable } from "../../../city/bin/generated/GeneratedPowers.js";
-import { generated_actions } from "../../../city/bin/generated/GeneratedActions.js";
+import { compile_worker_module } from "../../../city/bin/power/WorkerModule.js";
+import { WorkerRuntime } from "../../../city/bin/power/projects/WorkerRuntime.js";
+import { assert_readable } from "../../../city/bin/power/projects/PowerProjects.js";
+import { project_actions } from "../../../city/bin/power/projects/ProjectActions.js";
 import { hook_rule } from "../../../city/bin/hooks/HookStore.js";
 
 const registration = create_builtin_power_registrations({ platform_root_path: process.cwd() })
@@ -110,22 +111,23 @@ test("CI uses distinct heads, latest checks across pages and reports missing che
   assert.deepEqual(partial.gap, { stage: "ci", number: 1, reason: "missing_checks" });
 });
 
-test("published preview, activation and Hook: done for empty and gap; ask only with minimal candidates", async t => {
+test("published preview, installation and Hook: done for empty and gap; ask only with minimal candidates", async t => {
   const doc = readFileSync(registration.readme, "utf8");
   const snippet = doc.split("```js\n")[1].split("```")[0];
-  const args = structuredClone(runInNewContext(`${snippet}\n({ preview, activate, hook: save_hook({ id: source.id, version: 'a'.repeat(64) }) })`));
-  const actions = generated_actions({}, () => { throw new Error("no live owner"); });
+  const args = structuredClone(runInNewContext(`${snippet}\n({ preview, install, hook: save_hook({ power: project.name, version: 'a'.repeat(64) }) })`));
+  const actions = project_actions({}, () => { throw new Error("no live owner"); });
   const preview = actions["powers.preview"].input_schema.zod.parse(args.preview);
-  const activate = actions["powers.activate"].input_schema.zod.parse(args.activate);
-  assert.deepEqual(preview.source, activate.source);
+  const install = actions["powers.install"].input_schema.zod.parse(args.install);
+  assert.deepEqual(preview.project, install.project);
   hook_rule.parse(args.hook.rule);
-  const engine = new GeneratedEngine();
+  const engine = new WorkerRuntime();
   t.after(() => engine.close());
   const signal = new AbortController().signal;
-  const run = read => engine.run(preview.source, preview.data, read, signal);
+  const { body } = compile_worker_module(preview.project.files);
+  const run = read => engine.action(preview.project, body, "check", preview.inputs.check, read, signal);
   const empty = await run(async request => preview.samples[`${request.power}.${request.action}`]);
-  assert.equal(empty.kind, "done");
-  assert.equal(empty.value.candidates, 0);
+  assert.equal(empty.handoff, undefined);
+  assert.equal(empty.data.candidates, 0);
   const calls = mock_http(t, json([pull(1)]), json({ state: "pending" }), json({ total_count: 0, check_runs: [] }),
     json([pull(1)], next), new Response(null, { status: 502 }),
     json([{ ...pull(2), updated_at: "2020-01-01T00:00:00Z", requested_reviewers: [{ login: "OctoCat" }] },
@@ -137,16 +139,16 @@ test("published preview, activation and Hook: done for empty and gap; ask only w
     return list(payload, abort_signal);
   };
   const none = await run(read);
-  assert.equal(none.kind, "done");
-  assert.equal(none.value.checked, 1);
-  assert.equal(none.value.candidates, 0);
+  assert.equal(none.handoff, undefined);
+  assert.equal(none.data.checked, 1);
+  assert.equal(none.data.candidates, 0);
   const gap = await run(read);
-  assert.equal(gap.kind, "done");
-  assert.equal(gap.value.gap.http_status, 502);
-  assert.ok(!("candidates" in gap.value));
+  assert.equal(gap.handoff, undefined);
+  assert.equal(gap.data.gap.http_status, 502);
+  assert.ok(!("candidates" in gap.data));
   const handoff = await run(read);
-  assert.equal(handoff.kind, "ask");
-  assert.equal(handoff.instruction, preview.source.instruction);
+  assert.equal(handoff.handoff, "ask");
+  assert.equal(handoff.instruction, undefined);
   const [candidate] = handoff.data.candidates;
   assert.deepEqual(handoff.data, { candidates: [{ title: "PR 2", url: `https://github.com/${repo}/pull/2`,
     reasons: ["review_requested", "ci_failed", candidate.reasons[2]] }] });
@@ -157,7 +159,7 @@ test("published preview, activation and Hook: done for empty and gap; ask only w
 /** 验证真实的程序注册、Hook 路由和模型交接。仅使用临时 City，HTTP 与模型是本地替身。 */
 test("PR 巡查进入 Work Session，无候选和查询失败均不调用模型", async t => {
   const snippet = readFileSync(registration.readme, "utf8").split("```js\n")[1].split("```")[0];
-  const { preview, activate, save_hook } = runInNewContext(`${snippet}\n({ preview, activate, save_hook })`);
+  const { preview, install, save_hook } = runInNewContext(`${snippet}\n({ preview, install, save_hook })`);
   const calls = mock_http(t, json([]), new Response(null, { status: 502 }),
     json([pull(7)]), json({ state: "failure" }));
   const root = await mkdtemp(join(tmpdir(), "github-hook-"));
@@ -174,9 +176,9 @@ test("PR 巡查进入 Work Session，无候选和查询失败均不调用模型"
   let clock;
   city.powers.get("clock").watches.daily.start = source => { clock = source; return () => {}; };
   const check = () => {};
-  const source = structuredClone(preview.source);
-  await city.generated.preview(source, {}, structuredClone(preview.samples), agent.id, new AbortController().signal, check);
-  const ref = await city.generated.activate(source, activate.expected_version, check);
+  const project = structuredClone(preview.project);
+  await city.projects.preview(project, structuredClone(preview.inputs), structuredClone(preview.samples), agent.id, new AbortController().signal, check);
+  const ref = await city.projects.install(structuredClone(install.project), check);
   await agent.hooks.save(structuredClone(save_hook(ref).rule));
   for (const day of [11, 12, 13]) {
     const date = `2026-12-${day}`;

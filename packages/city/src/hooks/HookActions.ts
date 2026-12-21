@@ -6,12 +6,12 @@ import { z } from "zod";
 import type { AgentHookView } from "@downcity/agent";
 import type { PowerActionResult, PowerActions, PowerContext, PowerJsonObject } from "../power/index.js";
 import type { ResolveChatHooks } from "../types/hooks/HookRuntime.js";
-import { hook_rule } from "./HookStore.js";
+import { chat_hook_rule, hook_rule } from "./HookStore.js";
 
 const workspace_id = hook_rule.shape.workspace_id;
 const id = hook_rule.shape.id;
 const list = z.strictObject({ workspace_id, id: id.optional(), offset: z.int().nonnegative().default(0) });
-const save = z.strictObject({ rule: hook_rule, expected_version: z.uuid().optional() });
+const save = z.strictObject({ rule: chat_hook_rule, expected_version: z.uuid().optional() });
 const result = z.strictObject({ workspace_id, id, request_id: z.string().min(1), offset: z.int().nonnegative().default(0) });
 const remove = z.strictObject({ workspace_id, id, expected_version: z.uuid() });
 
@@ -87,7 +87,7 @@ export function hook_actions(resolve: ResolveChatHooks): PowerActions {
     "hooks.save": {
       access: "write", approval: "always", input_schema: schema(save),
       returns: "Rule identity, new version and active state.",
-      description: "Desktop Chat only. Request user approval for a persistent rule. Specify rule.id, workspace_id, on (clock.at with offset, clock.daily with HH:mm time and IANA timezone, or an installed power.watch with its declared fields, including messenger.received with optional account_id), action (text or an installed program reference). For clock.daily, optional rule.deadline {time, action, messenger?: {account_id, chat_id, thread_id?}} finalizes in the same Work Session later that day. Specify missing-input behavior. Only the final text is queued to the approved target. Do not send separately. For edits, first read hooks.list by id and pass the full rule plus expected_version. Set rule.paused to pause or resume. model_turns_per_hour caps model handoffs, default 60.",
+      description: "Desktop Chat only. Request user approval for a persistent rule. Specify rule.id, workspace_id, on (clock.at with offset, clock.daily with HH:mm time and IANA timezone, or an installed power.watch with its declared fields, including messenger.received with optional account_id), action (text or {power,action,version,input?} from powers.list; choose an action that needs no interactive approval; omitted input passes the event, explicit JSON replaces it). For clock.daily, optional rule.deadline {time, action, messenger?: {account_id, chat_id, thread_id?}} finalizes in the same Work Session later that day. Specify missing-input behavior. Only the final text is queued to the approved target. Do not send separately. For edits, first read hooks.list by id and pass the full rule plus expected_version. Set rule.paused to pause or resume. model_turns_per_hour caps model handoffs, default 60.",
       async execute({ context, input }) {
         const { rule, expected_version } = save.parse(input);
         const hooks = expected_version ? await owned(context, rule.workspace_id, rule.id, expected_version)

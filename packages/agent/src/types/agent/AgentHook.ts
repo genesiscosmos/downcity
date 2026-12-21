@@ -24,6 +24,18 @@ export interface MessengerSource {
   readonly account_id?: string;
 }
 
+/** 固定版本的 Action 引用。调用者和实际执行环境由 City 解析。 */
+export interface PowerActionRef {
+  /** City 注册的 Power 名称。 */
+  readonly power: string;
+  /** 此版本显式发布的 Action 名称。 */
+  readonly action: string;
+  /** 审批时目录中的精确版本；不可用时停止投递。 */
+  readonly version: string;
+  /** 固定 JSON 输入。省略时使用当次事件，显式 null 仍为 null。 */
+  readonly input?: import("@downcity/type").JsonValue;
+}
+
 /** 每个 Agent 内只维护一份权威规则，事件内容不能改变工作归属。 */
 export interface AgentHook {
   /** 当前主体内稳定的规则标识。 */
@@ -59,8 +71,8 @@ export interface AgentHook {
   readonly filter?: Readonly<Record<string, string | number | boolean>>;
   /** 仅用于文本响应，在同一次模型请求中判断是否需要行动。 */
   readonly attention?: string;
-  /** 文本指令或由当前宿主解析的固定版本程序，不能存储函数。 */
-  readonly action: string | SessionProgramRef;
+  /** 文本指令、固定版本的 Power Action 或宿主显式提供的底层程序。 */
+  readonly action: string | PowerActionRef | SessionProgramRef;
   /** 暂停后停止投递，恢复不补做错过的发生项。 */
   readonly paused?: boolean;
 }

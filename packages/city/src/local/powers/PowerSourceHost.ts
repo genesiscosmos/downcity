@@ -19,6 +19,7 @@ import type { PowerSourceHostOptions } from "../types/PowerSourceHost.js";
 import { PowerRepository } from "../repositories/PowerRepository.js";
 import { PowerSourceGate, track_power_source_stream } from "./PowerSourceGate.js";
 import { SourcePower } from "./SourcePower.js";
+import { set_power_origin } from "../../power/PowerOrigin.js";
 import { PowerSourceFailure } from "./PowerSourceError.js";
 import { PowerSourceConfigurationRequest } from "./PowerSourceConfiguration.js";
 import { verify_power_source_snapshot } from "./PowerSourceCompiler.js";
@@ -175,6 +176,8 @@ export class PowerSourceHost implements PowerSourceRuntime {
       }
       const definition = bind_power_source(loaded, context);
       const adapter = new SourcePower(record.power_id, definition, run.gate);
+      // 注册的是适配器；绑定本次已验证的快照，不读取模块自报的运行身份。
+      set_power_origin(adapter, { source: record.source.kind, execution: "host", version: run.snapshot_id });
       run.power_batch = this.options.city.powers.prepare([adapter]);
       const contributions = validate_power_contributions({ ...candidate, powers: [definition] });
       for (const power of contributions.powers ?? []) {

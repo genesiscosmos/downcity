@@ -43,6 +43,8 @@ export interface PowerActionResult<TResult extends PowerJsonValue = PowerJsonVal
   readonly error?: string;
   /** 面向人类的结果摘要。 */
   readonly message?: string;
+  /** 显式请求交接业务数据；仅宿主已绑定固定指令的 Action 可在 Hook 中触发模型。 */
+  readonly handoff?: "ask";
   /** Action 执行后写入 Session 的消息。 */
   readonly messages?: PowerActionMessage[];
 }
@@ -231,6 +233,8 @@ export interface PowerHttpDefinition {
 
 /** City 中一个 PowerDefinition 的 Agent 执行模块。 */
 export interface PowerDefinition {
+  /** 宿主直接注册 SDK 实例时可声明的稳定版本；有宿主装配标记时以该标记为准。 */
+  readonly version?: string;
   /** 从本次调用的公开快照提取可持久化的小字段；不可执行动作或依赖实时资源。 */
   readonly summarize?: import("@downcity/type").SessionToolSummarizer;
   /** 本 Power 自行提供 Agent 关联与运行占用的报告/门禁；宿主按端口注册，不按 Power 类型分支。 */
@@ -278,7 +282,7 @@ export interface CityPowerRegistration {
 export type PowerState = "initializing" | "ready" | "error" | "disposing" | "cleanup_failed";
 
 /** PowerDefinition 可观察快照。 */
-export interface PowerSnapshot {
+export interface PowerSnapshot extends PowerRuntimeOrigin, Pick<PowerView, "actions" | "watches"> {
   /** PowerDefinition 稳定 ID。 */ readonly name: string;
   /** PowerDefinition 用户可见标题。 */ readonly title: string;
   /** PowerDefinition 用途说明。 */ readonly description: string;
@@ -290,8 +294,18 @@ export interface PowerSnapshot {
   /** 尚未成功释放的资源原因；实例继续由 City 持有直到清理完成。 */ readonly cleanup_error?: string;
 }
 
+/** 当前注册实例的运行身份，仅描述宿主已经选定的执行方式。 */
+export interface PowerRuntimeOrigin {
+  /** 实例来源；未经过专用装配的 SDK 实例归属 host。 */
+  readonly source: "builtin" | "local" | "git" | "project" | "host";
+  /** 实际执行位置，由宿主标记，调用参数不能指定或覆盖。 */
+  readonly execution: "host" | "worker";
+  /** 当前发布包、已验证快照或宿主指定的版本，无法确认时省略。 */
+  readonly version?: string;
+}
+
 /** PowerDefinition 概览。 */
-export interface PowerView {
+export interface PowerView extends PowerRuntimeOrigin {
   /** PowerDefinition 稳定 ID。 */ readonly name: string;
   /** PowerDefinition 标题。 */ readonly title: string;
   /** PowerDefinition 描述。 */ readonly description: string;
@@ -320,7 +334,7 @@ export interface PowerActionReadView {
 }
 
 /** PowerDefinition 详情视图。 */
-export interface PowerReadView {
+export interface PowerReadView extends PowerRuntimeOrigin {
   /** PowerDefinition ID。 */ readonly name: string;
   /** PowerDefinition 标题。 */ readonly title: string;
   /** PowerDefinition 描述。 */ readonly description: string;

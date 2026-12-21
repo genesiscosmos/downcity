@@ -2,12 +2,15 @@
 import type { z } from "zod";
 import type { WorkspaceRuntime } from "@downcity/type";
 import type { hook_record } from "../../hooks/HookStore.js";
-import type { CityRuntimeOptions } from "../../city/types/City.js";
+import type { CityProgramContext, CityRuntimeOptions } from "../../city/types/City.js";
 
 /** 校验后的内部记录，所有写入均使用新快照。 */
 export type HookRecord = z.infer<typeof hook_record>;
 /** 已接受的单次时间发生项。 */
 export type HookRun = HookRecord["runs"][number];
+
+/** 无需由模型解释的固定目标。 */
+export type HookTarget = Exclude<HookRecord["rule"]["action"], string>;
 
 /** 绑定当前 Agent 的权限和资源解析路径。 */
 export interface HookHost {
@@ -21,10 +24,11 @@ export interface HookHost {
   can_deliver(): boolean;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
   enter(workspace_id: string): Promise<WorkspaceRuntime>;
-  /** 保存、查询和执行前检查程序版本是否仍由当前宿主提供。 */
-  has_program(ref: import("@downcity/type").SessionProgramRef): boolean;
-  /** 已配置的宿主程序执行器，文本规则不依赖它。 */
-  readonly execute?: CityRuntimeOptions["program_executor"];
+  /** 检查规则指向的版本及其依赖，不读取事件内容。 */
+  has_target(target: HookTarget): boolean;
+  /** 只使用已持久化规则中的目标和当前 Session 的调用端口。 */
+  execute(target: HookTarget, input: Parameters<NonNullable<CityRuntimeOptions["program_executor"]>>[0],
+    context: CityProgramContext): Promise<import("@downcity/type").SessionProgramResult>;
 }
 
 /** 仅在调用 Session.execute 期间存在；不允许普通请求借用后台规则身份。 */

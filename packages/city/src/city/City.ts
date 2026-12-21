@@ -1,4 +1,5 @@
 /** City 公共入口。自建对象拥有执行资源，连接对象仅持有本次访问的客户端。 */
+import { project_client, type ProjectManagement } from '../power/projects/ProjectManagement.js';
 import { Agent } from '@downcity/agent';
 import { city_sessions } from './CitySessions.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
@@ -136,7 +137,13 @@ export class City {
   };
 
   /** 实际运行的 Power 快照，与可安装的 Power 来源目录分开。 */
-  readonly powers = {
+  readonly powers: ProjectManagement & { /** 查询所有实际注册的 Power。 */ list(): Promise<PowerSnapshot[]> } = {
+    ...project_client(async (method, input) => {
+      this.assert_ready();
+      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Power management is unavailable', 5);
+      if (this.#local) return this.#local.call(`city.powers.${method}`, input, { timeout_ms: 130000 });
+      return this.host.manage_project(method, input);
+    }),
     list: async (): Promise<PowerSnapshot[]> => {
       this.assert_ready();
       if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Power discovery is unavailable', 5);

@@ -6,6 +6,8 @@
  */
 
 export { create_action } from "./runtime.js";
+export { builtin_power, power_origin } from "./PowerOrigin.js";
+export type { PowerActionRef } from "@downcity/agent";
 export type * from "./types/PowerWatch.js";
 export { PowerResources } from "./PowerResources.js";
 export { DESKTOP_REACT_RENDERER_PROTOCOL, DESKTOP_RENDERER_PROTOCOLS, select_power_renderer, validate_power_renderers, power_renderer_files } from "./RendererBindings.js";
@@ -86,6 +88,7 @@ export type {
   PowerHttpRegistration,
   PowerPipelineHook,
   PowerReadView,
+  PowerRuntimeOrigin,
   PowerResolveHook,
   PowerResolves,
   PowerSessionExecutionScope,
@@ -127,3 +130,4 @@ export type {
 
 export { CronTriggerEngine } from "../clock/CronTrigger.js";
 export type { CronEngine, CronTriggerDefinition } from "../types/clock/Cron.js";
+export type { PowerProject } from "./projects/PowerProject.js";

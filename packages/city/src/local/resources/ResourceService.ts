@@ -1,4 +1,5 @@
 /** 白名单资源用例组合；命令、TUI、管理通道和 Desktop IPC 不重复实现业务。 */
+import { project_methods } from "../../power/projects/ProjectManagement.js";
 import { ConfigResources } from "./ConfigResources.js";
 import { AgentResources } from "./AgentResources.js";
 import { WorkspaceResources } from "./WorkspaceResources.js";
@@ -22,7 +23,7 @@ export class ResourceService implements ResourceDispatcher {
   readonly capabilities = ["agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.execute", "agent.deletion.result", "group.list", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", "session.create", "session.list", "session.get", "session.history", "session.receipt", "session.send", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.power.get", "config.power.set", "config.env.get", "config.env.set", "config.env.delete"];
 
   constructor(private readonly dependencies: ResourceDependencies) {
-    if (dependencies.host) this.capabilities.push("city.powers", "session.watch");
+    if (dependencies.host) this.capabilities.push("city.powers", "session.watch", ...project_methods.map(key => `city.powers.${key}`));
     if (dependencies.power_sources) this.capabilities.push(...dependencies.power_sources.service.capabilities);
     if (dependencies.town) this.capabilities.push(...dependencies.town.capabilities);
     this.agents = new AgentResources(dependencies);
@@ -41,6 +42,10 @@ export class ResourceService implements ResourceDispatcher {
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     require_resource_value(input && typeof input === "object" && !Array.isArray(input), "Resource input must be an object");
     if (method === "city.powers" && this.dependencies.host) return this.dependencies.host.city.powers.snapshots();
+    if (method.startsWith("city.powers.") && this.dependencies.host) {
+      const city = this.dependencies.host.city;
+      return city.manage_project(method.slice("city.powers.".length), input);
+    }
     if (method.startsWith("power.") && this.dependencies.power_sources) return await this.dependencies.power_sources.service.dispatch(method, input);
     validate_resource_input(method, input);
     if (method.startsWith("config.")) return await this.config.call(method, input);
