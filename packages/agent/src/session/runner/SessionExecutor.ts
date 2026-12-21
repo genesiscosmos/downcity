@@ -99,6 +99,9 @@ export interface SessionExecutorInput {
    */
   turn_context: SessionTurnContext;
 
+  /** 执行器退出后同轮又有新输入，只继承上下文维护信号，不复用上段输出。 */
+  continuation?: Pick<SessionTurnExecutionResult, "compact_required" | "compact_handled">;
+
   /** 新执行的第一步使用原失败请求，后续步骤正常装配。 */
   initial_step?: SessionStepExecutionInput;
 
@@ -162,7 +165,9 @@ export class SessionExecutor implements SessionExecutorPort {
     this.entered = true;
     let initial_step = input.initial_step;
     const checkpoint: SessionStepCheckpoint = input.checkpoint ?? { step_count: 0, tool_call_count: 0,
-      tool_result_count: 0, assistant_parts: [], advance_count: 0, compact_required: false };
+      tool_result_count: 0, assistant_parts: [], advance_count: 0,
+      pressure: !input.continuation ? "initial" : input.continuation.compact_handled ? "handled"
+        : input.continuation.compact_required ? "pending" : "normal" };
     try {
       const context_retry = new ContextRetry({
         session_id: this.session_id,
@@ -170,7 +175,7 @@ export class SessionExecutor implements SessionExecutorPort {
           && await this.advance_for_request("provider_context_limit", input.turn_context, checkpoint),
         logger: this.logger,
       });
-      return await context_retry.execute_with_retry({
+      const result = await context_retry.execute_with_retry({
         signal: input.turn_context.lifecycle.abort_signal, checkpoint,
         execute_turn: async (advance_count, advance_context) =>
           await this.run_tool_loop({
@@ -181,12 +186,14 @@ export class SessionExecutor implements SessionExecutorPort {
             take_initial_step: () => { const step = initial_step; initial_step = undefined; return step; },
           }),
       });
+      if (checkpoint.pressure === "handled") result.compact_handled = true;
+      return result;
     } finally {
       this.entered = false;
     }
   }
 
-  /** 强制推进后旧压力信号已失效；由重建后的请求决定轮末是否还要压缩。 */
+  /** 强制推进已消费当前压力；硬预算恢复不受主动维护状态限制。 */
   private async advance_for_request(
     trigger: "provider_context_limit" | "request_budget",
     turn: SessionTurnContext,
@@ -194,7 +201,7 @@ export class SessionExecutor implements SessionExecutorPort {
   ): Promise<boolean> {
     try {
       const advanced = await this.advance_context(trigger, turn);
-      if (advanced) checkpoint.compact_required = false;
+      if (advanced) checkpoint.pressure = "handled";
       return advanced;
     } catch (error) {
       // 摘要自身被拒绝不代表本次普通请求已发出，不能再套一层 Provider 超限恢复。
@@ -203,6 +210,45 @@ export class SessionExecutor implements SessionExecutorPort {
       }
       throw error;
     }
+  }
+
+  /**
+   * 已完成上一步并提交输入队列后，先检查硬预算，再合并上一步 usage 与新工具结果的压力。
+   * 只在明确存在下一步时主动维护。成功后从新边界重建请求，不重复执行工具或占用超限重试次数。
+   */
+  private async prepare_step(
+    turn: SessionTurnContext,
+    checkpoint: SessionStepCheckpoint,
+    resolve: () => Promise<SessionStepExecutionInput>,
+  ): Promise<SessionStepExecutionInput> {
+    const signal = turn.lifecycle.abort_signal;
+    const fit = () => fit_request({
+      resolve, signal,
+      advance: () => this.advance_for_request("request_budget", turn, checkpoint),
+      report: diagnostic => this.logger.log("info", "[agent] context.request_budget", {
+        session_id: this.session_id, ...diagnostic,
+      }),
+    });
+    const step = await fit();
+    const pressured = checkpoint.pressure === "pending" || (checkpoint.pressure === "normal"
+      && is_context_pressured(step.estimated_window_ratio ?? null));
+    if (!pressured) return step;
+
+    signal.throwIfAborted();
+    checkpoint.pressure = "handled";
+    let advanced = false;
+    try {
+      advanced = await this.advance_context("usage_pressure", turn);
+    } catch (error) {
+      // 普通请求已经通过预算检查，摘要服务失败不应中断工具链；取消仍须向上传播。
+      signal.throwIfAborted();
+      await this.logger.log("warn", "[agent] context.maintenance_failed", {
+        session_id: this.session_id, turn_id: turn.session.turn_id, step_index: checkpoint.step_count,
+        error: safe_error_diagnostic(error),
+      }).catch(() => {});
+    }
+    signal.throwIfAborted();
+    return advanced || turn.input.has_pending() ? await fit() : step;
   }
 
   /** 运行模型与 tool-loop 主循环。 */
@@ -257,12 +303,9 @@ export class SessionExecutor implements SessionExecutorPort {
           step_index: checkpoint.step_count + 1,
         });
         if (!input.has_initial_step()) await input.turn_context.input.checkpoint();
-        const step_input = input.take_initial_step() ?? await fit_request({
-          resolve: input.resolve_step_input,
-          advance: () => this.advance_for_request("request_budget", input.turn_context, checkpoint),
-          signal: input.turn_context.lifecycle.abort_signal,
-          report: diagnostic => this.logger.log("info", "[agent] context.request_budget", { session_id, ...diagnostic }),
-        });
+        const step_input = input.take_initial_step() ?? await this.prepare_step(
+          input.turn_context, checkpoint, input.resolve_step_input,
+        );
         await this.logger.log("info", "[agent] step.input_ready", {
           session_id,
           turn_id: input.turn_context.session.turn_id,
@@ -280,7 +323,7 @@ export class SessionExecutor implements SessionExecutorPort {
         const step_result = step.step_result;
         if (step_input.finalization) {
           const text = extract_assistant_text(merge_assistant_parts(checkpoint.assistant_parts, step_assistant_parts));
-          return this.build_result({ success: !!extract_assistant_text(step_assistant_parts).trim(), text, compact_required: checkpoint.compact_required,
+          return this.build_result({ success: !!extract_assistant_text(step_assistant_parts).trim(), text, compact_required: checkpoint.pressure === "pending",
             ...(!extract_assistant_text(step_assistant_parts).trim() ? { error: build_max_steps_error_text(MAX_TOOL_LOOP_STEPS), error_code: TOOL_LOOP_MAX_STEPS_ERROR_CODE } : {}),
           });
         }
@@ -401,7 +444,7 @@ export class SessionExecutor implements SessionExecutorPort {
           text: extract_assistant_text(final_parts),
           error: build_max_steps_error_text(MAX_TOOL_LOOP_STEPS),
           error_code: TOOL_LOOP_MAX_STEPS_ERROR_CODE,
-          compact_required: checkpoint.compact_required,
+          compact_required: checkpoint.pressure === "pending",
         });
       }
 
@@ -417,7 +460,7 @@ export class SessionExecutor implements SessionExecutorPort {
       return this.build_result({
         success: true,
         text: extract_assistant_text(final_parts),
-        compact_required: checkpoint.compact_required,
+        compact_required: checkpoint.pressure === "pending",
       });
     } catch (error) {
       if (error instanceof SessionFailure) {
@@ -436,7 +479,7 @@ export class SessionExecutor implements SessionExecutorPort {
           success: false,
           text: extract_assistant_text(checkpoint.assistant_parts),
           error: error_text,
-          compact_required: checkpoint.compact_required,
+          compact_required: checkpoint.pressure === "pending",
         });
       }
 
@@ -462,7 +505,7 @@ export class SessionExecutor implements SessionExecutorPort {
         text: extract_assistant_text(checkpoint.assistant_parts),
         error: error_text,
         failure: error,
-        compact_required: checkpoint.compact_required,
+        compact_required: checkpoint.pressure === "pending",
       });
     }
   }
@@ -538,15 +581,17 @@ export class SessionExecutor implements SessionExecutorPort {
     // 正常步骤与无工具收尾共用压力判断。估算只用于安排维护，不替代 Provider usage。
     const context_window = step_input.context_window ?? step_input.model.context_window;
     const usage_ratio = resolve_usage_ratio(result.step_result.usage, context_window);
-    const budget_ratio = step_input.input_budget_ratio ?? null;
-    if (is_context_pressured(usage_ratio) || is_context_pressured(budget_ratio)) {
-      input.checkpoint.compact_required = true;
+    const estimated_ratio = step_input.estimated_window_ratio ?? null;
+    if (is_context_pressured(usage_ratio) || is_context_pressured(estimated_ratio)) {
+      if (input.checkpoint.pressure !== "handled") input.checkpoint.pressure = "pending";
+    } else if (usage_ratio !== null || estimated_ratio !== null || input.checkpoint.pressure === "initial") {
+      input.checkpoint.pressure = "normal";
     }
-    if (usage_ratio !== null || budget_ratio !== null) {
+    if (usage_ratio !== null || estimated_ratio !== null) {
       await this.logger.log("info", "[agent] context.usage", {
         session_id: this.session_id, step_index: input.checkpoint.step_count,
-        usageRatio: usage_ratio, input_budget_ratio: budget_ratio, contextWindow: context_window,
-        compactPending: input.checkpoint.compact_required,
+        usageRatio: usage_ratio, estimated_window_ratio: estimated_ratio, contextWindow: context_window,
+        compactPending: input.checkpoint.pressure === "pending",
       });
     }
     for (const batch of turn_context.output.take_assistant_parts()) {
@@ -597,12 +642,8 @@ export class SessionExecutor implements SessionExecutorPort {
     await input.turn_context.input.checkpoint();
     const step = await this.execute_provider_step({
       turn_context: input.turn_context,
-      step_input: await fit_request({
-        resolve: async () => ({ ...await input.resolve_step_input(), tools: {} }),
-        advance: () => this.advance_for_request("request_budget", input.turn_context, input.checkpoint),
-        signal: input.turn_context.lifecycle.abort_signal,
-        report: diagnostic => this.logger.log("info", "[agent] context.request_budget", { session_id: this.session_id, ...diagnostic }),
-      }),
+      step_input: await this.prepare_step(input.turn_context, input.checkpoint,
+        async () => ({ ...await input.resolve_step_input(), tools: {} })),
       tools_override: {}, checkpoint: input.checkpoint,
       advance_context: input.advance_context,
       on_step_finish: input.on_step_finish,

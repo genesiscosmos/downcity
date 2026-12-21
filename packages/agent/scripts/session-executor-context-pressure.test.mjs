@@ -89,16 +89,16 @@ test("usage 优先读取 totalTokens，并在缺失时回退 input + output", ()
   assert.equal(resolve_usage_tokens({}), null);
 });
 
-test("占比达到 85% 时标记上下文压力", () => {
+test("占比达到 90% 时标记上下文压力", () => {
   assert.equal(resolve_usage_ratio({ totalTokens: 84 }, 100), 0.84);
-  assert.equal(is_context_pressured(0.8499), false);
-  assert.equal(is_context_pressured(0.85), true);
+  assert.equal(is_context_pressured(0.8999), false);
+  assert.equal(is_context_pressured(0.90), true);
 });
 
-test("实际用量达到 85% 时通过 Turn 结果请求轮末压缩", async () => {
+test("实际用量达到 90% 时通过 Turn 结果请求轮末压缩", async () => {
   const model = new MockModelClient({
     modelId: "usage-trigger-model",
-    doStream: async () => create_stream_text_result("done", 102_400, 6_400),
+    doStream: async () => create_stream_text_result("done", 108_800, 6_400),
   });
   const result = await create_runner().execute(create_turn_input(model, [{
     role: "user",

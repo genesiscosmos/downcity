@@ -49,9 +49,11 @@ export interface SessionTurnExecutionResult {
    *
    * 关键点（中文）
    * - 实际用量或最终输入估算达到压力阈值时标记。
-   * - 成功轮次在模型与工具退出后串行维护，只选择稳定历史。
+   * - 若仍有后续 Step，先在步骤间处理；只把尚未消费的压力交给轮末维护。
    */
   compact_required?: boolean;
+  /** 同一 Turn 在执行器返回后又收到输入时，延续已处理的高压状态，避免重复摘要。 */
+  compact_handled?: boolean;
 }
 
 /**
@@ -105,8 +107,8 @@ export interface SessionStepExecutionInput {
   /** 校验当前配置仍与该步骤绑定一致；只校验静态语义，不重装动态上下文。 */
   validate_retry?: () => Promise<void>;
 
-  /** 最终通过预检的估算输入与可用预算的比值；窗口未知时省略，不发送给模型。 */
-  input_budget_ratio?: number;
+  /** 最终通过预检的估算输入占有效上下文窗口的比例；窗口未知时省略，不发送给模型。 */
+  estimated_window_ratio?: number;
 
   /** 本次普通请求的有效上下文窗口，包含会话设置的限制。 */
   context_window?: number;

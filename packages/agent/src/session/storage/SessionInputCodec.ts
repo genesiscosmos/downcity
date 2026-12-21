@@ -19,6 +19,7 @@ const input_content_schema = z.discriminatedUnion("type", [
 ]);
 
 const input_payload_schema = z.object({
+  retain_across_windows: z.boolean().optional(),
   input_id: z.string().min(1),
   kind: z.string().min(1),
   source: z.object({

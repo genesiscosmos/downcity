@@ -112,8 +112,11 @@ test("没有可压缩历史且请求超出预算时，拒绝发送普通请求",
   } finally { await agent.dispose(); }
 });
 
-/** 一个不可拆分的长输入、多段历史和需要连续推进的历史均使用真实模型容量生成摘要。 */
-for (const [count, length, summaries] of [[1, 600_000, 1], [6, 100_000, 1], [8, 95_000, 2]]) {
+/** 同一批稳定历史能否一次压缩取决于摘要模型的容量；普通请求始终受 272K 限制。 */
+for (const [count, length, capacity, summaries] of [
+  [1, 600_000, 1_000_000, 1], [6, 100_000, 1_000_000, 1],
+  [8, 95_000, 1_000_000, 1], [8, 95_000, 400_000, 2],
+]) {
   test(`${count} × ${length} 历史切换到 272K 后先压缩 ${summaries} 次，再发送普通请求`, async () => {
     const calls = [];
     const base = model_client("default");
@@ -121,7 +124,9 @@ for (const [count, length, summaries] of [[1, 600_000, 1], [6, 100_000, 1], [8, 
       calls.push(call);
       return base.stream(call);
     } };
-    const agent = new Agent({ id: `compact-${crypto.randomUUID()}`, model });
+    const agent = new Agent({ id: `compact-${crypto.randomUUID()}`, model,
+      resolve_model: ({ id }) => ({ ...model, id, model_reference: { downtown: "test", id }, context_window: capacity }),
+    });
     try {
       const session = await agent.sessions.create();
       await session.rename("长历史测试");
@@ -130,22 +135,24 @@ for (const [count, length, summaries] of [[1, 600_000, 1], [6, 100_000, 1], [8, 
         assert.equal(result.success, true, String(result.error));
       };
       for (let index = 0; index < count; index++) await send(`${index}${"文".repeat(length)}`);
-      await session.set({ context_window: 272_000 });
+      await session.set({ context_window: 272_000, model: { source: "selected@test" } });
       calls.length = 0;
       await send("继续");
       assert.equal(session.get("context_window"), 272_000);
-      assert.equal(session.get("model_context_window"), 1_000_000);
+      assert.equal(session.get("model_context_window"), capacity);
       assert.equal((await session.status()).context_usage.context_window, 272_000);
       assert.equal(calls.length, summaries + 1);
       const messages = calls.map(call => JSON.stringify(call.messages));
       assert.ok(messages[0].length > 272_000);
       for (const [index, summary] of messages.slice(0, -1).entries()) {
         assert.match(summary, /context summarization assistant/);
-        assert.ok(summary.length < 946_000);
+        assert.ok(summary.length < capacity * 0.95 - 4000);
         if (index) assert.match(summary, /previous-summary/);
       }
       assert.match(messages.at(-1), /session-context-summary/);
       assert.match(messages.at(-1), /继续/);
+      assert.match(messages.at(-1), /Earlier text omitted/);
+      if (summaries === 1) assert.ok(messages[0].length >= count * length);
       assert.ok(messages.at(-1).length < 250_208);
       for (const call of calls) assert.equal(call.context_window, undefined);
     } finally { await agent.dispose(); }

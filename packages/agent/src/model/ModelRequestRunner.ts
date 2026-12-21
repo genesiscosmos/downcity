@@ -67,8 +67,9 @@ export async function execute_model_request<TResult>(input: ExecuteModelRequestI
           ? budget_error(step_timeout_reason, caught.has_partial_output)
           : caught;
         // 摘要流在完整校验前不会对外发布，丢弃部分内容不会重复用户已见的输出。
+        // 摘要调用方可在明确超限时换用更短的完整前缀，即使原请求本身不可重试。
         const recoverable = input.request_kind === "history_compaction"
-          ? error.retryable && error.code !== "cancelled"
+          ? error.code === "context_length_exceeded" ? !!input.should_retry : error.retryable && error.code !== "cancelled"
           : is_retryable_empty_model_stream_failure(error);
         const eligible_for_retry = !signal.aborted && recoverable && (input.should_retry?.(error) ?? true);
         const retry_delay_ms = error.retry_at_ms !== undefined

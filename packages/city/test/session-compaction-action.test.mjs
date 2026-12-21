@@ -11,7 +11,7 @@ import { MockModelClient } from "../../agent/scripts/ModelClientMock.mjs";
 import { Agent, DefaultSessionComposer, Session } from "@downcity/agent";
 import { Workspace } from "@downcity/city";
 
-/** 构造 usage 达到上下文窗口 85% 的模型流，用于触发上下文推进。 */
+/** 构造 usage 达到上下文窗口 90% 的模型流，用于触发上下文推进。 */
 function create_pressure_stream(text) {
   return {
     stream: new ReadableStream({
@@ -23,7 +23,7 @@ function create_pressure_stream(text) {
         controller.enqueue({
           type: "finish",
           finishReason: { unified: "stop", raw: "stop" },
-          usage: { inputTokens: { total: 102_400 }, outputTokens: { total: 6_400 } },
+          usage: { inputTokens: { total: 108_800 }, outputTokens: { total: 6_400 } },
         });
         controller.close();
       },

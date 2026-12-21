@@ -167,7 +167,7 @@ test("checkpoint 窗口包含边界 Message 并保留同 Message 后续 Part", a
   };
   input.derived.read_checkpoint = async () => ({
     checkpoint_id: "cp", through_message_id: "boundary", through_message_sequence: 7,
-    through_part_sequence: 1, summary: "summary", schema_version: 2, created_at: 1,
+    through_part_sequence: 1, summary: JSON.stringify({ summary: "summary", retained: [] }), schema_version: 3, created_at: 1,
   });
   input.read_history = async from_sequence => { requested.push(from_sequence); return structuredClone([boundary]); };
   const composer = new DefaultSessionComposer();

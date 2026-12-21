@@ -21,7 +21,7 @@ export interface ContextCheckpointRow {
   through_message_sequence: number;
   /** 边界 Part sequence；边界可以落在单个 Message 内部。 */
   through_part_sequence: number;
-  /** 截至边界的累计摘要正文。 */
+  /** Composer 按 schema_version 编解码的摘要载荷。 */
   summary: string;
   /** 生成派生结果时的 schema 版本；读取仅采用匹配当前派生版本的记录。 */
   schema_version: number;
@@ -41,4 +41,22 @@ export interface StableContextPart {
 export interface StableContextUnit extends StableContextPart {
   /** 完整 User Message、完整模型 Step 或独立 input 的连续 Parts；不可按预算拆开。 */
   parts: readonly (SessionUserMessagePart | SessionAgentMessagePart)[];
+}
+
+/** 随摘要原子保存的历史原文。仅包含模型可见的文本，不复制附件、回调或其他宿主元数据。 */
+export interface RetainedContextInput {
+  /** 真人消息及显式选择的运行时事件分别计费，事件不能挤掉用户原话。 */
+  kind: "user" | "runtime";
+  /** 真人消息的 message_id 或运行时事件的 input_id，用于精确定位来源。 */
+  id: string;
+  /** 对应 canonical Turn；供恢复时区分当轮输入与跨轮历史。 */
+  turn_id?: string;
+  /** 用户原文或包含来源标记的 runtime_input 投影。 */
+  text: string;
+}
+
+/** 默认 Composer 在存储边界解码后的 checkpoint。 */
+export interface AdaptiveContextCheckpoint extends ContextCheckpointRow {
+  /** 按时间升序的已覆盖输入；与边界后的消息集合不相交。 */
+  retained: RetainedContextInput[];
 }

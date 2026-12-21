@@ -95,11 +95,15 @@ export class StepInput {
     });
     const composed = await this.options.composer.compose(compose_input);
     const frozen = this.apply_turn_system(composed, baseline.blocks);
+    // 内置 lookup 也占用输入窗口。预检、实际发送与重试共用同一份工具定义。
+    const tools = frozen.tools;
+    if (Object.hasOwn(tools, "lookup")) throw new Error("Tool name is reserved by the result reader: lookup");
+    const lookup = create_lookup_tool((input) => lookup_result(input, this.options.store, this.options.read_result_session));
     const request: SessionStepExecutionInput = {
       model,
       system: frozen.system,
       messages: frozen.messages,
-      tools: frozen.tools as unknown as Record<string, BoundAgentTool>,
+      tools: { ...tools, lookup } as unknown as Record<string, BoundAgentTool>,
       ...(compose_input.state.model_context_window !== undefined
         ? { context_window: compose_input.state.model_context_window }
         : {}),
@@ -124,16 +128,30 @@ export class StepInput {
         throw new SessionRecoveryInvalidation("configuration_changed", "Model or tool configuration changed; start a new request");
       }
     };
-    const budget = measure_request(request);
+    let budget = measure_request(request);
+    // 仅在超预算时单独测量必要上下文。剩余空间优先装入最新原话，再复核完整请求。
+    if (frozen.fit_history && budget.input_budget !== null && budget.estimated_input_tokens > budget.input_budget) {
+      request.messages = frozen.fit_history(0);
+      const available = budget.input_budget;
+      budget = measure_request(request);
+      if (budget.estimated_input_tokens < available) {
+        const messages = frozen.fit_history(available - budget.estimated_input_tokens);
+        const fitted = measure_request({ ...request, messages });
+        if (fitted.estimated_input_tokens <= available) {
+          request.messages = messages;
+          budget = fitted;
+        }
+      }
+    }
     // 留出后续工具结果与引用协议开销；拒绝不能容纳的显式读取，避免成功回执后才超限。
     const media_tokens = Math.max(0, (budget.input_budget ?? 0) - budget.estimated_input_tokens - 8192);
     // 只捕获未绑定工具及值快照；失败描述不能保留原 Turn 的闭包。
-    const tools = frozen.tools;
     const powers = read_turn_prompt_powers(turn_context);
     const retry_baseline = structuredClone(baseline);
     const step_state = structuredClone({ workspace_env: compose_input.state.env, agent_systems: compose_input.state.systems });
     const power_blocks = structuredClone(turn_context.step.power_context_blocks);
     const user_messages = structuredClone(turn_context.input.user_messages());
+    const bind_tools = (context: SessionTurnContext) => ({ ...this.bind_turn_context_to_tools(tools, context, media_tokens), lookup });
     const rebind_retry = async (context: SessionTurnContext): Promise<SessionStepExecutionInput> => {
       if (context.model !== configured_model || context.context_window !== configured_window) throw new Error("Session model changed; start a new request");
       this.turn_systems.set(context, Promise.resolve(structuredClone(retry_baseline)));
@@ -141,9 +159,9 @@ export class StepInput {
       context.step.commit(structuredClone(step_state));
       await context.step.resolve_power_context_blocks(async () => structuredClone(power_blocks));
       for (const message of user_messages) context.input.observe_user_message(message);
-      return { ...request, rebind_retry, tools: this.bind_turn_context_to_tools(tools, context, media_tokens) };
+      return { ...request, rebind_retry, tools: bind_tools(context) };
     };
-    return { ...request, rebind_retry, tools: this.bind_turn_context_to_tools(tools, turn_context, media_tokens) };
+    return { ...request, rebind_retry, tools: bind_tools(turn_context) };
   }
 
   /** 在使用已捕获的模型前校验执行授权；守卫只能拒绝，不能选择或替换模型。 */
@@ -417,7 +435,6 @@ export class StepInput {
     turn_context: SessionTurnContext,
     media_tokens: number,
   ): Record<string, BoundAgentTool> {
-    if (Object.hasOwn(tools, "lookup")) throw new Error("Tool name is reserved by the result reader: lookup");
     const wrapped: Record<string, BoundAgentTool> = {};
     // 每个 Step 独立预留；并发工具不能分别通过总量校验后一起突破上限。
     let reserved_media_bytes = 0;
@@ -501,7 +518,6 @@ export class StepInput {
         },
       };
     }
-    wrapped.lookup = create_lookup_tool((input) => lookup_result(input, this.options.store, this.options.read_result_session));
     return wrapped;
   }
 

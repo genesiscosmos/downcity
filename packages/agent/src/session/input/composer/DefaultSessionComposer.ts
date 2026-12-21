@@ -10,6 +10,7 @@
  * - 自定义压缩算法可以继承本类并只覆盖 `advance_context()`。
  */
 
+import { retained_context_messages } from "./ContextRetention.js";
 import { compact_context } from "./ContextCompaction.js";
 import { session_messages_to_model_messages } from "@/model/messages/SessionModelMessages.js";
 import type {
@@ -54,6 +55,15 @@ export class DefaultSessionComposer implements SessionComposer {
     // 包含 checkpoint 所在 Message，随后按 Part 精确截取，保留同 Message 后续内容。
     const history = await input.read_history(checkpoint?.through_message_sequence);
     const tail = checkpoint ? slice_messages_after_checkpoint(history, checkpoint) : history;
+    // 扩展引用只注入真实尾部，避免把新内容误附在历史摘录上。
+    const messages = inject_power_context(
+      await session_messages_to_model_messages(tail, input.session.project_root, input.attachment_root),
+      input.state.power_context_blocks ?? [],
+    );
+    const retained = checkpoint?.retained ?? [];
+    const turn_id = input.turn.turn_id;
+    const fit_history = (available_tokens: number) => available_tokens <= 0 ? messages
+      : [...retained_context_messages(retained, turn_id, available_tokens), ...messages];
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
@@ -63,10 +73,8 @@ export class DefaultSessionComposer implements SessionComposer {
         name: "context-summary",
         content: `<session-context-summary>\n${checkpoint.summary}\n</session-context-summary>`,
       }] : [],
-      messages: inject_power_context(
-        await session_messages_to_model_messages(tail, input.session.project_root, input.attachment_root),
-        input.state.power_context_blocks ?? [],
-      ),
+      messages: retained.length ? fit_history(Infinity) : messages,
+      ...(retained.length ? { fit_history } : {}),
       tools: { ...input.state.tools },
       context_diagnostics: build_diagnostics(this.name, history, checkpoint),
     };

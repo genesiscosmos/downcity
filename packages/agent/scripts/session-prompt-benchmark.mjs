@@ -74,7 +74,7 @@ async function run_scenario(name, history_count, checkpoint, cold) {
       await store.derived_store("adaptive_part").insert_checkpoint({
         checkpoint_id: "benchmark-checkpoint", through_message_id: boundary.message_id,
         through_message_sequence: boundary.sequence, through_part_sequence: 1,
-        summary: "Earlier benchmark context.", schema_version: 2, created_at: Date.now(),
+        summary: JSON.stringify({ summary: "Earlier benchmark context.", retained: [] }), schema_version: 3, created_at: Date.now(),
       });
     }
     // 首轮是预热，不计入重复样本。

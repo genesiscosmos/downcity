@@ -1,6 +1,6 @@
 /**
  * 单次 Session 摘要执行器。
- * 固定旧摘要与稳定历史，在同一恢复预算内逐次缩小目标前缀。仅成功尝试的完整边界
+ * 固定旧摘要与稳定历史，按摘要请求的实际容量选取最长完整前缀。仅成功尝试的完整边界
  * 和非空摘要一起提交，失败、取消、未完成输出都不推进 checkpoint。
  * 窗口未知时只响应手动压缩或 Provider 超限恢复，不进行窗口预算裁剪。
  */
@@ -10,20 +10,21 @@ import { generate_model_once } from "@/model/ModelGenerate.js";
 import { execute_model_request } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
 import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
+import { collect_retained_inputs } from "./ContextRetention.js";
 import { render_summary_text } from "./ContextSummaryText.js";
 import { collect_stable_units } from "./AdaptiveContextParts.js";
 import { insert_checkpoint, read_latest_checkpoint } from "./AdaptiveContextCheckpoint.js";
 import { build_session_summary_messages, CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS } from "./ContextSummaryPrompts.js";
 
-import { estimate_context_tokens, select_compaction_target } from "./ContextTokenBudget.js";
+import { estimate_context_tokens } from "./ContextTokenBudget.js";
 
 /** 单次输入在实际模型窗口之外预留的协议余量。 */
 const CONTEXT_SAFETY_TOKENS = 2_048;
 
-/** 每档均相对于同一份稳定历史的估算 token 总量，不按上一次选区递减。 */
-const COMPACTION_RATIOS = [0.65, 0.60, 0.55] as const;
+/** 受模型请求的共同恢复时限约束，首轮也计入次数。 */
+const MAX_SUMMARY_ATTEMPTS = 3;
 
-/** 近期 10k 为保留软目标；预算恢复允许消费更短尾部。 */
+/** 活动尾部由稳定单元选择器保护，已覆盖的原文由独立保留策略选择。 */
 export async function compact_context(input: SessionContextAdvanceInput, composer_name: string): Promise<boolean> {
   const model = input.model;
   if (!model) return false;
@@ -49,24 +50,30 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   }
   if (units.length === 0) return false;
   const summary = checkpoint?.summary ?? "";
-  const force = input.trigger === "request_budget" || input.trigger === "provider_context_limit";
-  const sizes = units.map(unit => estimate_context_tokens(unit.text));
-  const targets = COMPACTION_RATIOS.map(ratio => select_compaction_target(sizes, ratio, force));
-  if (!targets[0]) return false;
+  let target = units.length;
   input.abort_signal?.throwIfAborted();
   await input.on_advance_start?.();
   const { boundary, diagnostic, text } = await execute_model_request({
     request_kind: "history_compaction",
     abort_signal: input.abort_signal,
     on_failure: input.on_model_request_failure,
-    max_attempts: COMPACTION_RATIOS.length,
-    should_retry: error => error.status_code === undefined
-      ? !/\b(?:HTTP|status)\s*:?\s*(?:400|401|403|404|422)\b/i.test(error.message)
-      : ![400, 401, 403, 404, 422].includes(error.status_code),
+    max_attempts: MAX_SUMMARY_ATTEMPTS,
+    should_retry: error => {
+      // 只有明确超限才缩小已测量的选区；瞬时错误重试原请求，不无故丢掉历史。
+      if (error.code === "context_length_exceeded") {
+        if (target <= 1) return false;
+        target = Math.floor(target / 2);
+        return true;
+      }
+      return error.status_code === undefined
+        ? !/\b(?:HTTP|status)\s*:?\s*(?:400|401|403|404|422)\b/i.test(error.message)
+        : ![400, 401, 403, 404, 422].includes(error.status_code);
+    },
     execute_attempt: async (signal, attempt) => {
-      const { messages, boundary, estimated_input_tokens } = fit_summary(summary, units, targets[attempt - 1]!, budget);
+      const { messages, boundary, estimated_input_tokens, unit_count } = fit_summary(summary, units, target, budget);
+      target = unit_count;
       const diagnostic: ContextCompactionDiagnostic = {
-        model_id: model.id, phase: "request", attempt, target_ratio: COMPACTION_RATIOS[attempt - 1]!,
+        model_id: model.id, phase: "request", attempt, unit_count,
         input_characters: messages.flatMap(message => message.content)
           .reduce((count, part) => count + (part.type === "text" ? part.text.length : 0), 0),
         estimated_input_tokens, input_message_count: messages.length, input_budget: budget,
@@ -94,7 +101,10 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   });
   // 写入不在模型重试范围内，存储失败不能触发重新生成。
   input.abort_signal?.throwIfAborted();
+  const retained = await collect_retained_inputs(checkpoint?.retained ?? [], units, boundary);
+  input.abort_signal?.throwIfAborted();
   await insert_checkpoint(input.derived, {
+    retained,
     through_message_id: boundary.message.message_id,
     through_message_sequence: boundary.message.sequence,
     through_part_sequence: boundary.part.sequence,
@@ -109,7 +119,7 @@ function fit_summary(summary: string, units: readonly ContextSummaryUnit[], targ
   const build = (count: number) => {
     const messages = build_session_summary_messages(summary, units.slice(0, count).map(unit => unit.text));
     const estimated_input_tokens = estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16;
-    return { messages, estimated_input_tokens, boundary: units[count - 1]! };
+    return { messages, estimated_input_tokens, unit_count: count, boundary: units[count - 1]! };
   };
   const preferred = build(target);
   if (budget === null || preferred.estimated_input_tokens <= budget) return preferred;

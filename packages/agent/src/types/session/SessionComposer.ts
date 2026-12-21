@@ -144,6 +144,8 @@ export interface SessionStepInput {
   context_system_blocks?: AgentSessionSystemBlock[];
   /** 当前 Step 已转换完成的标准模型消息。 */
   messages: ModelMessage[];
+  /** 请求超预算时，以指定的历史引用额度重新投影 messages。零额度仅移除可选引用，始终保留未摘要的消息。 */
+  fit_history?: (available_tokens: number) => ModelMessage[];
   /** 当前 Step 可调用的工具集合；执行前由 StepInput 绑定调用环境。 */
   tools: Record<string, AgentTool>;
   /** 本次上下文组装诊断。 */

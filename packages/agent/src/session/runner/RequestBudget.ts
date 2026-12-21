@@ -115,7 +115,9 @@ export async function fit_request(input: {
     if (input_budget === null) return step;
     if (fixed_tokens >= input_budget) throw request_budget_error("fixed system/tools exhaust the input budget", diagnostic);
     // 只携带最终可发送的占比，避免强制压缩前的超限估算再触发轮末维护。
-    if (estimated_input_tokens <= input_budget) return { ...step, input_budget_ratio: estimated_input_tokens / input_budget };
+    if (estimated_input_tokens <= input_budget && diagnostic.context_window !== null) {
+      return { ...step, estimated_window_ratio: estimated_input_tokens / diagnostic.context_window };
+    }
     if (estimated_input_tokens >= previous_tokens) throw request_budget_error("context compaction made no request-budget progress", diagnostic);
     if (advance_count === MAX_PREFLIGHT_ADVANCES) throw request_budget_error("request-budget compaction limit reached", diagnostic);
     previous_tokens = estimated_input_tokens;

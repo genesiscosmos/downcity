@@ -335,6 +335,8 @@ export interface SessionInputSource {
 
 /** 尚未分配 Part 身份的运行时输入；input_id 由来源提供以保证重试幂等。 */
 export interface SessionInputContent {
+  /** 宿主明确要求跨压缩保留该事件的文本和来源；仍受事件预算约束，不改变输入权限。 */
+  retain_across_windows?: boolean;
   /** 当前 Session 内稳定且唯一的事件身份；重试必须复用同一个值。 */
   input_id: string;
   /** 输入的语义种类，例如 shell_result、delegation_result、tool_media 或 runtime_notice。 */

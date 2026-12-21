@@ -1,6 +1,6 @@
 {
   "name": "@downcity/type",
-  "version": "1.5.34",
+  "version": "1.5.35",
   "description": "Downcity shared protocol types for cross-package SDK boundaries.",
   "type": "module",
   "main": "./bin/index.js",

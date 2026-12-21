@@ -1,12 +1,12 @@
 /**
  * ContextPressure：上下文压力阈值判断。
  *
- * 实际用量以模型窗口为分母，预检估算以可用输入预算为分母。两者共用轮末维护阈值，
+ * 实际用量与通过预检的输入估算统一以有效上下文窗口为分母。步骤间与轮末共用阈值，
  * 不改变发送请求前的硬预算，也不负责选择历史或提交摘要。
  */
 
-/** 任一占比达到 85% 时，在当前轮结束后串行压缩。 */
-export const CONTEXT_PRESSURE_RATIO = 0.85;
+/** 任一占比达到 90% 时，在下一次组装请求或成功轮末串行压缩。 */
+export const CONTEXT_PRESSURE_RATIO = 0.90;
 
 /** 读取 Provider usage 中的实际总 token。 */
 export function resolve_usage_tokens(usage: unknown): number | null {

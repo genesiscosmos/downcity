@@ -48,8 +48,8 @@ export interface SessionStepCheckpoint {
   assistant_parts: import("@downcity/type").SessionAgentMessagePart[];
   /** 已使用的上下文推进预算。 */
   advance_count: number;
-  /** 已检测的上下文维护需求。 */
-  compact_required: boolean;
+  /** 同轮输入压力状态；首次请求尚未测量，持续高压只维护一次，回落后才重新允许主动推进。 */
+  pressure: "initial" | "normal" | "pending" | "handled";
 }
 
 /** 请求发出前采集的进程内校验能力；不持有执行资源。 */

@@ -839,9 +839,8 @@ export class SessionLoop {
         && this.has_pending_prompt()) {
         await turn_context.input.checkpoint();
         if (turn_context.lifecycle.abort_signal.aborted) break;
-        const compact_required = result.compact_required;
-        result = await this.run_turn_with_context_advance(turn_context);
-        if (compact_required) result.compact_required = true;
+        // 迟到输入仍属于同一 Turn；由下一次执行消费压力，不能再把旧信号叠加到结果上。
+        result = await this.run_turn_with_context_advance(turn_context, result);
       }
       // 从最后检查输入队列到关闭接收窗口之间没有 await。
       this.closing = true;
@@ -881,6 +880,7 @@ export class SessionLoop {
   /** 执行 Turn；模型失败重试复用原步骤，上下文推进才重新装配输入。 */
   private async run_turn_with_context_advance(
     turn_context: SessionTurnContext,
+    previous?: SessionTurnExecutionResult,
   ): Promise<SessionTurnExecutionResult> {
     turn_context.lifecycle.abort_signal.throwIfAborted();
     this.execution.publish();
@@ -888,6 +888,7 @@ export class SessionLoop {
     if (this.active_turn) this.active_turn.replay = undefined;
     return await this.session_executor.execute({
       turn_context,
+      ...(previous ? { continuation: { compact_required: previous.compact_required, compact_handled: previous.compact_handled } } : {}),
       ...(replay ? { checkpoint: replay.checkpoint, initial_step: { ...await replay.bind(turn_context), retry_step_id: replay.step_id, call: structuredClone(replay.call), validate_replay: replay.validate } } : {}),
       resolve_step_input: async (advance_count) => {
         const input = await this.require_step_input(turn_context, advance_count);
