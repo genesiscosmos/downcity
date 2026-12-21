@@ -5,6 +5,8 @@
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { compile_iui } from "@downcity/ui/iui/compiler";
+import { iui_catalog_id, read_iui_content, read_ui_content } from "./ViewProtocol.js";
 import type { PowerContext, PowerLifecycleContext } from "@downcity/city/power";
 import type { UIPublication, UIResourceFailure } from "./types/Resources.js";
 import { collect_ui_resources, describe_ui_resource } from "./Resources.js";
@@ -12,7 +14,9 @@ import { collect_ui_resources, describe_ui_resource } from "./Resources.js";
 const identity = z.string().trim().min(1).max(512);
 const feedback_schema = z.object({
   agent_id: identity, session_type: identity, session_id: identity, message_id: identity, part_id: identity,
-  source: z.string().trim().min(1).max(8192), values: z.record(z.string(), z.json()).default({}),
+  // 内联位图可占满 IUI 源码预算，普通地址仍限制为 8192 字符。
+  source: z.union([z.string().min(1).max(8192), z.string().max(128 * 1024).regex(/^data:image\//i)]),
+  values: z.record(z.string(), z.json()).default({}),
 }).strict();
 /** 稳定范围键；不将客户端字符串拼进私有存储路径。 */
 function digest(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
@@ -25,13 +29,14 @@ export class UIResourceFeedback {
   async register(context: PowerContext, content: string): Promise<void> {
     if (!context.session || !context.turn || !context.call.tool_call_id) return;
     const publication: UIPublication = { agent_id: context.agent.id, session_type: context.session.type,
-      session_id: context.session.id, turn_id: context.turn.id, tool_call_id: context.call.tool_call_id, content_hash: digest(content) };
+      session_id: context.session.id, turn_id: context.turn.id, tool_call_id: context.call.tool_call_id, content_hash: digest([iui_catalog_id, content]) };
     await this.host.storage.files.write_file_atomically(this.publication_path(publication), JSON.stringify(publication));
   }
 
   /** 宿主动作不接受 Turn、反馈正文或投递策略；目标只从已发布来源事实恢复。 */
   async report(raw: unknown): Promise<{ status: string }> {
-    if (Buffer.byteLength(JSON.stringify(raw)) > 80 * 1024) throw new Error("Resource feedback exceeds budget");
+    const size = Buffer.byteLength(JSON.stringify(raw));
+    if (size > 144 * 1024) throw new Error("Resource feedback exceeds budget");
     const input = feedback_schema.parse(raw);
     if (Buffer.byteLength(JSON.stringify(input.values)) > 64 * 1024) throw new Error("Resource state exceeds budget");
     const message = await this.host.system.read_agent_session_message({ agent_id: input.agent_id, type: input.session_type, session_id: input.session_id, message_id: input.message_id, max_bytes: 512 * 1024 });
@@ -40,9 +45,21 @@ export class UIResourceFeedback {
     if (!part || typeof part !== "object" || Array.isArray(part) || part.type !== "view" || part.power_id !== "ui" || part.schema_version !== 2 || typeof part.source_tool_call_id !== "string") throw new Error("Feedback requires a canonical published UI view");
     const key = { agent_id: input.agent_id, session_type: input.session_type, session_id: input.session_id, tool_call_id: part.source_tool_call_id };
     const publication = await this.read_json<UIPublication>(this.publication_path(key));
-    const data = part.data;
-    if (!publication || !data || typeof data !== "object" || Array.isArray(data) || typeof data.content !== "string" || digest(data.content) !== publication.content_hash || message?.turn_id !== publication.turn_id) throw new Error("UI publication identity mismatch");
-    if (!collect_ui_resources(data.content, input.values).includes(input.source)) throw new Error("Resource does not belong to this view state");
+    const iui = read_iui_content(part);
+    const content = iui ?? read_ui_content(part);
+    if (!publication || content === undefined || message?.turn_id !== publication.turn_id
+      || publication.agent_id !== key.agent_id || publication.session_id !== key.session_id
+      || publication.session_type !== key.session_type || publication.tool_call_id !== key.tool_call_id
+      || publication.content_hash !== digest(iui === undefined ? content : [iui_catalog_id, content])) {
+      throw new Error("UI publication identity mismatch");
+    }
+    if (iui !== undefined) {
+      // 只在可信正文上重新编译静态来源，不运行脚本，不读取客户端视图状态。
+      if (Object.keys(input.values).length || !compile_iui(iui).images.includes(input.source)) throw new Error("Expected a declared IUI image without view state");
+    } else {
+      input.source = input.source.trim();
+      if (size > 80 * 1024 || !collect_ui_resources(content, input.values).includes(input.source)) throw new Error("Resource does not belong to this view state");
+    }
     const session_path = this.session_path(key);
     return await this.host.storage.files.with_file_lock(`${session_path}.lock`, async () => {
       const failures = await this.read_json<UIResourceFailure[]>(session_path) ?? [];

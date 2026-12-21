@@ -24,6 +24,7 @@ import type {
 import type { BaseMessengerChannel, IncomingMessengerMessage } from "@/messenger/channels/BaseMessengerChannel.js";
 import { createTelegramBot } from "@/messenger/channels/telegram/Bot.js";
 import { createFeishuBot } from "@/messenger/channels/feishu/Feishu.js";
+import type { MessengerAccessSnapshot } from "../types/MessengerAccess.js";
 import { MessengerAccessService } from "@/messenger/access/MessengerAccessService.js";
 import { MessengerReceived } from "./MessengerReceived.js";
 import { build_inbound_prompt_parts } from "./InboundPromptParts.js";
@@ -34,11 +35,13 @@ import type {
   MessengerAccountConfig,
   MessengerAccountConnectionState,
 } from "@/messenger/types/MessengerAccount.js";
+import { MessengerSendReceipts } from "./MessengerSendReceipts.js";
 import type { MessengerConnector, MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
 import type {
   MessengerConversationRecord,
   MessengerDeliveryAcceptance,
   MessengerInboxRecord,
+  MessengerOutboxRecord,
 } from "@/messenger/types/MessengerReliability.js";
 
 /** 只使用宿主绑定的 Agent、Workspace 和规范化目标；正文不参与首次交付身份。 */
@@ -69,6 +72,7 @@ export interface MessengerRuntimeAccountState {
 
 /** 一个 City 中唯一的 Messenger 可靠消息运行时。 */
 export class MessengerRuntime {
+  private readonly send_receipts = new MessengerSendReceipts();
   /** 当前 Power 的唯一可靠状态 Store。 */
   /** 共用当前账号运行时的接收记录。 */
   readonly received: MessengerReceived;
@@ -104,6 +108,8 @@ export class MessengerRuntime {
   private outbox_running = false;
   /** Runtime 是否已经停止接收新工作。 */
   private disposed = false;
+  /** 所有接入点从同一账号策略服务读取最新授权。 */
+  private readonly access: MessengerAccessService;
   /** 原交互订阅、外部题目绑定与回答串行提交。 */
   private readonly interactions: MessengerInteractionBridge;
 
@@ -129,7 +135,7 @@ export class MessengerRuntime {
     });
     this.agent_resources = new MessengerAgentResources(context, () => [...this.accounts.values()].map(runtime => runtime.account),
       () => this.worker_tasks.size > 0 || this.active_inbox_tasks.size > 0 || this.active_turns.size > 0 || this.conversation_resolutions.size > 0);
-    const access = new MessengerAccessService({ data_path: context.storage.path });
+    this.access = new MessengerAccessService({ data_path: context.storage.path });
     this.interactions = new MessengerInteractionBridge({
       context, store: this.store,
       connector: (account_id) => this.get_account_state(account_id)?.state === "connected"
@@ -138,7 +144,7 @@ export class MessengerRuntime {
       evaluate_access: async (binding) => {
         const account = this.accounts.get(binding.account_id)?.account;
         if (!account?.enabled) throw new Error("Messenger account is unavailable");
-        return access.check({ channel: account.provider, issuer: account.account_id,
+        return this.access.check({ channel: account.provider, issuer: account.account_id,
           subject_id: binding.user_id, chat_id: binding.chat_id, chat_type: binding.chat_type }, account);
       },
     });
@@ -201,6 +207,17 @@ export class MessengerRuntime {
   /** 返回指定 Account 当前运行状态。 */
   get_account_state(account_id: string): MessengerRuntimeAccountState | undefined {
     return this.account_lifecycle.get_account_state(String(account_id || ""));
+  }
+
+  /** 只允许查询当前账号已知的 QQ 群，群地址始终从本地会话读取。 */
+  async qq_group_proactive_allowed(account_id: string, conversation_id: string): Promise<boolean> {
+    const conversation = this.store.get_conversation(conversation_id);
+    if (!conversation || conversation.account_id !== account_id || conversation.chat_type !== "group") {
+      throw new Error("QQ group conversation not found");
+    }
+    const connector = this.accounts.get(account_id)?.connector;
+    if (!(connector instanceof QqChannel)) throw new Error("QQ connector unavailable");
+    return connector.group_proactive_allowed(conversation.external_chat_id);
   }
 
   /** 对话名称只取当前 Agent 的渠道绑定，缺少名称时提供平台供宿主本地化。 */
@@ -281,7 +298,7 @@ export class MessengerRuntime {
     return { delivery_id, status: row.status, ...(row.external_message_id ? { external_message_id: row.external_message_id } : {}) };
   }
 
-  /** 在调用方 Workspace 固定附件，再提交与 Session 无关的可靠消息。 */
+  /** 固定附件并提交到可靠队列。即时消息等待本条平台结果，定时消息直接返回。 */
   send_from_agent(input: MessengerSendInput & {
     /** 本次 Power 调用的 Agent，仅用于执行期资源准入。 */
     agent_id: string;
@@ -289,7 +306,7 @@ export class MessengerRuntime {
     workspace?: PowerWorkspaceHandle;
     /** 本次调用的取消信号。 */
     abort_signal?: AbortSignal;
-  }): Promise<MessengerDeliveryAcceptance> {
+  }) {
     return this.track_task(this.agent_resources.with_agent(input.agent_id, async () => {
       const account = this.require_outbound_account(input.account_id);
       const content = messenger_content_schema.parse(input.content);
@@ -302,22 +319,25 @@ export class MessengerRuntime {
       const staged = await stage_messenger_content({
         provider: account.provider, content, workspace: input.workspace, storage_path: this.context.storage.path, abort_signal: input.abort_signal,
       });
+      let delivery: MessengerOutboxRecord;
       try {
         input.abort_signal?.throwIfAborted();
         this.require_outbound_account(input.account_id);
-        const delivery = this.store.insert_outbound({
+        delivery = this.store.insert_outbound({
           delivery_id,
           account_id: input.account_id,
           operation: "message",
           payload: { chat_id: input.chat_id, ...(input.thread_id ? { thread_id: input.thread_id } : {}), content: staged.content },
           available_at: input.available_at,
         });
-        void this.kick_outbox();
-        return { delivery_id: delivery.delivery_id, status: delivery.status };
       } catch (error) {
         if (staged.staging_path) await fs.remove(staged.staging_path);
         throw error;
       }
+      // 入队后快照归 Outbox 所有，调用方超时或取消都不能清理它。
+      const receipt = this.send_receipts.wait(this.store, delivery, input.abort_signal);
+      void this.kick_outbox();
+      return receipt;
     }));
   }
 
@@ -359,6 +379,7 @@ export class MessengerRuntime {
   /** 先禁止新增工作并停止连接，再等待所有回调和投递落盘后关闭 Store。 */
   private async run_dispose(): Promise<void> {
     this.disposed = true;
+    this.send_receipts.close();
     this.received.close();
     this.typing.dispose();
     await this.interactions.dispose();
@@ -379,6 +400,20 @@ export class MessengerRuntime {
     const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
     if (errors.length) throw new AggregateError(errors, "Messenger shutdown failed");
     this.store.close();
+  }
+
+  /** 设置保存后立即重置 QQ 观察窗口，不重连网关，不给普通发言逐条查询数据库。 */
+  sync_group_access(account_id: string, policy: MessengerAccessSnapshot): void {
+    const connector = this.accounts.get(account_id)?.connector;
+    if (connector instanceof QqChannel) connector.configure_groups(policy);
+  }
+
+  /** 重新绑定、切换会话或暂停时，不让上一段讨论影响新会话。 */
+  update_conversation(input: Parameters<MessengerStore["update_conversation"]>[0]) {
+    const conversation = this.store.update_conversation(input);
+    const connector = this.accounts.get(conversation.account_id)?.connector;
+    if (connector instanceof QqChannel && conversation.chat_type === "group") connector.reset_group(conversation.external_chat_id);
+    return conversation;
   }
 
   /** 根据 Account Provider 创建平台 Connector。 */
@@ -411,7 +446,19 @@ export class MessengerRuntime {
         connector_context,
       );
     }
-    if (account.provider === "qq") return new QqChannel(account, connector_context, this.context.town?.models);
+    if (account.provider === "qq") {
+      return new QqChannel(account, connector_context, this.access.snapshot(account), {
+        bot_name: account.name,
+        agent: async chat_id => {
+          const conversation = this.store.find_conversation({ account_id: account.account_id, external_chat_id: chat_id, chat_type: "group" });
+          const agents = await this.context.system.list_agents();
+          const target = conversation?.agent_id ?? (account.agent_id || (agents.length === 1 ? agents[0].agent_id : undefined));
+          return agents.find(agent => agent.agent_id === target);
+        },
+        status: chat_id => this.disposed ? "paused" : this.store.group_status(account.account_id, chat_id),
+        warn: message => this.context.logger.warn(message),
+      }, this.context.town?.models);
+    }
     if (account.provider === "wechat") return new WechatChannel(account, connector_context);
     // 平台类型已在上方穷尽；新增平台时这里会先产生编译错误，避免静默走错分支。
     const exhaustive_account: never = account;
@@ -424,7 +471,6 @@ export class MessengerRuntime {
     workspace_path: string,
     storage_path: string,
   ): MessengerConnectorContext {
-    const access = new MessengerAccessService({ data_path: this.context.storage.path });
     return {
       account_id: account.account_id,
       agent_id: normalize_text(account.agent_id),
@@ -432,7 +478,7 @@ export class MessengerRuntime {
       storage_path,
       logger: this.context.logger,
       evaluate_access: async (input) => {
-        const decision = access.evaluate({ channel: account.provider, issuer: account.account_id,
+        const decision = this.access.evaluate({ channel: account.provider, issuer: account.account_id,
           subject_id: String(input.user_id || "").trim(), display_name: String(input.username || "").trim() || undefined,
           chat_id: String(input.chatId || "").trim(), chat_type: String(input.chatType || "").trim() || undefined,
           chat_title: String(input.chatTitle || "").trim() || undefined }, account, input.pairing);
@@ -500,6 +546,8 @@ export class MessengerRuntime {
         ? { thread_id: String(input.messageThreadId) }
         : {}),
       is_owner: input.is_owner === true,
+      ...(account.provider === "qq" && input.chatType === "group" && input.group_context
+        ? { group_context: input.group_context } : {}),
       sender_id: String(input.user_id || "").trim(),
       ...(input.username ? { sender_name: input.username } : {}),
       ...(input.chatTitle ? { title: input.chatTitle } : {}),
@@ -674,6 +722,7 @@ export class MessengerRuntime {
     try {
       const files_root = path.join(this.context.storage.path, "accounts", inbound.account_id);
       const query = build_inbound_prompt_parts({
+        group_context: inbound.message.group_context,
         info: {
           message_id: inbound.message.external_message_id,
           user_id: inbound.message.sender_id,
@@ -765,6 +814,7 @@ export class MessengerRuntime {
         if (!runtime?.connector || this.get_account_state(delivery.account_id)?.state !== "connected") {
           // 连接中与离线只推迟投递，不消耗有限重试次数；其他账号仍可继续外发。
           this.store.requeue_outbound(delivery.delivery_id, OFFLINE_REQUEUE_DELAY_MS);
+          this.send_receipts.notify(delivery.delivery_id);
           continue;
         }
         let completed = false;
@@ -797,6 +847,7 @@ export class MessengerRuntime {
           const message_id = "external_message_id" in result ? result.external_message_id : undefined;
           this.store.complete_outbound(delivery.delivery_id, typeof message_id === "string" ? message_id : undefined);
           completed = true;
+          this.send_receipts.notify(delivery.delivery_id);
           // 平台已确认后，快照清理失败只记日志，不能重试已经发送的消息。
           await remove_messenger_content_files(this.context.storage.path, content).catch(error => {
             this.context.logger.warn("Messenger attachment cleanup failed", { error: normalize_error(error) });
@@ -813,6 +864,7 @@ export class MessengerRuntime {
           }
           const message = `投递未确认，请核对对端后人工重试：${normalize_error(error)}`;
           this.store.fail_outbound(delivery.delivery_id, message);
+          this.send_receipts.notify(delivery.delivery_id);
           this.store.append_activity({
             account_id: delivery.account_id,
             conversation_id: delivery.conversation_id,

@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - 附件投递失败必须上抛，不能降级成一条 "❌ ..." 文本后正常返回，
  *   否则 Outbox 会误记为已投递，发起方永远无法感知文件未送达。
- * - `messenger.send` / `messenger.react` 返回受理回执（已入队）。
+ * - `messenger.send` 返回本次平台结果，`messenger.react` 返回入队回执。
  * - Telegram 保留真实路径预检与 FormData，飞书以平台上传桩验证错误传播。
  */
 
@@ -202,9 +202,9 @@ test("飞书结构化附件失败返回明确错误，不得降级为聊天文�
   fs.rmSync(project_root, { recursive: true, force: true });
 });
 
-test("messenger.send 返回受理回执而不是送达承诺", async () => {
+test("messenger.send 返回平台确认结果和消息 ID", async () => {
   const actions = create_messenger_agent_actions(() =>
-    create_runtime_stub({ delivery_id: "delivery_test_1", status: "pending" }),
+    create_runtime_stub({ delivery_id: "delivery_test_1", status: "delivered", outcome: "confirmed", external_message_id: "501" }),
   );
   const result = await actions.send.execute({
     context: {
@@ -216,16 +216,17 @@ test("messenger.send 返回受理回执而不是送达承诺", async () => {
   });
 
   assert.equal(result.success, true);
-  // 关键点（中文）：status 描述入队状态，调用方必须据此知道自己拿到的是受理回执。
   assert.deepEqual(result.data, {
     delivery_id: "delivery_test_1",
-    status: "pending",
+    status: "delivered",
+    outcome: "confirmed",
+    external_message_id: "501",
     account_id: "bot",
     chat_id: "123",
   });
 });
 
-test("messenger.react 同样返回受理回执", async () => {
+test("messenger.react 返回受理回执", async () => {
   const actions = create_messenger_agent_actions(() =>
     create_runtime_stub({ delivery_id: "delivery_test_2", status: "retry_wait" }),
   );

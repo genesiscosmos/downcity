@@ -1,6 +1,6 @@
 {
   "name": "@downcity/ui",
-  "version": "1.5.29",
+  "version": "1.5.30",
   "description": "Downcity UI SDK for React and Tailwind CSS applications.",
   "type": "module",
   "license": "MIT",
@@ -51,6 +51,15 @@
     "./layers.css": "./src/layers.css",
     "./markdown.css": "./src/markdown.css",
     "./activity-detail-panel.css": "./src/activity-detail-panel.css",
+    "./iui": {
+      "types": "./dist/iui/index.d.ts",
+      "import": "./dist/iui/index.js"
+    },
+    "./iui/compiler": {
+      "types": "./dist/iui/compiler.d.ts",
+      "import": "./dist/iui/compiler.js",
+      "require": "./dist/iui/compiler.cjs"
+    },
     "./composer": {
       "types": "./dist/composer.d.ts",
       "import": "./dist/composer.js",
@@ -90,8 +99,8 @@
     "src/data.css"
   ],
   "scripts": {
-    "build": "pnpm check:boundaries && tsup src/index.ts src/composer.ts --format esm,cjs --dts --clean",
-    "dev": "tsup src/index.ts src/composer.ts --format esm,cjs --dts --watch",
+    "build": "pnpm check:boundaries && tsup --clean && node scripts/build-iui-worker.mjs",
+    "dev": "tsup --watch --onSuccess \"node scripts/build-iui-worker.mjs\"",
     "check:boundaries": "node scripts/verify-ui-boundaries.mjs && node scripts/verify-theme-colors.mjs",
     "typecheck": "pnpm check:boundaries && tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs",
@@ -102,6 +111,7 @@
     "react-dom": "^18.2.0 || ^19.0.0"
   },
   "dependencies": {
+    "@babel/parser": "7.29.9",
     "@base-ui/react": "^1.5.0",
     "@tiptap/core": "3.35.1",
     "@tiptap/extension-placeholder": "3.35.1",
@@ -136,6 +146,9 @@
     "@downcity/type": "workspace:*"
   },
   "devDependencies": {
+    "esbuild": "0.27.7",
+    "quickjs-emscripten-core": "0.31.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
     "@types/hast": "^3.0.4",
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",

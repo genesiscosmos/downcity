@@ -8,7 +8,8 @@ import { UIActivationContext, explicit_ui_step, type UIActivation } from "./UIAc
 import { UIResourceObserver } from "./UIResourceObserver.js";
 import { UIResourceContext } from "./UIMedia.js";
 import { UIMarkdownContext } from "./UIMarkdown.js";
-import { read_ui_content } from "../ViewProtocol.js";
+import { IUIMessage } from "./IUIMessage.js";
+import { read_iui_content, read_ui_content } from "../ViewProtocol.js";
 import { UI_LIBRARY } from "./UILibrary.js";
 import { UIInteractionContext } from "./UIInteraction.js";
 import { parse_ui_content } from "../OpenUICatalog.js";
@@ -18,6 +19,12 @@ import type { UIViewProps } from "../types/UI.js";
 
 /** 校验协议版本，旧 json-render 历史交给宿主文字回退。 */
 function UIViewMessage(props: PowerViewMessageComponentProps) {
+  const source = read_iui_content(props.part);
+  if (source !== undefined) {
+    if (props.session_id === "static-export") return <>{props.part.fallback_text}</>;
+    const identity = JSON.stringify([props.session_id, props.message_id, props.part.source_tool_call_id ?? props.part.part_id]);
+    return <IUIMessage key={identity} host={props} identity={identity} source={source} />;
+  }
   const content = read_ui_content(props.part);
   if (content === undefined) throw new Error("Unsupported UI version; this message requires OpenUI v2");
   return <UIView {...props} content={content} streaming={Boolean(props.preview)} />;

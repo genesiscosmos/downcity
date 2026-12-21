@@ -57,6 +57,8 @@ export type ChannelSendActionParams = ChannelMessengerKeyParams & {
 export type IncomingMessengerMessage = {
   /** 此条消息入站时由 Bot 账号确认的本人身份；缺失时不能视为本人。 */
   is_owner?: boolean;
+  /** 已授权提及携带的同群发言与引用快照；独立于当前发言者的身份和请求正文。 */
+  group_context?: string;
   /** 已通过准入并暂存在本账号私有目录的附件。 */
   files?: import("../runtime/InboundFiles.js").InboundFile[];
   chatId: string;
@@ -198,14 +200,11 @@ export abstract class BaseMessengerChannel {
     message_id?: string;
     /** Telegram topic ID，确保反馈留在来源话题。 */
     messageThreadId?: number;
-    /** 区分显式请求的群关联码和普通准入提示的限频窗口。 */
-    group_link?: boolean;
   }): Promise<void> {
     const notice_key = JSON.stringify([
       this.connector_context.account_id,
       params.chatId,
       params.user_id,
-      params.group_link === true,
     ]);
     const current_time = Date.now();
     const last_sent_at = this.access_notice_sent_at.get(notice_key);
@@ -252,11 +251,7 @@ export abstract class BaseMessengerChannel {
       return `配对码：${this.format_access_code(result.pairing_code)}（10 分钟内有效）\n在 Desktop 打开此 Bot 的「访问权限」，输入配对码绑定本人。绑定后请重新发送消息。`;
     }
     if (result.reason === "pairing") {
-      if (result.scope === "group") {
-        if (result.group_reference) return `群关联码：${result.group_reference}（10 分钟内有效），仅用于在 Desktop 关联本次发言的成员。`;
-        if (result.is_owner) return "已识别本人。";
-        return "请在 Desktop 查看此 Bot 的访问权限。";
-      }
+      if (result.scope === "group") return "配对仅限私聊，请私聊 Bot 发送 /pair。";
       if (result.is_owner) return "你已绑定此 Bot，可以直接聊天。";
       return `此 Bot 已绑定本人。你的用户 ID：${this.format_access_code(result.subject_id || "")}`;
     }

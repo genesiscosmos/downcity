@@ -5,7 +5,7 @@ import type { PowerViewMessageComponentProps } from "@downcity/city/power/react"
 export interface UIShowInput {
   /** 文本渠道、复制及历史上下文使用的摘要。 */
   fallback_text: string;
-  /** 待目录校验的 OpenUI Lang 文本。 */
+  /** 待编译校验的完整 IUI 源码。 */
   content: string;
 }
 

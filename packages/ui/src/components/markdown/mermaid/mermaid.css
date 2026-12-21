@@ -1,14 +1,12 @@
 /*
- * MarkdownView 图表样式。正文规则限定在 .markdown-view；body Portal 以
- * .markdown-mermaid-overlay 为独立根，显式携带真实正文画布的主题快照。
- * 按钮、图标、焦点及字体都有明确声明，不依赖宿主全局样式或 Tailwind 扫描。
- * 块间距使用阅读组件提供的 --markdown-block-gap。
+ * MermaidDiagram 与全屏 Portal 分别以图表容器和遮罩为样式根。
+ * 主题变量就近读取，图表独立使用时由调用方控制外部间距。
  */
 
-.markdown-view .markdown-mermaid {
+.markdown-mermaid {
   position: relative;
+  min-width: 0;
   max-width: 100%;
-  margin: var(--markdown-block-gap) 0;
   border: 0;
   border-radius: 8px;
   corner-shape: var(--ui-corner-shape);
@@ -17,12 +15,12 @@
 }
 
 /* 失败时由源码块自行管理圆角和溢出。 */
-.markdown-view .markdown-mermaid[data-mermaid-state="failed"] {
+.markdown-mermaid[data-mermaid-state="failed"] {
   border-radius: 0;
   overflow: visible;
 }
 
-.markdown-view .markdown-mermaid-canvas {
+.markdown-mermaid .markdown-mermaid-canvas {
   display: block;
   box-sizing: border-box;
   width: 100%;
@@ -32,7 +30,7 @@
 }
 
 /* 两种根共享 Surface 画布；图表节点、连线与色阶继续使用独立的图表语义。 */
-:is(.markdown-view, .markdown-mermaid-overlay) {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) {
   --markdown-mermaid-background: var(--background);
   --markdown-mermaid-foreground: var(--foreground);
   --markdown-mermaid-muted: var(--muted-foreground);
@@ -45,7 +43,7 @@
   --markdown-mermaid-mono: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
 }
 
-:is(.markdown-view .markdown-mermaid-canvas, .markdown-mermaid-overlay .markdown-mermaid-fullscreen-canvas) .pele {
+:is(.markdown-mermaid .markdown-mermaid-canvas, .markdown-mermaid-overlay .markdown-mermaid-fullscreen-canvas) .pele {
   --pele-bg: var(--markdown-mermaid-background);
   --pele-fg: var(--markdown-mermaid-foreground);
   --pele-muted: var(--markdown-mermaid-muted);
@@ -72,7 +70,7 @@
 }
 
 /* Flowchart 的节点、语义类与标签共用主题色。变量集中在 SVG 根上，导出时一起固化。 */
-:is(.markdown-view .markdown-mermaid-canvas, .markdown-mermaid-overlay .markdown-mermaid-fullscreen-canvas) .pele-flowchart {
+:is(.markdown-mermaid .markdown-mermaid-canvas, .markdown-mermaid-overlay .markdown-mermaid-fullscreen-canvas) .pele-flowchart {
   --pele-radius: 16px;
   --pele-surface: var(--tone-info-fill, var(--markdown-mermaid-node));
   --pele-line: color-mix(in srgb, var(--markdown-mermaid-line) 80%, var(--background));
@@ -86,23 +84,23 @@
   --flow-success-border: var(--tone-success-solid, var(--markdown-mermaid-border));
 }
 
-.markdown-view .markdown-mermaid-canvas {
+.markdown-mermaid .markdown-mermaid-canvas {
   background: var(--markdown-mermaid-background);
 }
 
-.markdown-view .markdown-mermaid-canvas[hidden] {
+.markdown-mermaid .markdown-mermaid-canvas[hidden] {
   display: none;
 }
 
 /* 保留 SVG 的原始宽度；只有超出正文画布时才按 viewBox 比例缩小。 */
-.markdown-view .markdown-mermaid-canvas > svg {
+.markdown-mermaid .markdown-mermaid-canvas > svg {
   display: block;
   max-width: 100%;
   height: auto;
   margin-inline: auto;
 }
 
-.markdown-view .markdown-mermaid-toolbar {
+.markdown-mermaid .markdown-mermaid-toolbar {
   position: absolute;
   top: 0.375em;
   right: 0.375em;
@@ -114,20 +112,20 @@
   pointer-events: none;
 }
 
-.markdown-view .markdown-mermaid:hover .markdown-mermaid-toolbar,
-.markdown-view .markdown-mermaid:focus-within .markdown-mermaid-toolbar {
+.markdown-mermaid:hover .markdown-mermaid-toolbar,
+.markdown-mermaid:focus-within .markdown-mermaid-toolbar {
   opacity: 1;
   pointer-events: auto;
 }
 
-.markdown-view .markdown-mermaid-pending {
+.markdown-mermaid .markdown-mermaid-pending {
   display: flex;
   min-height: 5.5em;
   align-items: center;
   justify-content: center;
 }
 
-.markdown-view .markdown-mermaid-spinner {
+.markdown-mermaid .markdown-mermaid-spinner {
   width: 1rem;
   height: 1rem;
   border: 2px solid var(--markdown-mermaid-border);
@@ -143,37 +141,37 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .markdown-view .markdown-mermaid-spinner {
+  .markdown-mermaid .markdown-mermaid-spinner {
     animation: none;
   }
 }
 
-.markdown-view .markdown-mermaid-fallback {
+.markdown-mermaid .markdown-mermaid-fallback {
   display: flex;
   flex-direction: column;
   gap: 0.4em;
 }
 
-.markdown-view .markdown-mermaid-status {
+.markdown-mermaid .markdown-mermaid-status {
   display: flex;
   align-items: center;
   gap: 0.375em;
   color: var(--markdown-mermaid-muted);
 }
 
-.markdown-view .markdown-mermaid-status > svg {
+.markdown-mermaid .markdown-mermaid-status > svg {
   width: 0.875em;
   height: 0.875em;
   flex: none;
   color: var(--markdown-mermaid-error);
 }
 
-.markdown-view .markdown-mermaid-status-text {
+.markdown-mermaid .markdown-mermaid-status-text {
   min-width: 0;
   flex: 1;
 }
 
-.markdown-view .markdown-mermaid-source {
+.markdown-mermaid .markdown-mermaid-source {
   max-width: 100%;
   /* 一张坏图的源码可能有几百行；限制高度，避免整条消息被一段源码淹没。 */
   max-height: 20em;
@@ -192,7 +190,7 @@
 }
 
 /* 控件完全由组件 CSS 管理，包括原生 button reset 与明确的 SVG 尺寸。 */
-:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) .markdown-mermaid-action {
   box-sizing: border-box;
   display: flex;
   flex: none;
@@ -217,7 +215,7 @@
   transition: color 150ms ease, background-color 150ms ease;
 }
 
-:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action > svg {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) .markdown-mermaid-action > svg {
   display: block;
   flex: none;
   width: 0.875rem;
@@ -225,16 +223,16 @@
   max-width: none;
 }
 
-:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:is(:hover, :focus-visible) {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) .markdown-mermaid-action:is(:hover, :focus-visible) {
   background: var(--fill-hover);
   color: var(--markdown-mermaid-foreground);
 }
 
-:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:active {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) .markdown-mermaid-action:active {
   background: var(--fill-pressed);
 }
 
-:is(.markdown-view, .markdown-mermaid-overlay) .markdown-mermaid-action:disabled {
+:is(.markdown-mermaid, .markdown-mermaid-overlay) .markdown-mermaid-action:disabled {
   pointer-events: none;
   opacity: 0.5;
 }
@@ -254,7 +252,7 @@
 }
 
 /* 重试按钮沿用交互反馈，使用可读文本宽度。 */
-.markdown-view .markdown-mermaid-action.markdown-mermaid-retry {
+.markdown-mermaid .markdown-mermaid-action.markdown-mermaid-retry {
   width: auto;
   height: auto;
   padding: 0.125em 0.4em;
@@ -357,6 +355,7 @@
 }
 
 /* 本文件在正文样式之后加载，明确清除图表位于文档边缘时的额外间距。 */
+.markdown-view .markdown-mermaid { margin: var(--markdown-block-gap) 0; }
 .markdown-view > .markdown-mermaid:first-child,
 .markdown-view > .markdown-svg:first-child { margin-top: 0; }
 .markdown-view > .markdown-mermaid:last-child,

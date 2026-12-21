@@ -1,4 +1,6 @@
 /** 每个账号只有一份聊天策略。连接器核实身份，宿主完成配对；交互复核不创建配对码。 */
+import { is_model_reference } from "@downcity/type";
+import { can_message, is_messenger_access_mode } from "@/messenger/types/MessengerAccess.js";
 import path from "node:path";
 import { MessengerAccessStore } from "./MessengerAccessStore.js";
 import type {
@@ -49,47 +51,26 @@ export class MessengerAccessService {
   }
 
   snapshot(account: MessengerAccessAccount): MessengerAccessSnapshot {
-    return this.with_store(store => this.account_detail(store, account));
-  }
-
-  /** 只有账号详情需要读出全部群关联，消息入口只查询当前群。 */
-  private account_detail(store: MessengerAccessStore, account: MessengerAccessAccount): MessengerAccessSnapshot {
-    const policy = store.snapshot(account);
-    if (account.provider === "qq" && policy.owner_id) {
-      policy.owner_groups = store.owner_groups(account.account_id, policy.owner_id);
-    }
-    return policy;
-  }
-
-  /** 群内指令只创建引用，必须经 Desktop 才能绑定或解除。 */
-  update_group(account: MessengerAccessAccount, change: { /** Bot 对本人群消息返回的短期引用。 */ reference: string }
-    | { /** 要撤销本人关联的群地址。 */ chat_id: string }): MessengerAccessSnapshot {
-    return this.with_store(store => store.transaction(() => {
-      const policy = store.snapshot(account);
-      if (account.provider !== "qq" || !policy.owner_id) throw new Error("请先在 QQ 私聊绑定本人");
-      if ("reference" in change) {
-        if (!policy.allow_groups) throw new Error("请先开启群聊");
-        store.link_group(account.account_id, policy.owner_id, change.reference);
-      } else {
-        store.unlink_group(account.account_id, change.chat_id);
-      }
-      return this.account_detail(store, account);
-    }));
+    return this.with_store(store => store.snapshot(account));
   }
 
   /** 只接收可编辑的策略字段，不能通过表单直接指定本人。 */
   configure(account: MessengerAccessAccount, policy: MessengerAccessPolicy): MessengerAccessSnapshot {
-    const { mode, allow_groups, user_ids } = policy;
-    if (!["owner", "selected", "everyone"].includes(mode) || typeof allow_groups !== "boolean"
+    const { direct_mode, group_mode, user_ids, group_decision } = policy;
+    if (group_decision && (account.provider !== "qq" || group_mode === "disabled" || !is_model_reference(group_decision.model)
+      || typeof group_decision.binding_id !== "string" || !group_decision.binding_id.trim())) {
+      throw new Error("Invalid group decision model");
+    }
+    if (!is_messenger_access_mode(direct_mode) || (group_mode !== "disabled" && !is_messenger_access_mode(group_mode))
       || !Array.isArray(user_ids) || user_ids.some(id => typeof id !== "string" || !id.trim())) {
       throw new Error("Invalid Messenger access policy");
     }
     return this.with_store(store => store.transaction(() => {
       const { owner_id } = store.snapshot(account);
-      const next = { owner_id, mode, allow_groups: account.provider !== "wechat" && allow_groups,
+      const next: MessengerAccessSnapshot = { owner_id, direct_mode, ...(group_decision ? { group_decision } : {}), group_mode: account.provider === "wechat" ? "disabled" : group_mode,
         user_ids: [...new Set(user_ids.map(id => id.trim()))].filter(id => id !== owner_id) };
       store.save(account, next);
-      return this.account_detail(store, account);
+      return store.snapshot(account);
     }));
   }
 
@@ -101,7 +82,7 @@ export class MessengerAccessService {
       const owner_id = store.consume_code(account, code);
       const next = { ...current, owner_id, user_ids: current.user_ids.filter(id => id !== owner_id) };
       store.save(account, next);
-      return this.account_detail(store, account);
+      return store.snapshot(account);
     }));
   }
 
@@ -114,7 +95,7 @@ export class MessengerAccessService {
     return this.decide(input, account, false, false);
   }
 
-  /** 配对消息只在原私聊处理，不会进入模型。 */
+  /** 配对仅限私聊；群内的配对指令也由连接器处理，不交给 Agent。 */
   evaluate(input: MessengerAccessIdentityInput, account: MessengerAccessAccount, pairing = false): MessengerAccessDecision {
     return this.decide(input, account, true, pairing);
   }
@@ -125,23 +106,18 @@ export class MessengerAccessService {
     const missing: MessengerAccessDecision = { allowed: false, principal_id: "", scope, reason: "identity_missing" };
     if (!normalize_text(input.chat_id) || !subject_id || !normalize_text(input.issuer) || !normalize_text(input.chat_type)
       || input.channel !== account.provider || input.issuer !== account.account_id) return missing;
+    // 群聊可能比私聊更开放，未识别的会话类型不能套用群聊权限。
+    if (scope === "group" && input.chat_type !== "group"
+      && !(input.channel === "telegram" && input.chat_type === "supergroup")) return missing;
     return this.with_store(store => store.transaction((): MessengerAccessDecision => {
       const principal = incoming ? store.upsert_principal(input) : store.get_principal_by_identity(input);
       if (!principal) return missing;
       const policy = store.snapshot(account);
-      const qq_group = account.provider === "qq" && scope === "group";
-      // 群身份只对消息来源群生效；绝不把昵称、群主角色或引用作者当成本人。
-      const linked_member = qq_group && policy.owner_id ? store.group_owner(input.issuer, policy.owner_id, input.chat_id) : undefined;
-      const is_owner = (linked_member ?? policy.owner_id) === subject_id;
+      const is_owner = policy.owner_id === subject_id;
       const result = { principal_id: principal.principal_id, scope, subject_id, is_owner, allowed: false };
-      if (scope === "group" && !policy.allow_groups) return { ...result, reason: "groups_disabled" };
-      if (incoming && pairing && qq_group && policy.owner_id && !linked_member && !is_owner) {
-        const group_reference = store.group_reference(input.issuer, policy.owner_id, {
-          chat_id: input.chat_id, member_id: subject_id, display_name: input.display_name,
-        });
-        return { ...result, reason: "pairing", group_reference };
-      }
-      const allowed = is_owner || policy.mode === "everyone" || (policy.mode === "selected" && policy.user_ids.includes(subject_id));
+      const mode = scope === "direct" ? policy.direct_mode : policy.group_mode;
+      if (mode === "disabled") return { ...result, reason: "groups_disabled" };
+      const allowed = can_message(policy, scope, subject_id);
       if (incoming && scope === "direct" && !policy.owner_id && (pairing || !allowed)) {
         return { ...result, reason: "pairing", pairing_code: store.pairing_code(account, subject_id) };
       }

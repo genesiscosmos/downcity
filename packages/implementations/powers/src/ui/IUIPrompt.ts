@@ -1,0 +1,44 @@
+/** ui.show 的生成约定与示例。仅描述当前可用的 IUI 组件和宿主提交边界。 */
+import { iui_signatures } from "@downcity/ui/iui/compiler";
+
+export const iui_prompt = `Use ui.show when interaction helps the user explore an answer. Pass args.content first for progressive display, then args.fallback_text with a useful plain-text summary. Publish each interface once. On success continue the reply without repeating it or waiting for interaction.
+
+Write Interactional UI (IUI) source in content. Separate blocks with blank lines: plain Markdown paragraphs, standalone fenced iui-js blocks for pure calculations and state, and complete JSX elements (multiline is fine). Do not wrap the whole source in a code fence. Declare values before use. Only declare state at the top level as const [name, set_name] = useState(initial). Bind changing values in JSX, not static Markdown. Give dynamic list elements a stable key based on item identity.
+
+Use only these JSX components (? means optional):
+${iui_signatures()}
+
+- Stack direction="column" or "row". Use Card to group related controls. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state.
+- For simple controls pass the setter directly to onChange. Slider, ImageGallery and Carousel send numbers. Switch and Checkbox send booleans. CheckboxGroup sends a string array. EditableTable sends one cell edit. Other value controls send strings. For Select, RadioGroup and Selector use 1–50 options like [{label:"Week",value:"week"}], unique nonempty values, and a matching current value.
+- DatePicker value is a real YYYY-MM-DD day or an empty string. Optional min/max are inclusive dates; use two pickers for a range. CheckboxGroup uses the same options as Select, with a value array of distinct option IDs (empty allowed).
+- Use Icon name="calendar" with an optional accessible label. Use <Metric label="Revenue" value="$120" trend={5} /> for a +5% change; format value as a string. Compose with Card when needed.
+- List and numbered Steps contain 1–50 ListItem elements. Each item needs a label; optional icon, description, local onClick and trailing child controls. Do not put raw text directly in a collection.
+- Carousel contains 1–16 Slide elements with labels and JSX inside. ImageGallery contains 1–16 Image elements directly. Both require label, zero-based index and onChange. Declare index with useState(0). Keep the index in range as items change.
+- EditableTable takes label, 1–12 column names and 0–100 rows like [{id:"a",cells:["Draft","2"]}]. Give every row a unique stable string id (1–128 characters) and one string per column (up to 2048 characters). onChange receives {id,column,value}, with a zero-based column. For example: onChange={edit => set_rows(rows.map(row => row.id === edit.id ? {...row, cells: row.cells.map((cell, i) => i === edit.column ? edit.value : cell)} : row))}.
+- Add, remove and reorder rows with local Button callbacks. Use immutable array updates and fresh IDs, not positions. Wrap conditional JSX inside Stack. Render an empty-state Text instead of an empty List; use key={row.id} on each mapped ListItem.
+- Table columns={['Plan','Days']} rows={[['Current',days]]}. Use 1–16 column names and up to 200 equal-width rows of strings, numbers, booleans or null.
+- All charts use a title in label, 1–60 nonempty labels, and 1–5 series of {name,values} with one number per label (magnitude <= 1e12). HorizontalBarChart: up to 20 labels. PieChart: up to 10 labels, one nonnegative series with positive total. Use the same calculated values for charts, tables and submission.
+- Tabs takes only TabItem children; Accordion takes only AccordionItem children. Set label, value and onChange on the group; each of its 1–32 items needs a label and unique nonempty string value. Select one value; use an empty string for a closed accordion.
+- Image requires alt and a static src. Use a real HTTP(S) address, verified absolute Workspace path or inline base64 PNG/JPEG/GIF/WebP. No computed sources. Up to 16 images; loading starts after publication. Do not invent URLs.
+- Draw only inside Svg. Use G for translation or rotation and SvgText for text. For example: <Svg label="Count" width={240} height={80}><SvgAction label="Add one" onClick={() => set_count(count + 1)}><Rect x={8} y={8} width={64} height={64} fill="chart-1" /></SvgAction><SvgText x={90} y={46}>{count}</SvgText></Svg>. Declare count and set_count before use. SvgAction is local only; do not nest actions. Give every action a filled hit target at least 24 by 24. Use flat numeric point arrays. Paint tokens only: none, foreground, muted, primary, background, border, destructive, chart-1 through chart-8.
+- Submit label="..." data={{ ... }} sends a user request only on explicit activation after publication. Write the full intent as a static, nonempty label (max 512 characters). Include only needed fields in a JSON object (payload max 16 KiB); no forms, routing or implicit state.
+
+No imports, async work, effects, DOM, HTML, styles, raw SVG, or direct access to network, files or host APIs. Example content:
+
+### Project estimate
+
+\`\`\`iui-js
+const [people, set_people] = useState(3)
+const days = Math.ceil(30 / people)
+\`\`\`
+
+<Slider label="Team size" min={1} max={10} step={1}
+        value={people} onChange={set_people} />
+
+<BarChart label="Working days" labels={['Baseline','Current']}
+          series={[{name:'Days', values:[10,days]}]} />
+
+<Table columns={['People','Days']} rows={[[people,days]]} />
+
+<Submit label="Review this estimate" data={{ people, days }} />
+`;

@@ -1,35 +1,55 @@
 /** Bot Account 的聊天策略、平台身份与单次入站判定。Owner 只能由可信扫码或 Desktop 配对确定。 */
+import type { ModelReference } from "@downcity/type";
 import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
 
-/** 群聊仅增加一道开关，使用和私聊相同的用户列表。 */
+/** 按平台消息的真实会话类型选择私聊或群聊策略。 */
 export type MessengerAccessScope = "direct" | "group";
 
-/** Bot 账号的可编辑访问范围。 */
-export interface MessengerAccessPolicy {
-  /** owner 仅本人，selected 额外允许指定用户，everyone 允许所有已识别的用户。 */
-  mode: "owner" | "selected" | "everyone";
-  /** 平台用户 ID；切换模式不丢失列表，但仅 selected 模式读取。 */
-  user_ids: string[];
-  /** 用户满足访问范围后是否也允许从群聊进入。 */
-  allow_groups: boolean;
+/** 两种会话共用的用户范围。selected 在本人之外允许名单中的用户。 */
+export type MessengerAccessMode = "owner" | "selected" | "everyone";
+
+/** 宿主、设置界面和服务使用相同的用户范围校验。 */
+export function is_messenger_access_mode(value: unknown): value is MessengerAccessMode {
+  return value === "owner" || value === "selected" || value === "everyone";
 }
 
-/** QQ 群身份只对当前账号和该群生效，不能作为私聊凭证。 */
-export interface QqOwnerGroup {
-  /** QQ 群的完整平台聊天地址，包含 group: 前缀。 */
-  chat_id: string;
-  /** 此群中经 Desktop 确认的 member_openid。 */
-  member_id: string;
-  /** 关联时平台返回的群昵称，仅用于方便本人辨认。 */
-  display_name?: string;
+/** 群聊参与由模型引用和原账号绑定共同确定，缺失时只观察。 */
+export interface GroupDecisionModel {
+  /** Town 中明确选中的模型和来源，不按显示名称路由。 */
+  model: ModelReference;
+  /** 选择时的来源身份；重新登录后不能静默切换计费账号。 */
+  binding_id: string;
+}
+
+/** 设置页下拉项；只向渲染层提供非敏感路由和展示名称。 */
+export interface GroupDecisionOption extends GroupDecisionModel {
+  /** 来源与模型名称组合，便于区分同名模型。 */
+  label: string;
+}
+
+/** 决策前可在内存中筛选发言者，不为每条群聊写入身份记录；实际唤起仍需正式准入。 */
+export function can_message(policy: MessengerAccessSnapshot, scope: MessengerAccessScope, subject_id: string): boolean {
+  const mode = scope === "direct" ? policy.direct_mode : policy.group_mode;
+  return mode !== "disabled" && (policy.owner_id === subject_id || mode === "everyone"
+    || (mode === "selected" && policy.user_ids.includes(subject_id)));
+}
+
+/** 每个 Bot 独立配置私聊和群聊；切换模式不清空名单。 */
+export interface MessengerAccessPolicy {
+  /** 私聊权限，默认只允许绑定的本人。 */
+  direct_mode: MessengerAccessMode;
+  /** 群聊权限，默认关闭；关闭时本人也不能在群里使用 Bot。 */
+  group_mode: "disabled" | MessengerAccessMode;
+  /** 开启智能参与时选定的决策模型；省略即保持观察模式。 */
+  group_decision?: GroupDecisionModel;
+  /** 账号下唯一的指定用户名单；只有选为 selected 的会话类型才读取它。 */
+  user_ids: string[];
 }
 
 /** Desktop 读取的账号状态；配对码绝不通过快照返回。 */
 export interface MessengerAccessSnapshot extends MessengerAccessPolicy {
   /** 平台返回或通过私聊验证的本人 ID，尚未配对时为空。 */
   owner_id: string | null;
-  /** 仅 QQ 账号返回已确认的群身份，供 Desktop 解除关联。 */
-  owner_groups?: QqOwnerGroup[];
 }
 
 /** 仅取自宿主账号配置，不接受渲染层提供的所有者。 */
@@ -100,8 +120,6 @@ export interface MessengerAccessDecision {
   reason: MessengerAccessDecisionReason;
   /** 仅在原始私聊返回的短期配对码。 */
   pairing_code?: string;
-  /** QQ 群内指向本次发言者的公开引用，只能由 Desktop 确认。 */
-  group_reference?: string;
   /** 拒绝时向本人展示的用户 ID，便于加入指定用户列表。 */
   subject_id?: string;
   /** 是否为已验证的本人；远程审批仍需单独授权。 */

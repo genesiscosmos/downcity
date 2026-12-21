@@ -4,13 +4,15 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { randomInt } from "node:crypto";
 import type { QqAccountConfig } from "../../types/MessengerAccount.js";
-import { QQ_UPLOAD_LIMIT } from "./QqTarget.js";
+import { setTimeout as delay } from "node:timers/promises";
+import { QQ_UPLOAD_LIMIT, qq_target } from "./QqTarget.js";
 
 /** HTTP 错误和平台错误只保留数字码，不把响应正文或签名地址交给日志。 */
 export class QqApi {
   private access_token = "";
   private refresh_at = 0;
   private refreshing?: Promise<string>;
+  private next_group_query = 0;
 
   constructor(private readonly account: QqAccountConfig, private readonly signal: AbortSignal) {}
 
@@ -40,6 +42,19 @@ export class QqApi {
     const result = await this.request("/gateway");
     if (typeof result.url !== "string" || !result.url) throw new Error("QQ Bot gateway unavailable");
     return result.url;
+  }
+
+  /** 群状态接口限 30 QPS。按账号错开查询，避免打开会话列表时集中请求。 */
+  async group_proactive_allowed(chat_id: string): Promise<boolean> {
+    if (!chat_id.startsWith("group:")) throw new Error("QQ group required");
+    const endpoint = `${qq_target(chat_id)}/bot_state`;
+    const now = performance.now();
+    const start = Math.max(now, this.next_group_query);
+    this.next_group_query = start + 40;
+    if (start > now) await delay(start - now, undefined, { signal: this.signal });
+    const { allow_proactive_msg } = await this.request(endpoint);
+    if (typeof allow_proactive_msg !== "boolean") throw new Error("QQ group permission unavailable");
+    return allow_proactive_msg;
   }
 
   /** 单聊与群聊的 file_info 不可互用，按实际接收目标上传。 */

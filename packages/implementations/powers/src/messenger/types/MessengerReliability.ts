@@ -37,6 +37,8 @@ export interface MessengerConversationRecord {
 export interface MessengerInboundMessage {
   /** 此条消息入站时由 Bot 账号确认的本人身份；缺失时不能视为本人。 */
   is_owner?: boolean;
+  /** 已授权提及携带的同群发言与引用快照；独立于当前发言者的身份和请求正文。 */
+  group_context?: string;
   /** 可靠投递所需的附件快照键，不包含平台 URL 或文件正文。 */
   files?: import("../runtime/InboundFiles.js").InboundFile[];
   /** 收到该消息的 Bot Account。 */

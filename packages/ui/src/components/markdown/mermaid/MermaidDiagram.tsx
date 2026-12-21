@@ -1,5 +1,5 @@
 /**
- * MarkdownView 中的 Mermaid 图表块，宿主翻译与流式状态由公共上下文提供。
+ * 独立渲染 Mermaid 源码。嵌入 MarkdownView 时自动继承宿主翻译、流式状态与导出模式。
  *
  * 三种状态各有明确的呈现：渲染中只占位，渲染成功进入可交互的画布，流式结束仍失败才退回源码。
  * 四个决定值得单独说明：
@@ -19,7 +19,9 @@
  * 布局缓存独立于实例，分段离屏回收后仍可复用。全屏与下载从真实画布读取主题与字体。
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { cn } from "../../../lib/utils";
+import type { MermaidDiagramProps } from "./types/MermaidDiagramProps";
 import { TriangleAlert as TbAlertTriangle, Check as TbCheck, Copy as TbCopy, Maximize as TbMaximize } from "lucide-react";
 import { use_markdown_streaming } from "../markdown_stream_context";
 import { use_markdown_export } from "../markdown_export_context";
@@ -46,20 +48,9 @@ const streaming_render_delay = 200;
 /** 复制反馈的保持时长。 */
 const copied_feedback_duration = 1600;
 
-/** 合并受控节点树里的文本子节点；图表源码由 rehype 转换以文本子节点写入。 */
-function read_diagram_source(children: ReactNode): string {
-  if (typeof children === "string") return children.trim();
-  if (Array.isArray(children)) {
-    return children
-      .filter((child): child is string => typeof child === "string")
-      .join("")
-      .trim();
-  }
-  return "";
-}
-
-export function MermaidDiagram({ children }: { /** rehype 转换写入的图表源码。 */ children?: ReactNode }) {
-  const source = useMemo(() => read_diagram_source(children), [children]);
+/** 按容器可用宽度展示单张图表，渲染、复制与失败回退使用同一份源码。 */
+export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagramProps) {
+  const source = raw_source.trim();
   const export_mode = use_markdown_export();
   const streaming = use_markdown_streaming() && !export_mode;
   const has_source = source.length > 0;
@@ -206,7 +197,7 @@ export function MermaidDiagram({ children }: { /** rehype 转换写入的图表�
   const state = svg ? "rendered" : failed && !streaming ? "failed" : "pending";
 
   return (
-    <div ref={container_ref} className="markdown-mermaid" data-mermaid-state={state} data-chat-retain-interaction={fullscreen ? "" : undefined}>
+    <div ref={container_ref} className={cn("markdown-mermaid", class_name)} data-mermaid-state={state} data-chat-retain-interaction={fullscreen ? "" : undefined}>
       <div ref={canvas_ref} className="markdown-mermaid-canvas" hidden={!svg} dangerouslySetInnerHTML={{ __html: svg }} />
       {svg ? (
         <>

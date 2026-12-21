@@ -31,6 +31,7 @@ export type {
 } from "./messenger/types/MessengerAccount.js";
 export type {
   MessengerAccessAccount,
+  MessengerAccessMode,
   MessengerAccessPolicy,
   MessengerAccessDecision,
   MessengerAccessDecisionReason,

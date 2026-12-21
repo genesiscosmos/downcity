@@ -1,14 +1,20 @@
-/** Tool JSON 参数前缀的只读预览；只接收完整解码且以换行闭合的 OpenUI 语句。 */
-import { ui_catalog_id } from "../ViewProtocol.js";
+/** 仅解码工具参数中的 IUI 源码前缀，完整块识别与编译留给 Desktop。 */
+import { create_iui_view } from "../ViewProtocol.js";
 import type { SessionAgentToolPart, SessionViewContent } from "@downcity/type";
-import { parse_ui_content } from "../OpenUICatalog.js";
 
 /** 读取 JSON 字符串前缀，保留不完整 escape 之前的已确定内容，不补全结构。 */
-function read_string(text: string, start: number): { /** 解码值。 */ value: string; /** 消费后的索引。 */ end: number } {
+function read_string(text: string, start: number): {
+  /** 已经完整解码的字符串前缀。 */
+  value: string;
+  /** 消费完当前字符串后的索引。 */
+  end: number;
+  /** 已收到字符串结束引号，可作为完整的动作标识。 */
+  closed: boolean;
+} {
   let index = start + 1;
   let safe_end = index;
   for (; index < text.length; index += 1) {
-    if (text[index] === '"') return { value: JSON.parse(text.slice(start, index + 1)), end: index + 1 };
+    if (text[index] === '"') return { value: JSON.parse(text.slice(start, index + 1)), end: index + 1, closed: true };
     if (text[index] === "\\") {
       const length = text[index + 1] === "u" ? 6 : 2;
       if (index + length > text.length) break;
@@ -16,7 +22,9 @@ function read_string(text: string, start: number): { /** 解码值。 */ value: 
     }
     safe_end = index + 1;
   }
-  return { value: JSON.parse(text.slice(start, safe_end) + '"'), end: text.length };
+  // Unicode 代理对可能分两次到达，暂不投递孤立的高代理项。
+  const value = JSON.parse(text.slice(start, safe_end) + '"') as string;
+  return { value: value.replace(/[\uD800-\uDBFF]$/, ""), end: text.length, closed: false };
 }
 
 /** 只读识别根 action 和 args.content，避免用正则误匹配字符串正文。 */
@@ -38,17 +46,24 @@ export function preview_ui_tool(tool: SessionAgentToolPart): SessionViewContent 
         while (/\s/.test(text[next] ?? "") && next < text.length) next += 1;
         if (text[next] === ":") key = token.value;
         else {
-          if (depth === 1 && key === "action") action = token.value;
+          if (depth === 1 && key === "action" && token.closed) action = token.value;
           if (depth === 2 && key === "content") content = token.value;
           key = "";
         }
         index = token.end;
-      } else { if (character === "{") depth += 1; if (character === "}") depth -= 1; index += 1; }
+      } else {
+        if (character === "{") {
+          if (depth > 1 || (depth === 1 && key !== "args")) return null;
+          depth += 1;
+          key = "";
+        } else if (character === "}") {
+          depth -= 1;
+          if (depth < 0 || (depth === 0 && text.slice(index + 1).trim())) return null;
+        } else if (!/[\s:,]/.test(character)) return null;
+        index += 1;
+      }
     }
-    if (action !== "show") return null;
-    const prefix = content.slice(0, content.lastIndexOf("\n") + 1);
-    if (!prefix.trim()) return null;
-    parse_ui_content(prefix, false);
-    return { type: "view", power_id: "ui", schema_version: 2, data: { format: "openui-lang", catalog_id: ui_catalog_id, content: prefix }, fallback_text: "正在生成可视化…" };
+    if (action !== "show" || !content.trim()) return null;
+    return create_iui_view(content, "正在生成可视化…");
   } catch { return null; }
 }

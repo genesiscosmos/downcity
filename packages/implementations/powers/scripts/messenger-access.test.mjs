@@ -85,7 +85,7 @@ test("Telegram 在私聊展示配对码，不展示 Agent 或请求编号", () =
   }
 });
 
-test("群聊开关不放宽用户范围；公开聊天不赋予本人身份", () => {
+test("群聊开放不扩大私聊权限；两侧可共用名单且公开聊天不授予本人身份", () => {
   const project_root = create_project_root();
   try {
     const service = new MessengerAccessService({ data_path: project_root });
@@ -93,17 +93,16 @@ test("群聊开关不放宽用户范围；公开聊天不赋予本人身份", ()
     const group = telegram_identity(account.account_id, "supergroup");
     const other = { ...group, subject_id: "someone-else" };
     assert.equal(service.evaluate(group, account, true).pairing_code, undefined);
-    const policy = { mode: "selected", user_ids: [sender.subject_id], allow_groups: false };
+    const policy = { direct_mode: "selected", user_ids: [sender.subject_id], group_mode: "disabled" };
     service.configure(account, policy);
     assert.equal(service.evaluate(sender, account).allowed, true);
     assert.equal(service.evaluate(group, account).allowed, false);
-    service.configure(account, { ...policy, allow_groups: true });
+    service.configure(account, { ...policy, group_mode: "selected" });
     assert.equal(service.evaluate(group, account).allowed, true);
     assert.equal(service.evaluate(other, account).allowed, false);
-    service.configure(account, { ...policy, mode: "everyone", allow_groups: true });
+    service.configure(account, { ...policy, direct_mode: "owner", group_mode: "everyone" });
     assert.equal(service.evaluate(other, account).allowed, true);
     assert.equal(service.check(other, account).is_owner, false);
-    service.configure(account, { ...policy, mode: "owner" });
     assert.equal(service.check(sender, account).allowed, false);
   } finally {
     remove_project_root(project_root);

@@ -22,7 +22,7 @@ export const action_sentences: Readonly<Record<string, Record<PowerActivityDescr
     waiting: ["等待你允许读取聊天记录", "Waiting for permission to read conversation history"],
   },
   "send": {
-    running: ["正在安排消息发送", "Scheduling message delivery"],
+    running: ["正在发送消息", "Sending message"],
     complete: ["已安排消息发送", "Scheduled message delivery"],
     failed: ["未能发送消息", "Could not send message"],
     waiting: ["等待你允许发送消息", "Waiting for permission to send the message"],

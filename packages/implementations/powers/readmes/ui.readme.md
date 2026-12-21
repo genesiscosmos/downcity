@@ -1,56 +1,64 @@
 # UI
 
-UI 使用 OpenUI 根据问题在 Desktop 回复正文中生成互动图解、列表计算工具、图表、表格和表单。模块按消息产生顺序穿插显示，成功发布后不重复显示对应成功工具活动。
+UI Power 在 Desktop 回复中显示 Interactional UI（IUI）。例如，向 Agent 说“做一个可以调整团队人数的工期估算器”。拖动滑块即可在本地重算工期，只有点击提交按钮才会向当前对话发送请求。
 
-## 使用
+## 发布
 
-向 Agent 说“画能点选受力区域的杠杆图”“做能增删成员的分账器”或“用可调利率的图表解释复利”。`ui.show` 接收 `content`（OpenUI Lang 字符串）与 `fallback_text`（文字摘要）。参数中的 content 优先生成，第一行写 root，子组件和数据随后定义，以便逐步呈现。
+`ui.show` 接收两个字符串：先写 `content`（完整 IUI 源码），再写 `fallback_text`（脱离界面也能理解的文字摘要）。成功回执中的 `published: true` 表示界面已发布，无需重复发送。
 
-```json
-{
-  "content": "root = Stack([header, chart, buttons])\nheader = CardHeader(\"增长比较\")\nchart = LineChart([\"2024\", \"2025\"], [Series(\"收入\", [10, 20])])\nbuttons = Buttons([Button(\"解释结果\", @ToAssistant(\"解释图表结果\"))])\n",
-  "fallback_text": "收入从 2024 年的 10 增长到 2025 年的 20。"
-}
+下面是一段 `content`，对应的摘要可以写成“按 30 人天估算，3 人需要 10 个工作日”。
+
+````md
+### 预计工期
+
+```iui-js
+const [people, set_people] = useState(3)
+const days = Math.ceil(30 / people)
 ```
 
-开放 84 个组件及配套 Item 与 SVG 图元，包括产品/概念卡片、列表、步骤、轮播、图标、图标按钮、Markdown、代码、图片和图库，以及布局、表格、图表和指标。输入包含日期、单选、多选、开关、Chips 和 OptionCards。实际签名与少量可执行示例由同一目录生成并注入模型说明。
+<Slider label="团队人数" min={1} max={10} step={1}
+        value={people} onChange={set_people} />
 
-模块内的文字使用宿主（Desktop）的 Markdown 方言：表格渲染为真正的表格，`mermaid` 围栏渲染为可缩放、可全屏的图表，公式走 KaTeX，本地图片沿用受控文件协议。宿主未提供该能力时退回上游渲染器，结构与交互不变，表格与围栏图表能力较弱。
+<Text>{people} 人，预计 {days} 个工作日</Text>
+
+<Submit label="请检查这份排期" data={{ people, days }} />
+````
+
+用空行分隔 Markdown 段落、独立的 `iui-js` 围栏和 JSX 元素。JSX 支持多行。只在顶层用 `const [name, set_name] = useState(initial)` 声明状态，计算结果写在 JSX 表达式中，静态 Markdown 不会跟随输入变化。动态列表的每一项使用稳定的业务 `key`。
 
 ## 交互
 
-`$variables` 绑定本地参数；`@Set` 更新，`@Reset` 恢复默认，`@ToAssistant` 将问题与当前表单状态提交给当前对话。交互不额外调用模型，只有用户明确提交才发起新输入。
+| 组件 | 用法 |
+| --- | --- |
+| `Stack` | `direction="column"` 纵向排列，`direction="row"` 横向排列。 |
+| `Text` | 在子内容中混排文字和表达式。 |
+| `Button` | 用 `onClick={() => set_people(3)}` 更新本地状态，按钮文字写在标签之间。 |
+| `Slider` | 提供 `label`、`min`、`max`、`step` 和 `value`，`onChange` 接收数字。 |
+| `Input`、`Textarea` | 提供 `label`、`value`，`onChange` 接收字符串。 |
+| `Checkbox`、`Switch` | 提供 `label`、`checked`，`onChange` 接收布尔值。 |
+| `Card`、`Badge`、`Separator` | 卡片可设置 `title` 和 `description`。徽标包含文本，分隔线无内容。 |
+| `Select`、`Selector`、`RadioGroup` | 提供 `label`、`options={[{label:"周",value:"week"}]}` 和匹配的 `value`，`onChange` 接收字符串。 |
+| `DatePicker` | `value` 使用真实的 `YYYY-MM-DD` 日期或空字符串。`min` 和 `max` 限定可选日期，包含两端。区间用两个选择器。 |
+| `CheckboxGroup` | 与 `Select` 共用 1–50 个选项。`value` 和 `onChange` 使用不重复的选项值数组，可为空。 |
+| `Icon`、`Metric` | 图标用 `name` 指定，例如 `calendar`。指标需要 `label` 和已格式化的字符串 `value`，可设 `description` 和百分比变化 `trend`（5 表示 +5%）。 |
+| `List`、`Steps`、`ListItem` | 列表或自动编号的步骤包含 1–50 个条目。条目有 `label`，可加 `description`、`icon`、本地 `onClick` 和行尾组件。 |
+| `ImageGallery`、`Carousel`、`Slide` | 画廊直接放 `Image`，轮播放有 `label` 的 `Slide`，均支持 1–16 项。容器提供 `label`、从 0 开始的 `index` 与 `onChange`。 |
+| `EditableTable` | `label`、1–12 个列名 `columns`、0–100 个 `rows`。每行如 `{id:"a",cells:["设计","2"]}`，ID 唯一且稳定（1–128 字符），每格为不超过 2048 字符的字符串。`onChange` 接收 `{id,column,value}`，列号从 0 开始。 |
+| `Table` | `columns={['人数','天数']}` 和 `rows={[[people,days]]}`，每行与表头等宽。 |
+| `BarChart`、`HorizontalBarChart`、`LineChart`、`AreaChart`、`PieChart` | `label="工期" labels={['原方案','当前']} series={[{name:'天数',values:[10,days]}]}`。饼图只接受一组非负值，合计须大于零。 |
+| `Tabs`、`TabItem` | 使用 `label`、`value` 和 `onChange`。每个子项提供 `label` 和唯一非空 `value`。 |
+| `Accordion`、`AccordionItem` | 同样使用字符串值，单项展开，空字符串收起全部。两类容器均限制为 1–32 项。 |
+| `Image` | 传静态 `src` 和 `alt`，仅在正式发布后由宿主解析，失败时显示替代文字。 |
+| `Svg`、`G`、`SvgAction` | 指定画布宽、高与标签。`SvgAction` 的 `onClick` 只改变本地状态，支持键盘操作，不允许嵌套。 |
+| `Circle`、`Rect`、`Line`、`Path`、`Polyline`、`Polygon`、`SvgText` | 只在绘图容器内使用，采用 SDK 主题颜色。 |
+| `Submit` | 用静态 `label` 写清请求，`data` 只包含要提交的 JSON 对象。 |
 
-提供 `@CompoundValues(principal, annual_rate, years)` 与 `@YearLabels(years)` 支持复利探索。利率使用小数，0.05 表示 5%；本金范围 0–10¹²，年限为 1–100 整数。滑块绑定是数字数组，计算时使用 `$rate[0]`。
+编辑时按行 ID 更新对应单元格。用 `Button` 和数组操作增删、排序，映射 `ListItem` 时使用 `key={row.id}`，列表为空时改用 `Text`。这样排序后行操作仍指向原记录。
 
-Desktop 本地保存状态，按消息来源定位，仅恢复同一内容，不跨设备同步。
+`Submit` 在正式发布后才可用。组件数据校验失败时，其他控件仍可操作。修正数据后恢复显示和提交。标签最长 512 个字符；提交内容限 16 KiB，不自动附带其他字段或本地状态。对话接收请求后，后续执行仍遵循当前会话的审批规则。
 
-图解使用 `Svg(children, width, height, label)`，内部可组合 `G`、`Circle`、`Rect`、`Line`、`Path`、`Polyline`、`Polygon` 和 `SvgText`。几何属性支持状态表达式，颜色使用 `none`、`foreground`、`muted`、`primary`、`background`、`border`、`destructive` 与 `chart-1` 至 `chart-5`；图表色缺少宿主令牌时使用语义色。
+## 预览与限制
 
-`SvgAction(children, label, action, pressed?)` 支持鼠标、Enter 和空格，`pressed` 表示选中态；图内动作与输入控件共用一个状态 store。给图和区域提供可读名称、至少 24×24 的命中区域，文字留在画布内，交互组不能嵌套。
+模型提供工具参数增量时，Desktop 可逐步显示已经完成的内容。发布时校验完整源码和文字摘要；消息外壳连同内容最多 256 KiB。使用 `Image` 时可以引用真实 HTTP(S) 地址、工作区绝对路径，或内联 PNG、JPEG、GIF、WebP 位图。每份文档最多 16 个不同来源，每帧最多 16 张图片。生成期间只显示替代文字，发布前校验本地文件。图片加载失败不会触发新请求。
 
-```text
-root = Stack([diagram, description])
-$selected = false
-diagram = Svg([region], 240, 100, "可选择的圆")
-region = SvgAction([Circle(50, 50, 28, $selected ? "primary" : "border", "none")], "选择圆", @Set($selected, !$selected), $selected)
-description = TextContent($selected ? "已选择" : "点击圆或用键盘选择")
-```
-
-列表计算提供 `@Append(items, item)`、`@Remove(items, field, value)`、`@Update(items, field, value, patch)`、`@Find(items, field, value)` 与 `@IndexOf(items, field, value)`；匹配自有字段的严格相等值，Find 无匹配返回 null，IndexOf 返回 -1。所有操作返回新值，不修改输入。`@Trim(value)` 去掉首尾空白，`@ToNumber(value)` 将十进制输入转换为有限数字，空白或非法值返回 null。
-
-分账等金额计算先校验输入与范围，转换为整数分，再按人数取整并按稳定列表顺序分配余数。姓名允许重复，成员使用独立 id；空列表提示添加成员，非法金额不显示结算操作，行内输入字段名按 id 生成。
-
-## 渐进预览与限制
-
-首轮预览仅用于消息尾部的 UI 调用，展示已闭合且通过局部检查的 OpenUI 语句。生成中及提交等待期间，表单和 SVG 操作统一禁用；Action 最终校验成功后转为可交互模块。Provider 必须实际发送 Tool 参数增量；并发内容或不支持增量的路径降级为完整发布。
-
-图片允许真实 http(s) URL、内联位图及当前 Workspace 授权的本地绝对路径；本地显示使用受控文件协议。先创建并核实本地图片，再调用 `show`，相对地址先解析为绝对路径。发布前检查初态界面的本地图片；缺失、不可读、非图片、格式不支持或明显损坏时返回 `success: false`、`published: false`，不输出 view。支持 PNG、JPEG、GIF、WebP 的有界结构检查，不替代浏览器完整解码；单张最多 8 MiB、合计最多 32 MiB，图片像素总数每张最多 4000 万，检查受 15 秒预算及调用取消信号约束。远程 HTTP 图片不由发布动作预取。
-
-`published: true` 仅确认界面发布。正式模块中实际观察到的普通图片、Markdown 图片和背景图加载失败会保留文字与提示，并由宿主绑定原消息、原工具调用及原轮来源保存。原轮能接收时投递运行时事实；原轮已结束或暂未接收时，记录留在 UI 私有存储中供该会话后续轮次读取，不自动启动模型或重新发布界面。同一资源失败持久去重，重开消息不重复启动处理；未获得保存确认时显示反馈失败提示。预览不投递正式资源失败。交互产生的新资源以对应状态下的实际加载结果为准。
-
-CodeBlock 只展示代码。不支持 Query、Mutation、Run、OpenUrl 和任意业务执行；EditableTable、Modal 及其余新增图表暂未开放。模块内容最多 240 KiB、200 条语句、32 层嵌套，外壳最多 256 KiB；提交参数最多 16 KiB。本地缓存受现有容量限制，超限时不保存恢复状态。
-
-单幅 SVG 最多 1000 个节点、16 层分组；画布宽高 1–2000、坐标 ±10000、路径最多 512 段。只接受受控图元，不开放 HTML、CSS 或脚本。列表最多 1000 项、8 层 JSON、10000 个数据节点；文本最多 4096 字符，拒绝原型属性。
-
-依赖固定版本 `@openuidev/lang-core` 1.0.1、`@openuidev/react-lang` 1.0.1、`@openuidev/react-ui` 0.18.1，MIT 许可：[OpenUI](https://github.com/thesysdev/openui)。不使用其 Gateway 或会话后端。
+仅使用上述组件，不支持自定义样式、HTML、原始 SVG、模块导入、异步任务或直接访问网络、文件和宿主 API。

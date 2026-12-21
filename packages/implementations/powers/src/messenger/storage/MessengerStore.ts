@@ -255,6 +255,19 @@ export class MessengerStore {
     });
   }
 
+  /** 自主参与只在该群前一轮已完成并投递后开始；未创建会话的群无需预先建档。 */
+  group_status(account_id: string, external_chat_id: string): "paused" | "busy" | "ready" {
+    const conversation = this.find_conversation({ account_id, external_chat_id, chat_type: "group" });
+    if (!conversation) return "ready";
+    if (conversation.status !== "active") return "paused";
+    const busy = this.database.prepare(`
+      SELECT 1 FROM messenger_inbox WHERE conversation_id = ? AND status IN ('received','pending','processing','retry_wait')
+      UNION ALL SELECT 1 FROM messenger_outbox WHERE conversation_id = ? AND status IN ('pending','sending','retry_wait')
+      LIMIT 1
+    `).get(conversation.conversation_id, conversation.conversation_id);
+    return busy ? "busy" : "ready";
+  }
+
   /** 按账号、平台会话和平台消息身份原子去重，保留首次写入的 payload 与状态。 */
   insert_inbound(message: MessengerInboundMessage): MessengerInboundInsertResult {
     const account_id = normalize_required(message.account_id, "account_id");

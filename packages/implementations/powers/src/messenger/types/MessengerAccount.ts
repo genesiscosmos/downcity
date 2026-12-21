@@ -46,7 +46,7 @@ export interface FeishuAccountConfig extends MessengerAccountBaseConfig {
 
 /** QQ 开放平台机器人，扫码和手动填写使用同一持久化格式。 */
 export interface QqAccountConfig extends MessengerAccountBaseConfig {
-  /** 通过 QQ 官方网关接收单聊和群 @ 消息。 */
+  /** 通过 QQ 官方网关接收单聊及群主允许的群消息。 */
   provider: "qq";
   /** QQ 开放平台分配的机器人身份，创建后不可修改。 */
   app_id: string;

@@ -21,7 +21,7 @@ export interface MessengerAccountDetailSnapshot {
   conversations: MessengerConversationRecord[];
   /** 当前 Account 最近的诊断 Activity。 */
   activity: MessengerActivityRecord[];
-  /** 当前账号的本人身份、用户范围和群聊开关。 */
+  /** 当前账号的本人身份、私聊与群聊权限及共用名单。 */
   access: MessengerAccessSnapshot;
   /** City 持有的当前 Account 管理授权与认证私聊候选位置。 */
   interaction_management: PowerInteractionManagementSnapshot;

@@ -88,6 +88,8 @@ export interface PowerHostAgent {
   readonly agent_id: string;
   /** Agent 的用户可见名称。 */
   readonly name: string;
+  /** 公开角色标签，供群聊路由识别职责，不包含指令或私有记忆。 */
+  readonly role?: readonly string[];
 }
 
 /** Power 可使用的宿主系统能力。 */

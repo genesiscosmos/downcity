@@ -1,13 +1,13 @@
 /** UI Power：校验完整声明式界面，并通过标准 Action 消息输出发布。 */
-import { ui_catalog_id } from "./ViewProtocol.js";
+import { compile_iui } from "@downcity/ui/iui/compiler";
+import { create_iui_view } from "./ViewProtocol.js";
 import { type PowerDefinition, create_action, type PowerActions, type PowerActionResult, type PowerContext, type PowerLifecycleContext } from "@downcity/city/power";
 import { validate_session_view_content } from "@downcity/type";
 import { z } from "zod";
-import { parse_ui_content, ui_catalog_prompt } from "./OpenUICatalog.js";
-import { collect_ui_resources, local_ui_path, describe_ui_resource } from "./Resources.js";
+import { validate_iui_images } from "./IUIImages.js";
+import { iui_prompt } from "./IUIPrompt.js";
 import { UIResourceFeedback } from "./ResourceFeedback.js";
 import { submit_ui_action } from "./SubmitAction.js";
-import { validate_ui_image } from "./ImageValidation.js";
 import type { UIShowInput } from "./types/UI.js";
 
 /** 正文交互界面能力；不拥有 Session、模型或用户视图状态。 */
@@ -17,7 +17,7 @@ export class UIPower implements PowerDefinition {
   /** 用户可见能力名称。 */
   readonly title = "UI";
   /** 模型与用户可见的用途说明。 */
-  readonly description = "Display rich OpenUI layouts, charts, tables and interactive forms directly in the reply.";
+  readonly description = "Display interactive IUI explanations, calculators and inputs directly in the reply.";
   /** 资源失败事实由 Power 私有存储持有，不存放在项目或 renderer 缓存。 */
   private resource_feedback?: UIResourceFeedback;
 
@@ -36,36 +36,22 @@ export class UIPower implements PowerDefinition {
       access: "read",
       input_schema: {
         zod: z.object({ content: z.string().min(1), fallback_text: z.string().trim().min(1) }).strict(),
-        json_schema: { type: "object", properties: { content: { type: "string", description: "OpenUI Lang. Write root first, use the registered component signatures." }, fallback_text: { type: "string" } }, required: ["content", "fallback_text"], additionalProperties: false },
+        json_schema: { type: "object", properties: { content: { type: "string", description: "IUI source: Markdown paragraphs, standalone iui-js fences and registered JSX components separated by blank lines. Write content first." }, fallback_text: { type: "string" } }, required: ["content", "fallback_text"], additionalProperties: false },
       },
-      execute: async ({ input, context }): Promise<PowerActionResult> => {
+      execute: async ({ context, input }): Promise<PowerActionResult> => {
         const payload = input as unknown as UIShowInput;
-        parse_ui_content(payload.content);
-        const signal = AbortSignal.any([context.call.abort_signal, AbortSignal.timeout(15_000)]);
-        let total_bytes = 0;
-        for (const source of collect_ui_resources(payload.content)) {
-          try {
-            const file_path = local_ui_path(source);
-            if (file_path === null) continue;
-            if (!context.workspace) throw new Error("Local images require a bound Workspace");
-            const bytes = await context.workspace.read_file(file_path, 8 * 1024 * 1024, signal);
-            total_bytes += bytes.byteLength;
-            if (total_bytes > 32 * 1024 * 1024) throw new Error("Local images exceed 32 MiB total budget");
-            validate_ui_image(bytes);
-          } catch (reason) {
-            return { success: false, message: `Image validation failed: ${describe_ui_resource(source)}. ${reason instanceof Error ? reason.message : "Resource unavailable"}. Create or correct the image, then call show again. No interface was published.`, data: { published: false } };
-          }
-        }
-        const part = {
-          type: "view" as const,
-          power_id: "ui",
-          schema_version: 2,
-          data: { format: "openui-lang", catalog_id: ui_catalog_id, content: payload.content },
-          fallback_text: payload.fallback_text,
-        };
+        const part = create_iui_view(payload.content, payload.fallback_text);
         validate_session_view_content(part);
-        if (context.session && context.turn && context.call.tool_call_id && !this.resource_feedback) throw new Error("UI resource feedback is not initialized");
-        await this.resource_feedback?.register(context, payload.content);
+        if (!payload.content.trim()) throw new Error("IUI content must not be blank");
+        // 发布时只编译校验，不执行模型代码；标签必须能通过 ui_action 的接收限制。
+        const { submissions, images } = compile_iui(payload.content);
+        if (submissions.some(label => !label.trim() || label.length > 512)) throw new Error("Submit label must contain 1–512 characters");
+        if (images.length) {
+          const error = await validate_iui_images(context, images);
+          if (error) return { success: false, data: { published: false }, message: `${error}. Correct the image before calling show again. No interface was published.` };
+          if (context.session && context.turn && context.call.tool_call_id && !this.resource_feedback) throw new Error("UI resource feedback is not initialized");
+          await this.resource_feedback?.register(context, payload.content);
+        }
         return {
           success: true,
           data: {
@@ -73,13 +59,13 @@ export class UIPower implements PowerDefinition {
             summary: payload.fallback_text,
             next_step: "This interface has been published to the reply. Do not regenerate or re-send the same content. If the user's requested content is complete, finish with a brief text response; otherwise produce only the distinct remaining content. User interaction does not require keeping this turn running.",
           },
-          message: "Interface published. This confirms publication, not successful browser loading of every resource. No additional show call is needed unless an error is reported.",
+          message: "Interface published. No additional show call is needed for this interface.",
           messages: [{ role: "agent", parts: [part] }],
         };
       },
     }),
   };
 
-  /** 模型能力说明与目录共用同一 Schema 来源。 */
-  async system(context: PowerContext): Promise<string> { return ui_catalog_prompt() + (await this.resource_feedback?.system(context) ?? ""); }
+  /** 新界面仅使用 IUI；保留历史消息已记录的资源反馈。 */
+  async system(context: PowerContext): Promise<string> { return iui_prompt + (await this.resource_feedback?.system(context) ?? ""); }
 }

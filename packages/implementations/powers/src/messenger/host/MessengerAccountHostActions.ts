@@ -1,5 +1,6 @@
 /** Messenger Desktop Bot Account、Conversation 与 Runtime 管理 Actions。 */
 
+import { is_messenger_access_mode, type GroupDecisionOption } from "@/messenger/types/MessengerAccess.js";
 import type {
   PowerJsonObject,
   PowerJsonValue,
@@ -13,7 +14,7 @@ import {
   to_messenger_account_view,
   update_messenger_account,
 } from "@/messenger/accounts/MessengerAccountConfig.js";
-import { SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT } from "@downcity/type";
+import { is_model_reference, same_model, SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT } from "@downcity/type";
 import type { MessengerRuntime } from "@/messenger/runtime/MessengerRuntime.js";
 import type {
   MessengerAccountDetailSnapshot,
@@ -45,29 +46,42 @@ export function register_messenger_account_host_actions(
     id: "access.pair",
     run: async input => account_mutations.run(async () => {
       const source = read_object(input);
-      return as_json(access.pair(access_account(source), read_required_string(source, "code")));
-    }),
-  });
-  context.power.action({
-    id: "access.qq_group",
-    run: async input => account_mutations.run(async () => {
-      const source = read_object(input);
       const account = access_account(source);
-      if (source.action === "link") return as_json(access.update_group(account, { reference: read_required_string(source, "reference") }));
-      if (source.action === "unlink") return as_json(access.update_group(account, { chat_id: read_required_string(source, "chat_id") }));
-      throw new Error("Invalid QQ group action");
+      const next = access.pair(account, read_required_string(source, "code"));
+      if (account.provider === "qq") resolve_runtime().sync_group_access(account.account_id, next);
+      return as_json(next);
     }),
   });
+  // 只在操作智能参与设置时查目录，账号详情的定时刷新不产生模型查询。
+  const decision_models = async (): Promise<GroupDecisionOption[]> => {
+    if (!context.town) return [];
+    const { items } = await context.town.models.list({ modality: "decision", signal: AbortSignal.timeout(5000) });
+    return items.filter(item => item.modalities.includes("decision") && item.source_kind === "downtown")
+      .map(({ model, binding_id, source_name }) => ({ model, binding_id, label: `${model.id} · ${source_name}` }));
+  };
+  context.power.action({ id: "groups.decision_models", run: async () => as_json(await decision_models()) });
   context.power.action({
     id: "access.configure",
     run: async input => account_mutations.run(async () => {
       const source = read_object(input);
-      const { mode, user_ids, allow_groups } = source;
-      if ((mode !== "owner" && mode !== "selected" && mode !== "everyone") || typeof allow_groups !== "boolean"
+      const { direct_mode, group_mode, user_ids } = source;
+      if (!is_messenger_access_mode(direct_mode) || (group_mode !== "disabled" && !is_messenger_access_mode(group_mode))
         || !Array.isArray(user_ids) || !user_ids.every((id): id is string => typeof id === "string")) {
         throw new Error("Invalid Messenger access policy");
       }
-      return as_json(access.configure(access_account(source), { mode, user_ids, allow_groups }));
+      const account = access_account(source);
+      let group_decision = access.snapshot(account).group_decision;
+      if (group_mode === "disabled" || source.group_decision === null) group_decision = undefined;
+      else if (source.group_decision !== undefined) {
+        const { model, binding_id } = read_object(source.group_decision);
+        if (account.provider !== "qq" || !is_model_reference(model)) throw new Error("Invalid group decision model");
+        const selected = (await decision_models()).find(entry => same_model(entry.model, model) && entry.binding_id === binding_id);
+        if (!selected) throw new Error("Decision model unavailable");
+        group_decision = { model: selected.model, binding_id: selected.binding_id };
+      }
+      const next = access.configure(account, { direct_mode, group_mode, user_ids, group_decision });
+      if (account.provider === "qq") resolve_runtime().sync_group_access(account.account_id, next);
+      return as_json(next);
     }),
   });
   context.power.action({
@@ -77,6 +91,15 @@ export function register_messenger_account_host_actions(
       resolve_runtime(),
       read_required_id(input, "account_id"),
     )),
+  });
+  context.power.action({
+    id: "qq.group.proactive_allowed",
+    run: async input => {
+      const source = read_object(input);
+      return resolve_runtime().qq_group_proactive_allowed(
+        read_required_string(source, "account_id"), read_required_string(source, "conversation_id"),
+      );
+    },
   });
   context.power.action({
     id: "accounts.create",
@@ -186,7 +209,7 @@ export function register_messenger_account_host_actions(
             type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
           })
         : undefined;
-      return as_json(resolve_runtime().store.update_conversation({
+      return as_json(resolve_runtime().update_conversation({
         conversation_id,
         agent_id,
         ...(next_session ? { session_id: next_session.session_id } : {}),
@@ -209,7 +232,7 @@ export function register_messenger_account_host_actions(
         agent_id: current.agent_id,
         type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
       });
-      return as_json(resolve_runtime().store.update_conversation({
+      return as_json(resolve_runtime().update_conversation({
         conversation_id,
         session_id: session.session_id,
       }));
@@ -224,7 +247,7 @@ export function register_messenger_account_host_actions(
         ? source.status
         : undefined;
       if (!status) throw new Error("Messenger Conversation status must be active or paused");
-      return as_json(resolve_runtime().store.update_conversation({
+      return as_json(resolve_runtime().update_conversation({
         conversation_id: read_required_string(source, "conversation_id"),
         status,
       }));

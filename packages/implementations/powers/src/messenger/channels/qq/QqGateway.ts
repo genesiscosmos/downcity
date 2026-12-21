@@ -11,13 +11,18 @@ import type { MessengerConnectorStatus } from "../../types/MessengerConnector.js
 const GROUP_AND_C2C_EVENT = 1 << 25;
 const CONNECT_TIMEOUT_MS = 30_000;
 
+/** 群全量与群 @ 共用一个 Intent，必须保留事件名以区分平台的投递方式。 */
+export type QqMessageEvent = "C2C_MESSAGE_CREATE" | "GROUP_AT_MESSAGE_CREATE" | "GROUP_MESSAGE_CREATE";
+
 interface GatewayOptions {
   /** 原始 access_token，协议前缀由网关添加。 */
   token: () => Promise<string>;
   /** 从官方接入点接口取得本次连接的 WSS 地址。 */
   gateway: () => Promise<string>;
   /** 按平台顺序交付原始 d；成功返回后才推进恢复游标。 */
-  receive: (event: "C2C_MESSAGE_CREATE" | "GROUP_AT_MESSAGE_CREATE", data: unknown) => Promise<void>;
+  receive: (event: QqMessageEvent, data: unknown) => Promise<void>;
+  /** 平台变更接收范围或机器人离群时，释放该群尚未使用的上下文。 */
+  reset_group: (chat_id: string) => void;
 }
 
 interface GatewaySession {
@@ -209,8 +214,12 @@ export class QqGateway {
     connection.latest_seq = seq;
     connection.deliveries = connection.deliveries.then(async () => {
       if (this.current !== connection) return;
-      if (event === "C2C_MESSAGE_CREATE" || event === "GROUP_AT_MESSAGE_CREATE") {
+      if (event === "C2C_MESSAGE_CREATE" || event === "GROUP_AT_MESSAGE_CREATE" || event === "GROUP_MESSAGE_CREATE") {
         await this.input.receive(event, data);
+      } else if (event === "GROUP_BOT_RECV_SCOPE_CHANGE" || event === "GROUP_DEL_ROBOT") {
+        if (data && typeof data === "object" && "group_openid" in data && typeof data.group_openid === "string") {
+          this.input.reset_group(`group:${data.group_openid}`);
+        }
       }
       session.seq = seq;
     }).catch(() => this.interrupt(connection, "QQ 消息接收失败"));

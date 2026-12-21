@@ -14,7 +14,7 @@ import { generate_id } from "@downcity/agent";
 import { ensure_messenger_access_schema } from "@/messenger/access/MessengerAccessSchema.js";
 import { randomBytes as random_bytes } from "node:crypto";
 import type {
-  MessengerAccessAccount, MessengerAccessSnapshot, MessengerAccessPrincipal, UpsertMessengerAccessPrincipalInput, QqOwnerGroup,
+  MessengerAccessAccount, MessengerAccessSnapshot, MessengerAccessPrincipal, UpsertMessengerAccessPrincipalInput,
 } from "@/messenger/types/MessengerAccess.js";
 import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
 
@@ -106,22 +106,24 @@ export class MessengerAccessStore {
 
   /** 账号配置只向微信提供已扫码身份，绝不从第一位发言者推断本人。 */
   snapshot(account: MessengerAccessAccount): MessengerAccessSnapshot {
-    const row = this.database.prepare("SELECT * FROM bot_access WHERE channel=? AND issuer=?")
+    const row = this.database.prepare("SELECT * FROM bot_chat_policy WHERE channel=? AND issuer=?")
       .get(account.provider, account.account_id);
     const verified = account.provider === "wechat" ? account.user_id?.trim() : undefined;
     return {
       owner_id: verified || optional_text(row?.owner_id) || null,
-      mode: (row?.mode ?? "owner") as MessengerAccessSnapshot["mode"],
+      direct_mode: (row?.direct_mode ?? "owner") as MessengerAccessSnapshot["direct_mode"],
+      group_mode: account.provider === "wechat" ? "disabled" : (row?.group_mode ?? "disabled") as MessengerAccessSnapshot["group_mode"],
+      ...(row?.group_decision ? { group_decision: JSON.parse(String(row.group_decision)) } : {}),
       user_ids: row ? JSON.parse(String(row.user_ids)) : [],
-      allow_groups: account.provider !== "wechat" && row?.allow_groups === 1,
     };
   }
 
   /** 整体写入策略，避免切换访问模式时出现中间状态。 */
   save(account: MessengerAccessAccount, value: MessengerAccessSnapshot): void {
-    this.database.prepare(`INSERT OR REPLACE INTO bot_access(channel, issuer, owner_id, mode, user_ids, allow_groups)
-      VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(account.provider, account.account_id, value.owner_id, value.mode, JSON.stringify(value.user_ids), Number(value.allow_groups));
+    this.database.prepare(`INSERT OR REPLACE INTO bot_chat_policy(channel, issuer, owner_id, direct_mode, group_mode, user_ids, group_decision)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(account.provider, account.account_id, value.owner_id, value.direct_mode, value.group_mode, JSON.stringify(value.user_ids),
+        value.group_decision ? JSON.stringify(value.group_decision) : null);
   }
 
   /** 同一用户在有效期内复用一个码；只由原私聊返回。 */
@@ -150,54 +152,10 @@ export class MessengerAccessStore {
     this.database.prepare("DELETE FROM bot_pairing WHERE channel=? AND issuer=?").run(account.provider, account.account_id);
   }
 
-  /** Desktop 仅列出已确认的关联，不暴露群内其他人的临时引用。 */
-  owner_groups(issuer: string, owner_id: string): QqOwnerGroup[] {
-    return this.database.prepare(`SELECT chat_id, member_id, display_name FROM qq_owner_groups
-      WHERE issuer=? AND owner_id=? AND reference IS NULL ORDER BY chat_id`).all(issuer, owner_id)
-      .map(row => ({ chat_id: String(row.chat_id), member_id: String(row.member_id),
-        ...(row.display_name ? { display_name: String(row.display_name) } : {}) }));
-  }
-
-  /** 不能在其他群复用 member_openid，也不能将其当作私聊身份。 */
-  group_owner(issuer: string, owner_id: string, chat_id: string): string | undefined {
-    const row = this.database.prepare(`SELECT member_id FROM qq_owner_groups
-      WHERE issuer=? AND owner_id=? AND chat_id=? AND reference IS NULL`).get(issuer, owner_id, chat_id);
-    return optional_text(row?.member_id);
-  }
-
-  /** 群里只发公开引用，引用不能用于私聊配对，也不能改变绑定。 */
-  group_reference(issuer: string, owner_id: string, group: QqOwnerGroup): string {
-    const now = Date.now();
-    this.database.prepare("DELETE FROM qq_owner_groups WHERE expires_at<=?").run(now);
-    const existing = this.database.prepare(`SELECT reference FROM qq_owner_groups
-      WHERE issuer=? AND owner_id=? AND chat_id=? AND member_id=?`).get(issuer, owner_id, group.chat_id, group.member_id);
-    if (existing?.reference) return String(existing.reference);
-    const reference = `G-${random_bytes(5).toString("hex").toUpperCase()}`;
-    this.database.prepare(`INSERT INTO qq_owner_groups(issuer, owner_id, chat_id, member_id, display_name, reference, expires_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`).run(issuer, owner_id, group.chat_id, group.member_id, group.display_name || null, reference, now + 600_000);
-    return reference;
-  }
-
-  /** 同群只允许一位本人。确认后清除该群的其他待用引用。 */
-  link_group(issuer: string, owner_id: string, reference: string): void {
-    const row = this.database.prepare(`UPDATE qq_owner_groups SET reference=NULL, expires_at=NULL
-      WHERE issuer=? AND owner_id=? AND reference=? AND expires_at>? RETURNING chat_id`)
-      .get(issuer, owner_id, reference.trim().toUpperCase(), Date.now());
-    if (!row) throw new Error("群关联码无效或已过期，请在群里重新 @Bot 发送 /pair");
-    this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=? AND chat_id=? AND reference IS NOT NULL")
-      .run(issuer, String(row.chat_id));
-  }
-
-  /** 按当前账号和群撤销本人关联，不调整私聊权限。 */
-  unlink_group(issuer: string, chat_id: string): void {
-    this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=? AND chat_id=?").run(issuer, chat_id);
-  }
-
   /** 移除账号时同步清理策略和未使用的配对码。 */
   remove(account: MessengerAccessAccount): void {
     this.clear_codes(account);
-    if (account.provider === "qq") this.database.prepare("DELETE FROM qq_owner_groups WHERE issuer=?").run(account.account_id);
-    this.database.prepare("DELETE FROM bot_access WHERE channel=? AND issuer=?").run(account.provider, account.account_id);
+    this.database.prepare("DELETE FROM bot_chat_policy WHERE channel=? AND issuer=?").run(account.provider, account.account_id);
   }
 
   /** 按平台、账号和发送者定位稳定身份。 */

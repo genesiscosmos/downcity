@@ -44,6 +44,8 @@ export type { StatusComposerPage, StatusPanelShellItem, ShellListProps, StatusPa
 export type { AgentInteractionProps, InteractionPresentation, QuestionFieldProps } from "./types/agent-interaction";
 export type { SelectorProps, SelectorItemProps, SelectorLayoutProps } from "./components/selector";
 export { MarkdownView } from "./components/markdown/MarkdownView";
+export { MermaidDiagram } from "./components/markdown/mermaid/MermaidDiagram";
+export type { MermaidDiagramProps } from "./components/markdown/mermaid/types/MermaidDiagramProps";
 export { MarkdownViewProvider, use_markdown_text_size } from "./components/markdown/markdown_host_context";
 export { MarkdownExportContext } from "./components/markdown/markdown_export_context";
 export { get_markdown_text_size } from "./components/markdown/markdown_text_size";

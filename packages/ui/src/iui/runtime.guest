@@ -1,0 +1,64 @@
+/** Executes only inside QuickJS. No host functions are installed in this realm. */
+(() => {
+  const values = Object.create(null);
+  let render, events, editing = false;
+
+  function state(name, initial) {
+    if (!(name in values)) values[name] = initial;
+    return [values[name], next => {
+      if (!editing) throw Error("Only event callbacks can change state");
+      values[name] = typeof next === "function" ? next(values[name]) : next;
+    }];
+  }
+
+  function node(tag, props, ...children) {
+    return { tag, props: props ?? {}, children };
+  }
+
+  // Stable paths keep events attached to the same item after keyed reordering.
+  function collect(children, parent, depth) {
+    if (depth > 32) throw Error("IUI depth limit");
+    const keys = new Set();
+    const result = [];
+    for (const item of children.flat(32)) {
+      if (item == null || typeof item === "boolean") continue;
+      if (typeof item !== "object") {
+        result.push(String(item));
+        continue;
+      }
+      const { tag, props, children } = item;
+      const key = props.key == null ? result.length : "k" + encodeURIComponent(props.key);
+      if (keys.has(key)) throw Error("Duplicate key");
+      keys.add(key);
+      const id = parent + "/" + tag + ":" + key;
+      // Functions stay here. A true marker lets the frame validator check the binding.
+      const { key: ignored, ...fields } = props;
+      for (const name of ['onClick', 'onChange']) {
+        if (!(name in fields)) continue;
+        if (typeof fields[name] !== 'function') { fields[name] = false; continue; }
+        events.set(id, fields[name]);
+        fields[name] = true;
+      }
+      result.push({ tag, id, props: fields, children: collect(children, id, depth + 1) });
+    }
+    return result;
+  }
+
+  return (factory, payload) => {
+    const input = JSON.parse(payload);
+    if (factory) {
+      render = factory;
+      if (input.initial) Object.assign(values, input.initial);
+    } else {
+      const callback = events.get(input.id);
+      // A queued click can target a keyed row that a previous interaction just removed.
+      if (callback) {
+        editing = true;
+        try { callback(input.value); } finally { editing = false; }
+      }
+    }
+    events = new Map();
+    const tree = collect(render(node, state), "", 0);
+    return JSON.stringify({ tree, values });
+  };
+})()

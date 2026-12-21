@@ -69,8 +69,8 @@ export function create_messenger_agent_actions(
       }),
     }),
     send: create_action({
-      description: "Reliably enqueue ordered text and attachments to a Bot Account and external chat. No Session or Conversation ownership is required. Local files are read from the caller Workspace. For one text block, once_key reuses the first Outbox entry for this Agent, Workspace and destination. The receipt is acceptance, not platform delivery.",
-      returns: "delivery_id, status, account_id, chat_id, thread_id",
+      description: "Send ordered text and attachments to a Bot Account and external chat. Wait up to 15 seconds for platform confirmation after enqueueing; future sends return immediately. No Session or Conversation ownership is required. Local files are read from the caller Workspace. For one text block, once_key reuses the first Outbox entry for this Agent, Workspace and destination.",
+      returns: "outcome (confirmed by platform, scheduled, queued, unknown while pending, or unconfirmed requiring review), delivery_id, Outbox status, account_id, chat_id, optional thread_id and external_message_id. Never resend an uncertain result automatically.",
       access: "write",
       input_schema: z.object({
         ...messenger_target_fields,
@@ -85,12 +85,11 @@ export function create_messenger_agent_actions(
           workspace: context.workspace,
           abort_signal: context.call.abort_signal,
         });
-        // 关键点（中文）：明确告知这是受理回执，不是送达回执。
+        // success 表示操作已受理；本次平台结果由 outcome 表达，保留队列状态供程序核对。
         return {
           success: true,
           data: {
-            delivery_id: delivery.delivery_id,
-            status: delivery.status,
+            ...delivery,
             account_id: input.account_id,
             chat_id: input.chat_id,
             ...(input.thread_id ? { thread_id: input.thread_id } : {}),

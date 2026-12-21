@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - 运行时事实使用 Session 原生 context part，不再手写 `<info>` 字符串。
  * - tag 校验与 XML 转义由 Session 层统一负责，本模块只提供未转义的原始值。
- * - part 顺序固定：`info` -> `messenger-environment` -> 用户正文。
+ * - part 顺序固定：`info` -> `messenger-environment` -> 可选群聊背景 -> 用户正文。
  */
 
 import type { PowerSessionPromptContent } from "@downcity/city/power";
@@ -63,7 +63,7 @@ function render_user_info_body(input: InboundUserInfoInput): string {
  * messenger 入站 user message 的 parts。
  *
  * 说明（中文）
- * - 顺序固定为 `[context(info), context(messenger-environment), text(body)]`。
+ * - 群聊背景独立于身份、路由和当前用户正文，交由 Session 统一转义。
  * - 正文为空时省略 text part，不写入空 part。
  */
 export function build_inbound_prompt_parts(params: {
@@ -71,6 +71,8 @@ export function build_inbound_prompt_parts(params: {
   info: InboundUserInfoInput & { /** 用户原始输入正文，可为空。 */ text: string };
   /** 本轮 messenger 路由环境事实。 */
   environment: MessengerEnvironmentPromptInput;
+  /** 同群其他人的发言和引用，仅供理解问题，不表示当前用户的指令。 */
+  group_context?: string;
 }): PowerSessionPromptContent[] {
   const parts: PowerSessionPromptContent[] = [
     {
@@ -84,6 +86,7 @@ export function build_inbound_prompt_parts(params: {
       context: render_messenger_environment_body(params.environment),
     },
   ];
+  if (params.group_context) parts.push({ type: "context", tag: "group-discussion", context: params.group_context });
   const body = String(params.info.text ?? "").trim();
   if (body) parts.push({ type: "text", text: body });
   return parts;

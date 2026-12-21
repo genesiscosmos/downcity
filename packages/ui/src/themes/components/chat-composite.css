@@ -40,12 +40,13 @@
 }
 :where([data-chat-bubble]) { --background: var(--_chat-fill); }
 
-/* 已发送的用户引用使用独立底色；附件和 @ 提及共用胶囊外观，保留各自的配色。 */
+/* 引用沿用户气泡底色向正文色逐级加深对比，明暗主题共用同一层级。 */
 :where([data-chat-bubble="user"]) .chat-reference-block[data-reference-kind]:not([data-reference-kind="attachment"]) {
-  --chat-reference-background: var(--popover);
-  --chat-reference-foreground: var(--foreground);
-  --chat-reference-hover-background: var(--fill-hover);
-  --chat-reference-pressed-background: var(--fill-pressed);
+  --chat-reference-background: color-mix(in srgb, var(--background), var(--foreground) 6%);
+  --chat-reference-foreground: color-mix(in srgb, var(--background), var(--foreground) 78%);
+  --chat-reference-muted-foreground: color-mix(in srgb, var(--background), var(--foreground) 60%);
+  --chat-reference-hover-background: color-mix(in srgb, var(--background), var(--foreground) 10%);
+  --chat-reference-pressed-background: color-mix(in srgb, var(--background), var(--foreground) 14%);
 }
 
 .chat-composer {
