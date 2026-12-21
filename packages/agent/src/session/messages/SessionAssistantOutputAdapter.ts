@@ -51,7 +51,13 @@ export class SessionAssistantOutputAdapter implements SessionAssistantOutput {
   }
 
   /** 接收后先撤销错误并恢复消息，模型开始前已经是普通 streaming 状态。 */
-  async resume_message(): Promise<void> { if (this.resume) await this.ensure_writer(); }
+  async resume_message(checkpoint?: SessionMessageResume): Promise<void> {
+    if (checkpoint) {
+      if (this.writer || this.writer_task || this.resume) throw new Error("Assistant writer already bound");
+      this.resume = checkpoint;
+    }
+    if (this.resume) await this.ensure_writer();
+  }
 
   /** 已请求模型的连续回复，不依赖首个 token 到达。 */
   get reply_message_id(): string | undefined { return this.current_reply_message_id; }

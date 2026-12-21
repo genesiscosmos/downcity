@@ -28,7 +28,14 @@ export class GeneratedPowers {
   private broken = false;
   readonly ready: Promise<void>;
 
-  constructor(storage: StorageProvider, private readonly powers: CityPowers, private readonly bind: BindRead) {
+  constructor(storage: StorageProvider, private readonly powers: CityPowers, private readonly bind: BindRead,
+    /** 只传递固定版本引用的归属和标识；不读取运行结果或事件内容。 */
+    readonly dependents: (id: string, version: string, agent: string, workspace: string) => Promise<{
+      /** 当前主体、当前项目可以直接管理的规则。 */
+      hooks: string[];
+      /** 其他已装载主体或项目的引用数，不泄露其规则名。 */
+      other_count: number;
+    }>) {
     this.store = new GeneratedStore(storage);
     this.ready = this.restore().catch(() => { this.broken = true; });
     this.chain = this.ready;

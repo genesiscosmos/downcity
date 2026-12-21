@@ -86,10 +86,11 @@ export class MessengerReceived {
 export function received_watch(current: () => MessengerReceived): PowerWatch {
   return {
     description: "Accepted inbound messages across all connected accounts, optionally limited to one account_id. Observing does not change the reply route.",
-    input: { type: "object", properties: { account_id: { type: "string" } }, additionalProperties: false },
+    input: { type: "object", properties: { account_id: { type: "string", minLength: 1, maxLength: 512, pattern: "^\\S(?:.*\\S)?$" } }, additionalProperties: false },
     output: { type: "object", properties: Object.fromEntries([
       "account_id", "provider", "message_id", "chat_id", "chat_type", "thread_id", "sender_id", "text",
     ].map(key => [key, { type: "string" }])) },
+    matches: (input, event) => input.account_id === undefined || event.fields.account_id === input.account_id,
     journal: { position: () => current().position(), read: id => current().read(id) },
     start: source => current().start(source),
   };

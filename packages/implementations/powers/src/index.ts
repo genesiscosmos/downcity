@@ -13,6 +13,7 @@ export * from "./notification.js";
 export * from "./memory.js";
 export * from "./skill.js";
 export * from "./task.js";
+export * from "./github.js";
 export * from "./web.js";
 export * from "./ui.js";
 export {

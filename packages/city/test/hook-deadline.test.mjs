@@ -90,7 +90,23 @@ test("重启继续当天讨论，截止缺项留在原 Session；编辑与暂停
   assert.equal(view.runs.length, 32);
   assert(view.runs.every(run => run.phase === "start" && run.status === "filtered"));
   await assert.rejects(city.hook_runtimes.get("host").check_delivery(start.session_id), /hook_delivery_reserved/);
-  await hooks.remove(rule.id, filtered.version);
+  // 收件能力缺席时，待定稿期次仍需要开工记录；32 条后来的过滤项不能挤掉它。
+  const held = await hooks.save({ ...rule, filter: { date: "2027-03-01" }, deadline: {
+    ...rule.deadline, messenger: { account_id: "fixture", chat_id: "recipient" },
+  } }, filtered.version);
+  await timers.get("10:30")("2027-03-01");
+  for (let i = 0; i < 300 && (await hooks.list())[0].runs[0].status !== "done"; i++) await delay(10);
+  const opening = (await hooks.list())[0].runs[0];
+  assert.equal(opening.status, "done");
+  await timers.get("11:30")("2027-03-01");
+  for (let day = 2; day <= 33; day++) {
+    await timers.get("10:30")(new Date(Date.UTC(2027, 2, day)).toISOString().slice(0, 10));
+  }
+  const [backlog] = await hooks.list();
+  assert.equal(backlog.runs.length, 34);
+  assert.equal(backlog.runs.at(-1).session_id, opening.session_id);
+  assert.equal(backlog.runs.at(-2).status, "pending");
+  await hooks.remove(rule.id, held.version);
   await city.close();
   await open();
   await assert.rejects(city.hook_runtimes.get("host").check_delivery(start.session_id), /hook_delivery_reserved/);

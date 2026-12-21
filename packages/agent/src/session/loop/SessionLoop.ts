@@ -16,7 +16,7 @@ import { ResultSaveFailure } from "@/model/results/ResultSaveFailure.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { reject_failed_session_turn } from "./SessionTurnFailure.js";
 import { finalize_session_execution } from "./SessionTurnFinalization.js";
-import { execute_program_stage, program_namespace } from "./SessionProgram.js";
+import { execute_program_stage, program_checkpoint, program_namespace, program_prompt, resume_program } from "./SessionProgram.js";
 import type { SessionProgramSubmission } from "@/types/sdk/SessionProgram.js";
 import type { PromptPowerDescriptor, SessionActionEvent, SessionInteractionLifecycle, SessionInteractionPort } from "@downcity/type";
 import type { AgentSessionPromptInput, NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
@@ -117,6 +117,8 @@ export class SessionLoop {
   private recovered_turn_id?: string;
   /** 恢复未结束执行时沿用原代次，显式重试则分配新代次。 */
   private recovered_execution_id?: string;
+  /** 只有尚未开始模型调用的程序交接可以原位恢复。 */
+  private recovered_program?: import("@/types/session/SessionMessages.js").SessionMessageResume;
   /** 恢复预占用在原 Turn 完成后释放。 */
   private recovered_release?: () => void;
   /** 结果日志故障保留的占用，只能在同对象恢复并可靠完成后释放。 */
@@ -218,12 +220,7 @@ export class SessionLoop {
   }
   /** 程序绑定只作为运行时输入记账，禁止重试时自动接管不确定的执行。 */
   async execute(program: SessionProgramSubmission): Promise<AgentSessionTurnHandle> {
-    const { abort_signal, request_id, program_ref } = program.input;
-    return await this.submit_normalized_prompt({
-      program, abort_signal, request_id, input_kind: "input",
-      actor: { kind: "runtime", namespace: program_namespace, object_id: program_ref.id },
-      query: [{ type: "context", tag: program_namespace, context: "Program input accepted" }],
-    }, { resume_interrupted: false });
+    return await this.submit_normalized_prompt(program_prompt(program));
   }
   /** 接收普通输入；缺省身份为本地用户，归一化后用于占用、去重与恢复。 */
   async prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
@@ -284,6 +281,7 @@ export class SessionLoop {
       this.recovered_release = undefined;
       this.recovered_turn_id = undefined;
       this.recovered_execution_id = undefined;
+      this.recovered_program = undefined;
       void handle.finished.then(() => {
         release(); recovered_release?.();
         for (const failed_release of this.failed_releases.splice(0)) failed_release();
@@ -321,9 +319,11 @@ export class SessionLoop {
         this.recovered_release = this.occupation.acquire(actor, this.session_id, latest.turn_id);
         return;
       }
+      const program = actor.kind === "runtime" && actor.namespace === program_namespace;
+      if (program) this.recovered_program = program_checkpoint(history, latest);
       if (history.some(message => message.turn_id === latest.turn_id && message.role === "agent"
         && message.parts.some(part => part.type === "error"))
-        || actor.kind === "runtime" && ["session_background", program_namespace].includes(actor.namespace)) {
+        || (actor.kind === "runtime" && actor.namespace === "session_background") || (program && !this.recovered_program)) {
         const interrupted = create_active_session_turn_state(latest.turn_id);
         if (execution_id) interrupted.execution_id = execution_id;
         interrupted.turn_context = this.create_turn_context(interrupted);
@@ -421,7 +421,9 @@ export class SessionLoop {
       if (stop_generation !== this.stop_generation) throw new Error(QUEUED_PROMPT_CANCELLED_MESSAGE);
     }
     // 自动接收不得恢复未知副作用；检查位于最后一次 canonical 查询后的真实入队边界。
-    if (persisted_message && options?.resume_interrupted === false) {
+    if (input.program && (persisted_message || this.recovered_turn_id)) {
+      input = { ...input, program: resume_program(input.program, request_identity.turn_id, persisted_message?.message, this.recovered_program) };
+    } else if (persisted_message && options?.resume_interrupted === false) {
       throw Object.assign(new Error("session_interrupted: review canonical input before resuming"), {
         code: "session_interrupted", turn_id: persisted_message.message.turn_id ?? request_identity.turn_id,
       });
@@ -526,6 +528,11 @@ export class SessionLoop {
         if (this.recovered_execution_id) recovered.execution_id = this.recovered_execution_id;
         recovered.turn_context = this.create_turn_context(recovered);
         this.active_turn = recovered;
+        if (this.recovered_program) {
+          try { await (recovered.turn_context.output.assistant as SessionAssistantOutputAdapter).resume_message(this.recovered_program); }
+          catch { await this.logger.log("warn", "[agent] program.stop_checkpoint_unavailable", { turn_id: recovered.turn_id }).catch(() => {}); }
+          this.recovered_program = undefined;
+        }
         recovered.turn_context.lifecycle.abort(new Error(TURN_STOPPED_MESSAGE));
         await this.fail_active_turn(recovered, new Error(TURN_STOPPED_MESSAGE));
         await recovered.deferred_finished.promise;
@@ -800,24 +807,18 @@ export class SessionLoop {
   }
 
   private async execute_turn(input: {
-    /** 程序只在首次执行时提供；模型重试只从模型检查点恢复。 */
+    /** 本次 execute 的宿主凭据，模型 Step 重试不携带。 */
     program?: SessionProgramSubmission;
     /** 当前活动 Turn。 */
     active_turn: ActiveSessionTurnState;
-  }): Promise<{
-    text: string;
-    success: boolean;
-    error?: string;
-  }> {
+  }): Promise<SessionTurnExecutionResult> {
     const turn_context = input.active_turn.turn_context;
-    const assistant_output = turn_context?.output.assistant;
-    if (!turn_context || !assistant_output) {
+    if (!turn_context?.output.assistant) {
       throw new Error("Active Session Turn requires an initialized context");
     }
     let result: SessionTurnExecutionResult;
     try {
-      const done = input.program && await execute_program_stage(input.program, turn_context);
-      if (input.program && !done) await this.require_model(turn_context);
+      const done = input.program && await execute_program_stage(input.program, turn_context, () => this.require_model(turn_context));
       result = done ?? await this.run_turn_with_context_advance(turn_context);
     } catch (error) {
       if (error instanceof SessionFailure) throw error;

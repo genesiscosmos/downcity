@@ -30,8 +30,15 @@ export interface AgentHook {
   readonly id: string;
   /** 工作使用的项目，保存和执行时分别核验访问权。 */
   readonly workspace_id: string;
-  /** 时间或已接收消息的来源。 */
-  readonly on: ClockSource | MessengerSource;
+  /** 时间或已发布 Power 的观察来源；除 watch 外的属性由该来源的输入声明校验。 */
+  readonly on: ClockSource | MessengerSource | {
+    /** 已装载的 Power 名称与观察名，以点分隔。 */
+    readonly watch: string;
+    /** 直接传给观察器的 JSON 参数；宿主身份不能由参数覆盖。 */
+    readonly [field: string]: import("@downcity/type").JsonValue;
+  };
+  /** 每小时允许程序交接模型的次数上限，默认 60；不包括确定性程序。 */
+  readonly model_turns_per_hour?: number;
   /** 每日开工后的同日截止轮。与开工轮共用 Work Session，按开工日期归属。 */
   readonly deadline?: {
     /** 开工时区内严格晚于开工的 HH:mm，不跨日。 */
@@ -86,6 +93,23 @@ export interface AgentHookRun {
 
 /** 只读规则快照。每次修改使用当前版本做条件写入。 */
 export interface AgentHookView extends AgentHook {
+  /** 当前版本调度统计，不属于可编辑的规则内容。 */
+  readonly activity: {
+    /** 尚未开始执行的已接收发生项数。 */
+    readonly pending: number;
+    /** 已领取且尚未结算的发生项数。 */
+    readonly running: number;
+    /** 当前规则是否正在等待原 Session 结束其他工作。 */
+    readonly waiting_for_session: boolean;
+    /** 当前连续失败次数，成功结算后清零。 */
+    readonly failures: number;
+    /** 退避结束时的 Unix 毫秒时间；退避不重试失败动作。 */
+    readonly resume_at?: number;
+    /** 最近一小时已领取的模型交接次数。 */
+    readonly model_turns: number;
+    /** 自动暂停原因；只有用户恢复后才能处理新事件。 */
+    readonly paused_reason?: string;
+  };
   /** 当前生效的不可复用版本标识。 */
   readonly version: string;
   /** 来源运行状况；已错过的一次性时刻不会再启动。 */

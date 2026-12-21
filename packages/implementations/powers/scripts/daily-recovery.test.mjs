@@ -8,7 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const fixture = fileURLToPath(new URL("./fixtures/daily-recovery.mjs", import.meta.url));
-for (const point of ["before-submit", "after-insert", "during-send", "after-confirm", "after-turn"]) {
+for (const point of ["after-handoff", "during-model", "before-submit", "after-insert", "during-send", "after-confirm", "after-turn"]) {
   test(`日报恢复与回执核对：${point}`, async t => {
     const root = await mkdtemp(join(tmpdir(), "daily-recovery-"));
     t.after(() => rm(root, { recursive: true, force: true }));

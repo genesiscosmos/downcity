@@ -5,14 +5,40 @@
 import type { DatabaseSync } from "node:sqlite";
 
 const MESSENGER_STORE_SCHEMA_VERSION = "5";
+const BUSY_TIMEOUT_MS = 5000;
+const RETRY_WAIT = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+
+/**
+ * 空库切换 WAL 需要升级锁，SQLite 为避免死锁可能跳过 busy handler。
+ * 两步取锁共用一个等待期限；只重试未成功的语句，不重放迁移或业务写入。
+ */
+function begin_schema_transaction(database: DatabaseSync): void {
+  database.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 0;");
+  const deadline = performance.now() + BUSY_TIMEOUT_MS;
+  for (const sql of ["PRAGMA journal_mode = WAL;", "BEGIN IMMEDIATE;"]) {
+    let delay_ms = 5;
+    for (;;) {
+      try {
+        database.exec(sql);
+        break;
+      } catch (error) {
+        if (!(error instanceof Error) || !("errcode" in error) || typeof error.errcode !== "number") throw error;
+        // SQLite 扩展错误码的低字节是主码：SQLITE_BUSY (5) 或 SQLITE_LOCKED (6)。
+        const code = error.errcode & 0xff;
+        const remaining_ms = deadline - performance.now();
+        if ((code !== 5 && code !== 6) || remaining_ms <= 0) throw error;
+        Atomics.wait(RETRY_WAIT, 0, 0, Math.min(delay_ms, remaining_ms));
+        delay_ms = Math.min(delay_ms * 2, 50);
+      }
+    }
+  }
+}
 
 /** 配置连接，并在同一事务中完成建表、历史结构升级和版本提交。 */
 export function ensure_messenger_schema(database: DatabaseSync): void {
-  database.exec("PRAGMA busy_timeout = 5000;");
-  database.exec("PRAGMA journal_mode = WAL;");
-  database.exec("PRAGMA foreign_keys = ON;");
-  database.exec("BEGIN IMMEDIATE;");
+  begin_schema_transaction(database);
   try {
+    database.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
     create_tables(database);
     upgrade_channel_sessions(database);
     upgrade_inbox_identity(database);
@@ -40,7 +66,7 @@ export function ensure_messenger_schema(database: DatabaseSync): void {
     `).run(MESSENGER_STORE_SCHEMA_VERSION, Date.now());
     database.exec("COMMIT;");
   } catch (error) {
-    database.exec("ROLLBACK;");
+    if (database.isTransaction) database.exec("ROLLBACK;");
     throw error;
   }
 }

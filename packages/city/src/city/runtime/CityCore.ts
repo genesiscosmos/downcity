@@ -214,6 +214,17 @@ export class CityCore implements CityRuntime {
         if (!result.success) throw new Error("generated_read_failed");
         return result.data ?? null;
       };
+    }, async (id, version, caller, workspace) => {
+      const hooks: string[] = [];
+      let other_count = 0;
+      for (const [agent_id, runtime] of this.hook_runtimes) {
+        for (const rule of await runtime.api.list()) {
+          if (typeof rule.action === "string" || rule.action.id !== id || rule.action.version !== version) continue;
+          if (agent_id === caller && rule.workspace_id === workspace) hooks.push(rule.id);
+          else other_count++;
+        }
+      }
+      return { hooks: hooks.sort(), other_count };
     });
     this.power_runtime.track_restore(this.generated.ready);
     this.context_runtime = new RuntimeService([
@@ -679,14 +690,18 @@ export class CityCore implements CityRuntime {
       execute: this.hook_executor,
       ready: Promise.all([this.clock_ready, this.generated.ready]).then(() => undefined),
       has_program: ref => ref.id.startsWith("gen_") ? this.generated.available(ref) : this.runtime_program_available,
-      messages: () => this.powers.get("messenger")?.watches?.received,
+      watch: name => {
+        const [power, key] = name.split(".");
+        const watches = this.powers.get(power)?.watches;
+        return watches && Object.hasOwn(watches, key) ? watches[key] : undefined;
+      },
       can_deliver: () => {
         const actions = this.powers.get("messenger")?.actions;
         return Boolean(actions?.send && actions.receipt?.access === "read");
       },
       check: (workspace_id, on) => {
         this.assert_active();
-        if (on.watch !== "messenger.received" && this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");
+        if (on.watch.startsWith("clock.") && this.powers.get("clock") !== this.clock) throw new Error("clock_unavailable");
         if (this.require_agent(agent.id) !== agent) throw new Error("hook_owner_changed");
         this.assert_resource_access?.(agent.id, workspace_id);
         if (!this.resolve_workspace && !this.get_workspace(workspace_id)) throw new Error("hook_workspace_unavailable");

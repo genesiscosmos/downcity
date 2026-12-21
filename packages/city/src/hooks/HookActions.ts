@@ -21,7 +21,7 @@ function schema(zod: z.ZodType) {
 }
 
 function summary(view: AgentHookView) {
-  return { id: view.id, version: view.version, workspace_id: view.workspace_id, state: view.state,
+  return { id: view.id, version: view.version, workspace_id: view.workspace_id, state: view.state, activity: view.activity,
     on: { ...view.on }, ...(view.deadline ? { deadline: { time: view.deadline.time } } : {}),
     latest: view.runs[0] ? { ...view.runs[0] } : null };
 }
@@ -49,8 +49,8 @@ export function hook_actions(resolve: ResolveChatHooks): PowerActions {
         if (args.id) {
           const found = rows.find(row => row.id === args.id);
           if (!found) throw new Error("hook_not_found");
-          const { state, version, runs, ...rule } = found;
-          return { success: true, data: { state, version, rule: hook_rule.parse(rule),
+          const { state, version, activity, runs, ...rule } = found;
+          return { success: true, data: { state, version, activity, rule: hook_rule.parse(rule),
             runs: runs.slice(args.offset, args.offset + 10).map(run => ({ ...run })),
             next_offset: args.offset + 10 < runs.length ? args.offset + 10 : null } };
         }
@@ -87,7 +87,7 @@ export function hook_actions(resolve: ResolveChatHooks): PowerActions {
     "hooks.save": {
       access: "write", approval: "always", input_schema: schema(save),
       returns: "Rule identity, new version and active state.",
-      description: "Desktop Chat only. Request user approval for a persistent rule. Specify rule.id, workspace_id, on (clock.at with offset, clock.daily with HH:mm time and IANA timezone, or messenger.received for all accounts or a specific account_id), action (text or an installed program reference). For clock.daily, optional rule.deadline {time, action, messenger?: {account_id, chat_id, thread_id?}} finalizes in the same Work Session later that day. Specify missing-input behavior. Only the final text is queued to the approved target. Do not send separately. For edits, first read hooks.list by id and pass the full rule plus expected_version. Set rule.paused to pause or resume.",
+      description: "Desktop Chat only. Request user approval for a persistent rule. Specify rule.id, workspace_id, on (clock.at with offset, clock.daily with HH:mm time and IANA timezone, or an installed power.watch with its declared fields, including messenger.received with optional account_id), action (text or an installed program reference). For clock.daily, optional rule.deadline {time, action, messenger?: {account_id, chat_id, thread_id?}} finalizes in the same Work Session later that day. Specify missing-input behavior. Only the final text is queued to the approved target. Do not send separately. For edits, first read hooks.list by id and pass the full rule plus expected_version. Set rule.paused to pause or resume. model_turns_per_hour caps model handoffs, default 60.",
       async execute({ context, input }) {
         const { rule, expected_version } = save.parse(input);
         const hooks = expected_version ? await owned(context, rule.workspace_id, rule.id, expected_version)

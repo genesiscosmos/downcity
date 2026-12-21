@@ -7,6 +7,10 @@ export interface SessionProgramSubmission {
   readonly binding: NonNullable<import("@downcity/type").SessionMessageMeta["program"]>;
   /** 原始 Session 请求，取消信号仅用于入队前。 */
   readonly input: SessionProgramInput;
+  /** 仅由队列在核对原始请求后附加，存在时禁止执行 run。 */
+  readonly resume?: import("@/types/session/SessionMessages.js").SessionMessageResume;
+  /** 模型接续仍需原提交宿主在场；校验本身不能调用程序。 */
+  readonly assert_bound: () => void;
   /** 在已获得执行权的 Turn 中调用；身份不能由输入数据指定。 */
   readonly run: (turn: Pick<SessionProgramContext, "turn_id" | "abort_signal">) => Promise<SessionProgramResult>;
 }

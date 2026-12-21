@@ -14,6 +14,7 @@ import { MemoryPower, type MemoryChangeHandler } from "@/memory.js";
 import { SkillPower } from "@/skill.js";
 import { TaskPower, type TaskAnalyzer, type TaskNotificationChannel } from "@/task.js";
 import { WebPower } from "@/web.js";
+import { GitHubPower } from "@/github.js";
 import { EmailPower } from "@/email.js";
 import { UIPower } from "@/ui/Power.js";
 import { NotificationPower } from "@/notification.js";
@@ -90,6 +91,12 @@ export function create_builtin_power_registrations(input: {
       has_config: false,
       has_mainview: true,
       power: new WebPower(),
+    },
+    {
+      readme: builtin_readme_path("github"),
+      has_config: false,
+      has_mainview: false,
+      power: new GitHubPower(),
     },
     {
       readme: builtin_readme_path("email"),

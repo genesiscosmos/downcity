@@ -1,6 +1,6 @@
 /** 日报验收：真实 City、Session、回传和 SQLite。模型、截止信号与平台回执使用测试夹具。 */
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
@@ -24,6 +24,12 @@ function discussion_model(id, calls, review) {
     const parts = prompt.flatMap(message => message.content);
     const text = parts.map(part => part.text).join("\n");
     calls.push(id);
+    if (id === "cy" && calls.filter(value => value === "cy").length === 2) return { text: "D2_LATENCY_OK" };
+    if (id === "ben" && calls.filter(value => value === "ben").length === 3) return { text: "D2_COST_OK" };
+    if (id === "ada" && text.includes("D2_COST_OK") && text.includes("D2_LATENCY_OK")) {
+      assert.doesNotMatch(JSON.stringify(prompt), /复核后建议仅限小流量|补充意见已归档|截止稿：复核缺席|成本超标|P95=180ms/);
+      return { text: text.includes("FINALIZE_ISSUE") ? "截止稿：成本与延迟均达标" : "D2_READY" };
+    }
     if (id === "cy") return { text: "P95=180ms" };
     if (id === "ben") {
       if (text.includes("P95=180ms") && text.includes("成本超标")) {
@@ -65,7 +71,9 @@ function discussion_model(id, calls, review) {
 test("截止与复核处理并发，等待原 Main 空闲后只交付一次", { timeout: 15000 }, t => discussion(t, false));
 test("截止时缺少复核，意见晚到仍回原 Main 且不重发", { timeout: 15000 }, t => discussion(t, true));
 
-async function discussion(t, late) {
+test("两期交错，迟到复核只回原主持会话，两天分别交付一次", { timeout: 20000 }, t => discussion(t, true, true));
+
+async function discussion(t, late, cross_day = false) {
   const review = {
     started: Promise.withResolvers(), release: Promise.withResolvers(),
     received: Promise.withResolvers(), resume: Promise.withResolvers(),
@@ -76,7 +84,9 @@ async function discussion(t, late) {
   const workspace = new Workspace({ id: "demo", path: root });
   const agents = ["ada", "ben", "cy"].map(id => new Agent({ id, model: discussion_model(id, calls, review) }));
   const final = Promise.withResolvers();
+  const second = Promise.withResolvers();
   const completed = Object.assign(async ({ context, value }) => {
+    if (context.agent.id === "ada" && value.result?.text?.includes("D2_READY")) second.resolve(value);
     if (context.agent.id === "ada" && value.status === "completed" && value.result.text.includes(late ? "补充意见已归档" : "日报：")) {
       final.resolve(value);
     }
@@ -102,7 +112,7 @@ async function discussion(t, late) {
   runtime.create_connector = async () => ({
     async start() {}, async stop() {},
     getExecutorStatus: () => ({ running: true, detail: {}, linkState: "connected" }),
-    async sendToolContent(input) { sent.push(input); return { success: true, external_message_id: "501" }; },
+    async sendToolContent(input) { sent.push(input); return { success: true, external_message_id: String(500 + sent.length) }; },
   });
   await runtime.restart_account(bot);
   const timers = new Map();
@@ -110,9 +120,10 @@ async function discussion(t, late) {
     timers.set(source.input.time, source);
     return () => timers.delete(source.input.time);
   };
-  const signal = time => timers.get(time).emit({ id: "Asia/Shanghai/2026-12-18",
-    occurred_at: Date.parse(`2026-12-18T${time}:00+08:00`),
-    fields: { time, date: "2026-12-18", timezone: "Asia/Shanghai", weekday: 5 } });
+  let day = 18;
+  const signal = time => timers.get(time).emit({ id: `Asia/Shanghai/2026-12-${day}`,
+    occurred_at: Date.parse(`2026-12-${day}T${time}:00+08:00`),
+    fields: { time, date: `2026-12-${day}`, timezone: "Asia/Shanghai", weekday: day - 13 } });
   const hooks = agents[0].hooks;
   const rule = { id: "release", workspace_id: "demo", on: { watch: "clock.daily", time: "10:30", timezone: "Asia/Shanghai" },
     action: "主持发布评审，核对分歧后形成日报。", filter: { time: "10:30" },
@@ -144,12 +155,40 @@ async function discussion(t, late) {
   assert.equal(sent.length, 0);
   assert.equal(calls.filter(id => id === "ben").length, 2);
   assert.equal(calls.filter(id => id === "cy").length, 1);
-  await Promise.all([signal("11:30"), signal("11:30")]);
-  let runs;
-  for (let i = 0; i < 250; i++) {
-    runs = (await hooks.list())[0].runs;
-    if (runs.some(run => run.status === "failed") || (runs[0]?.status === "done" && sent.length)) break;
-    await delay(20);
+  async function finish(n) {
+    await Promise.all([signal("11:30"), signal("11:30")]);
+    for (let i = 0; i < 250; i++) {
+      const { runs } = (await hooks.list())[0];
+      assert(!runs.some(r => r.status === "failed"), JSON.stringify(runs));
+      if (runs.length === n * 2 && runs.every(r => r.status === "done") && sent.length === n) return runs;
+      await delay(20);
+    }
+    assert.fail(JSON.stringify(await hooks.list()));
+  }
+  const runs = await finish(1);
+  if (cross_day) {
+    // 先让次日两份意见进入新的主持会话，再放行首日复核。
+    day++;
+    await Promise.all([signal("10:30"), signal("10:30")]);
+    const today = await second.promise;
+    assert.notEqual(today.session_id, runs[0].session_id);
+    review.release.resolve();
+    assert.equal((await final.promise).session_id, runs[0].session_id);
+    assert.equal(sent.length, 1);
+    const all = await finish(2);
+    assert.deepEqual(all.map(run => run.session_id), [today.session_id, today.session_id, runs[0].session_id, runs[0].session_id]);
+    assert.deepEqual(sent.map(row => row.content[0].text), ["截止稿：复核缺席", "截止稿：成本与延迟均达标"]);
+    assert.notEqual(all[0].delivery_id, runs[0].delivery_id);
+    for (const [index, run] of [runs[0], all[0]].entries()) {
+      const key = JSON.stringify(["daily", rule.id, run.issue]);
+      const receipt = runtime.read_receipt("ada", workspace.id, rule.deadline.messenger, key);
+      assert.equal(receipt.delivery_id, run.delivery_id);
+      assert.equal(receipt.external_message_id, String(501 + index));
+      assert.equal(receipt.status, "delivered");
+      assert.equal(runtime.store.get_outbound(receipt.delivery_id).attempt_count, 1);
+    }
+    await hooks.remove(rule.id, saved.version);
+    return;
   }
   assert.deepEqual(runs.map(run => [run.phase, run.status, run.error]), [["deadline", "done", undefined], ["start", "done", undefined]]);
   review.release.resolve();
@@ -174,23 +213,26 @@ async function discussion(t, late) {
   }
 }
 
-/** 截止和回调同时提交。两个 Worker 使用不同 SQLite 连接，避免用同步调用模拟并发。 */
+/** 两个 Worker 同时首次打开空库，再同步提交截止稿与回调稿。 */
 async function check_delivery(root, issue, report) {
   const path = join(root, "outbox");
   const delivery_id = `${issue}:bot:recipient`;
   const entry = text => ({ delivery_id, account_id: "bot", operation: "message",
     payload: { chat_id: "recipient", content: [{ type: "text", text }] } });
   const candidates = [report, "日报：缺少复核，注明缺项"];
-  // City 在启动时建立 Outbox。竞争从交付开始，不让两个连接同时为新库切换日志模式。
-  new MessengerStore(path).close();
   const workers = candidates.map(text => new Worker(new URL("./fixtures/report-outbox.mjs", import.meta.url), {
     workerData: { path, entry: entry(text) },
   }));
-  try {
-    await Promise.all(workers.map(worker => once(worker, "message")));
+  const collect = async signal => {
     const results = workers.map(worker => once(worker, "message"));
-    for (const worker of workers) worker.postMessage("submit");
-    const attempts = (await Promise.all(results)).map(([result]) => result);
+    if (signal) for (const worker of workers) worker.postMessage(signal);
+    return (await Promise.all(results)).map(([result]) => result);
+  };
+  try {
+    assert.deepEqual(await collect(), ["ready", "ready"]);
+    await assert.rejects(stat(path), { code: "ENOENT" });
+    assert.deepEqual(await collect("open"), ["opened", "opened"]);
+    const attempts = await collect("submit");
     assert.equal(attempts.filter(row => row.claimed).length, 1);
     assert.deepEqual(attempts.map(row => row.saved), [attempts[0].saved, attempts[0].saved]);
     assert(candidates.includes(attempts[0].saved));

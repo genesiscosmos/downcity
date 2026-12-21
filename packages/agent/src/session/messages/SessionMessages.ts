@@ -7,6 +7,7 @@
  */
 
 import { generate_id } from "@/utils/Id.js";
+import { handoff_interrupted, is_program_handoff } from "@/session/loop/SessionProgram.js";
 import { prepare_session_prompt_input, type PrepareSessionPromptInputInput } from "./SessionRuntimeInput.js";
 import type { SessionAgentInputPart, SessionInputContent, JsonObject, ListSessionMessagesInput, SessionActionStatus, SessionAgentActionPart, SessionAgentErrorPart, SessionAgentInteraction, SessionAgentMessage, SessionMessage, SessionMessagePage, SessionUserMessage, SessionUserMessagePart, SessionInteractionCloseInput, SessionInteractionRequest, SessionInteractionResponse, SessionActionEvent } from "@downcity/type";
 import { assert_tool_terminal } from "@/model/results/ResultReference.js";
@@ -85,12 +86,20 @@ export class SessionMessages {
     const persisted_messages = await this.store.list_recoverable_agent_messages();
     for (const message of persisted_messages) {
       const completion = message.turn_id ? await this.completions?.read(this.session_id, message.turn_id) : undefined;
+      // 可恢复交接使用可撤销的当前错误，保留原始输入；普通中断仍追加不可撤销的错误 Part。
+      const pending_handoff = this.completions && !completion && message.state === "streaming"
+        && !message.current_error && is_program_handoff(message);
       const updated_at = Date.now();
       const recovered: SessionAgentMessage = {
         ...message,
         state: "done",
         revision: message.revision + 1,
         updated_at,
+        ...(pending_handoff ? { current_error: {
+          part_id: `error:${generate_id()}`, sequence: next_agent_part_sequence(message.parts),
+          type: "error" as const, scope: "turn" as const, code: handoff_interrupted,
+          message: "Program handoff interrupted before model execution.", recoverable: true,
+        } } : {}),
         parts: [...message.parts.map((part) => {
           if (part.type === "action" && part.state === "running") {
             return {
@@ -134,7 +143,7 @@ export class SessionMessages {
             return { ...part, state: "done" as const };
           }
           return part;
-        }), ...((!completion || completion.result.error) && !message.parts.some(part => part.type === "error") ? [{
+        }), ...(!pending_handoff && (!completion || completion.result.error) && !message.parts.some(part => part.type === "error") ? [{
           part_id: `error:${generate_id()}`,
           sequence: next_agent_part_sequence(message.parts),
           type: "error" as const,

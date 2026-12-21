@@ -51,6 +51,8 @@ export interface PowerWatchJournal {
 export interface PowerWatch extends Omit<PowerWatchView, "name"> {
   /** 可选的持久日志。规则保存位置和 ID，无需复制消息正文。 */
   readonly journal?: PowerWatchJournal;
+  /** 接收和日志回查时复核来源筛选条件；不得执行副作用。 */
+  matches?(input: Readonly<PowerJsonObject>, event: PowerWatchEvent): boolean;
   /** 启动后必须返回可等待的释放函数。 */
   start(source: PowerWatchSource): PowerWatchStop | Promise<PowerWatchStop>;
 }

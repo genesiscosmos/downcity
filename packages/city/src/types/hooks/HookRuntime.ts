@@ -16,7 +16,7 @@ export interface HookHost {
   /** 只校验所有者和资源授权，未命中时不创建 Workspace。 */
   check(workspace_id: string, on: HookRecord["rule"]["on"]): void;
   /** 当前已发布的接收来源，不为观察者创建新连接。 */
-  messages(): import("../../power/index.js").PowerWatch | undefined;
+  watch(name: string): import("../../power/index.js").PowerWatch | undefined;
   /** 已发布的 Messenger 是否同时支持入队与只读核对，不要求账号在线。 */
   can_deliver(): boolean;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */

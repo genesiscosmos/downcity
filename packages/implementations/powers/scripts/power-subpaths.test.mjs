@@ -18,6 +18,7 @@ const power_entries = [
   ["skill", "SkillPower"],
   ["task", "TaskPower"],
   ["web", "WebPower"],
+  ["github", "GitHubPower"],
   ["email", "EmailPower"],
 ];
 

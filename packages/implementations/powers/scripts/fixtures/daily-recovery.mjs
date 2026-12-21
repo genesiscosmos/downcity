@@ -4,6 +4,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { Agent, City, LocalStorageProvider, Workspace } from "@downcity/city";
+import { SessionAssistantOutputAdapter } from "../../../../agent/bin/session/messages/SessionAssistantOutputAdapter.js";
 import { MockModelClient } from "../../../../agent/scripts/ModelClientMock.mjs";
 import { MessengerPower } from "../../bin/messenger/MessengerPower.js";
 
@@ -16,6 +17,7 @@ const model = new MockModelClient({ id: "ada", generate: async ({ prompt, tools 
   if (!tools?.length) return { text: "Title" };
   const final = JSON.stringify(prompt).includes("FINALIZE_ISSUE");
   record({ model: final ? "deadline" : "start" });
+  if (final) interrupt("during-model");
   return { text: final ? "report" : "opening" };
 } });
 const agent = new Agent({ id: "ada", model });
@@ -86,6 +88,16 @@ if (mode !== "recover") {
   const start = await settled("start");
   assert.equal(start.status, "done");
   const main = await agent.sessions.ensure_session({ creation_key: start.request_id, workspace });
+  // 仅拦截定稿轮，且等存储确认后再退出。模型调用与交接使用不同的中断点。
+  if (mode === "after-handoff") {
+    const adapter = SessionAssistantOutputAdapter.prototype;
+    const append = adapter.append_input;
+    adapter.append_input = async function (input, ...args) {
+      const result = await append.call(this, input, ...args);
+      if (input.kind === "program_handoff") interrupt("after-handoff");
+      return result;
+    };
+  }
   const execute = main.execute.bind(main);
   main.execute = async input => {
     if (!input.request_id.endsWith(":delivery")) return execute(input);
@@ -104,6 +116,15 @@ Date.now = () => real_now() + 60_000;
 try { await runtime.kick_outbox(); } finally { Date.now = real_now; }
 const log = readFileSync(trace, "utf8").trim().split("\n").map(line => JSON.parse(line));
 assert.deepEqual(log.flatMap(event => event.model ?? []), ["start", "deadline"]);
+const [view] = await hooks.list();
+assert.equal(view.activity.model_turns, 2, "恢复不能再占用一次模型配额");
+if (process.argv[4] === "during-model") {
+  assert.equal(run.status, "failed");
+  assert.equal(run.delivery_id, undefined);
+  assert(!log.some(event => event.outbox || event.send));
+  await city.close();
+  process.exit(0);
+}
 assert.deepEqual(log.flatMap(event => event.send ?? []), ["report"]);
 assert.deepEqual(log.flatMap(event => event.outbox ?? []), [run.delivery_id]);
 const row = store.get_outbound(run.delivery_id);
@@ -123,7 +144,6 @@ assert.equal(runtime.read_receipt(agent.id, workspace.id, target, key).delivery_
 assert.equal(runtime.read_receipt("ben", workspace.id, target, key), null);
 assert.equal(runtime.read_receipt(agent.id, "other", target, key), null);
 assert.equal(runtime.read_receipt(agent.id, workspace.id, { ...target, thread_id: "2" }, key), null);
-const [view] = await hooks.list();
 await hooks.remove("release", view.version);
 const guard = city.hook_runtimes.get(agent.id);
 await assert.rejects(guard.check_delivery(run.session_id), /hook_delivery_reserved/);

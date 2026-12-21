@@ -8,12 +8,13 @@ import type { CityClock } from "../clock/Clock.js";
 import type { ClockReceiver } from "../types/clock/Clock.js";
 import type { HookRecord, HookRun } from "../types/hooks/HookRuntime.js";
 import type { CityProgramContext } from "../city/types/City.js";
+import { is_clock } from "./HookStore.js";
 import { z } from "zod";
 
 /** 任一计时器装配失败都撤销已经装配的部分。相同的时间仍由 CityClock 共享。 */
 export function observe_schedule(clock: CityClock, { on, deadline }: HookRecord["rule"], receive: ClockReceiver,
   finish: ClockReceiver): () => void {
-  if (on.watch === "messenger.received") throw new Error("clock_required");
+  if (!is_clock(on)) throw new Error("clock_required");
   const stop = clock.observe(on, receive);
   if (!deadline || on.watch !== "clock.daily") return stop;
   try {
@@ -48,7 +49,7 @@ export const report_receipt = z.object({
 
 /** 只有明确未受理的占用冲突可以等原 Turn 释放。关闭或撤销时取消等待，绝不重试已返回的句柄。 */
 export async function submit_deadline(session: Awaited<ReturnType<Agent["sessions"]["ensure_session"]>>,
-  input: SessionProgramInput, signal: AbortSignal) {
+  input: SessionProgramInput, signal: AbortSignal, waiting: (busy: boolean) => void) {
   for (;;) {
     signal.throwIfAborted();
     try { return await session.execute(input); }
@@ -63,8 +64,9 @@ export async function submit_deadline(session: Awaited<ReturnType<Agent["session
       try {
         // 先登记再检查，覆盖拒绝与订阅之间已经结算的情况。
         signal.throwIfAborted();
-        if ((await session.status()).live_execution) await ready;
+        if ((await session.status()).live_execution) { waiting(true); await ready; }
       } finally {
+        waiting(false);
         unsubscribe();
         signal.removeEventListener("abort", wake);
       }
