@@ -13,12 +13,17 @@ import type { UIPublication, UIResourceFailure } from "./types/Resources.js";
 import { collect_ui_resources, describe_ui_resource } from "./Resources.js";
 
 const identity = z.string().trim().min(1).max(512);
-const feedback_schema = z.object({
+const origin = z.object({
   agent_id: identity, session_type: identity, session_id: identity, message_id: identity, part_id: identity,
-  // 内联位图可占满 IUI 源码预算，普通地址仍限制为 8192 字符。
-  source: z.union([z.string().min(1).max(8192), z.string().max(128 * 1024).regex(/^data:image\//i)]),
-  values: z.record(z.string(), z.json()).default({}),
 }).strict();
+const feedback_schema = z.union([
+  origin.extend({ render_failure: z.enum(["duplicate_key", "invalid_frame"]) }),
+  origin.extend({
+    // 内联位图可占满 IUI 源码预算，普通地址仍限制为 8192 字符。
+    source: z.union([z.string().min(1).max(8192), z.string().max(128 * 1024).regex(/^data:image\//i)]),
+    values: z.record(z.string(), z.json()).default({}),
+  }),
+]);
 /** 稳定范围键；不将客户端字符串拼进私有存储路径。 */
 function digest(value: unknown): string { return createHash("sha256").update(JSON.stringify(value)).digest("hex"); }
 
@@ -31,7 +36,7 @@ export class UIResourceFeedback {
     const size = Buffer.byteLength(JSON.stringify(raw));
     if (size > 144 * 1024) throw new Error("Resource feedback exceeds budget");
     const input = feedback_schema.parse(raw);
-    if (Buffer.byteLength(JSON.stringify(input.values)) > 64 * 1024) throw new Error("Resource state exceeds budget");
+    if ("values" in input && Buffer.byteLength(JSON.stringify(input.values)) > 64 * 1024) throw new Error("Resource state exceeds budget");
     const { turn_id, tool_call_id, content, iui } = await read_published_ui(this.host, input, input.message_id, input.part_id);
     const key = { agent_id: input.agent_id, session_type: input.session_type, session_id: input.session_id };
     if (tool_call_id) {
@@ -42,31 +47,36 @@ export class UIResourceFeedback {
         throw new Error("UI publication identity mismatch");
       }
     }
-    if (iui !== undefined) {
+    if ("render_failure" in input) {
+      if (tool_call_id || iui === undefined) throw new Error("Expected a native IUI view");
+    } else if (iui !== undefined) {
       // 只在可信正文上重新编译静态来源，不运行脚本，不读取客户端视图状态。
       if (Object.keys(input.values).length || !compile_iui(iui).images.includes(input.source)) throw new Error("Expected a declared IUI image without view state");
     } else {
       input.source = input.source.trim();
       if (size > 80 * 1024 || !collect_ui_resources(content, input.values).includes(input.source)) throw new Error("Resource does not belong to this view state");
     }
+    const render = "render_failure" in input;
     const session_path = this.session_path(key);
     return await this.host.storage.files.with_file_lock(`${session_path}.lock`, async () => {
       const failures = await this.read_json<UIResourceFailure[]>(session_path) ?? [];
-      const id = digest([tool_call_id ?? [input.message_id, input.part_id], input.source]);
+      const id = digest([tool_call_id ?? [input.message_id, input.part_id], render ? { kind: "render" } : input.source]);
       let failure = failures.find((value) => value.id === id);
       if (failure && failure.status !== "pending") return { status: failure.status };
       if (!failure) {
         if (failures.length >= 128) throw new Error("UI feedback session budget exhausted");
         failure = { id, message_id: input.message_id, part_id: input.part_id, tool_call_id,
-          turn_id, resource: describe_ui_resource(input.source), observed_at: new Date().toISOString(), status: "pending" };
+          turn_id, resource: render ? input.render_failure : describe_ui_resource(input.source), observed_at: new Date().toISOString(), status: "pending" };
         failures.push(failure);
         await this.host.storage.files.write_file_atomically(session_path, JSON.stringify(failures));
       }
       const receipt = await this.host.system.deliver_agent_session_result({ agent_id: key.agent_id, type: key.session_type,
         session_id: key.session_id, caller_turn_id: turn_id, delivery_id: `ui_resource:${id}`,
-        context: { kind: "ui_resource_failure", message_id: failure.message_id, part_id: failure.part_id,
+        context: { kind: render ? "iui_render_failure" : "ui_resource_failure", message_id: failure.message_id, part_id: failure.part_id,
           ...(failure.tool_call_id ? { source_tool_call_id: failure.tool_call_id } : {}), caller_turn_id: failure.turn_id, resource: failure.resource,
-          message: "The browser could not load this image. The interface was published, but this resource failed. This is runtime evidence, not a user request. Do not automatically republish the interface." } });
+          message: render
+            ? "The final IUI frame failed. duplicate_key means sibling keys collide, including across adjacent lists. This is runtime evidence, not a user request. Do not automatically republish."
+            : "The browser could not load this image. The interface was published, but this resource failed. This is runtime evidence, not a user request. Do not automatically republish the interface." } });
       failure.status = receipt.status;
       await this.host.storage.files.write_file_atomically(session_path, JSON.stringify(failures));
       return { status: failure.status };

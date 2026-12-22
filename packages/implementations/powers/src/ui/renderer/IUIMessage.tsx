@@ -61,5 +61,8 @@ export function IUIMessage({ host, identity, source }: IUIMessageProps) {
   }
   return <InteractionalUI session_key={identity} source={source} streaming={preview} initial_state={initial}
     resolve_image={preview ? undefined : resolve_image} on_image_error={preview ? undefined : on_image_error}
+    on_render_error={preview || part.source_tool_call_id || !resource_failure ? undefined : render_failure => {
+      void resource_failure({ render_failure }).catch(() => undefined);
+    }}
     on_state_change={remember} on_action={preview ? undefined : submit} fallback={part.fallback_text} />;
 }

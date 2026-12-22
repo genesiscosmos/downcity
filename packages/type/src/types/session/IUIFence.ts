@@ -20,9 +20,14 @@ export function iui_fence_source(markdown: string): string {
   const match = opening.exec(markdown);
   if (!match) return '';
   const end = closing_index(markdown, match[1].length);
-  const body = markdown.slice(match[0].length, end < 0 ? undefined : end).replace(/\r\n/g, '\n').trim();
+  const raw = markdown.slice(match[0].length, end < 0 ? undefined : end).replace(/\r\n/g, '\n');
+  // 末行仍可能成为外层结束标记。内层 SDK 围栏在收到换行后才确定属于正文。
+  const body = (end < 0 ? raw.replace(/(?:^|\n)`+[\t ]*\r?$/, '') : raw).trim();
+  if (end < 0 && 'const'.startsWith(body)) return '';
   if (!/^const\s/.test(body)) return body;
   const jsx = body.search(/^<[A-Z]/m);
+  // 看到首个组件再封闭脚本，否则每次追加声明都会移动结束标记，破坏前缀身份。
+  if (end < 0 && jsx < 0) return '';
   const declarations = jsx < 0 ? body : body.slice(0, jsx).trimEnd();
   return '```iui-js\n' + declarations + '\n```' + (jsx < 0 ? '' : '\n\n' + body.slice(jsx));
 }

@@ -893,12 +893,15 @@ export interface PowerViewMessageComponentProps {
   readonly read_state: () => JsonObject | null;
   /** 保存当前 Part 的本地视图状态。 */
   readonly save_state: (state: JsonObject) => void;
-  /** 浏览器图片失败的窄反馈端口；宿主绑定当前消息，预览不提供，不代表用户提交或发起新轮。 */
+  /** 图片或正式界面渲染失败的窄反馈端口；宿主绑定当前消息，预览不提供，不代表用户提交或发起新轮。 */
   readonly resource_failure?: (input: {
     /** 当前界面真实消费的原始图片源，宿主重新核对，不接收任意错误正文。 */
     source: string;
     /** 该界面当前有界状态，用于核对交互后出现的资源，不能指定消息或目标 Turn。 */
     values: JsonObject;
+  } | {
+    /** 仅已发布原生 IUI 的渲染失败类别，不携带脚本、异常正文或控件值。 */
+    render_failure: "duplicate_key" | "invalid_frame";
   }) => Promise<{ /** delivered 为原轮持久化接收；saved 为保留给后续会话上下文。 */ status: string }>;
   /** 将显式用户操作提交到所属 Power；宿主绑定来源，接收成功不代表执行完成。 */
   readonly submit_action: (input: import("@downcity/type").UIActionSubmission) => Promise<void>;

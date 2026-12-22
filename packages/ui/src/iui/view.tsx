@@ -12,7 +12,7 @@ import {
   type SelectOption,
 } from '@downcity/ui';
 import { acquire_session, type IUISession } from './session';
-import type { IUIAction, Tree, ViewNode } from './types';
+import type { IUIAction, RenderFailure, Tree, ViewNode } from './types';
 
 export type InteractionalUIProps = {
   /** Cumulative IUI source for one document. */
@@ -31,6 +31,8 @@ export type InteractionalUIProps = {
   resolve_image?: (source: string) => string | null;
   /** Receive the original source on browser failure, never guest state or a resolved path. */
   on_image_error?: (source: string) => void;
+  /** Only a rejected final frame reports a fixed diagnostic; previews never send guest errors. */
+  on_render_error?: (reason: RenderFailure) => void;
   /** Human-readable alternative when the document cannot be rendered. */
   fallback?: ReactNode;
 };
@@ -51,21 +53,26 @@ function Document(props: InteractionalUIProps & { /** Scope of the mounted docum
   return session ? <Surface {...props} session={session} /> : null;
 }
 
-function Surface({ session, source, streaming = false, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
-  const { frame, failed, busy, submitting, rejected, published_source } = useSyncExternalStore(session.subscribe, session.read, session.read);
+function Surface({ session, source, streaming = false, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error, on_render_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
+  const { frame, failed, failure, busy, submitting, rejected, published_source } = useSyncExternalStore(session.subscribe, session.read, session.read);
   // Wait for the formal frame, including during a React preview → publication handoff.
   const published = !streaming && published_source === source;
+  const report = useRef(on_render_error);
+  report.current = on_render_error;
   const initial = useRef(initial_state);
   const save = useRef(on_state_change);
   save.current = on_state_change;
   useEffect(() => { session.update(source, streaming, initial.current); }, [session, source, streaming]);
   useEffect(() => {
-    if (published && frame && session.read().frame === frame && !session.read().busy) save.current?.(frame.values);
-  }, [frame, session, published]);
+    if (!streaming && failure && session.read().failure === failure) report.current?.(failure);
+  }, [session, streaming, failure]);
+  useEffect(() => {
+    if (published && frame && !frame.incomplete && !busy && session.read().frame === frame && !session.read().busy) save.current?.(frame.values);
+  }, [frame, session, published, busy]);
   const host = useMemo(() => ({ session, submitting, published, resolve_image, on_image_error,
     on_action: frame?.incomplete ? undefined : on_action }),
     [session, submitting, published, resolve_image, on_image_error, frame?.incomplete, on_action]);
-  if (failed) return <div role="status">{fallback ?? 'IUI unavailable'}</div>;
+  if (failed) return streaming ? null : <div role="status">{fallback ?? 'IUI unavailable'}</div>;
   if (!frame) return null;
 
   return <div data-slot="interactional-ui" aria-busy={busy || submitting} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, overflowWrap: 'anywhere' }}>

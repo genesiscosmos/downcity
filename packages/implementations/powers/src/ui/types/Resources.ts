@@ -24,7 +24,7 @@ export interface UIResourceFailure {
   tool_call_id?: string;
   /** 原 Turn；失败永远不漂移到后续运行轮。 */
   turn_id: string;
-  /** 脱敏资源描述，不保存 URL query、fragment 或响应正文。 */
+  /** 脱敏资源描述或正式 IUI 渲染失败类别，不保存 URL query、fragment 或响应正文。 */
   resource: string;
   /** 浏览器首次报告失败的时间，仅表示观测时间。 */
   observed_at: string;

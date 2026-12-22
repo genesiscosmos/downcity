@@ -1,17 +1,16 @@
 /** A logical response owns one ordered event stream across its inline and expanded views. */
 import { reconcile_tree } from './reconcile';
-import type { Command, ControlValue, Frame, IUIAction } from './types';
+import type { Command, ControlValue, Frame, IUIAction, RenderFailure, WorkerReply } from './types';
 
 export class IUISession {
   private worker?: Worker;
   private queue: Command[] = [];
-  private pending_frame?: Frame;
   private timeout?: ReturnType<typeof setTimeout>;
   private callbacks = new Set<() => void>();
   private source = '';
   private streaming = true;
   private ready = false;
-  private snapshot = { published_source: null as string | null, frame: null as Frame | null, failed: false, busy: false, submitting: false, rejected: false };
+  private snapshot = { published_source: null as string | null, frame: null as Frame | null, failed: false, failure: null as RenderFailure | null, busy: false, submitting: false, rejected: false };
   read = () => this.snapshot;
   subscribe = (callback: () => void) => {
     this.callbacks.add(callback);
@@ -27,23 +26,25 @@ export class IUISession {
     this.worker = undefined;
     this.ready = false;
     this.queue = [];
-    this.pending_frame = undefined;
   }
-  private fail = () => {
+  private fail = (failure: RenderFailure | null = null) => {
     this.stop();
-    this.notify({ failed: true, published_source: null, frame: null, busy: false });
+    this.notify({ failed: true, failure, published_source: null, frame: null, busy: false });
   };
   dispose() {
     this.stop();
     this.callbacks.clear();
   }
   update(source: string, streaming: boolean, initial?: Record<string, unknown>) {
-    if (this.worker && source === this.source && streaming === this.streaming) return;
+    if ((this.worker || this.snapshot.failed) && source === this.source && streaming === this.streaming) return;
+    if (streaming && !source && !this.worker) return;
+    // A crashed preview retries once with the final source, never once per token.
+    if (this.snapshot.failed && streaming && this.streaming && source.startsWith(this.source)) return;
     if (!this.streaming && streaming && this.source.startsWith(source)) return;
     // Never transfer values between rewritten documents. Promotion of an exact prefix is safe.
-    if (!source.startsWith(this.source) || !this.streaming) {
+    if (this.snapshot.failed || !source.startsWith(this.source) || !this.streaming) {
       this.stop();
-      this.notify({ frame: null, published_source: null, failed: false, busy: false, rejected: false });
+      this.notify({ frame: null, published_source: null, failed: false, failure: null, busy: false, rejected: false });
     }
     this.source = source;
     this.streaming = streaming;
@@ -53,20 +54,25 @@ export class IUISession {
         const worker = new Worker(new URL('./iui-worker.js', import.meta.url), { type: 'module' });
         this.worker = worker;
         worker.onerror = () => { if (this.worker === worker) this.fail(); };
-        worker.onmessage = ({ data }: MessageEvent<Frame | 'unchanged' | null>) => {
+        worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => {
           if (this.worker !== worker) return;
           clearTimeout(this.timeout);
-          if (!data) return this.fail();
+          const command = this.queue.shift();
+          if (!command || !data) return this.fail();
           this.ready = true;
-          this.queue.shift();
-          // Coalesced previews may finish with an unchanged acknowledgement. Keep the last real result.
-          if (data !== 'unchanged') this.pending_frame = data;
-          if (this.queue.length) return this.send_next();
-          const frame = this.pending_frame;
-          this.pending_frame = undefined;
-          if (!frame) return this.notify({ busy: false });
-          if (this.snapshot.frame) frame.tree = reconcile_tree(this.snapshot.frame.tree, frame.tree);
-          this.notify({ frame, published_source: this.streaming ? null : this.source, failed: false, busy: false });
+          const formal = 'source' in command && !command.streaming;
+          const busy = this.queue.length > 0;
+          if (typeof data === 'string') {
+            if (data === 'duplicate_key' || data === 'invalid_frame') {
+              if (formal) return this.fail(data);
+            } else if (formal) return this.fail();
+            if (!busy) this.notify({ busy: false });
+          } else {
+            if (this.snapshot.frame) data.tree = reconcile_tree(this.snapshot.frame.tree, data.tree);
+            // 只承认实际完成的发布命令；排队中的正式源码不能授权较早的预览。
+            this.notify({ frame: data, busy, published_source: formal ? command.source : this.snapshot.published_source });
+          }
+          if (busy && this.worker === worker) this.send_next();
         };
       } catch { return this.fail(); }
     }
@@ -91,10 +97,10 @@ export class IUISession {
     }
   }
   change(id: string, value?: ControlValue) {
-    if (this.worker && !this.snapshot.submitting) this.enqueue({ id, value });
+    if (this.worker && this.snapshot.frame && !this.snapshot.submitting) this.enqueue({ id, value });
   }
   async submit(action: IUIAction, handler: (action: IUIAction) => unknown) {
-    if (this.streaming || this.snapshot.busy || this.snapshot.submitting || !this.snapshot.frame || this.snapshot.frame.incomplete) return;
+    if (this.streaming || this.snapshot.published_source !== this.source || this.snapshot.busy || this.snapshot.submitting || !this.snapshot.frame || this.snapshot.frame.incomplete) return;
     this.notify({ submitting: true, rejected: false });
     try { await handler(action); }
     catch { this.notify({ rejected: true }); }

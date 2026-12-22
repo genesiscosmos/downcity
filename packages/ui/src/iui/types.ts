@@ -34,6 +34,11 @@ export type Command = {
   value?: ControlValue;
 };
 
+/** Closed diagnostics only. Guest exception messages never cross the Worker boundary. */
+export type RenderFailure = 'duplicate_key' | 'invalid_frame';
+/** A waiting acknowledgement leaves the last validated frame and its bindings live. */
+export type WorkerReply = Frame | 'waiting' | 'unchanged' | RenderFailure | null;
+
 export type ViewNode = {
   /** Identity for rendering and event dispatch. */
   id: string;

@@ -5,7 +5,7 @@ import { newQuickJSWASMModuleFromVariant, newVariant } from "quickjs-emscripten-
 import { create_stream_compiler } from "./compiler";
 import bootstrap from "./runtime.guest";
 import { validate_frame } from "./validate";
-import type { Command } from "./types";
+import type { Command, WorkerReply } from "./types";
 
 async function create_engine() {
   const memory = new WebAssembly.Memory({ initial: 256, maximum: 512 });
@@ -21,34 +21,51 @@ async function create_engine() {
   const vm = runtime.newContext();
   const dispatch = vm.unwrapResult(vm.evalCode(bootstrap));
   const compile = create_stream_compiler();
-  let previous_program: string | undefined;
-  let labels: string[] = [];
-  let images: string[] = [];
-  return (command: Command) => {
-    const compiled = "source" in command ? compile(command.source, command.streaming) : null;
-    // The trailing block may still be open. Acknowledge without re-evaluating or cloning the tree.
-    // Always evaluate the final source so only a verified formal frame can enable submission.
-    if (compiled && 'source' in command && command.streaming && !command.initial &&
-        compiled.program === previous_program) return 'unchanged';
-    if (compiled) {
-      previous_program = compiled.program;
-      labels = compiled.submissions;
-      images = compiled.images;
-    }
+  let active: ReturnType<typeof compile> | undefined;
+  let initial: Record<string, unknown> | undefined;
+  const render = (command: Command): WorkerReply => {
+    if ('source' in command && command.initial) initial = command.initial;
+    const compiled = 'source' in command ? compile(command.source, command.streaming) : null;
+    const manifest = compiled ?? active;
+    if (!manifest) return 'waiting';
+    // 正式发布必须重新执行完整程序，不能将预览帧直接提升为可提交状态。
+    if (compiled && 'source' in command && command.streaming &&
+        compiled.program === active?.program) return 'unchanged';
     deadline = performance.now() + 75;
     const factory = compiled ? vm.unwrapResult(vm.evalCode(compiled.program)) : null;
-    const payload = vm.newString(JSON.stringify("source" in command ? { initial: command.initial } : command));
+    const payload = vm.newString(JSON.stringify("source" in command ? { initial } : command));
     try {
       const output = vm.unwrapResult(vm.callFunction(dispatch, vm.undefined, factory ?? vm.null, payload));
       try {
         if (vm.typeof(output) !== "string") throw Error("Expected JSON");
         const json = vm.getString(output);
         if (json.length > 256 * 1024) throw Error("IUI frame too large");
-        return validate_frame(JSON.parse(json), labels, images);
+        if (json === 'duplicate_key') return 'duplicate_key';
+        const frame = validate_frame(JSON.parse(json), manifest.submissions, manifest.images);
+        if ((compiled && frame.incomplete) || !frame.tree.length) return 'invalid_frame';
+        // 宿主校验通过后才切换事件表、声明清单和本地状态。
+        vm.unwrapResult(vm.callFunction(dispatch, vm.undefined)).dispose();
+        active = manifest;
+        initial = undefined;
+        return frame;
       } finally { output.dispose(); }
     } finally {
       factory?.dispose();
       payload.dispose();
+    }
+  };
+  return (command: Command): WorkerReply => {
+    deadline = Infinity;
+    const preview = 'source' in command && command.streaming;
+    try {
+      const result = render(command);
+      if (preview && (result === 'invalid_frame' || result === 'duplicate_key')) return 'waiting';
+      return result;
+    } catch (error) {
+      // 保留上一个成功帧。执行中断或运行时资源耗尽仍需终止当前隔离环境。
+      if (error instanceof WebAssembly.RuntimeError || performance.now() > deadline ||
+          (error instanceof Error && error.name === 'InternalError')) throw error;
+      return preview ? 'waiting' : 'invalid_frame';
     }
   };
 }

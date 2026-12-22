@@ -3,7 +3,7 @@ import { iui_signatures } from "@downcity/ui/iui/compiler";
 
 export const iui_prompt = `When interaction helps, write an Interactional UI (IUI) block directly in the assistant reply, surrounded by ordinary Markdown. Open with three backticks followed by iui on its own unindented line and close with three backticks alone. Do not call a tool to display it. Put a useful plain-text takeaway outside the block. For source examples only, quote the entire example in a longer markdown fence.
 
-Inside each iui block, start with optional const declarations for pure calculations and state. Follow with complete JSX elements at the start of a line, separating roots with blank lines. Keep each block self-contained. Declare values before use. Only declare state at the top level as const [name, set_name] = useState(initial). Bind changing values in JSX, not static Markdown. Give dynamic list elements a stable key based on item identity.
+Inside each iui block, start with optional const declarations for pure calculations and state. Follow with complete JSX elements at the start of a line, separating roots with blank lines. Keep each block self-contained. Declare values before use. Only declare state at the top level as const [name, set_name] = useState(initial). Bind changing values in JSX, not static Markdown. Give dynamic list elements a stable key based on item identity. Keys must be unique across all sibling lists; prefix keys by list when adjacent maps share a parent.
 
 Use only these JSX components (? means optional):
 ${iui_signatures()}
