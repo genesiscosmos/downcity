@@ -45,8 +45,3 @@ function validate_action_controls(value: unknown, seen = new Set<object>()): voi
   }
   for (const child of Object.values(node)) validate_action_controls(child, seen);
 }
-
-/** 模型只在 show.content 中使用 OpenUI 语言，其他回复仍使用正常文字。 */
-export function ui_catalog_prompt(): string {
-  return `Use ui.show for rich interactive explanations. Call it where the module belongs, then continue prose. Provide fallback_text and content (OpenUI Lang string). Put content first for progressive previews. No markdown fences inside content. A successful show is already published and remains interactive after this turn ends. Do not call show again to confirm, repair without an error, or wait for user interaction. When the request is satisfied, finish the reply. If multiple distinct modules are requested, publish each missing module once; a single interface containing all requested sections already satisfies the request.\n${catalog.prompt}`;
-}

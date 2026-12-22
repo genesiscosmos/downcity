@@ -7,8 +7,6 @@ import { EMAIL_ACTIVITY_RENDERER } from "./email/renderer/EmailActivity.js";
 import { MEMORY_ACTIVITY_RENDERER, MESSENGER_ACTIVITY_RENDERER, NOTIFICATION_ACTIVITY_RENDERER,
   SKILL_ACTIVITY_RENDERER, TASK_ACTIVITY_RENDERER, UI_ACTIVITY_RENDERER, WEB_ACTIVITY_RENDERER } from "./builtin/renderer/BuiltinActivity.js";
 
-export { preview_ui_tool } from "./ui/renderer/UIPreview.js";
-
 const activities = new Map<string, PowerActivityRenderer>([
   ["email", EMAIL_ACTIVITY_RENDERER], ["memory", MEMORY_ACTIVITY_RENDERER], ["messenger", MESSENGER_ACTIVITY_RENDERER],
   ["notification", NOTIFICATION_ACTIVITY_RENDERER], ["skill", SKILL_ACTIVITY_RENDERER], ["task", TASK_ACTIVITY_RENDERER],

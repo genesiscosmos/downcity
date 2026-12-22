@@ -53,8 +53,12 @@ export function is_process_alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    // 只有 ESRCH 能确认进程不存在；权限受限时保留身份记录，避免误清理或重复启动。
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ESRCH") return false;
+    if (code === "EPERM") return true;
+    throw error;
   }
 }
 

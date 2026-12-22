@@ -27,6 +27,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -42,16 +43,6 @@ async function create_isolated_platform_root() {
 /** 等一个进程真正退出，避免用「刚 spawn 就 kill」得到的 pid 与进程状态竞争。 */
 function wait_for_exit(child) {
   return new Promise((resolve) => child.once("exit", resolve));
-}
-
-/** 尽力回收子进程，避免测试自身泄漏。 */
-function kill_quietly(pid) {
-  if (!pid) return;
-  try {
-    process.kill(pid, "SIGKILL");
-  } catch {
-    // 子进程可能已自行退出。
-  }
 }
 
 test("daemon stop 清理已死 PID 的陈旧文件，且不误杀任何进程", async () => {
@@ -83,7 +74,12 @@ test("daemon stop 清理已死 PID 的陈旧文件，且不误杀任何进程", 
 
 test("daemon stop 在身份不可用时拒绝发信号，不误杀无关进程", async () => {
   const platform_root = await create_isolated_platform_root();
-  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  // 通过 IPC 往返确认子进程仍可工作，不要求测试宿主有发送系统信号的权限。
+  const child = spawn(process.execPath, ["-e", `
+    process.on("message", () => process.send("alive"));
+    process.on("disconnect", () => process.exit(0));
+    setTimeout(() => process.exit(1), 15000).unref();
+  `], { stdio: ["ignore", "ignore", "ignore", "ipc"] });
   assert.ok(child.pid, "未能取得子进程 pid");
 
   try {
@@ -99,10 +95,12 @@ test("daemon stop 在身份不可用时拒绝发信号，不误杀无关进程",
       "身份不可用时必须抛错拒绝发信号，而不是按 pid 直接杀进程",
     );
     // 本文件的核心断言：这个无辜进程必须活下来。
-    assert.doesNotThrow(() => process.kill(child.pid, 0), "无关进程被误杀了");
+    const reply = once(child, "message", { signal: AbortSignal.timeout(5000) });
+    child.send("ping");
+    assert.deepEqual(await reply, ["alive", undefined]);
   } finally {
     delete process.env.DC_PLATFORM_ROOT;
-    kill_quietly(child.pid);
+    if (child.connected) child.disconnect();
     await fs.rm(platform_root, { recursive: true, force: true });
   }
 });

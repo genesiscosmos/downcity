@@ -20,8 +20,8 @@ export const SESSION_KIND_CHROME = "chrome";
 export const SESSION_KIND_WORK = "work";
 /** 任务运行用途。 */
 export const SESSION_KIND_TASK = "task";
-/** 工作派生允许的最大深度；Chat 为 0，Main 为 1，Child 为 2。 */
-export const SESSION_DELEGATION_MAX_DEPTH = 2;
+/** 工作派生的递归上限。Chat 为 0，根 Work 为 1，后代逐层递增。 */
+export const SESSION_DELEGATION_MAX_DEPTH = 4;
 
 /** Session 顶层类型的封闭取值。 */
 export type SessionType = "chat" | "work";
@@ -114,13 +114,18 @@ export function read_session_delegation_depth(descriptor: Partial<SessionDescrip
 
 /** 返回现有调度规则阻止继续派发的原因。 */
 export function resolve_delegation_blocked_reason(descriptor: Partial<SessionDescriptor> | undefined): string | null {
-  if (descriptor?.kind === "task") return "Task Sessions must execute the current run directly and cannot delegate work";
   if (descriptor?.type !== "chat" && descriptor?.type !== "work") return "Session type cannot delegate work";
   const depth = read_session_delegation_depth(descriptor);
   if (!Number.isFinite(depth)) return "session_relation_invalid: incomplete Work derivation";
   if (depth >= SESSION_DELEGATION_MAX_DEPTH) return `Session delegation depth limit reached (max ${SESSION_DELEGATION_MAX_DEPTH})`;
-  if (descriptor.type === "chat" && depth !== 0) return "Invalid Chat delegation depth";
-  if (descriptor.type === "work" && depth !== 1) return "Invalid Work delegation depth";
+  const { parent, parent_session_type } = descriptor;
+  if (!parent && parent_session_type === undefined) {
+    return depth === (descriptor.type === "chat" ? 0 : 1) ? null : "session_relation_invalid: invalid root depth";
+  }
+  if (!parent?.agent_id?.trim() || !parent.session_id?.trim() || descriptor.type !== "work"
+    || (depth === 1 ? parent_session_type !== "chat" : depth < 2 || parent_session_type !== "work")) {
+    return "session_relation_invalid: incomplete Work derivation";
+  }
   return null;
 }
 

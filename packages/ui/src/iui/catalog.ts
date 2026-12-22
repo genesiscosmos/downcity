@@ -46,7 +46,7 @@ export const catalog = {
   AccordionItem: panel,
   Image: component({ src: 'string', alt: 'string' }),
   ...drawing,
-  Stack: component({}, 'nodes', { direction: 'string' }),
+  Stack: component({}, 'nodes', { direction: 'string', align: 'string', distribute: 'string' }),
   Card: component({}, 'nodes', { title: 'string', description: 'string' }),
   Separator: component(),
   Text: text,
@@ -57,7 +57,7 @@ export const catalog = {
   Checkbox: toggle,
   Switch: toggle,
   Select: choice,
-  Selector: choice,
+  Selector: component(choice.required, 'none', { hideLabel: 'boolean' }),
   RadioGroup: choice,
   Slider: component({ label: 'string', value: 'number', onChange: 'function' }, 'none', { min: 'number', max: 'number', step: 'number' }),
   EditableTable: component({ label: 'string', columns: 'array', rows: 'array', onChange: 'function' }),
@@ -101,6 +101,15 @@ export function check_child(parent: string, tag: string) {
   const expected = collections.get(parent)?.[0];
   if (graphic !== in_drawing || (expected ? tag !== expected : item_tags.has(tag))) {
     throw new SyntaxError(`Invalid ${tag} inside ${parent}`);
+  }
+}
+
+/** 编译时只检查已知值；动态表达式在每帧渲染前按相同规则复核。 */
+export function check_stack(direction: unknown, align: unknown, distribute: unknown) {
+  if (direction !== undefined && direction !== 'row' && direction !== 'column') throw new SyntaxError('Expected row or column');
+  if (align !== undefined && align !== 'center') throw new SyntaxError('Expected Stack align="center"');
+  if (distribute !== undefined && (distribute !== 'equal' || direction === 'column')) {
+    throw new SyntaxError('Stack distribution requires direction="row" and distribute="equal"');
   }
 }
 

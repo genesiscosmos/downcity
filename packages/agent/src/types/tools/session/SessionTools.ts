@@ -3,12 +3,13 @@
  *
  * 职责说明（中文）
  * - session 工具让 Agent 安排、继续、观察和收回同一容器中目标 Agent 的工作会话。
- * - 全部 Session 角色可读取；创建与控制由角色、深度及父子关系分别授权。
+ * - 全部 Session 角色可读取和咨询；创建受深度限制，管理依赖直属创建关系。
  *
  * 关键点（中文）
  * - 工具不接触 Session 内部结构，只消费公开的摘要、消息投影和交互入口。
  */
 
+import type { SessionConsultationResult, SessionDelegationReceipt } from "@/types/agent/SessionDelegation.js";
 import type { SessionMessagePage } from "@downcity/type";
 import type { AgentArchiveSessionResult } from "@/types/agent/SessionTypes.js";
 
@@ -62,32 +63,36 @@ export interface SessionToolSummary {
   pending_interaction_count: number;
 }
 
-/** `session.start` 的输出。 */
-export interface SessionStartToolOutput {
-  /** 新建工作会话的轻量描述，包含后续交互所需标识与当前状态。 */
+/** 工作派发的回执。Task 在本轮获得执行结果，其他发起方通过后台输入接收。 */
+type SessionWorkOutput<Status extends "started" | "accepted"> = SessionDelegationReceipt & ({
+  /** 刚受理的工作摘要，供后续查询或管理。 */
   session: SessionToolSummary;
-  /** 本次工作委派的稳定标识，用于结果回传关联与去重。 */
-  delegation_id: string;
-  /** 本次任务已提交，返回时该会话可能仍在执行。 */
-  status: "started";
-}
+  /** 异步创建或追加已被接受。 */
+  status: Status;
+} | {
+  /** Task 本次调用内得到的终态。 */
+  status: "completed" | "failed";
+  /** 对应的子工作执行结果。 */
+  result: NonNullable<SessionDelegationReceipt["result"]>;
+});
 
-/** `session.input` 的输出；每条追加消息拥有独立的结果回传关联。 */
-export interface SessionInputToolOutput {
-  /** 接收本次消息的工作会话及其当前状态。 */
-  session: SessionToolSummary;
-  /** 本次消息的工作关联标识，用于执行去重与结果回传。 */
-  delegation_id: string;
-  /** 输入已提交到目标工作会话，结果稍后自动回传。 */
-  status: "submitted";
-}
+/** `session.start` 的新工作回执。 */
+export type SessionStartToolOutput = SessionWorkOutput<"started">;
+
+/** `session.input` 返回直属工作追加回执，或非直属咨询的回答。 */
+export type SessionInputToolOutput = SessionWorkOutput<"accepted"> | (SessionConsultationResult & {
+  /** 被询问的会话本轮是否成功完成。 */
+  status: "completed" | "failed";
+});
 
 /** `session.check` 清单模式的输出。 */
 export interface SessionCheckListToolOutput {
-  /** 当前 Agent 除自己那条会话外的全部会话。 */
+  /** 本次读取的是目标 Agent 的会话列表。 */
   mode: "list";
-  /** 全部会话摘要，按最近更新倒序。 */
+  /** 活动和归档的 Chat、Work 会话摘要，按最近更新时间倒序。 */
   sessions: SessionToolSummary[];
+  /** 继续读取同一 Agent 下一页的不透明游标；末页省略。 */
+  next_cursor?: string;
 }
 
 /** `session.check` 详情模式的输出。 */

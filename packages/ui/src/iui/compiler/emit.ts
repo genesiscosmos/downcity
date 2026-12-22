@@ -2,7 +2,7 @@
  * 仅改写 Babel 已定位的状态调用和 JSX。其余 JavaScript 原样保留，
  * 因此字符串、模板、注释和控制流不需要第二套语法或代码生成器。
  */
-import { accepts_text, check_child, definition, item_limit } from "../catalog";
+import { accepts_text, check_child, check_stack, definition, item_limit } from "../catalog";
 import { parse, type ParserOptions } from "@babel/parser";
 
 type Statement = ReturnType<typeof parse>["program"]["body"][number];
@@ -87,6 +87,7 @@ export class IuiEmitter {
     if (in_action && tag === "SvgAction") throw new SyntaxError("SvgAction cannot be nested");
     const allowed = { ...spec.required, ...spec.optional };
     const props = new Map<string, string>();
+    const stack: Record<string, string | undefined> | undefined = tag === "Stack" ? { direction: "column" } : undefined;
     for (const attr of opening.attributes) {
       if (attr.type !== "JSXAttribute" || attr.name.type !== "JSXIdentifier") {
         throw new SyntaxError("IUI requires named attributes");
@@ -106,7 +107,7 @@ export class IuiEmitter {
         if (value?.type !== "StringLiteral" || !value.value.trim()) throw new SyntaxError("Submit requires a static label");
         this.submissions.push(value.value);
       }
-      if (!value && name === "checked") {
+      if (!value && (name === "checked" || name === "hideLabel")) {
         props.set(name, "true");
         continue;
       }
@@ -115,14 +116,15 @@ export class IuiEmitter {
       if (kind && (name === "key" ? !["number", "string"].includes(kind) : kind !== allowed[name])) {
         throw new SyntaxError(`Invalid value for ${tag}.${name}`);
       }
+      if (stack) stack[name] = value.type === "StringLiteral" ? value.value : undefined;
       if (value.type === "StringLiteral") {
-        if (name === "direction" && !["row", "column"].includes(value.value)) throw new SyntaxError("Expected row or column");
         if ((name === "label" || name === "alt") && !value.value.trim()) throw new SyntaxError(`Empty ${tag} label`);
         props.set(name, JSON.stringify(value.value));
       } else {
         props.set(name, `(${this.javascript(source, value, depth + 1)})`);
       }
     }
+    if (stack) check_stack(stack.direction, stack.align, stack.distribute);
     for (const name of Object.keys(spec.required)) {
       if (!props.has(name)) throw new SyntaxError(`Missing ${tag}.${name}`);
     }

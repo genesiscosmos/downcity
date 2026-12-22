@@ -14,7 +14,7 @@ import type { SessionDescriptor } from "@downcity/type";
 import type { SessionStore } from "@/types/store/SessionStore.js";
 import type { AgentSessionStoreOptions } from "@/types/store/AgentSessionStore.js";
 import type { AgentSessionRuntimeLease } from "@/types/store/AgentSessionRuntime.js";
-import type { AgentSessionRecord, AgentSessionRecordPage } from "@/types/store/AgentSessionDatabase.js";
+import type { AgentSessionListQuery, AgentSessionRecord, AgentSessionRecordPage } from "@/types/store/AgentSessionDatabase.js";
 import type { AgentListSessionsInput, AgentSessionSummaryPage, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentArchiveSessionResult, AgentCleanArchiveResult } from "@/types/agent/SessionTypes.js";
 import type { AgentInteraction } from "@/types/agent/AgentInteractions.js";
 import { project_agent_session_metadata, agent_session_read_view } from "./AgentSessionReadView.js";
@@ -140,6 +140,15 @@ export class AgentSessionStore implements SessionStore {
     await (await this.open_session(session_id, type)).clear_messages(); return true;
   }
 
+  /** 历史清单不恢复执行器，实时状态由 SessionWork 按页补充。 */
+  async list_session_history(input: Pick<AgentListSessionsInput, "limit" | "cursor">) {
+    const page = await this.list_records({ type: null, archived: null, limit: input.limit, cursor: input.cursor });
+    return {
+      items: page.items.map(row => ({ ...this.summary(row), archived: row.archived === 1 })),
+      ...(page.next_cursor ? { next_cursor: page.next_cursor } : {}),
+    };
+  }
+
   async list_sessions(input: AgentListSessionsInput | undefined, executing_session_ids: ReadonlySet<string>): Promise<AgentSessionSummaryPage> {
     return await this.list(input, false, executing_session_ids);
   }
@@ -221,23 +230,28 @@ export class AgentSessionStore implements SessionStore {
   }
 
   private async list(input: AgentListSessionsInput | AgentArchiveSessionsInput | undefined, archived: boolean, executing: ReadonlySet<string>): Promise<AgentSessionSummaryPage> {
-    let page: AgentSessionRecordPage;
+    const page = await this.list_records({ ...input, type: input?.type ?? "work", archived });
+    return { ...page, items: page.items.map(row => ({ ...this.summary(row), executing: executing.has(row.session_id) })) };
+  }
+
+  private async list_records(input: AgentSessionListQuery): Promise<AgentSessionRecordPage> {
     try {
-      page = await (await this.connection()).read<AgentSessionRecordPage>({ command: "list", input: {
-        ...input, type: input?.type ?? "work", archived,
-      } });
+      return await (await this.connection()).read<AgentSessionRecordPage>({ command: "list", input });
     } catch (error) {
       if (error instanceof Error && error.message === "session_storage_not_found") return { items: [], total: 0, has_more: false };
       throw error;
     }
-    return { ...page, items: page.items.map(row => ({ id: row.session_id,
+  }
+
+  private summary(row: AgentSessionRecord) {
+    return {
+      id: row.session_id,
       ...normalize_session_descriptor(decode_session_record(row)),
       message_count: row.message_count, created_at: row.created_at, updated_at: row.updated_at,
       ...(row.last_turn_finished_at === null ? {} : { last_turn_finished_at: row.last_turn_finished_at }),
       ...(row.workspace_id ? { workspace_id: row.workspace_id } : {}), ...(row.title ? { title: row.title } : {}),
       ...(row.model_label ? { model_label: row.model_label } : {}), ...(row.preview_text ? { preview_text: row.preview_text } : {}),
-      executing: executing.has(row.session_id),
-    })) };
+    };
   }
 
   private key(session_id: string, type: string): string {

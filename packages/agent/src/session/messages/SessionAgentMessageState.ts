@@ -260,6 +260,11 @@ export class SessionAgentMessageState {
       const current = this.require_writable_agent(message_id);
       const completed_at = Date.now();
       const parts: SessionAgentMessagePart[] = current.parts.map((part) => {
+        // 中止时未走完 Step 发布流程，保留原文并明确撤销流式预览。
+        if (part.type === "text" && part.preview) {
+          const { preview: _preview, ...text } = part;
+          return { ...text, state: "done" as const };
+        }
         if (part.type === "text" || part.type === "reasoning") {
           return { ...part, state: "done" as const };
         }

@@ -1,14 +1,18 @@
-/** ui.show 的生成约定与示例。仅描述当前可用的 IUI 组件和宿主提交边界。 */
+/** 原生 IUI 的生成约定与示例。仅描述当前可用的 IUI 组件和宿主提交边界。 */
 import { iui_signatures } from "@downcity/ui/iui/compiler";
 
-export const iui_prompt = `Use ui.show when interaction helps the user explore an answer. Pass args.content first for progressive display, then args.fallback_text with a useful plain-text summary. Publish each interface once. On success continue the reply without repeating it or waiting for interaction.
+export const iui_prompt = `When interaction helps, write an Interactional UI (IUI) block directly in the assistant reply, surrounded by ordinary Markdown. Open with three backticks followed by iui on its own unindented line and close with three backticks alone. Do not call a tool to display it. Put a useful plain-text takeaway outside the block. For source examples only, quote the entire example in a longer markdown fence.
 
-Write Interactional UI (IUI) source in content. Separate blocks with blank lines: plain Markdown paragraphs, standalone fenced iui-js blocks for pure calculations and state, and complete JSX elements (multiline is fine). Do not wrap the whole source in a code fence. Declare values before use. Only declare state at the top level as const [name, set_name] = useState(initial). Bind changing values in JSX, not static Markdown. Give dynamic list elements a stable key based on item identity.
+Inside each iui block, start with optional const declarations for pure calculations and state. Follow with complete JSX elements at the start of a line, separating roots with blank lines. Keep each block self-contained. Declare values before use. Only declare state at the top level as const [name, set_name] = useState(initial). Bind changing values in JSX, not static Markdown. Give dynamic list elements a stable key based on item identity.
 
 Use only these JSX components (? means optional):
 ${iui_signatures()}
 
-- Stack direction="column" or "row". Use Card to group related controls. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state.
+- Use one Card per topic. Put the main visual first, then a short Badge and its explanation (Text) together in <Stack direction="row">. Group related controls in <Stack direction="column">. Prefer spacing over separators or nested cards. Avoid decorative frames and background rectangles in Svg; specify stroke when a filled shape needs an outline.
+- Stack accepts align="center" for horizontal centering. For a board, use <Stack align="center"> with Svg first, then status Text and a <Stack direction="row" distribute="equal"> of short action Buttons (undo, reset, hint). The group follows the drawing width. Only rows accept distribute="equal".
+- For presets, place Selector below the visual. Use hideLabel={true} for a centered pill when the choices explain themselves; always supply label. Derive the selection from current values, with a custom option when needed. Put Tabs above the panels they switch, aligned to the content start. Never simulate either with Buttons.
+- Use Button for local actions. Use short action labels. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state. Reserve Submit for sending the user's choice to the Agent.
+- Slider fills its row and displays the value on the right. Give it a short label with units if needed, without repeating the current value.
 - For simple controls pass the setter directly to onChange. Slider, ImageGallery and Carousel send numbers. Switch and Checkbox send booleans. CheckboxGroup sends a string array. EditableTable sends one cell edit. Other value controls send strings. For Select, RadioGroup and Selector use 1–50 options like [{label:"Week",value:"week"}], unique nonempty values, and a matching current value.
 - DatePicker value is a real YYYY-MM-DD day or an empty string. Optional min/max are inclusive dates; use two pickers for a range. CheckboxGroup uses the same options as Select, with a value array of distinct option IDs (empty allowed).
 - Use Icon name="calendar" with an optional accessible label. Use <Metric label="Revenue" value="$120" trend={5} /> for a +5% change; format value as a string. Compose with Card when needed.
@@ -27,10 +31,9 @@ No imports, async work, effects, DOM, HTML, styles, raw SVG, or direct access to
 
 ### Project estimate
 
-\`\`\`iui-js
+\`\`\`iui
 const [people, set_people] = useState(3)
 const days = Math.ceil(30 / people)
-\`\`\`
 
 <Slider label="Team size" min={1} max={10} step={1}
         value={people} onChange={set_people} />
@@ -41,4 +44,5 @@ const days = Math.ceil(30 / people)
 <Table columns={['People','Days']} rows={[[people,days]]} />
 
 <Submit label="Review this estimate" data={{ people, days }} />
+\`\`\`
 `;

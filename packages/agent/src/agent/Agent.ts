@@ -630,16 +630,7 @@ export class Agent {
   private resolve_session_work(): SessionWork {
     this.session_work ??= new SessionWork({
       agent_id: this.id,
-      list_sessions: async (input) => {
-        const pages = await Promise.all(["chat", "work"].flatMap((type) => [
-          this.session_manager.list({ ...input, type }),
-          this.session_manager.archived({ ...input, type }).then((page) => ({
-            ...page, items: page.items.map((item) => ({ ...item, archived: true })),
-          })),
-        ]));
-        return { items: pages.flatMap((page) => page.items)
-          .sort((left, right) => (right.updated_at ?? 0) - (left.updated_at ?? 0)).slice(0, input.limit) };
-      },
+      list_sessions: input => this.resolve_storage().sessions.list_session_history(input),
       read_runtime: async (session_id, type) => await this.session_manager.peek(session_id, type)?.status(),
       read_session: async (session_id, type) => await this.resolve_storage().sessions.read_session(session_id, type),
       read_archived_session: async (session_id) => await this.resolve_storage().sessions.read_archived_session(session_id),

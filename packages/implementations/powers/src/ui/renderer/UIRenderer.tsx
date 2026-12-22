@@ -13,7 +13,6 @@ import { read_iui_content, read_ui_content } from "../ViewProtocol.js";
 import { UI_LIBRARY } from "./UILibrary.js";
 import { UIInteractionContext } from "./UIInteraction.js";
 import { parse_ui_content } from "../OpenUICatalog.js";
-import { preview_ui_tool } from "./UIPreview.js";
 import { UI_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
 import type { UIViewProps } from "../types/UI.js";
 
@@ -114,4 +113,4 @@ function UIView(props: UIViewProps) {
 }
 
 /** 消息与预览共享同一组件和目录。 */
-export const UI_POWER_RENDERER: PowerRendererDefinition = { activity: UI_ACTIVITY_RENDERER, view: UIViewMessage, preview: preview_ui_tool };
+export const UI_POWER_RENDERER: PowerRendererDefinition = { activity: UI_ACTIVITY_RENDERER, view: UIViewMessage };

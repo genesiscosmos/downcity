@@ -6,14 +6,6 @@ export const iui_catalog_id = "downcity.ui.iui.v1";
 /** 仅用于读取既有的 OpenUI 消息。 */
 export const ui_catalog_id = "downcity.ui.openui.v1";
 
-/** 只构造消息外壳，预览路径不依赖编译器或组件库。 */
-export function create_iui_view(content: string, fallback_text: string): SessionViewContent {
-  return {
-    type: "view", power_id: "ui", schema_version: 2,
-    data: { format: "iui", catalog_id: iui_catalog_id, content }, fallback_text,
-  };
-}
-
 /** 目录、格式和发布者必须成组匹配，宿主提交与消息渲染共用同一判定。 */
 function read_content(part: unknown, format: "iui" | "openui-lang"): string | undefined {
   if (!part || typeof part !== "object" || !("type" in part) || part.type !== "view"

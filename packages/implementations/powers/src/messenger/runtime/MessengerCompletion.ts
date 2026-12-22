@@ -17,6 +17,9 @@ export function commit_messenger_completion(
   const conversation = store.get_conversation_by_session(event.session_id);
   if (!conversation || conversation.agent_id !== agent_id || conversation.status !== "active") return;
   const inbound_ids = resolve_messenger_inbound_ids(store, agent_id, event);
+  // 内部咨询和它派生的后台续轮没有外部收件人。保留空路由供后续轮次追溯，禁止回退到群聊。
+  const internal = !inbound_ids.length && event.messages.some(message => !message.origin && message.role === "agent"
+    && message.parts.some(part => part.type === "input" && (part.meta?.from.kind === "session" || part.source?.turn_id)));
   const inbound = inbound_ids.map((id) => {
     const record = store.get_inbound(id);
     if (!record || record.conversation_id !== conversation.conversation_id) {
@@ -30,7 +33,7 @@ export function commit_messenger_completion(
     : event.status === "failed" ? "本次任务执行失败，请稍后重试或查看会话详情。" : "";
   store.transaction(() => {
     store.completion_routes.save(agent_id, event.session_id, event.turn_id, inbound_ids);
-    if (text.trim()) {
+    if (!internal && text.trim()) {
       store.insert_outbound({
         delivery_id: `delivery:${event.completion_id}:${conversation.conversation_id}`,
         account_id: conversation.account_id,

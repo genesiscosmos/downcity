@@ -84,11 +84,17 @@ export interface AgentSessionEnsureCreationInput extends AgentSessionCreateRecor
 }
 
 /** 列表过滤输入，必须经过归一化后绑定游标。 */
-export interface AgentSessionListQuery {
-  /** 唯一来源分类。 */
+export type AgentSessionListQuery = ({
+  /** 单一来源分类，按最近完成的 Turn 排序。 */
   type: string;
-  /** 是否仅查询归档。 */
+  /** 限定归档或活动状态。 */
   archived: boolean;
+} | {
+  /** 会话历史合并 Chat 和 Work，按最近更新时间排序。 */
+  type: null;
+  /** 混合查询全部归档和活动记录。 */
+  archived: null;
+}) & {
   /** 可选来源角色。 */
   kind?: string;
   /** 可选 Workspace ID，不参与不可变身份。 */
@@ -99,7 +105,7 @@ export interface AgentSessionListQuery {
   limit?: number;
   /** HMAC 绑定过滤条件和 generation 的不透明 keyset 游标。 */
   cursor?: string;
-}
+};
 
 /** 实时 keyset 查询结果；跨页不承诺冻结快照。 */
 export interface AgentSessionRecordPage {

@@ -1,7 +1,7 @@
 /** Treat even JSON returned by the guest as untrusted. No component receives a props spread. */
 import { validate_drawing } from './drawing_rules';
 import { icon_names } from './rich_rules';
-import { accepts_text, check_child, definition, item_limit } from './catalog';
+import { accepts_text, check_child, check_stack, definition, item_limit } from './catalog';
 import type { Frame, Tree, ViewNode } from './types';
 
 function require_valid(value: unknown): asserts value {
@@ -50,7 +50,7 @@ function validate_props({ tag, props, children }: ViewNode, labels: string[]) {
   const { direction, label, data, min = 0, max = 100, step = 1, value, options, columns, rows, series } = props;
   if ('label' in props) require_valid(nonempty(label));
   switch (tag) {
-    case 'Stack': require_valid(direction === undefined || direction === 'row' || direction === 'column'); break;
+    case 'Stack': check_stack(direction ?? 'column', props.align, props.distribute); break;
     case 'Slider':
       require_valid(typeof min === 'number' && typeof max === 'number' && typeof step === 'number' && typeof value === 'number');
       require_valid(min < max && value >= min && value <= max && step > 0 && (max - min) / step <= 1e6);

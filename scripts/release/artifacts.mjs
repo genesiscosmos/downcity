@@ -76,7 +76,8 @@ export function pack_package(item, plan, output_dir, root_path = workspace_root)
   const source_text = readFileSync(manifest_path, "utf8");
   const pack_dir = mkdtempSync(path.join(tmpdir(), "downcity-release-pack-"));
   try {
-    execFileSync("pnpm", ["pack", "--json", "--pack-destination", pack_dir], {
+    // prepare 已完成构建和类型检查。只让 pnpm 在归档内解析 workspace 版本，避免 npm 钩子二次构建或改写源码。
+    execFileSync("pnpm", ["--config.ignore-scripts=true", "pack", "--json", "--pack-destination", pack_dir], {
       cwd: package_dir, stdio: ["ignore", "ignore", "inherit"],
     });
     const names = readdirSync(pack_dir).filter((name) => name.endsWith(".tgz"));

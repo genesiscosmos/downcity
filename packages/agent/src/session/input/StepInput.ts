@@ -23,7 +23,7 @@ import type { SessionStepExecutionInput } from "@/types/session/SessionExecution
 import type { StepInputOptions, TurnSystemBaseline } from "@/types/session/StepInput.js";
 import type { SessionTurnContext } from "@/types/turn/SessionTurnContext.js";
 import type { SessionDerivedStore } from "@/types/store/SessionStorage.js";
-import { is_action_result, SESSION_HOOK_POINTS, session_call_context, read_session_call_context } from "@downcity/type";
+import { is_action_result, validate_session_view_content, SESSION_HOOK_POINTS, session_call_context, read_session_call_context } from "@downcity/type";
 import { max_request_media_bytes } from "@downcity/type/workspace";
 import { measure_request } from "@/session/runner/RequestBudget.js";
 import { run_guard_point, run_pipeline_point } from "@/session/input/SessionHookRunner.js";
@@ -159,9 +159,9 @@ export class StepInput {
       context.step.commit(structuredClone(step_state));
       await context.step.resolve_power_context_blocks(async () => structuredClone(power_blocks));
       for (const message of user_messages) context.input.observe_user_message(message);
-      return { ...request, rebind_retry, tools: bind_tools(context) };
+      return { ...request, rebind_retry, tools: bind_tools(context), resolve_iui: this.bind_iui(context) };
     };
-    return { ...request, rebind_retry, tools: bind_tools(turn_context) };
+    return { ...request, rebind_retry, tools: bind_tools(turn_context), resolve_iui: this.bind_iui(turn_context) };
   }
 
   /** 在使用已捕获的模型前校验执行授权；守卫只能拒绝，不能选择或替换模型。 */
@@ -402,6 +402,26 @@ export class StepInput {
   private apply_turn_system(input: SessionStepInput, blocks: readonly AgentSessionSystemBlock[]): SessionStepInput {
     const system_blocks = [...blocks, ...(input.context_system_blocks ?? [])].map(block => ({ ...block }));
     return { ...input, system: to_system_messages(system_blocks), system_blocks };
+  }
+
+  /** 只对提供原生界面的会话切分正文。手动重试重新绑定所在 Turn 的工作区和取消信号。 */
+  private bind_iui(turn: SessionTurnContext): SessionStepExecutionInput["resolve_iui"] {
+    const hooks = this.options.get_hooks();
+    const point_name = SESSION_HOOK_POINTS.iui_view;
+    if (!hooks.pipeline[point_name]?.length) return;
+    return async markdown => {
+      const result: unknown = await run_pipeline_point<JsonValue>({
+        hooks, point_name, value: markdown,
+        context: this.create_tool_call_context(turn, { tool_call_id: "", messages: [] }),
+        on_error: (name, error) => this.log_power_hook_warning(name, error, turn.session.turn_id),
+      });
+      if (typeof result === "string") return;
+      try { validate_session_view_content(result); } catch { return; }
+      if (result.power_id !== "ui" || result.schema_version !== 2) return;
+      const { data, fallback_text } = result;
+      if (!data || typeof data !== "object" || Array.isArray(data) || data.markdown !== markdown || data.format !== "iui") return;
+      return { type: "view", power_id: "ui", schema_version: 2, data, fallback_text };
+    };
   }
 
   /** Power 上下文 Hook 失败只降级当前扩展内容。 */

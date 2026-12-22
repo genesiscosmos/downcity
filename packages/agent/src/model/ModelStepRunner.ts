@@ -2,9 +2,10 @@
  * Downcity 模型 Step 执行模块。
  *
  * 模块直接消费 `ModelStreamEvent`、生成 canonical Assistant Parts，并执行本 Step 的工具调用。
- * 标准事件会原样交给 Session 输出端口，不产生 UI-shaped 中间事件。
+ * 按需将正文围栏切成独立的文本流，校验后再提交为正式 View Part。
  */
 
+import { IUIStream, is_iui_start, publish_iui_parts } from "./IUIStream.js";
 import {
   read_model_error,
   type ModelError,
@@ -74,6 +75,8 @@ export interface ModelStepResult {
 
 /** 执行一个模型 Step 的输入。 */
 export interface RunModelStepInput {
+  /** Session 为当前请求提供的原生 Markdown 界面发布入口。 */
+  resolve_iui?: import("@/types/session/SessionExecution.js").SessionStepExecutionInput["resolve_iui"];
   /** 工具循环达到上限的专用收尾允许空响应，由上层返回上限错误。 */
   allow_empty_response?: boolean;
   /** 当前 Step 的模型客户端。 */
@@ -111,14 +114,17 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
 }> {
   const call: ModelCall = input.call ?? build_model_step_call(input.system, input.messages, input.tools);
   const collector = new StepEventCollector();
+  const stream = input.resolve_iui ? new IUIStream() : undefined;
   await consume_model_stream(
     input.model,
     call,
     input.model_abort_signal ?? input.abort_signal,
     () => collector.has_partial_output(),
     async (event) => {
-      await input.assistant_output?.write_model_event(event);
-      collector.accept(event);
+      for (const segment of stream?.accept(event) ?? [event]) {
+        await input.assistant_output?.write_model_event(segment);
+        collector.accept(segment);
+      }
       input.on_event?.(event);
     },
     input.on_diagnostic,
@@ -129,6 +135,7 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
   if (collected.finish_reason === "unknown" || (!input.allow_empty_response && !collected.text.trim() && collected.tool_calls.length === 0)) {
     throw new ModelStreamFailure(describe_unusable_response(collected, call.max_output_tokens), collector.has_partial_output());
   }
+  if (input.resolve_iui) await publish_iui_parts(collected.assistant_parts, input.resolve_iui, input.abort_signal);
   // 完整流先可靠提交，再允许任何工具开始执行；保存失败不进入请求自动重试。
   if (input.assistant_output) {
     try { await input.assistant_output.finish_step(collected.assistant_parts, input.response_context_usage?.()); }
@@ -213,7 +220,8 @@ class StepEventCollector {
       this.parts_by_content_id.set(event.content_id, {
         part_id: `${type}:${event.content_id}`,
         sequence: this.parts_by_content_id.size + 1,
-        type,
+        ...(is_iui_start(event)
+          ? { type: "text" as const, preview: "iui" as const } : { type }),
         text: "",
         state: "streaming",
       });

@@ -101,17 +101,19 @@ export class AgentSessionCatalog {
 
   /** 实时 keyset 分页，不保留全量列表快照，也不使用 OFFSET。 */
   list(input: AgentSessionListQuery): AgentSessionRecordPage {
-    const type = normalize_session_type(input.type);
+    const type = input.type === null ? null : normalize_session_type(input.type);
     const kind = input.kind === undefined ? undefined : normalize_session_kind(input.kind);
     const workspace_id = input.workspace_id?.trim() || undefined;
     const query = input.query?.trim() || undefined;
     const limit = input.limit ?? 30;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new Error("session_list_limit_invalid");
-    const filter = { type, archived: Boolean(input.archived), kind, workspace_id, query };
+    const filter = { type, archived: input.archived, kind, workspace_id, query };
     const filter_hash = storage_digest(filter);
     const cursor = input.cursor ? decode_agent_session_cursor(input.cursor, this.owner.metadata, filter_hash) : undefined;
-    const clauses = ["type = ?", "archived = ?"];
-    const parameters: SessionSqlValue[] = [type, filter.archived ? 1 : 0];
+    // 历史列表在同一查询中合并活动和归档；游标、排序和边界谓词共用同一时间列。
+    const sort_time = type === null ? "updated_at" : "COALESCE(last_turn_finished_at, created_at)";
+    const clauses = type === null ? ["type IN ('chat', 'work')"] : ["type = ?", "archived = ?"];
+    const parameters: SessionSqlValue[] = type === null ? [] : [type, filter.archived ? 1 : 0];
     if (kind) { clauses.push("kind = ?"); parameters.push(kind); }
     if (workspace_id) { clauses.push("workspace_id = ?"); parameters.push(workspace_id); }
     if (query) {
@@ -122,16 +124,16 @@ export class AgentSessionCatalog {
     const where = clauses.join(" AND ");
     return this.owner.read((database) => {
       const total = Number(database.prepare(`SELECT COUNT(*) AS total FROM sessions WHERE ${where}`).get(...parameters)?.total ?? 0);
-      const page_where = cursor ? `${where} AND (COALESCE(last_turn_finished_at, created_at) < ? OR (COALESCE(last_turn_finished_at, created_at) = ? AND session_key < ?))` : where;
-      const page_parameters = cursor ? [...parameters, cursor.sort_time, cursor.sort_time, cursor.session_key] : parameters;
+      const page_where = cursor ? `${where} AND (${sort_time}, session_key) < (?, ?)` : where;
+      const page_parameters = cursor ? [...parameters, cursor.sort_time, cursor.session_key] : parameters;
       const rows = database.prepare(`SELECT * FROM sessions WHERE ${page_where}
-        ORDER BY COALESCE(last_turn_finished_at, created_at) DESC, session_key DESC LIMIT ?`).all(...page_parameters, limit + 1) as unknown as AgentSessionRecord[];
+        ORDER BY ${sort_time} DESC, session_key DESC LIMIT ?`).all(...page_parameters, limit + 1) as unknown as AgentSessionRecord[];
       const has_more = rows.length > limit;
       const items = has_more ? rows.slice(0, limit) : rows;
       const last = items.at(-1);
       return {
         items, total, has_more,
-        ...(has_more && last ? { next_cursor: encode_agent_session_cursor(this.owner.metadata, filter_hash, last.last_turn_finished_at ?? last.created_at, last.session_key) } : {}),
+        ...(has_more && last ? { next_cursor: encode_agent_session_cursor(this.owner.metadata, filter_hash, type === null ? last.updated_at : last.last_turn_finished_at ?? last.created_at, last.session_key) } : {}),
       };
     });
   }

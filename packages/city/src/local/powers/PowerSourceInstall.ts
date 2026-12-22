@@ -18,7 +18,8 @@ export async function import_power_source(root_path: string, source: PowerOrigin
     if (source.kind === "git") { source.revision = await fetch_power_source(source, temporary); directory = temporary; }
     if (await has_worker_manifest(directory)) throw new Error("Worker projects require preview and approval");
     const manifest = await read_power_manifest(directory);
-    const managed = path.resolve(path.dirname(directory)) === path.resolve(root_path, "powers");
+    // Git 临时检出目录也在 powers 下，随机目录名不能参与 Power 身份校验。
+    const managed = source.kind === "local" && path.resolve(path.dirname(directory)) === path.resolve(root_path, "powers");
     const inferred = managed ? path.basename(directory) : path.basename(source.location).replace(/\.git$/u, "").replaceAll("-", "_");
     const power_id = normalize_power_id(manifest.id ?? inferred);
     if (managed && power_id !== path.basename(directory)) throw new Error("Power manifest ID must equal its containing directory");

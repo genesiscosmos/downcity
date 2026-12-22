@@ -6,67 +6,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import Database from "better-sqlite3";
+import { parse as parse_toml } from "smol-toml";
+import { PowerSourceManager, PowerSourceRepository, PowerSourceService, resolve_power_source_host_modules } from "@downcity/city/local";
+import { create_builtin_power_registrations } from "@downcity/powers";
 import { spawnSync } from "node:child_process";
 
 function create_temp_root() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "downcity-config-storage-"));
-}
-
-function write_power_source(root, input = {}) {
-  const id = input.id ?? "example";
-  const version = input.version ?? "1.0.0";
-  const description = input.description ?? "Example Power for configuration tests.";
-  const main = input.main === null ? undefined : input.main ?? "dist/main.js";
-  const renderer_input = input.renderer === null ? undefined : input.renderer ?? "dist/page.js";
-  const renderer = typeof renderer_input === "string"
-    ? { entry: renderer_input, capabilities: { mainview: true, config: true } }
-    : renderer_input;
-  const readme_path = input.readme_path === null ? undefined : input.readme_path ?? "README.md";
-  fs.writeFileSync(
-    path.join(root, "package.json"),
-    input.package_source ?? JSON.stringify({ type: "module" }),
-  );
-  if (readme_path && input.write_readme !== false) {
-    const readme_file_path = path.join(root, readme_path);
-    fs.mkdirSync(path.dirname(readme_file_path), { recursive: true });
-    fs.writeFileSync(
-      readme_file_path,
-      input.readme ?? "# Example Power\n\nConfiguration and usage.\n",
-    );
-  }
-  fs.writeFileSync(path.join(root, "power.json"), JSON.stringify({
-    schema_version: 1,
-    id,
-    version,
-    description,
-    ...(readme_path ? { readme: readme_path } : {}),
-    ...(main ? { main } : {}),
-    ...(renderer ? { renderers: { "downcity.desktop.react.v1": renderer } } : {}),
-    ...(input.extra_manifest ?? {}),
-  }));
-  if (main) {
-    const main_path = path.join(root, main);
-    fs.mkdirSync(path.dirname(main_path), { recursive: true });
-    fs.writeFileSync(main_path, input.main_source ?? `
-export default {
-  name: ${JSON.stringify(input.runtime_id ?? id)},
-  title: "Example",
-  description: "Example Power",
-  actions: {},
-  initialize(context) {
-    context.power.config_action({ id: "config.read", run: async (_input, action_context) => action_context.config.get() });
-  },
-};
-`);
-  }
-  if (renderer) {
-    const renderer_path = path.join(root, renderer.entry);
-    fs.mkdirSync(path.dirname(renderer_path), { recursive: true });
-    fs.writeFileSync(renderer_path, input.renderer_source ?? "export default { page: function example_page() { return null; }, config: function example_config() { return null; } };\n");
-  }
-  if (input.source_config) {
-    fs.writeFileSync(path.join(root, "config.toml"), input.source_config);
-  }
 }
 
 test("City reset 只删除 SQLite 数据库文件", async () => {
@@ -103,27 +49,22 @@ test("Agent 文件定义与 Workspace 数据库索引独立管理", async () => 
   try {
     const agents = await import("../bin/city/process/registry/AgentConfigRepository.js");
     const workspaces = await import("../bin/city/process/registry/WorkspaceRepository.js");
-    const powers = await import("../bin/city/process/registry/PowerRepository.js");
     const workspace = workspaces.create_workspace({ workspace_path: project_root, name: "Project" });
     agents.create_agent_config({
       agent_id: "file_agent",
       execution: { type: "api", model_id: "model_a" },
       instruction: "You are File Agent.",
     });
-    await powers.save_power_config("chat", { channels: [] });
     assert.equal(workspaces.get_workspace(workspace.workspace_id).workspace_path, project_root);
 
     const agent_dir = path.join(platform_root, "agents", "file_agent");
-    const agent_file = JSON.parse(fs.readFileSync(path.join(agent_dir, "agent.json"), "utf8"));
+    const agent_file = parse_toml(fs.readFileSync(path.join(agent_dir, "agent.toml"), "utf8"));
     assert.equal(agent_file.schema_version, 2);
     assert.equal("powers" in agent_file, false);
-    assert.equal(fs.readFileSync(path.join(agent_dir, "SOUL.md"), "utf8"), "You are File Agent.");
-    assert.match(
-      fs.readFileSync(path.join(platform_root, "powers", "chat", "config.toml"), "utf8"),
-      /\[config\]/u,
-    );
+    assert.equal(agent_file.instructions, "You are File Agent.");
+    assert.equal(agents.get_agent_config("file_agent").instruction, agent_file.instructions);
 
-    const database = new Database(path.join(platform_root, "downcity.db"));
+    const database = new Database(path.join(platform_root, "downcity.db"), { readonly: true });
     const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table';")
       .all().map((row) => row.name);
     database.close();
@@ -211,390 +152,113 @@ test("City HTTP Bearer Token 按允许的 Agent 范围隔离", async () => {
   }
 });
 
-test("第三方 Power 使用 definition ID 目录和统一入口协议", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(power_source);
-    fs.mkdirSync(path.join(power_source, "src"), { recursive: true });
-    fs.writeFileSync(path.join(power_source, "src", "index.ts"), "export {};\n");
-    fs.writeFileSync(path.join(power_source, "tsconfig.json"), "{}\n");
-    fs.writeFileSync(path.join(power_source, "tsup.config.ts"), "export default {};\n");
-    const powers = await import("../bin/city/process/registry/PowerRepository.js");
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("@downcity/city/local");
-    const assembly = await import("../bin/city/runtime/AgentAssembly.js");
+/** 离线 CLI 经 City 的同一管理入口准备 Power，测试目录随用例一起回收。 */
+function power_fixture(t, fields = {}) {
+  const root_path = create_temp_root();
+  t.after(() => fs.rmSync(root_path, { recursive: true, force: true }));
+  const source = path.join(root_path, "source");
+  fs.mkdirSync(path.join(source, "src"), { recursive: true });
+  fs.writeFileSync(path.join(source, "power.json"), JSON.stringify({ id: "example", ...fields }));
+  fs.writeFileSync(path.join(source, "src/power.ts"), "export default function main() {}\n");
+  const repository = new PowerSourceRepository(root_path, true);
+  const service = new PowerSourceService(new PowerSourceManager(repository, {
+    root_path,
+    host_modules: resolve_power_source_host_modules(),
+    assert_power_id(power_id) {
+      if (power_id === "messenger") throw new Error("Power ID conflict");
+    },
+  }));
+  const add = () => service.dispatch("power.add", { source });
+  return { root_path, source, service, add, directory: path.join(root_path, "powers", "example") };
+}
 
-    const installed = await installer.install_power(power_source);
-    assert.equal(installed.id, "example");
-    assert.equal(installed.main, "dist/main.js");
-    assert.deepEqual(installed.renderers, { "downcity.desktop.react.v1": { entry: "dist/page.js", capabilities: { mainview: true, config: true } } });
-    assert.equal(installed.readme, "README.md");
-    assert.match(installed.integrity, /^sha256-[a-f0-9]{64}$/u);
-    const power_dir = path.join(platform_root, "powers", "example");
-    assert.equal(fs.existsSync(path.join(power_dir, "power.json")), true);
-    assert.equal(fs.existsSync(path.join(power_dir, "dist", "main.js")), true);
-    assert.equal(fs.existsSync(path.join(power_dir, "dist", "page.js")), true);
-    assert.equal(fs.existsSync(path.join(power_dir, "artifact")), false);
-    assert.equal(fs.existsSync(path.join(power_dir, "src")), false);
-    assert.equal(fs.existsSync(path.join(power_dir, "package.json")), true);
-    assert.equal(fs.existsSync(path.join(power_dir, "README.md")), true);
-    assert.equal(fs.existsSync(path.join(power_dir, "tsconfig.json")), false);
-    assert.equal(fs.existsSync(path.join(power_dir, "tsup.config.ts")), false);
+test("第三方 Power 使用清单 ID，源码和准备好的快照按身份归档", async (t) => {
+  const { add, directory } = power_fixture(t);
+  const result = await add();
+  assert.equal(result.power_id, "example");
+  assert.equal(result.status, "pending");
+  const snapshot = result.pending_snapshot;
+  assert.ok(fs.existsSync(path.join(directory, "src/power.ts")));
+  assert.ok(fs.existsSync(path.join(directory, "dist", snapshot.snapshot_id, snapshot.entry)));
+});
 
-    await powers.save_power_config("example", {
-      endpoint: "https://example.com",
-      api_key: "plain-secret",
-      timeout_ms: 10000,
-    });
-    assert.match(fs.readFileSync(path.join(power_dir, "config.toml"), "utf8"), /plain-secret/u);
+test("同一来源重装复用 City 唯一记录并保留配置", async (t) => {
+  const { add, service, directory } = power_fixture(t);
+  const first = await add();
+  const input = { power_id: first.power_id };
+  await service.dispatch("power.configure", { ...input, configuration: { language: "en" } });
+  const again = await add();
+  assert.equal(again.pending_snapshot.snapshot_id, first.pending_snapshot.snapshot_id);
+  assert.equal((await service.dispatch("power.list", {})).length, 1);
+  assert.equal((await service.dispatch("power.configuration", input)).config.language, "en");
+  assert.match(fs.readFileSync(path.join(directory, "config.toml"), "utf8"), /language\s*=\s*"en"/u);
+});
 
-    const data = local_data.create_local_data();
-    try {
-      const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
-      const registration = await loader.load_power_registration("example");
-      assert.equal(registration.power.name, "example");
-      fs.appendFileSync(path.join(power_dir, "dist", "main.js"), "\n// tampered\n");
-      const catalog = await import("../bin/city/process/power/PowerCatalog.js");
-      await assert.rejects(
-        () => catalog.resolve_power_catalog_item("example"),
-        /integrity check failed/u,
-      );
-      await assert.rejects(
-        () => loader.load_power_registration("example"),
-        /integrity check failed/u,
-      );
-    } finally {
-      data.database.close();
-    }
-
-    write_power_source(power_source, {
-      version: "1.1.0",
-      source_config: "schema_version = 2\n[config]\nendpoint = \"overwritten\"\n",
-    });
-    const updated = await installer.update_power("example");
-    assert.equal(updated.version, "1.1.0");
-    assert.match(fs.readFileSync(path.join(power_dir, "config.toml"), "utf8"), /plain-secret/u);
-    powers.remove_installed_power("example");
-    assert.equal(fs.existsSync(power_dir), false);
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
+test("Power 快照复制本地图标并保留远程图标地址", async (t) => {
+  for (const icon of ["logo.svg", "https://example.org/logo.svg"]) {
+    const { add, directory, source } = power_fixture(t, { icon });
+    fs.writeFileSync(path.join(source, "logo.svg"), "<svg/>");
+    const { pending_snapshot } = await add();
+    const dist = path.join(directory, "dist", pending_snapshot.snapshot_id);
+    const metadata = JSON.parse(fs.readFileSync(path.join(dist, "renderers.json"), "utf8"));
+    if (icon.startsWith("https:")) assert.equal(metadata.icon, icon);
+    else assert.equal(fs.readFileSync(path.join(dist, "assets", metadata.icon), "utf8"), "<svg/>");
   }
 });
 
-test("Power 在 City 级只有一个实例和一份配置", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(power_source);
-    const agents = await import("../bin/city/process/registry/AgentConfigRepository.js");
-    const powers = await import("../bin/city/process/registry/PowerRepository.js");
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("@downcity/city/local");
-    const assembly = await import("../bin/city/runtime/AgentAssembly.js");
-    agents.create_agent_config({ agent_id: "agent_one" });
-    agents.create_agent_config({ agent_id: "agent_two" });
-    await installer.install_power(power_source);
-    await powers.save_power_config("example", {
-      endpoint: "https://example.com",
-      timeout_ms: 10000,
-    });
-
-    const data = local_data.create_local_data();
-    try {
-      const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
-      const registrations = await loader.list_registrations();
-      assert.equal(registrations.filter((item) => item.power.name === "example").length, 1);
-      assert.deepEqual(data.powers.get_config("example"), {
-        endpoint: "https://example.com",
-        timeout_ms: 10000,
-      });
-    } finally {
-      data.database.close();
-    }
-
-    for (const agent_id of ["agent_one", "agent_two"]) {
-      const agent = JSON.parse(fs.readFileSync(path.join(platform_root, "agents", agent_id, "agent.json"), "utf8"));
-      assert.equal("powers" in agent, false);
-    }
-    assert.match(
-      fs.readFileSync(path.join(platform_root, "powers", "example", "config.toml"), "utf8"),
-      /\[config\]/u,
-    );
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
-  }
+test("第三方 Power 保留声明的 Markdown 文档，拒绝无效声明", async (t) => {
+  const { source, directory, add } = power_fixture(t, { readme: "Guide.md" });
+  fs.writeFileSync(path.join(source, "Guide.md"), "# Example");
+  await add();
+  assert.equal(fs.readFileSync(path.join(directory, "Guide.md"), "utf8"), "# Example");
+  await assert.rejects(power_fixture(t, { readme: 123 }).add(), /readme/u);
 });
 
-test("第三方 Power 安装本地 icon 并保留远程 icon 地址", async () => {
-  const platform_root = create_temp_root();
-  const local_source = create_temp_root();
-  const remote_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(local_source, {
-      id: "local-icon",
-      extra_manifest: { icon: "assets/icon.svg" },
-    });
-    fs.mkdirSync(path.join(local_source, "assets"), { recursive: true });
-    fs.writeFileSync(path.join(local_source, "assets", "icon.svg"), "<svg></svg>\n");
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_installed = await installer.install_power(local_source);
-    const local_dir = path.join(platform_root, "powers", "local-icon");
-    assert.equal(local_installed.icon, "assets/icon.svg");
-    assert.equal(fs.existsSync(path.join(local_dir, "assets", "icon.svg")), true);
-
-    write_power_source(remote_source, {
-      id: "remote-icon",
-      extra_manifest: { icon: "https://example.com/icon.svg" },
-    });
-    const remote_installed = await installer.install_power(remote_source);
-    assert.equal(remote_installed.icon, "https://example.com/icon.svg");
-    assert.equal(fs.existsSync(path.join(platform_root, "powers", "remote-icon", "icon.svg")), false);
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(local_source, { recursive: true, force: true });
-    fs.rmSync(remote_source, { recursive: true, force: true });
-  }
+test("Power 安装拒绝预留 ID、非法清单与目录外入口", async (t) => {
+  await assert.rejects(power_fixture(t, { id: "messenger" }).add(), /Power ID conflict/u);
+  await assert.rejects(power_fixture(t, { id: 123 }).add(), /power.json/u);
+  const { add, root_path } = power_fixture(t, { main: "../other.ts" });
+  fs.writeFileSync(path.join(root_path, "other.ts"), "export default {};");
+  await assert.rejects(add(), /Power entry must stay inside its directory/u);
 });
 
-test("第三方 Power 必须声明并提供 Markdown README", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-
-    write_power_source(power_source, { readme_path: null });
-    await assert.rejects(() => installer.install_power(power_source), /readme is required/u);
-
-    write_power_source(power_source, { write_readme: false });
-    await assert.rejects(() => installer.install_power(power_source), /README not found/u);
-
-    write_power_source(power_source, { readme_path: "../README.md", write_readme: false });
-    await assert.rejects(
-      () => installer.install_power(power_source),
-      /README must stay inside the Power directory/u,
-    );
-
-    write_power_source(power_source, { readme_path: "/README.md", write_readme: false });
-    await assert.rejects(() => installer.install_power(power_source), /readme must be relative/u);
-
-    write_power_source(power_source, { readme_path: "docs/guide.txt" });
-    await assert.rejects(() => installer.install_power(power_source), /readme must use .md/u);
-
-    write_power_source(power_source, {
-      readme_path: "docs/power-guide.md",
-      readme: "# Nested Guide\n",
-    });
-    const installed = await installer.install_power(power_source);
-    assert.equal(installed.readme, "docs/power-guide.md");
-    assert.equal(
-      fs.readFileSync(
-        path.join(platform_root, "powers", "example", "docs", "power-guide.md"),
-        "utf8",
-      ),
-      "# Nested Guide\n",
-    );
-    fs.appendFileSync(
-      path.join(platform_root, "powers", "example", "docs", "power-guide.md"),
-      "\nTampered.\n",
-    );
-    const catalog = await import("../bin/city/process/power/PowerCatalog.js");
-    await assert.rejects(
-      () => catalog.resolve_power_catalog_item("example"),
-      /integrity check failed/u,
-    );
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
-  }
+test("离线安装和保存配置均不运行入口", async (t) => {
+  const { source, root_path, add, service } = power_fixture(t);
+  const marker = path.join(root_path, "executed");
+  fs.writeFileSync(path.join(source, "src/power.ts"),
+    `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(marker)}, 'executed'); export default function main() {}`);
+  const result = await add();
+  assert.equal(result.status, "pending");
+  const updated = await service.dispatch("power.configure", { power_id: result.power_id, configuration: { enabled: true } });
+  assert.equal(updated.error, null);
+  assert.equal(fs.existsSync(marker), false);
 });
 
-test("Power 安装拒绝内置 ID、非法清单与逃逸入口", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    write_power_source(power_source, { id: "notification" });
-    await assert.rejects(() => installer.install_power(power_source), /conflicts with builtin/u);
-
-    write_power_source(power_source, { extra_manifest: { actions: [] } });
-    await assert.rejects(() => installer.install_power(power_source), /unknown field: actions/u);
-
-    write_power_source(power_source, {
-      extra_manifest: { config: { schema: { type: "invalid" } } },
-    });
-    await assert.rejects(() => installer.install_power(power_source), /unknown field: config/u);
-
-    write_power_source(power_source, { main: "../outside.js" });
-    await assert.rejects(() => installer.install_power(power_source), /stay inside the Power directory/u);
-
-    write_power_source(power_source, { main: "dist/main.ts" });
-    await assert.rejects(() => installer.install_power(power_source), /main must use .js or .mjs/u);
-
-    write_power_source(power_source, { renderer: "dist/page.html" });
-    await assert.rejects(() => installer.install_power(power_source), /renderer\.entry must use .js or .mjs/u);
-
-    write_power_source(power_source, { main: null, renderer: null });
-    await assert.rejects(() => installer.install_power(power_source), /must provide main or renderer/u);
-
-    write_power_source(power_source);
-    fs.rmSync(path.join(power_source, "package.json"));
-    await assert.rejects(() => installer.install_power(power_source), /package not found/u);
-
-    write_power_source(power_source, { package_source: JSON.stringify({ type: "commonjs" }) });
-    await assert.rejects(() => installer.install_power(power_source), /must declare "type": "module"/u);
-
-    write_power_source(power_source);
-    fs.renameSync(
-      path.join(power_source, "dist", "main.js"),
-      path.join(power_source, "dist", "real.js"),
-    );
-    fs.symlinkSync("real.js", path.join(power_source, "dist", "main.js"));
-    await assert.rejects(() => installer.install_power(power_source), /Invalid Power package file/u);
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
-  }
+test("已安装的 Power 不能通过修改清单切换身份", async (t) => {
+  const { add, directory, service } = power_fixture(t);
+  const original = await add();
+  fs.writeFileSync(path.join(directory, "power.json"), JSON.stringify({ id: "other" }));
+  const result = await service.dispatch("power.reload", { power_id: original.power_id });
+  assert.equal(result.error.code, "power_id_conflict");
+  assert.equal(result.pending_snapshot.snapshot_id, original.pending_snapshot.snapshot_id);
 });
 
-test("Power 安装不执行入口，City 加载注册时才执行 main", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(power_source, {
-      main_source: 'throw new Error("main executed");',
-      renderer_source: 'throw new Error("renderer executed");',
-    });
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("@downcity/city/local");
-    const assembly = await import("../bin/city/runtime/AgentAssembly.js");
-    await assert.doesNotReject(() => installer.install_power(power_source));
-    const data = local_data.create_local_data();
-    try {
-      const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
-      await assert.rejects(
-        () => loader.load_power_registration("example"),
-        /main executed/u,
-      );
-    } finally {
-      data.database.close();
-    }
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
+test("内建 Power 注册表与 CLI 目录共享身份及页面能力", async (t) => {
+  const platform_root_path = create_temp_root();
+  t.after(() => fs.rmSync(platform_root_path, { recursive: true, force: true }));
+  const registrations = await create_builtin_power_registrations({ platform_root_path });
+  const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "power", "list", "--json"], {
+    encoding: "utf8", timeout: 20000, env: { ...process.env, DC_PLATFORM_ROOT: platform_root_path },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const { powers } = JSON.parse(result.stdout);
+  for (const name of ["messenger", "memory", "web", "skill"]) {
+    const registration = registrations.find(({ power }) => power.name === name);
+    assert.equal(registration.has_mainview, true);
+    assert.equal(registration.has_config, name === "skill");
+    assert.ok(powers.some((item) => item.power_id === name && item.kind === "builtin"));
   }
 });
-
-test("保存 Power 配置不执行任何入口", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(power_source, {
-      main_source: 'throw new Error("main must not run while saving config");',
-      renderer_source: 'throw new Error("renderer must not run while saving config");',
-    });
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const powers = await import("../bin/city/process/registry/PowerRepository.js");
-    await installer.install_power(power_source);
-    await assert.doesNotReject(() => powers.save_power_config("example", {}));
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
-  }
-});
-
-test("Power 实例 ID 必须匹配 power.json", async () => {
-  const platform_root = create_temp_root();
-  const power_source = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    write_power_source(power_source, { id: "declared", runtime_id: "unexpected" });
-    const installer = await import("../bin/city/process/power/PowerInstaller.js");
-    const local_data = await import("@downcity/city/local");
-    const assembly = await import("../bin/city/runtime/AgentAssembly.js");
-    await installer.install_power(power_source);
-    const data = local_data.create_local_data();
-    try {
-      const loader = assembly.create_cli_power_loader({ power_repository: data.powers });
-      await assert.rejects(
-        () => loader.load_power_registration("declared"),
-        /Power ID does not match its instance/u,
-      );
-    } finally {
-      data.database.close();
-    }
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-    fs.rmSync(power_source, { recursive: true, force: true });
-  }
-});
-
-test("内建 Power Catalog 暴露统一运行与 Renderer 能力", async () => {
-  const platform_root = create_temp_root();
-  process.env.DC_PLATFORM_ROOT = platform_root;
-  try {
-    const catalog = await import("../bin/city/process/power/PowerCatalog.js");
-    const messenger = await catalog.resolve_power_catalog_item("messenger");
-    assert.equal(messenger.power_id, "messenger");
-    assert.equal(messenger.source, "builtin");
-    assert.equal(messenger.has_main, true);
-    // Messenger 以主页面管理账号，与内置注册表保持一致。
-    assert.equal(messenger.has_config, false);
-    assert.equal(messenger.has_mainview, true);
-    const memory = await catalog.resolve_power_catalog_item("memory");
-    assert.equal(memory.has_main, true);
-    assert.equal(memory.has_config, false);
-    // Memory 页面提供浏览、详情与写入。
-    assert.equal(memory.has_mainview, true);
-    const web = await catalog.resolve_power_catalog_item("web");
-    assert.equal(web.has_main, true);
-    assert.equal(web.has_config, false);
-    // Web 在完整业务页面内配置，不提供独立 Config 面板。
-    assert.equal(web.has_mainview, true);
-    const skill = await catalog.resolve_power_catalog_item("skill");
-    assert.equal(skill.has_main, true);
-    assert.equal(skill.has_config, true);
-    assert.equal(skill.has_mainview, true);
-    const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "power", "list"], {
-      encoding: "utf8",
-      env: { ...process.env, NO_COLOR: "1" },
-    });
-    assert.equal(result.status, 0, result.stderr);
-    // 断言稳定的 power_id，而不是展示名：`power list` 输出的是 Power 的 title
-    // 展示 title 属于可调整的文案。
-    assert.match(result.stdout, /^messenger\s+/mu);
-  } finally {
-    delete process.env.DC_PLATFORM_ROOT;
-    fs.rmSync(platform_root, { recursive: true, force: true });
-  }
-});
-
-/*
- * 已删除："内建 Chat Power 使用 City 持有的唯一 TOML 配置"。
- *
- * 它断言的是 `registration.power.get_channel_id / getQueueWorkerConfig /
- * resolveChannelAccount`——这三个方法全仓已不存在（Power 改为通过 City 持有的配置与
- * Page 装配，不再由 Power 实例暴露 channel 读取方法）。
- * 该能力现由 `@downcity/powers` 自己的 `scripts/chat-channel-config.test.mjs`
- *（`pnpm -C packages/implementations/powers test:chat-config`）覆盖，因此不再在这里重复。
- */
 
 test("CLI 生命周期只属于 City 且 Agent model 命令可见", () => {
   const platform_root = create_temp_root();

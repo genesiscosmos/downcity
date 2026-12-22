@@ -20,8 +20,8 @@ export interface UIResourceFailure {
   message_id: string;
   /** 绑定的 canonical view Part。 */
   part_id: string;
-  /** 原工具调用标识，用于用户/模型回查真实来源。 */
-  tool_call_id: string;
+  /** 仅历史工具发布的视图包含调用标识；正文视图按消息和 Part 回查。 */
+  tool_call_id?: string;
   /** 原 Turn；失败永远不漂移到后续运行轮。 */
   turn_id: string;
   /** 脱敏资源描述，不保存 URL query、fragment 或响应正文。 */

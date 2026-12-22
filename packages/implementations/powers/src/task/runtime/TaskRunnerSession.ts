@@ -21,7 +21,7 @@ import { authorize_task_run, authorize_task_session, TASK_EXECUTION_PROFILE } fr
  *
  * 关键点（中文）
  * - Executor、Power tools 与 system blocks 来自宿主 Agent；TaskPower 按 Session 来源排除自身。
- * - 执行器和模拟评审器都直接处理本次运行，统一委派策略禁止它们继续分派。
+ * - 执行器和模拟评审器负责本次运行，可通过 Session Power 咨询或委派。
  * - run 目录仍保留 task 专用调试消息，宿主 Session 保存实际执行历史。
  */
 export async function createTaskSessionRuntimePort(params: {

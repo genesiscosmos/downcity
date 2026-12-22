@@ -1,6 +1,6 @@
 {
   "name": "downcity",
-  "version": "1.6.25",
+  "version": "1.6.26",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -27,7 +27,8 @@
     "dev": "tsc --watch",
     "start": "node bin/index.js",
     "typecheck": "tsc --noEmit",
-    "test": "pnpm build && node --test scripts/agent-create-workspace.test.mjs scripts/agent-home.test.mjs scripts/agent-model-recovery.test.mjs scripts/agent-tui-subscription.test.mjs scripts/agent-tui.test.mjs scripts/agent-tui-navigation.test.mjs scripts/config-storage.test.mjs scripts/daemon-identity.test.mjs scripts/env-file.test.mjs scripts/logic.test.mjs scripts/resource-summary.test.mjs scripts/startup-layout.test.mjs",
+    "test": "pnpm build && pnpm test:built",
+    "test:built": "node --test --test-concurrency=3 scripts/agent-create-workspace.test.mjs scripts/agent-deletion-json.test.mjs scripts/agent-home.test.mjs scripts/agent-model-recovery.test.mjs scripts/agent-tui-subscription.test.mjs scripts/agent-tui.test.mjs scripts/agent-tui-navigation.test.mjs scripts/city-model-source.test.mjs scripts/config-storage.test.mjs scripts/daemon-identity.test.mjs scripts/downtown-url.test.mjs scripts/env-file.test.mjs scripts/logic.test.mjs scripts/resource-summary.test.mjs scripts/startup-layout.test.mjs",
     "test:startup": "pnpm build && node --test scripts/startup-layout.test.mjs",
     "test:logic": "pnpm build && node --test scripts/logic.test.mjs",
     "test:tui": "pnpm build && node --test scripts/agent-home.test.mjs scripts/agent-tui.test.mjs scripts/agent-tui-navigation.test.mjs scripts/agent-tui-subscription.test.mjs",

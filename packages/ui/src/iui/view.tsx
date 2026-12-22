@@ -143,7 +143,16 @@ function Control({ item, host }: NodeProps): ReactNode {
     // Validated descendants are consumed by their owning panel or drawing, never as roots.
     case 'Slide': case 'ListItem': case 'TabItem': case 'AccordionItem': case 'G': case 'SvgAction': case 'Circle': case 'Rect':
     case 'Line': case 'Path': case 'Polyline': case 'Polygon': case 'SvgText': return null;
-    case 'Stack': return <div key={id} style={{ display: 'flex', gap: 12, minWidth: 0, flexDirection: props.direction === 'row' ? 'row' : 'column', flexWrap: 'wrap' }}>{render(children)}</div>;
+    case 'Stack': {
+      const row = props.direction === 'row';
+      const centered = props.align === 'center';
+      // 纵向居中且以画布开头时，整组跟随画布的自然宽度，长标签在组内换行。
+      const first = children[0];
+      const canvas = centered && !row && typeof first !== 'string' && first?.tag === 'Svg' ? first : undefined;
+      return <div key={id} className="dc-iui-stack" data-direction={row ? 'row' : 'column'}
+        data-centered={centered || undefined} data-equal={props.distribute === 'equal' || undefined}
+        style={canvas ? { width: Number(canvas.props.width) } : undefined}>{render(children)}</div>;
+    }
     case 'Card': return <Card key={id} size="sm">
       {(props.title || props.description) ? <CardHeader>
         {props.title ? <CardTitle>{String(props.title)}</CardTitle> : null}
@@ -171,7 +180,8 @@ function Control({ item, host }: NodeProps): ReactNode {
       // No remote media, HTML or active links in guest-supplied Markdown.
       return /[<\[]|:\/\/|```/.test(text) ? <span key={id} style={{ whiteSpace: 'pre-wrap' }}>{text}</span> : <MarkdownView key={id} layout="embedded" text={text} />;
     }
-    case 'Button': return <Button key={id} type="button" disabled={submitting} onClick={() => session.change(id)}>{children.join('')}</Button>;
+    case 'Button': return <Button key={id} type="button" variant="default" disabled={submitting}
+      onClick={() => session.change(id)}>{children.join('')}</Button>;
     case 'Checkbox': return <Checkbox key={id} label={label} checked={Boolean(props.checked)} disabled={submitting} onCheckedChange={checked => session.change(id, checked)} />;
     case 'Switch': return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <Switch aria-label={label} checked={Boolean(props.checked)} disabled={submitting}
@@ -189,15 +199,21 @@ function Control({ item, host }: NodeProps): ReactNode {
       const options = props.options as SelectOption[];
       const value = String(props.value);
       const choose = (next: string) => session.change(id, next);
+      if (tag === 'Selector') {
+        const hide_label = props.hideLabel === true;
+        return <div key={id} className={hide_label ? 'dc-iui-presets' : 'dc-iui-choice'}>
+          {!hide_label && <span>{label}</span>}
+          <Selector aria_label={label} full_width={hide_label} value={value} on_value_change={choose} disabled={submitting}>
+            {options.map(option => <SelectorItem key={option.value} value={option.value}>{option.label}</SelectorItem>)}
+          </Selector>
+        </div>;
+      }
       return <div key={id} style={{ display: 'grid', gap: 6, minWidth: 0 }}>
         <span>{label}</span>
         {tag === 'CheckboxGroup' && <CheckboxGroup aria-label={label} value={props.value as string[]} options={options}
           disabled={submitting} onValueChange={next => session.change(id, next)} />}
         {tag === 'Select' && <Select aria-label={label} value={value} options={options} disabled={submitting} on_value_change={choose} />}
         {tag === 'RadioGroup' && <RadioGroup aria-label={label} value={value} options={options} disabled={submitting} onValueChange={choose} />}
-        {tag === 'Selector' && <Selector aria_label={label} value={value} on_value_change={choose} disabled={submitting}>
-          {options.map(option => <SelectorItem key={option.value} value={option.value}>{option.label}</SelectorItem>)}
-        </Selector>}
       </div>;
     }
     case 'Input': case 'Textarea': {
@@ -209,10 +225,19 @@ function Control({ item, host }: NodeProps): ReactNode {
         }} onChange={event => session.change(id, event.currentTarget.value)} />
       </label>;
     }
-    case 'Slider': return <div key={id}>{label} · {Number(props.value)}<Slider aria-label={label} min={Number(props.min ?? 0)} max={Number(props.max ?? 100)} step={Number(props.step ?? 1)} value={Number(props.value)} disabled={submitting} onValueChange={value => session.change(id, Number(value))} /></div>;
-    case 'Submit': return <Button key={id} type="button" disabled={!on_action || !published || busy || submitting} onClick={() => {
-      if (published && on_action) void session.submit({ label, data: props.data as Record<string, unknown> }, on_action);
-    }}>{label}</Button>;
+    case 'Slider': return <div key={id} style={{ display: 'grid', minWidth: 0, width: '100%', gap: 4 }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
+        <span>{label}</span>
+        <span style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'end' }}>{Number(props.value)}</span>
+      </div>
+      <Slider aria-label={label} style={{ width: '100%' }} min={Number(props.min ?? 0)} max={Number(props.max ?? 100)}
+        step={Number(props.step ?? 1)} value={Number(props.value)} disabled={submitting}
+        onValueChange={value => session.change(id, Number(value))} />
+    </div>;
+    case 'Submit': return <Button key={id} type="button" variant="primary" size="action"
+      disabled={!on_action || !published || busy || submitting} onClick={() => {
+        if (published && on_action) void session.submit({ label, data: props.data as Record<string, unknown> }, on_action);
+      }}>{label}</Button>;
     default: return tag satisfies never;
   }
 }

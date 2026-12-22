@@ -189,10 +189,11 @@ test("UsageService merges applied Credits and final AI usage by local day", asyn
     const settled = recent.items.find((item) => item.metering_status === "settled")
     assert.ok(settled)
     assert.equal(settled.uncached_input_tokens, 1)
-    assert.equal(settled.cached_input_tokens, 0)
+    // 测试模型只上报输入、输出和总量；明细缺失时不应显示成实测零值。
+    assert.equal(settled.cached_input_tokens, null)
     assert.equal(settled.input_tokens, 1)
     assert.equal(settled.output_tokens, 1)
-    assert.equal(settled.reasoning_tokens, 0)
+    assert.equal(settled.reasoning_tokens, null)
     assert.equal(settled.total_tokens, 2)
 
     const first_page_response = await get_recent_usage(downtown, token.user_token, "limit=2")

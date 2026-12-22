@@ -39,13 +39,16 @@ function read_json(file_path) {
 }
 
 /**
- * 写入格式化 JSON 文件。
- *
- * @param {string} file_path JSON 文件路径。
- * @param {unknown} value JSON 内容。
+ * 只在同一目录内原子替换，避免中断时留下半份清单。
  */
-function write_json(file_path, value) {
-  fs.writeFileSync(file_path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+function replace_manifest(manifest_path, text) {
+  const temporary_path = `${manifest_path}.${process.pid}.tmp`;
+  fs.writeFileSync(temporary_path, text, { flag: "wx", mode: fs.statSync(manifest_path).mode });
+  try {
+    fs.renameSync(temporary_path, manifest_path);
+  } finally {
+    fs.rmSync(temporary_path, { force: true });
+  }
 }
 
 /**
@@ -189,6 +192,10 @@ function rewrite_manifest_dependencies(manifest, versions) {
 function prepare_manifest(manifest_path) {
   const package_dir = path.dirname(manifest_path);
   const backup_path = path.join(package_dir, BACKUP_RELATIVE_PATH);
+  // 即使当前清单没有 workspace 依赖，也不能让 postpack 消费上次中断的备份。
+  if (fs.existsSync(backup_path)) {
+    throw new Error(`Unfinished pack: compare ${backup_path} with ${manifest_path} before retrying`);
+  }
   const raw_manifest = fs.readFileSync(manifest_path, "utf8");
   const manifest = JSON.parse(raw_manifest);
   const workspace_root = find_workspace_root(package_dir);
@@ -199,11 +206,8 @@ function prepare_manifest(manifest_path) {
   }
 
   fs.mkdirSync(path.dirname(backup_path), { recursive: true });
-  if (!fs.existsSync(backup_path)) {
-    fs.writeFileSync(backup_path, raw_manifest, "utf8");
-  }
-
-  write_json(manifest_path, manifest);
+  fs.writeFileSync(backup_path, raw_manifest, { flag: "wx" });
+  replace_manifest(manifest_path, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 
 /**
@@ -219,8 +223,16 @@ function restore_manifest(manifest_path) {
     return;
   }
 
-  fs.copyFileSync(backup_path, manifest_path);
-  fs.rmSync(path.dirname(backup_path), { recursive: true, force: true });
+  // 只有原清单按当前工作区版本改写后的逐字副本才可回滚；人工修改与旧备份均保留供核对。
+  const original = fs.readFileSync(backup_path, "utf8");
+  const expected = JSON.parse(original);
+  const versions = read_workspace_versions(find_workspace_root(package_dir));
+  if (!rewrite_manifest_dependencies(expected, versions) ||
+      fs.readFileSync(manifest_path, "utf8") !== `${JSON.stringify(expected, null, 2)}\n`) {
+    throw new Error(`Refusing to overwrite ${manifest_path}; compare it with ${backup_path}`);
+  }
+  replace_manifest(manifest_path, original);
+  fs.unlinkSync(backup_path);
 }
 
 const [mode, manifest_argument = "./package.json"] = process.argv.slice(2);

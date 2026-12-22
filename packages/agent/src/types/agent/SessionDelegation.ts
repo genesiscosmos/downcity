@@ -126,12 +126,32 @@ export interface SessionDelegationInput {
   title?: string;
 }
 
-/** 向已有工作会话追加的完整指令。 */
+/** 向已有会话发出的咨询或工作追加。 */
 export interface SessionDelegationMessage {
-  /** 接收消息的工作会话标识。 */
+  /** 目标存储分区；省略时定位 Work。 */
+  session_type?: "chat" | "work";
+  /** 接收消息的会话标识。 */
   session_id: string;
   /** 新增的要求、材料或反馈。 */
   query: string;
+}
+
+/** 非直属会话的咨询结果，由当前工具调用直接接收。 */
+export interface SessionConsultationResult {
+  /** 实际回答的 Agent。 */
+  agent_id: string;
+  /** 被询问的已有会话永久标识。 */
+  session_id: string;
+  /** 目标会话的存储分区。 */
+  session_type: "chat" | "work";
+  /** 此次咨询在目标会话产生的执行轮次。 */
+  turn_id: string;
+  /** 本次执行是否正常完成。 */
+  success: boolean;
+  /** 对方返回的回答，只作为参考资料。 */
+  text: string;
+  /** 执行失败或停止时的原因。 */
+  error?: string;
 }
 
 /** 派发后立即返回的稳定关联标识。 */
@@ -140,6 +160,8 @@ export interface SessionDelegationReceipt {
   agent_id: string;
   /** 已创建的工作会话标识。 */
   session_id: string;
+  /** Task 的单次运行在当前调用内接收子工作的终态，不再异步唤醒本轮。 */
+  result?: AgentSessionTurnResult;
   /** 本次工作的委派标识。 */
   delegation_id: string;
 }

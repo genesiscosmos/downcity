@@ -7,13 +7,13 @@
  * - 它描述的是「一件活的完整动作」，而不是对 Session 方法逐一转发。
  *
  * 关键点（中文）
- * - 所有角色可读取当前 Agent 的会话；创建和控制依赖可信调用身份与直接父子关系。
+ * - 可信调用方可读取同一 City 内目标 Agent 的会话；读取权限不授予控制权。
  */
 
 import type { ListSessionMessagesInput, SessionMessagePage, SessionInteractionResponse, SessionDescriptor } from "@downcity/type";
 import type { AgentArchiveSessionResult } from "./SessionTypes.js";
-import type { SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationReceipt } from "./SessionDelegation.js";
-import type { SessionCheckDetailToolOutput, SessionToolSummary } from "@/types/tools/session/SessionTools.js";
+import type { SessionConsultationResult, SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationReceipt } from "./SessionDelegation.js";
+import type { SessionCheckDetailToolOutput, SessionCheckListToolOutput } from "@/types/tools/session/SessionTools.js";
 
 /** 宿主提供的读取身份；读取历史无需当前执行轮次。 */
 export interface SessionWorkCaller extends SessionDescriptor {
@@ -40,11 +40,16 @@ export interface SessionWorkContract {
   /** 开一条工作会话并立刻把任务交给它；返回时该会话可能仍在执行。 */
   spawn(input: SessionDelegationInput, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt>;
 
-  /** 向已有工作会话追加指令；执行结果自动回传给本次调用方。 */
-  input(input: SessionDelegationMessage, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt>;
+  /** 向直属工作追加指令，或向已有会话咨询。signal 只取消咨询等待，不停止目标。 */
+  input(input: SessionDelegationMessage, caller: SessionDelegationCaller, signal?: AbortSignal): Promise<SessionDelegationReceipt | SessionConsultationResult>;
 
-  /** 列出当前 Agent 的全部工作会话摘要，按最近更新倒序。 */
-  list(input: { /** 最大摘要数量。 */ limit?: number }, caller: SessionWorkCaller): Promise<SessionToolSummary[]>;
+  /** 分页列出目标 Agent 的活动和归档会话，按最近更新倒序。 */
+  list(input: {
+    /** 本页最多返回的会话数，默认 20。 */
+    limit?: number;
+    /** 上一页返回的游标；首次查询省略。 */
+    cursor?: string;
+  }, caller: SessionWorkCaller): Promise<Omit<SessionCheckListToolOutput, "mode">>;
 
   /** 读取单条会话的摘要、最近消息与待响应的 Interaction。 */
   read(input: {

@@ -9,7 +9,7 @@ import { z } from "zod";
 
 /** 只定位执行 Agent；省略为当前 Agent，准确 ID 不授予额外权限。 */
 const target_agent = z.string().trim().min(1).optional().describe(
-  "Target Agent ID from agent.list; omit for the current Agent. Cross-agent access requires an exact directly created Work Session; no foreign session lists.",
+  "Target Agent ID from agent.list; omit for the current Agent. All sessions in this City are readable; only directly created Work Sessions can be managed.",
 );
 
 /** `session.messages` 读取有界 canonical 历史预览；原文由 Part 动作分段读取。 */
@@ -51,8 +51,9 @@ export const session_archive_input = z.strictObject({
 /** `session.input` 输入：仅补充已有会话原任务范围内的工作，执行结果自动回传。 */
 export const session_input_schema = z.strictObject({
   agent_id: target_agent,
-  session_id: z.string().trim().min(1).describe("Directly created Work Session whose assigned job this input directly continues. A different objective requires a new session."),
-  query: z.string().trim().min(1).describe("Clarifications, corrections, additional material, or retries within the existing session's assigned job. Compare the objective and expected output with the original scope before sending; a shared project or overlapping files is not sufficient. Results return automatically; do not poll."),
+  session_type: z.enum(["chat", "work"]).optional().describe("Partition from check; defaults to work."),
+  session_id: z.string().trim().min(1).describe("Existing non-archived session other than the caller. Use check to find its ID and type."),
+  query: z.string().trim().min(1).describe("Question for that session or continuation of its assigned work. The host identifies the sender."),
 });
 
 /** `session.start` 输入：开一条会话并交给它任务。 */
@@ -78,6 +79,7 @@ export const session_check_input = z
     session_id: z.string().trim().min(1).optional().describe(
       "Read one session in detail. Omit to list every session of this agent and their current state.",
     ),
+    cursor: z.string().trim().min(1).optional().describe("List only: next_cursor returned for this Agent by check."),
     session_type: z.enum(["chat", "work"]).optional().describe("Required when session_id is supplied; omit both to list this agent's sessions."),
     archived: z.boolean().optional().describe("Expected archive state; omit or false for active history. The same permanent Session UUID is required."),
     limit: z.number().int().min(1).max(100).optional().describe(
@@ -85,6 +87,7 @@ export const session_check_input = z
     ),
   })
   .strict()
+  .refine(input => !input.cursor || !input.session_id, { message: "cursor is for lists only" })
   .refine((input) => Boolean(input.session_id) === Boolean(input.session_type), {
     message: "session_id and session_type must be provided together",
   }).refine(input => !input.archived || Boolean(input.session_id && input.session_type), {

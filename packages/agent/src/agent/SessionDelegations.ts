@@ -11,7 +11,7 @@ import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import { generate_session_id } from "@/session/SessionIdentity.js";
 import { resolve_prompt_request_identity } from "@/session/loop/SessionTurnHandles.js";
 import { create_session_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
-import { SESSION_TYPE_WORK, read_session_delegation_depth } from "@downcity/type";
+import { SESSION_KIND_TASK, SESSION_TYPE_WORK, read_session_delegation_depth } from "@downcity/type";
 import { create_work_descriptor, require_direct_work_child, require_work_creator } from "./SessionWorkPolicy.js";
 import type { SessionDelegationCaller, SessionDelegationFailureContext, SessionDelegationInput, SessionDelegationMessage, SessionDelegationOptions, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
 import type { SessionWorkCaller, SessionWorkTarget } from "@/types/agent/SessionWork.js";
@@ -125,7 +125,15 @@ export class SessionDelegations implements SessionDelegationPort {
       }
       this.launch(record.delegation_id, session);
     }
-    return { agent_id: this.options.agent_id, delegation_id, session_id: record.work_session_id };
+    const receipt = { agent_id: this.options.agent_id, delegation_id, session_id: record.work_session_id };
+    if (caller.kind !== SESSION_KIND_TASK) return receipt;
+    // Task 的运行器只消费当前 Turn。等待已经启动的执行，避免在交付后再唤醒一个无人接收的 Turn。
+    await this.active.get(delegation_id);
+    const completed = await this.options.store.get(delegation_id);
+    if (!completed?.result || completed.delivery_state === "cancelled") {
+      throw new Error(`Task delegation has no available result: ${receipt.session_id}`);
+    }
+    return { ...receipt, result: completed.result };
   }
 
   /** 宿主完成 Power、Workspace 与订阅装配后显式调用；不等待工作执行结束。 */
@@ -416,7 +424,8 @@ export class SessionDelegations implements SessionDelegationPort {
       if (record.delivery_state !== "pending" || !record.result || this.suspended) return;
       phase = "delivery";
       delivery_step = "resolve_parent";
-      const parent = await this.options.get_parent_session(record.caller);
+      // Task 由 accept_input 在同轮读取结果；恢复时只保存，不触发第二次任务交付。
+      const parent = record.caller.kind === SESSION_KIND_TASK ? undefined : await this.options.get_parent_session(record.caller);
       delivery_step = "verify_record";
       record = await this.options.store.get(delegation_id);
       if (!record?.result || record.delivery_state !== "pending" || this.suspended) return;

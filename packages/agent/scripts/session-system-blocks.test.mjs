@@ -16,21 +16,22 @@ import { build_session_system_blocks } from "../bin/session/input/SessionSystem.
 test("instruction blocks keep identity, custom instruction, and Downcity core in order", () => {
   const blocks = create_instruction_system_blocks({
     agent_id: "reviewer",
-    session: { type: "chat", kind: "desktop" },
+    host_prompt: { delivery: "Use a top-level Markdown fence labeled `iui`." },
     agent_name: "Code Reviewer",
     instruction: ["你是这个项目的工程 agent。"],
   });
 
   assert.deepEqual(
     blocks.map((block) => `${block.source}:${block.name}`),
-    ["instruction:agent", "core:default"],
+    ["instruction:agent", "instruction:host", "core:default"],
   );
   assert.match(blocks[0].content, /^# Agent Identity/);
   assert.match(blocks[0].content, /You are "Code Reviewer" \(agent id: reviewer\)\./);
   assert.match(blocks[0].content, /你是这个项目的工程 agent。$/);
-  const core = blocks[1].content;
+  assert.match(blocks[1].content, /Markdown fence labeled `iui`/);
+  const core = blocks[2].content;
   assert.match(core, /^# Session Behavior/);
-  assert.match(core, /call ui\.show/);
+  assert.doesNotMatch(core, /ui\.show/);
   assert.doesNotMatch(core, /write it as a project document/);
   assert.doesNotMatch(core, /\/tmp\/downcity-project|current year|# Project Runtime|\.downcity\/(agents|memory|public)/i);
 });

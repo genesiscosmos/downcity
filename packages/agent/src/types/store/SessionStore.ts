@@ -56,6 +56,17 @@ export interface SessionStore {
   /** 将已持久化完成日志的结束时间幂等投影到目录，不加载执行器。 */
   record_turn_finished(session_id: string, finished_at: number): Promise<void>;
 
+  /** 以同一游标分页读取当前 Agent 活动和归档的 Chat、Work 会话。 */
+  list_session_history(input: Pick<AgentListSessionsInput, "limit" | "cursor">): Promise<{
+    /** 当前页的会话摘要及各自的存储分区。 */
+    items: Array<AgentSessionSummaryPage["items"][number] & {
+      /** 为真时必须通过归档入口读取会话。 */
+      archived: boolean;
+    }>;
+    /** 目标 Agent 的后续页游标；无更多会话时省略。 */
+    next_cursor?: string;
+  }>;
+
   /** 返回活动 Session 摘要页。 */
   list_sessions(
     input: AgentListSessionsInput | undefined,

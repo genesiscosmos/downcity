@@ -6,19 +6,20 @@
  * - 按可信 caller 核验访问范围，不缓存会话，也不持有存储。
  *
  * 关键点（中文）
- * - 清单包含当前 Agent 的全部分类；详情和历史直接读取存储，不恢复执行器。
+ * - 清单包含目标 Agent 的活动和归档会话；详情和历史直接读取存储，不恢复执行器。
  * - `spawn` 不等待 Turn 结束：派活的意义就是 Agent 会话立刻能继续。
  * - 详情按最近消息分页读取，让对话能回答「它做了什么」，而不把整段历史塞进上下文。
  */
 
 import type { ListSessionMessagesInput, SessionMessagePage, SessionInteractionResponse, SessionDescriptor } from "@downcity/type";
 import type { AgentArchiveSessionResult } from "@/types/agent/SessionTypes.js";
-import type { SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationPort, SessionDelegationReceipt } from "@/types/agent/SessionDelegation.js";
+import type { SessionConsultationResult, SessionDelegationCaller, SessionDelegationInput, SessionDelegationMessage, SessionDelegationPort, SessionDelegationReceipt } from "@/types/agent/SessionDelegation.js";
 import { SESSION_TYPE_WORK, normalize_session_descriptor } from "@downcity/type";
 import type { SessionStore } from "@/types/store/SessionStore.js";
 import { project_session_interaction } from "@/session/messages/SessionInteractionProjection.js";
 import type { SessionWorkCaller, SessionWorkContract } from "@/types/agent/SessionWork.js";
 import type { SessionCheckDetailToolOutput, SessionToolState, SessionToolSummary } from "@/types/tools/session/SessionTools.js";
+import { consult_session } from "./SessionConsultation.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 
 /** 清单默认返回的会话数量上限。 */
@@ -50,10 +51,8 @@ export interface SessionWorkListEntry extends SessionDescriptor {
 export interface SessionWorkOptions {
   /** 拥有这些会话的 Agent 稳定标识。 */
   agent_id: string;
-  /** 列出活动会话摘要，`limit` 由本模块归一化后传入。 */
-  list_sessions: (input: { limit: number }) => Promise<{
-    items: SessionWorkListEntry[];
-  }>;
+  /** 在目标 Agent 的会话目录中混合分页，包含活动和归档记录。 */
+  list_sessions: SessionStore["list_session_history"];
   /** 恢复单条会话的运行时实例。 */
   get_session: (session_id: string, type: string) => Promise<AgentSession>;
   /** 只读取集合已有实例的权威状态，不恢复目标执行器。 */
@@ -83,23 +82,35 @@ export class SessionWork implements SessionWorkContract {
     return await this.options.delegations.spawn(input, caller);
   }
 
-  /** 继续已有的工作会话，复用持久化派发与结果回传。 */
-  async input(input: SessionDelegationMessage, caller: SessionDelegationCaller): Promise<SessionDelegationReceipt> {
-    // 委派服务在恢复目标前校验静态身份与原创建记录，直接 SDK 调用也经过同一门禁。
-    return await this.options.delegations.input(input, caller);
+  /** 直属工作追加沿用委派回传；其他会话在原上下文回答，不形成父子关系。 */
+  async input(input: SessionDelegationMessage, caller: SessionDelegationCaller, signal?: AbortSignal): Promise<SessionDelegationReceipt | SessionConsultationResult> {
+    if (!caller.turn_id || !caller.execution_id || !caller.tool_call_id || !input.query.trim()) {
+      throw new Error("session.input requires an active Session tool call and a query");
+    }
+    const session_type = input.session_type ?? "work";
+    if (caller.agent_id === this.options.agent_id && caller.session_id === input.session_id) {
+      throw new Error("session_input_self: cannot consult the calling Session");
+    }
+    const view = await this.read_target({ session_id: input.session_id, session_type }, caller);
+    if (view.archived) throw new Error("session_archived: cannot send input to an archived Session");
+    const parent = view.metadata.parent;
+    if (session_type === "work" && parent?.agent_id === caller.agent_id && parent.session_id === caller.session_id) {
+      return await this.options.delegations.input(input, caller);
+    }
+    signal?.throwIfAborted();
+    const target = await this.options.get_session(input.session_id, session_type);
+    return await consult_session(target, this.options.agent_id, input, caller, signal);
   }
 
-  /** 列出当前 Agent 的全部活动会话，不按委派角色过滤。 */
-  async list(input: { /** 最大摘要数量。 */ limit?: number }, caller: SessionWorkCaller): Promise<SessionToolSummary[]> {
-    if (!caller?.session_id || caller.agent_id !== this.options.agent_id) {
-      throw new Error("session_target_forbidden: cannot list another Agent's sessions");
-    }
+  /** 只为本页记录补充实时状态；游标由目标 Agent 的存储校验。 */
+  async list(input: Parameters<SessionWorkContract["list"]>[0], caller: SessionWorkCaller) {
+    if (!caller?.agent_id || !caller.session_id) throw new Error("session_context_required");
     const page = await this.options.list_sessions({
       limit: normalize_limit(input?.limit, DEFAULT_SESSION_LIMIT),
+      cursor: input?.cursor,
     });
     const summaries: SessionToolSummary[] = [];
     for (const item of page.items) {
-
       const pending_interaction_count = await this.count_pending(item);
       const runtime = !item.archived ? await this.options.read_runtime(item.id, item.type) : undefined;
       summaries.push({
@@ -119,7 +130,7 @@ export class SessionWork implements SessionWorkContract {
         pending_interaction_count,
       });
     }
-    return summaries;
+    return { sessions: summaries, ...(page.next_cursor ? { next_cursor: page.next_cursor } : {}) };
   }
 
   /** 读取单条会话的摘要、最近消息与待响应 Interaction。 */
@@ -250,7 +261,7 @@ export class SessionWork implements SessionWorkContract {
     }
   }
 
-  /** 准确 UUID 只定位记录；跨 Agent 读取逐次校验直接父子关系及原创建快照。 */
+  /** 宿主限定同一 City 的可信调用方；只读请求逐次核验目标 Agent、UUID 与分类。 */
   private async read_target(input: Parameters<SessionWorkContract["read"]>[0], caller: SessionWorkCaller) {
     if (!caller?.agent_id || !caller.session_id) throw new Error("session_context_required");
     const view = input.archived
@@ -258,10 +269,6 @@ export class SessionWork implements SessionWorkContract {
       : await this.options.read_session(input.session_id, input.session_type);
     if (view.metadata.agent_id !== this.options.agent_id || view.metadata.session_id !== input.session_id
       || view.metadata.type !== input.session_type) throw new Error("session_address_conflict");
-    if (caller.agent_id !== this.options.agent_id) {
-      await this.options.delegations.require_child({ ...view.metadata, id: input.session_id,
-        ...normalize_session_descriptor(view.metadata) }, caller);
-    }
     return view;
   }
 

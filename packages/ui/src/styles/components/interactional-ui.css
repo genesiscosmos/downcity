@@ -1,0 +1,70 @@
+/** IUI 的操作和导航沿用当前 Surface 的状态色，不改变宿主的通用控件。 */
+@layer components {
+  .dc-iui-stack {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+    gap: 12px;
+  }
+  .dc-iui-stack[data-direction="row"], .dc-iui-choice {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    min-width: 0;
+    gap: 8px;
+  }
+  .dc-iui-stack[data-direction="column"][data-centered] {
+    width: 100%;
+    margin-inline: auto;
+    align-items: center;
+  }
+  .dc-iui-stack[data-direction="column"][data-centered] > span {
+    max-width: 100%;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .dc-iui-stack[data-direction="row"][data-centered] { justify-content: center; }
+
+  /* 等分直接子项；容器窄到放不下最小操作宽度时按行重排。 */
+  .dc-iui-stack[data-equal] {
+    display: grid;
+    width: 100%;
+    column-gap: min(8px, 3%);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 1fr));
+    grid-auto-rows: 1fr;
+    align-items: stretch;
+  }
+  .dc-iui-stack[data-equal] > * { min-width: 0; }
+  .dc-iui-choice { justify-content: space-between; }
+  .dc-iui-presets {
+    width: min(100%, 16rem);
+    min-width: 0;
+    margin-inline: auto;
+  }
+
+  /* 未配置卡片 Surface 时，卡片本身已使用 fill，内部控件从下一档起绘制。 */
+  :where([data-slot="interactional-ui"]) .dc-card > .dc-surface-content:not([data-surface]) {
+    --button-default-background: var(--fill-hover);
+    --button-default-hover-background: var(--fill-pressed);
+    --button-default-pressed-background: var(--selected-fill-hover);
+    --navigation-background: var(--fill-hover);
+  }
+
+  /* Selector 和 Tabs 共用胶囊底座，选中项用画布色，与悬停填充区分。 */
+  :where([data-slot="interactional-ui"]) .dc-selector {
+    --navigation-selected-background: var(--background);
+  }
+}
+
+/* 仅等分组内允许默认按钮随文字增高，覆盖按钮的固定高度与单行工具类。 */
+@layer utilities {
+  .dc-iui-stack[data-equal] > .dc-button {
+    height: auto;
+    min-height: var(--ui-control-height-34);
+    padding: var(--ui-spacing) min(4%, var(--ui-control-padding-x-compact));
+    white-space: normal;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+}

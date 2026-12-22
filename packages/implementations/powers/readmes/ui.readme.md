@@ -4,17 +4,14 @@ UI Power 在 Desktop 回复中显示 Interactional UI（IUI）。例如，向 Ag
 
 ## 发布
 
-`ui.show` 接收两个字符串：先写 `content`（完整 IUI 源码），再写 `fallback_text`（脱离界面也能理解的文字摘要）。成功回执中的 `published: true` 表示界面已发布，无需重复发送。
-
-下面是一段 `content`，对应的摘要可以写成“按 30 人天估算，3 人需要 10 个工作日”。
+在 Agent 的 Markdown 正文中用独立的 `iui` 围栏插入界面。生成时可预览，校验通过后才能提交。普通文档、引用和用户输入中的示例只作为文本展示。
 
 ````md
-### 预计工期
+按 30 人天估算，3 人需要 10 个工作日。
 
-```iui-js
+```iui
 const [people, set_people] = useState(3)
 const days = Math.ceil(30 / people)
-```
 
 <Slider label="团队人数" min={1} max={10} step={1}
         value={people} onChange={set_people} />
@@ -22,9 +19,10 @@ const days = Math.ceil(30 / people)
 <Text>{people} 人，预计 {days} 个工作日</Text>
 
 <Submit label="请检查这份排期" data={{ people, days }} />
+```
 ````
 
-用空行分隔 Markdown 段落、独立的 `iui-js` 围栏和 JSX 元素。JSX 支持多行。只在顶层用 `const [name, set_name] = useState(initial)` 声明状态，计算结果写在 JSX 表达式中，静态 Markdown 不会跟随输入变化。动态列表的每一项使用稳定的业务 `key`。
+用空行分隔顶部声明和 JSX 元素。如果直接使用含 `iui-js` 围栏的 SDK 源码，外层 `iui` 围栏使用四个反引号。JSX 支持多行。只在顶层用 `const [name, set_name] = useState(initial)` 声明状态，计算结果写在 JSX 表达式中，静态 Markdown 不会跟随输入变化。动态列表的每一项使用稳定的业务 `key`。
 
 ## 交互
 

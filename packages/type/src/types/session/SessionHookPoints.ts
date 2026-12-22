@@ -18,6 +18,9 @@ export const SESSION_HOOK_POINTS = Object.freeze({
   /** 每步请求前允许 Hook 追加参考 blocks 或提交必要同源更正；重试复用原输入。 */
   turn_context: "session.turn_context",
 
+  /** 将模型正文中完整的 IUI 围栏校验并转换为单个视图；无处理器时保留普通 Markdown。 */
+  iui_view: "session.iui_view",
+
   /** 模型与工具执行开始或暂停时通知 Hook；不持久化、不重放。 */
   execution_state: "session.execution_state",
 

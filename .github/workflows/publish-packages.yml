@@ -52,9 +52,27 @@ jobs:
         run: pnpm release:check
       - name: Build, typecheck and audit all packages
         run: pnpm packages:prepare -- --output-dir "$RUNNER_TEMP/npm-release"
-      - name: Check file tools
+      # 使用准备阶段的构建输出，任一检查失败都不上传发布产物。
+      - name: Check CLI commands, storage and daemon identity
+        run: pnpm -C packages/cli test:built
+      - name: Check Agent persistence and context handling
+        working-directory: packages/agent
+        run: >-
+          node --test scripts/session-storage-sqlite.test.mjs scripts/session-initialization.test.mjs
+          scripts/session-turn-context.test.mjs scripts/session-executor-context-pressure.test.mjs
+      - name: Check City file tools, Power projects and hooks
         working-directory: packages/city
-        run: node --test test/file-tools.test.mjs
+        run: >-
+          node --test test/file-tools.test.mjs test/project-store.test.mjs test/city-power-project.test.mjs
+          test/hook-store.test.mjs test/hook-watch.test.mjs test/hook-deadline.test.mjs
+      - name: Check Power entry points, skills and Messenger
+        working-directory: packages/implementations/powers
+        run: >-
+          node --test scripts/power-subpaths.test.mjs scripts/skill-power.test.mjs
+          scripts/messenger-storage.test.mjs scripts/messenger-delivery.test.mjs
+      - name: Check usage accounting
+        working-directory: packages/implementations/services
+        run: node --test test/usage/usage.test.mjs
       - name: Check UI package
         working-directory: packages/ui
         run: node --test test/*.test.mjs

@@ -61,7 +61,9 @@ export function IUIDrawing({ node, disabled, activate }: DrawingProps) {
     }
 
     const fill = drawing_color(props.fill, 'none');
-    const stroke = drawing_color(props.stroke, 'foreground');
+    // 填色图形无需额外轮廓；线条、空心图形和指定了线宽的轮廓默认使用前景色。
+    const outline = fill === 'none' || props.strokeWidth !== undefined;
+    const stroke = drawing_color(props.stroke, outline ? 'foreground' : 'none');
     const stroke_width = (props.strokeWidth as number) ?? 2;
     switch (tag) {
       case 'Circle':
@@ -87,7 +89,7 @@ export function IUIDrawing({ node, disabled, activate }: DrawingProps) {
 
   return (
     <svg role="group" aria-label={node.props.label as string} viewBox={`0 0 ${width} ${height}`}
-      width={width} height={height} style={{ display: 'block', width: '100%', maxWidth: width, height: 'auto' }}>
+      width={width} height={height} style={{ display: 'block', width: '100%', maxWidth: width, height: 'auto', marginInline: 'auto' }}>
       {node.children.map(render)}
     </svg>
   );

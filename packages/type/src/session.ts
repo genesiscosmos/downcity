@@ -25,6 +25,7 @@ export {
 } from "./types/session/SessionUserContextTags.js";
 export * from "./types/session/SessionInteraction.js";
 export type * from "./types/session/SessionAction.js";
+export { iui_fence_source, is_closed_iui_fence } from "./types/session/IUIFence.js";
 export { SESSION_HOOK_POINTS } from "./types/session/SessionHookPoints.js";
 export {
   is_action_result,

@@ -138,6 +138,8 @@ export interface SessionUserMessage extends SessionMessageBase {
 
 /** Agent 普通文本 Part。 */
 export interface SessionAgentTextPart extends SessionTextContent {
+  /** 仅限 Session 确认的流式原生围栏，正式提交时转换为 View 或撤去预览标记。 */
+  preview?: "iui";
   /** Agent Message 内稳定的 Part 标识。 */
   part_id: string;
   /** Assistant Part 在当前 Message 中的不可变线性顺序，从 1 开始。 */
