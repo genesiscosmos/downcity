@@ -36,7 +36,8 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   const calls = [];
   const model = new MockModelClient({ id: "local", generate: async () => ({ text: "ok" }) });
   const agent = new Agent({ id: "host", model });
-  const city = new City({ name: "store", agents: [agent], storage: new LocalStorageProvider(root),
+  const storage = new LocalStorageProvider(root);
+  const city = new City({ name: "store", agents: [agent], storage,
     workspaces: [new Workspace({ id: "demo", path: root })], powers: [inventory],
     runtime: { program_executor: async ({ data }) => {
       calls.push(data.id);
@@ -53,6 +54,12 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   await assert.rejects(agent.hooks.save({ ...rule("a"), on: { watch: "inventory.changed" } }), /input_invalid/);
   await agent.hooks.save(rule("a"));
   await agent.hooks.save(rule("b"));
+  const hook_scope = storage.open_scope(["agents", agent.id, "hooks"]);
+  const definitions = (await hook_scope.files.read_directory(".")).filter(entry => entry.name.endsWith(".toml")).map(entry => entry.name).sort();
+  assert.deepEqual(definitions, ["a.toml", "b.toml"]);
+  const definition_text = (await hook_scope.files.read_file("a.toml")).toString("utf8");
+  assert.match(definition_text, /\[on\]/u);
+  assert.doesNotMatch(definition_text, /runs|cursor|request_id/u);
   await emit("a", "block");
   await until(() => calls.includes("block"));
   await emit("a", "later");

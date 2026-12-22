@@ -25,7 +25,13 @@ export interface WorkerModuleManifest {
   readonly body: string;
 }
 
-const entry = "src/power.ts";
+/** 只允许一个入口；旧工程不改写虚拟文件名，以保留相对导入和已审批摘要。 */
+export function worker_entry(files: Readonly<Record<string, string>>): string {
+  const current = Object.hasOwn(files, "index.ts");
+  const legacy = Object.hasOwn(files, "src/power.ts");
+  if (current === legacy) throw new Error("project_entry_invalid");
+  return current ? "index.ts" : "src/power.ts";
+}
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
 
 /** 目录只接受静态字面量，不能通过 getter、展开、动态键或重复赋值替换审批字段。 */
@@ -60,19 +66,20 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
 
 /** 仅从工程内解析相对具名导入。每个辅助文件只导出函数，单独闭包保持局部名称。 */
 export function compile_worker_module(files: Readonly<Record<string, string>>): WorkerModuleManifest {
+  const entry = worker_entry(files);
   const modules = new Map<string, string>();
   const visiting = new Set<string>();
   const bodies: string[] = [];
   const metadata = new Map<string, string>();
   let actions: WorkerActionManifest[] = [];
   for (const path of Object.keys(files)) {
-    if (!/^(?:README\.md|package\.json|src\/(?:[\w-]+\/)*[\w-]+\.ts)$/u.test(path)) throw new Error(`project_file_denied: ${path}`);
+    if (!/^(?:index\.ts|README\.md|package\.json|src\/(?:[\w-]+\/)*[\w-]+\.ts)$/u.test(path)) throw new Error(`project_file_denied: ${path}`);
   }
 
   function load(path: string): string {
     if (modules.has(path)) return modules.get(path)!;
     if (visiting.has(path)) throw new Error(`project_import_cycle: ${path}`);
-    if (!Object.hasOwn(files, path) || !path.startsWith("src/")) throw new Error(`project_file_missing: ${path}`);
+    if (!Object.hasOwn(files, path) || (path !== entry && !path.startsWith("src/"))) throw new Error(`project_file_missing: ${path}`);
     visiting.add(path);
     const file = ts.createSourceFile(path, files[path]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
     const errors = ts.transpileModule(files[path]!, { fileName: path, reportDiagnostics: true,

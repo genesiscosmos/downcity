@@ -28,7 +28,7 @@ import { Session } from "@/session/Session.js";
 import type { SessionRemovalEvent } from "@/types/agent/SessionRemoval.js";
 import type { SessionPort } from "@/types/session/SessionPort.js";
 import type { SessionComposer } from "@/types/session/SessionComposer.js";
-import { create_instruction_system_blocks } from "@/agent/AgentInstructions.js";
+import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
 import { DefaultSessionComposer } from "@/session/input/composer/DefaultSessionComposer.js";
 import type { SessionStore } from "@/types/store/SessionStore.js";
 import type { SessionStorage } from "@/types/store/SessionStorage.js";
@@ -88,10 +88,8 @@ type AgentSessionsOptions = {
    */
   logger: Logger;
 
-  /**
-   * 当前静态 instruction 文本集合。
-   */
-  get_instruction: () => string[];
+  /** 使用当前身份和宿主规则组装会话指令，允许执行配置覆盖个人指令。 */
+  get_instruction_blocks: (session: SessionDescriptor, instruction?: readonly string[]) => AgentSessionSystemBlock[];
 
   /**
    * 当前 agent 使用的本地 Session 类。
@@ -120,7 +118,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   private readonly get_agent_description: AgentSessionsOptions["get_agent_description"];
   private readonly resolve_session_context: AgentSessionsOptions["resolve_session_context"];
   private readonly logger: Logger;
-  private readonly get_instruction: AgentSessionsOptions["get_instruction"];
+  private readonly get_instruction_blocks: AgentSessionsOptions["get_instruction_blocks"];
   private session_class: AgentSessionConstructor;
   private behavior_revision = 0;
   private readonly acquire_execution?: () => () => void;
@@ -168,7 +166,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     this.get_agent_description = options.get_agent_description;
     this.resolve_session_context = options.resolve_session_context;
     this.logger = options.logger;
-    this.get_instruction = options.get_instruction;
+    this.get_instruction_blocks = options.get_instruction_blocks;
     this.session_class = options.session_class || Session;
     this.session_composer = options.session_composer ?? new DefaultSessionComposer();
     this.agent = options.agent;
@@ -787,11 +785,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     // 可信配置的模型在装配时固定；未指定时保留 Agent 引用，继续逐轮读取其当前模型。
     const execution_model = profile?.resources.model;
     const assert_profile = () => { if (profile) this.execution_profiles.assert_registered(profile.reference); };
-    const instruction_blocks = () => create_instruction_system_blocks({
-      session: resolved_descriptor,
-      agent_id: this.agent_id, agent_name: this.get_agent_name(), role: this.get_agent_role?.(),
-      description: this.get_agent_description(), instruction: profile?.resources.instruction ?? this.get_instruction(),
-    });
+    const instruction_blocks = () => this.get_instruction_blocks(resolved_descriptor, profile?.resources.instruction);
 
     const context = this.resolve_session_context({
       ...(input ? { ...normalize_session_descriptor(input) } : {}),

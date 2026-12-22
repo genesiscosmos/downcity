@@ -2,7 +2,7 @@
  * Skill 扫描根类型定义。
  *
  * 关键点（中文）
- * - Skill 的权威来源是 Agent 私有目录；`project` 与 `home` 只是额外可读来源。
+ * - Skill 的权威来源是 City 共享目录；`project` 与 `home` 只是额外可读来源。
  * - 该类型只表达结构与优先级，不耦合任何扫描实现。
  */
 
@@ -10,11 +10,11 @@
  * Skill 扫描根来源类型。
  *
  * 说明（中文）
- * - `agent`：当前 Agent 私有目录，默认可用集合。
+ * - `city`：City 共享目录，非默认可用集合。
  * - `project`：当前 Workspace 的 `.agents/skills`。
  * - `home`：用户目录的 `~/.agents/skills`。
  */
-export type SkillRootSource = "agent" | "project" | "home";
+export type SkillRootSource = "city" | "project" | "home";
 
 /**
  * Skill 扫描根目录。

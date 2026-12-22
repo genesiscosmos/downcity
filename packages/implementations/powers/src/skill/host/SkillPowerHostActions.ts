@@ -1,12 +1,5 @@
-/**
- * Skill Power 的宿主管理 actions。
- *
- * 关键点（中文）
- * - 权威数据是 Agent 技能目录 `agents/<agent-id>/skills`。
- * - 可关联来源只有用户目录 `~/.agents/skills`；聊天文件入口可核对宿主登记项目的 Skill 来源。
- * - 动作不依赖 Agent 运行实例，Agent 列表由宿主作为只读能力注入。
- */
-
+/** 共享目录只提供快照和读取；Agent 授权操作仅适用于 MCP。 */
+import { read_skill_file } from "../runtime/SkillFile.js";
 import fs from "fs-extra";
 import type { McpRuntime } from "@/mcp/runtime/McpRuntime.js";
 import path from "node:path";
@@ -14,25 +7,16 @@ import { createHash as create_hash } from "node:crypto";
 import type { PowerJsonValue, PowerLifecycleContext } from "@downcity/city/power";
 import { listSkills } from "@/skill/Action.js";
 import { resolveSkillPowerOptions } from "@/skill/Config.js";
-import { assert_safe_agent_id, create_skill_root_context } from "@/skill/runtime/AgentRoot.js";
-import type { SkillRootContext } from "@/skill/runtime/Paths.js";
+import { create_skill_root_context } from "@/skill/runtime/AgentRoot.js";
 import type { SkillSummary } from "@/skill/types/SkillCommand.js";
 import type {
   SkillPageAvailableItem,
-  SkillPageItem,
-  SkillPageLinkInput,
-  SkillPageMutationResult,
   SkillPageReadInput,
-  SkillPageRemoveInput,
   SkillPageSnapshot,
 } from "@/skill/types/SkillPage.js";
-
-/** 宿主动作运行所需的稳定路径事实。 */
 export interface SkillPowerHostRuntime {
-  /**
-   * Agent 技能目录根，即 `<data_root_path>/agents`。
-   */
-  agents_root: string;
+  /** 由 City 绑定的本地数据根。 */
+  data_root_path: string;
   /** Owned MCP service supplying safe summaries and persisted Agent assignments. */
   mcp_runtime: McpRuntime;
 }
@@ -64,32 +48,17 @@ export function register_skill_power_host_actions(
     run: async () => as_json(await create_snapshot(context, runtime)),
   });
   context.power.action({
-    id: "skill.read_home",
+    id: "skill.read_shared",
     run: async (input) => as_json(await read_discovered_skill(
-      list_home_skills(runtime), read_required_string(input, "skill_id"),
+      list_shared_skills(runtime), read_required_string(input, "skill_id"),
     )),
   });
   context.power.action({
     id: "skill.read",
     run: async (input) => as_json(await read_skill(context, runtime, read_read_input(input))),
   });
-  context.power.action({
-    id: "skill.link",
-    run: async (input) => as_json(await link_skill(context, runtime, read_link_input(input))),
-  });
-  context.power.action({
-    id: "skill.remove",
-    run: async (input) =>
-      as_json(await remove_skill(context, runtime, read_remove_input(input))),
-  });
 }
 
-/**
- * 读取全部 Agent 及其已绑定 Skill，以及用户目录里可关联的 Skill。
- *
- * 关键点（中文）：资源页与详情 共用这一份快照；写操作后重算同一份结果，
- * 因此关联状态随操作一起刷新。
- */
 async function create_snapshot(
   context: PowerLifecycleContext,
   runtime: SkillPowerHostRuntime,
@@ -98,11 +67,9 @@ async function create_snapshot(
   const views = await Promise.all(agents.map(async (agent) => ({
     agent_id: agent.agent_id,
     name: agent.name,
-    skills: list_agent_skills(runtime, agent.agent_id),
     mcp_server_ids: await runtime.mcp_runtime.assignments.read(agent.agent_id),
   })));
-
-  const available = list_home_skills(runtime).map((skill) => to_available_item(skill, []));
+  const available = list_shared_skills(runtime).map(to_available_item);
   return {
     success: true,
     agents: views,
@@ -110,186 +77,46 @@ async function create_snapshot(
       ...server,
       linked_agent_ids: views.filter((view) => view.mcp_server_ids.includes(server.id)).map((view) => view.agent_id),
     })),
-    available: available.map((skill) => ({
-      ...skill,
-      linked_agent_ids: views
-        .filter((view) => view.skills.some((bound) => bound.resource_id === skill.resource_id))
-        .map((view) => view.agent_id),
-    })),
+    available,
   };
 }
 
-/** 读取用户目录中的全部 Skill。 */
-function list_home_skills(runtime: SkillPowerHostRuntime): SkillSummary[] {
-  return listSkills({
-    scope: "home",
-    context: create_home_context(runtime),
-    options: resolveSkillPowerOptions(),
-  }).skills;
+/** 全局资源页不拼接任何项目目录；项目仅在当前会话按需读取。 */
+function list_shared_skills(runtime: SkillPowerHostRuntime): SkillSummary[] {
+  return listSkills({ scope: "all", context: create_skill_root_context(runtime), options: resolveSkillPowerOptions() }).skills;
 }
 
-/** 读取一个 Agent 技能目录下已绑定的 Skill。 */
-function list_agent_skills(
-  runtime: SkillPowerHostRuntime,
-  agent_id: string,
-): SkillPageItem[] {
-  return listSkills({
-    scope: "agent",
-    context: create_agent_context(runtime, agent_id),
-    options: resolveSkillPowerOptions(),
-  }).skills.map(to_page_item);
-}
-
-/** 重新发现后读取一个 Skill，避免信任 Renderer 传入的本地路径。 */
 async function read_skill(
   context: PowerLifecycleContext,
   runtime: SkillPowerHostRuntime,
   input: SkillPageReadInput,
 ) {
-  const root = create_agent_context(runtime, input.agent_id);
+  const root = create_skill_root_context(runtime);
   const options = resolveSkillPowerOptions();
-  const skills = listSkills({ scope: "agent", context: root, options }).skills;
+  const skills = listSkills({ scope: "city", context: root, options }).skills;
   const expected_path = input.expected_path;
-  if (!expected_path) return await read_discovered_skill(skills, input.skill_id);
+  if (!expected_path) return await read_discovered_skill(list_shared_skills(runtime), input.skill_id);
   // 聊天入口可引用 lookup 的 home/project 来源；只在已有发现根中核对 ID 与路径。
   skills.push(...listSkills({ scope: "home", context: root, options }).skills);
   if (input.workspace_id) {
     const workspace = (await context.system.list_workspaces()).find(item => item.workspace_id === input.workspace_id);
-    if (workspace) skills.push(...listSkills({ scope: "project", context: { ...root, workspace_path: workspace.workspace_path }, options }).skills);
+    if (workspace && path.isAbsolute(workspace.workspace_path)) skills.push(...listSkills({ scope: "project", context: { ...root, workspace_path: workspace.workspace_path }, options }).skills);
   }
   const matches = skills.filter(skill => skill.id === input.skill_id && path.resolve(skill.skill_md_path) === path.resolve(expected_path));
   return await read_discovered_skill(matches, input.skill_id);
 }
 
-/** 把用户目录中的 Skill 软链接进 Agent 技能目录。 */
-async function link_skill(
-  context: PowerLifecycleContext,
-  runtime: SkillPowerHostRuntime,
-  input: SkillPageLinkInput,
-): Promise<SkillPageMutationResult> {
-  const skill = list_home_skills(runtime).find((item) => item.id === input.skill_id);
-  if (!skill) {
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: false,
-      error: `Skill not found in home directory: ${input.skill_id}`,
-    };
-  }
-
-  const link_path = path.join(resolve_agent_skill_dir(runtime, input.agent_id), skill.id);
-  try {
-    await fs.ensureDir(path.dirname(link_path));
-    // Exclusive creation preserves independent copies, existing links and undiscovered entries.
-    await fs.symlink(skill.directory_path, link_path, "junction");
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: true,
-    };
-  } catch (reason) {
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: false,
-      error: to_error_message(reason),
-    };
-  }
-}
-
-/**
- * 从 Agent 技能目录移除一个 Skill。
- *
- * 关键点（中文）：只删除 Agent 目录内的条目；软链接只删链接本身，不动用户目录。
- */
-async function remove_skill(
-  context: PowerLifecycleContext,
-  runtime: SkillPowerHostRuntime,
-  input: SkillPageRemoveInput,
-): Promise<SkillPageMutationResult> {
-  const exists = list_agent_skills(runtime, input.agent_id)
-    .some((skill) => skill.id === input.skill_id);
-  if (!exists) {
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: false,
-      error: `Skill not found: ${input.skill_id}`,
-    };
-  }
-
-  try {
-    await fs.remove(
-      path.join(resolve_agent_skill_dir(runtime, input.agent_id), input.skill_id),
-    );
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: true,
-    };
-  } catch (reason) {
-    return {
-      ...await create_snapshot(context, runtime),
-      operation_success: false,
-      error: to_error_message(reason),
-    };
-  }
-}
-
-/** 解析目标 Agent 的 Skill 目录，并拒绝非法 Agent ID。 */
-function resolve_agent_skill_dir(
-  runtime: SkillPowerHostRuntime,
-  agent_id_input: string,
-): string {
-  const agent_id = String(agent_id_input || "").trim();
-  assert_safe_agent_id(agent_id);
-  return path.join(runtime.agents_root, agent_id, "skills");
-}
-
-/** 构造某个 Agent 的扫描上下文。 */
-function create_agent_context(
-  runtime: SkillPowerHostRuntime,
-  agent_id: string,
-): SkillRootContext {
-  return create_skill_root_context({
-    agent_skill_dir: resolve_agent_skill_dir(runtime, agent_id),
-    agent_id,
-    workspace_path: process.cwd(),
-  });
-}
-
-/** 构造用户目录扫描上下文。 */
-function create_home_context(runtime: SkillPowerHostRuntime): SkillRootContext {
-  return create_skill_root_context({
-    agent_skill_dir: "",
-    agent_id: "",
-    workspace_path: process.cwd(),
-  });
-}
-
-/** 把内部摘要投影为已绑定列表条目。 */
-function to_page_item(skill: SkillSummary): SkillPageItem {
-  return {
-    ...resource_identity(skill),
-    id: skill.id,
-    name: skill.name,
-    description: skill.description,
-    is_link: skill.is_link,
-    ...(skill.link_target ? { link_target: skill.link_target } : {}),
-    allowed_tools: [...skill.allowed_tools],
-  };
-}
-
-/** 把内部摘要投影为可关联列表条目。 */
 function to_available_item(
   skill: SkillSummary,
-  linked_agent_ids: string[],
 ): SkillPageAvailableItem {
   return {
     ...resource_identity(skill),
     id: skill.id,
     name: skill.name,
     description: skill.description,
-    linked_agent_ids,
+    source: skill.source,
   };
 }
-
-/** Resolve aliases to the actual resource; source paths are display-only renderer metadata. */
 function resource_identity(skill: SkillSummary) {
   const canonical_path = fs.realpathSync(skill.directory_path);
   return {
@@ -303,7 +130,7 @@ async function read_discovered_skill(skills: SkillSummary[], skill_id: string) {
   const target = skills.find((skill) => skill.id === skill_id);
   if (!target) return { success: false, error: `Skill not found: ${skill_id}` };
   try {
-    return { success: true, content: await fs.readFile(target.skill_md_path, "utf-8") };
+    return { success: true, content: read_skill_file(target.source, target.source_root, target.skill_md_path) };
   } catch (reason) {
     return { success: false, error: to_error_message(reason) };
   }
@@ -335,23 +162,6 @@ function read_read_input(input: PowerJsonValue | undefined): SkillPageReadInput 
   };
 }
 
-/** 解析关联输入。 */
-function read_link_input(input: PowerJsonValue | undefined): SkillPageLinkInput {
-  return {
-    agent_id: read_required_string(input, "agent_id"),
-    skill_id: read_required_string(input, "skill_id"),
-  };
-}
-
-/** 解析删除输入。 */
-function read_remove_input(input: PowerJsonValue | undefined): SkillPageRemoveInput {
-  return {
-    agent_id: read_required_string(input, "agent_id"),
-    skill_id: read_required_string(input, "skill_id"),
-  };
-}
-
-/** 把未知失败转换为稳定错误文本。 */
 function to_error_message(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
 }

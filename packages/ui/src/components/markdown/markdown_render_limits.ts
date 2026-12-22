@@ -1,30 +1,35 @@
-/** Markdown 渲染前的输入保护。 */
+/** Markdown 阅读策略：静态文档按需排版，频繁更新的消息限制解析量。 */
+import type { MarkdownViewProps } from "./markdown_view_types";
 
-/** Markdown 单条内容允许解析的最大字符数。 */
-export const MARKDOWN_MAX_CHARACTERS = 128 * 1024;
+/** 嵌入和流式内容的解析上限，也是静态文档启用分段排版的阈值。 */
+export const MARKDOWN_LONG_TEXT_THRESHOLD = 128 * 1024;
 
 /** Markdown 单行允许解析的最大字符数。 */
 export const MARKDOWN_MAX_LINE_CHARACTERS = 64 * 1024;
 
 /**
- * 判断 Markdown 是否应降级为纯文本。
- *
- * Markdown 解析发生在 Renderer 主线程，异常超长内容可能让界面长时间无响应。这里只做线性
- * 扫描，不按换行符拆分字符串，避免保护逻辑自己制造额外的大数组。
+ * 仅静态文档可超过消息的总长度上限。整篇解析保留跨段引用、脚注和标题锚点，
+ * 长文档的屏外排版交给浏览器。所有模式均线性检查单行长度，不分配行数组。
  */
-export function exceeds_markdown_limits(text: string): boolean {
-  if (text.length > MARKDOWN_MAX_CHARACTERS) return true;
+export function resolve_markdown_rendering(
+  text: string,
+  layout: NonNullable<MarkdownViewProps["layout"]>,
+  mode: NonNullable<MarkdownViewProps["mode"]>,
+): "plain" | "standard" | "long-document" {
+  const long = text.length > MARKDOWN_LONG_TEXT_THRESHOLD;
+  if (long && (layout !== "document" || mode !== "static")) return "plain";
 
   let line_length = 0;
   for (let index = 0; index < text.length; index += 1) {
-    if (text.charCodeAt(index) === 10) {
+    const code = text.charCodeAt(index);
+    if (code === 10 || code === 13) {
       line_length = 0;
       continue;
     }
 
     line_length += 1;
-    if (line_length > MARKDOWN_MAX_LINE_CHARACTERS) return true;
+    if (line_length > MARKDOWN_MAX_LINE_CHARACTERS) return "plain";
   }
 
-  return false;
+  return long ? "long-document" : "standard";
 }

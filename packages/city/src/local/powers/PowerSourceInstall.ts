@@ -6,7 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fetch_power_source } from "./PowerOrigin.js";
-import { read_power_manifest, resolve_power_entry } from "./PowerManifest.js";
+import { has_worker_manifest, read_power_manifest, resolve_power_entry } from "./PowerManifest.js";
 import { normalize_power_id } from "../repositories/AgentRepository.js";
 import type { PowerOrigin } from "../types/PowerSource.js";
 
@@ -16,6 +16,7 @@ export async function import_power_source(root_path: string, source: PowerOrigin
   let directory = source.location;
   try {
     if (source.kind === "git") { source.revision = await fetch_power_source(source, temporary); directory = temporary; }
+    if (await has_worker_manifest(directory)) throw new Error("Worker projects require preview and approval");
     const manifest = await read_power_manifest(directory);
     const managed = path.resolve(path.dirname(directory)) === path.resolve(root_path, "powers");
     const inferred = managed ? path.basename(directory) : path.basename(source.location).replace(/\.git$/u, "").replaceAll("-", "_");

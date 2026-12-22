@@ -1,10 +1,4 @@
-/**
- * Task Power 统一存储与生命周期 scheduler 回归测试。
- *
- * 覆盖 Task 定义的 City 级唯一事实源、Agent 投影隔离，以及 Power initialize
- * 在没有 Session/system 调用时恢复已有 schedule。
- */
-
+/** 旧 Task 存储与调度器单元测试；City 集成必须只读历史且不恢复调度。 */
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -39,7 +33,7 @@ function create_task_registration(power) {
 
 /** 从 City Storage scope 创建 Task Store 使用的 PowerStorage。 */
 function create_power_storage(provider) {
-  const scope = provider.open_scope(["powers", "task"]);
+  const scope = provider.open_scope(["powers", "task", "data", "shared"]);
   return { path: scope.root_path, files: scope.files };
 }
 
@@ -299,35 +293,10 @@ test("scheduler stop 失败时仍等待已进入的触发并聚合错误", async
   assert.match(String(error.errors[0]), /engine stop failed/u);
 });
 
-test("TaskPower scheduler 释放失败时仍等待运行并清空生命周期引用", async () => {
+test("TaskPower 不向 Agent 暴露执行、调度、写入或删除能力", () => {
   const power = new TaskPower();
-  let release_execution;
-  const execution_released = new Promise((resolve) => {
-    release_execution = resolve;
-  });
-  power.scheduler = {
-    dispose: async () => { throw new Error("scheduler dispose failed"); },
-  };
-  power.lifecycle_context = { marker: true };
-  power.definitions = { marker: true };
-  assert.equal(
-    power.executions.start("dispose-running-task", async () => await execution_released),
-    true,
-  );
-  let disposal_finished = false;
-  const disposing = power.dispose()
-    .then(() => undefined)
-    .catch((error) => error)
-    .finally(() => { disposal_finished = true; });
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(disposal_finished, false);
-
-  release_execution();
-  const error = await disposing;
-  assert.equal(error instanceof AggregateError, true);
-  assert.match(String(error.errors[0]), /scheduler dispose failed/u);
-  assert.equal(power.lifecycle_context, undefined);
-  assert.equal(power.definitions, undefined);
+  assert.deepEqual(Object.keys(power.actions).sort(), ["history", "inbox", "list", "run_detail"]);
+  assert.equal(power.system, undefined);
 });
 
 test("损坏 Task 会明确报告，但不会阻止其他 Task 恢复调度", async () => {
@@ -514,7 +483,7 @@ test("one-shot 完成时保留触发期间提交的最新定义", async () => {
   await scheduler.dispose();
 });
 
-test("TaskPower initialize 无需 Session 调用即可恢复已有 schedule", async () => {
+test("City 启动保留 enabled 定义，不注册或补跑旧计划", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-task-recovery-"));
   const city_data_path = path.join(root_path, "city-data");
   const storage_provider = new LocalStorageProvider(city_data_path);
@@ -554,31 +523,16 @@ test("TaskPower initialize 无需 Session 调用即可恢复已有 schedule", as
     agents: [agent],
   }).host;
   try {
+    const task_id = await task_id_for(task_storage, "restart-task");
+    const file = path.join(task_storage.path, "tasks", task_id, "task.toml");
+    const original = await fs.readFile(file);
     await city.powers.add(create_task_registration(new TaskPower()));
-    await wait_until(async () => {
-      const history = await list_task_run_history({
-        storage: task_storage,
-        request: { title: "restart-task" },
-      });
-      return Boolean(history.success && history.runs?.some((run) => run.status === "success"));
-    });
-
-    const history = await list_task_run_history({
-      storage: task_storage,
-      request: { title: "restart-task" },
-    });
+    // 跨过至少一个原定触发点。既不能创建 run，也不能把原定义重写为 paused。
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    assert.deepEqual(await fs.readFile(file), original);
+    const history = await list_task_run_history({ storage: task_storage, request: { title: "restart-task" } });
     assert.equal(history.success, true);
-    assert.equal(history.runs?.[0]?.trigger, "cron");
-    assert.equal(
-      await fs.stat(path.join(task_storage.path, "tasks", await task_id_for(task_storage, "restart-task"), "task.toml")).then(() => true),
-      true,
-    );
-    assert.equal(
-      await fs.stat(path.join(city_data_path, "agents", agent.id, "powers", "task", "tasks"))
-        .then(() => true)
-        .catch(() => false),
-      false,
-    );
+    assert.deepEqual(history.runs, []);
   } finally {
     await city.close();
     await fs.rm(root_path, { recursive: true, force: true });
@@ -591,9 +545,15 @@ test("统一 Store 仍按 Task 的 agent_id 向 Agent 投影", async () => {
   const model = new MockModelClient({ generate: async () => ({ text: "ok" }) });
   const agent_a = new Agent({ id: "agent-a", model });
   const agent_b = new Agent({ id: "agent-b", model });
+  const provider = new LocalStorageProvider(path.join(root_path, "city-data"));
+  await createTaskDefinition({
+    definitions: new TaskDefinitionRepository(create_power_storage(provider), new TaskExecutionCoordinator()),
+    agent_id: agent_a.id,
+    request: { title: "agent-a-task", workspace_id: workspace.id, when: "@manual", kind: "agent", body: "fixture" },
+  });
   const city = new City({
     name: "test",
-    storage: new LocalStorageProvider(path.join(root_path, "city-data")),
+    storage: provider,
     workspaces: [workspace],
     agents: [agent_a, agent_b],
   }).host;
@@ -601,15 +561,6 @@ test("统一 Store 仍按 Task 的 agent_id 向 Agent 投影", async () => {
     await city.powers.add(create_task_registration(new TaskPower()));
     const scope_a = city.powers.scope({ agent_id: agent_a.id, workspace_id: workspace.id });
     const scope_b = city.powers.scope({ agent_id: agent_b.id, workspace_id: workspace.id });
-    const created = await scope_a.run_action({
-      power: "task",
-      action: "create",
-      payload: {
-        title: "agent-a-task",
-        when: "@manual",
-      },
-    });
-    assert.equal(created.success, true);
     const [list_a, list_b] = await Promise.all([
       scope_a.run_action({ power: "task", action: "list", payload: {} }),
       scope_b.run_action({ power: "task", action: "list", payload: {} }),
@@ -629,24 +580,21 @@ test("Task 定义通过 Storage 文件端口支持 City 默认内存存储", asy
     id: "memory-agent",
     model: new MockModelClient({ generate: async () => ({ text: "ok" }) }),
   });
+  const provider = new MemoryStorageProvider();
+  await createTaskDefinition({
+    definitions: new TaskDefinitionRepository(create_power_storage(provider), new TaskExecutionCoordinator()),
+    agent_id: agent.id,
+    request: { title: "memory-task", workspace_id: workspace.id, when: "@manual", kind: "agent", body: "fixture" },
+  });
   const city = new City({
     name: "test",
-    storage: new MemoryStorageProvider(),
+    storage: provider,
     workspaces: [workspace],
     agents: [agent],
   }).host;
   try {
     await city.powers.add(create_task_registration(new TaskPower()));
     const scope = city.powers.scope({ agent_id: agent.id, workspace_id: workspace.id });
-    const created = await scope.run_action({
-      power: "task",
-      action: "create",
-      payload: {
-        title: "memory-task",
-        when: "@manual",
-      },
-    });
-    assert.equal(created.success, true);
     const listed = await scope.run_action({ power: "task", action: "list", payload: {} });
     assert.deepEqual(listed.data.tasks.map((task) => ({
       title: task.title,
@@ -657,158 +605,6 @@ test("Task 定义通过 Storage 文件端口支持 City 默认内存存储", asy
       agent_id: agent.id,
       workspace_id: workspace.id,
     }]);
-  } finally {
-    await city.close();
-    await fs.rm(root_path, { recursive: true, force: true });
-  }
-});
-
-test("Task 重新绑定执行 Agent 后仍向原始 Agent Session 交付结果", async () => {
-  const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-task-delivery-agent-"));
-  const storage_provider = new LocalStorageProvider(path.join(root_path, "city-data"));
-  const task_storage = create_power_storage(storage_provider);
-  const workspace = new Workspace({ id: "shared-workspace", path: root_path });
-  const agent_a = new Agent({
-    id: "delivery-agent",
-    model: new MockModelClient({ generate: async () => ({ text: "unused" }) }),
-  });
-  const agent_b = new Agent({
-    id: "execution-agent",
-    model: new MockModelClient({ generate: async () => ({ text: "CROSS_AGENT_RESULT" }) }),
-  });
-  const city = new City({
-    name: "test",
-    storage: storage_provider,
-    workspaces: [workspace],
-    agents: [agent_a, agent_b],
-  }).host;
-  try {
-    const delivery_session = await agent_a.sessions.create({ workspace });
-    const definitions_repository = new TaskDefinitionRepository(
-      task_storage,
-      new TaskExecutionCoordinator(),
-    );
-    await createTaskDefinition({
-      definitions: definitions_repository,
-      agent_id: agent_a.id,
-      request: {
-        title: "cross-agent-delivery",
-        workspace_id: workspace.id,
-        when: "@manual",
-        body: "直接输出 CROSS_AGENT_RESULT。",
-      },
-      delivery_session: {
-        agent_id: agent_a.id,
-        workspace_id: workspace.id,
-        session_id: delivery_session.id,
-        category: delivery_session.origin.category,
-      },
-    });
-    await city.powers.add(create_task_registration(new TaskPower()));
-    await city.powers.invoke("task", "tasks.update", {
-      agent_id: agent_b.id,
-      workspace_id: workspace.id,
-      current_title: "cross-agent-delivery",
-      title: "cross-agent-delivery",
-      when: "@manual",
-      kind: "agent",
-      review: false,
-      schedule: "enabled",
-      body: "直接输出 CROSS_AGENT_RESULT。",
-    });
-    const scope = city.powers.scope({ agent_id: agent_b.id, workspace_id: workspace.id });
-    const result = await scope.run_action({
-      power: "task",
-      action: "run",
-      payload: { title: "cross-agent-delivery" },
-    });
-    assert.equal(result.data.accepted, true);
-    await wait_until(async () => JSON.stringify(await delivery_session.messages())
-      .includes("CROSS_AGENT_RESULT"));
-  } finally {
-    await city.close();
-    await fs.rm(root_path, { recursive: true, force: true });
-  }
-});
-
-test("City close 会停止 Task Session 并等待后台执行收口", async () => {
-  const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-task-close-"));
-  let mark_model_started;
-  const model_started = new Promise((resolve) => {
-    mark_model_started = resolve;
-  });
-  const model = {
-    id: "blocking-task-model",
-    async stream(call, abort_signal) {
-      if (!Array.isArray(call.tools) || call.tools.length === 0) {
-        return new ReadableStream({
-          start(controller) {
-            controller.enqueue({
-              type: "model_start",
-              request_id: "task-title-request",
-              model_id: "blocking-task-model",
-            });
-            controller.enqueue({ type: "text_start", content_id: "title" });
-            controller.enqueue({ type: "text_delta", content_id: "title", delta: "Task" });
-            controller.enqueue({ type: "text_finish", content_id: "title" });
-            controller.enqueue({
-              type: "model_usage",
-              usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
-            });
-            controller.enqueue({ type: "model_finish", finish_reason: "stop" });
-            controller.close();
-          },
-        });
-      }
-      return new ReadableStream({
-        start(controller) {
-          controller.enqueue({
-            type: "model_start",
-            request_id: "blocking-task-request",
-            model_id: "blocking-task-model",
-          });
-          mark_model_started();
-          abort_signal.addEventListener("abort", () => {
-            controller.error(abort_signal.reason || new Error("stopped"));
-          }, { once: true });
-        },
-      });
-    },
-  };
-  const workspace = new Workspace({ id: "close-workspace", path: root_path });
-  const agent = new Agent({ id: "close-agent", model });
-  const city = new City({
-    name: "test",
-    storage: new MemoryStorageProvider(),
-    workspaces: [workspace],
-    agents: [agent],
-  }).host;
-
-  try {
-    await city.powers.add(create_task_registration(new TaskPower()));
-    const scope = city.powers.scope({ agent_id: agent.id, workspace_id: workspace.id });
-    await scope.run_action({
-      power: "task",
-      action: "create",
-      payload: {
-        title: "close-running-task",
-        when: "@manual",
-        body: "等待关闭。",
-      },
-    });
-    const run_result = await scope.run_action({
-      power: "task",
-      action: "run",
-      payload: { title: "close-running-task" },
-    });
-    assert.equal(run_result.data.accepted, true);
-    await model_started;
-    await Promise.race([
-      city.close(),
-      new Promise((_, reject) => {
-        setTimeout(() => reject(new Error("City close timed out")), 2_000).unref();
-      }),
-    ]);
   } finally {
     await city.close();
     await fs.rm(root_path, { recursive: true, force: true });

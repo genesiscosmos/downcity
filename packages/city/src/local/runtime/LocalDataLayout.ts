@@ -7,7 +7,7 @@ import { ResourceError } from "../resources/ResourceError.js";
 export function assert_current_data_layout(root_path: string): void {
   if (!path.isAbsolute(root_path)) return;
   const entries = ["extensions", "data-layout-migration.pending", "user/user.json", "user/memory", "memory/dreaming", "city/interaction-management"];
-  const allowed = new Set(["data", "src", "dist", ".runtime", "config.toml", "power.json", "package.json", "README.md", "package-lock.json", "pnpm-lock.yaml"]);
+  const allowed = new Set(["data", "src", "dist", ".runtime", "config.toml", "power.toml", "index.ts", "power.json", "package.json", "README.md", "package-lock.json", "pnpm-lock.yaml"]);
   for (const power_id of ["task", "messenger", "memory", "web", "email", "skill", "mcp"]) {
     const directory = path.join(root_path, "powers", power_id);
     if (fs.existsSync(directory) && fs.readdirSync(directory).some((name) => !allowed.has(name))) throw new ResourceError("data_layout_migration_required", `Power ${power_id} data requires explicit offline migration into data/shared; no data was moved`, 5);

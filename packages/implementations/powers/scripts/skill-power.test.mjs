@@ -1,13 +1,4 @@
-/**
- * SkillPower action 目录、作用域与 system prompt 回归测试。
- *
- * 关键点（中文）
- * - 模型侧暴露 Skill 读取及已分配 MCP 的发现与调用，Skill 默认只看 Agent 技能目录。
- * - list 的 project / home / all 必须返回对应来源。
- * - lookup 必须通过标准 messages 协议注入 skill 正文，而不是自定义 payload。
- * - system prompt 只列出当前 Agent 的可用 skill，并给出自装命令。
- */
-
+/** 共享技能按需发现、项目隔离、MCP 独立授权。 */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -27,22 +18,27 @@ function write_skill(root, id, name, description) {
 }
 
 /**
- * 创建一个包含 Agent 技能目录与 Workspace 的临时环境。
+ * 创建一个包含 City 共享技能目录与 Workspace 的临时环境。
  *
  * 目录形状与真实布局一致：`base` 即 Downcity 数据根，
- * Agent 技能目录是 `<base>/agents/<agent-id>/skills`。
+ * City 共享技能目录是 `<base>/skills`。
  */
+const original_home = process.env.HOME;
+test.after(() => { if (original_home === undefined) delete process.env.HOME; else process.env.HOME = original_home; });
 function create_fixture() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-skill-"));
-  const agent_skill_dir = path.join(base, "agents", "agent-a", "skills");
+  const city_skill_dir = path.join(base, "skills");
   const workspace_path = path.join(base, "workspace");
   const home_path = path.join(base, "home");
 
-  write_skill(agent_skill_dir, "own", "Own Skill", "agent only");
+  write_skill(path.join(base, "agents", "agent-a", "skills"), "private", "Private", "not shared");
+  write_skill(city_skill_dir, "own", "Own Skill", "agent only");
   write_skill(path.join(workspace_path, ".agents", "skills"), "proj", "Project Skill", "project only");
   write_skill(path.join(home_path, ".agents", "skills"), "home-skill", "Home Skill", "home only");
 
-  return { base, agent_skill_dir, workspace_path, home_path };
+  process.env.HOME = home_path;
+  test.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  return { base, city_skill_dir, workspace_path, home_path };
 }
 
 /** 创建 Skill 测试所需的公开 PowerContext。 */
@@ -84,19 +80,20 @@ test("SkillPower exposes skill lookup and assigned MCP actions", async () => {
   await power.dispose();
 });
 
-test("list 默认只返回当前 Agent 私有目录的 skill", async () => {
-  const fixture = create_fixture();
-  const power = await start_power(fixture.base);
-
-  const result = await power.actions.list.execute({
-    context: create_skill_context(fixture.workspace_path, fixture.base),
-    input: {},
-  });
-
-  assert.equal(result.success, true);
-  assert.equal(result.data.scope, "agent");
-  assert.deepEqual(result.data.skills.map((skill) => skill.id), ["own"]);
-  assert.equal(result.data.skills[0].source, "agent");
+test("默认共享三种来源，另一个项目和旧私有技能不可见", async () => {
+  const f = create_fixture();
+  const power = await start_power(f.base);
+  for (const id of ["agent-a", "agent-b"]) {
+    const context = create_skill_context(f.workspace_path, f.base, id);
+    const result = await power.actions.list.execute({ context, input: {} });
+    assert.equal(result.data.scope, "all");
+    assert.deepEqual(result.data.skills.map(skill => skill.id).sort(), ["home-skill", "own", "proj"]);
+    const search = await power.actions.list.execute({ context, input: { query: "project only" } });
+    assert.deepEqual(search.data.skills.map(skill => skill.id), ["proj"]);
+  }
+  const context = create_skill_context(path.join(f.base, "other"), f.base);
+  assert.equal((await power.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
+  await power.dispose();
 });
 
 test("list 的 project / home / all 返回对应来源", async () => {
@@ -155,53 +152,21 @@ test("lookup 找不到 skill 时返回失败", async () => {
   assert.match(result.error, /Skill not found/);
 });
 
-test("system prompt 只列出当前 Agent 的 skill 与来源", async () => {
-  const fixture = create_fixture();
-  const power = await start_power(fixture.base);
-
-  const prompt = await power.system(create_skill_context(fixture.workspace_path, fixture.base));
-
-  assert.match(prompt, /Discovered 1 skill\(s\) available to this agent/);
-  assert.match(prompt, /\*\*Own Skill\*\* - agent only/);
-  assert.doesNotMatch(prompt, /Project Skill/);
-  assert.match(prompt, /## Agent Skill Directory/);
-  assert.match(prompt, /## Extra Readable Sources/);
-  assert.match(prompt, /\[project\]/);
-  assert.match(prompt, /\[home\]/);
+test("system 不注入技能清单、描述、路径及正文", async () => {
+  const f = create_fixture();
+  const power = await start_power(f.base);
+  const text = await power.system(create_skill_context(f.workspace_path, f.base));
+  assert.match(text, /skill.lookup/);
+  assert.doesNotMatch(text, /Own Skill|Project Skill|Home Skill|Runtime Skills Inventory|agent only/);
+  assert.equal(text.includes(f.base), false);
+  await power.dispose();
 });
 
-test("system prompt 说明安装位置与自装命令", async () => {
-  const fixture = create_fixture();
-  const power = await start_power(fixture.base);
-
-  const prompt = await power.system(create_skill_context(fixture.workspace_path, fixture.base));
-
-  // 模型必须知道技能装在哪，以及它允许自己装。
-  assert.match(prompt, /\/agents\/agent-a\/skills/);
-  assert.match(prompt, /Skills are installed or linked into this directory/);
-  assert.match(prompt, /You may install skills here yourself/);
-  // 两步安装：临时目录 + 拷进技能目录，且 npm 缓存必须重定向。
-  assert.match(prompt, /npm_config_cache=/);
-  assert.match(prompt, /npx -y skills add <spec> -y/);
-  assert.match(prompt, /cp -R \.agents\/skills\/<skill-id> ~\/\.downcity\/agents\/<agent-id>\/skills\//);
-  // 只读来源不等于可用，必须显式说明。
-  assert.match(prompt, /Reading them does not make their skills available to you/);
-});
-
-test("system prompt 不再宣称 40 条上限", async () => {
-  const fixture = create_fixture();
-  const power = await start_power(fixture.base);
-
-  const prompt = await power.system(create_skill_context(fixture.workspace_path, fixture.base));
-
-  assert.doesNotMatch(prompt, /(?:limit(?:ed)?\s+to|at most|maximum(?:\s+of)?|上限|最多)\s*40\b/i);
-});
-
-test("软链接的 skill 会被发现并标记来源", async () => {
+test("拒绝指向来源根之外的技能软链接", async () => {
   const fixture = create_fixture();
   const external = path.join(fixture.base, "external", "linked");
   write_skill(path.join(fixture.base, "external"), "linked", "Linked Skill", "external");
-  fs.symlinkSync(external, path.join(fixture.agent_skill_dir, "linked"), "junction");
+  fs.symlinkSync(external, path.join(fixture.city_skill_dir, "linked"), "junction");
 
   const power = await start_power(fixture.base);
   const result = await power.actions.list.execute({
@@ -210,9 +175,13 @@ test("软链接的 skill 会被发现并标记来源", async () => {
   });
 
   const linked = result.data.skills.find((skill) => skill.id === "linked");
-  assert.ok(linked, "软链接 skill 未被发现");
-  assert.equal(linked.is_link, true);
-  assert.equal(linked.link_target, fs.realpathSync(external));
+  assert.equal(linked, undefined);
+  const context = create_skill_context(fixture.workspace_path, fixture.base);
+  const file = path.join(fixture.workspace_path, ".agents", "skills", "proj", "SKILL.md");
+  fs.unlinkSync(file);
+  fs.symlinkSync(path.join(external, "SKILL.md"), file);
+  assert.equal((await power.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
+  await power.dispose();
 });
 
 test("ignore 规则同时过滤 id 与 name", async () => {
@@ -237,5 +206,5 @@ test("ignore 规则同时过滤 id 与 name", async () => {
     input: {},
   });
 
-  assert.deepEqual(result.data.skills, []);
+  assert.equal(result.data.skills.some(skill => skill.id === "own"), false);
 });

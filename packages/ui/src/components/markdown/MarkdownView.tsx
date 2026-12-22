@@ -11,7 +11,7 @@ import { use_markdown_export } from "./markdown_export_context";
 import { markdown_components } from "./markdown_components";
 import { handle_markdown_anchor_click } from "./markdown_anchors";
 import { markdown_rehype_plugins, markdown_remark_plugins } from "./markdown_plugins";
-import { exceeds_markdown_limits } from "./markdown_render_limits";
+import { resolve_markdown_rendering } from "./markdown_render_limits";
 import { normalize_markdown_math } from "./normalize_markdown_math";
 import type { MarkdownViewProps } from "./markdown_view_types";
 import { use_markdown_text_size } from "./markdown_host_context";
@@ -40,14 +40,16 @@ export const MarkdownView = memo(function markdown_view({ text, mode = "static",
   // Streamdown 的 memo 只比较原文和渲染模式；字号写在自有布局节点，保证纯设置更新即时生效。
   const layout_style = { "--markdown-text-size": get_markdown_text_size(text_size) } as CSSProperties;
   const prepared = useMemo(() => {
-    const plain = exceeds_markdown_limits(text);
-    return { plain, text: plain ? text : normalize_markdown_math(text) };
-  }, [text]);
+    const rendering = resolve_markdown_rendering(text, layout, mode);
+    return { rendering, text: rendering === "plain" ? text : normalize_markdown_math(text) };
+  }, [text, layout, mode]);
+  const plain = prepared.rendering === "plain";
+  const defer_layout = prepared.rendering === "long-document" && !export_mode;
 
-  return <div className={cn("markdown-view-layout", class_name)} style={layout_style} data-markdown-layout={layout} data-markdown-heavy={heavy ? "" : undefined} data-markdown-export={export_mode ? "" : undefined} data-markdown-document-url={document_url} onClick={handle_markdown_anchor_click}>
+  return <div className={cn("markdown-view-layout", class_name)} style={layout_style} data-markdown-layout={layout} data-markdown-defer-layout={defer_layout ? "" : undefined} data-markdown-heavy={heavy ? "" : undefined} data-markdown-export={export_mode ? "" : undefined} data-markdown-document-url={document_url} onClick={handle_markdown_anchor_click}>
     <MarkdownDocumentContext.Provider value={document_url}>
-      <MarkdownStreamingProvider value={!prepared.plain && mode === "streaming"}>
-        {prepared.plain ? <div className="markdown-view markdown-view-plain" data-markdown-fallback="plain">{inline_content ? split_inline_markdown(prepared.text, inline_content).map((part, index) => <Fragment key={index}>{typeof part === "string" ? part : part.atom}</Fragment>) : prepared.text}</div> :
+      <MarkdownStreamingProvider value={!plain && mode === "streaming"}>
+        {plain ? <div className="markdown-view markdown-view-plain" data-markdown-fallback="plain">{inline_content ? split_inline_markdown(prepared.text, inline_content).map((part, index) => <Fragment key={index}>{typeof part === "string" ? part : part.atom}</Fragment>) : prepared.text}</div> :
           <Streamdown className="markdown-view" controls={markdown_controls} components={inline_content ? inline_components : markdown_components} mode={mode} rehypePlugins={rehype_plugins} remarkPlugins={markdown_remark_plugins}>
             {prepared.text}
           </Streamdown>}

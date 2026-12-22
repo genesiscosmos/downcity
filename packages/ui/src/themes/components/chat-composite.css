@@ -32,6 +32,10 @@
   --_chat-focus: var(--fill-focus);
   --_chat-next: var(--selected-fill-hover);
   --_chat-strong: var(--selected-fill-pressed);
+  /* Composer is a semantic field surface, not the host surface's generic fill. */
+  --_chat-composer-background: var(--composer-background);
+  --_chat-composer-hover: var(--composer-hover);
+  --_chat-composer-focus: var(--composer-focus);
 }
 :where([data-chat-bubble], .chat-composer):not([data-surface]) {
   --fill: var(--_chat-hover);
@@ -50,9 +54,9 @@
 }
 
 .chat-composer {
-  --composer-background: var(--_chat-fill);
-  --composer-hover: var(--_chat-hover);
-  --composer-focus: var(--_chat-focus);
+  --composer-background: var(--_chat-composer-background);
+  --composer-hover: var(--_chat-composer-hover);
+  --composer-focus: var(--_chat-composer-focus);
   --background: var(--chat-composer-surface-background);
 }
 

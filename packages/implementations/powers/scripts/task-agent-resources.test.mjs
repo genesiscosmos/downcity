@@ -110,47 +110,42 @@ test("guard 同步关入口、嵌套释放幂等，释放后仍拒绝已删除 A
   assert.equal((await inspect_task_definitions(f.storage)).tasks.length, 0);
 });
 
-test("宿主 create 的早期目录快照不能越过删除后的提交检查", async (t) => {
+test("归档宿主只注册读取与人工操作，拒绝通过 command 重新启用计划", async (t) => {
   const f = await fixture(t);
+  const task = f.task({ schedule: "enabled", when: "0 9 * * *" });
+  await writeTask({ storage: f.storage, taskId: task.taskId, task });
+  const warnings = [];
+  f.context.logger.warn = (...args) => warnings.push(args);
   const power = new TaskPower();
   await power.initialize(f.context);
   t.after(() => power.dispose());
-  const entered = Promise.withResolvers();
-  const resume = Promise.withResolvers();
-  const list_workspaces = f.context.system.list_workspaces;
-  f.context.system.list_workspaces = async () => { entered.resolve(); await resume.promise; return await list_workspaces(); };
-  const creating = f.actions.get("tasks.create")({ agent_id: "b", workspace_id: "work", title: "host-create", when: "@manual", kind: "agent", schedule: "paused", body: "work" });
-  const rejection = assert.rejects(creating, /unavailable Agent: b/);
-  await until(entered.promise);
-  const release = await power.agent_resources.guard("b");
-  assert.deepEqual(await power.agent_resources.inspect("b"), []);
-  f.agents.delete("b");
-  release();
-  resume.resolve();
-  await rejection;
-  assert.equal((await inspect_task_definitions(f.storage)).tasks.length, 0);
+  assert.deepEqual(Object.keys(Object.fromEntries(f.actions)).sort(), [
+    "tasks.history", "tasks.run_detail", "tasks.snapshot", "workspace.command",
+    "workspace.history", "workspace.run_detail", "workspace.snapshot",
+  ]);
+  assert.deepEqual(warnings[0][1].task_ids, [task.taskId]);
+  for (const command of ["resume", "start", "pause", "run"]) {
+    await assert.rejects(f.actions.get("workspace.command")({ task_id: task.taskId, command }));
+  }
+  const snapshot = await f.actions.get("workspace.snapshot")();
+  assert.equal(snapshot.tasks[0].definition.schedule, "enabled");
+  assert.equal(snapshot.tasks[0].running, false);
 });
 
-test("宿主 tasks.run 与 workspace.run 关闭入口并保护在途调用", async (t) => {
+test("旧结果仍可人工验收，验收不会触发执行或调度同步", async (t) => {
   const f = await fixture(t);
+  const task = f.task();
+  task.workflow.progress = "review";
+  task.workflow.inbox.push({ item_id: "review-1", kind: "review", message: "Review", created_at: new Date().toISOString(), resolved: false });
+  await writeTask({ storage: f.storage, taskId: task.taskId, task });
   const power = new TaskPower();
   await power.initialize(f.context);
   t.after(() => power.dispose());
-  const task = f.task();
-  await writeTask({ storage: f.storage, taskId: task.taskId, task });
-  let calls = 0;
-  const entered = Promise.withResolvers();
-  const resume = Promise.withResolvers();
-  f.context.system.invoke_agent_power = async () => { calls++; entered.resolve(); await resume.promise; return { success: true, data: { accepted: true } }; };
-  const running = f.actions.get("tasks.run")({ task_title: task.taskId });
-  await until(entered.promise);
-  const release = await power.agent_resources.guard("a");
-  assert.ok((await power.agent_resources.inspect("a")).some((finding) => finding.details.state === "scheduling"));
-  await assert.rejects(f.actions.get("workspace.run")({ task_id: task.taskId }), /guarded/);
-  assert.equal(calls, 1);
-  resume.resolve();
-  await running;
-  release();
+  const result = await f.actions.get("workspace.command")({ task_id: task.taskId, command: "accept", item_id: "review-1" });
+  assert.deepEqual(result, { task_id: task.taskId });
+  assert.equal((await f.actions.get("workspace.snapshot")()).tasks[0].definition.workflow.progress, "completed");
+  await power.dispose();
+  await assert.rejects(power.read_facts(), /not initialized/);
 });
 
 test("owner 关闭后旧 Store 句柄不能继续写入", async (t) => {

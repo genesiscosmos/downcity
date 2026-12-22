@@ -61,6 +61,61 @@
     user-select: none;
     transition: background-color var(--ui-duration-feedback-in) var(--ui-ease-standard), color var(--ui-duration-feedback-in) var(--ui-ease-standard);
   }
+  /* 模型菜单：摘要、快捷列表和模式开关共用相同的图标列和基线。 */
+  .dc-model-menu {
+    --section_padding: var(--ui-spacing);
+    --panel-action-gap: 0px;
+  }
+  /* 紧凑密度仅作用于选模浮层，保留列表的分隔与选中反馈。 */
+  .dc-model-menu :is(.dc-model-row, .dc-choice-option[data-choice-type="list"]) {
+    --choice-option-min-height: var(--ui-control-height-32);
+    --choice-option-padding-block: var(--ui-spacing);
+    --choice-option-padding-inline: calc(var(--ui-spacing) * 2);
+    --choice-option-title-size: var(--ui-font-size-xs);
+    --choice-option-title-line-height: var(--ui-line-height-xs);
+  }
+  .dc-model-menu .dc-choice-option-description { font-size: var(--ui-font-size-2xs); }
+  .dc-model-group { width: 100%; min-width: 0; }
+  .dc-model-summary, .dc-menu-item.dc-model-row {
+    --menu-row-icon-size: var(--ui-control-icon-size);
+    --menu-row-gap: calc(var(--ui-spacing) * 2);
+    --menu-row-padding-inline: var(--choice-option-padding-inline);
+    min-height: var(--choice-option-min-height);
+    padding-block: var(--choice-option-padding-block);
+    border-radius: 0;
+    font-size: var(--choice-option-title-size);
+    line-height: var(--choice-option-title-line-height);
+    font-weight: 400;
+    color: var(--foreground);
+  }
+  .dc-menu-item.dc-model-row:where(:hover, :focus-visible) { --menu-row-fill: var(--action-hover); }
+  .dc-model-row:where([aria-current="true"], .dc-menu-item-selected, [data-popup-open]) {
+    --menu-row-fill: var(--selected-fill);
+    background-color: var(--menu-row-fill);
+    color: var(--selected-foreground);
+  }
+  .dc-menu-item.dc-model-row:where(.dc-menu-item-selected, [data-popup-open]):where(:hover, :focus-visible) { --menu-row-fill: var(--selected-fill-hover); }
+  .dc-menu-item.dc-model-row:where(:active) { --menu-row-fill: var(--action-pressed); }
+  .dc-menu-item.dc-model-row:where(.dc-menu-item-selected):where(:active) { --menu-row-fill: var(--selected-fill-pressed); }
+  /* 目录入口与模型行同高、同列；空闲时减弱，悬停和展开沿用菜单反馈。 */
+  .dc-menu-item.dc-model-browse:not(:hover, :focus-visible, :active, [data-popup-open], [aria-expanded="true"]) {
+    color: var(--muted-foreground);
+  }
+  .dc-model-browse.dc-menu-item > svg:last-child {
+    inline-size: var(--ui-icon-size-12);
+    block-size: var(--ui-icon-size-12);
+  }
+  .dc-model-row > :first-child {
+    flex: 0 0 var(--menu-row-icon-size);
+    width: var(--menu-row-icon-size);
+    height: var(--menu-row-icon-size);
+  }
+  .dc-model-summary {
+    display: flex;
+    align-items: center;
+    gap: var(--menu-row-gap);
+    padding-inline: var(--menu-row-padding-inline);
+  }
   .dc-menu-item-comfortable {
     --menu-row-icon-size: var(--ui-icon-size-16);
     --menu-row-gap: calc(var(--ui-spacing) * 1.5);

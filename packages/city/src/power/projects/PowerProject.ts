@@ -31,8 +31,8 @@ export const project_schema = z.strictObject({
   files: z.record(z.string().min(1).max(192), z.string().max(65536)),
   reads: z.array(dependency).max(8),
   instructions: z.record(action_id, z.string().trim().min(1).max(4096)).optional(),
-}).refine(project => Object.hasOwn(project.files, "src/power.ts") && Object.keys(project.files).length <= 24
-  && Buffer.byteLength(JSON.stringify(project.files)) <= 65536, "Expected src/power.ts; maximum 24 files and 64 KiB");
+}).refine(project => (Object.hasOwn(project.files, "index.ts") !== Object.hasOwn(project.files, "src/power.ts")) && Object.keys(project.files).length <= 24
+  && Buffer.byteLength(JSON.stringify(project.files)) <= 65536, "Expected one entry: index.ts or legacy src/power.ts; maximum 24 files and 64 KiB");
 /** 允许由开发者与 Agent 共同维护的文件快照。 */
 export type PowerProject = z.infer<typeof project_schema>;
 /** Worker 只允许返回业务结果与显式交接意图，消息和指令不接受动态注入。 */

@@ -4,10 +4,11 @@
  * 关键点（中文）
  * - 扫描范围由 `Paths.ts` 解析；同名 skill 按根优先级「先到先得」。
  * - 软链接目录按目标目录处理，并额外记录 `is_link` 与 `link_target`，
- *   用于区分「安装进 Agent 目录」与「关联外部目录」。
+ *   只允许留在同一授权来源内的文档。
  */
 
 import fs from "fs-extra";
+import { read_skill_file, verified_skill_root } from "./SkillFile.js";
 import yaml from "js-yaml";
 import path from "node:path";
 import type { Dirent, Stats } from "node:fs";
@@ -106,6 +107,7 @@ export function discover_skills_in_root(
 
   let stat: Stats;
   try {
+    verified_skill_root(root.source, source_root);
     stat = fs.statSync(source_root);
   } catch {
     return [];
@@ -133,7 +135,7 @@ export function discover_skills_in_root(
 
     let content = "";
     try {
-      content = fs.readFileSync(skill_md_path, "utf-8");
+      content = read_skill_file(root.source, source_root, skill_md_path, true);
     } catch {
       continue;
     }

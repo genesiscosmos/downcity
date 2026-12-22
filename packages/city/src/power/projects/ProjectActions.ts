@@ -63,7 +63,7 @@ export function project_actions(projects: PowerProjects, resolve: ResolveChatHoo
     "powers.preview": {
       returns: "Reviewed file snapshot version, action names and outputs keyed by action.",
       access: "write", approval: "always", input_schema: schema(preview), timeout_ms: 125000,
-      description: "Desktop Chat. Preview a Power project {name,files:{'src/power.ts':source},reads:[{power,action}],instructions?}. Export const actions with 1-8 read actions {access:'read',description,async execute({input,context}){return {success:true,data:input}}}. Call declared reads via context.city.powers.run_action({power,action,payload}). Supply inputs keyed by every action and samples keyed by power.action. No live reads. Optional handoff:'ask' requires fixed instructions[action].",
+      description: "Desktop Chat. Preview a Power project {name,files:{'index.ts':source},reads:[{power,action}],instructions?}. Use relative imports from ./src/ for helpers. Files are drafts; only an approved snapshot can run. Export const actions with 1-8 read actions {access:'read',description,async execute({input,context}){return {success:true,data:input}}}. Call declared reads via context.city.powers.run_action({power,action,payload}). Supply inputs keyed by every action and samples keyed by power.action. No live reads. Optional handoff:'ask' requires fixed instructions[action].",
       async execute({ context, input }) {
         const args = preview.parse(input);
         return { success: true, data: await projects.preview(args.project, args.inputs, args.samples, context.agent.id,

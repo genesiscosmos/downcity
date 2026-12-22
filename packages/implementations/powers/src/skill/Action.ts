@@ -6,7 +6,7 @@
  * - `lookup` 无状态：直接返回 `SKILL.md` 内容，由调用方决定如何进入模型上下文。
  */
 
-import fs from "fs-extra";
+import { read_skill_file } from "./runtime/SkillFile.js";
 import type { PowerJsonValue } from "@downcity/city/power";
 import type { SkillDefinition } from "@/skill/types/SkillDefinition.js";
 import type {
@@ -26,6 +26,8 @@ import { resolve_skill_roots, type SkillRootContext } from "@/skill/runtime/Path
  * 一次 skill 查询的完整输入。
  */
 export interface SkillQuery {
+  /** 按名称、标识或说明搜索。 */
+  query?: string;
   /**
    * 需要读取的作用域。
    */
@@ -76,7 +78,6 @@ function find_skill(skills: SkillDefinition[], name: string): SkillDefinition | 
   return (
     skills.find((item) => item.id.toLowerCase() === query) ||
     skills.find((item) => item.name.toLowerCase() === query) ||
-    skills.find((item) => item.name.toLowerCase().includes(query)) ||
     null
   );
 }
@@ -86,7 +87,9 @@ function find_skill(skills: SkillDefinition[], name: string): SkillDefinition | 
  */
 export function discover_scope_skills(query: SkillQuery): SkillDefinition[] {
   const roots = resolve_skill_roots(query.scope, query.context);
-  return discover_skills(roots, query.options);
+  const text = query.query?.trim().toLowerCase();
+  const skills = discover_skills(roots, query.options);
+  return text ? skills.filter(skill => [skill.id, skill.name, skill.description].some(value => value.toLowerCase().includes(text))) : skills;
 }
 
 /**
@@ -116,7 +119,7 @@ export async function lookupSkill(
 
   let content = "";
   try {
-    content = String(await fs.readFile(target.skill_md_path, "utf-8")).trim();
+    content = read_skill_file(target.source, target.source_root, target.skill_md_path).trim();
   } catch {
     content = "";
   }

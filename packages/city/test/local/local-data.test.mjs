@@ -1,5 +1,6 @@
 /** 验证本地数据库 Adapter 与产品 Repository 的职责边界。 */
 
+import { parse } from "smol-toml";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -103,14 +104,10 @@ test("AgentRepository 与 WorkspaceRepository 独立维护产品配置", async (
     assert.equal(setting_row.value_json, JSON.stringify({ enabled: true, token: "plain-token" }));
     await assert.rejects(fs.access(path.join(root_path, "main", "model-db.key")));
     assert.deepEqual(agents.list().map((item) => item.agent_id), ["lucas_whitman"]);
-    assert.equal(await fs.readFile(
-      path.join(root_path, "agents", "lucas_whitman", "SOUL.md"),
-      "utf8",
-    ), "You are Lucas.");
-    const agent_file = JSON.parse(await fs.readFile(
-      path.join(root_path, "agents", "lucas_whitman", "agent.json"),
-      "utf8",
-    ));
+    const dir = path.join(root_path, "agents", "lucas_whitman");
+    for (const file of ["agent.json", "SOUL.md"]) await assert.rejects(fs.access(path.join(dir, file)), { code: "ENOENT" });
+    const agent_file = parse(await fs.readFile(path.join(dir, "agent.toml"), "utf8"));
+    assert.equal(agent_file.instructions, "You are Lucas.");
     assert.equal(agent_file.schema_version, 2);
     assert.equal("powers" in agent_file, false);
     assert.equal(
@@ -118,7 +115,7 @@ test("AgentRepository 与 WorkspaceRepository 独立维护产品配置", async (
       0o700,
     );
     assert.equal(
-      (await fs.stat(path.join(root_path, "agents", "lucas_whitman", "agent.json"))).mode & 0o777,
+      (await fs.stat(path.join(root_path, "agents", "lucas_whitman", "agent.toml"))).mode & 0o777,
       0o600,
     );
   } finally {
@@ -358,4 +355,35 @@ test("City registry hides local directories until import and drops memberships w
     assert.deepEqual(groups.get("team").member_agent_ids, []);
     assert.deepEqual(agents.registered_ids(), []);
   } finally { database.close(); await fs.rm(root_path, { recursive: true, force: true }); }
+});
+
+test("旧 Agent 只读兼容，保存原子切换到 TOML，坏文件不回退旧权限", async () => {
+  const { root_path, database } = await create_local_data();
+  try {
+    ensure_local_schema(database);
+    const agents = new AgentRepository(root_path, database);
+    const dir = path.join(root_path, "agents", "legacy");
+    const target = path.join(dir, "agent.toml");
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, "agent.json"), JSON.stringify({ schema_version: 2, id: "legacy", name: "Legacy", version: "1", description: "旧配置" }));
+    await fs.writeFile(path.join(dir, "SOUL.md"), "legacy");
+    agents.import_existing(["legacy"]);
+    const old = agents.get("legacy");
+    assert.equal(old.instruction, "legacy");
+    await assert.rejects(fs.access(target), { code: "ENOENT" });
+    const instruction = '\n"""\n  中文\\\n\r\n\t🪐\n';
+    const execution = { model: { id: "example", optional: null } };
+    agents.save({ ...old, instruction, execution });
+    assert.deepEqual(agents.get("legacy").execution, execution);
+    assert.equal(agents.get("legacy").instruction, instruction);
+    assert.equal((await agents.list_summaries())[0].name, "Legacy");
+    assert.match(await fs.readFile(target, "utf8"), /instructions = """\n/);
+    assert.equal(await fs.readFile(path.join(dir, "SOUL.md"), "utf8"), "legacy");
+    await fs.writeFile(target, "invalid");
+    assert.throws(() => agents.get("legacy"));
+    await assert.rejects(agents.list_summaries());
+  } finally {
+    database.close();
+    await fs.rm(root_path, { recursive: true, force: true });
+  }
 });

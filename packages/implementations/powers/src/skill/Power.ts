@@ -1,13 +1,4 @@
-/**
- * Skill Power。
- *
- * 关键点（中文）
- * - Skill 按 Agent 划分：权威来源是 `~/.downcity/agents/<agent-id>/skills`。
- * - `list` / `lookup` 读取技能；`servers` / `tools` / `call` 使用当前 Agent 分配的 MCP。
- * - 安装与关联：模型可以自己装进自己的技能目录，用户也可以在 Skills 页面操作。
- * - skills overview 通过 `power.system` 注入，清单与 `list` 默认结果保持一致。
- */
-
+/** 技能按需搜索、读取；只有 MCP 服务保持按 Agent 授权。 */
 import { type PowerDefinition, create_action } from "@downcity/city/power";
 import type {
   PowerActions,
@@ -27,65 +18,52 @@ import type {
 import { SKILL_POWER_ACTIONS } from "@/skill/types/SkillPower.js";
 import { resolveSkillPowerOptions } from "@/skill/Config.js";
 import { listSkills, lookupSkill } from "@/skill/Action.js";
-import {
-  create_skill_root_context,
-  resolve_agent_skill_dir,
-  resolve_agents_root,
-} from "@/skill/runtime/AgentRoot.js";
-import { build_skills_system_text } from "@/skill/runtime/SystemProvider.js";
+import { create_skill_root_context } from "@/skill/runtime/AgentRoot.js";
 import { SKILL_POWER_PROMPT } from "@/skill/SkillPromptAssets.js";
 import { McpRuntime } from "@/mcp/runtime/McpRuntime.js";
 import { register_skill_power_host_actions } from "@/skill/host/SkillPowerHostActions.js";
 
 /** 读取一个可选的作用域参数。 */
 function read_scope(value: unknown): SkillPowerScope {
-  return value === "project" || value === "home" || value === "all" ? value : "agent";
+  if (value === undefined) return "all";
+  if (value === "project" || value === "home" || value === "all" || value === "city") return value;
+  throw new Error("Invalid skill scope");
 }
 
 /** 作用域参数的 JSON Schema。 */
 const scope_json_schema = {
   type: "string",
-  enum: ["agent", "project", "home", "all"],
+  enum: ["city", "project", "home", "all"],
   description:
-    "Skill scope. agent (default) reads this agent's own skill directory; project reads the workspace .agents/skills; home reads ~/.agents/skills; all returns the union with agent winning conflicts.",
+    "Default all: City skills, current project, then home. First matching id wins.",
 };
 
 /** 构造 Skill Power 的完整动作集合。 */
 function create_skill_power_actions(input: {
-  /**
-   * 读取当前 Agent 的技能目录。
-   *
-   * 关键点（中文）：数据根由每次调用的 context 提供，而动作在构造期就已装配，
-   * 因此这里传一个从 context 取值的函数，避免闭包捕获构造期的空值。
-   */
-  get_agent_skill_dir: (data_root_path: string, agent_id: string) => string;
-  /**
-   * 归一化后的 power 选项。
-   */
   options: ResolvedSkillPowerOptions;
 }): PowerActions {
   const options = input.options;
 
   return {
     [SKILL_POWER_ACTIONS.list]: create_action({
-      description: "List skills visible to this agent.",
+      description: "Search shared skill metadata by optional query.",
       returns: "skills(id, name, description, source, is_link, link_target, allowed_tools)",
       access: "read",
       input_schema: {
-        zod: z.object({ scope: z.string().optional() }).passthrough(),
+        zod: z.object({ scope: z.string().optional(), query: z.string().trim().max(256).optional() }).strict(),
         json_schema: {
           type: "object",
-          properties: { scope: scope_json_schema },
+          properties: { scope: scope_json_schema, query: { type: "string", maxLength: 256 } },
         },
       },
       examples: [
-        { title: "List this agent's skills", payload: {} },
+        { title: "List shared skills", payload: {} },
         { title: "List project skills", payload: { scope: "project" } },
       ],
       command: {
-        description: "List skills visible to this agent.",
+        description: "Search shared skill metadata by optional query.",
         map_input({ args }): SkillPowerListPayload {
-          return { ...(args[0] ? { scope: read_scope(args[0]) } : {}) };
+          return { ...(args[0] ? { scope: read_scope(args[0]) } : {}), ...(args[1] ? { query: args.slice(1).join(" ") } : {}) };
         },
       },
       api: { method: "GET" },
@@ -94,13 +72,10 @@ function create_skill_power_actions(input: {
         return {
           success: true,
           data: listSkills({
+            query: payload.query,
             scope: read_scope(payload.scope),
             context: create_skill_root_context({
-              agent_skill_dir: input.get_agent_skill_dir(
-                params.context.data_root_path,
-                params.context.agent.id,
-              ),
-              agent_id: params.context.agent.id,
+              data_root_path: params.context.data_root_path,
               workspace_path: params.context.workspace?.path,
             }),
             options,
@@ -156,11 +131,7 @@ function create_skill_power_actions(input: {
         const result = await lookupSkill({
           scope: read_scope(payload.scope),
           context: create_skill_root_context({
-            agent_skill_dir: input.get_agent_skill_dir(
-              params.context.data_root_path,
-              params.context.agent.id,
-            ),
-            agent_id: params.context.agent.id,
+            data_root_path: params.context.data_root_path,
             workspace_path: params.context.workspace?.path,
           }),
           options,
@@ -206,7 +177,7 @@ function create_skill_power_actions(input: {
 }
 
 /**
- * SkillPower：按 Agent 划分的技能发现、读取与 system 注入。
+ * SkillPower：共享技能发现与读取。
  */
 export class SkillPower implements PowerDefinition {
   /** MCP connections, configuration and assignments owned by this single Power. */
@@ -221,7 +192,7 @@ export class SkillPower implements PowerDefinition {
 
   /** Power 用途说明。 */
   readonly description =
-    "Lists and reads assigned skills, injects skill inventory, and discovers and calls assigned MCP servers through servers, tools, and call.";
+    "Searches and reads shared skills on demand, and discovers and calls assigned MCP servers through servers, tools, and call.";
 
   /** 构造期解析后的选项。 */
   private readonly options: ResolvedSkillPowerOptions;
@@ -232,24 +203,13 @@ export class SkillPower implements PowerDefinition {
   constructor(options: SkillPowerOptions = {}) {
     this.options = resolveSkillPowerOptions(options);
     this.actions = create_skill_power_actions({
-      get_agent_skill_dir: resolve_agent_skill_dir,
       options: this.options,
     });
   }
 
-  /** 合并静态提示与当前 Agent 可用技能说明。 */
-  async system(context: PowerContext): Promise<string> {
-    const dynamic_text = String(
-      build_skills_system_text({
-        context: create_skill_root_context({
-          agent_skill_dir: resolve_agent_skill_dir(context.data_root_path, context.agent.id),
-          agent_id: context.agent.id,
-          workspace_path: context.workspace?.path,
-        }),
-        options: this.options,
-      }),
-    ).trim();
-    return [SKILL_POWER_PROMPT, this.mcp_runtime.system(), dynamic_text].filter(Boolean).join("\n\n");
+  /** 静态引导不得扫描磁盘或注入技能清单。 */
+  async system(_context: PowerContext): Promise<string> {
+    return [SKILL_POWER_PROMPT, this.mcp_runtime.system()].filter(Boolean).join("\n\n");
   }
 
   /** 注册 Skill Power 的宿主管理 actions。 */
@@ -259,7 +219,7 @@ export class SkillPower implements PowerDefinition {
     context.abort_signal.throwIfAborted();
     Object.assign(this.actions, this.mcp_runtime.actions);
     register_skill_power_host_actions(context, {
-      agents_root: resolve_agents_root(context.data_root_path),
+      data_root_path: context.data_root_path,
       mcp_runtime: this.mcp_runtime,
     });
   }

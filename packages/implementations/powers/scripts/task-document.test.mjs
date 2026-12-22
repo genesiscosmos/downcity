@@ -1,41 +1,15 @@
 /**
- * task.toml 编解码的回环验证：拿真实任务的正文做往返。
+ * task.toml 编解码的回环验证：拿固定夹具的正文做往返。
  *
  * 这里断言的是「文件层」的性质，不涉及领域语义——语义由 Model 的测试覆盖。
  */
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
 import yaml from "js-yaml";
 import {
   build_task_document,
   parse_task_document,
 } from "../bin/task/runtime/TaskDocument.js";
-
-const tasks_dir = path.join(process.env.HOME, ".downcity/powers/task/tasks");
-
-/** 读取现有任务正文，用于回环：新格式读 `prompt`，历史目录读 `task.md`。 */
-function read_existing_bodies() {
-  if (!fs.existsSync(tasks_dir)) return [];
-  const bodies = [];
-  for (const id of fs.readdirSync(tasks_dir)) {
-    const toml_path = path.join(tasks_dir, id, "task.toml");
-    if (fs.existsSync(toml_path)) {
-      const parsed = parse_task_document(fs.readFileSync(toml_path, "utf8"));
-      if (parsed.ok && parsed.document.multiline.prompt) {
-        bodies.push({ id, body: parsed.document.multiline.prompt });
-      }
-      continue;
-    }
-    const markdown_path = path.join(tasks_dir, id, "task.md");
-    if (!fs.existsSync(markdown_path)) continue;
-    const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(fs.readFileSync(markdown_path, "utf8"));
-    if (!m) continue;
-    bodies.push({ id, body: m[2].replace(/\n+$/, "") });
-  }
-  return bodies;
-}
 
 test("标量保持类型：字符串不会被变成数字或日期", () => {
   const text = build_task_document({
@@ -144,9 +118,11 @@ test("无法解析的文本返回明确错误，而不是抛异常", () => {
   assert.match(parsed.error, /Invalid TOML/);
 });
 
-test("真实任务的正文全部往返无损", () => {
-  const bodies = read_existing_bodies();
-  assert.ok(bodies.length > 0, "需要至少一个现有任务用于回环验证");
+test("历史格式的正文全部往返无损", () => {
+  const bodies = [
+    { id: "legacy-markdown", body: "# 周报\n\n- 数据来源\n- 待验收\n" },
+    { id: "script", body: '```ts\nreturn { value: "结果" };\n```' },
+  ];
   for (const { id, body } of bodies) {
     const text = build_task_document({
       scalars: { title: "t" },

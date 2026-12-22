@@ -91,7 +91,7 @@ function Skill_resource_detail({ power, ui, route_id }: SkillResourceDetailProps
       set_snapshot(next);
       const selected = find_skill_resource(next, route_id);
       if (!selected) return;
-      const result = await power.invoke<SkillPageReadResult>(selected.agent_id === null ? "skill.read_home" : "skill.read", selected.agent_id === null ? { skill_id: selected.skill_id } : { skill_id: selected.skill_id, agent_id: selected.agent_id });
+      const result = await power.invoke<SkillPageReadResult>("skill.read_shared", { skill_id: selected.skill_id });
       if (disposed) return;
       if (!result.success) throw new Error(result.error || "无法读取 Skill");
       set_content(result.content ?? "");
@@ -100,7 +100,6 @@ function Skill_resource_detail({ power, ui, route_id }: SkillResourceDetailProps
     return () => { disposed = true; };
   }, [power, route_id, ui.revision]);
   const item = find_skill_resource(snapshot, route_id);
-  const users = snapshot?.agents.filter((agent) => agent.skills.some((skill) => skill.resource_id === item?.resource_id)) ?? [];
   return <Page>
     {loading || !item || error ? <Toolbar title={item?.name ?? "Skill"} /> : null}
     {error ? <Callout tone="danger">{error}</Callout> : null}
@@ -108,7 +107,6 @@ function Skill_resource_detail({ power, ui, route_id }: SkillResourceDetailProps
       details={[
         { label: "来源", value: item.source_label },
         { label: "路径", value: item.source_path },
-        { label: "使用此 Skill 的 Agent", value: users.map((agent) => agent.name).join("、") || "尚未分配" },
       ]} /> : null}
   </Page>;
 }

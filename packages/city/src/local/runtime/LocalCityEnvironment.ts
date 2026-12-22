@@ -1,8 +1,7 @@
 /**
- * 本机 City 装配。只有显式使用本机环境时才授予本机 Agent 技能目录挂载。
+ * 本机 City 装配。技能由 Power 按需读取，不向工作区授予 agents 目录权限。
  * 环境仅返回构造参数，不持有运行时或发起后台任务。
  */
-import path from "node:path";
 import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";
 import type { CityEnvironment } from "../../city/types/CityEnvironment.js";
 import { resolve_local_root_path } from "./LocalPaths.js";
@@ -14,11 +13,7 @@ export function local(root_path?: string): CityEnvironment {
     storage,
     workspace_binding: workspace_id => ({
       runtime_path: storage.open_scope(["workspaces", workspace_id]).root_path,
-      granted_mounts: [{
-        host_path: path.join(storage.root_path, "agents"),
-        access: "rw",
-        reason: "Agent skill directories are written by the agent itself",
-      }],
+      granted_mounts: [],
     }),
   };
 }

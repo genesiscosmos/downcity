@@ -50,3 +50,9 @@ export async function resolve_power_entry(directory: string, entry: string): Pro
   if (!(await fs.stat(filename)).isFile()) throw new Error("Power entry must be a file");
   return filename;
 }
+
+/** 即使清单损坏或是链接，也不能改走宿主自动装载路径。 */
+export async function has_worker_manifest(directory: string): Promise<boolean> {
+  try { await fs.lstat(path.join(directory, "power.toml")); return true; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+}

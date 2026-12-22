@@ -2,13 +2,9 @@
  * 统一任务工作区的宿主 API。
  *
  * 收件箱、待办和日历只操作 TaskPower 持有的聚合。所有 mutation 通过已有定义事务
- * 串行提交；真正执行继续委托 City 的 Agent/Workspace 动态范围。
+ * 串行提交；不再委托执行或触发旧调度器。
  */
-import { task_agent_resources } from "../runtime/TaskAgentResources.js";
-import { randomUUID } from "node:crypto";
 import { capture_task_fact } from "../runtime/TaskFacts.js";
-import { validate_task_schedule } from "../application/TaskScheduleValidation.js";
-import { getTaskPath } from "../runtime/Paths.js";
 import { z } from "zod";
 import type {
   PowerLifecycleContext,
@@ -19,12 +15,8 @@ import type { TaskWorkspaceSnapshot } from "../types/TaskWorkflow.js";
 import {
   inspect_task_definitions,
   readTask,
-  writeTask,
-  deleteTask,
 } from "../runtime/Store.js";
-import { normalizeTaskWhen } from "../runtime/Model.js";
 import {
-  normalize_task_due,
   normalize_task_instant,
   normalize_task_state,
   task_is_recurring,
@@ -37,34 +29,11 @@ import {
 } from "../runtime/TaskRunStore.js";
 
 const identity_schema = z.object({ task_id: z.string().min(1) });
-const save_schema = z.object({
-  create_id: z.uuid().optional(),
-  task_id: z.string().min(1).optional(),
-  title: z.string().trim().min(1),
-  body: z.string().default(""),
-  kind: z.enum(["user", "agent", "script"]).default("user"),
-  agent_id: z.string().default(""),
-  workspace_id: z.string().default(""),
-  when: z.string().default("@manual"),
-  schedule: z.enum(["enabled", "paused"]).default("paused"),
-  organized: z.boolean().default(false),
-  planned_at: z.string().optional(),
-  planned_end_at: z.string().optional(),
-  due_at: z.string().optional(),
-  timezone: z.string().default("UTC"),
-  require_acceptance: z.boolean().default(false),
-  expected_revision: z.number().int().positive().optional(),
-  start_now: z.boolean().optional(),
-});
 const command_schema = identity_schema.extend({
   command: z.enum([
-    "organize",
-    "start",
     "complete",
     "cancel",
     "reopen",
-    "pause",
-    "resume",
     "resolve",
     "accept",
     "revise",
@@ -80,7 +49,6 @@ const command_schema = identity_schema.extend({
 export function register_task_workspace_actions(
   context: PowerLifecycleContext,
   runtime: TaskPowerHostRuntime,
-  generate_task?: (input: PowerJsonValue | undefined) => Promise<unknown>,
 ): ReadonlyMap<
   string,
   (input: PowerJsonValue | undefined) => Promise<PowerJsonValue>
@@ -102,104 +70,6 @@ export function register_task_workspace_actions(
     "workspace.snapshot",
     async () => await workspace_snapshot(context, runtime),
   );
-  if (generate_task) action("generate", generate_task);
-  action("workspace.reconcile", async (input) => {
-    const { task_id } = identity_schema.parse(input);
-    const task = await readTask({ storage: runtime.storage, taskId: task_id });
-    const revision = task.preparing?.revision;
-    if (task.preparing && task.preparing.status !== "ready") throw new Error("请先完成任务准备");
-    const scheduler = await runtime.reconcile(task_id);
-    await runtime.definitions.mutate(async (storage) => {
-      const current = await readTask({ storage, taskId: task_id });
-      const preparation = current.preparing;
-      if (!preparation || preparation.revision !== revision || preparation.status !== "ready") return;
-      current.preparing = { ...preparation, schedule_error: scheduler.reloaded ? undefined : scheduler.error || "自动安排同步失败" };
-      await writeTask({ storage, taskId: task_id, task: current, overwrite: true });
-    });
-    return { task_id, scheduler };
-  });
-  action("workspace.save", async (input) => {
-    const value = save_schema.parse(input);
-    const normalized_when = normalizeTaskWhen(value.when);
-    if (!normalized_when.ok) throw new Error(normalized_when.error);
-    const planned_at = normalize_task_instant(value.planned_at);
-    const due_at = normalize_task_due(value.due_at);
-    const planned_end_at = normalize_task_instant(value.planned_end_at);
-    if (planned_end_at && (!planned_at || Date.parse(planned_end_at) <= Date.parse(planned_at))) throw new Error("计划结束时间必须晚于计划开始时间");
-    if (value.kind !== "user") {
-      if (!value.agent_id || !value.workspace_id)
-        throw new Error("请指定 Agent 和 Workspace");
-      if (!value.body.trim()) throw new Error("请补充执行目标和说明");
-      // 写入时只验证本次选择的执行者，允许用户替换失效的旧目标。
-    }
-    const task_id = value.task_id || `task_${value.create_id || randomUUID()}`;
-    await runtime.definitions.mutate(async (storage) => {
-      if (value.create_id && !value.task_id && await storage.files.path_exists(getTaskPath(storage.path!, task_id))) {
-        const existing = await readTask({ storage, taskId: task_id });
-        if (existing.title !== value.title || existing.body !== value.body.trim() || existing.kind !== value.kind || existing.agent_id !== (value.kind === "user" ? "" : value.agent_id) || existing.workspace_id !== (value.kind === "user" ? "" : value.workspace_id) || existing.when !== normalized_when.value || existing.workflow.timezone !== value.timezone || existing.workflow.due_at !== due_at || existing.workflow.planned_at !== planned_at || existing.workflow.planned_end_at !== planned_end_at || existing.workflow.require_acceptance !== value.require_acceptance || existing.schedule !== value.schedule) throw new Error("该提交已保存为另一版内容，请打开原任务继续编辑");
-        return;
-      }
-      const previous = value.task_id
-        ? await readTask({ storage, taskId: task_id })
-        : undefined;
-      if (runtime.definitions.is_running(task_id))
-        throw new Error("任务执行期间请先等待执行结束再编辑定义");
-      const preparation = previous?.preparing;
-      validate_task_schedule(normalized_when.value, previous && (!preparation || preparation.status === "ready") ? previous.when : undefined);
-      if (value.expected_revision !== undefined && preparation?.revision !== value.expected_revision)
-        throw new Error("任务已更新，请重新打开最新内容后修改");
-      const workflow = normalize_task_state({
-        ...previous?.workflow,
-        organized: value.organized,
-        planned_at,
-        planned_end_at,
-        due_at,
-        timezone: value.timezone,
-        require_acceptance: value.require_acceptance,
-      });
-      // 改规则等于重新安排：终态工作回到待处理，否则新规则永远不会发生。
-      if (previous && normalized_when.value !== previous.when && ["completed", "cancelled"].includes(workflow.progress)) {
-        workflow.progress = "pending";
-        delete workflow.completed_at;
-      }
-      if (
-        !previous &&
-        normalized_when.value !== "@manual" &&
-        !normalized_when.value.startsWith("time:")
-      )
-        workflow.progress = "in_progress";
-      await writeTask({
-        storage,
-        taskId: task_id,
-        overwrite: Boolean(previous),
-        task: {
-          ...(previous ?? { taskId: task_id, source: undefined, submission_id: undefined, source_agent_id: undefined }),
-          title: value.title,
-          model: undefined, binding_id: undefined,
-          kind: value.kind,
-          agent_id: value.kind === "user" ? "" : value.agent_id,
-          workspace_id: value.kind === "user" ? "" : value.workspace_id,
-          ...(previous?.source_agent_id && value.kind !== "user" && value.agent_id !== previous.agent_id
-            ? { source_agent_id: value.agent_id }
-            : {}),
-          when: normalized_when.value,
-          schedule: value.schedule,
-          body: value.body,
-          workflow,
-          ...(preparation ? { preparing: {
-            ...preparation,
-            revision: preparation.revision + 1,
-            status: "ready" as const,
-            analyzed_body: value.body,
-            start_now: value.kind === "agent" && normalized_when.value === "@manual" && (value.start_now ?? preparation.start_now ?? false),
-            questions: [], error: undefined, schedule_error: undefined, processing_id: undefined,
-          } } : {}),
-          taskPath: previous?.taskPath ?? "",
-        },
-      });
-    });
-    return { task_id, scheduler: await runtime.reconcile(task_id) };
-  });
   action("workspace.command", async (input) => {
     const value = command_schema.parse(input);
     await runtime.definitions.mutate(async (storage) => {
@@ -229,16 +99,9 @@ export function register_task_workspace_actions(
       )
         throw new Error("本次事项正在执行，请等待结束");
       switch (value.command) {
-        case "organize":
-          state.organized = true;
-          break;
-        case "start":
-          state.progress = "in_progress";
-          state.organized = true;
-          break;
         case "complete":
         case "accept": {
-          if (task_is_recurring(task) && !item) throw new Error("请处理具体结果，或暂停定时安排");
+          if (task_is_recurring(task) && !item) throw new Error("请处理具体结果");
           if (value.command === "accept" && item?.kind !== "review")
             throw new Error("请选择待验收结果");
           if (
@@ -306,17 +169,6 @@ export function register_task_workspace_actions(
             : "pending";
           delete state.completed_at;
           break;
-        case "pause":
-          task.schedule = "paused";
-          break;
-        case "resume":
-          if (task.when === "@manual") throw new Error("请设置未来的一次执行时间，或使用开始执行");
-          if (task.when.startsWith("time:") && Date.parse(task.when.slice(5)) <= Date.now()) throw new Error("单次安排已过期或已触发，请重新设置未来时间");
-          if (task.preparing && task.preparing.status !== "ready") throw new Error("请先完成任务生成");
-          if (["completed", "cancelled"].includes(state.progress))
-            throw new Error("请先重新打开任务");
-          task.schedule = "enabled";
-          break;
         case "resolve":
           if (!item || !["failure", "missed"].includes(item.kind))
             throw new Error("此事项需要完成或验收，不能仅标记处理");
@@ -370,26 +222,7 @@ export function register_task_workspace_actions(
     });
     return {
       task_id: value.task_id,
-      scheduler: await runtime.reconcile(value.task_id),
     };
-  });
-  action("workspace.run", async (input) => {
-    const { task_id, occurrence_id } = identity_schema
-      .extend({ occurrence_id: z.string().optional() })
-      .parse(input);
-    const task = await readTask({ storage: runtime.storage, taskId: task_id });
-    if (task.preparing && task.preparing.status !== "ready") throw new Error("任务尚未准备完成，请先补充或编辑任务");
-    if (task.kind === "user")
-      throw new Error("个人待办无需 Agent 执行");
-    const invoke = async () => await context.system.invoke_agent_power({
-      agent_id: task.agent_id,
-      workspace_id: task.workspace_id,
-      power_id: "task",
-      action_id: "run",
-      input: { title: task_id, ...(occurrence_id ? { occurrence_id } : {}) },
-    });
-    const resources = task_agent_resources(runtime.storage);
-    return resources ? await resources.with_references(task, "scheduling", invoke) : await invoke();
   });
   action("workspace.history", async (input) => {
     const request = identity_schema.extend({
@@ -410,23 +243,6 @@ export function register_task_workspace_actions(
         timestamp,
       }),
     };
-  });
-  action("workspace.delete", async (input) => {
-    const { task_id } = identity_schema.parse(input);
-    await runtime.definitions.mutate(async (storage) => {
-      if (runtime.definitions.is_running(task_id))
-        throw new Error("运行中的任务不能删除");
-      await deleteTask({ storage, taskId: task_id });
-    });
-    const scheduler = await runtime.reconcile(task_id);
-    await context.notifications
-      .dismiss({ topic_key: `task:${task_id}` })
-      .catch((error) =>
-        context.logger.warn("[TASK] Notification cleanup failed", {
-          error: String(error),
-        }),
-      );
-    return { task_id, scheduler };
   });
   return actions;
 }

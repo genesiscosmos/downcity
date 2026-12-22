@@ -149,6 +149,11 @@ export class PowerProjects {
     return { power: ref.id, action: "run", version: ref.version };
   }
 
+  /** 本机目录扫描不能把已安装或停用的 Worker 工程作为新的宿主模块装载。 */
+  owns_directory(id: string): Promise<boolean> {
+    return this.serial(async () => Object.hasOwn(this.catalog.active, id) || Object.hasOwn(this.catalog.disabled, id));
+  }
+
   list(id: string | undefined, version: string | undefined, offset: number, manage: boolean) {
     return this.serial(async () => {
       const rows = this.catalog.versions.filter(item => (!id || project_name(item) === id) && (!version || version === item.version)

@@ -8,6 +8,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { write_file_atomically } from "../../workspace/file/FileAtomicWriter.js";
+import { LocalRuntimeRecords } from "../../workspace/storage/LocalRuntimeRecords.js";
 import { ResourceError, require_agent_id, require_resource_value } from "./ResourceError.js";
 import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { AgentDeletionOperation } from "./types/AgentDeletion.js";
@@ -160,8 +161,20 @@ export class AgentDeletionStore {
 
   /** 只搬移原身份的未登记目录；重试不能跟进同 ID 的新登记。 */
   private async isolate(record: AgentDeletionOperation): Promise<void> {
-    if (record.incarnation === "missing" || await exists(this.scope_path(record.operation_id))) return;
+    if (await exists(this.scope_path(record.operation_id))) return;
     if (this.agents.get_summary(record.agent_id) || await this.incarnation(record.agent_id) !== record.incarnation) return;
+    // 仅在永久删除已提交且仍是原主体时清理本地 Hook。先写空墓碑，禁止复用 ID 继承旧审批。
+    if (await exists(path.join(this.root_path, "city.db"))) {
+      const database = new LocalRuntimeRecords(this.root_path);
+      try {
+        const records = database.scope(["agents", record.agent_id, "hooks"]);
+        const previous = await records.get("hooks", "rules");
+        if (previous !== undefined && !await records.compare_exchange("hooks", "rules", previous, [])) {
+          throw new Error("hook_store_changed");
+        }
+      } finally { database.close(); }
+    }
+    if (record.incarnation === "missing") return;
     await fs.mkdir(this.operation_path(record.operation_id), { recursive: true, mode: 0o700 });
     await fs.rename(this.source_path(record.agent_id), this.scope_path(record.operation_id));
     await this.sync_directory(path.join(this.root_path, "agents"));

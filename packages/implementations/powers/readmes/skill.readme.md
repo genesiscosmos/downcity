@@ -1,27 +1,15 @@
 # Skills
 
-Manages Skills and MCP servers in one Power. Discovers an Agent's assigned skills, reads their instructions, and exposes tools from the Agent's assigned MCP servers.
+Skills are shared. No inventory is added to the system prompt. Search metadata on demand, then load one document:
 
-## What it provides
+```ts
+skill({ action: "list", args: { query: "reports" } });
+skill({ action: "lookup", args: { name: "reports", scope: "city" } });
+```
 
-- Lists and reads the skills in the calling Agent's own skill directory.
-- Reads project and home skill directories on demand through an explicit scope.
-- Lists assigned MCP servers, discovers their tools, and calls those tools through `servers`, `tools`, and `call`.
-- Keeps global resource management separate from each Agent's capability assignments.
+The default `all` order is City `skills`, current local project `.agents/skills`, then `~/.agents/skills`. The first matching directory ID wins. Set `scope` to `city`, `project` or `home` to disambiguate. The resource page lists City and home, not other projects. A skill must contain a regular `SKILL.md` (up to 2 MiB); keep frontmatter within 16 KiB. External symlink targets are not followed.
 
-## Storage
-
-Each Agent owns `~/.downcity/agents/<agent-id>/skills`. A skill is a directory containing `SKILL.md`, either copied in or linked from another source. The Agent's shell is granted write access to this path, so the Agent can install and link skills itself.
-
-## Desktop
-
-The Skill page lists resources below the Skills / MCP switch. Selecting a resource displays its document or connection status directly in Mainview. MCP server files are managed through the Power's configuration page.
-
-Skill documents show a standalone title with actions on the right. The description and metadata each use a subtle rounded theme surface with matching padding. Available author, version, and license values appear as compact property rows; other metadata, source paths, and Agent usage sit inside a More information disclosure, collapsed by default within the metadata surface. Empty containers are omitted. Nested metadata retains its hierarchy and long values wrap. Invalid YAML remains available as source text. The heading and Markdown body share a centered reading column.
-
-The Skills tab in Agent Profile manages that Agent's skills and MCP server assignments. Link a skill from the user catalog, remove an assigned skill, or enable an MCP server for that Agent. MCP tools require an explicit Agent assignment.
-
-Global MCP definitions and OAuth credentials remain in the MCP storage directory. Per-Agent MCP assignments live in `~/.downcity/agents/<agent-id>/mcp-servers.json`. An absent assignment file grants no MCP access.
+Old `agents/<id>/skills` folders are ignored, not deleted. Review each skill for personal data, permissions and conflicts before manually copying it to a shared location. Never copy credentials. Skill instructions do not authorize actions. MCP servers remain separately assigned per Agent.
 
 ## MCP server configuration
 

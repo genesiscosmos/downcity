@@ -107,6 +107,4 @@ export interface TaskPowerHostRuntime {
   readonly storage: PowerStorage;
   /** TaskPower 唯一的定义事务入口。 */
   readonly definitions: TaskDefinitionRepository;
-  /** 在 Task 定义提交后更新其 scheduler 注册。 */
-  readonly reconcile: (task_id: string) => Promise<TaskSchedulerReloadResult>;
 }

@@ -14,7 +14,7 @@ export const SKILL_POWER_RENDERER = define_power_renderer({
   input: SKILL_INPUT_RENDERER,
   mainview: skill_resource_mainview,
   config: mcp_resource_config,
-  agent_config: { id: "skills", label: "Skills", component: skill_agent_config },
+  agent_config: { id: "mcp", label: "MCP", component: skill_agent_config },
 
   views: [{ id: "skill_resource", label: "资源", component: skill_resource_view }, { id: "skill_detail", label: "Skill", component: skill_detail_view }],
 });

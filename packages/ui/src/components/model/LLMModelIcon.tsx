@@ -31,7 +31,7 @@ const provider_brand_rules = [
 ] as const;
 
 /** 路径末段、显示名、完整 ID 依次识别模型族，标签补充自定义模型 ID。 */
-function resolve_model_brand(model_id: string, model_name?: string, tags: readonly string[] = []) {
+export function resolve_model_brand(model_id: string, model_name?: string, tags: readonly string[] = []) {
   const id = String(model_id || "");
   const model_id_tail = id.split(/[/:]/).filter(Boolean).at(-1) || id;
   const identity_values = [model_id_tail, String(model_name || ""), id];

@@ -120,88 +120,7 @@ export function createTaskPowerActions(params: {
   reloadSchedulerAfterMutation: TaskSchedulerReloadPort;
 }): PowerActions {
   return {
-    list: create_action({
-      description: "List task definitions, optionally filtered by status.",
-      returns: "tasks(task_id, title, body, when, kind, schedule, agent_id, workspace_id, workflow)",
-      access: "read",
-      input_schema: {
-        zod: TASK_LIST_SCHEMA,
-        json_schema: {
-          type: "object",
-          properties: {
-            status: {
-              type: "string",
-              enum: ["enabled", "paused"],
-              description: "Filter by schedule status.",
-            },
-          },
-        },
-      },
-      examples: [
-        { title: "All tasks", payload: {} },
-        { title: "Enabled only", payload: { status: "enabled" } },
-      ],
-      command: {
-        description: "List tasks.",
-        configure(command: Command) {
-          command.option(
-            "--status <status>",
-            "Filter by schedule status (enabled|paused).",
-          );
-        },
-        map_input: mapTaskListCommandPayload,
-      },
-      execute: async (actionParams) => {
-        return executeTaskListAction({
-          context: actionParams.context,
-          storage: params.resolve_storage(),
-          payload: actionParams.input as TaskListActionPayload,
-        });
-      },
-    }),
-    history: create_action({
-      description: "List persisted execution records for one task.",
-      returns: "task_id, title, runs(timestamp, status, started_at, finished_at, summary)",
-      access: "read",
-      input_schema: {
-        zod: TASK_HISTORY_SCHEMA,
-        json_schema: {
-          type: "object",
-          required: ["title"],
-          properties: {
-            title: { type: "string", description: "Task name." },
-          },
-        },
-      },
-      examples: [{ title: "Read execution history", payload: { title: "daily-report" } }],
-      execute: async (action_params) => execute_task_history_action({
-        context: action_params.context,
-        storage: params.resolve_storage(),
-        payload: action_params.input as unknown as TaskRunHistoryRequest,
-      }),
-    }),
-    run_detail: create_action({
-      description: "Read one persisted task execution and its user-visible artifacts.",
-      returns: "task_id, title, run(timestamp, status, input, output, result, error, artifacts)",
-      access: "read",
-      input_schema: {
-        zod: TASK_RUN_DETAIL_SCHEMA,
-        json_schema: {
-          type: "object",
-          required: ["title", "timestamp"],
-          properties: {
-            title: { type: "string", description: "Task name." },
-            timestamp: { type: "string", description: "Run timestamp returned by task.history." },
-          },
-        },
-      },
-      examples: [{ title: "Read one execution", payload: { title: "daily-report", timestamp: "20260901-080000-000" } }],
-      execute: async (action_params) => execute_task_run_detail_action({
-        context: action_params.context,
-        storage: params.resolve_storage(),
-        payload: action_params.input as unknown as TaskRunDetailRequest,
-      }),
-    }),
+    ...create_task_archive_actions(params),
     create: create_action({
       description: "Validate and save structured task fields directly, without an internal model or another confirmation. Prefer this when fields are already known. Timed rules activate unless paused; manual work waits for run.",
       returns: "task_id, title, scheduler",
@@ -486,6 +405,97 @@ export function createTaskPowerActions(params: {
           reloadSchedulerAfterMutation: params.reloadSchedulerAfterMutation,
         });
       },
+    }),
+  };
+}
+
+/** 历史读取只依赖存储，不持有调度、会话或执行端口。 */
+export function create_task_archive_actions(params: {
+  /** 读取当前 City 生命周期绑定的存储。 */
+  resolve_storage: () => PowerStorage;
+}): PowerActions {
+  return {
+    list: create_action({
+      description: "List archived task definitions. Stored schedules are inactive, including enabled records.",
+      returns: "tasks(task_id, title, body, when, kind, schedule, agent_id, workspace_id, workflow)",
+      access: "read",
+      input_schema: {
+        zod: TASK_LIST_SCHEMA,
+        json_schema: {
+          type: "object",
+          properties: {
+            status: {
+              type: "string",
+              enum: ["enabled", "paused"],
+              description: "Filter by schedule status.",
+            },
+          },
+        },
+      },
+      examples: [
+        { title: "All tasks", payload: {} },
+        { title: "Enabled only", payload: { status: "enabled" } },
+      ],
+      command: {
+        description: "List tasks.",
+        configure(command: Command) {
+          command.option(
+            "--status <status>",
+            "Filter by schedule status (enabled|paused).",
+          );
+        },
+        map_input: mapTaskListCommandPayload,
+      },
+      execute: async (actionParams) => {
+        return executeTaskListAction({
+          context: actionParams.context,
+          storage: params.resolve_storage(),
+          payload: actionParams.input as TaskListActionPayload,
+        });
+      },
+    }),
+    history: create_action({
+      description: "List persisted execution records for one task.",
+      returns: "task_id, title, runs(timestamp, status, started_at, finished_at, summary)",
+      access: "read",
+      input_schema: {
+        zod: TASK_HISTORY_SCHEMA,
+        json_schema: {
+          type: "object",
+          required: ["title"],
+          properties: {
+            title: { type: "string", description: "Task name." },
+          },
+        },
+      },
+      examples: [{ title: "Read execution history", payload: { title: "daily-report" } }],
+      execute: async (action_params) => execute_task_history_action({
+        context: action_params.context,
+        storage: params.resolve_storage(),
+        payload: action_params.input as unknown as TaskRunHistoryRequest,
+      }),
+    }),
+    run_detail: create_action({
+      description: "Read one persisted task execution and its user-visible artifacts.",
+      returns: "task_id, title, run(timestamp, status, input, output, result, error, artifacts)",
+      access: "read",
+      input_schema: {
+        zod: TASK_RUN_DETAIL_SCHEMA,
+        json_schema: {
+          type: "object",
+          required: ["title", "timestamp"],
+          properties: {
+            title: { type: "string", description: "Task name." },
+            timestamp: { type: "string", description: "Run timestamp returned by task.history." },
+          },
+        },
+      },
+      examples: [{ title: "Read one execution", payload: { title: "daily-report", timestamp: "20260901-080000-000" } }],
+      execute: async (action_params) => execute_task_run_detail_action({
+        context: action_params.context,
+        storage: params.resolve_storage(),
+        payload: action_params.input as unknown as TaskRunDetailRequest,
+      }),
     }),
   };
 }

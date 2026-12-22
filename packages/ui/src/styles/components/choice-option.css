@@ -1,6 +1,8 @@
 /** Shared layout and feedback for all titled checkbox and radio options. */
 @layer components {
 .dc-choice-group { display: grid; min-width: 0; gap: var(--ui-spacing); }
+/* 菜单中的混合操作行沿用单选列表的面板外观，不改变按钮与开关的语义。 */
+.dc-model-group,
 .dc-choice-group:where([data-choice-type="list"]) {
   gap: 0;
   overflow: hidden;
@@ -8,6 +10,7 @@
   corner-shape: var(--ui-corner-shape);
   background: var(--fill);
 }
+.dc-model-group > * + *,
 .dc-choice-group:where([data-choice-type="list"]) > .dc-choice-option + .dc-choice-option { border-block-start: 1px solid var(--divider); }
 
 .dc-choice-option {

@@ -19,7 +19,7 @@ import os from 'node:os';
 /** 统一合并持久身份、Power 行为和宿主注入的执行能力。 */
 export function create_local_agent(config: LocalAgentConfig, powers: LocalPowerPlatform,
   defaults: Parameters<LocalPowerPlatform['agent_behavior']>[1],
-  runtime: Pick<AgentOptions, 'workspace' | 'resolve_model' | 'resolve_work_workspace' | 'prepare_work_session'>): Agent {
+  runtime: Pick<AgentOptions, 'workspace' | 'resolve_model' | 'resolve_session_prompt' | 'resolve_work_workspace' | 'prepare_work_session'>): Agent {
   const behavior = powers.agent_behavior(config, defaults);
   return new Agent({
     ...behavior,

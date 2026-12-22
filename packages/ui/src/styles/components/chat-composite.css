@@ -43,6 +43,9 @@
   border-radius: 999px;
   corner-shape: round;
 }
+.dc-composer-button.dc-chat-model-trigger {
+  padding-inline-start: calc(var(--ui-spacing) * 2);
+}
 .dc-composer-button-icon {
   width: var(--chat-action-size, var(--ui-control-height-28));
   padding: 0;

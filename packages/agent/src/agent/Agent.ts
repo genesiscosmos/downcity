@@ -112,6 +112,8 @@ export class Agent {
 
   /** 当前 Agent configured instruction。 */
   private readonly instruction: string[];
+  /** 预览与执行共用同一个组装入口，执行配置可以单独指定个人指令。 */
+  private readonly instruction_blocks: (session: SessionDescriptor, instruction?: readonly string[]) => AgentSessionSystemBlock[];
 
   /** Agent 自有检查点处理器；与容器提供的 Power hooks 合并使用。 */
   private custom_hooks: ToolHookSet;
@@ -215,6 +217,15 @@ export class Agent {
     }
     const local_executor = options.program_executor;
     const get_program_executor = () => this.host ? this.host.program_executor : local_executor;
+    const resolve_session_prompt = options.resolve_session_prompt;
+    this.instruction_blocks = ({ type, kind }, instruction = this.instruction) => create_instruction_system_blocks({
+      agent_id: this.id,
+      agent_name: this.name,
+      role: this.role,
+      description: this.description,
+      instruction,
+      host_prompt: resolve_session_prompt?.({ type, kind }),
+    });
     this.session_manager = new AgentSessions({
       guard_resources: () => this.guard_background_resources(),
       has_pending_resources: () => this.has_pending_resources(),
@@ -226,7 +237,7 @@ export class Agent {
       get_agent_role: () => this.role,
       get_agent_description: () => this.agent_description,
       logger: this.logger,
-      get_instruction: () => [...this.get_instructions()],
+      get_instruction_blocks: this.instruction_blocks,
       agent: this,
       observe_session: (session) => this.interaction_collection.observe_session(session),
       session_class: this.session_class,
@@ -474,14 +485,7 @@ export class Agent {
     const session_storage = await storage.sessions.open_session(session_id, type);
     const metadata = await session_storage.read_metadata();
     if (workspace.id !== metadata.workspace_id) throw new Error("session_workspace_immutable");
-    const instruction_system_blocks = create_instruction_system_blocks({
-      session: normalize_session_descriptor(metadata),
-      agent_id: this.id,
-      agent_name: this.name,
-      role: this.role,
-      description: this.description,
-      instruction: [...this.get_instructions()],
-    });
+    const instruction_system_blocks = this.instruction_blocks(normalize_session_descriptor(metadata));
     const hooks = this.resolve_hooks();
     const context = this.create_session_call_context({
       session_id,

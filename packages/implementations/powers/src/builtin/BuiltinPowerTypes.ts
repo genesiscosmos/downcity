@@ -68,7 +68,7 @@ export function create_builtin_power_registrations(input: {
     },
     {
       readme: builtin_readme_path("task"),
-      has_config: true,
+      has_config: false,
       has_mainview: false,
       power: task_power,
     },

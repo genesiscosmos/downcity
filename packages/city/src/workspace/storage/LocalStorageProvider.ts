@@ -2,11 +2,12 @@
  * 本地底层存储 Provider。
  *
  * 关键点（中文）
- * - Provider 只负责根目录、路径片段隔离和文件能力。
+ * - Provider 负责根目录、作用域隔离、文件和按需打开的本机运行记录。
  * - 同一 Provider 可以打开多个独立作用域；资源所有权由上层 Agent private runtime directory 管理。
  * - 不理解 Agent、Session 或 Power 的业务语义。
  */
 
+import { LocalRuntimeRecords } from "./LocalRuntimeRecords.js";
 import path from "node:path";
 import { assert_current_data_layout } from "../../local/runtime/LocalDataLayout.js";
 import { local_user_profile } from "../../local/runtime/LocalUserProfile.js";
@@ -19,6 +20,22 @@ import type {
 
 /** 本地文件系统存储 Provider。 */
 export class LocalStorageProvider implements StorageProvider {
+  private runtime_database?: LocalRuntimeRecords;
+  private disposed = false;
+
+  /** 仅明确需要本机运行记录的领域使用；普通文件域与外部路由不隐式切换数据库。 */
+  runtime_records(segments: readonly string[]) {
+    if (this.disposed || !segments.length) throw new Error("Invalid runtime record scope");
+    const normalized = segments.map(normalize_storage_segment);
+    this.runtime_database ??= new LocalRuntimeRecords(this.root_path);
+    return this.runtime_database.scope(normalized);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.runtime_database?.close();
+  }
+
   private readonly opened_scopes = new Map<string, StorageScope>();
 
   /** 本机产品的使用者资料与数据根一起选择。 */
@@ -88,6 +105,7 @@ function ensure_private_directory_tree(
   fs.chmodSync(current_path, 0o700);
   for (const segment of segments) {
     current_path = path.join(current_path, segment);
+    if (fs.lstatSync(current_path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Storage scope cannot traverse a symbolic link");
     fs.ensureDirSync(current_path, { mode: 0o700 });
     fs.chmodSync(current_path, 0o700);
   }

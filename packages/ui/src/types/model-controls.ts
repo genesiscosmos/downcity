@@ -53,6 +53,20 @@ export interface ModelSelectorProps extends ChatControlMessages, ModelDisplayPre
 }
 /** 聊天模型与推理菜单。 */
 export interface ChatModelSelectorProps extends ChatControlMessages, ModelDisplayPreferences {
+  on_toggle_favorite?(model: ModelReference): void;
+  /** 不提供时仅展示选模列表。未配置默认模型时，先选具体模型再提交。 */
+  inherited_option?: {
+    /** 宿主的默认模型，独立于会话当前的自定义选择。 */
+    default_model?: ModelReference | null;
+    avatar?: ReactNode;
+    custom_label: string;
+    on_customize?(): void;
+    label: string;
+    hint?: string;
+    selected: boolean;
+    disabled?: boolean;
+    on_select(): void;
+  };
   /** 当前实际模型与推理配置。 */ configuration: ModelConfiguration;
   /** 模型目录，聊天自动筛选文字模型。 */ models: readonly ModelSummary[];
   /** 目录加载状态。 */ models_loading: boolean;

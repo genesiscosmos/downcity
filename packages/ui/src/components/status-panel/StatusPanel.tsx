@@ -177,6 +177,8 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
               <TbArrowLeft aria-hidden="true" />
             </ComposerButton>}
           </div>
+          <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
+          {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} in_composer /></div>}
           <div ref={navigation_ref} hidden={!has_content} className="chat-status-navigation">
             <div role="group" aria-label={translate("status_panel.label")}
               className="chat-status-tab-list"
@@ -207,10 +209,8 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
                 </Tooltip>;
               })}
             </div>
-            {active_tab === "queue" && queue && <div className="chat-status-queue-action"><QueuePauseButton {...queue} in_composer /></div>}
           </div>
-          <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-tools">{composer.toolbar}</div>
-          <div hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
+          <div aria-hidden={!!active_tab} inert={!!active_tab} className="chat-status-input-submit">{composer.submit}</div>
         </div>
       </section>
     </div>;

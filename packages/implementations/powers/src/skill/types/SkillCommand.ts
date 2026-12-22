@@ -27,7 +27,7 @@ export type SkillSummary = {
   /**
    * skill 所属扫描根来源类型。
    */
-  source: string;
+  source: import("./SkillRoot.js").SkillRootSource;
   /**
    * skill 所属扫描根的绝对路径。
    */

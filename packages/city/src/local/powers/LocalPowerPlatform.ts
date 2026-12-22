@@ -12,6 +12,7 @@ import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { PowerSourceCatalog } from "../types/PowerSourceHost.js";
 import type { PowerModule } from "../types/PowerModule.js";
+import { has_worker_manifest } from "./PowerManifest.js";
 import { PowerSourceSecrets } from "./PowerSourceSecrets.js";
 import { PowerSourceHost } from "./PowerSourceHost.js";
 import { PowerSourceManager } from "./PowerSourceManager.js";
@@ -85,6 +86,8 @@ export class LocalPowerPlatform {
           const root = path.join(collection, entry.name);
           const record = this.repository.get(entry.name);
           if (record?.status === "removed") continue;
+          // Worker 副本不是本机扩展发现源。保留已有独立登记的宿主实例，不让草稿新增第二个执行入口。
+          if (!record && (await this.city?.projects.owns_directory(entry.name) || await has_worker_manifest(root))) continue;
           const source = await fs.access(path.join(root, "src", "power.ts")).then(() => true, () => false);
           const manifest = await fs.access(path.join(root, "power.json")).then(() => true, () => false);
           if (record || source || manifest) await this.load_directory(root);
@@ -103,6 +106,9 @@ export class LocalPowerPlatform {
     }
     const record = requested === path.join(collection, power_id) ? this.repository.get(power_id) : null;
     if (!record) {
+      if (requested === path.join(collection, power_id) && (await this.city?.projects.owns_directory(power_id) || await has_worker_manifest(requested))) {
+        throw new PowerSourceFailure("power_id_conflict", "Worker projects require preview and approval", "source", 2);
+      }
       const result = await this.manager.add(requested);
       if (result.error) throw new PowerSourceFailure(result.error.code, result.error.message, result.error.stage);
       return;

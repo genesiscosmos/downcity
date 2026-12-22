@@ -6,13 +6,9 @@
  * - 这里负责统一做 `trim()`，保证运行时行为稳定。
  */
 
-import type { SessionDescriptor } from "@downcity/type";
 import core_text from "@/model/prompts/assets/core.prompt.js";
-import desktop_chat from "@/model/prompts/assets/desktop-chat.prompt.js";
 import document from "@/model/prompts/assets/document.prompt.js";
 
-/** 桌面单聊引导模型用 UI Power 展示长内容；其他入口使用文档交付规则。 */
-export function core_system_prompt(session: Pick<SessionDescriptor, "type" | "kind">): string {
-  const delivery = session.type === "chat" && session.kind === "desktop" ? desktop_chat : document;
-  return `${core_text.trim()}\n\n${delivery.trim()}`;
-}
+/** SDK 通用行为始终生效，交付方式允许宿主按会话指定。 */
+export const core_system_prompt = core_text.trim();
+export const default_delivery_prompt = document.trim();

@@ -18,7 +18,7 @@ import { ModelPricingChart } from "./ModelPricingChart";
 import { LLMModelIcon } from "./LLMModelIcon";
 
 /** 行内收藏仅显示图标；详情中的同一操作包含文字。 */
-function Favorite({ model, favorite_models, on_toggle_favorite, compact }: Pick<ModelCatalogProps, "favorite_models" | "on_toggle_favorite"> & {
+export function Favorite({ model, favorite_models, on_toggle_favorite, compact }: Pick<ModelCatalogProps, "favorite_models" | "on_toggle_favorite"> & {
   /** 当前条目的展示描述与结构化身份。 */ model: ModelSummary;
   /** 行内使用 24px 图标按钮。 */ compact?: boolean;
 }) {

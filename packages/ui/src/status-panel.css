@@ -272,7 +272,9 @@
 }
 /* 长模型名与分类并排时，至少保留一个可见的分类操作。 */
 .chat-status-navigation { min-width: var(--chat-action-size); }
-.chat-status-tab-list { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+/* 两种状态共用右侧锚点。发送区保留实际宽度，队列操作留在导航左边。 */
+.chat-status-tab-list { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; justify-content: safe flex-end; }
+.chat-status-input-submit[aria-hidden="true"] { visibility: hidden; }
 .chat-status-tab-list::-webkit-scrollbar { display: none; }
 .chat-status-input-tools { display: flex; min-width: 0; align-items: center; }
 .chat-status-input-tools:has(> .chat-composer-toolbar:empty) { display: none; }
@@ -282,6 +284,6 @@
   .chat-status-queue-action .status-queue-pause-label { display: none; }
   .chat-status-queue-action .dc-composer-button { width: var(--chat-action-size); padding-inline: 0; gap: 0; }
 }
-.chat-status-navigation[hidden], .chat-status-input-tools[hidden], .chat-status-input-submit[hidden] { display: none; }
+.chat-status-navigation[hidden], .chat-status-input-tools[hidden] { display: none; }
 
 /* 确认操作使用公共 Button 的 action 规格，紧凑工具继续使用 StatusPanelButton。 */

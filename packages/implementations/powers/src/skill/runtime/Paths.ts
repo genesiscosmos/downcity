@@ -1,12 +1,4 @@
-/**
- * Skill 扫描根解析。
- *
- * 关键点（中文）
- * - 权威来源是 Agent 技能目录：`~/.downcity/agents/<agent-id>/skills`。
- * - `project` 与 `home` 是额外可读来源，不参与 Agent 默认可用集合。
- * - 同名 skill 按 `agent > project > home` 覆盖，因此优先级数值递增。
- */
-
+/** 调用时才解析共享技能来源。City 优先，随后是当前项目和用户目录。 */
 import path from "node:path";
 import type { SkillRoot, SkillRootSource } from "@/skill/types/SkillRoot.js";
 import { expand_home } from "./Utils.js";
@@ -21,17 +13,8 @@ const HOME_SKILLS_RELATIVE = path.join(".agents", "skills");
  * 一次扫描所需的全部环境事实。
  */
 export interface SkillRootContext {
-  /**
-   * 当前 Agent 的技能目录绝对路径。
-   *
-   * 说明（中文）
-   * - 该目录下的 `<skill-id>/SKILL.md` 即当前 Agent 的可用技能集合。
-   */
-  agent_skill_dir: string;
-  /**
-   * 当前 Agent 稳定标识。
-   */
-  agent_id: string;
+  /** 当前 City 共享目录。 */
+  city_skill_dir: string;
   /**
    * 当前 Workspace 根目录绝对路径；无项目会话时省略。
    */
@@ -64,8 +47,8 @@ export function resolve_skill_root(
   source: SkillRootSource,
   context: SkillRootContext,
 ): SkillRoot | null {
-  if (source === "agent") {
-    const skill_dir = String(context.agent_skill_dir || "").trim();
+  if (source === "city") {
+    const skill_dir = String(context.city_skill_dir || "").trim();
     if (!skill_dir) return null;
     return {
       source,
@@ -99,16 +82,16 @@ export function resolve_skill_root(
  * 解析一次查询实际要扫描的根集合。
  *
  * 算法（中文）
- * 1) `agent` 只返回 Agent 私有根。
+ * 1) `city` 只返回 City 共享根。
  * 2) `project` / `home` 只返回对应来源。
  * 3) `all` 返回三者，并按优先级去重与排序。
  */
 export function resolve_skill_roots(
-  scope: "agent" | "project" | "home" | "all",
+  scope: "city" | "project" | "home" | "all",
   context: SkillRootContext,
 ): SkillRoot[] {
   const sources: SkillRootSource[] =
-    scope === "all" ? ["agent", "project", "home"] : [scope];
+    scope === "all" ? ["city", "project", "home"] : [scope];
 
   const roots: SkillRoot[] = [];
   for (const source of sources) {

@@ -1,6 +1,8 @@
 /** City 独有的源码版本目录。只保存已预览源码和激活指针，不保留样例和执行结果。 */
 import { isDeepStrictEqual } from "node:util";
 import type { JsonValue, StorageProvider } from "@downcity/type";
+import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";
+import { project_documents } from "./ProjectDocuments.js";
 import { catalog, project_name, project_version, source_version, type ProjectCatalog } from "./PowerProject.js";
 
 /** 条件写入避免两个宿主同时改写已审批的版本。损坏记录不能当作新目录。 */
@@ -9,22 +11,50 @@ export class ProjectStore {
   private readonly records;
   private readonly files;
 
-  constructor(storage: StorageProvider) {
+  private readonly directory?: string;
+  private readonly migrate_local: boolean;
+  private loaded = false;
+
+  constructor(private readonly storage: StorageProvider) {
     const path = ["city", "generated"];
-    const scope = storage.records ? undefined : storage.open_scope(path);
-    this.records = storage.records?.(...path) ?? scope?.records;
+    const direct = storage.records?.(...path);
+    const scope = direct ? undefined : storage.open_scope(path);
+    this.migrate_local = !direct && !scope?.records && storage instanceof LocalStorageProvider;
+    this.records = direct ?? scope?.records ?? (storage instanceof LocalStorageProvider ? storage.runtime_records(path) : undefined);
     this.files = scope?.files;
+    this.directory = scope?.root_path;
   }
 
   private async read_file(): Promise<JsonValue | undefined> {
-    if (!await this.files!.path_exists("catalog.json")) return undefined;
-    return JSON.parse((await this.files!.read_file("catalog.json")).toString("utf8"));
+    const files = this.files!;
+    const entry = (await files.read_directory(this.directory!)).find(file => file.name === "catalog.json");
+    if (!entry) return undefined;
+    if (!entry.is_file) throw new Error("generated_catalog_invalid_file");
+    const bytes = files.read_file_bounded ? await files.read_file_bounded(entry.name, 4194304) : await files.read_file(entry.name);
+    return JSON.parse(bytes.toString("utf8"));
   }
 
-  async load(): Promise<ProjectCatalog> {
-    this.snapshot = this.records ? await this.records.get("generated", "catalog") : await this.read_file();
-    if (this.snapshot === undefined) return { versions: [], active: {}, disabled: {} };
-    const value = catalog.parse(this.snapshot);
+  /** 只有首次打开本机旧库才导入。任何已存在的记录（包括空目录）均优先于备份。 */
+  private async read_catalog(): Promise<JsonValue | undefined> {
+    if (!this.records) return this.read_file();
+    const stored = await this.records.get("generated", "catalog");
+    if (!this.migrate_local || stored !== undefined) return stored;
+    return this.files!.with_file_lock("catalog.lock", async () => {
+      const current = await this.records!.get("generated", "catalog");
+      if (current !== undefined) return current;
+      const initial = this.validate(await this.read_file());
+      const next = JSON.parse(JSON.stringify(initial)) as JsonValue;
+      if (await this.records!.compare_exchange("generated", "catalog", undefined, next)) return next;
+      const winner = await this.records!.get("generated", "catalog");
+      if (winner === undefined) throw new Error("generated_catalog_changed");
+      return winner;
+    });
+  }
+
+  /** 旧摘要必须在原始虚拟路径下验证；不可通过迁移重新签发版本。 */
+  private validate(raw: JsonValue | undefined): ProjectCatalog {
+    if (raw === undefined) return { versions: [], active: {}, disabled: {} };
+    const value = catalog.parse(raw);
     for (const entry of value.versions) {
       if (("project" in entry ? project_version(entry.project) : source_version(entry.source)) !== entry.version) throw new Error("generated_version_invalid");
     }
@@ -35,10 +65,30 @@ export class ProjectStore {
     return value;
   }
 
+  async load(): Promise<ProjectCatalog> {
+    this.loaded = false;
+    const raw = await this.read_catalog();
+    const value = this.validate(raw);
+    this.snapshot = raw;
+    this.loaded = true;
+    await this.publish(value, raw);
+    return value;
+  }
+
+  private async publish(value: ProjectCatalog, expected: JsonValue | undefined, previous?: ProjectCatalog): Promise<void> {
+    await project_documents(this.storage, value, async () => {
+      const live = this.records ? await this.records.get("generated", "catalog") : await this.read_file();
+      return isDeepStrictEqual(live, expected);
+    }, previous);
+  }
+
   async save(value: ProjectCatalog): Promise<void> {
+    if (!this.loaded) throw new Error("generated_catalog_not_loaded");
+    const previous = this.validate(this.snapshot);
     const text = JSON.stringify(value);
     if (Buffer.byteLength(text) > 4194304) throw new Error("generated_catalog_full");
     const next = JSON.parse(text) as JsonValue;
+    const verified = this.validate(next);
     if (this.records) {
       if (!await this.records.compare_exchange("generated", "catalog", this.snapshot, next)) throw new Error("generated_catalog_changed");
     } else {
@@ -48,5 +98,6 @@ export class ProjectStore {
       });
     }
     this.snapshot = next;
+    await this.publish(verified, next, previous);
   }
 }

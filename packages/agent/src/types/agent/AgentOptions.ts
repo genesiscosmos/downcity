@@ -7,7 +7,7 @@
  */
 
 import type { SessionCallbacks } from "./SessionCallback.js";
-import type { AgentApprovalMode, ModelClient, AgentTool as Tool, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
+import type { AgentApprovalMode, ModelClient, SessionDescriptor, AgentTool as Tool, ToolHookSet, WorkspaceRuntime } from "@downcity/type";
 
 import type {
   AgentManagedSession,
@@ -31,6 +31,13 @@ export type AgentSessionConstructor = new (
  * 本地 Agent 构造参数。
  */
 export interface AgentOptions {
+  /** 在预览和实际执行时按会话入口同步提供宿主规则。仅保存在运行实例，不改变 Agent 的个人指令。 */
+  resolve_session_prompt?: (session: Readonly<Pick<SessionDescriptor, "type" | "kind">>) => {
+    /** 仅作用于当前会话的产品指令；留空时不额外注入。 */
+    instruction?: string;
+    /** 当前入口的长文交付规则；留空时使用 SDK 默认的文档交付规则。 */
+    delivery?: string;
+  } | undefined;
   /** 所属会话的默认窗口策略，缺省时继承上级，auto 使用模型完整容量。 */
   context_window?: import("@downcity/type").ContextWindowPolicy;
   /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */

@@ -1,11 +1,4 @@
-/**
- * Skill Power 资源页面 与宿主 action 之间的 JSON 协议。
- *
- * 关键点（中文）
- * - 页面分两层：全局目录（用户目录里的 Skill）与单个 Agent（已绑定的 Skill）。
- * - 可关联来源只有用户目录 `~/.agents/skills`；不做 Workspace 维度，也不在界面里安装。
- * - 来源路径仅供展示；读取只接受目录 ID 与 Agent ID，宿主重新发现实际文件。
- */
+/** 全局技能只展示共享资源；Agent 视图只承载 MCP 授权。 */
 
 import type { McpServerStatus } from "@/mcp/types/Mcp.js";
 
@@ -27,45 +20,7 @@ export interface SkillPageResource {
   readonly source_path: string;
 }
 
-/** 功能页展示的一条 Agent 已绑定 Skill。 */
-export interface SkillPageItem extends SkillPageResource {
-  /**
-   * Skill 的稳定目录 ID。
-   */
-  readonly id: string;
-
-  /**
-   * Skill 的用户可见名称。
-   */
-  readonly name: string;
-
-  /**
-   * Skill front matter 中的简要说明。
-   */
-  readonly description: string;
-
-  /**
-   * 该 Skill 在 Agent 目录中是否为软链接。
-   *
-   * 说明（中文）
-   * - 真表示由用户目录关联进来，假表示已复制进 Agent 目录。
-   */
-  readonly is_link: boolean;
-
-  /**
-   * 软链接指向的真实目录；非软链接时不设置。
-   */
-  readonly link_target?: string;
-
-  /**
-   * Skill 声明允许使用的工具名称。
-   */
-  readonly allowed_tools: string[];
-}
-
-/**
- * 用户目录中一条可关联的 Skill。
- */
+/** 用户目录或 City 中的一条共享技能。 */
 export interface SkillPageAvailableItem extends SkillPageResource {
   /**
    * Skill 的稳定目录 ID。
@@ -82,19 +37,11 @@ export interface SkillPageAvailableItem extends SkillPageResource {
    */
   readonly description: string;
 
-  /**
-   * 该 Skill 已关联到哪些 Agent。
-   *
-   * 说明（中文）
-   * - 按真实资源标识判断，独立复制的同名目录不算共享使用。
-   * - 全局页用它展示指向相同真实目录的 Agent。
-   */
-  readonly linked_agent_ids: string[];
+  /** 技能的共享来源。 */
+  readonly source: import("./SkillRoot.js").SkillRootSource;
 }
 
-/**
- * 一个 Agent 及其已绑定的 Skill。
- */
+/** Agent 与其 MCP 授权。 */
 export interface SkillPageAgent {
   /**
    * Agent 的稳定 ID。
@@ -105,11 +52,6 @@ export interface SkillPageAgent {
    * Agent 的用户可见名称。
    */
   readonly name: string;
-
-  /**
-   * 该 Agent 私有目录中发现的 Skill。
-   */
-  readonly skills: SkillPageItem[];
 
   /** Explicit MCP allowlist; missing global definitions remain visible by ID for removal. */
   readonly mcp_server_ids: string[];
@@ -127,12 +69,12 @@ export interface SkillPageSnapshot {
   readonly success: true;
 
   /**
-   * 宿主登记的全部 Agent 及其 Skill。
+   * 宿主登记的全部 Agent 及其 MCP 授权。
    */
   readonly agents: SkillPageAgent[];
 
   /**
-   * 用户目录中可关联的 Skill。
+   * City 和用户目录中共享的 Skill。
    */
   readonly available: SkillPageAvailableItem[];
 
@@ -179,39 +121,7 @@ export interface SkillPageReadResult {
   readonly error?: string;
 }
 
-/**
- * 关联一个用户目录 Skill 的输入。
- */
-export interface SkillPageLinkInput {
-  /**
-   * 目标 Agent 稳定 ID。
-   */
-  readonly agent_id: string;
-
-  /**
-   * 要关联的 Skill 稳定 ID。
-   */
-  readonly skill_id: string;
-}
-
-/**
- * 移除一个 Agent Skill 的输入。
- */
-export interface SkillPageRemoveInput {
-  /**
-   * 目标 Agent 稳定 ID。
-   */
-  readonly agent_id: string;
-
-  /**
-   * 要移除的 Skill 稳定 ID。
-   */
-  readonly skill_id: string;
-}
-
-/**
- * Skill 关联或移除后的结果。
- */
+/** MCP 授权变更后的宿主快照。 */
 export interface SkillPageMutationResult extends SkillPageSnapshot {
   /**
    * 本次写操作是否成功完成。

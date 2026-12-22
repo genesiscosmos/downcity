@@ -19,3 +19,5 @@ export class RemoteAgent extends RemoteAgentCore {
     super(new HttpRemoteAgentTransport(url.toString().replace(/\/+$/, ""), options.token));
   }
 }
+
+export { encode_agent_document, decode_agent_document } from "./AgentDocument.js";

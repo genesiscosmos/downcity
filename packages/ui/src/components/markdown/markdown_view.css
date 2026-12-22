@@ -38,6 +38,15 @@
 
 .markdown-view-plain { white-space: pre-wrap; }
 
+/* 长文档保留完整 DOM，供页内跳转、查找与选区使用。屏外正文先预留四行，
+ * 首次排版后复用实测高度；标题、图表和导出始终按实际尺寸排版。 */
+@media screen {
+  [data-markdown-defer-layout] > .markdown-view > :where(p, blockquote, ol, ul) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 4lh;
+  }
+}
+
 @scope (.markdown-view-layout) to ([data-typography-isolate], [data-panel-density], [data-slot="theme-portal-container"], .dc-typography) {
 /* 清除渲染库根节点的 space-y 与节点默认 padding，间距只由本组件计算。 */
 .markdown-view > :where(*) { margin-block: var(--markdown-flow-gap) 0; }

@@ -89,7 +89,7 @@ async function start_task_power(options = {}) {
   const actions = new Map();
   const invocations = [];
   const data_path = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-task-host-actions-"));
-  const task_scope = new LocalStorageProvider(data_path).open_scope(["powers", "task"]);
+  const task_scope = new LocalStorageProvider(data_path).open_scope(["powers", "task", "data", "shared"]);
   const storage = { path: task_scope.root_path, files: task_scope.files };
   const definitions_repository = new TaskDefinitionRepository(
     storage,
@@ -111,7 +111,7 @@ async function start_task_power(options = {}) {
       agent_id: "task-agent",
       workspace_id: "workspace-b",
       session_id: "daily-report",
-      category: "work",
+      type: "work",
     },
   });
   const run_path = path.join(storage.path, "tasks", created.task_id, "20260901-080000-000");
@@ -135,6 +135,7 @@ async function start_task_power(options = {}) {
   }));
   const power = new TaskPower();
   await power.initialize({
+    abort_signal: new AbortController().signal,
     power: {
       id: "task",
       action(action) { actions.set(action.id, action); },
@@ -261,7 +262,7 @@ test("Messenger Power 拒绝没有凭据的新 Channel", async () => {
   );
 });
 
-test("Skill Power 按 Agent 浏览、关联与读取 Skill", async () => {
+test("Skill Power 共享浏览与受限的项目读取，不暴露关联操作", async () => {
   const base_path = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-skill-main-"));
   const workspace_path = path.join(base_path, "workspace");
   const home_path = path.join(base_path, "home");
@@ -274,42 +275,11 @@ test("Skill Power 按 Agent 浏览、关联与读取 Skill", async () => {
   try {
     const actions = await start_skill_power(base_path, workspace_path);
 
-    // 初始状态：Agent 目录为空，但用户目录里已有可关联的 Skill。
     const before = await actions.get("skill.snapshot").run();
-    assert.deepEqual(before.agents[0].skills, []);
-    const before_available = before.available.find((item) => item.id === "home-demo");
-    assert.ok(before_available, "可关联列表未包含用户目录 Skill");
-    assert.deepEqual(before_available.linked_agent_ids, []);
-
-    // 关联后该 Agent 即可见，且标出软链接。
-    const linked = await actions.get("skill.link").run({
-      agent_id: "test-agent",
-      skill_id: "home-demo",
-    });
-    assert.equal(linked.operation_success, true);
-    assert.deepEqual(
-      linked.agents[0].skills.map((skill) => `${skill.id}:${skill.is_link}`),
-      ["home-demo:true"],
-    );
-    assert.deepEqual(
-      linked.available.find((item) => item.id === "home-demo").linked_agent_ids,
-      ["test-agent"],
-    );
-
-    const result = await actions.get("skill.read").run({
-      agent_id: "test-agent",
-      skill_id: "home-demo",
-    });
-    assert.equal(result.success, true);
-    assert.match(result.content, /# Home Demo/u);
-
-    // 移除只删链接，不动用户目录。
-    const removed = await actions.get("skill.remove").run({ agent_id: "test-agent", skill_id: "home-demo" });
-    assert.equal(removed.operation_success, true);
-    assert.deepEqual(removed.agents[0].skills, []);
-    assert.deepEqual(removed.available.find((item) => item.id === "home-demo").linked_agent_ids, []);
-    assert.equal(fs.existsSync(path.join(home_skill_path, "SKILL.md")), true);
-
+    assert.equal("skills" in before.agents[0], false);
+    assert.equal(before.available.find(item => item.id === "home-demo").source, "home");
+    assert.equal(actions.has("skill.link"), false);
+    assert.equal(actions.has("skill.remove"), false);
     // 聊天文件入口按发现根核对 ID/path；home 来源无需先关联，项目来源必须属于登记 Workspace。
     const home_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "home-demo", expected_path: path.join(home_skill_path, "SKILL.md") });
     assert.equal(home_read.success, true);
@@ -353,7 +323,7 @@ test("Task Power 返回统一 Task 列表和可选执行目标", async () => {
         agent_id: "task-agent",
         workspace_id: "workspace-b",
         session_id: "daily-report",
-        category: "work",
+        type: "work",
       },
       last_run_at: "20260901-080000-000",
     }]);
@@ -372,43 +342,12 @@ test("Task Power 返回统一 Task 列表和可选执行目标", async () => {
   }
 });
 
-test("Task Power 使用 Task 自身 Workspace 完成管理操作", async () => {
-  const { actions, invocations, cleanup } = await start_task_power({
-    dismiss_notification: async () => {
-      throw new Error("notification unavailable");
-    },
-  });
+test("Task 宿主不再注册执行、计划写入和删除入口", async () => {
+  const { actions, invocations, cleanup } = await start_task_power();
   try {
-    await actions.get("tasks.create").run({
-    agent_id: "task-agent",
-    workspace_id: "workspace-b",
-    title: "weekly-review",
-    when: "@manual",
-    kind: "agent",
-    review: true,
-    schedule: "paused",
-    body: "汇总本周进展",
-  });
-  await actions.get("tasks.update").run({
-    agent_id: "empty-task-agent",
-    workspace_id: "workspace-a",
-    current_title: "weekly-review",
-    title: "weekly-review",
-    when: "0 18 * * 5",
-    kind: "agent",
-    review: false,
-    schedule: "enabled",
-    body: "输出更新后的周报",
-  });
-  await actions.get("tasks.status").run({ task_title: "weekly-review", status: "paused" });
-  await actions.get("tasks.run").run({ task_title: "weekly-review" });
-    await actions.get("tasks.delete").run({ task_title: "weekly-review" });
-    assert.deepEqual(invocations.map((invocation) => ({ agent_id: invocation.agent_id, workspace_id: invocation.workspace_id, action_id: invocation.action_id, input: invocation.input })), [
-      { agent_id: "empty-task-agent", workspace_id: "workspace-a", action_id: "run", input: { title: "weekly-review" } },
-    ]);
-  } finally {
-    await cleanup();
-  }
+    for (const name of ["tasks.run", "tasks.status", "tasks.create", "tasks.update", "tasks.delete", "workspace.run", "workspace.save", "workspace.reconcile", "generate"]) assert.equal(actions.has(name), false, name);
+    assert.deepEqual(invocations, []);
+  } finally { await cleanup(); }
 });
 
 test("Task Power 直接从统一 Store 读取执行记录与详情", async () => {
@@ -431,7 +370,7 @@ test("Task Power 直接从统一 Store 读取执行记录与详情", async () =>
   }
 });
 
-test("Task Power 保留目标失效的 Task 并允许宿主删除", async () => {
+test("Task Power 保留目标失效的 Task，宿主不可删除", async () => {
   const { actions, cleanup } = await start_task_power({
     agents: [{ agent_id: "another-agent", name: "Another Agent" }],
     workspaces: [{ workspace_id: "workspace-a", name: "Workspace A", workspace_path: "/workspace-a" }],
@@ -440,14 +379,13 @@ test("Task Power 保留目标失效的 Task 并允许宿主删除", async () => 
     const snapshot = await actions.get("tasks.snapshot").run();
     assert.equal(snapshot.tasks[0].agent_id, "task-agent");
     assert.equal(snapshot.tasks[0].workspace_id, "workspace-b");
-    await actions.get("tasks.delete").run({ task_title: "daily-report" });
-    assert.deepEqual((await actions.get("tasks.snapshot").run()).tasks, []);
+    assert.equal(actions.has("tasks.delete"), false);
   } finally {
     await cleanup();
   }
 });
 
-test("Task Power 暴露并允许删除损坏定义", async () => {
+test("Task Power 报告但不删除损坏定义", async () => {
   const { actions, storage, cleanup } = await start_task_power();
   const invalid_task_path = path.join(storage.path, "tasks", "broken-task");
   try {
@@ -457,16 +395,8 @@ test("Task Power 暴露并允许删除损坏定义", async () => {
     const snapshot = await actions.get("tasks.snapshot").run();
     assert.equal(snapshot.tasks.some((task) => task.title === "daily-report"), true);
     assert.deepEqual(snapshot.issues.map((issue) => issue.task_id), ["broken-task"]);
-    const healthy_result = await actions.get("tasks.status").run({
-      task_title: "daily-report",
-      status: "paused",
-    });
-    assert.equal(healthy_result.task_title, "daily-report");
-
-    const result = await actions.get("tasks.invalid.delete").run({ task_id: "broken-task" });
-    assert.equal(result.task_id, "broken-task");
-    assert.equal(result.scheduler.reloaded, true);
-    assert.deepEqual((await actions.get("tasks.snapshot").run()).issues, []);
+    assert.equal(actions.has("tasks.invalid.delete"), false);
+    assert.equal(fs.readFileSync(path.join(invalid_task_path, "task.toml"), "utf8"), "invalid task definition");
   } finally {
     await cleanup();
   }
@@ -870,31 +800,4 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     assert.equal(saved.length, 1);
     assert.equal(saved[0].read, false);
   } finally { await city.close(); fs.rmSync(root, { recursive: true, force: true }); }
-});
-
-test("Task Host mutation 明确返回定义已提交但 scheduler 同步失败", async () => {
-  const { power, actions, cleanup } = await start_task_power();
-  try {
-    await power.scheduler.dispose();
-    const result = await actions.get("tasks.create").run({
-      agent_id: "task-agent",
-      workspace_id: "workspace-a",
-      title: "scheduler-failed-task",
-      when: "@manual",
-      kind: "agent",
-      review: false,
-      schedule: "enabled",
-      body: "输出结果",
-    });
-    assert.equal(result.task_title, "scheduler-failed-task");
-    assert.equal(result.scheduler.reloaded, false);
-    assert.match(result.scheduler.error, /disposed/u);
-    assert.equal(
-      (await actions.get("tasks.snapshot").run()).tasks
-        .some((task) => task.title === "scheduler-failed-task"),
-      true,
-    );
-  } finally {
-    await cleanup();
-  }
 });

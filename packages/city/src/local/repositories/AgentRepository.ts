@@ -1,11 +1,12 @@
 /**
  * Agent 登记与私有文件仓储。
  *
- * `agent.json` 保存身份与默认执行配置，`SOUL.md` 保存 Agent 主体指令。
+ * `agent.toml` 原子保存身份、默认执行配置和主体指令；旧双文件只读兼容。
  * 是否属于 City 由数据库决定；目录仅作为已登记或待导入的数据。
  */
 
 import { normalize_agent_role } from "@downcity/type";
+import { decode_agent_document, encode_agent_document } from "../../AgentDocument.js";
 import path from "node:path";
 import fs from "fs-extra";
 import { pinyin } from "pinyin-pro";
@@ -18,7 +19,8 @@ import {
   resolve_local_root_path,
 } from "@/local/runtime/LocalPaths.js";
 
-const AGENT_FILE_NAME = "agent.json";
+const AGENT_FILE_NAME = "agent.toml";
+const LEGACY_AGENT_FILE_NAME = "agent.json";
 const SOUL_FILE_NAME = "SOUL.md";
 const AVATAR_FILE_NAMES = ["avatar.svg", "avatar.png", "avatar.jpg", "avatar.jpeg", "avatar.webp"] as const;
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -31,7 +33,7 @@ const AVATAR_MEDIA_TYPES: Record<string, string> = {
 };
 const AVATAR_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
-/** `agent.json` 的稳定文件协议。 */
+/** 新旧 Agent 文件共享的身份字段。 */
 interface AgentDefinitionFile {
   /** Agent 定义协议版本。 */
   schema_version: 2;
@@ -76,13 +78,13 @@ export class AgentRepository {
     return this.registered_ids().map(agent_id => this.get(agent_id)!);
   }
 
-  /** 目录摘要读取不加载 SOUL.md。 */
+  /** 摘要不向调用者暴露指令；旧格式不读取 SOUL.md。 */
   async list_summaries(): Promise<Omit<LocalAgentConfig, "instruction">[]> {
     return await Promise.all(this.registered_ids().map(async agent_id => {
-      const file_path = this.definition_path(agent_id);
+      const file_path = this.read_path(agent_id);
       const registered_at = this.registered_at(agent_id)!;
-      if (await fs.pathExists(`${file_path}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
-      const definition = await fs.readJson(file_path).catch((error: NodeJS.ErrnoException) => {
+      if (await fs.pathExists(`${this.legacy_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
+      const definition = await fs.readFile(file_path, "utf8").then(text => this.parse_definition(file_path, text)).catch((error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return null;
         throw error;
       }) as AgentDefinitionFile | null;
@@ -144,14 +146,16 @@ export class AgentRepository {
 
   private require_import_candidate(agent_id: string): Omit<LocalAgentConfig, "instruction"> {
     if (agent_id !== normalize_agent_id(agent_id) || this.registered_at(agent_id)) throw new Error(`Invalid Agent import: ${agent_id}`);
-    for (const filename of [get_local_agent_path(this.root_path, agent_id), this.definition_path(agent_id)]) {
+    for (const filename of [get_local_agent_path(this.root_path, agent_id), this.read_path(agent_id)]) {
       if (fs.lstatSync(filename).isSymbolicLink()) throw new Error(`Invalid Agent import path: ${agent_id}`);
     }
     for (const folder of ["powers", "memory"]) {
       if (fs.existsSync(path.join(get_local_agent_path(this.root_path, agent_id), folder))) throw new Error(`Agent data requires offline migration: ${agent_id}`);
     }
-    if (fs.existsSync(`${this.definition_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
-    return this.to_summary(agent_id, this.read_json<AgentDefinitionFile>(this.definition_path(agent_id)));
+    if (fs.existsSync(`${this.legacy_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
+    const file_path = this.read_path(agent_id);
+    if (file_path === this.legacy_path(agent_id) && fs.lstatSync(this.soul_path(agent_id), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`Invalid Agent import path: ${agent_id}`);
+    return this.to_summary(agent_id, this.parse_definition(file_path, fs.readFileSync(file_path, "utf8")));
   }
 
   private missing_summary(agent_id: string, registered_at: string): Omit<LocalAgentConfig, "instruction"> {
@@ -230,20 +234,53 @@ export class AgentRepository {
 
   /** 按稳定 ID 读取完整定义，供运行时与 CLI 使用。 */
   get(agent_id_input: string): LocalAgentConfig | null {
-    const summary = this.get_summary(agent_id_input);
-    return summary ? { ...summary, instruction: summary.data_missing ? "" : this.read_soul(summary.agent_id) } : null;
+    return this.read_registered(agent_id_input, true);
   }
 
-  /** 从唯一的 agent.json 读取摘要，沿用完整定义的提交恢复与身份校验。 */
+  /** 摘要与完整读取共享同一文件选择和身份校验。 */
   get_summary(agent_id_input: string): Omit<LocalAgentConfig, "instruction"> | null {
+    const config = this.read_registered(agent_id_input, false);
+    if (!config) return null;
+    const { instruction: _instruction, ...summary } = config;
+    return summary;
+  }
+
+  private read_registered(agent_id_input: string, include_instruction: boolean): LocalAgentConfig | null {
     const agent_id = normalize_agent_id(agent_id_input);
     const registered_at = this.registered_at(agent_id);
     if (!registered_at) return null;
+    if (fs.existsSync(`${this.legacy_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
+    const file_path = this.read_path(agent_id);
+    if (!fs.existsSync(file_path)) return { ...this.missing_summary(agent_id, registered_at), instruction: "" };
+    const definition = this.parse_definition(file_path, fs.readFileSync(file_path, "utf8"));
+    const summary = this.to_summary(agent_id, definition);
+    const instruction = include_instruction ? definition.instructions ?? this.read_soul(agent_id) : "";
+    return { ...summary, instruction };
+  }
+
+  /** 仅在 TOML 不存在时选择旧格式。损坏的主文件不得静默切回旧权限。 */
+  private read_path(agent_id: string): string {
     const file_path = this.definition_path(agent_id);
-    if (fs.pathExistsSync(`${file_path}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
-    if (!fs.pathExistsSync(file_path)) return this.missing_summary(agent_id, registered_at);
-    const definition = this.read_json<AgentDefinitionFile>(file_path);
-    return this.to_summary(agent_id, definition);
+    const entry = fs.lstatSync(file_path, { throwIfNoEntry: false });
+    if (entry && !entry.isFile()) throw new Error(`Invalid Agent file: ${agent_id}`);
+    return entry ? file_path : this.legacy_path(agent_id);
+  }
+
+  private parse_definition(file_path: string, text: string): AgentDefinitionFile & { /** 新格式的完整主体指令。 */ instructions?: string } {
+    if (path.basename(file_path) === LEGACY_AGENT_FILE_NAME) {
+      const { instructions: _ignored, ...legacy } = JSON.parse(text);
+      return legacy;
+    }
+    const fields = decode_agent_document(text);
+    if (typeof fields.instructions !== "string") throw new Error("Missing Agent instructions");
+    for (const key of ["execution", "llm"]) {
+      const encoded = fields[`${key}_json`];
+      if (encoded === undefined) continue;
+      if (typeof encoded !== "string" || key in fields) throw new Error(`Invalid Agent ${key}`);
+      fields[key] = JSON.parse(encoded);
+      if (!is_json_object(fields[key])) throw new Error(`Invalid Agent ${key}`);
+    }
+    return fields as unknown as AgentDefinitionFile;
   }
 
   /** 同步完整读取与异步摘要读取共享身份校验和字段归一化。 */
@@ -370,7 +407,7 @@ export class AgentRepository {
     const agents_path = get_local_agents_path(this.root_path);
     if (!fs.pathExistsSync(agents_path)) return;
     for (const agent_id of this.registered_ids()) {
-      const commit_path = `${this.definition_path(agent_id)}.commit`;
+      const commit_path = `${this.legacy_path(agent_id)}.commit`;
       if (!fs.pathExistsSync(commit_path)) continue;
       const pending = this.read_json<{
         /** 待恢复的结构化身份配置。 */
@@ -379,21 +416,34 @@ export class AgentRepository {
         instruction: string;
       }>(commit_path);
       if (pending.definition.id !== agent_id || pending.definition.schema_version !== 2 || typeof pending.instruction !== "string") throw new Error(`Invalid Agent commit record: ${agent_id}`);
-      this.finish_commit(pending.definition, pending.instruction);
+      // 旧日志转换期间崩溃时，只有目标完全一致才可清理日志。
+      const target = this.definition_path(agent_id);
+      if (fs.existsSync(target)) {
+        if (fs.readFileSync(target, "utf8") !== this.serialize_definition(pending.definition, pending.instruction)) throw new Error(`Conflicting Agent recovery: ${agent_id}`);
+      } else this.commit_definition(pending.definition, pending.instruction);
+      fs.unlinkSync(commit_path);
     }
   }
 
-  /** 提交记录先落盘，失败后保持可重试状态，不对读取暴露两份不一致配置。 */
+  /** 新写入只替换一个文件。旧 JSON/SOUL 原样保留供用户离线备份。 */
   private commit_definition(definition: AgentDefinitionFile, instruction: string): void {
-    this.write_atomic(`${this.definition_path(definition.id)}.commit`, JSON.stringify({ definition, instruction }));
-    this.finish_commit(definition, instruction);
+    this.write_atomic(this.definition_path(definition.id), this.serialize_definition(definition, instruction));
   }
 
-  /** 在已持写租约的进程内完成或重放提交。 */
-  private finish_commit(definition: AgentDefinitionFile, instruction: string): void {
-    this.write_atomic(this.soul_path(definition.id), instruction);
-    this.write_atomic(this.definition_path(definition.id), `${JSON.stringify(definition, null, 2)}\n`);
-    fs.unlinkSync(`${this.definition_path(definition.id)}.commit`);
+  private serialize_definition(definition: AgentDefinitionFile, instruction: string): string {
+    const fields: Record<string, unknown> = { ...definition };
+    // 仅对包含 null 的旧 JSON 子树使用可逆表示，其余配置保留可编辑的 TOML 表。
+    for (const key of ["execution", "llm"]) {
+      if (contains_null(fields[key])) {
+        fields[`${key}_json`] = JSON.stringify(fields[key]);
+        delete fields[key];
+      }
+    }
+    return encode_agent_document(fields, instruction);
+  }
+
+  private legacy_path(agent_id: string): string {
+    return path.join(get_local_agent_path(this.root_path, agent_id), LEGACY_AGENT_FILE_NAME);
   }
 
   /** 使用同目录临时文件提交完整内容。 */
@@ -466,4 +516,9 @@ function normalize_approval_mode(value: unknown): AgentApprovalMode {
 
 function is_json_object(value: unknown): value is JsonObject {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+/** TOML 无空值类型，检测嵌套 JSON 中不可直接表示的 null。 */
+function contains_null(value: unknown): boolean {
+  return value === null || (typeof value === "object" && Object.values(value).some(contains_null));
 }
