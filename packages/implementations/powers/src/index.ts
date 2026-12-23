@@ -11,7 +11,8 @@ export { read_power_agent_references, create_builtin_agent_reference_owners, rea
 export * from "./messenger.js";
 export * from "./notification.js";
 export * from "./memory.js";
-export * from "./skill.js";
+export * from "./skills.js";
+export * from "./mcp.js";
 export * from "./task.js";
 export * from "./github.js";
 export * from "./web.js";

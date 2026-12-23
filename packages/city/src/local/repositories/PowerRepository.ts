@@ -1,4 +1,4 @@
-/** Unique plaintext TOML configuration in powers/<id>/config.toml. Author manifests and runtime records have separate owners. */
+/** 本地 Power 配置的唯一读写入口，不合并旧配置或用户项目清单。 */
 
 import path from "node:path";
 import fs from "fs-extra";
@@ -14,7 +14,7 @@ import type {
   LocalPowerConfig,
 } from "@/local/types/LocalPower.js";
 
-const CONFIG_FILE_NAME = "config.toml";
+import { power_resource_layout } from "./PowerResourceLayout.js";
 
 /** 读取和写入用户级 Power 定义与唯一配置。 */
 export class PowerRepository {
@@ -45,6 +45,8 @@ export class PowerRepository {
   ): JsonObject {
     const power_id = normalize_power_id(power_id_input);
     assert_toml_value(value, power_id);
+    // 相同文件名也用于 Worker 项目清单。遇到非配置文件时拒绝覆盖。
+    if (power_resource_layout.has(power_id)) this.get_config(power_id);
     this.write_config(power_id, {
       schema_version: 2,
       config: structuredClone(value),
@@ -81,7 +83,7 @@ export class PowerRepository {
   }
 
   private config_file_path(power_id: string): string {
-    return path.join(get_local_power_path(this.root_path, power_id), CONFIG_FILE_NAME);
+    return path.join(get_local_power_path(this.root_path, power_id), power_resource_layout.get(power_id)?.config ?? "config.toml");
   }
 }
 

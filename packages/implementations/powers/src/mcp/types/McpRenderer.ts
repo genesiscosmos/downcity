@@ -3,6 +3,7 @@
  * 原始 TOML 仅由 Config 管理通道读取，不进入业务状态视图。
  */
 
+import type { PowerConfigComponentProps, PowerViewComponentProps } from "@downcity/city/power/react";
 import type { McpServerFile } from "./McpServerFiles.js";
 
 /** Config 中单个文件的编辑草稿。 */
@@ -29,4 +30,31 @@ export interface McpConfigEditorState {
   directory: string;
   /** 各文件的原文基线和未保存内容。 */
   drafts: McpConfigFileDraft[];
+}
+
+/** MCP 资源详情输入；导航由MCP 列表持有。 */
+export interface McpResourceDetailProps extends Pick<PowerViewComponentProps, "power" | "ui"> {
+  /** 当前选中的全局 MCP Server ID。 */
+  readonly server_id: string;
+}
+
+/** MCP 配置编辑器输入，可限制为单个资源。 */
+export interface McpResourceConfigProps extends PowerConfigComponentProps {
+  /** 仅展示该 Server 的配置；省略时管理全部文件。 */
+  readonly server_id?: string;
+}
+
+/** Safe tool metadata returned by the MCP host management action. */
+export interface McpToolsView {
+  /** Selected global Server identifier. */
+  readonly server_id: string;
+  /** Discovered tools with JSON schemas, without invoking those tools. */
+  readonly tools: Array<{
+    /** Exact MCP tool identifier. */
+    readonly name: string;
+    /** Human-readable purpose supplied by the server. */
+    readonly description: string;
+    /** JSON input schema expected by the server. */
+    readonly input_schema: Record<string, unknown>;
+  }>;
 }

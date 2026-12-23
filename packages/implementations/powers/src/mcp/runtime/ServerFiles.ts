@@ -18,6 +18,8 @@ import type { McpServerFileScan, McpServerFilesView } from "../types/McpServerFi
 
 const server_schema = z.object({
   title: z.string().optional(),
+  // 旧定义默认隔离，不能用 enabled 代替跨 Agent 共享确认。
+  shared: z.boolean().default(false),
   enabled: z.boolean().default(true),
   command: z.string().trim().min(1).optional(),
   args: z.array(z.string()).optional(),
@@ -44,7 +46,7 @@ export function parse_server_file(server_id: string, content: string): McpServer
   validate_server_id(server_id);
   const value = server_schema.parse(parse(content));
   return {
-    id: server_id, title: value.title, enabled: value.enabled,
+    id: server_id, title: value.title, enabled: value.shared && value.enabled,
     request_timeout_ms: value.request_timeout_ms, max_result_chars: value.max_result_chars,
     transport: value.command
       ? { type: "stdio", command: value.command, args: value.args, cwd: value.cwd, env: value.env }
@@ -67,6 +69,7 @@ export class McpServerFiles {
   /** 每次从真实文件扫描；坏文件不会使有效文件消失。 */
   async scan(): Promise<McpServerFileScan> {
     const result: McpServerFileScan = { directory: this.directory, servers: [], configs: [] };
+    await this.check_directory();
     const entries = await readdir(this.directory, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "ENOENT") return [];
       throw error;
@@ -130,6 +133,15 @@ export class McpServerFiles {
     });
   }
 
+  /** 禁止通过目录链接将其他目录的文件作为已确认的服务配置。 */
+  private async check_directory(): Promise<void> {
+    try {
+      if (!(await lstat(this.directory)).isDirectory()) throw new Error("MCP servers must be a real directory");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
+
   /** 受限 ID 直接对应文件名，禁止路径穿越。 */
   private server_path(server_id: string): string {
     validate_server_id(server_id);
@@ -138,6 +150,7 @@ export class McpServerFiles {
 
   /** 检查文件类型后读取完整原文；不存在与空文件不同。 */
   private async current_content(path: string): Promise<string | undefined> {
+    await this.check_directory();
     try {
       if (!(await lstat(path)).isFile()) throw new Error("Server definition must be a regular file (no symlinks)");
       return await readFile(path, "utf8");

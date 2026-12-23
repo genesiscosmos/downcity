@@ -15,24 +15,6 @@ export const action_sentences: Readonly<Record<string, Record<PowerActivityDescr
     failed: ["未能加载技能", "Could not load skill"],
     waiting: ["等待你允许加载技能", "Waiting for permission to load the skill"],
   },
-  "servers": {
-    running: ["正在查看外部服务", "Checking external services"],
-    complete: ["已查看外部服务", "Checked external services"],
-    failed: ["未能查看外部服务", "Could not list services"],
-    waiting: ["等待你允许查看外部服务", "Waiting for permission to check external services"],
-  },
-  "tools": {
-    running: ["正在查看可用工具", "Checking available tools"],
-    complete: ["已查看可用工具", "Checked available tools"],
-    failed: ["未能查看可用工具", "Could not list tools"],
-    waiting: ["等待你允许查看可用工具", "Waiting for permission to check available tools"],
-  },
-  "call": {
-    running: ["正在调用外部工具", "Calling external tool"],
-    complete: ["已调用外部工具", "Called external tool"],
-    failed: ["未能调用外部工具", "Could not call external tool"],
-    waiting: ["等待你允许调用外部工具", "Waiting for permission to call the external tool"],
-  },
   "": {
     running: ["正在查看可用功能", "Checking available actions"],
     complete: ["已查看可用功能", "Checked available actions"],

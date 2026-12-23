@@ -252,10 +252,10 @@ test("内建 Power 注册表与 CLI 目录共享身份及页面能力", async (t
   });
   assert.equal(result.status, 0, result.stderr);
   const { powers } = JSON.parse(result.stdout);
-  for (const name of ["messenger", "memory", "web", "skill"]) {
+  for (const name of ["messenger", "memory", "web", "skills", "mcp"]) {
     const registration = registrations.find(({ power }) => power.name === name);
     assert.equal(registration.has_mainview, true);
-    assert.equal(registration.has_config, name === "skill");
+    assert.equal(registration.has_config, name === "mcp");
     assert.ok(powers.some((item) => item.power_id === name && item.kind === "builtin"));
   }
 });

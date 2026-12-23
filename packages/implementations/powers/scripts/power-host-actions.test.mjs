@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { MessengerPower } from "@downcity/powers/messenger";
-import { SkillPower } from "@downcity/powers/skill";
+import { SkillsPower } from "@downcity/powers/skills";
 import { TaskPower } from "@downcity/powers/task";
 import { NotificationPower } from "../bin/notification.js";
 import { InboxResponse, InboxStore } from "../bin/notification/renderer/InboxStore.js";
@@ -49,13 +49,13 @@ async function start_messenger_power() {
   return actions;
 }
 
-/** 启动 Skill Power，并注入测试 Agent 与 Workspace。 */
-async function start_skill_power(data_root_path, workspace_path) {
+/** 启动 Skills Power，并注入测试 Workspace。 */
+async function start_skills_power(data_root_path, workspace_path) {
   const actions = new Map();
-  await new SkillPower().initialize({
+  await new SkillsPower().initialize({
     abort_signal: new AbortController().signal,
     power: {
-      id: "skill",
+      id: "skills",
       action(action) { actions.set(action.id, action); },
       config_action() {},
     },
@@ -70,7 +70,6 @@ async function start_skill_power(data_root_path, workspace_path) {
     },
     notifications: { publish: async () => {} },
     system: {
-      async list_agents() { return [{ agent_id: "test-agent", name: "Test Agent" }]; },
       async list_workspaces() {
         return [{ workspace_id: "test", name: "Test", workspace_path }];
       },
@@ -262,7 +261,7 @@ test("Messenger Power 拒绝没有凭据的新 Channel", async () => {
   );
 });
 
-test("Skill Power 共享浏览与受限的项目读取，不暴露关联操作", async () => {
+test("Skills Power 共享浏览与受限的项目读取，不暴露关联操作", async () => {
   const base_path = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-skill-main-"));
   const workspace_path = path.join(base_path, "workspace");
   const home_path = path.join(base_path, "home");
@@ -273,30 +272,30 @@ test("Skill Power 共享浏览与受限的项目读取，不暴露关联操作",
   const previous_home = process.env.HOME;
   process.env.HOME = home_path;
   try {
-    const actions = await start_skill_power(base_path, workspace_path);
+    const actions = await start_skills_power(base_path, workspace_path);
 
-    const before = await actions.get("skill.snapshot").run();
-    assert.equal("skills" in before.agents[0], false);
+    const before = await actions.get("skills.snapshot").run();
+    assert.equal("agents" in before, false);
     assert.equal(before.available.find(item => item.id === "home-demo").source, "home");
-    assert.equal(actions.has("skill.link"), false);
-    assert.equal(actions.has("skill.remove"), false);
+    assert.equal(actions.has("skills.link"), false);
+    assert.equal(actions.has("skills.remove"), false);
     // 聊天文件入口按发现根核对 ID/path；home 来源无需先关联，项目来源必须属于登记 Workspace。
-    const home_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "home-demo", expected_path: path.join(home_skill_path, "SKILL.md") });
+    const home_read = await actions.get("skills.read").run({ skill_id: "home-demo", expected_path: path.join(home_skill_path, "SKILL.md") });
     assert.equal(home_read.success, true);
     assert.match(home_read.content, /# Home Demo/u);
     const project_skill_path = path.join(workspace_path, ".agents", "skills", "project-demo", "SKILL.md");
     fs.mkdirSync(path.dirname(project_skill_path), { recursive: true });
     fs.writeFileSync(project_skill_path, "---\nname: Project Demo\ndescription: Project example\n---\n\n# Project Demo\n");
-    const project_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "project-demo", workspace_id: "test", expected_path: project_skill_path });
+    const project_read = await actions.get("skills.read").run({ skill_id: "project-demo", workspace_id: "test", expected_path: project_skill_path });
     assert.equal(project_read.success, true);
     assert.match(project_read.content, /# Project Demo/u);
-    const unregistered_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "project-demo", workspace_id: "unknown", expected_path: project_skill_path });
+    const unregistered_read = await actions.get("skills.read").run({ skill_id: "project-demo", workspace_id: "unknown", expected_path: project_skill_path });
     assert.equal(unregistered_read.success, false);
-    const mismatched_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "home-demo", expected_path: project_skill_path });
+    const mismatched_read = await actions.get("skills.read").run({ skill_id: "home-demo", expected_path: project_skill_path });
     assert.equal(mismatched_read.success, false);
     const outside_path = path.join(base_path, "private.txt");
     fs.writeFileSync(outside_path, "not a Skill");
-    const outside_read = await actions.get("skill.read").run({ agent_id: "test-agent", skill_id: "home-demo", expected_path: outside_path });
+    const outside_read = await actions.get("skills.read").run({ skill_id: "home-demo", expected_path: outside_path });
     assert.equal(outside_read.success, false);
   } finally {
     if (previous_home === undefined) delete process.env.HOME;

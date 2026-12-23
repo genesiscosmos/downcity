@@ -39,6 +39,7 @@ export class McpOAuthStorage {
   async load(server_id: string): Promise<McpOAuthCredential | undefined> {
     let raw: string;
     try {
+      if (!(await lstat(this.directory)).isDirectory()) throw new Error("OAuth storage must be a real directory");
       const file_path = this.credential_path(server_id);
       if (!(await lstat(file_path)).isFile()) throw new Error("Invalid OAuth credential file");
       await chmod(file_path, 0o600);
@@ -73,9 +74,12 @@ export class McpOAuthStorage {
 
   /** 删除凭据文件；用于"重新授权"。文件不存在不算错误。 */
   async remove(server_id: string): Promise<void> {
-    await unlink(this.credential_path(server_id)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "ENOENT") throw error;
-    });
+    try {
+      if (!(await lstat(this.directory)).isDirectory()) throw new Error("OAuth storage must be a real directory");
+      await unlink(this.credential_path(server_id));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
   }
 
   /** 凭据文件稳定路径；server id 由 ServerFiles 的同一套规则约束。 */

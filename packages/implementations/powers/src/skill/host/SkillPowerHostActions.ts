@@ -1,12 +1,11 @@
-/** 共享目录只提供快照和读取；Agent 授权操作仅适用于 MCP。 */
+/** 共享技能目录快照与按需读取。 */
 import { read_skill_file } from "../runtime/SkillFile.js";
 import fs from "fs-extra";
-import type { McpRuntime } from "@/mcp/runtime/McpRuntime.js";
 import path from "node:path";
 import { createHash as create_hash } from "node:crypto";
 import type { PowerJsonValue, PowerLifecycleContext } from "@downcity/city/power";
 import { listSkills } from "@/skill/Action.js";
-import { resolveSkillPowerOptions } from "@/skill/Config.js";
+import type { ResolvedSkillPowerOptions } from "@/skill/types/SkillPower.js";
 import { create_skill_root_context } from "@/skill/runtime/AgentRoot.js";
 import type { SkillSummary } from "@/skill/types/SkillCommand.js";
 import type {
@@ -17,8 +16,8 @@ import type {
 export interface SkillPowerHostRuntime {
   /** 由 City 绑定的本地数据根。 */
   data_root_path: string;
-  /** Owned MCP service supplying safe summaries and persisted Agent assignments. */
-  mcp_runtime: McpRuntime;
+  /** 模型与设置界面共用同一过滤策略。 */
+  options: ResolvedSkillPowerOptions;
 }
 
 /** 注册 Skill Power 的宿主管理 actions。 */
@@ -26,64 +25,35 @@ export function register_skill_power_host_actions(
   context: PowerLifecycleContext,
   runtime: SkillPowerHostRuntime,
 ): void {
-  for (const assigned of [true, false]) {
-    context.power.action({
-      id: assigned ? "skill.mcp.assign" : "skill.mcp.unassign",
-      run: async (input) => {
-        const agent_id = read_required_string(input, "agent_id");
-        const server_id = read_required_string(input, "server_id");
-        if (!(await context.system.list_agents()).some((agent) => agent.agent_id === agent_id)) {
-          throw new Error(`Unknown Agent: ${agent_id}`);
-        }
-        if (assigned && !(await runtime.mcp_runtime.snapshot_servers()).some((server) => server.id === server_id)) {
-          throw new Error(`Unknown MCP server: ${server_id}`);
-        }
-        await runtime.mcp_runtime.assignments.set(agent_id, server_id, assigned);
-        return as_json({ ...await create_snapshot(context, runtime), operation_success: true });
-      },
-    });
-  }
   context.power.action({
-    id: "skill.snapshot",
-    run: async () => as_json(await create_snapshot(context, runtime)),
+    id: "skills.snapshot",
+    run: async () => as_json(await create_snapshot(runtime)),
   });
   context.power.action({
-    id: "skill.read_shared",
+    id: "skills.read_shared",
     run: async (input) => as_json(await read_discovered_skill(
       list_shared_skills(runtime), read_required_string(input, "skill_id"),
     )),
   });
   context.power.action({
-    id: "skill.read",
+    id: "skills.read",
     run: async (input) => as_json(await read_skill(context, runtime, read_read_input(input))),
   });
 }
 
 async function create_snapshot(
-  context: PowerLifecycleContext,
   runtime: SkillPowerHostRuntime,
 ): Promise<SkillPageSnapshot> {
-  const agents = await context.system.list_agents();
-  const views = await Promise.all(agents.map(async (agent) => ({
-    agent_id: agent.agent_id,
-    name: agent.name,
-    mcp_server_ids: await runtime.mcp_runtime.assignments.read(agent.agent_id),
-  })));
   const available = list_shared_skills(runtime).map(to_available_item);
   return {
     success: true,
-    agents: views,
-    mcp_servers: (await runtime.mcp_runtime.snapshot_servers()).map((server) => ({
-      ...server,
-      linked_agent_ids: views.filter((view) => view.mcp_server_ids.includes(server.id)).map((view) => view.agent_id),
-    })),
     available,
   };
 }
 
 /** 全局资源页不拼接任何项目目录；项目仅在当前会话按需读取。 */
 function list_shared_skills(runtime: SkillPowerHostRuntime): SkillSummary[] {
-  return listSkills({ scope: "all", context: create_skill_root_context(runtime), options: resolveSkillPowerOptions() }).skills;
+  return listSkills({ scope: "all", context: create_skill_root_context(runtime), options: runtime.options }).skills;
 }
 
 async function read_skill(
@@ -92,7 +62,7 @@ async function read_skill(
   input: SkillPageReadInput,
 ) {
   const root = create_skill_root_context(runtime);
-  const options = resolveSkillPowerOptions();
+  const options = runtime.options;
   const skills = listSkills({ scope: "city", context: root, options }).skills;
   const expected_path = input.expected_path;
   if (!expected_path) return await read_discovered_skill(list_shared_skills(runtime), input.skill_id);
@@ -155,7 +125,6 @@ function read_record(value: PowerJsonValue | undefined): Record<string, PowerJso
 function read_read_input(input: PowerJsonValue | undefined): SkillPageReadInput {
   const record = read_record(input);
   return {
-    agent_id: read_required_string(input, "agent_id"),
     skill_id: read_required_string(input, "skill_id"),
     workspace_id: typeof record.workspace_id === "string" ? record.workspace_id : undefined,
     expected_path: typeof record.expected_path === "string" ? record.expected_path : undefined,

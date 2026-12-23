@@ -7,6 +7,7 @@ import { TASK_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
 import { UI_POWER_RENDERER } from "@/ui/renderer/UIRenderer.js";
 import { MESSENGER_POWER_RENDERER } from "@/messenger/renderer/MessengerPowerRenderer.js";
 import { MEMORY_POWER_RENDERER } from "@/memory/renderer/MemoryPowerRenderer.js";
+import { MCP_POWER_RENDERER } from "@/mcp/renderer/McpPowerRenderer.js";
 import { SKILL_POWER_RENDERER } from "@/skill/renderer/SkillPowerRenderer.js";
 import { WEB_POWER_RENDERER } from "@/web/renderer/WebPowerRenderer.js";
 import { EMAIL_POWER_RENDERER } from "@/email/renderer/EmailPowerRenderer.js";
@@ -35,7 +36,8 @@ export const BUILTIN_POWER_RENDERERS: Readonly<Record<string, PowerRendererDefin
   task: { activity: TASK_ACTIVITY_RENDERER, config: power_model_config_view },
   notification: NOTIFICATION_POWER_RENDERER,
   ui: UI_POWER_RENDERER,
-  skill: SKILL_POWER_RENDERER,
+  skills: SKILL_POWER_RENDERER,
+  mcp: MCP_POWER_RENDERER,
   messenger: MESSENGER_POWER_RENDERER,
   memory: MEMORY_POWER_RENDERER,
   web: WEB_POWER_RENDERER,

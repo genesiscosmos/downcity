@@ -29,7 +29,7 @@ function Skill_detail({ input, power, ui }: PowerViewComponentProps) {
       return;
     }
     set_reading(true);
-    void power.invoke<SkillPageReadResult>("skill.read", { agent_id, skill_id }).then((result) => {
+    void power.invoke<SkillPageReadResult>("skills.read", { agent_id, skill_id }).then((result) => {
       if (disposed) return;
       if (!result.success) {
         // 业务失败说明正文已不可用；只有网络等调用异常才保留最近成功的正文。

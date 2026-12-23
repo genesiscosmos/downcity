@@ -58,7 +58,7 @@ export interface SkillDefinition {
    * 该 skill 目录是否为软链接。
    *
    * 说明（中文）
-   * - 用户可以把外部 skill 链接进 Agent 目录，这里用于区分「安装」与「关联」。
+   * - 仅接受指向同一来源根内的链接，这里用于区分「安装」与「关联」。
    */
   is_link: boolean;
   /**

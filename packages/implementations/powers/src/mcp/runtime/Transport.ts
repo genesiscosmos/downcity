@@ -98,7 +98,10 @@ class StdioTransport implements McpTransport {
   private request_id = 0;
 
   constructor(config: McpStdioTransportConfig, cwd?: string, env?: Record<string, string>) {
-    const child_env = { ...process.env, ...(env ?? {}), ...(config.env ?? {}) };
+    // 只继承定位可执行文件与系统资源所需的环境，不把宿主凭据传给子进程。
+    const inherited = Object.fromEntries(["PATH", "HOME", "USERPROFILE", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG"]
+      .filter(key => process.env[key] !== undefined).map(key => [key, process.env[key]]));
+    const child_env = { ...inherited, ...env, ...config.env };
     this.child = spawn(config.command, config.args ?? [], {
       cwd: config.cwd ?? cwd,
       env: child_env,
@@ -106,6 +109,7 @@ class StdioTransport implements McpTransport {
     });
     // stderr 必须持续消费，避免输出较多的本地 Server 因管道写满而停住。
     this.child.stderr.resume();
+    this.child.stdin.on("error", error => this.reject_all(error));
     const lines = createInterface({ input: this.child.stdout });
     lines.on("line", (line) => this.handle_line(line));
     this.child.on("error", (error) => this.reject_all(error));
@@ -135,6 +139,8 @@ class StdioTransport implements McpTransport {
 
   async close(): Promise<void> {
     this.reject_all(new Error("MCP connection closed"));
+    // 先发送 EOF；在宿主不允许发送信号时，标准协议服务仍可自行退出。
+    this.child.stdin.end();
     if (!this.child.killed) this.child.kill();
   }
 

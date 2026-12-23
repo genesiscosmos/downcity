@@ -15,7 +15,8 @@ const power_entries = [
   ["notification", "NotificationPower"],
   ["messenger", "MessengerPower"],
   ["memory", "MemoryPower"],
-  ["skill", "SkillPower"],
+  ["skills", "SkillsPower"],
+  ["mcp", "McpPower"],
   ["task", "TaskPower"],
   ["web", "WebPower"],
   ["github", "GitHubPower"],
@@ -31,6 +32,22 @@ test("所有内建 power 子路径均可独立导入", async () => {
       `${power_name} 应导出 ${class_name}`,
     );
   }
+});
+
+test("Skills 和 MCP 分别公开并独立注册，不再提供合并入口", async () => {
+  const root = await import("@downcity/powers");
+  const registrations = root.create_builtin_power_registrations({ platform_root_path: "/tmp/downcity-subpaths" });
+  for (const [id, class_name] of [["skills", "SkillsPower"], ["mcp", "McpPower"]]) {
+    const entry = await import(`@downcity/powers/${id}`);
+    assert.deepEqual(Object.keys(entry), [class_name]);
+    assert.equal(root[class_name], entry[class_name]);
+    const matches = registrations.filter(({ power }) => power.name === id);
+    assert.equal(matches.length, 1);
+    assert.ok(matches[0].power instanceof entry[class_name]);
+  }
+  assert.equal("SkillPower" in root, false);
+  assert.equal(registrations.some(({ power }) => power.name === "skill"), false);
+  await assert.rejects(() => import("@downcity/powers/skill"), { code: "ERR_PACKAGE_PATH_NOT_EXPORTED" });
 });
 
 test("内建 power 子路径不加载根入口或集合工厂", async () => {
@@ -83,10 +100,11 @@ test("Renderer 子路径统一导出 React Surface registry", async () => {
   assert.equal(typeof power_react.define_power_renderer, "function");
   assert.deepEqual(Object.keys(renderers.BUILTIN_POWER_RENDERERS).sort(), [
     "email",
+    "mcp",
     "memory",
     "messenger",
     "notification",
-    "skill",
+    "skills",
     "task",
     "ui",
     "web",

@@ -1,6 +1,6 @@
 {
   "name": "@downcity/powers",
-  "version": "1.5.41",
+  "version": "1.5.42",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -46,9 +46,13 @@
       "types": "./bin/renderers.d.ts",
       "import": "./bin/renderers.js"
     },
-    "./skill": {
-      "types": "./bin/skill.d.ts",
-      "import": "./bin/skill.js"
+    "./mcp": {
+      "types": "./bin/mcp.d.ts",
+      "import": "./bin/mcp.js"
+    },
+    "./skills": {
+      "types": "./bin/skills.d.ts",
+      "import": "./bin/skills.js"
     },
     "./task": {
       "types": "./bin/task.d.ts",
@@ -88,7 +92,8 @@
     "test:renderer": "node --test scripts/power-renderer-tokens.test.mjs",
     "test:ui": "pnpm build && node --test scripts/ui-components.test.mjs scripts/ui-markdown.test.mjs scripts/ui-openui.test.mjs",
     "test:memory": "pnpm build && node --test scripts/memory-power.test.mjs scripts/memory-records-boundaries.test.mjs scripts/memory-web-host-actions.test.mjs",
-    "test:skill": "pnpm build && node --test scripts/skill-power.test.mjs",
+    "test:skills": "pnpm build && node --test scripts/skill*.test.mjs",
+    "test:mcp": "pnpm build && node --test scripts/mcp-*.test.mjs",
     "test:task": "pnpm build && node --test scripts/task-power.test.mjs",
     "test:web": "pnpm build && node --experimental-test-module-mocks --test scripts/web-power.test.mjs scripts/web-data-providers.test.mjs scripts/memory-web-host-actions.test.mjs scripts/playwright-browser-provider.test.mjs",
     "prepack": "npm run build && node ../../../scripts/rewrite-workspace-dependencies.mjs prepare ./package.json",

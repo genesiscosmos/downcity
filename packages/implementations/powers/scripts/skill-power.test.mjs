@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { SkillPower } from "@downcity/powers/skill";
+import { SkillsPower } from "@downcity/powers/skills";
 
 /** 在指定根目录下创建一个最小可发现 Skill。 */
 function write_skill(root, id, name, description) {
@@ -27,7 +27,8 @@ const original_home = process.env.HOME;
 test.after(() => { if (original_home === undefined) delete process.env.HOME; else process.env.HOME = original_home; });
 function create_fixture() {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-skill-"));
-  const city_skill_dir = path.join(base, "skills");
+  const city_skill_dir = path.join(base, "powers", "skills", "skills");
+  write_skill(path.join(base, "skills"), "legacy", "Legacy", "not loaded");
   const workspace_path = path.join(base, "workspace");
   const home_path = path.join(base, "home");
 
@@ -54,12 +55,12 @@ function create_skill_context(workspace_path, data_root_path, agent_id = "agent-
   };
 }
 
-/** 启动一个已绑定数据根的 SkillPower。 */
+/** 启动一个已绑定数据根的 SkillsPower。 */
 async function start_power(data_root_path) {
-  const power = new SkillPower();
+  const power = new SkillsPower();
   await power.initialize({
     abort_signal: new AbortController().signal,
-    power: { id: "skill", action() {}, config_action() {} },
+    power: { id: "skills", action() {}, config_action() {} },
     config: { get: () => ({}), set: async () => {} },
     storage: { path: data_root_path, files: {} },
     data_root_path,
@@ -73,11 +74,10 @@ async function start_power(data_root_path) {
   return power;
 }
 
-test("SkillPower exposes skill lookup and assigned MCP actions", async () => {
+test("SkillsPower only exposes progressive discovery and lookup", async () => {
   const fixture = create_fixture();
   const power = await start_power(fixture.base);
-  assert.deepEqual(Object.keys(power.actions).sort(), ["call", "list", "lookup", "servers", "tools"]);
-  await power.dispose();
+  assert.deepEqual(Object.keys(power.actions).sort(), ["list", "lookup"]);
 });
 
 test("默认共享三种来源，另一个项目和旧私有技能不可见", async () => {
@@ -93,7 +93,6 @@ test("默认共享三种来源，另一个项目和旧私有技能不可见", as
   }
   const context = create_skill_context(path.join(f.base, "other"), f.base);
   assert.equal((await power.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
-  await power.dispose();
 });
 
 test("list 的 project / home / all 返回对应来源", async () => {
@@ -156,10 +155,9 @@ test("system 不注入技能清单、描述、路径及正文", async () => {
   const f = create_fixture();
   const power = await start_power(f.base);
   const text = await power.system(create_skill_context(f.workspace_path, f.base));
-  assert.match(text, /skill.lookup/);
+  assert.match(text, /skills\.lookup/);
   assert.doesNotMatch(text, /Own Skill|Project Skill|Home Skill|Runtime Skills Inventory|agent only/);
   assert.equal(text.includes(f.base), false);
-  await power.dispose();
 });
 
 test("拒绝指向来源根之外的技能软链接", async () => {
@@ -181,15 +179,14 @@ test("拒绝指向来源根之外的技能软链接", async () => {
   fs.unlinkSync(file);
   fs.symlinkSync(path.join(external, "SKILL.md"), file);
   assert.equal((await power.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
-  await power.dispose();
 });
 
 test("ignore 规则同时过滤 id 与 name", async () => {
   const fixture = create_fixture();
-  const power = new SkillPower({ ignore: ["own"] });
+  const power = new SkillsPower({ ignore: ["own"] });
   await power.initialize({
     abort_signal: new AbortController().signal,
-    power: { id: "skill", action() {}, config_action() {} },
+    power: { id: "skills", action() {}, config_action() {} },
     config: { get: () => ({}), set: async () => {} },
     storage: { path: fixture.base, files: {} },
     data_root_path: fixture.base,

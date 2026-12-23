@@ -1,4 +1,4 @@
-/** 技能按需搜索、读取；只有 MCP 服务保持按 Agent 授权。 */
+/** 技能按需搜索、读取。 */
 import { type PowerDefinition, create_action } from "@downcity/city/power";
 import type {
   PowerActions,
@@ -20,7 +20,6 @@ import { resolveSkillPowerOptions } from "@/skill/Config.js";
 import { listSkills, lookupSkill } from "@/skill/Action.js";
 import { create_skill_root_context } from "@/skill/runtime/AgentRoot.js";
 import { SKILL_POWER_PROMPT } from "@/skill/SkillPromptAssets.js";
-import { McpRuntime } from "@/mcp/runtime/McpRuntime.js";
 import { register_skill_power_host_actions } from "@/skill/host/SkillPowerHostActions.js";
 
 /** 读取一个可选的作用域参数。 */
@@ -177,13 +176,11 @@ function create_skill_power_actions(input: {
 }
 
 /**
- * SkillPower：共享技能发现与读取。
+ * SkillsPower：共享技能发现与读取。
  */
-export class SkillPower implements PowerDefinition {
-  /** MCP connections, configuration and assignments owned by this single Power. */
-  private readonly mcp_runtime = new McpRuntime();
+export class SkillsPower implements PowerDefinition {
   /** Power 稳定名称，即模型侧工具名。 */
-  readonly name = "skill";
+  readonly name = "skills";
 
   /** Power 用户可见标题。 */
   readonly title = "Skills";
@@ -192,15 +189,18 @@ export class SkillPower implements PowerDefinition {
 
   /** Power 用途说明。 */
   readonly description =
-    "Searches and reads shared skills on demand, and discovers and calls assigned MCP servers through servers, tools, and call.";
+    "Searches and reads shared skills on demand.";
 
   /** 构造期解析后的选项。 */
   private readonly options: ResolvedSkillPowerOptions;
+  /** 保留构造期过滤条件，重新初始化时不重复追加配置。 */
+  private readonly defaults: ResolvedSkillPowerOptions;
 
   /** 当前 power 的完整动作集合。 */
   readonly actions: PowerActions;
 
   constructor(options: SkillPowerOptions = {}) {
+    this.defaults = resolveSkillPowerOptions(options);
     this.options = resolveSkillPowerOptions(options);
     this.actions = create_skill_power_actions({
       options: this.options,
@@ -209,23 +209,17 @@ export class SkillPower implements PowerDefinition {
 
   /** 静态引导不得扫描磁盘或注入技能清单。 */
   async system(_context: PowerContext): Promise<string> {
-    return [SKILL_POWER_PROMPT, this.mcp_runtime.system()].filter(Boolean).join("\n\n");
+    return SKILL_POWER_PROMPT;
   }
 
-  /** 注册 Skill Power 的宿主管理 actions。 */
+  /** 只注册技能目录与读取，不初始化其他能力。 */
   async initialize(context: PowerLifecycleContext): Promise<void> {
     context.abort_signal.throwIfAborted();
-    await this.mcp_runtime.initialize(context);
-    context.abort_signal.throwIfAborted();
-    Object.assign(this.actions, this.mcp_runtime.actions);
+    const ignore = z.array(z.string()).default([]).parse(context.config.get().ignore);
+    this.options.ignore = [...this.defaults.ignore, ...ignore];
     register_skill_power_host_actions(context, {
       data_root_path: context.data_root_path,
-      mcp_runtime: this.mcp_runtime,
+      options: this.options,
     });
-  }
-
-  /** Close all owned MCP connections and pending OAuth sessions. */
-  async dispose(): Promise<void> {
-    await this.mcp_runtime.dispose();
   }
 }

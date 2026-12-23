@@ -12,7 +12,8 @@ import { builtin_power, type CityPowerRegistration } from "@downcity/city/power"
 import powers_package from "../../package.json" with { type: "json" };
 import { MessengerPower } from "@/messenger.js";
 import { MemoryPower, type MemoryChangeHandler } from "@/memory.js";
-import { SkillPower } from "@/skill.js";
+import { SkillsPower } from "@/skills.js";
+import { McpPower } from "@/mcp.js";
 import { TaskPower, type TaskAnalyzer, type TaskNotificationChannel } from "@/task.js";
 import { WebPower } from "@/web.js";
 import { GitHubPower } from "@/github.js";
@@ -61,10 +62,16 @@ export function create_builtin_power_registrations(input: {
       power: new UIPower(),
     },
     {
-      readme: builtin_readme_path("skill"),
+      readme: builtin_readme_path("skills"),
+      has_config: false,
+      has_mainview: true,
+      power: new SkillsPower(),
+    },
+    {
+      readme: builtin_readme_path("mcp"),
       has_config: true,
       has_mainview: true,
-      power: new SkillPower(),
+      power: new McpPower(),
     },
     {
       readme: builtin_readme_path("task"),

@@ -50,10 +50,10 @@ function create_text_stream(text) {
   };
 }
 
-/** 返回一次 skill power tool call。 */
+/** 返回一次 skills power tool call。 */
 function create_power_call_stream(model_id) {
   // 工具名即 power 名；动作 id 与参数放在同一个工具输入里。
-  const tool_name = "skill";
+  const tool_name = "skills";
   const tool_input = JSON.stringify({ action: "lookup", args: {} });
   const call_id = `call_${model_id}`;
   return {
@@ -109,11 +109,11 @@ function create_test_model(model_id, model_requests) {
   });
 }
 
-/** 创建通过动态 Context 返回当前 Agent ID 的共享 skill power。 */
+/** 创建通过动态 Context 返回当前 Agent ID 的共享 skills power。 */
 function create_owner_power(executed_owners) {
   return create_power({
-    name: "skill",
-    title: "Shared Skill",
+    name: "skills",
+    title: "Shared Skills",
     description: "Return the owning Agent id",
     actions: {
       lookup: create_action({
@@ -158,8 +158,8 @@ test("multiple session prompts use only their owning Agent power registry", asyn
     const session_a = await agent_a.sessions.create({ session_id: "session_a", workspace: workspace_a });
     const session_b = await agent_b.sessions.create({ session_id: "session_b", workspace: workspace_b });
     const [turn_a, turn_b] = await Promise.all([
-      session_a.prompt({ actor: { kind: "user", user_id: "local" }, query: "Call your skill power" }),
-      session_b.prompt({ actor: { kind: "user", user_id: "local" }, query: "Call your skill power" }),
+      session_a.prompt({ actor: { kind: "user", user_id: "local" }, query: "Call your skills power" }),
+      session_b.prompt({ actor: { kind: "user", user_id: "local" }, query: "Call your skills power" }),
     ]);
     const [result_a, result_b] = await Promise.all([turn_a.finished, turn_b.finished]);
 

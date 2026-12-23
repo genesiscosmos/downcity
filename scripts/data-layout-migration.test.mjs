@@ -7,6 +7,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { migrate_data_layout } from "./lib/data-layout-migration.mjs";
+import { valid_layout_move } from "./lib/data-layout-plan.mjs";
 import { inventory } from "./lib/data-layout-files.mjs";
 import { load_layout_runtime } from "./lib/data-layout-runtime.mjs";
 
@@ -85,7 +86,7 @@ function fixture(t, with_database = false) {
 
 test("Power 与 Agent 数据完整往返，空 Memory 占位不遮蔽有效数据，业务备份含链接与源码配置", async t => {
   const item = fixture(t);
-  for (const filename of ["powers/task/tasks/a/task.md", "powers/task/logs/events.jsonl", "powers/messenger/messenger.db", "powers/messenger/messenger.db-wal", "powers/memory/user/records/current.json", "powers/memory/agent/id_legacy/archive.json", "powers/memory/.locks/scope.sqlite", "powers/mcp/auth/key.json", "agents/alice/memory/agent/alice/manifest.json", "agents/alice/powers/web/browser/session.json", "agents/alice/powers/custom-power/data.json", "powers/custom-power/src/power.ts", "powers/custom-power/.runtime/secrets/version.json", "powers/task/config.toml", "agents/alice/agent.json", "agents/alice/sessions/chat/s1/attachments/image.bin", ".env"]) item.write(filename);
+  for (const filename of ["powers/task/tasks/a/task.md", "powers/task/logs/events.jsonl", "powers/messenger/messenger.db", "powers/messenger/messenger.db-wal", "powers/memory/user/records/current.json", "powers/memory/agent/id_legacy/archive.json", "powers/memory/.locks/scope.sqlite", "powers/mcp/auth/key.json", "powers/mcp/servers/old.toml", "powers/mcp/power.toml", "agents/alice/memory/agent/alice/manifest.json", "agents/alice/powers/web/browser/session.json", "agents/alice/powers/custom-power/data.json", "powers/custom-power/src/power.ts", "powers/custom-power/.runtime/secrets/version.json", "powers/task/config.toml", "agents/alice/agent.json", "agents/alice/sessions/chat/s1/attachments/image.bin", ".env"]) item.write(filename);
   fs.mkdirSync(path.join(item.root, "agents/alice/powers/memory"));
   fs.mkdirSync(path.join(item.root, "agents/bob/powers"), { recursive: true });
   item.write("agents/alice/skills/real/SKILL.md", "skill");
@@ -98,6 +99,7 @@ test("Power 与 Agent 数据完整往返，空 Memory 占位不遮蔽有效数�
   assert.ok(!fs.existsSync(item.backup));
   assert.deepEqual(inventory(path.join(item.root, "agents"), { allow_links: true }), before);
   assert.equal((await item.run("apply")).status, "verified");
+  for (const file of ["auth/key.json", "servers/old.toml", "power.toml"]) assert.ok(fs.existsSync(path.join(item.root, "powers/mcp", file)));
   runtime.assert_current_data_layout(item.root);
   assert.equal((await item.run("verify")).status, "verified");
   assert.equal(fs.readFileSync(path.join(item.root, "powers/memory/data/agents/alice/agent/alice/manifest.json"), "utf8"), "synthetic:agents/alice/memory/agent/alice/manifest.json");
@@ -245,4 +247,13 @@ test("计划读取 downcity.db 的已提交 WAL，不忽略其中的身份冲突
   await assert.rejects(item.run("plan"), /local_user_conflict/);
   assert.ok(!fs.existsSync(item.backup));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(item.root, "user/user.json"))), user);
+});
+
+
+test("保留历史 MCP 迁移回执的校验和回滚路径", () => {
+  for (const dir of ["auth", "servers"]) {
+    const source = `powers/mcp/${dir}`;
+    assert.equal(valid_layout_move({ source, destination: `powers/mcp/data/shared/${dir}` }), true);
+    assert.equal(valid_layout_move({ source, destination: `powers/skills/data/shared/${dir}` }), false);
+  }
 });

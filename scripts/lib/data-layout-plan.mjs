@@ -7,11 +7,13 @@ const power_entries = {
   task: ["tasks", "logs"],
   messenger: ["accounts", "interaction-management", "logs", "messenger", "messenger.db", "messenger.db-wal", "messenger.db-shm", "outbound-files"],
   memory: [".locks", "agent", "city", "delivery", "dreaming", "logs", "processing", "user", "workspaces"],
-  mcp: ["auth", "servers", "logs"],
+  mcp: ["logs"],
   web: ["browser", "profiles", "logs"],
   email: ["logs"],
   skill: ["logs"],
 };
+// 共享配置和认证保留在内置 Power 目录，不参与业务数据搬迁。
+const local_resources = new Map([["mcp", ["servers", "auth", "power.toml"]]]);
 const definition_entries = new Set(["data", "src", "dist", ".runtime", "config.toml", "power.json", "package.json", "README.md", "package-lock.json", "pnpm-lock.yaml"]);
 const id_pattern = /^[a-z0-9]+(?:_[a-z0-9]+)*$/u;
 const power_id_pattern = /^[a-z0-9][a-z0-9_-]*$/u;
@@ -61,7 +63,10 @@ export function valid_layout_move({ source, destination }) {
   for (const [power_id, entries] of Object.entries(power_entries)) {
     if (entries.some(name => source === `powers/${power_id}/${name}` && destination === `powers/${power_id}/data/shared/${name}`)) return true;
   }
+  // 旧版已签发的回执仍可校验和回滚，但新计划不再移动认证与服务目录。
   const old_roots = {
+    "powers/mcp/servers": "powers/mcp/data/shared/servers",
+    "powers/mcp/auth": "powers/mcp/data/shared/auth",
     "user/memory": "powers/memory/data/shared/user",
     "memory/dreaming": "powers/memory/data/shared/dreaming",
     "city/interaction-management": "powers/messenger/data/shared/interaction-management",
@@ -109,7 +114,7 @@ export function plan_data_moves(root) {
     const directory = path.join(root, "powers", power_id);
     assert_plain_path(directory);
     if (!stat_optional(directory)) continue;
-    if (fs.readdirSync(directory).some(name => !definition_entries.has(name) && !entries.includes(name))) throw new Error("layout_unknown_power_entry");
+    if (fs.readdirSync(directory).some(name => !definition_entries.has(name) && !local_resources.get(power_id)?.includes(name) && !entries.includes(name))) throw new Error("layout_unknown_power_entry");
     for (const name of entries) add(`powers/${power_id}/${name}`, `powers/${power_id}/data/shared/${name}`);
   }
   for (const [source, destination] of [["user/memory", "powers/memory/data/shared/user"], ["memory/dreaming", "powers/memory/data/shared/dreaming"], ["city/interaction-management", "powers/messenger/data/shared/interaction-management"]]) add(source, destination);

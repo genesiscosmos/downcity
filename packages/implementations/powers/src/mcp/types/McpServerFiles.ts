@@ -33,7 +33,7 @@ export interface McpServerFileScan extends McpServerFilesView {
   configs: McpServerConfig[];
 }
 
-/** 单个 Server 的连接缓存，由 SkillPower 持有的 MCP runtime 管理生命周期。 */
+/** 单个 Server 的连接缓存，由 McpPower 持有的 MCP runtime 管理生命周期。 */
 export interface McpServerRuntime {
   /** 当前有效且已归一化的 Server 定义。 */
   config: McpServerConfig;
