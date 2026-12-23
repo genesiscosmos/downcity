@@ -11,6 +11,8 @@ type CompiledIui = {
   program: string;
   /** 按源码顺序收集的所有 Submit 静态标签，包含条件分支中的声明。 */
   submissions: string[];
+  /** 静态按钮清单，供宿主核对正式来源。 */
+  actions: import("./types").IUIButtonAction[];
   /** Unique literal image sources, including conditional branches, for host authorization. */
   images: string[];
 };
@@ -181,7 +183,7 @@ function finish(doc: Prefix, verified_program?: string): CompiledIui {
     if (program !== verified_program) parseExpression(program, { sourceType: "script" });
     doc.program = program;
   }
-  return { program: doc.program, submissions: [...doc.emitter.submissions], images: [...doc.emitter.images] };
+  return { program: doc.program, actions: [...doc.emitter.actions], submissions: [...doc.emitter.submissions], images: [...doc.emitter.images] };
 }
 
 /** Markdown 始终作为字符串传给宿主，不参与表达式求值。 */

@@ -64,5 +64,6 @@ export function IUIMessage({ host, identity, source }: IUIMessageProps) {
     on_render_error={preview || part.source_tool_call_id || !resource_failure ? undefined : render_failure => {
       void resource_failure({ render_failure }).catch(() => undefined);
     }}
+    on_button_action={preview || !host.activate_button ? undefined : action => host.activate_button!({ ...action })}
     on_state_change={remember} on_action={preview ? undefined : submit} fallback={part.fallback_text} />;
 }

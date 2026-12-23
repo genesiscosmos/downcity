@@ -94,6 +94,21 @@ export interface PowerHostAgent {
 
 /** Power 可使用的宿主系统能力。 */
 export interface PowerHostSystem extends PowerInteractionHost {
+  /** 仅向 UI Power 提供；按原消息的 Session 绑定工作区，不接受页面指定的执行上下文。 */
+  readonly view_actions?: {
+    /** 当前工作区是否具备本地消息动作执行条件。 */
+    available(agent_id: string, workspace_id: string): boolean;
+    /** 执行已由 UI Power 核对来源的静态动作；不向视图返回命令输出。 */
+    run(input: {
+      /** 原消息所属 Agent。 */ readonly agent_id: string;
+      /** 原消息所属 Session 的存储类型。 */ readonly session_type: string;
+      /** 原消息所属 Session。 */ readonly session_id: string;
+      /** 从已发布的消息读取的来源轮次。 */ readonly turn_id: string;
+      /** 通过能力清单校验的 Power。 */ readonly power: string;
+      /** 通过能力清单校验的动作名。 */ readonly action: string;
+      /** 来自正式源码的静态参数。 */ readonly input: Record<string, string>;
+    }): Promise<void>;
+  };
   /** 读取本机稳定身份与基础资料，不涉及登录账号和记忆正文。 */
   read_local_user(): Promise<import("../../local/types/LocalUser.js").LocalUser>;
   /** 由 Memory 的宿主资料设置入口更新显示名，不能替换身份。 */

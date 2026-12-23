@@ -51,7 +51,7 @@ export const catalog = {
   Separator: component(),
   Text: text,
   Badge: text,
-  Button: component({ onClick: 'function' }, 'text'),
+  Button: component({}, 'text', { onClick: 'function', action: 'object' }),
   Input: input,
   Textarea: input,
   Checkbox: toggle,

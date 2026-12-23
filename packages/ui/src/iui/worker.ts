@@ -41,7 +41,7 @@ async function create_engine() {
         const json = vm.getString(output);
         if (json.length > 256 * 1024) throw Error("IUI frame too large");
         if (json === 'duplicate_key') return 'duplicate_key';
-        const frame = validate_frame(JSON.parse(json), manifest.submissions, manifest.images);
+        const frame = validate_frame(JSON.parse(json), manifest.submissions, manifest.images, manifest.actions);
         if ((compiled && frame.incomplete) || !frame.tree.length) return 'invalid_frame';
         // 宿主校验通过后才切换事件表、声明清单和本地状态。
         vm.unwrapResult(vm.callFunction(dispatch, vm.undefined)).dispose();

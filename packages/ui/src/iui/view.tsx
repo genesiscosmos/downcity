@@ -12,7 +12,7 @@ import {
   type SelectOption,
 } from '@downcity/ui';
 import { acquire_session, type IUISession } from './session';
-import type { IUIAction, RenderFailure, Tree, ViewNode } from './types';
+import type { IUIAction, IUIButtonAction, RenderFailure, Tree, ViewNode } from './types';
 
 export type InteractionalUIProps = {
   /** Cumulative IUI source for one document. */
@@ -25,6 +25,8 @@ export type InteractionalUIProps = {
   initial_state?: Record<string, unknown>;
   /** Receives local snapshots after a complete, validated frame; never submits them. */
   on_state_change?: (values: Record<string, unknown>) => void;
+  /** 仅处理用户激活的已发布动作按钮；不作为 Submit 回调的替代。 */
+  on_button_action?: (action: IUIButtonAction) => unknown;
   /** Called from a user-activated Submit control, never from sandbox code. */
   on_action?: (action: IUIAction) => unknown;
   /** Map a declared image to an approved address after publication. Omission or null shows alt text. */
@@ -53,7 +55,7 @@ function Document(props: InteractionalUIProps & { /** Scope of the mounted docum
   return session ? <Surface {...props} session={session} /> : null;
 }
 
-function Surface({ session, source, streaming = false, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error, on_render_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
+function Surface({ session, source, streaming = false, on_button_action, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error, on_render_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
   const { frame, failed, failure, busy, submitting, rejected, published_source } = useSyncExternalStore(session.subscribe, session.read, session.read);
   // Wait for the formal frame, including during a React preview → publication handoff.
   const published = !streaming && published_source === source;
@@ -70,18 +72,20 @@ function Surface({ session, source, streaming = false, on_action, on_state_chang
     if (published && frame && !frame.incomplete && !busy && session.read().frame === frame && !session.read().busy) save.current?.(frame.values);
   }, [frame, session, published, busy]);
   const host = useMemo(() => ({ session, submitting, published, resolve_image, on_image_error,
+    on_button_action: frame?.incomplete ? undefined : on_button_action,
     on_action: frame?.incomplete ? undefined : on_action }),
-    [session, submitting, published, resolve_image, on_image_error, frame?.incomplete, on_action]);
+    [session, submitting, published, resolve_image, on_image_error, frame?.incomplete, on_button_action, on_action]);
   if (failed) return streaming ? null : <div role="status">{fallback ?? 'IUI unavailable'}</div>;
   if (!frame) return null;
 
   return <div data-slot="interactional-ui" aria-busy={busy || submitting} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, overflowWrap: 'anywhere' }}>
     {render_tree(frame.tree, host)}
-    {rejected && <span role="alert">{typeof navigator !== 'undefined' && navigator.language.startsWith('zh') ? '未确认接收，请重试。' : 'Submission not confirmed. Please retry.'}</span>}
+    {rejected === 'button' && <span role="alert">{navigator.language.startsWith('zh') ? '操作未完成。' : 'Action not completed.'}</span>}
+    {rejected === 'submit' && <span role="alert">{typeof navigator !== 'undefined' && navigator.language.startsWith('zh') ? '未确认接收，请重试。' : 'Submission not confirmed. Please retry.'}</span>}
   </div>;
 }
 
-type RenderHost = Pick<InteractionalUIProps, 'on_action' | 'resolve_image' | 'on_image_error'> & {
+type RenderHost = Pick<InteractionalUIProps, 'on_action' | 'on_button_action' | 'resolve_image' | 'on_image_error'> & {
   /** Shared logical document, the only destination for local events. */
   session: IUISession;
   /** True only for the exact settled formal source. */
@@ -128,7 +132,7 @@ function Control({ item, host }: NodeProps): ReactNode {
   const { tag, id, props, children } = item;
   const label = String(props.label ?? '');
   // Busy changes only affect text synchronization and submission, never charts or static content.
-  const track_busy = tag === 'Input' || tag === 'Textarea' || tag === 'Submit';
+  const track_busy = tag === 'Input' || tag === 'Textarea' || tag === 'Submit' || (tag === 'Button' && !!props.action);
   const read_busy = () => track_busy && session.read().busy;
   const busy = useSyncExternalStore(track_busy ? session.subscribe : ignore_updates, read_busy, read_busy);
   switch (tag) {
@@ -187,7 +191,16 @@ function Control({ item, host }: NodeProps): ReactNode {
       // No remote media, HTML or active links in guest-supplied Markdown.
       return /[<\[]|:\/\/|```/.test(text) ? <span key={id} style={{ whiteSpace: 'pre-wrap' }}>{text}</span> : <MarkdownView key={id} layout="embedded" text={text} />;
     }
-    case 'Button': return <Button key={id} type="button" variant="default" disabled={submitting}
+    case 'Button':
+      if (props.action) {
+        const execute = host.on_button_action;
+        const action = { label: children.join(''), ...props.action as Omit<IUIButtonAction, 'label'> };
+        return <Button key={id} type="button" variant="default" disabled={!published || !execute || busy || submitting}
+          onClick={event => {
+            if (event.isTrusted && published && execute) void session.submit(action, execute);
+          }}>{action.label}</Button>;
+      }
+      return <Button key={id} type="button" variant="default" disabled={submitting}
       onClick={() => session.change(id)}>{children.join('')}</Button>;
     case 'Checkbox': return <Checkbox key={id} label={label} checked={Boolean(props.checked)} disabled={submitting} onCheckedChange={checked => session.change(id, checked)} />;
     case 'Switch': return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

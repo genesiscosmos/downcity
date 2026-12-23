@@ -30,7 +30,7 @@ const days = Math.ceil(30 / people)
 | --- | --- |
 | `Stack` | `direction="column"` 纵向排列，`direction="row"` 横向排列。 |
 | `Text` | 在子内容中混排文字和表达式。 |
-| `Button` | 用 `onClick={() => set_people(3)}` 更新本地状态，按钮文字写在标签之间。 |
+| `Button` | `onClick` 更新本地状态；`action` 执行宿主动作。两者只能选一个，按钮文字写在标签之间。 |
 | `Slider` | 提供 `label`、`min`、`max`、`step` 和 `value`，`onChange` 接收数字。 |
 | `Input`、`Textarea` | 提供 `label`、`value`，`onChange` 接收字符串。 |
 | `Checkbox`、`Switch` | 提供 `label`、`checked`，`onChange` 接收布尔值。 |
@@ -52,6 +52,8 @@ const days = Math.ceil(30 / people)
 | `Submit` | 用静态 `label` 写清请求，`data` 只包含要提交的 JSON 对象。 |
 
 编辑时按行 ID 更新对应单元格。用 `Button` 和数组操作增删、排序，映射 `ListItem` 时使用 `key={row.id}`，列表为空时改用 `Text`。这样排序后行操作仍指向原记录。
+
+在 Desktop 本地工作区中，点击已发布的动作按钮可直接定位文件或目录，例如 `<Button action={{ power: "ui", action: "show_item_in_folder", input: { path: "reports/report.md" } }}>在 Finder 中显示</Button>`。路径相对于工作区根目录，也可以使用工作区内的绝对路径。按钮文字和参数必须是固定字符串。`shell.exec` 仅支持单行命令，默认使用沙箱，每次执行都要确认命令、目标和目录。这些操作不会向 Agent 发送请求。
 
 `Submit` 在正式发布后才可用。组件数据校验失败时，其他控件仍可操作。修正数据后恢复显示和提交。标签最长 512 个字符；提交内容限 16 KiB，不自动附带其他字段或本地状态。对话接收请求后，后续执行仍遵循当前会话的审批规则。
 

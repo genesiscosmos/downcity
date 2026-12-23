@@ -114,6 +114,12 @@ export interface CityPowers {
 
 /** City Power 生命周期需要宿主提供的平台能力。 */
 export interface CityPowerHost {
+  /** 对来自已发布消息的单条命令逐次征得用户确认；缺失时不开放命令按钮。 */
+  confirm_view_shell?(input: {
+    /** 实际运行目标。 */ readonly target: "sandbox" | "host";
+    /** 执行目录。 */ readonly cwd: string;
+    /** 即将交给 Shell 的完整命令。 */ readonly cmd: string;
+  }): Promise<boolean>;
   /** Product-owned directory adapter; core never scans a user home implicitly. */
   directory?: {
     /** Load a Power or explicit collection root and complete registration. */

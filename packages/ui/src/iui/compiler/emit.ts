@@ -2,6 +2,7 @@
  * 仅改写 Babel 已定位的状态调用和 JSX。其余 JavaScript 原样保留，
  * 因此字符串、模板、注释和控制流不需要第二套语法或代码生成器。
  */
+import type { IUIButtonAction } from "../types";
 import { accepts_text, check_child, check_stack, definition, item_limit } from "../catalog";
 import { parse, type ParserOptions } from "@babel/parser";
 
@@ -34,10 +35,37 @@ function literal_type(value: Expression): string | undefined {
   }
 }
 
+/** 只读取命名属性，不执行表达式或展开对象；用同一份规范化声明生成程序和清单。 */
+function button_action(value: Extract<Expression, { type: "ObjectExpression" }>) {
+  function fields(object: typeof value) {
+    const result = new Map<string, Expression>();
+    for (const prop of object.properties) {
+      if (prop.type !== "ObjectProperty" || prop.computed || prop.shorthand
+        || (prop.key.type !== "Identifier" && prop.key.type !== "StringLiteral")
+        || (prop.value.type !== "StringLiteral" && prop.value.type !== "ObjectExpression")) throw new SyntaxError("Expected static action fields");
+      const key = prop.key.type === "Identifier" ? prop.key.name : prop.key.value;
+      if (result.has(key) || Object.hasOwn(Object.prototype, key)) throw new SyntaxError("Invalid action key");
+      result.set(key, prop.value);
+    }
+    return result;
+  }
+  const outer = fields(value);
+  const power = outer.get("power"), action = outer.get("action"), input = outer.get("input");
+  if (outer.size !== 3 || power?.type !== "StringLiteral" || !power.value.trim() || action?.type !== "StringLiteral"
+    || !action.value.trim() || input?.type !== "ObjectExpression") throw new SyntaxError("Expected { power, action, input }");
+  const args: Record<string, string> = {};
+  for (const [name, field] of fields(input)) {
+    if (field.type !== "StringLiteral") throw new SyntaxError("Expected static string inputs");
+    args[name] = field.value;
+  }
+  return { power: power.value, action: action.value, input: args };
+}
+
 /** 一份文档共用提交清单和复杂度预算，状态绑定仅在对应的 JS 块中有效。 */
 export class IuiEmitter {
   readonly images = new Set<string>();
   readonly submissions: string[] = [];
+  readonly actions: IUIButtonAction[] = [];
   private readonly states = new Map<object, Replacement>();
   private remaining = 16_384;
 
@@ -47,6 +75,7 @@ export class IuiEmitter {
     next.remaining = this.remaining;
     for (const image of this.images) next.images.add(image);
     next.submissions.push(...this.submissions);
+    next.actions.push(...this.actions);
     return next;
   }
 
@@ -96,6 +125,18 @@ export class IuiEmitter {
       if (name !== "key" && !Object.hasOwn(allowed, name)) throw new SyntaxError(`Unknown ${tag} attribute: ${name}`);
       if (props.has(name)) throw new SyntaxError(`Duplicate ${tag} attribute: ${name}`);
       const value = attr.value?.type === "JSXExpressionContainer" ? attr.value.expression : attr.value;
+      if (tag === "Button" && name === "action") {
+        const child = node.children[0];
+        if (node.children.length !== 1 || child?.type !== "JSXText" || !value || value.type !== "ObjectExpression") {
+          throw new SyntaxError("Button action requires a static label and object");
+        }
+        const label = jsx_text(child.value);
+        const action = button_action(value);
+        if (!label.trim() || label.length > 512 || this.actions.length >= 32) throw new SyntaxError("Invalid action button");
+        this.actions.push({ label, ...action });
+        props.set(name, JSON.stringify(action));
+        continue;
+      }
       if (tag === "Image" && name === "src") {
         if (value?.type !== "StringLiteral" || !is_image_source(value.value)) {
           throw new SyntaxError("Image requires a static HTTP(S) URL, absolute path or inline raster");
@@ -123,6 +164,9 @@ export class IuiEmitter {
       } else {
         props.set(name, `(${this.javascript(source, value, depth + 1)})`);
       }
+    }
+    if (tag === "Button" && props.has("onClick") === props.has("action")) {
+      throw new SyntaxError("Button requires exactly one of onClick or action");
     }
     if (stack) check_stack(stack.direction, stack.align, stack.distribute);
     for (const name of Object.keys(spec.required)) {

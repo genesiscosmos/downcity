@@ -133,7 +133,7 @@ function validate_panels(node: ViewNode) {
   require_valid(typeof selected === 'string' && (values.has(selected) || (node.tag === 'Accordion' && selected === '')));
 }
 
-export function validate_frame(frame: Frame, labels: string[], images: string[]): Frame {
+export function validate_frame(frame: Frame, labels: string[], images: string[], actions: import('./types').IUIButtonAction[] = []): Frame {
   validate_json(frame);
   require_valid(record(frame.values));
   const ids = new Set<string>();
@@ -150,6 +150,14 @@ export function validate_frame(frame: Frame, labels: string[], images: string[])
       ids.add(id);
       if (tag === 'Image') require_valid(++image_count <= 16 && nonempty(props.src) && images.includes(props.src));
       if (tag === 'Submit') require_valid(nonempty(props.label) && labels.includes(props.label));
+      if (tag === 'Button') {
+        require_valid(Object.hasOwn(props, 'onClick') !== Object.hasOwn(props, 'action'));
+        if (Object.hasOwn(props, 'action')) {
+          require_valid(record(props.action) && children.length === 1 && typeof children[0] === 'string');
+          const declaration = JSON.stringify({ label: children[0], ...props.action });
+          require_valid(!Object.hasOwn(props.action, 'label') && actions.some(entry => JSON.stringify(entry) === declaration));
+        }
+      }
       inspect(children);
     }
   }

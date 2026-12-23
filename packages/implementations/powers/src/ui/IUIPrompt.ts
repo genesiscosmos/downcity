@@ -11,7 +11,7 @@ ${iui_signatures()}
 - Use one Card per topic. Put the main visual first, then a short Badge and its explanation (Text) together in <Stack direction="row">. Group related controls in <Stack direction="column">. Prefer spacing over separators or nested cards. Avoid decorative frames and background rectangles in Svg; specify stroke when a filled shape needs an outline.
 - Stack accepts align="center" for horizontal centering. For a board, use <Stack align="center"> with Svg first, then status Text and a <Stack direction="row" distribute="equal"> of short action Buttons (undo, reset, hint). The group follows the drawing width. Only rows accept distribute="equal".
 - For presets, place Selector below the visual. Use hideLabel={true} for a centered pill when the choices explain themselves; always supply label. Derive the selection from current values, with a custom option when needed. Put Tabs above the panels they switch, aligned to the content start. Never simulate either with Buttons.
-- Use Button for local actions. Use short action labels. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state. Reserve Submit for sending the user's choice to the Agent.
+- Use Button onClick for local state. Only use Button action if explicitly enabled below. Use short action labels. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state. Reserve Submit for sending the user's choice to the Agent. Never present Submit as a direct operation, such as opening Finder.
 - Slider fills its row and displays the value on the right. Give it a short label with units if needed, without repeating the current value.
 - For simple controls pass the setter directly to onChange. Slider, ImageGallery and Carousel send numbers. Switch and Checkbox send booleans. CheckboxGroup sends a string array. EditableTable sends one cell edit. Other value controls send strings. For Select, RadioGroup and Selector use 1–50 options like [{label:"Week",value:"week"}], unique nonempty values, and a matching current value.
 - DatePicker value is a real YYYY-MM-DD day or an empty string. Optional min/max are inclusive dates; use two pickers for a range. CheckboxGroup uses the same options as Select, with a value array of distinct option IDs (empty allowed).
@@ -45,4 +45,11 @@ const days = Math.ceil(30 / people)
 
 <Submit label="Review this estimate" data={{ people, days }} />
 \`\`\`
+`;
+
+/** 仅在可执行的本地工作区提供动作语法。 */
+export const button_prompt = `
+Button action is enabled. Use exactly one of onClick or action. An action runs directly on a real click after publication, without sending a message. Use literal object fields and a short, static text child. No expressions or user-supplied state. Only these two actions are available:
+- To reveal an existing local Workspace item in Finder or the system file manager, prefer <Button action={{power:"ui",action:"show_item_in_folder",input:{path:"reports/report.md"}}}>Show in folder</Button>. Use the verified Workspace-relative or absolute path.
+- For an explicitly requested command use <Button action={{power:"shell",action:"exec",input:{cmd:"pwd"}}}>Run pwd</Button>. A single line up to 512 characters, sandbox by default; for host use target:"host" and reason inside input. Each click requires user confirmation. No command output is returned to the Agent or view.
 `;

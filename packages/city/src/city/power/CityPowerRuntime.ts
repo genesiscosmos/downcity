@@ -38,6 +38,7 @@ import type {
 import { PowerRegistry } from "@/power/core/PowerRegistry.js";
 import { assert_readable } from "../../power/projects/PowerProjects.js";
 import { CityPowerLifecycle } from "./CityPowerLifecycle.js";
+import { create_view_actions } from "./CityViewActions.js";
 import {
   create_power_context,
   freeze_power_config,
@@ -525,6 +526,8 @@ export class CityPowerRuntime implements PowerRuntimeHost {
           return options.user.update(input.display_name.trim());
         },
         ...create_power_session_host(power_id, this.options.runtime_access, this.execution_profiles),
+        ...(power_id === "ui" && options.host?.confirm_view_shell && options.host.show_item_in_folder
+          ? { view_actions: create_view_actions(options, this) } : {}),
         register_interaction_management: (authority) => {
           if (power_id !== "messenger") throw new Error("Interaction management is Messenger-only");
           const release = this.interaction_management.register(authority);

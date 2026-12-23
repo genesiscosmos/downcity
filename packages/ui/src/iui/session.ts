@@ -1,6 +1,6 @@
 /** A logical response owns one ordered event stream across its inline and expanded views. */
 import { reconcile_tree } from './reconcile';
-import type { Command, ControlValue, Frame, IUIAction, RenderFailure, WorkerReply } from './types';
+import type { Command, ControlValue, Frame, IUIAction, IUIButtonAction, RenderFailure, WorkerReply } from './types';
 
 export class IUISession {
   private worker?: Worker;
@@ -10,7 +10,7 @@ export class IUISession {
   private source = '';
   private streaming = true;
   private ready = false;
-  private snapshot = { published_source: null as string | null, frame: null as Frame | null, failed: false, failure: null as RenderFailure | null, busy: false, submitting: false, rejected: false };
+  private snapshot = { published_source: null as string | null, frame: null as Frame | null, failed: false, failure: null as RenderFailure | null, busy: false, submitting: false, rejected: false as false | 'submit' | 'button' };
   read = () => this.snapshot;
   subscribe = (callback: () => void) => {
     this.callbacks.add(callback);
@@ -99,11 +99,11 @@ export class IUISession {
   change(id: string, value?: ControlValue) {
     if (this.worker && this.snapshot.frame && !this.snapshot.submitting) this.enqueue({ id, value });
   }
-  async submit(action: IUIAction, handler: (action: IUIAction) => unknown) {
+  async submit<T extends IUIAction | IUIButtonAction>(action: T, handler: (action: T) => unknown) {
     if (this.streaming || this.snapshot.published_source !== this.source || this.snapshot.busy || this.snapshot.submitting || !this.snapshot.frame || this.snapshot.frame.incomplete) return;
     this.notify({ submitting: true, rejected: false });
     try { await handler(action); }
-    catch { this.notify({ rejected: true }); }
+    catch { this.notify({ rejected: 'power' in action ? 'button' : 'submit' }); }
     finally { this.notify({ submitting: false }); }
   }
 }

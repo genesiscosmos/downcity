@@ -872,6 +872,8 @@ export interface PowerMarkdownRenderRequest {
 
 /** 消息组件的受限宿主端口，不提供任意业务执行能力。 */
 export interface PowerViewMessageComponentProps {
+  /** 仅正式消息可绑定，由宿主核对原消息及静态动作；不会提交用户消息。 */
+  readonly activate_button?: (input: import("@downcity/type").JsonObject) => Promise<void>;
   /** 已持久化的 Power 内容，身份由 Session 分配。 */
   readonly part: SessionAgentViewPart;
   /** 纯展示预览尚未由 Action 发布，不允许提交或保存为成功内容。 */
