@@ -64,6 +64,11 @@ function convert_sessions(db, agent_id) {
   if (db.prepare("PRAGMA user_version").get().user_version !== 18) throw new Error("session_v18_required");
   const metadata = db.prepare("SELECT agent_id,format_version FROM storage_metadata WHERE singleton_id=1").get();
   if (metadata?.agent_id !== agent_id || metadata.format_version !== 18) throw new Error("session_identity_mismatch");
+  // v18 禁止更新稳定消息片段。仅在副本的同一事务内转换框架字段并恢复原触发器。
+  const guard = db.prepare(`SELECT sql FROM sqlite_schema WHERE type='trigger' AND tbl_name='message_parts'
+    AND name='message_parts_stable_prefix_update'`).get();
+  if (!guard?.sql) throw new Error("session_stable_guard_missing");
+  db.exec("DROP TRIGGER message_parts_stable_prefix_update");
   for (const [table, field, filter, before, after] of [
     ["messages", "meta", "role='user'", "$.powers", "$.blocks"],
     ["message_parts", "content", "type='input'", "$.meta.powers", "$.meta.blocks"],
@@ -75,6 +80,7 @@ function convert_sessions(db, agent_id) {
     }
     db.exec(`UPDATE ${table} SET ${field}=json_remove(json_set(${field}, '${after}', ${field} -> '${before}'), '${before}') WHERE ${where}`);
   }
+  db.prepare(guard.sql).run();
 }
 
 /** 仅操作副本，单库事务失败时随连接关闭回滚。 */

@@ -59,3 +59,9 @@ node scripts/migrate-blocks.mjs --offline /path/to/city /path/to/city-blocks
 工具在源根取得独占租约，复制业务数据，跳过运行目录 `runtimes/`。副本使用 `blocks/` 和 `block.toml`，转换本地 Hook 调用目标、通知来源与目标、Session 请求元数据和视图身份。它不会改写用户正文、第三方源码或工具结果。原根业务文件保留，工具不会自动切换数据根或启动进程。
 
 第三方源码、安装快照、生成项目版本、混合目录及不匹配的数据库须单独检查。失败副本可能包含私有数据，带 `block-conversion.pending` 标记时不可使用；处理原因后从原根向另一个新目录重试。不要删除标记强行启动。切换前检查副本的配置、历史会话、通知和指向原根的绝对路径或链接。回退时停写并使用原根，副本中新产生的写入不会自动合并。
+
+### Desktop 内升级 Powers 数据
+
+Desktop 检测到旧版 `powers/` 后会询问是否升级。先退出其他使用同一数据根的进程，预留足以复制 `powers/`、`agents/`、`city/` 和 `city.db` 的空间。选择退出不会转换数据。确认后，Desktop 在独占租约下创建同级目录 `<数据根>.before-blocks-随机后缀`，在其中的 `staging/` 完成转换和数据库检查。若有两份通知文件，只有旧文件中的记录全部早于共享收件箱时，才将旧文件另存为 `blocks/notification/notifications.legacy.json`，时间重叠时停止升级。
+
+成功后，备份目录直接保存被替换的 `powers/`、`agents/`、`city.db` 和原有 SQLite 附属文件。配置库、工作区和 Downtown 保持原位。切换失败时程序会尝试恢复原件。若进程意外中断且数据根仍存在 `block-conversion.pending`，请停止所有写入，按该文件指向的备份目录核对原件与暂存文件，勿直接删除标记或启动旧版。升级后请使用支持 Blocks 的版本。
