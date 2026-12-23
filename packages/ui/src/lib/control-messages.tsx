@@ -121,6 +121,7 @@ const messages: Record<string, string> = {
   "chat:status_panel.input": "Input",
   "chat:status_panel.return_to_input": "Return to input",
   "chat:status_panel.queue": "Queue",
+  "chat:status_panel.queue_count": "Queue · {{count}} pending",
   "chat:status_panel.interaction": "Interaction",
   "chat:status_panel.sessions": "Sessions",
   "chat:status_panel.shells": "Shells",

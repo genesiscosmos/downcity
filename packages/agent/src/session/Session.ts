@@ -85,6 +85,8 @@ export class Session implements AgentSession {
   /** 集合提供的短 ID 分配器，新建 fork 时检查碰撞。 */
   private readonly allocate_session_id: () => Promise<string>;
   private readonly session_model: SessionModel;
+  /** 只读解析各用途的当前选择；运行中的聊天仍使用 Turn 捕获的客户端。 */
+  get models(): import("@downcity/type").ModelSet { return this.session_model.models; }
   private readonly register_forked_session: SessionOptions["register_forked_session"];
   private readonly get_tools: SessionOptions["get_tools"];
   /** 可信配置撤销后同步封闭后续执行和能力变更。 */
@@ -291,6 +293,8 @@ export class Session implements AgentSession {
         return this.local_state.current_workspace as AgentSessionStateValues[K];
       case "workspace_id":
         return this.workspace_id as AgentSessionStateValues[K];
+      case "models_config":
+        return this.session_model.models_config as AgentSessionStateValues[K];
       case "model_config":
         return this.session_model.config as AgentSessionStateValues[K];
       case "model":
@@ -347,11 +351,12 @@ export class Session implements AgentSession {
   async set(input: AgentSessionSettings): Promise<void> {
     if (this.assert_execution_profile) throw new Error("execution_profile_immutable");
     if (this.archive_state !== "active") throw new Error("session_archived");
-    if (!input || (input.model === undefined && input.context_window === undefined)
-      || Object.keys(input).some(key => key !== "model" && key !== "context_window")) throw new Error("model_config_invalid");
+    if (!input || (input.model === undefined && input.models === undefined && input.context_window === undefined)
+      || Object.keys(input).some(key => key !== "model" && key !== "models" && key !== "context_window")) throw new Error("model_config_invalid");
     await this.initialize();
+    const affects_chat = input.model !== undefined || input.context_window !== undefined;
     await this.session_model.set(input);
-    this.session_loop.model_retry.notify_input("configuration_changed");
+    if (affects_chat) this.session_loop.model_retry.notify_input("configuration_changed");
   }
 
   /**

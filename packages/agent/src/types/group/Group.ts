@@ -6,6 +6,8 @@ import type { GroupSessions } from "@/types/group/GroupSession.js";
 
 /** 创建 Group 的参数。 */
 export interface GroupOptions {
+  /** 群只配置自己的调度用途，不改变任何成员的模型。 */
+  readonly models?: Pick<import('@downcity/type').ModelSetConfig, 'decision'>;
   /** Group 的稳定标识。 */
   readonly id: string;
   /** 展示名称；省略时使用 id。 */
@@ -34,6 +36,13 @@ export interface GroupMessage {
   readonly sender_type: "user" | "agent" | "system";
   /** 消息正文。 */
   readonly text: string;
+  /** 编辑器确认的成员身份，按正文中出现的顺序保存；不从裸姓名推测。 */
+  readonly mentions?: readonly {
+    /** 编辑器选中的稳定 Agent 标识。 */
+    readonly agent_id: string;
+    /** 输入时显示的名称，不包含 @ 前缀。 */
+    readonly name: string;
+  }[];
   /** 被回复的消息标识。 */
   readonly reply_to?: string;
   /** 初始用户请求的运行标识。 */
@@ -46,6 +55,8 @@ export interface GroupMessage {
 
 /** Group 的公开能力。 */
 export interface GroupContract {
+  /** 包含 City 默认值的群模型视图。 */
+  readonly models: import('@downcity/type').ModelSet;
   /** 群聊稳定标识。 */
   readonly id: string;
   /** 展示名称。 */

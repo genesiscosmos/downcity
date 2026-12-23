@@ -27,7 +27,7 @@ import { builtin_power } from "../../power/PowerOrigin.js";
 import { execute_target, resolve_target } from "../../power/PowerTarget.js";
 import { dispatch_project } from "../../power/projects/ProjectManagement.js";
 import { PowerProjects } from "../../power/projects/PowerProjects.js";
-import { read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
+import { ModelSet, read_model_set, parse_model_source, type ModelSetConfig, type PurposeModel, type DecisionModel, read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type PowerSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
 import { CityHTTP } from "@/city/transport/http/CityHTTP.js";
@@ -120,6 +120,27 @@ export class CityCore implements CityRuntime {
 
   /** 当前 City 的会话默认策略。 */
   private window_policy?: ContextWindowPolicy;
+  private model_defaults: ModelSetConfig;
+  private readonly create_decision_client?: CityOptions['decision_client'];
+  readonly models = new ModelSet(() => this.model_defaults);
+
+  /** 默认值变更只影响之后的调用；已选中的运行客户端仍持有原来源。 */
+  set_models(models: ModelSetConfig): void {
+    this.assert_active();
+    this.model_defaults = read_model_set(models);
+  }
+
+  /** 所有判断沿用 Town 的执行能力检查和来源授权；不从群模型派生成员客户端。 */
+  decision_client(selection: PurposeModel<'decision'>): DecisionModel {
+    if (this.create_decision_client) return this.create_decision_client(selection);
+    const model = parse_model_source(selection.source);
+    return { decision: (input, signal) => this.town.models.decision({ model, binding_id: selection.binding_id, input: { ...input }, signal }) };
+  }
+
+  /** 未注入独立对话解析器的 Agent 使用 City 的 Town。 */
+  chat_client(selection: PurposeModel<'chat'>) {
+    return this.town.models.client(parse_model_source(selection.source), { binding_id: selection.binding_id });
+  }
 
   /** 缺省时所有未覆盖的会话使用模型容量。 */
   get context_window(): ContextWindowPolicy | undefined { return this.window_policy; }
@@ -136,6 +157,8 @@ export class CityCore implements CityRuntime {
   private readonly open_sessions: import("../types/CityEnvironment.js").CityPersistence["sessions"];
 
   constructor(options: CityOptions = {}) {
+    this.create_decision_client = options.decision_client;
+    this.model_defaults = read_model_set(options.models ?? {});
     this.window_policy = read_context_window(options.context_window);
     this.workspace_binding = options.workspace_binding;
     this.open_sessions = options.persistence?.sessions;
@@ -187,7 +210,7 @@ export class CityCore implements CityRuntime {
       ...(options.power_host ? { host: options.power_host } : {}),
     });
     this.powers = this.power_runtime.public_api;
-    this.projects = new PowerProjects(this.storage, this.powers, async context => {
+    this.projects = new PowerProjects(this.storage, this.powers, async (context, write) => {
       const agent = this.require_agent(context.agent.id);
       const caller = context.session;
       const session = caller?.type === "work" ? agent.sessions.peek(caller.id, "work") : undefined;
@@ -197,6 +220,8 @@ export class CityCore implements CityRuntime {
       }
       const [entry] = await agent.sessions.read_metadata([{ session_id: session.id }]);
       if (!entry || entry.metadata.execution_profile) throw new Error("generated_work_session_required");
+      if (write && this.hook_runtimes.get(agent.id)?.owns_session(session.id)) throw new Error("project_hook_write_denied");
+      if (session.workspace_id) this.require_workspace(agent.id, session.workspace_id);
       const check_caller = () => {
         this.assert_active();
         context.call.abort_signal.throwIfAborted();

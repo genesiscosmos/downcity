@@ -116,6 +116,8 @@ export class IuiEmitter {
     if (in_action && tag === "SvgAction") throw new SyntaxError("SvgAction cannot be nested");
     const allowed = { ...spec.required, ...spec.optional };
     const props = new Map<string, string>();
+    let accordion_initial: string | undefined;
+    let empty_handler = false;
     const stack: Record<string, string | undefined> | undefined = tag === "Stack" ? { direction: "column" } : undefined;
     for (const attr of opening.attributes) {
       if (attr.type !== "JSXAttribute" || attr.name.type !== "JSXIdentifier") {
@@ -153,6 +155,11 @@ export class IuiEmitter {
         continue;
       }
       if (!value || value.type === "JSXEmptyExpression") throw new SyntaxError(`Missing value for ${tag}.${name}`);
+      if (tag === "Accordion" && name === "value" && value.type === "StringLiteral") accordion_initial = value.value;
+      if (tag === "Accordion" && name === "onChange" && value.type === "ArrowFunctionExpression") {
+        empty_handler = value.params.length === 0 && value.body.type === "BlockStatement"
+          && value.body.body.length === 0 && value.body.directives.length === 0;
+      }
       const kind = literal_type(value);
       if (kind && (name === "key" ? !["number", "string"].includes(kind) : kind !== allowed[name])) {
         throw new SyntaxError(`Invalid value for ${tag}.${name}`);
@@ -171,6 +178,13 @@ export class IuiEmitter {
     if (stack) check_stack(stack.direction, stack.align, stack.distribute);
     for (const name of Object.keys(spec.required)) {
       if (!props.has(name)) throw new SyntaxError(`Missing ${tag}.${name}`);
+    }
+
+    // 字面量初值配空回调没有状态来源。仅此形式交由运行时按节点路径维护展开状态。
+    if (empty_handler && accordion_initial !== undefined) {
+      props.set("defaultValue", JSON.stringify(accordion_initial));
+      props.delete("value");
+      props.delete("onChange");
     }
 
     const children: string[] = [];

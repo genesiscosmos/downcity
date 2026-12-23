@@ -40,7 +40,7 @@ export class GroupDispatchSupersededError extends Error {
 
 /** GroupSession 私有的调度运行机制，不构成独立 Session。 */
 export class GroupDispatchRuntime {
-  private readonly dispatch_strategy: GroupDispatchRuntimeOptions["dispatch_strategy"];
+  private dispatch_strategy: GroupDispatchRuntimeOptions["dispatch_strategy"];
   private store?: GroupSessionDataStore;
   private queue_tail: Promise<void> = Promise.resolve();
   private active_abort_controller?: AbortController;
@@ -99,7 +99,8 @@ export class GroupDispatchRuntime {
   }
 
   /** 使正在判断或尚未开始的旧上下文失效，不影响已开始的成员执行。 */
-  supersede(): void {
+  supersede(strategy?: GroupDispatchRuntimeOptions["dispatch_strategy"]): void {
+    if (strategy) this.dispatch_strategy = strategy;
     this.input_generation += 1;
     this.active_abort_controller?.abort(new GroupDispatchSupersededError());
   }
@@ -266,6 +267,7 @@ function normalize_dispatch_decision(
   }
   return {
     member_ids: [...selected_ids],
+    ...(decision.hybrid ? { hybrid: decision.hybrid } : {}),
     ...(decision.member_decisions ? { member_decisions: decision.member_decisions } : {}),
     ...(decision.single_sufficient ? { single_sufficient: decision.single_sufficient } : {}),
   };

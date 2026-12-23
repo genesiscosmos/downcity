@@ -2,6 +2,7 @@
 
 import { nanoid } from "nanoid";
 import { GroupSession } from "@/group/GroupSession.js";
+import { membership_checkpoint } from "@/group/MembershipCheckpoint.js";
 import type { Group } from "@/group/Group.js";
 import type { WorkspaceRuntime } from "@downcity/type";
 import type { GroupSessionHistoryMeta } from "@/types/group/GroupSessionStore.js";
@@ -22,8 +23,14 @@ import type {
 export class GroupSessions implements GroupSessionsContract {
   private readonly group: Group;
   private readonly sessions_by_id = new Map<string, GroupSession>();
-  /** 合并并发自身会话打开，防止重复初始化同一份存储。 */
-  private self_pending?: Promise<GroupSessionContract>;
+  /** 仅串行化目录与定义变更，防止加载中的会话在名单切换时被遗漏。 */
+  private directory_tail = Promise.resolve();
+
+  private mutate_directory<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.directory_tail.then(operation);
+    this.directory_tail = result.then(() => undefined, () => undefined);
+    return result;
+  }
 
   /** 集合事实观察器覆盖已恢复和未来加载的实例，不依赖页面订阅。 */
   private readonly event_listeners = new Set<(session_id: string, event: GroupEvent) => void | Promise<void>>();
@@ -62,10 +69,14 @@ export class GroupSessions implements GroupSessionsContract {
     }));
   }
 
-  private async release_session(session_id: string, reason: "archived" | "removed"): Promise<void> {
+  private release_session(session_id: string): void {
     this.event_releases.get(session_id)?.();
     this.event_releases.delete(session_id);
     this.sessions_by_id.delete(session_id);
+  }
+
+  /** 监听器可能重新打开会话，必须在目录变更完成后调用。 */
+  private async notify_removed(session_id: string, reason: "archived" | "removed"): Promise<void> {
     await Promise.all([...this.removal_listeners].map((listener) => listener(session_id, reason)));
   }
 
@@ -73,46 +84,68 @@ export class GroupSessions implements GroupSessionsContract {
     this.group = group;
   }
 
-  /** 打开固定自身会话；并发请求共享初始化，且必须使用同一个 Workspace。 */
-  async self(input?: GroupSessionCreateInput): Promise<GroupSessionContract> {
-    if (!this.self_pending) {
-      this.self_pending = this.open_self(input);
-    }
-    const operation = this.self_pending;
-    try {
-      const session = await operation;
-      if (session.workspace_id !== input?.workspace?.id) {
-        throw new Error(`GroupSession "${this.group.id}" is bound to another Workspace`);
+  /** 原位同步全部会话；在新名单对后续打开操作可见前写好历史边界。 */
+  async update_definition(
+    next: Pick<Group, "name" | "instruction" | "members" | "dispatch_strategy">,
+    publish: () => void,
+  ): Promise<void> {
+    await this.mutate_directory(async () => {
+      const old_ids = this.group.members.map(member => member.id);
+      const next_ids = next.members.map(member => member.id);
+      const previous = new Set(old_ids);
+      const undo: Array<() => Promise<unknown>> = [];
+      try {
+        if (previous.size !== next_ids.length || next_ids.some(id => !previous.has(id))) {
+          const store = this.group.get_session_store();
+          for (const area of ["active", "archived"] as const) {
+            const entries = area === "active" ? await store.list_session_metadata() : await store.list_archived_session_metadata();
+            for (const metadata of entries) {
+              if (area === "active" && this.sessions_by_id.has(metadata.session_id)) continue;
+              const data = store.session(metadata.session_id, area);
+              const { member_visible_from, member_session_ids } = metadata;
+              await data.update_metadata(membership_checkpoint(metadata, old_ids, next_ids, metadata.message_count));
+              undo.push(() => data.update_metadata({ member_visible_from, member_session_ids }));
+            }
+          }
+        }
+        for (const session of this.sessions_by_id.values()) {
+          await session.update_definition(next);
+          undo.push(() => session.update_definition(this.group));
+        }
+        publish();
+      } catch (error) {
+        const results = await Promise.allSettled(undo.map(restore => restore()));
+        const failures = results.flatMap(result => result.status === "rejected" ? [result.reason] : []);
+        if (failures.length) throw new AggregateError([error, ...failures], "Group definition rollback failed");
+        throw error;
       }
-      return session;
-    } finally {
-      if (this.self_pending === operation) this.self_pending = undefined;
-    }
+    });
   }
 
-  /** 恢复或初始化 group_id 对应的唯一自身会话。 */
-  private async open_self(input?: GroupSessionCreateInput): Promise<GroupSessionContract> {
-    const existing = await this.get(this.group.id, input);
-    if (existing) return existing;
-    const session = this.create_runtime_session(this.group.id, input?.workspace);
-    await session.initialize(this.group.get_session_store().session(session.id));
-    this.cache_session(session);
-    await this.notify_directory_changed();
+  /** 打开固定自身会话；并发请求共享初始化，且必须使用同一个 Workspace。 */
+  async self(input?: GroupSessionCreateInput): Promise<GroupSessionContract> {
+    const { session, created } = await this.mutate_directory(async () => {
+      const existing = await this.open(this.group.id, input);
+      if (existing) return { session: existing, created: false };
+      return { session: await this.initialize_session(this.group.id, input), created: true };
+    });
+    if (created) await this.notify_directory_changed();
     return session;
   }
 
   /** 创建一个新的群聊上下文，session_id 由内部生成。 */
   async create(input?: GroupSessionCreateInput): Promise<GroupSessionContract> {
-    const session = this.create_runtime_session(`group-session-${Date.now()}-${nanoid(8)}`, input?.workspace);
-    const store = this.group.get_session_store();
-    await session.initialize(store.session(session.id));
-    this.cache_session(session);
+    const session = await this.mutate_directory(() => this.initialize_session(`group-session-${Date.now()}-${nanoid(8)}`, input));
     await this.notify_directory_changed();
     return session;
   }
 
   /** 恢复当前 Group 的一个群聊上下文。 */
   async get(session_id: string, input?: GroupSessionGetInput): Promise<GroupSessionContract | null> {
+    return this.mutate_directory(() => this.open(session_id, input));
+  }
+
+  private async open(session_id: string, input?: GroupSessionGetInput): Promise<GroupSessionContract | null> {
     const resolved_session_id = String(session_id || "").trim();
     const cached = this.sessions_by_id.get(resolved_session_id);
     if (cached) {
@@ -123,8 +156,12 @@ export class GroupSessions implements GroupSessionsContract {
     }
     const store = this.group.get_session_store();
     if (!(await store.has_session(resolved_session_id))) return null;
-    const session = this.create_runtime_session(resolved_session_id, input?.workspace);
-    await session.initialize(store.session(resolved_session_id));
+    return this.initialize_session(resolved_session_id, input);
+  }
+
+  private async initialize_session(session_id: string, input?: GroupSessionCreateInput): Promise<GroupSession> {
+    const session = this.create_runtime_session(session_id, input?.workspace);
+    await session.initialize(this.group.get_session_store().session(session_id));
     this.cache_session(session);
     return session;
   }
@@ -138,12 +175,16 @@ export class GroupSessions implements GroupSessionsContract {
   /** 释放并删除指定群聊上下文及其持久化数据。 */
   async remove(session_id: string, input?: GroupSessionGetInput): Promise<GroupSessionContract | null> {
     const resolved_session_id = String(session_id || "").trim();
-    const session = await this.get(resolved_session_id, input);
-    if (!session) return null;
-    await session.dispose();
-    await this.group.get_session_store().remove_session(resolved_session_id);
-    await this.release_session(resolved_session_id, "removed");
-    return session;
+    const removed = await this.mutate_directory(async () => {
+      const session = await this.open(resolved_session_id, input);
+      if (!session) return null;
+      await session.dispose();
+      this.release_session(resolved_session_id);
+      await this.group.get_session_store().remove_session(resolved_session_id);
+      return session;
+    });
+    if (removed) await this.notify_removed(resolved_session_id, "removed");
+    return removed;
   }
 
   /**
@@ -159,13 +200,12 @@ export class GroupSessions implements GroupSessionsContract {
   async archive(session_id: string): Promise<GroupSessionArchiveResult> {
     const resolved_session_id = String(session_id || "").trim();
     if (!resolved_session_id) throw new Error("GroupSessions.archive requires a non-empty session_id");
-    const cached = this.sessions_by_id.get(resolved_session_id);
-    if (cached) {
-      await cached.dispose();
-      this.sessions_by_id.delete(resolved_session_id);
-    }
-    const result = await this.group.get_session_store().archive_session(resolved_session_id);
-    await this.release_session(resolved_session_id, "archived");
+    const result = await this.mutate_directory(async () => {
+      await this.sessions_by_id.get(resolved_session_id)?.dispose();
+      this.release_session(resolved_session_id);
+      return this.group.get_session_store().archive_session(resolved_session_id);
+    });
+    await this.notify_removed(resolved_session_id, "archived");
     return result;
   }
 
@@ -177,7 +217,7 @@ export class GroupSessions implements GroupSessionsContract {
 
   /** 永久清空当前 Group 的全部归档。 */
   async clean_archive(): Promise<GroupSessionCleanArchiveResult> {
-    const result = await this.group.get_session_store().clean_archive();
+    const result = await this.mutate_directory(() => this.group.get_session_store().clean_archive());
     await this.notify_directory_changed();
     return result;
   }
@@ -192,18 +232,23 @@ export class GroupSessions implements GroupSessionsContract {
    * 之后任何写入都会落到一个已经不存在的位置。
    */
   async purge(): Promise<void> {
-    await Promise.allSettled([...this.sessions_by_id.values()].map((session) => session.dispose()));
-    this.sessions_by_id.clear();
-    await this.group.get_session_store().purge();
+    await this.mutate_directory(async () => {
+      await this.release_all();
+      await this.group.get_session_store().purge();
+    });
   }
 
   /** 释放 Group 所有群聊上下文。 */
   async dispose(): Promise<void> {
+    await this.mutate_directory(async () => {
+      await this.release_all();
+      await this.group.dispose_session_store();
+    });
+  }
+
+  private async release_all(): Promise<void> {
     await Promise.allSettled([...this.sessions_by_id.values()].map((session) => session.dispose()));
-    for (const release of this.event_releases.values()) release();
-    this.event_releases.clear();
-    this.sessions_by_id.clear();
-    await this.group.dispose_session_store();
+    for (const id of this.sessions_by_id.keys()) this.release_session(id);
   }
 
   private create_runtime_session(session_id: string, workspace?: WorkspaceRuntime): GroupSession {

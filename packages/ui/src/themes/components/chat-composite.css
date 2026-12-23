@@ -61,6 +61,10 @@
 }
 
 /* Keep the disabled send circle and arrow distinct from the composer. */
+.dc-composer-button:where([data-variant="ghost"]) {
+  --button-ghost-foreground: var(--muted-foreground);
+  --button-ghost-state-foreground: var(--foreground);
+}
 .chat-composer-send {
   --disabled-fill: var(--tone-neutral-border);
   --disabled-foreground: var(--tone-neutral-text);

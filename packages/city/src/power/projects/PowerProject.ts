@@ -1,5 +1,6 @@
 /** 隔离 Power 的持久声明、版本和受限读取端口。所有外部输入和存储恢复共用同一校验。 */
 import { createHash } from "node:crypto";
+import { resources, binding } from "./ProjectResources.js";
 import { z } from "zod";
 import type { PowerContext, PowerJsonObject, PowerJsonValue } from "../../power/index.js";
 
@@ -28,6 +29,7 @@ export const read_input = dependency.extend({ payload: z.json().optional() });
 const action_id = dependency.shape.action;
 export const project_schema = z.strictObject({
   name: project_id,
+  resources: resources.optional(),
   files: z.record(z.string().min(1).max(192), z.string().max(65536)),
   reads: z.array(dependency).max(8),
   instructions: z.record(action_id, z.string().trim().min(1).max(4096)).optional(),
@@ -43,6 +45,7 @@ export const action_result = z.strictObject({
 
 /** 旧记录只在恢复已经审批的版本时使用，管理 API 只接受工程。 */
 export const catalog = z.strictObject({
+  bindings: z.record(project_id, binding).optional(),
   versions: z.array(z.union([
     z.strictObject({ source: legacy_definition, version, author: z.string().min(1) }),
     z.strictObject({ project: project_schema, version, author: z.string().min(1) }),
@@ -67,13 +70,25 @@ export type ProjectRead = z.infer<typeof read_input>;
 /** 真实调用和样例替身只提供一个 JSON 请求 / 响应接口。 */
 export type ReadPort = (request: ProjectRead, signal: AbortSignal) => Promise<PowerJsonValue>;
 /** 每次读取均使用真实 Work Session 重新验证身份。 */
-export type BindRead = (context: PowerContext) => Promise<ReadPort>;
+export type BindRead = (context: PowerContext, write?: boolean) => Promise<ReadPort>;
+
+function sorted(fields: Record<string, string>) {
+  return Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]]));
+}
+
+/** 版本摘要和可编辑副本共用同一种字段顺序，避免数据库重排键后误判本地草稿。 */
+export function ordered_resources(value: z.infer<typeof resources>) {
+  return { records: Object.fromEntries(Object.keys(value.records).sort().map(id => {
+    const { schema, key, fields } = value.records[id]!;
+    return [id, { schema, key, fields: sorted(fields) }];
+  })) };
+}
 
 /** 使用固定字段顺序，避免不同存储后端的键排序改变版本。 */
 export function project_version(input: PowerProject): string {
   const project = project_schema.parse(input);
-  const sorted = (fields: Record<string, string>) => Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]]));
-  const content = { ...project, files: sorted(project.files), instructions: sorted(project.instructions ?? {}) };
+  const normalized = project.resources && ordered_resources(project.resources);
+  const content = { ...project, resources: normalized, files: sorted(project.files), instructions: sorted(project.instructions ?? {}) };
   return createHash("sha256").update(JSON.stringify(content)).digest("hex");
 }
 

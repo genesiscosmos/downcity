@@ -32,6 +32,11 @@ export class LocalRuntimeRecords {
       schema_id: "sqlite",
       execute_ddl: async sql => database.execute_script(sql),
       query: async <T extends Record<string, unknown>>(statement: DatabaseStatement) => ({ ...database.query<T>(bind(statement)), changes: 0 }),
+      atomic_if: async (checks, changes) => database.transaction(tx => {
+        if (!checks.every(check => tx.query(bind(check)).rows.length === 1)) return false;
+        for (const command of changes) tx.execute(bind(command));
+        return true;
+      }),
       atomic: async statements => database.transaction(tx => statements.map(statement => ({ changes: tx.execute(bind(statement)).changes }))),
     };
   }

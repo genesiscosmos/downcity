@@ -29,8 +29,8 @@ export interface LocalGroupConfig {
   group_id: string;
   /** Group 的用户可见名称。 */
   name: string;
-  /** Group 用于理解群聊意图并决定消息投递的模型标识。 */
-  model?: ModelReference;
+  /** 群决策模型；省略时跟随 City，null 明确停用自动调度。 */
+  model?: ModelReference | null;
   /** 用户明确选择模型时确认的非秘密授权来源；历史缺省不能自动接受当前账户。 */
   binding_id?: string;
   /** Group 的协作目标指令。 */

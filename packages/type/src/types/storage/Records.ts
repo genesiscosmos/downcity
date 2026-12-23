@@ -40,6 +40,15 @@ export interface StorageRecords {
   remove(table: string, key: string): Promise<boolean>;
   /** 按 JSON 结构原子比较替换；undefined 分别表示预期缺失或删除。 */
   compare_exchange(table: string, key: string, expected: JsonValue | undefined, next: JsonValue | undefined): Promise<boolean>;
+  /** 在一个事务内比对全部记录再提交，缺失与 null 不等价。未提供时不能模拟条件批次。 */
+  atomic_if?(checks: readonly {
+    /** 绑定作用域内待核对的集合。 */
+    readonly table: string;
+    /** 需要保持不变的记录键。 */
+    readonly key: string;
+    /** 准备变更时的值；undefined 表示当时不存在。 */
+    readonly expected: JsonValue | undefined;
+  }[], changes: readonly StorageChange[]): Promise<boolean>;
   /** 在本作用域内按顺序提交所有命令，失败时整体回滚。 */
   atomic(changes: readonly StorageChange[]): Promise<void>;
 }

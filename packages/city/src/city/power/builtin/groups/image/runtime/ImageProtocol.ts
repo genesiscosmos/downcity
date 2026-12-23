@@ -7,12 +7,10 @@
  * - 本模块不调用图片服务，也不持有任务或连接。
  */
 
-import type { PowerJsonObject, PowerJsonValue } from "@/power/index.js";
+import type { PowerJsonValue } from "@/power/index.js";
 import type {
   ImageJobCreateResult,
   ImageJobResult,
-  ImageModel,
-  ImageModelsResult,
   ImageResult,
   ImageResultInput,
 } from "@/city/power/builtin/groups/image/types/Image.js";
@@ -89,45 +87,6 @@ export function normalize_image_result(result: ImageResult): ImageResult {
     if (!url) throw new TypeError("image result file parts must include a url");
   }
   return result;
-}
-
-/** 归一化模型元数据为 JSON 对象。 */
-function normalize_json_object(value: unknown): PowerJsonObject | undefined {
-  const record = to_record(value);
-  return record ? record as PowerJsonObject : undefined;
-}
-
-/** 归一化图片模型信息，并过滤非图片模型。 */
-function normalize_image_model(value: ImageModel): ImageModel | null {
-  const record = to_record(value);
-  if (!record) return null;
-  const id = typeof record.id === "string" ? record.id.trim() : "";
-  if (!id) return null;
-  const modalities = Array.isArray(record.modalities)
-    ? record.modalities.map((item) => String(item || "").trim()).filter(Boolean)
-    : [];
-  if (!modalities.includes("image")) return null;
-  const tags = Array.isArray(record.tags)
-    ? record.tags.map((item) => String(item || "").trim()).filter(Boolean)
-    : undefined;
-  const meta = normalize_json_object(record.meta);
-  return {
-    id,
-    name: typeof record.name === "string" && record.name.trim() ? record.name.trim() : id,
-    ...(typeof record.description === "string" ? { description: record.description } : {}),
-    modalities,
-    ...(tags && tags.length > 0 ? { tags } : {}),
-    ...(meta ? { meta } : {}),
-  };
-}
-
-/** 归一化模型列表结果。 */
-export function normalize_image_models(values: ImageModel[]): ImageModelsResult {
-  return {
-    items: values
-      .map((item) => normalize_image_model(item))
-      .filter((item): item is ImageModel => item !== null),
-  };
 }
 
 /** 校验任务创建结果。 */

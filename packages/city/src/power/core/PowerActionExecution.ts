@@ -12,7 +12,7 @@
 import type { PowerAction, PowerActionResult } from "@/power/index.js";
 import type { PowerCallSite, PowerRuntimeHost } from "@/power/index.js";
 import { validate_session_view_content, type JsonValue } from "@downcity/type";
-import { request_power_action_approval } from "./PowerActionApproval.js";
+import { request_power_action_approval, requires_plan_approval } from "./PowerActionApproval.js";
 import { assert_public_execution_input, redact_public_value } from "./PowerPrivateValues.js";
 
 /** Action 超时写入 abort_signal.reason 的内部错误。 */
@@ -156,7 +156,7 @@ export async function execute_power_action(
   }
 
   // 审批在参数校验之后：用户看到的是已经通过 schema 的真实输入，而不是原始入参。
-  if (input.action.approval) {
+  if (input.action.approval && !requires_plan_approval(input.action.execute)) {
     const denied = await request_power_action_approval({
       power_name: input.power_name,
       action_name: input.action_name,

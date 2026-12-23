@@ -4,6 +4,7 @@
  * 导出跨 package 的稳定协议与共享模型流期限，业务执行和恢复由各 SDK 负责。
  */
 
+export * from "./types/model/ModelSet.js";
 export { format_model_source, parse_model_source, read_model_config, type ModelParams, type ModelConfig } from "./types/model/ModelConfig.js";
 export { normalize_agent_role } from "./AgentIdentity.js";
 export { validate_ui_action, read_ui_action, type UIActionPayload, type UIActionSubmission, type UIActionData } from "./types/session/UIAction.js";
@@ -107,3 +108,4 @@ export {
   format_year_in_timezone,
   resolve_runtime_timezone,
 } from "./types/time/Time.js";
+export type { DecisionInput, DecisionResult, DecisionModel } from "./types/model/DecisionModel.js";

@@ -8,6 +8,8 @@ import { catalog, project_name, project_version, source_version, type ProjectCat
 /** 条件写入避免两个宿主同时改写已审批的版本。损坏记录不能当作新目录。 */
 export class ProjectStore {
   private snapshot?: JsonValue;
+  /** 与事务条件同一时刻发布，避免在写入副本期间混用上一代授权。 */
+  private bindings: ProjectCatalog["bindings"];
   private readonly records;
   private readonly files;
 
@@ -23,6 +25,12 @@ export class ProjectStore {
     this.records = direct ?? scope?.records ?? (storage instanceof LocalStorageProvider ? storage.runtime_records(path) : undefined);
     this.files = scope?.files;
     this.directory = scope?.root_path;
+  }
+
+  /** 业务事务和版本指针必须共用一个存储域。使用审批开始时的快照作为提交条件。 */
+  data_scope(id?: string) {
+    if (!this.records?.atomic_if) throw new Error("project_conditional_storage_required");
+    return { storage: this.records, binding: id ? this.bindings?.[id] : undefined, fence: { table: "generated", key: "catalog", expected: this.snapshot } };
   }
 
   private async read_file(): Promise<JsonValue | undefined> {
@@ -70,6 +78,7 @@ export class ProjectStore {
     const raw = await this.read_catalog();
     const value = this.validate(raw);
     this.snapshot = raw;
+    this.bindings = value.bindings;
     this.loaded = true;
     await this.publish(value, raw);
     return value;
@@ -98,6 +107,7 @@ export class ProjectStore {
       });
     }
     this.snapshot = next;
+    this.bindings = verified.bindings;
     await this.publish(verified, next, previous);
   }
 }

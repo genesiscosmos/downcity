@@ -488,6 +488,11 @@ export class AgentHookRuntime {
     return result;
   }
 
+  /** 包括程序交接到模型后仍处于该规则执行中的会话。 */
+  owns_session(session_id: string): boolean {
+    return [...this.active.values()].some(item => item.session_id === session_id);
+  }
+
   /** 同步撤销入口，等待已经开始的存储与执行操作，保证 City 可以随后释放 Session 和存储。 */
   async close(): Promise<void> {
     this.closed = true;

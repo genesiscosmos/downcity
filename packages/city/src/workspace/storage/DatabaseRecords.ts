@@ -66,7 +66,29 @@ export function database_records(database: RecordDatabase, scope_id: string, ass
     const [result] = await database.atomic([command]);
     return result!.changes === 1;
   };
+  const mutations = (changes: Parameters<StorageRecords["atomic"]>[0]) => changes.map(({ table, mutation }) => {
+        const keys = [identifier(table), identifier(mutation.key)];
+        switch (mutation.type) {
+          case "delete": return statement(`DELETE FROM downcity_records WHERE ${predicate}`, ...keys);
+          case "insert": return statement(insert, ...keys, encode(mutation.value));
+          case "set": return statement(`${insert} ON CONFLICT (scope_id, collection, record_key) DO UPDATE SET payload = excluded.payload`, ...keys, encode(mutation.value));
+          default: throw new TypeError("Unknown storage mutation");
+        }
+      });
   const records: StorageRecords = {
+    ...(database.atomic_if ? {
+      async atomic_if(checks, changes) {
+        const queries = checks.map(({ table, key, expected }) => {
+          const keys = [identifier(table), identifier(key)];
+          return expected === undefined
+            ? statement(`SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM downcity_records WHERE ${predicate})`, ...keys)
+            : statement(`SELECT 1 FROM downcity_records WHERE ${predicate} AND payload = ?`, ...keys, encode(expected));
+        });
+        const commands = mutations(changes);
+        await ready();
+        return database.atomic_if!(queries, commands);
+      },
+    } : {}),
     get,
     async ensure(table, record) {
       const key = identifier(record.key);
@@ -101,15 +123,7 @@ export function database_records(database: RecordDatabase, scope_id: string, ass
         encode(next), scope_id, ...keys, encode(expected)));
     },
     async atomic(changes) {
-      const commands = changes.map(({ table, mutation }) => {
-        const keys = [identifier(table), identifier(mutation.key)];
-        switch (mutation.type) {
-          case "delete": return statement(`DELETE FROM downcity_records WHERE ${predicate}`, ...keys);
-          case "insert": return statement(insert, ...keys, encode(mutation.value));
-          case "set": return statement(`${insert} ON CONFLICT (scope_id, collection, record_key) DO UPDATE SET payload = excluded.payload`, ...keys, encode(mutation.value));
-          default: throw new TypeError("Unknown storage mutation");
-        }
-      });
+      const commands = mutations(changes);
       await ready();
       await database.atomic(commands);
     },

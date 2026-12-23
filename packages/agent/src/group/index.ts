@@ -1,4 +1,5 @@
 /** Group 主体公开入口。 */
+export type { GroupProgress, HybridDecision, SpeakingIntent } from "@/types/group/GroupProgress.js";
 export { Group } from "./Group.js";
 export { GroupSession } from "./GroupSession.js";
 export { GroupSessions } from "./GroupSessions.js";

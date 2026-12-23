@@ -180,6 +180,7 @@
     text-overflow: ellipsis;
     color: var(--menu-shortcut-foreground, var(--muted-foreground));
   }
+  .dc-menu-item[data-filter-active] > .dc-menu-current-value { color: inherit; }
   .dc-menu-current-value + .dc-menu-sub-arrow { margin-inline-start: 0; }
   .dc-menu-shortcut { font-size: var(--ui-font-size-2xs); line-height: var(--ui-line-height-xs); letter-spacing: .025em; }
   .dc-menu-item:where(:disabled, [data-disabled], [aria-disabled="true"]) :is(.dc-menu-shortcut, .dc-menu-sub-arrow, .dc-menu-current-value) { color: inherit; }

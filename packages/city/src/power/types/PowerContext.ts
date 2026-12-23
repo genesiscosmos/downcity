@@ -8,7 +8,7 @@
  */
 
 import type { PowerTown } from "@/power/types/PowerTown.js";
-import type { SessionDescriptor, SessionUserContent } from "@downcity/type";
+import type { ModelSetConfig, SessionDescriptor, SessionUserContent } from "@downcity/type";
 import type { WorkspaceShell } from "@/workspace/index.js";
 import type { FileSystem } from "@downcity/type";
 import type { SessionInteractionPort } from "@downcity/type";
@@ -250,6 +250,8 @@ export interface PowerCityHandle {
   };
   /** City 的受限 Town 模型与 Service 路由；不暴露连接或身份管理。 */
   readonly town?: PowerTown;
+  /** 仅内置 AI 动作使用。读取当前调用的有效配置，null 禁用，undefined 未配置。 */
+  resolve_ai_model?<P extends "image" | "asr" | "tts">(purpose: P): ModelSetConfig[P];
   /** 当前调用绑定的 City Power 端口。 */
   readonly powers: PowerCityPowers;
 }

@@ -1,4 +1,6 @@
 /** Agent 配置用例；身份、模型与用户审批策略由 Agent 持有，删除交给独立编排。 */
+import { agent_models, project_models } from '../repositories/AgentModels.js';
+import { read_model_set, type ModelSetConfig } from '@downcity/type';
 import { normalize_agent_role, is_model_reference, read_context_window, type ContextWindowPolicy } from "@downcity/type";
 import { create_agent_id } from "../repositories/AgentRepository.js";
 import { assert_session_storage_ready } from "./SessionStorageReadiness.js";
@@ -55,12 +57,30 @@ export class AgentResources {
       const reasoning_effort = optional_text(input.reasoning_effort);
       if (definition_id && !this.dependencies.power_sources?.catalog.agents.has(definition_id)) throw new ResourceError("definition_unavailable", "The selected Agent definition is unavailable", 2);
       const model = await this.resolve_selected_model(model_id);
-      const config = this.dependencies.agents.create({ agent_id, approval_mode: optional_approval_mode(input.approval_mode) ?? "ask", name: input.name as string, role: optional_role(input.role), description: optional_text(input.description) ?? "", instruction: optional_text(input.instruction) ?? "", ...((model_id || definition_id || reasoning_effort) ? { execution: { ...(model?.model_reference ? { model: { ...model.model_reference } } : {}), ...(definition_id ? { definition_id } : {}), ...(reasoning_effort ? { reasoning_effort } : {}) } as JsonObject } : {}) });
+      const config = this.dependencies.agents.create({ agent_id, approval_mode: optional_approval_mode(input.approval_mode) ?? "ask", name: input.name as string, role: optional_role(input.role), description: optional_text(input.description) ?? "", instruction: optional_text(input.instruction) ?? "", ...((model_id || definition_id || reasoning_effort) ? { execution: { ...(model?.model_reference ? { model: { ...model.model_reference }, ...(model.binding_id ? { binding_id: model.binding_id } : {}) } : {}), ...(definition_id ? { definition_id } : {}), ...(reasoning_effort ? { reasoning_effort } : {}) } as JsonObject } : {}) });
       this.dependencies.host?.invalidate({ kind: "agent", id: agent_id, operation: "created", revision: resource_revision(config) });
       try {
         if (this.dependencies.host) this.dependencies.host.city.agents.add(await this.dependencies.host.create_agent(config));
       } catch (error) { this.application_failed(config, error); }
       return this.saved_result(config, true);
+    });
+  }
+
+  /** 通过同一资源写队列替换用途集合；正在运行的 Turn 保留已捕获的模型。 */
+  async set_models(agent_id: string, input: ModelSetConfig): Promise<void> {
+    require_agent_id(agent_id);
+    const models = read_model_set(input);
+    const { coordinator, agents, host } = this.dependencies;
+    await coordinator.mutate(async () => {
+      coordinator.assert_available(agent_id);
+      await this.deletion.store.assert_reusable(agent_id);
+      const current = this.require_registered(agent_id);
+      const execution = project_models(current.execution ?? {}, models);
+      const next = { ...current, execution };
+      const config = resource_revision(next) === resource_revision(current) ? current : agents.save(next);
+      try { host?.city.agents.get(agent_id)?.reconfigure({ models }); }
+      catch (error) { this.application_failed(config, error); }
+      if (config !== current) host?.invalidate({ kind: 'agent', id: agent_id, operation: 'updated', revision: resource_revision(config) });
     });
   }
 
@@ -96,10 +116,16 @@ export class AgentResources {
       assert_resource_revision(current, optional_text(input.if_revision));
       const name = optional_text(input.name);
       if (name !== undefined) require_resource_value(name.trim(), "name must not be empty");
-      const execution = { ...current.execution };
+      const changing_chat = input.model !== undefined || !!input.unset_model;
+      const changing_selection = changing_chat || input.reasoning_effort !== undefined;
+      let execution = { ...current.execution };
       const selected_model_id = input.model !== undefined ? optional_model(input.model) : undefined;
-      if (input.unset_model) { delete execution.model; delete execution.model_id; delete execution.binding_id; }
-      else if (input.model !== undefined) { delete execution.model_id; delete execution.binding_id; }
+      if (changing_chat) {
+        const models = agent_models(execution);
+        delete models.chat;
+        execution = project_models(execution, models);
+        delete execution.model_id;
+      }
       if (input.reasoning_effort !== undefined) {
         const effort = optional_text(input.reasoning_effort)!;
         if (effort) execution.reasoning_effort = effort;
@@ -108,12 +134,14 @@ export class AgentResources {
       const next = { ...current, ...(input.approval_mode !== undefined ? { approval_mode: optional_approval_mode(input.approval_mode) } : {}), ...(name !== undefined ? { name: name.trim() } : {}), ...(input.role !== undefined ? { role: optional_role(input.role) } : {}), ...(input.description !== undefined ? { description: optional_text(input.description)! } : {}), ...(input.instruction !== undefined ? { instruction: optional_text(input.instruction)! } : {}), execution };
 
       const saved_model = read_model_reference(execution.model);
-      const model = input.model !== undefined
+      // 修改资料不触发目录访问，也不替换当前的延迟客户端。
+      const model = !changing_selection ? undefined : input.model !== undefined
         ? await this.resolve_selected_model(selected_model_id)
         : await this.dependencies.host?.resolve_model(saved_model, next);
       if (input.model !== undefined) {
         if (!model?.model_reference) throw new ResourceError("validation_error", "Selected model has no Downtown reference", 2);
         execution.model = { ...model.model_reference } as JsonObject;
+        if (model.binding_id) execution.binding_id = model.binding_id;
       }
       const changed = resource_revision(next) !== resource_revision(current);
       const config = changed ? this.dependencies.agents.save(next) : current;
@@ -122,7 +150,7 @@ export class AgentResources {
         const host = this.dependencies.host;
         if (host) {
           const agent = host.city.agents.get(agent_id);
-          if (agent) agent.reconfigure({ approval_mode: config.approval_mode ?? "ask", name: config.name, role: config.role ?? [], description: config.description, instruction: config.instruction, model });
+          if (agent) agent.reconfigure({ approval_mode: config.approval_mode ?? "ask", name: config.name, role: config.role ?? [], description: config.description, instruction: config.instruction, ...(changing_selection ? { models: agent_models(config.execution), model } : {}) });
           else host.city.agents.add(await host.create_agent(config));
           this.dependencies.coordinator.blocked_agents.delete(agent_id);
         }

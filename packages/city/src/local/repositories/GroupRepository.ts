@@ -1,5 +1,5 @@
 /** 本地 Group 定义仓储；只管理配置，不创建 Agent 或运行时 Group。 */
-import { is_model_reference, same_model, type ModelReference } from "@downcity/type";
+import { format_model_source, parse_model_source, read_model_set, is_model_reference, same_model, type ModelReference } from "@downcity/type";
 import type { LocalDatabase } from "@/local/database/LocalDatabase.js";
 import type { LocalGroupConfig } from "@/local/types/LocalConfig.js";
 
@@ -26,8 +26,8 @@ export class GroupRepository {
     binding_id?: string;
     /** Group 展示名称。 */
     name?: string;
-    /** Group 用于群聊投递的模型标识。 */
-    model: ModelReference;
+    /** 群决策模型；省略继承，null 禁用。 */
+    model?: LocalGroupConfig['model'];
     /** Group 协作目标。 */
     instruction?: string;
     /** Group 成员 Agent ID。 */
@@ -43,7 +43,7 @@ export class GroupRepository {
       group_id,
       name: String(input.name || group_id).trim() || group_id,
       model,
-      binding_id: input.binding_id,
+      binding_id: model ? input.binding_id : undefined,
       instruction: String(input.instruction || "").trim(),
       member_agent_ids,
       created_at: current_time,
@@ -72,8 +72,8 @@ export class GroupRepository {
     binding_id?: string;
     /** Group 展示名称。 */
     name?: string;
-    /** Group 用于群聊投递的模型标识。 */
-    model?: ModelReference;
+    /** 省略保留，传 undefined 恢复继承，null 禁用。 */
+    model?: LocalGroupConfig['model'];
     /** Group 协作目标。 */
     instruction?: string;
     /** Group 成员 Agent ID。 */
@@ -83,12 +83,12 @@ export class GroupRepository {
     if (!current) throw new Error(`Group not found: ${group_id_input}`);
     const member_agent_ids = normalize_member_agent_ids(input.member_agent_ids);
     if (member_agent_ids.length === 0) throw new Error("Group requires at least one member Agent");
-    const model = Object.hasOwn(input, "model") ? input.model === undefined ? undefined : normalize_model(input.model) : current.model;
+    const model = Object.hasOwn(input, "model") ? normalize_model(input.model) : current.model;
     const config: LocalGroupConfig = {
       ...current,
       name: String(input.name || current.group_id).trim() || current.group_id,
       model,
-      binding_id: input.binding_id ?? (same_model(model, current.model) ? current.binding_id : undefined),
+      binding_id: model ? input.binding_id ?? (same_model(model, current.model) ? current.binding_id : undefined) : undefined,
       instruction: String(input.instruction || "").trim(),
       member_agent_ids,
       updated_at: new Date().toISOString(),
@@ -115,20 +115,27 @@ export class GroupRepository {
   }
 
   private write(config: Omit<LocalGroupConfig, "member_agent_ids">): void {
+    const { model, binding_id, ...fields } = config;
+    const models = { decision: model ? { source: format_model_source(model), binding_id } : model };
     this.database.prepare(`
       INSERT INTO groups (group_id, config_json, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(group_id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at;
-    `).run(config.group_id, JSON.stringify(config), config.created_at, config.updated_at);
+    `).run(config.group_id, JSON.stringify({ ...fields, models }), config.created_at, config.updated_at);
   }
 
   private decode(row: GroupRow): LocalGroupConfig {
-    const raw = JSON.parse(row.config_json) as Partial<LocalGroupConfig>;
+    const raw = JSON.parse(row.config_json) as Partial<LocalGroupConfig> & { /** 持久化的群调度选择。 */ models?: unknown };
+    if (raw.models !== undefined) {
+      const { decision } = read_model_set(raw.models);
+      raw.model = decision ? parse_model_source(decision.source) : decision;
+      raw.binding_id = decision?.binding_id;
+    }
     return {
       group_id: row.group_id,
       name: String(raw.name || row.group_id).trim() || row.group_id,
-      model: is_model_reference(raw.model) ? { ...raw.model } : undefined,
-      binding_id: typeof raw.binding_id === "string" && raw.binding_id ? raw.binding_id : undefined,
+      model: normalize_model(raw.model),
+      binding_id: is_model_reference(raw.model) && typeof raw.binding_id === "string" && raw.binding_id ? raw.binding_id : undefined,
       instruction: String(raw.instruction || ""),
       member_agent_ids: this.database.prepare("SELECT agent_id FROM group_members WHERE group_id = ? ORDER BY position, agent_id").all(row.group_id).map(member => String(member.agent_id)),
       created_at: String(raw.created_at || row.created_at),
@@ -148,8 +155,9 @@ function normalize_member_agent_ids(input: readonly string[]): string[] {
   return [...new Set((input || []).map((agent_id) => String(agent_id || "").trim()).filter(Boolean))];
 }
 
-/** 规范化 Group 的必填模型标识。 */
-function normalize_model(input: unknown): ModelReference {
+/** 允许未选模型；拒绝格式不合法的显式选择。 */
+function normalize_model(input: unknown): ModelReference | null | undefined {
+  if (input === undefined || input === null) return input;
   if (!is_model_reference(input)) throw new Error("Group requires a structured model reference");
   return { ...input };
 }

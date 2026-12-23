@@ -45,11 +45,6 @@
   --navigation-selected-foreground: var(--selected-foreground);
   --navigation-focus-ring: var(--ring);
 }
-.chat-status-tab {
-  --button-ghost-selected-background: var(--tone-neutral-fill-pressed);
-  --button-ghost-selected-hover-background: var(--tone-neutral-border);
-  --button-ghost-selected-pressed-background: var(--tone-neutral-border-strong);
-}
 
 .status-panel-queue-item {
   --action-hover: var(--selected-fill-hover);

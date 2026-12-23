@@ -1,4 +1,5 @@
 /** 本地 Agent 和 Workspace 装配。模型与工具绑定属于运行实例，具体沙箱由发行入口提供。 */
+import { agent_models } from '../repositories/AgentModels.js';
 import type { Town } from '../../index.js';
 import { SshWorkspace } from '@downcity/workspace-ssh';
 import type { WorkspaceRuntime } from '@downcity/type/workspace';
@@ -31,6 +32,7 @@ export function create_local_agent(config: LocalAgentConfig, powers: LocalPowerP
     role: config.role,
     description: config.description,
     instruction: config.instruction || behavior.instruction,
+    models: agent_models(config.execution),
     model: defaults.model ?? behavior.model,
     tools: { ...defaults.tools, ...behavior.tools },
   });
@@ -66,7 +68,7 @@ export async function create_local_workspace(
 export function create_local_agent_model(config: LocalAgentConfig, town: Town): ModelClient | undefined {
   const model_reference = read_model_reference(config.execution?.model);
   if (!model_reference) return undefined;
-  return create_bound_model(model_reference, town, read_reasoning_effort(config.execution));
+  return create_bound_model(model_reference, town, read_reasoning_effort(config.execution), agent_models(config.execution).chat?.binding_id);
 }
 
 /** HTTP/RPC/工作 resolver 透传已确认身份；明确选择模型时捕获当前来源。 */

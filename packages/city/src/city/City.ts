@@ -54,6 +54,8 @@ export class City {
   }
 
   /** 创建者指定的名称，连接时不推测远端名称。 */
+  get models() { return this.host.models; }
+
   get name(): string | undefined { return this.#creation?.name; }
 
   /** 仅自建宿主可以显式装配原生对象。连接对象永远不会创建执行核心。 */

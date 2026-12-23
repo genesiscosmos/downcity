@@ -18,6 +18,10 @@ import type { CityPowerCollection, CityPowerHost } from "@/city/types/CityPower.
 
 /** City 的资源容器构造参数。 */
 export interface CityOptions extends CityEnvironment {
+  /** 宿主默认模型；群和成员分别按用途继承。 */
+  models?: import('@downcity/type').ModelSetConfig;
+  /** 宿主可提供附带调用记录的决策客户端工厂。 */
+  decision_client?: NonNullable<import('@downcity/type').CityRuntime['decision_client']>;
   /** 当前 City 的默认会话窗口，缺省或 auto 时使用模型完整容量。 */
   context_window?: import("@downcity/type").ContextWindowPolicy;
   /** 宿主提供的稳定来源 ID；持久宿主应从 root 恢复，内存 City 省略时生成临时 ID。仅用于记录。 */

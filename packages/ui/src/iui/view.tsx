@@ -78,7 +78,7 @@ function Surface({ session, source, streaming = false, on_button_action, on_acti
   if (failed) return streaming ? null : <div role="status">{fallback ?? 'IUI unavailable'}</div>;
   if (!frame) return null;
 
-  return <div data-slot="interactional-ui" aria-busy={busy || submitting} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, overflowWrap: 'anywhere' }}>
+  return <div data-slot="interactional-ui" className="dc-iui-flow" aria-busy={busy || submitting}>
     {render_tree(frame.tree, host)}
     {rejected === 'button' && <span role="alert">{navigator.language.startsWith('zh') ? '操作未完成。' : 'Action not completed.'}</span>}
     {rejected === 'submit' && <span role="alert">{typeof navigator !== 'undefined' && navigator.language.startsWith('zh') ? '未确认接收，请重试。' : 'Submission not confirmed. Please retry.'}</span>}
@@ -164,12 +164,12 @@ function Control({ item, host }: NodeProps): ReactNode {
         data-centered={centered || undefined} data-equal={props.distribute === 'equal' || undefined}
         style={canvas ? { width: Number(canvas.props.width) } : undefined}>{render(children)}</div>;
     }
-    case 'Card': return <Card key={id} size="sm">
+    case 'Card': return <Card key={id} size="sm" className="dc-iui-card">
       {(props.title || props.description) ? <CardHeader>
         {props.title ? <CardTitle>{String(props.title)}</CardTitle> : null}
         {props.description ? <CardDescription>{String(props.description)}</CardDescription> : null}
       </CardHeader> : null}
-      <CardContent><div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr)' }}>{render(children)}</div></CardContent>
+      <CardContent><div className="dc-iui-flow">{render(children)}</div></CardContent>
     </Card>;
     case 'Separator': return <Separator key={id} />;
     case 'Badge': return <Badge key={id} style={{ justifySelf: 'start' }}>{children.join('')}</Badge>;
@@ -195,12 +195,12 @@ function Control({ item, host }: NodeProps): ReactNode {
       if (props.action) {
         const execute = host.on_button_action;
         const action = { label: children.join(''), ...props.action as Omit<IUIButtonAction, 'label'> };
-        return <Button key={id} type="button" variant="default" disabled={!published || !execute || busy || submitting}
+        return <Button key={id} className="dc-iui-action" type="button" variant="default" disabled={!published || !execute || busy || submitting}
           onClick={event => {
             if (event.isTrusted && published && execute) void session.submit(action, execute);
           }}>{action.label}</Button>;
       }
-      return <Button key={id} type="button" variant="default" disabled={submitting}
+      return <Button key={id} className="dc-iui-action" type="button" variant="default" disabled={submitting}
       onClick={() => session.change(id)}>{children.join('')}</Button>;
     case 'Checkbox': return <Checkbox key={id} label={label} checked={Boolean(props.checked)} disabled={submitting} onCheckedChange={checked => session.change(id, checked)} />;
     case 'Switch': return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -254,7 +254,7 @@ function Control({ item, host }: NodeProps): ReactNode {
         step={Number(props.step ?? 1)} value={Number(props.value)} disabled={submitting}
         onValueChange={value => session.change(id, Number(value))} />
     </div>;
-    case 'Submit': return <Button key={id} type="button" variant="primary" size="action"
+    case 'Submit': return <Button key={id} className="dc-iui-action" type="button" variant="primary" size="action"
       disabled={!on_action || !published || busy || submitting} onClick={() => {
         if (published && on_action) void session.submit({ label, data: props.data as Record<string, unknown> }, on_action);
       }}>{label}</Button>;

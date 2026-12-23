@@ -3,7 +3,8 @@ import { z } from "zod";
 import type { PowerProjects } from "./PowerProjects.js";
 import { project_id, project_schema, project_version, version } from "./PowerProject.js";
 
-const preview = z.strictObject({ project: project_schema, inputs: z.record(z.string(), z.json()), samples: z.record(z.string(), z.json()).default({}) });
+import { fixtures } from "./ProjectResources.js";
+const preview = z.strictObject({ fixtures, project: project_schema, inputs: z.record(z.string(), z.json()), samples: z.record(z.string(), z.json()).default({}) });
 const inspect = z.strictObject({ id: project_id, version: version.optional(), offset: z.int().nonnegative().default(0) });
 const install = z.strictObject({ project: project_schema, approved_version: version });
 const change = z.strictObject({ id: project_id, expected_version: version, affected_rules: z.int().nonnegative() });
@@ -32,7 +33,7 @@ function project_management(projects: PowerProjects, check: () => void) {
   return {
     async preview(input: z.input<typeof preview>) {
       const args = preview.parse(input);
-      return projects.preview(args.project, args.inputs, args.samples, "city-owner", AbortSignal.timeout(125000), check);
+      return projects.preview(args.project, args.inputs, args.samples, "city-owner", AbortSignal.timeout(125000), check, args.fixtures);
     },
     async inspect(input: z.input<typeof inspect>) {
       const { id, version, offset } = inspect.parse(input);

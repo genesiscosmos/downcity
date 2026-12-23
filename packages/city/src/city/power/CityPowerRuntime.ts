@@ -220,7 +220,18 @@ export class CityPowerRuntime implements PowerRuntimeHost {
     // 只向 Power 交付普通资源能力；来源身份由 Town 在执行时校验。
     const town = this.options.town ? create_power_town(this.options.town) : undefined;
     const directory = create_power_city_directory({ access: this.options.runtime_access, workspace, assert_execution_profile: (id, version) => this.execution_profiles.assert_owner(power_id, id, version) });
-    const city = Object.freeze({ id: this.options.city_id, ...directory, ...(town ? { town } : {}), powers: this.powers_for(site) });
+    // 只在内置 AI 实际选模时读取；带会话身份但运行时已卸载时，不能跳过会话的禁用或绑定。
+    const resolve_ai_model = <P extends "image" | "asr" | "tts">(purpose: P) => {
+      const session_id = site.session_id?.trim();
+      if (!session_id) return agent.models.resolve(purpose);
+      const session = agent.sessions.peek(session_id, site.session_type ?? SESSION_TYPE_WORK);
+      if (!session) throw new Error("AI model selection requires an active session.");
+      return session.models.resolve(purpose);
+    };
+    const city = Object.freeze({
+      id: this.options.city_id, ...directory, ...(town ? { town } : {}), powers: this.powers_for(site),
+      ...(power_id === "ai" ? { resolve_ai_model } : {}),
+    });
     return create_power_context({
       city,
       agent: directory.agents.get(agent_id)!,

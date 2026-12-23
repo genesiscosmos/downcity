@@ -228,7 +228,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
   }, []);
 
   /** 本地选择、粘贴文件和长文本共用附件预算、草稿目标校验与插入流程。 */
-  async function insert_files(files: ArrayLike<File>) {
+  async function insert_files(files: ArrayLike<File>, dropped = false) {
     if (!props_ref.current.attachments) return;
     const target = capture_async_target();
     if (!target?.editor.isEditable) return;
@@ -237,7 +237,20 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
     if (too_large) return set_attachment_error(translate_chat("composer.file_too_large", { name: too_large.name }));
     set_attachment_error("");
     try {
-      const nodes = await Promise.all(selected_files.map(async (file) => ({ type: "chatAttachment", attrs: { attachment_id: crypto.randomUUID(), filename: file.name, media_type: file.type || "application/octet-stream", data_url: await read_file_as_data_url(file) } })));
+      const nodes = await Promise.all(selected_files.map(async (file) => {
+        let data_url: string | null = null;
+        try {
+          data_url = await read_file_as_data_url(file);
+        } catch {
+          if (dropped && target_is_current(target)) {
+            data_url = await props_ref.current.recover_dropped_file?.(file).catch(() => null) ?? null;
+          }
+        }
+        if (!data_url) throw new Error(translate_chat("composer.file_unreadable", { name: file.name }));
+        return { type: "chatAttachment", attrs: {
+          attachment_id: crypto.randomUUID(), filename: file.name, media_type: file.type || "application/octet-stream", data_url,
+        } };
+      }));
       if (target_is_current(target)) insert_content_outside_code(target.editor, nodes);
     } catch (reason) {
       if (target_is_current(target)) set_attachment_error(reason instanceof Error ? reason.message : String(reason));
@@ -473,7 +486,7 @@ const PromptInputEditor = memo(function prompt_input_editor(props: PromptInputPr
         const files = event.dataTransfer?.files;
         if (!files?.length || !props_ref.current.attachments) return false;
         event.preventDefault();
-        void insert_files(files);
+        void insert_files(files, true);
         return true;
       },
       handleKeyDown: (view, event) => {

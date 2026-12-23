@@ -61,6 +61,7 @@ const chinese_labels: Record<string, string> = {
   "chat:composer.clear": "清空输入",
   "chat:composer.remove_attachment": "移除附件",
   "chat:composer.remove_reference": "移除引用",
+  "chat:composer.file_unreadable": "无法读取 {{name}}，请先保存到本地再添加。",
   "chat:composer.file_too_large": "{{name}} 超过 20 MB",
   "chat:composer.no_mention_match": "没有匹配的 Agent 或文件",
 };

@@ -8,7 +8,9 @@ import type { SessionExecutionProfileReference } from "../agent/SessionExecution
 export interface StoredSessionModel {
   /** 会话的独立窗口策略，auto 跳过上级限制。 */
   context_window?: import("@downcity/type").ContextWindowPolicy;
-  /** Session 自己选择的地址与参数。 */
+  /** 非聊天用途的显式覆盖，保留关闭标记及各自的绑定，不写入继承结果。 */
+  models?: import("../agent/SessionState.js").AgentSessionSettings["models"];
+  /** Session 自己选择的聊天地址与参数。 */
   config: import("@downcity/type").ModelConfig;
   /** 明确选择时捕获的非秘密授权身份，未绑定的独立客户端为 null。 */
   binding_id: string | null;

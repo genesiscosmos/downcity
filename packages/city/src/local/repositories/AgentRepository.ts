@@ -12,6 +12,7 @@ import fs from "fs-extra";
 import { pinyin } from "pinyin-pro";
 import type { AgentApprovalMode, JsonObject } from "@downcity/type";
 import type { LocalDatabase } from "../database/LocalDatabase.js";
+import { agent_models, project_models, store_models } from './AgentModels.js';
 import type { LocalAgentConfig } from "@/local/types/LocalConfig.js";
 import {
   get_local_agent_path,
@@ -196,7 +197,7 @@ export class AgentRepository {
       ...(role ? { role } : {}),
       description: normalize_agent_description(input.description),
       version: String(input.version || "1.0.0"),
-      ...(input.execution ? { execution: structuredClone(input.execution) } : {}),
+      ...(input.execution ? { execution: store_models(input.execution) } : {}),
       ...(input.llm ? { llm: structuredClone(input.llm) } : {}),
       created_at: current_time,
       updated_at: current_time,
@@ -224,7 +225,7 @@ export class AgentRepository {
       ...(role ? { role } : {}),
       description: normalize_agent_description(input.description),
       version: String(input.version || "1.0.0"),
-      ...(input.execution ? { execution: structuredClone(input.execution) } : {}),
+      ...(input.execution ? { execution: store_models(input.execution) } : {}),
       ...(input.llm ? { llm: structuredClone(input.llm) } : {}),
       created_at: existing.created_at,
       updated_at: new Date().toISOString(),
@@ -300,7 +301,7 @@ export class AgentRepository {
       description: normalize_agent_description(definition.description),
       version: String(definition.version || "1.0.0"),
       ...(is_json_object(definition.execution)
-        ? { execution: structuredClone(definition.execution) }
+        ? { execution: definition.execution.models === undefined ? structuredClone(definition.execution) : project_models(definition.execution, agent_models(definition.execution)) }
         : {}),
       ...(is_json_object(definition.llm) ? { llm: structuredClone(definition.llm) } : {}),
       created_at: String(definition.created_at || ""),

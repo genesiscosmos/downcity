@@ -3,7 +3,11 @@ import type { Database } from "@downcity/downtown";
 import type { StorageProvider } from "@downcity/type/workspace";
 
 /** 仅借用数据库的参数化查询、原子写和初始化能力。 */
-export type RecordDatabase = Pick<Database, "schema_id" | "query" | "atomic" | "execute_ddl">;
+export type RecordDatabase = Pick<Database, "schema_id" | "query" | "atomic" | "execute_ddl"> & {
+  /** 在写事务内要求每条查询恰有一行。条件不成立时无副作用，返回 false。 */
+  atomic_if?(checks: readonly import("@downcity/downtown").DatabaseStatement[],
+    changes: readonly import("@downcity/downtown").DatabaseStatement[]): Promise<boolean>;
+};
 
 /** 路由只在打开作用域时选择一次，不按表或单条命令分发。 */
 export interface StorageRouterOptions {

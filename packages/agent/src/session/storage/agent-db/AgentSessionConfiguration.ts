@@ -9,7 +9,7 @@ import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert } fr
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "../../input/composer/ContextStableUnits.js";
-import { read_model_config, read_context_window } from "@downcity/type";
+import { has_session_selection, read_session_selection } from "../SessionModelSelection.js";
 import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
@@ -34,13 +34,10 @@ export class AgentSessionConfiguration {
       if (input.model_selection) {
         if (configuration.execution_profile || input.execution_profile) throw new Error("execution_profile_immutable");
         const key = SESSION_MODEL_PREFIX + record.session_id;
-        const { config, binding_id } = input.model_selection;
-        read_model_config(config, true);
-        const limit = read_context_window(input.model_selection.context_window);
-        if (binding_id !== null && (typeof binding_id !== "string" || !binding_id.trim() || config.source === "@agent")) throw new Error("session_model_binding_invalid");
-        if (config.source === "@agent" && !config.params && limit === undefined) database.prepare("DELETE FROM agent_variables WHERE key = ?").run(key);
+        const selection = read_session_selection(input.model_selection);
+        if (!has_session_selection(selection)) database.prepare("DELETE FROM agent_variables WHERE key = ?").run(key);
         else database.prepare(`INSERT INTO agent_variables(key, value) VALUES (?, ?)
-          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, JSON.stringify(input.model_selection));
+          ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(key, JSON.stringify(selection));
       }
       database.prepare(`UPDATE sessions SET title = ?, model_label = ?, timezone = ?,
         revision = revision + 1 WHERE session_key = ?`)

@@ -11,6 +11,7 @@ export const input_messages: Record<string, string> = {
   "composer.attach_image": "Add an image",
   "composer.choose_agent": "Choose an Agent",
   "composer.clear": "Clear current input",
+  "composer.file_unreadable": "Cannot read {{name}}. Save it locally before attaching it.",
   "composer.file_too_large": "{{name}} exceeds 20 MB",
   "composer.mention_candidates": "Choose an Agent or file",
   "composer.no_agent_match": "No Agents available",

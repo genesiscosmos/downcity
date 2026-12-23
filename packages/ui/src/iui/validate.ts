@@ -97,7 +97,9 @@ function validate_props({ tag, props, children }: ViewNode, labels: string[]) {
       break;
     }
     case 'Table':
-      require_valid(Array.isArray(columns) && columns.length >= 1 && columns.length <= 16 && columns.every(nonempty));
+      // 对照表首列可用作行标题，左上角允许留空。列身份由位置决定。
+      require_valid(Array.isArray(columns) && columns.length >= 1 && columns.length <= 16);
+      require_valid(columns.every((header, index) => nonempty(header) || (index === 0 && header === '')));
       require_valid(Array.isArray(rows) && rows.length <= 200);
       for (const row of rows) {
         require_valid(Array.isArray(row) && row.length === columns.length);

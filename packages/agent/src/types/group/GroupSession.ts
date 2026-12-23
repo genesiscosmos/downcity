@@ -44,6 +44,8 @@ export interface GroupPromptResult {
 export interface GroupPromptInput {
   /** 用户消息正文。 */
   readonly query: string;
+  /** 结构化点名；重试必须沿用同一份身份快照。 */
+  readonly mentions?: GroupMessage["mentions"];
   /** 可选的业务请求身份；同一会话重试相同正文时复用，避免重复写入或调度。 */
   readonly request_id?: string;
 }

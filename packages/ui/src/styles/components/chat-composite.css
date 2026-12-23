@@ -37,6 +37,8 @@
 /* ComposerButton 与工具插槽中的 SDK 按钮共用尺寸。颜色、选中和禁用状态由 Button 绘制。 */
 .dc-composer-button,
 :where(.chat-composer-toolbar, .chat-composer-submit) .dc-button {
+  --ui-duration-feedback-in: 120ms;
+  --ui-duration-feedback-out: 120ms;
   height: var(--chat-action-size, var(--ui-control-height-28));
   min-width: var(--chat-action-size, var(--ui-control-height-28));
   gap: var(--ui-spacing);

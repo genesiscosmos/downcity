@@ -139,6 +139,73 @@
   }
   .dc-field-group:where([data-multiline]) > .dc-field-textarea { min-height: calc(6rem - 2 * var(--dc-field-padding-y)); }
 
+  /* 标签复用组合字段；输入区随剩余宽度换行，删除按钮浮现时不挤动相邻标签。 */
+  .dc-field-group.dc-tag-input {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    height: auto;
+    min-height: var(--dc-field-height);
+    padding-block: 2px;
+    cursor: text;
+  }
+  .dc-tag-input > input.dc-field-member {
+    flex: 1 1 6ch;
+    width: 6ch;
+    height: auto;
+    user-select: text;
+  }
+  /* 行内模式没有字段底色，用更明显的中性色区分标签与正文。 */
+  .dc-field-group.dc-tag-input[data-inline] {
+    min-height: var(--ui-control-height-24);
+    padding: 0;
+    background: transparent;
+    cursor: default;
+  }
+  .dc-tag-input[data-inline] > input.dc-field-member {
+    flex-basis: 10ch;
+    line-height: var(--ui-control-height-24);
+    cursor: text;
+  }
+  .dc-tag-input-token {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    background: var(--tag-neutral-subtle-background);
+    color: var(--tag-neutral-subtle-foreground);
+    border-radius: 999px;
+    font-size: var(--ui-font-size-2xs);
+    line-height: 20px;
+  }
+  :where(.dc-tag-input[data-inline]) > .dc-tag-input-token {
+    background: var(--tag-neutral-strong-background);
+    color: var(--tag-neutral-strong-foreground);
+  }
+  .dc-tag-input-token > :first-child {
+    padding-inline: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dc-tag-input-token > button:first-child { padding-inline: 11px; }
+  .dc-tag-input-token:is(:hover, :focus-within) > button:first-child { padding-inline: 5px 17px; }
+  .dc-tag-input-token button { cursor: pointer; outline: none; }
+  .dc-tag-input-token:focus-within { background: var(--foreground); color: var(--background); }
+  .dc-tag-input-remove {
+    position: absolute;
+    right: 0;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .dc-tag-input-token:is(:hover, :focus-within) .dc-tag-input-remove { opacity: 1; pointer-events: auto; }
+  .dc-tag-input-remove:hover { background: var(--fill-hover); }
+
   @media (prefers-reduced-motion: reduce) {
     .dc-field,
     .dc-field-group { transition: none; }

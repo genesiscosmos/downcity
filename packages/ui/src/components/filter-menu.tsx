@@ -43,6 +43,7 @@ function FilterMenuItems<T extends Record<string, string>>(props: ItemsProps<T>)
         {index > 0 && (group.display !== "submenu" || groups[index - 1]?.display !== "submenu") && <Menu.Separator />}
         {group.display === "submenu" ? <Menu.Submenu>
           <Menu.Submenu.Trigger inset={!group.icon} current_value={options.find(option => option.value === value[key])?.label}
+            data-filter-active={value[key] !== default_value[key] || undefined}
             disabled={group.disabled || !options.length}>{group.icon}{group.label}</Menu.Submenu.Trigger>
           <Menu.Submenu.Content className="w-56">{items}</Menu.Submenu.Content>
         </Menu.Submenu> : items}

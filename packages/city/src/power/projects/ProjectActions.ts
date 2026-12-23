@@ -5,10 +5,16 @@ import type { ResolveChatHooks } from "../../types/hooks/HookRuntime.js";
 import { project_schema, project_id, schema, version } from "./PowerProject.js";
 import type { PowerProjects } from "./PowerProjects.js";
 
+import { fixtures } from "./ProjectResources.js";
+
 const workspace_id = z.string().trim().min(1).max(512);
 const list = z.strictObject({ workspace_id, id: z.string().min(1).max(512).optional(), version: z.string().min(1).max(512).optional(), offset: z.int().nonnegative().default(0) });
 const install = z.strictObject({ workspace_id, project: project_schema });
-const preview = install.extend({ inputs: z.record(z.string(), z.json()), samples: z.record(z.string(), z.json()).default({}) });
+const grants = z.strictObject({ workspace_id, id: project_id, version });
+const revoke = grants.extend({ generation: z.uuid() });
+const grant = revoke.extend({ actions: z.array(z.string().min(1)).min(1).max(8) });
+const receipt = z.strictObject({ workspace_id, id: project_id, operation_id: version });
+const preview = install.extend({ fixtures, inputs: z.record(z.string(), z.json()), samples: z.record(z.string(), z.json()).default({}) });
 const impact = z.strictObject({ hooks: z.array(z.string()), other_count: z.int().nonnegative() });
 const update = install.extend({ expected_version: version, impact: impact.optional() });
 const withdraw = z.strictObject({ workspace_id, id: project_id, expected_version: version, impact: impact.optional() });
@@ -60,20 +66,60 @@ export function project_actions(projects: PowerProjects, resolve: ResolveChatHoo
         return { success: true, data: { powers, entries: history.entries, next_offset, ...(impact ? { impact } : {}) } };
       },
     },
+    "powers.grants": {
+      returns: "Current generation, granted actions and available action declarations for this Agent and workspace.",
+      access: "read", input_schema: schema(grants),
+      description: "Desktop Chat. Inspect this Agent's current workspace record permissions and generation for a project version.",
+      async execute({ context, input }) {
+        const args = grants.parse(input);
+        return { success: true, data: z.json().parse(await projects.access(args.id, args.version, args.workspace_id,
+          context.agent.id, guard(context, args.workspace_id))) };
+      },
+    },
+    "powers.grant": {
+      returns: "Updated actions and generation for this Agent and workspace.",
+      access: "write", approval: "always", input_schema: schema(grant),
+      description: "Desktop Chat. Replace this Agent's complete list of permitted project actions for this workspace and version. Each record write still requires user confirmation.",
+      async execute({ context, input }) {
+        const args = grant.parse(input);
+        return { success: true, data: z.json().parse(await projects.access(args.id, args.version, args.workspace_id,
+          context.agent.id, guard(context, args.workspace_id), args)) };
+      },
+    },
+    "powers.revoke": {
+      returns: "Empty actions and a new generation for this Agent and workspace.",
+      access: "write", approval: "always", input_schema: schema(revoke),
+      description: "Desktop Chat. Revoke this Agent's access to this project's workspace records, preserving data.",
+      async execute({ context, input }) {
+        const args = revoke.parse(input);
+        return { success: true, data: z.json().parse(await projects.access(args.id, args.version, args.workspace_id,
+          context.agent.id, guard(context, args.workspace_id), { generation: args.generation, actions: [] })) };
+      },
+    },
+    "powers.receipt": {
+      returns: "Committed operation metadata for this Agent and workspace, or null if no matching receipt was found.",
+      access: "read", input_schema: schema(receipt),
+      description: "Desktop Chat. Check a record write by operation_id from the confirmation. Never blindly retry an unknown outcome.",
+      async execute({ context, input }) {
+        const args = receipt.parse(input);
+        return { success: true, data: await projects.receipt(args.id, args.workspace_id, context.agent.id,
+          args.operation_id, guard(context, args.workspace_id)) };
+      },
+    },
     "powers.preview": {
-      returns: "Reviewed file snapshot version, action names and outputs keyed by action.",
+      returns: "Snapshot version, action names and outputs; record projects also include changes, permissions, affected_grants, affected_page_grants and the optional page contract.",
       access: "write", approval: "always", input_schema: schema(preview), timeout_ms: 125000,
-      description: "Desktop Chat. Preview a Power project {name,files:{'index.ts':source},reads:[{power,action}],instructions?}. Use relative imports from ./src/ for helpers. Files are drafts; only an approved snapshot can run. Export const actions with 1-8 read actions {access:'read',description,async execute({input,context}){return {success:true,data:input}}}. Call declared reads via context.city.powers.run_action({power,action,payload}). Supply inputs keyed by every action and samples keyed by power.action. No live reads. Optional handoff:'ask' requires fixed instructions[action].",
+      description: "Desktop Chat. Preview a Power project {name,files:{'index.ts':source},reads:[{power,action}],instructions?}. Use relative imports from ./src/ for helpers. Files are drafts; only an approved snapshot can run. Export const actions with 1-8 actions {access:'read',description,async execute({input,context}){return {success:true,data:input}}}. For resources.records use fixtures keyed by collection, static input fields and uses:['items.get','items.put'] or ['items.list']; await context.records.items.get(key) before one awaited put(row) in a write action. Declare read:power.action in uses for host reads. For single-collection pages, optionally export const views with main (collection query, key, columns, open:item, create:new_item, optional filter), item (resource query, key, forms) and new_item (form action and fields). Page actions are record-only. List/filter take {after:string} and return {items,next}; item query takes the key. Each form lists all action input fields except the fixed item key. Desktop users grant page access separately. Preview never commits. Call declared reads via context.city.powers.run_action({power,action,payload}). Supply inputs keyed by every action and samples keyed by power.action. No live reads. Optional handoff:'ask' requires fixed instructions[action].",
       async execute({ context, input }) {
         const args = preview.parse(input);
-        return { success: true, data: await projects.preview(args.project, args.inputs, args.samples, context.agent.id,
-          context.call.abort_signal, guard(context, args.workspace_id)) };
+        return { success: true, data: z.json().parse(await projects.preview(args.project, args.inputs, args.samples, context.agent.id,
+          context.call.abort_signal, guard(context, args.workspace_id), args.fixtures)) };
       },
     },
     "powers.install": {
       returns: "Installed {power,version,actions}. Select an action name when saving a Hook.",
       access: "write", approval: "always", input_schema: schema(install),
-      description: "Desktop Chat. Install this exact previewed project for every Agent in this City. Submit the full project. Actions run in isolated Workers using the caller's approved reads.",
+      description: "Desktop Chat. Install this exact previewed project for every Agent in this City. Submit the full project. Record projects need separate powers.grant per Agent and workspace after installation.",
       async execute({ context, input }) {
         const args = install.parse(input);
         return { success: true, data: await projects.install(args.project, guard(context, args.workspace_id)) };
@@ -82,7 +128,7 @@ export function project_actions(projects: PowerProjects, resolve: ResolveChatHoo
     "powers.update": {
       returns: "Updated {power,version,actions}. Existing Hooks keep their original version.",
       access: "write", approval: "always", input_schema: schema(update),
-      description: "Desktop Chat. Update an installed Power with the complete previewed project, expected_version and impact from powers.list. Old references stop working.",
+      description: "Desktop Chat. Update an installed Power with the complete previewed project, expected_version and impact from powers.list. Old references stop working and record grants need renewed approval.",
       async execute({ context, input }) {
         const args = update.parse(input);
         const check = await checked_guard(context, args.workspace_id, args.project.name, args.expected_version, args.impact);

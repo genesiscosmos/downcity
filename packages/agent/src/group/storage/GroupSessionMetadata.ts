@@ -40,6 +40,11 @@ export function assert_group_session_metadata(
       throw new Error(`Invalid GroupSession metadata ${field}: ${session_id}`);
     }
   }
+  if (value.member_visible_from !== undefined && (!is_record(value.member_visible_from)
+    || Object.entries(value.member_visible_from).some(([id, index]) => !is_identifier(id)
+      || typeof index !== "number" || !Number.isSafeInteger(index) || index < 0))) {
+    throw new Error(`Invalid GroupSession metadata member_visible_from: ${session_id}`);
+  }
   if (value.member_session_ids !== undefined) {
     if (!is_record(value.member_session_ids)
       || Object.entries(value.member_session_ids).some(([agent_id, member_id]) => (
@@ -47,6 +52,20 @@ export function assert_group_session_metadata(
       ))) {
       throw new Error(`Invalid GroupSession metadata member_session_ids: ${session_id}`);
     }
+  }
+  const { progress, delivery } = value;
+  if (progress !== undefined && (!is_record(progress)
+    || typeof progress.discussion !== "boolean"
+    || !is_id_list(progress.requests) || !progress.requests.length
+    || !is_id_list(progress.order, true)
+    || [progress.evidence, progress.scope, progress.excluded, progress.required].some(ids => !is_id_list(ids))
+    || [progress.stalled, progress.calls, progress.elapsed_ms].some(n => typeof n !== "number" || !Number.isSafeInteger(n) || n < 0))) {
+    throw new Error(`Invalid GroupSession progress: ${session_id}`);
+  }
+  if (delivery !== undefined && (!progress || !is_record(delivery) || !is_identifier(delivery.dispatch_id)
+    || !is_id_list(delivery.input_ids) || !delivery.input_ids.length
+    || !is_id_list(delivery.member_ids) || !delivery.member_ids.length)) {
+    throw new Error(`Invalid GroupSession delivery: ${session_id}`);
   }
   if (value.pending_message_ids !== undefined
     && (!Array.isArray(value.pending_message_ids) || value.pending_message_ids.some((id) => !is_identifier(id)))) {
@@ -64,6 +83,11 @@ export function assert_group_session_metadata(
       throw new Error(`Invalid GroupSession metadata idle_response_message_ids: ${session_id}`);
     }
   }
+}
+
+/** 仅有序交接允许同一成员出现多次。 */
+function is_id_list(value: unknown, repeated = false): value is string[] {
+  return Array.isArray(value) && value.every(is_identifier) && (repeated || new Set(value).size === value.length);
 }
 
 /** JSON 对象不包含 null 或数组。 */

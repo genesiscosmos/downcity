@@ -47,17 +47,24 @@ Session ID 由 `agent.sessions.create()` 内部生成；创建接口不接受调
 Workspace，恢复时可以通过第三个参数传入同一个 Workspace，例如
 `get(session_id, "work", { workspace })`。
 
-Group 是和 Agent 并列的可联系主体。Agent 的 `name` 是可见名称，`description` 是供展示和 Group 选择成员使用的能力简介；两者不替代控制 Agent 行为的 `instruction`。Group 持有自己的模型，默认通过 AI 调度器结合 Group 目标、对话上下文和成员的 `id/name/description` 生成有限阶段计划。没有模型或模型调用失败时，GroupSession 会记录明确的调度失败，不会静默使用另一套规则。需要自定义行为时可显式提供 `dispatch_strategy`，异步策略应响应输入中的 `abort_signal`。
+### Group 与 GroupSession
 
-AI 调度在同一 Turn 内通过强制的 `dispatch_group` tool call 提交 `reason`、`stages` 和 `next`。`stages` 按顺序执行，每个阶段包含一个或多个成员专属 `assignment`，同一阶段内并行执行；同一个成员可以在不同阶段再次参与。`next: "continue"` 只表示下一步选择必须依赖当前阶段的真实输出；当前对话已满足用户意图时返回空 `stages` 和 `next: "stop"`，已知阶段执行后即可完成时也使用 `stop`。32 次上限与重复路径检测只用于异常熔断，不参与正常的停止判断。
+Group 与 Agent 都是可联系的主体。默认策略使用 Group 的决策模型判断用户要求、参与范围、待交接事项和实际回复。明确指派无需通过意愿筛选。可选接话时，每个成员使用自己的决策模型，根据本人的 `name`、`role`、`description` 和可见消息判断该角色能否回答、纠错、补充或解决分歧。获选成员使用自己的执行模型、`instruction` 和 AgentSession 回复。自定义 `dispatch_strategy` 自行选择 `member_ids`，异步策略应响应 `abort_signal`。
 
-调用 `group.sessions.create()` 可创建独立的群聊上下文。消息和传播属于 GroupSession；
-成员执行仍通过成员 Agent 的 `AgentSessions` 完成。`prompt()` 立即返回消息回执并异步启动 user dispatch；GroupSession 只运行一个全局 auto dispatch，在当前成员执行完成后统一决定是否需要依据结果继续判断。成员运行态可通过
-`subscribe()` 统一订阅共享消息和 Group/成员运行态；Session metadata 会记录 Group 与
-GroupSession 来源。GroupSession 的调度 Turn 日志与传播检查点都会写入 City Storage；
-进程中断后可以根据调度阶段重新执行尚未完成的 user dispatch 或继续 auto dispatch。
-`GroupSession.stop()` 会同时中断调度模型和成员 Session。`group.sessions.list()` 返回轻量摘要，
-`group.sessions.get(id)` 恢复完整上下文。
+```ts
+/** 按正文顺序传入点名，保留重复出现的成员。 */
+const group_session = await group.sessions.create({ workspace });
+await group_session.prompt({
+  query: `请 @${planner.name} 提案，再由 @${reviewer.name} 评审，最后请 @${planner.name} 修订。`,
+  mentions: [planner, reviewer, planner].map(({ id, name }) => ({ agent_id: id, name })),
+});
+```
+
+`mentions` 中的 `agent_id` 和 `name` 都必须是非空字符串。调度按 ID 区分成员，结合正文判断指派、引用、排除与顺序。识别为有序交接时，按多次有效点名的顺序逐轮执行；自然语言判断可能有误。独立回答可并行，讨论则逐轮读取实际回复。同轮并列表态不算相互回应。
+
+`prompt()` 返回消息接收回执，`subscribe()` 订阅共享消息和运行状态。重试同一 `request_id` 时，去除首尾空白的正文和点名列表（含名称与顺序）须一致。新消息使未执行的判断失效，已开始的发言结束后再处理补充输入。`group.update_definition(options)` 更新群定义，留任成员保留会话，新加入或重新加入的成员从加入后开始读取共享消息。
+
+等待用户补充时保留进度。成员不可用、连续无进展或决策预算耗尽时，自动接力可能中止并记录原因。`group_session.stop()` 中断决策与成员执行，清除待处理标记、进度和在途记录。`group.sessions.list()` 返回摘要；跨进程恢复需要持久化存储，并以原 Workspace 调用 `group.sessions.get(id, { workspace })`。恢复时按 `dispatch_id` 核对已保存的回复，在途结果不明时暂停，不自动重投。先核实实际执行情况，再决定是否重新请求。
 
 ## 根目录结构
 
@@ -132,7 +139,7 @@ src/
   - Plugin Registry、Hook 调度与生命周期属于 `@downcity/city`
 
 - `src/remote/transports/` 放 HTTP、RPC transport 及其内部客户端；RPC Server 与 HTTP gateway 由上游宿主管理
-- Agent、Session 与 Group 统一持有宿主传入的 `ModelClient`；City 返回的 `CityModel` 在该协议上额外提供目录与展示元数据
+- Agent 和 Session 使用宿主传入的 `ModelClient`；City 返回的 `CityModel` 在该协议上额外提供目录与展示元数据。Group 默认策略使用 Group 的决策客户端分批提交布尔问题，并通过成员自己的决策客户端评估可选接话
 - 模型由 Agent 定义，Session 在每个 Turn 开始时继承 Agent 当前模型；Turn 内保持一致，修改从下一轮生效，并通过统一的 `ModelClient` 协议调用
 
 - `src/types/`
@@ -166,7 +173,6 @@ src/
 归档后使用 `agents/<agent_id>/archived-sessions/<category>/<session_id>/`；每个 Session 目录包含
 `session.db` 与 `attachments/`。物理分区只有 `chat` 与 `work` 两个，角色记录在
 `session_state.origin` 里。GroupSession 使用 `groups/<group_id>/sessions/<group_session_id>/`；未加入 City 时两者均使用
-当前主体实例的内存 Storage。只有传入 Workspace 的 AgentSession 或 GroupSession 才会在
-`session_state` 写入 `workspace_id`。GroupSession 使用 `Group.model` 根据首条用户消息异步生成并持久化
-`title`，`preview_text` 仍只保存最后一条消息摘要；`rename(title)` 可提交手动标题。AgentSession 的
+当前主体实例的内存 Storage。绑定的 `workspace_id` 分别保存在 AgentSession 的 `session_state` 和
+GroupSession 的 `meta.json` 中。GroupSession 的 `rename(title)` 保存标题，`preview_text` 保存最后一条消息摘要。AgentSession 的
 状态均由 `session_state` 保存，并始终保留完整且不可变的 `origin`。

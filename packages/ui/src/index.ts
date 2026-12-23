@@ -296,6 +296,7 @@ export { Slider } from "./components/slider";
 export { Spinner } from "./components/spinner";
 export { Switch } from "./components/switch";
 export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants } from "./components/tabs";
+export { TagInput, type TagInputProps } from "./components/tag-input";
 export { Textarea } from "./components/textarea";
 export { Toaster } from "./components/sonner";
 export { Toggle, toggleVariants } from "./components/toggle";
@@ -306,6 +307,7 @@ export { Typography } from "./components/typography";
 // 消息与富文本输入的可复用表面及其文档协议。
 export { AgentChatMessage, AgentWorkMessage, UserMessage, UserMessageBody } from "./components/chat-messages";
 export { ChatInputHostProvider } from "./components/chat-input/host";
+export { ComposerButton } from "./components/chat-input/ComposerButton";
 export { ChatAttachmentBlock, ChatReferenceBlock } from "./components/chat-input/ChatResources";
 export { PromptInput } from "./components/chat-input/PromptInput";
 export { ChatInput } from "./components/chat-input/ChatInput";

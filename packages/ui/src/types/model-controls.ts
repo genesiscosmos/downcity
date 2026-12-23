@@ -49,7 +49,8 @@ export interface ModelSelectorProps extends ChatControlMessages, ModelDisplayPre
   /** 浮层对齐方向。 */ align?: "start" | "center" | "end";
   /** 浮层优先方向。 */ side?: "top" | "right" | "bottom" | "left";
   /** 触发按钮附加类名。 */ class_name?: string;
-  /** 单行高度分别为 24、32、40px。 */ control_size?: "compact" | "default" | "large";
+  /** 默认使用表单字段；ghost 与设置行的透明 Select 触发器共享按钮样式。 */ trigger_variant?: "field" | "ghost";
+  /** 单行高度分别为 24、32、36px。 */ control_size?: "compact" | "default" | "large";
 }
 /** 聊天模型与推理菜单。 */
 export interface ChatModelSelectorProps extends ChatControlMessages, ModelDisplayPreferences {
@@ -117,7 +118,11 @@ export interface ModelDetailProps {
 export interface ModelCatalogProps extends ChatControlMessages, Pick<ModelDisplayPreferences, "favorite_models"> {
   /** 已按宿主选定范围和能力过滤的条目；不同来源的同名模型保持独立。 */ models: readonly ModelSummary[];
   /** 当前显式选择。目录过滤掉它时不自动选中其他模型。 */ selected_model?: ModelReference | null;
-  /** 设置后显示可折叠的目录标题；没有标题时直接展示模型行。 */ label?: string;
+  /** 默认作为可折叠的目录标题；嵌入已有面板时标明每行的选择用途。 */ label?: string;
+  /** 在宿主 List.Panel 中直接呈现行和详情，面板标题及价格入口由宿主提供。 */ embedded?: boolean;
+  /** 嵌入模式下正在保存的模型；按完整来源引用匹配加载图标。 */ pending_model?: ModelReference | null;
+  /** 保存默认值时暂时锁住其他行的选择，详情与收藏仍可用。 */ selection_disabled?: boolean;
+  /** 嵌入模式下用公开上游 ID 识别品牌，不改变模型身份或选择结果。 */ icon_id?(model: ModelSummary): string;
   /** 当前范围没有候选时的文字。 */ empty_text: string;
   /** 展示独立的价格对比入口；图表在展开时才挂载。 */ show_pricing?: boolean;
   /** 价格图表的数字区域设置，默认使用浏览器区域。 */ locale?: string;

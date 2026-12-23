@@ -77,6 +77,9 @@ export type {
 } from "./types/tools/session/SessionTools.js";
 export { Group } from "./group/Group.js";
 export type {
+  GroupProgress,
+  HybridDecision,
+  SpeakingIntent,
   GroupDecisionModel,
   GroupDecisionInput,
   GroupDecisionResult,

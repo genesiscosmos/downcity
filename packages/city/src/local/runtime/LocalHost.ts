@@ -39,7 +39,7 @@ export async function start_local_host(options: LocalHostOptions) {
     const get_city = (): CityCore => city;
     const powers = options.create_builtin_power_registrations({ platform_root_path: root_path, get_city });
     const owner: City = new City({
-      name: 'default', city_id: resolve_local_city_id(root_path), context_window: data.settings.context_window,
+      name: 'default', city_id: resolve_local_city_id(root_path), models: data.settings.models, context_window: data.settings.context_window,
       ...local(root_path), town: town.options, powers,
       power_host: {
         directory: data.power_sources,

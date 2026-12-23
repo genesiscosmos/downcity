@@ -25,6 +25,12 @@ export interface PowerSurface {
 
 /** 主体加入容器后可以使用的容器运行环境。 */
 export interface CityRuntime {
+  /** 此 City 提供的按用途默认值，仅在本层没有配置时参与解析。 */
+  readonly models?: import('../model/ModelSet.js').ModelSet;
+  /** 按已选地址和来源绑定创建决策客户端，决策不经过聊天通道。 */
+  decision_client?(selection: import('../model/ModelSet.js').PurposeModel<'decision'>): import('../model/DecisionModel.js').DecisionModel;
+  /** 通过宿主的 Town 取得对话客户端，供未注入解析器的成员使用。 */
+  chat_client?(selection: import('../model/ModelSet.js').PurposeModel<'chat'>): import('../model/ModelClient.js').ModelClient;
   /** City 级普通会话窗口策略，Agent 在每轮开始时读取。 */
   readonly context_window?: import("../session/ContextWindow.js").ContextWindowPolicy;
   /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */

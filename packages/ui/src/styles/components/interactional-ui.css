@@ -1,5 +1,12 @@
 /** IUI 的操作和导航沿用当前 Surface 的状态色，不改变宿主的通用控件。 */
 @layer components {
+  .dc-iui-flow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--ui-spacing) * 3);
+    overflow-wrap: anywhere;
+  }
+
   .dc-iui-stack {
     display: flex;
     flex-direction: column;
@@ -43,8 +50,31 @@
     margin-inline: auto;
   }
 
-  /* 未配置卡片 Surface 时，卡片本身已使用 fill，内部控件从下一档起绘制。 */
-  :where([data-slot="interactional-ui"]) .dc-card > .dc-surface-content:not([data-surface]) {
+  /* 气泡提供底色和四周留白，Card 只分组，标题和正文共用聊天字号。 */
+  [data-chat-bubble="agent"] [data-slot="interactional-ui"] {
+    font-size: var(--chat-text-size, 0.875rem);
+    --table-background: transparent;
+    --table-header-background: transparent;
+    --table-row-background: transparent;
+  }
+  /* 表格沿用行分隔和横向滚动，首尾列与同组文字对齐。 */
+  [data-chat-bubble="agent"] [data-slot="interactional-ui"] .dc-table-container { border-radius: 0; }
+  [data-chat-bubble="agent"] [data-slot="interactional-ui"] :is(.dc-table-head, .dc-table-cell):first-child { padding-inline-start: 0; }
+  [data-chat-bubble="agent"] [data-slot="interactional-ui"] :is(.dc-table-head, .dc-table-cell):last-child { padding-inline-end: 0; }
+  [data-chat-bubble="agent"] .dc-iui-card {
+    --section_padding: 0px;
+    background: transparent;
+    border-radius: 0;
+    overflow: visible;
+    font: inherit;
+  }
+  [data-chat-bubble="agent"] .dc-iui-card .dc-card-title { font-size: inherit; }
+  [data-chat-bubble="agent"] :is(.dc-iui-card, .dc-iui-card .dc-iui-flow, .dc-iui-stack) {
+    row-gap: calc(var(--ui-spacing) * 2);
+  }
+
+  /* 独立卡片已使用 fill，未配置卡片 Surface 时，内部控件从下一档起绘制。 */
+  .dc-iui-card:not(:where([data-chat-bubble="agent"] *)) > .dc-surface-content:not([data-surface]) {
     --button-default-background: var(--fill-hover);
     --button-default-hover-background: var(--fill-pressed);
     --button-default-pressed-background: var(--selected-fill-hover);
@@ -57,8 +87,28 @@
   }
 }
 
-/* 仅等分组内允许默认按钮随文字增高，覆盖按钮的固定高度与单行工具类。 */
 @layer utilities {
+  /* 与气泡的 w-fit 同层：只有宽内容才展开到气泡的最大阅读宽度。 */
+  [data-chat-bubble="agent"]:has([data-slot="interactional-ui"] :is(
+    figure, table, [data-slot="slider"], [data-slot="input"], textarea,
+    .dc-iui-stack[data-equal]:not([data-centered] *)
+  )) {
+    width: 100%;
+  }
+
+  /* 聊天操作按文案收宽，长标签换行。显式等分组仍由网格分配宽度。 */
+  [data-chat-bubble="agent"] :not([data-equal]) > .dc-iui-action {
+    width: fit-content;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+  [data-chat-bubble="agent"] :not([data-equal]) > .dc-iui-action.dc-button-size-default {
+    height: auto;
+    min-height: var(--ui-control-height-28);
+    padding-block: var(--ui-spacing);
+  }
   .dc-iui-stack[data-equal] > .dc-button {
     height: auto;
     min-height: var(--ui-control-height-34);

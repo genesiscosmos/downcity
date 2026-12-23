@@ -7,7 +7,7 @@
  * - `result` 把远端图片落到当前 Power 私有目录，只返回本地路径，不注入 Agent 消息。
  */
 import { downtown_model_schema } from "../../model-reference.js";
-import { same_model } from "@downcity/type";
+import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
 import type { PowerJsonValue } from "@/power/index.js";
 import type { PowerTown } from "@/power/types/PowerTown.js";
@@ -16,12 +16,10 @@ import type {
   ImageCreateInput,
   ImageJobCreateResult,
   ImageJobResult,
-  ImageModel,
   ImageResultOutput,
 } from "@/city/power/builtin/groups/image/types/Image.js";
 import {
   describe_error,
-  normalize_image_models,
   normalize_image_result,
   normalize_image_result_input,
   validate_created_job,
@@ -122,30 +120,22 @@ async function read_job_result(
 class ImageModelsAction extends CityAction {
   readonly action = "models";
   readonly description = "List models that can generate images.";
-  readonly returns = "items(id, name, description, modalities, tags, meta)";
+  readonly returns = "items(model, id, name, description, modalities, tags, source_id, source_name)";
   readonly access = "read";
 
   protected async run(
     _args: Record<string, never>,
     context: PowerContext,
-  ): Promise<ReturnType<typeof normalize_image_models>> {
+  ): Promise<ReturnType<typeof public_ai_models>> {
     const catalog = await require_image_models(context).list({ modality: "image", signal: context.abort_signal });
-    const models = catalog.items as ImageModel[];
-    const normalized = normalize_image_models(models);
-    return {
-      items: normalized.items.map((item) => {
-        const entry = catalog.items.find((entry) => entry.id === item.id)!;
-        return { ...item, model: entry.model, source_id: entry.source_id, source_name: entry.source_name, binding_id: entry.binding_id };
-      }),
-      sources: catalog.sources,
-    };
+    return public_ai_models(catalog.items.filter(entry => entry.modalities.includes("image")));
   }
 }
 
 /** `image.create` 的输入。 */
 const image_create_input = z.strictObject({
-  /** Image model id, as returned by the models action. */
-  model: downtown_model_schema,
+  /** Omit to use the configured image model. */
+  model: downtown_model_schema.optional(),
   /** Text-only generation prompt. */
   prompt: z.string().optional().describe("Text-only generation prompt."),
   /** Multimodal content for edits or reference images. */
@@ -181,20 +171,25 @@ class ImageCreateAction extends CityAction<z.infer<typeof image_create_input>> {
     args: z.infer<typeof image_create_input>,
     context: PowerContext,
   ): Promise<ImageJobCreateResult> {
+    const { model, config } = select_ai_model(context, "image", args.model);
+    if (!model) {
+      throw new CityActionError({ code: "invalid_args", message: "No image model configured. Select a model from image.models." });
+    }
     const models = require_image_models(context);
-    // 本地文件解析可能异步；先捕获用户选定模型的身份，发送时由 Town 再次核验。
-    const binding_id = models.client(args.model).binding_id;
-    const payload = normalize_image_payload({ ...args, model: args.model.id } as PowerJsonValue);
+    // 本地文件解析可能异步；先核验并固定授权，发送时由 Town 再次核验。
+    const binding_id = config?.binding_id ?? models.client(model).binding_id;
+    const payload = normalize_image_payload({ ...config?.params, ...args, model: model.id } as PowerJsonValue);
     const resolved = await normalize_image_create_input({
       workspace_path: context.workspace?.path ?? null,
       payload: payload as ImageCreateInput,
     });
     const { model: _model, ...input } = resolved;
     const created = await models.image_create({
-      model: args.model, binding_id, input, signal: context.abort_signal,
+      model, binding_id, input, signal: context.abort_signal,
     }) as ImageJobCreateResult;
     validate_created_job(created);
-    return created;
+    const { job_id, status, poll_after_ms } = created;
+    return { job_id, status, ...(poll_after_ms !== undefined ? { poll_after_ms } : {}) };
   }
 }
 
@@ -287,8 +282,9 @@ export class ImageGroup extends CityActionGroup {
       "",
       "## Actions",
       "",
-      "- `image.models`: list available image models. Call this first when you do not know which model to use;",
-      "  there is no configured default, so either the user names the model or you must ask.",
+      "- `image.models`: list available image models. Omit `model` in `image.create` to use the configured model.",
+      "  If none is configured, ask the user to choose. For an explicit choice, pass the item's `model` object.",
+      "  Do not switch models automatically if a request is disabled or fails.",
       "- `image.create`: create an async image job, returning `{ job_id, status }`.",
       "  - Text-only generation: pass `prompt`.",
       "  - Edits or reference images: pass `content` as",

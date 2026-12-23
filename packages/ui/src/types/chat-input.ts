@@ -180,6 +180,8 @@ export interface PromptInputProps {
   host?: ChatInputHost;
   /** 单个上传文件的字节上限，默认 20 MiB。 */
   max_attachment_bytes?: number;
+  /** 浏览器无法读取拖入文件时，宿主可从原始 File 恢复 Data URL。 */
+  recover_dropped_file?: (file: File) => Promise<string | null>;
   /** 只读展示当前文档；默认允许编辑，不影响常规聊天运行时继续输入。 */
   read_only?: boolean;
   /** 场景尚未满足提交条件；按钮与键盘提交共用此状态，不阻止继续编辑。 */

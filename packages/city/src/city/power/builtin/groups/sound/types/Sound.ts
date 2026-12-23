@@ -8,42 +8,11 @@
  */
 
 import type { AIActionMessage } from "@downcity/downtown";
-import type { TownSourceStatus } from "@/town/types/Town.js";
 import type { PowerJsonObject, PowerJsonValue } from "@/power/index.js";
 
 
 /** 语音能力分类。 */
 export type SoundCapabilityKind = "asr" | "tts";
-
-/** 语音模型信息。 */
-export interface SoundModel {
-  /** Town 统一模型 ID；不能用裸模型名替代。 */
-  id: string;
-  /** Downtown 来源连接 ID。 */
-  source_id?: string;
-  /** 来源连接的可读名称。 */
-  source_name?: string;
-  /** 本次目录捕获的授权来源；创建执行时由 Town 再次核验。 */
-  binding_id?: string;
-  /** 模型展示名称。 */
-  name: string;
-  /** 模型说明文本。 */
-  description?: string;
-  /** 模型支持的能力列表，至少包含 asr 或 tts。 */
-  modalities: string[];
-  /** 模型标签。 */
-  tags?: string[];
-  /** 模型元数据。 */
-  meta?: PowerJsonObject;
-}
-
-/** 语音模型列表结果。 */
-export interface SoundModelsResult {
-  /** 满足筛选条件的模型列表。 */
-  items: SoundModel[];
-  /** 各来源目录的成功或失败状态。 */
-  sources?: TownSourceStatus[];
-}
 
 /** `asr` 的模型输入。 */
 export interface SoundAsrInput {

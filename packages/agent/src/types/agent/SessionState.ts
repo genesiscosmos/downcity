@@ -16,7 +16,9 @@ import type { ModelClient, WorkspaceRuntime } from "@downcity/type";
 
 /** Session 的局部更新，省略的字段保持不变。 */
 export interface AgentSessionSettings {
-  /** 独立选择模型或通过 @agent 跟随默认模型。 */
+  /** 整体替换非聊天用途的覆盖；缺省用途继承 Agent，null 关闭，空对象全部恢复继承。 */
+  models?: Omit<import("@downcity/type").ModelSetConfig, "chat"> & { /** 聊天只通过 model 选择并绑定。 */ chat?: never };
+  /** 独立选择聊天模型或通过 @agent 跟随默认模型。 */
   model?: import("@downcity/type").ModelConfig;
   /** 会话的独立窗口策略，auto 跳过上级限制。传 null 恢复继承。 */
   context_window?: import("@downcity/type").ContextWindowPolicy | null;
@@ -36,7 +38,10 @@ export interface AgentSessionStateValues {
   /** 当前 Session 持久化的 Workspace 标识；创建时无归属才为 undefined。 */
   workspace_id: string | undefined;
 
-  /** 当前 Session 的配置副本，默认跟随 Agent。 */
+  /** 本地非聊天用途覆盖的副本，不展开继承，供可信宿主修改后整体提交。 */
+  models_config: NonNullable<AgentSessionSettings["models"]>;
+
+  /** 当前 Session 的聊天配置副本，默认跟随 Agent。 */
   model_config: import("@downcity/type").ModelConfig;
 
   /** 下一轮生效的模型投影；不表示活动 Turn 正在使用的模型，执行事实应读取消息。 */
@@ -75,7 +80,7 @@ export type AgentSessionStateKey = keyof AgentSessionStateValues;
  */
 export type RemoteSessionStateKey = Exclude<
   AgentSessionStateKey,
-  "workspace" | "model" | "model_config" | "model_context_window" | "context_window"
+  "workspace" | "model" | "model_config" | "models_config" | "model_context_window" | "context_window"
 >;
 
 /** 远程 `session.get(key)` 支持的值。 */

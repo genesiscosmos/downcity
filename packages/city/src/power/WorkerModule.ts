@@ -3,12 +3,22 @@
  * 这里只读取 AST，不执行模块、调用 getter、解析依赖或加载 Node 模块。
  */
 import { posix } from "node:path";
+import { parse_views, type ProjectViews } from "./projects/ProjectViews.js";
 import ts from "typescript";
+import { field_map, type FieldMap } from "./projects/ProjectResources.js";
 
 /** 一个静态可执行 Action 的目录信息。 */
 export interface WorkerActionManifest {
   /** Action 的稳定名称。 */
   readonly name: string;
+  /** 真实写入只能在宿主确认后提交。 */
+  readonly access: "read" | "write";
+  /** 本动作可用的记录操作或已声明的宿主读取。 */
+  readonly uses?: readonly string[];
+  /** 由宿主在执行前严格校验的输入字段。 */
+  readonly input?: FieldMap;
+  /** 可选的平面返回值校验契约。 */
+  readonly output?: FieldMap;
   /** Action 的展示说明。 */
   readonly description: string;
 }
@@ -19,6 +29,8 @@ export interface WorkerModuleManifest {
   readonly title?: string;
   /** Power 的用途说明。 */
   readonly description?: string;
+  /** 由 Desktop 渲染的静态页面，不拼入 Worker 执行代码。 */
+  readonly views?: ProjectViews;
   /** 静态发现的 Action。 */
   readonly actions: readonly WorkerActionManifest[];
   /** 去除模块导出外壳、可交给 CompileCell 的代码。 */
@@ -40,7 +52,7 @@ function literal(value: ts.Expression): string {
   throw new Error("project_static_text_required");
 }
 
-/** 读取只读 Action 的有限字段。执行函数由 Worker 的 CompileCell 完成类型检查。 */
+/** 读取Action 的有限字段。执行函数由 Worker 的 CompileCell 完成类型检查。 */
 function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionManifest {
   if (!ts.isPropertyAssignment(property) || !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
     || !ts.isObjectLiteralExpression(property.initializer)) throw new Error("project_action_static_object_required");
@@ -48,6 +60,8 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
   if (!/^(?!constructor$|prototype$)[a-z][a-z0-9_.-]{0,95}$/u.test(name)) throw new Error("project_action_name_invalid");
   const fields = new Set<string>();
   let description = "";
+  let access: "read" | "write" = "read";
+  const declarations: { input?: FieldMap; output?: FieldMap; uses?: string[] } = {};
   for (const field of property.initializer.properties) {
     if (!field.name || !ts.isIdentifier(field.name) || fields.has(field.name.text)) throw new Error("project_action_field_invalid");
     const key = field.name.text;
@@ -55,13 +69,32 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
     if (key === "execute" && (ts.isMethodDeclaration(field) && field.body && !field.asteriskToken ||
       ts.isPropertyAssignment(field) && (ts.isArrowFunction(field.initializer) || ts.isFunctionExpression(field.initializer)))) continue;
     if (ts.isPropertyAssignment(field)) {
-      if (key === "access" && literal(field.initializer) === "read") continue;
+      const value = field.initializer;
+      if (key === "access") {
+        const mode = literal(value);
+        if (mode === "read" || mode === "write") { access = mode; continue; }
+      }
+      if (key === "uses" && ts.isArrayLiteralExpression(value)) {
+        declarations.uses = value.elements.map(literal);
+        continue;
+      }
+      if ((key === "input" || key === "output") && ts.isObjectLiteralExpression(value)) {
+        const pairs = value.properties.map(item => {
+          if (!ts.isPropertyAssignment(item) || !ts.isIdentifier(item.name)) throw new Error("project_invalid_schema");
+          return [item.name.text, literal(item.initializer)] as const;
+        });
+        const shape = Object.fromEntries(pairs);
+        if (Object.keys(shape).length !== pairs.length) throw new Error("project_duplicate_field");
+        declarations[key] = field_map.parse(shape);
+        continue;
+      }
       if (key === "description") { description = literal(field.initializer); continue; }
     }
     throw new Error(`project_action_field_denied: ${name}.${key}`);
   }
   if (!description || !fields.has("access") || !fields.has("execute")) throw new Error(`project_action_incomplete: ${name}`);
-  return { name, description };
+  if (access === "write" && !declarations.uses?.some(use => use.endsWith(".put"))) throw new Error("project_action_field_denied: write");
+  return { name, description, access, ...declarations };
 }
 
 /** 仅从工程内解析相对具名导入。每个辅助文件只导出函数，单独闭包保持局部名称。 */
@@ -71,6 +104,7 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
   const visiting = new Set<string>();
   const bodies: string[] = [];
   const metadata = new Map<string, string>();
+  let views: ProjectViews | undefined;
   let actions: WorkerActionManifest[] = [];
   for (const path of Object.keys(files)) {
     if (!/^(?:index\.ts|README\.md|package\.json|src\/(?:[\w-]+\/)*[\w-]+\.ts)$/u.test(path)) throw new Error(`project_file_denied: ${path}`);
@@ -125,6 +159,9 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
       if (path !== entry) {
         if (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value)) throw new Error(`project_helper_function_required: ${name}`);
         exported.push(name);
+      } else if (name === "views" && !views) {
+        views = parse_views(value);
+        continue;
       } else if (name === "actions" && !actions.length && ts.isObjectLiteralExpression(value)) {
         actions = value.properties.map(action_manifest);
         if (!actions.length || actions.length > 8 || new Set(actions.map(item => item.name)).size !== actions.length) {
@@ -143,5 +180,5 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
   }
   load(entry);
   if (!actions.length || Object.keys(files).some(key => key.endsWith(".ts") && !modules.has(key))) throw new Error("project_incomplete_module");
-  return { ...Object.fromEntries(metadata), actions, body: bodies.join("\n") };
+  return { ...Object.fromEntries(metadata), ...(views ? { views } : {}), actions, body: bodies.join("\n") };
 }

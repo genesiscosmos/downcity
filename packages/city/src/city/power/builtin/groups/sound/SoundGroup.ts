@@ -9,7 +9,8 @@
  *   因此不再需要单独的非模型侧动作或 `invoke` 入口。
  */
 import { downtown_model_schema } from "../../model-reference.js";
-import { is_model_reference, same_model } from "@downcity/type";
+import { same_model, type DowntownModelReference } from "@downcity/type";
+import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
 import type { PowerJsonValue } from "@/power/index.js";
 import type { PowerTown } from "@/power/types/PowerTown.js";
@@ -17,14 +18,12 @@ import type { TownModelEntry, TownModelList } from "@/town/types/TownModels.js";
 import type { PowerContext } from "@/power/types/PowerContext.js";
 import type {
   SoundAsrResult,
-  SoundModel,
   SoundTtsOutput,
 } from "@/city/power/builtin/groups/sound/types/Sound.js";
 import {
   normalize_asr_input,
   normalize_asr_result,
   normalize_models_input,
-  normalize_sound_models,
   normalize_tts_input,
   normalize_tts_result,
   resolve_asr_input,
@@ -51,19 +50,19 @@ async function list_models(context: PowerContext): Promise<TownModelList> {
  * 解析本次调用使用的语音模型。
  *
  * 关键点（中文）
- * - 显式 `model` 永远优先。
- * - 未指定时仅在恰好一个可用候选时选择；多个候选要求明确模型，不按目录顺序切换计费来源。
+ * - 显式选择或配置模型必须匹配来源、能力和已指定的授权。
+ * - 两者均未指定时，只接受完整目录内唯一可用的候选。
  */
 function resolve_model(
   capability: "asr" | "tts",
-  input_model: unknown,
   catalog: TownModelList,
+  model?: DowntownModelReference,
+  binding_id?: string,
 ): TownModelEntry {
-  const explicit = is_model_reference(input_model) ? input_model : undefined;
   const candidates = catalog.items.filter((entry) => entry.modalities.includes(capability));
-  if (explicit) {
-    const selected = candidates.find((entry) => same_model(entry.model, explicit));
-    if (selected) return selected;
+  if (model) {
+    const selected = candidates.find((entry) => same_model(entry.model, model));
+    if (selected && (binding_id === undefined || selected.binding_id === binding_id)) return selected;
     throw new CityActionError({ code: "unsupported_action", message: `the selected ${capability} model is unavailable; select a model from sound.models.` });
   }
   // 来源故障时目录不完整，不能把剩余一项解释为用户已选定的唯一计费来源。
@@ -74,7 +73,7 @@ function resolve_model(
   throw new CityActionError({
     code: candidates.length ? "invalid_args" : "unsupported_action",
     message: candidates.length
-      ? `multiple ${capability} models are available; pass a model ID from sound.models explicitly.`
+      ? `multiple ${capability} models are available; pass a model object from sound.models explicitly.`
       : `no ${capability} model is available; call sound.models first.`,
   });
 }
@@ -82,11 +81,11 @@ function resolve_model(
 /** 执行一次语音识别。 */
 async function transcribe_audio(
   context: PowerContext,
-  payload: PowerJsonValue | undefined,
+  payload: z.infer<typeof sound_asr_input>,
 ): Promise<SoundAsrResult> {
-  const reference = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.model : undefined;
-  const selected = resolve_model("asr", reference, await list_models(context));
-  const input = normalize_asr_input({ ...(payload as object), model: selected.id });
+  const { model, config } = select_ai_model(context, "asr", payload.model);
+  const selected = resolve_model("asr", await list_models(context), model, config?.binding_id);
+  const input = normalize_asr_input({ ...payload, model: selected.id });
   const resolved = await resolve_asr_input({
     workspace_path: context.workspace?.path ?? null,
     payload: { ...input, model: selected.id },
@@ -103,11 +102,11 @@ async function transcribe_audio(
 /** 执行一次语音合成。 */
 async function synthesize_speech(
   context: PowerContext,
-  payload: PowerJsonValue | undefined,
+  payload: z.infer<typeof sound_tts_input>,
 ): Promise<SoundTtsOutput> {
-  const reference = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.model : undefined;
-  const selected = resolve_model("tts", reference, await list_models(context));
-  const input = normalize_tts_input({ ...(payload as object), model: selected.id });
+  const { model, config } = select_ai_model(context, "tts", payload.model);
+  const selected = resolve_model("tts", await list_models(context), model, config?.binding_id);
+  const input = normalize_tts_input({ ...config?.params, ...payload, model: selected.id });
   const { model: _model, ...business_input } = input;
   const result = await require_sound_models(context).tts({
     model: selected.model, binding_id: selected.binding_id,
@@ -129,23 +128,16 @@ const sound_models_input = z.strictObject({
 class SoundModelsAction extends CityAction<z.infer<typeof sound_models_input>> {
   readonly action = "models";
   readonly description = "List models whose modalities include asr or tts.";
-  readonly returns = "items(id, name, description, modalities, tags, meta)";
+  readonly returns = "items(model, id, name, description, modalities, tags, source_id, source_name)";
   readonly args_schema = sound_models_input;
 
   protected async run(
     args: z.infer<typeof sound_models_input>,
     context: PowerContext,
-  ): Promise<ReturnType<typeof normalize_sound_models>> {
+  ): Promise<ReturnType<typeof public_ai_models>> {
     const capability = normalize_models_input(args as PowerJsonValue);
     const catalog = await list_models(context);
-    const normalized = normalize_sound_models(catalog.items as SoundModel[], capability);
-    return {
-      items: normalized.items.map((item) => {
-        const entry = catalog.items.find((entry) => entry.id === item.id)!;
-        return { ...item, model: entry.model, source_id: entry.source_id, source_name: entry.source_name, binding_id: entry.binding_id };
-      }),
-      sources: catalog.sources,
-    };
+    return public_ai_models(catalog.items.filter(entry => !capability || entry.modalities.includes(capability)));
   }
 }
 
@@ -184,7 +176,7 @@ class AsrAction extends CityAction<z.infer<typeof sound_asr_input>> {
     args: z.infer<typeof sound_asr_input>,
     context: PowerContext,
   ): Promise<SoundAsrResult> {
-    return await transcribe_audio(context, args as PowerJsonValue);
+    return await transcribe_audio(context, args);
   }
 }
 
@@ -219,7 +211,7 @@ class TtsAction extends CityAction<z.infer<typeof sound_tts_input>> {
     args: z.infer<typeof sound_tts_input>,
     context: PowerContext,
   ): Promise<SoundTtsOutput> {
-    return await synthesize_speech(context, args as PowerJsonValue);
+    return await synthesize_speech(context, args);
   }
 }
 
@@ -249,9 +241,9 @@ export class SoundGroup extends CityActionGroup {
       "",
       "## Model selection",
       "",
-      "Pass the unified model id returned by `sound.models` in `model`.",
-      "When omitted, a model is selected only if exactly one candidate supports the capability.",
-      "If several models are available, choose one explicitly; requests never switch billing sources automatically.",
+      "Omit `model` to use the configured ASR or TTS model. Without a default, auto-selection requires a single candidate in a complete catalog.",
+      "For an explicit choice, pass the item's `model` object from `sound.models`.",
+      "Do not switch models automatically if a request is disabled or fails.",
       "Never use an ASR-only model for TTS or a TTS-only model for ASR.",
       "",
       "For local audio in Desktop Chat or Work, put <audio>path</audio> on its own line outside code, using the actual file path. For external chats use Messenger attachments instead.",

@@ -14,6 +14,11 @@ import type { PowerCallSite } from "@/power/index.js";
 import type { JsonValue, SessionApprovalRequestInput } from "@downcity/type";
 import { redact_public_value } from "./PowerPrivateValues.js";
 
+/** 只有宿主构造的计划执行器可推迟审批，不能由 Worker 源码或返回值声明。 */
+const planned = new WeakSet<object>();
+export function bind_plan_approval(execute: object) { planned.add(execute); }
+export function requires_plan_approval(execute: object) { return planned.has(execute); }
+
 /** 一次拒绝审批的稳定结果；放行时返回 undefined。 */
 export type PowerActionApprovalDenial = PowerActionResult<JsonValue>;
 

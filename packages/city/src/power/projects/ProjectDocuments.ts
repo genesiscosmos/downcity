@@ -2,7 +2,7 @@
 import { stringify } from "smol-toml";
 import type { StorageProvider, StorageScope } from "@downcity/type/workspace";
 import { worker_entry } from "../WorkerModule.js";
-import { project_name, type ProjectCatalog, type Revision } from "./PowerProject.js";
+import { ordered_resources, project_name, type ProjectCatalog, type Revision } from "./PowerProject.js";
 
 /** 只有生效及停用指针可发布副本。预览历史、移除后的版本不能用于恢复安装。 */
 function selected(value: ProjectCatalog): Map<string, Revision> {
@@ -26,6 +26,7 @@ function documents(item: Revision): Map<string, string> {
     const project = item.project;
     const entry = worker_entry(project.files);
     Object.assign(metadata, { kind: "module", source_entry: entry, reads: project.reads });
+    if (project.resources) metadata.resources = ordered_resources(project.resources);
     if (project.instructions) metadata.instructions = Object.fromEntries(Object.entries(project.instructions).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
     for (const filename of Object.keys(project.files).sort()) {
       const content = project.files[filename]!;

@@ -8,11 +8,10 @@
  */
 import { use_surface } from "../surface-provider";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { TbArrowLeft, TbCreativeCommonsNd, TbHierarchy2, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
+import { TbArrowLeft, TbHierarchy2, TbListDetails, TbLoader2, TbMessageQuestion, TbTerminal2 } from "react-icons/tb";
 import { Panel } from "../panel";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { ComposerButton } from "../chat-input/ComposerButton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../tooltip";
 import { ControlMessagesProvider, use_control_translation as use_translation } from "../../lib/control-messages";
 import type { StatusPanelProps, StatusPillLabelProps } from "../../types/status-panel";
 import { PendingInteractionArea } from "./PendingInteractionArea";
@@ -120,7 +119,7 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   }, [active_tab, Boolean(composer), has_content]);
   if (!has_content && !composer) return error ? <p role="alert" className="status-panel-error py-2 text-xs">{error}</p> : null;
   const options = [
-    { value: "queue", icon: <TbCreativeCommonsNd />, label: translate("status_panel.queue"), count: queue_count },
+    { value: "queue", icon: <TbListDetails />, label: translate("status_panel.queue"), count: queue_count },
     { value: "interaction", icon: <TbMessageQuestion />, label: translate("status_panel.interaction"), count: interaction_count },
     { value: "sub_sessions", icon: has_running_sub_session ? <TbLoader2 className="animate-spin motion-reduce:animate-none" /> : <TbHierarchy2 />, label: translate("status_panel.sessions"), count: sub_session_count },
     { value: "shells", icon: <TbTerminal2 />, label: translate("status_panel.shells"), count: shell_count },
@@ -146,7 +145,10 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
   if (composer) {
     const actions = [
       ...host_pages.map(({ id, icon, label, hint }) => ({ value: id, icon, name: hint ? `${label} · ${hint}` : label })),
-      ...options.map(({ value, icon, label, count }) => ({ value, icon, name: `${label} · ${count}` })),
+      ...options.map(({ value, icon, label, count }) => ({
+        value, icon,
+        name: value === "queue" ? translate("status_panel.queue_count", { count }) : `${label} · ${count}`,
+      })),
     ];
     return <div {...composer.container_props}
       className={`${composer.container_props.className} chat-status-shell`}
@@ -196,17 +198,14 @@ function StatusPanelContent<Address>({ composer, composer_pages, queue, interact
               {actions.map(({ value, icon, name }) => {
                 const id = `${panel_id}-${encodeURIComponent(value)}`;
                 const selected = active_tab === value;
-                return <Tooltip key={value}>
-                  <TooltipTrigger id={id} render={<ComposerButton icon_only className="chat-status-tab" />}
-                    data-status-option={value} aria-label={name} aria-pressed={selected} aria-controls={`${id}-content`}
-                    onClick={() => {
-                      set_selected_tab(selected ? "" : value);
-                      if (selected) request_input_focus(current => current + 1);
-                    }}>
-                    <span className="flex" aria-hidden="true">{icon}</span>
-                  </TooltipTrigger>
-                  <TooltipContent>{name}</TooltipContent>
-                </Tooltip>;
+                return <ComposerButton key={value} id={id} icon_only className="chat-status-tab"
+                  data-status-option={value} aria-label={name} aria-pressed={selected} aria-controls={`${id}-content`}
+                  onClick={() => {
+                    set_selected_tab(selected ? "" : value);
+                    if (selected) request_input_focus(current => current + 1);
+                  }}>
+                  <span className="flex" aria-hidden="true">{icon}</span>
+                </ComposerButton>;
               })}
             </div>
           </div>

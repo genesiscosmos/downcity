@@ -1,5 +1,6 @@
 /** GroupSession 持久化协议：只描述 GroupSession 所需的底层数据能力。 */
 
+import type { GroupProgress } from "@/types/group/GroupProgress.js";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type { GroupDispatchTurnRecord } from "@/types/group/GroupDispatch.js";
 import type { GroupSessionArchiveResult, GroupSessionCleanArchiveResult } from "@/types/group/GroupSession.js";
@@ -7,6 +8,17 @@ import type { FileSystem } from "@downcity/type";
 
 /** GroupSession 的持久化元数据。 */
 export interface GroupSessionHistoryMeta {
+  /** 仍未收口的请求进度，和待处理消息一起恢复。 */
+  readonly progress?: GroupProgress;
+  /** 正在交付的批次。恢复时仅核对已保存的结果，不盲目重做可能有副作用的任务。 */
+  readonly delivery?: {
+    /** 对应决策记录的唯一标识。 */
+    readonly dispatch_id: string;
+    /** 本批实际消费的消息 ID，不含执行期间新到达的输入。 */
+    readonly input_ids: readonly string[];
+    /** 应交付的完整成员集合。 */
+    readonly member_ids: readonly string[];
+  };
   /** metadata schema 版本。 */
   readonly v: 2;
   /** 当前 GroupSession 标识。 */
@@ -27,6 +39,8 @@ export interface GroupSessionHistoryMeta {
   readonly preview_text?: string;
   /** GroupSession 为每个成员 Agent 复用的 AgentSession 标识。 */
   readonly member_session_ids?: Readonly<Record<string, string>>;
+  /** 当前成员加入时已有的消息条数；重新加入时重置，避免复用旧可见范围。 */
+  readonly member_visible_from?: Readonly<Record<string, number>>;
   /** 尚未消费的用户消息和整轮回复 ID；执行中的输入保留到整轮交接，重启从同一集合恢复。 */
   readonly pending_message_ids?: readonly string[];
   /** pending 集合中已交给成员的触发消息，整轮结束后移除；用于恢复执行中的阅读状态。 */

@@ -1,6 +1,6 @@
 /**
  * 每个 City 一份隔离 Power 目录。草稿与生效版本分离，管理变更串行，执行不持有管理锁。
- * 工程编译为标准 PowerDefinition。只在隔离执行器内执行源码，调用身份由当前 Session 绑定。
+ * 工程编译为标准 PowerDefinition。只在隔离执行器内执行源码，调用身份由真实 Work Session 或本机页面宿主绑定。
  */
 import type { SessionProgramRef, SessionProgramResult, StorageProvider } from "@downcity/type";
 import type { CityPowers } from "../../city/types/CityPower.js";
@@ -10,7 +10,15 @@ import type { PowerDefinition, PowerJsonValue } from "../index.js";
 import { compile_worker_module } from "../WorkerModule.js";
 import { project_name, project_version, project_schema, run_input, schema,
   type BindRead, type PowerProject, type ProjectCatalog, type Revision } from "./PowerProject.js";
+import { page_runtime, page_request, type PageHost } from "./ProjectPageRuntime.js";
+import { view_contract, validate_view_result } from "./ProjectViews.js";
 import { ProjectStore } from "./ProjectStore.js";
+import { isDeepStrictEqual } from "node:util";
+import { randomUUID } from "node:crypto";
+import { bind_plan_approval } from "../core/PowerActionApproval.js";
+import { object_schema, validate_actions, type Fixtures } from "./ProjectResources.js";
+import { begin_access, next_binding, workspace_scope } from "./ProjectAccess.js";
+import { ProjectRecords } from "./ProjectRecords.js";
 import { WorkerRuntime } from "./WorkerRuntime.js";
 
 /** 只允许显式声明为只读且无需审批的 Action；生成程序永远不能递归调用生成程序。 */
@@ -24,6 +32,20 @@ export function assert_readable(power: PowerDefinition | null, action: string): 
 export class PowerProjects {
   private readonly store: ProjectStore;
   private readonly engine = new WorkerRuntime();
+  /** 注册表会等待在途调用结束；替换前先中止该实例尚未提交的计划。 */
+  private readonly lifetimes = new WeakMap<PowerDefinition, AbortController>();
+  private readonly page_listeners = new Set<(id: string) => void>();
+  /** 仅传递失效通知；各页面按自身权限重新查询，不广播业务数据。 */
+  on_page_changed(listener: (id: string) => void) {
+    this.page_listeners.add(listener);
+    return () => this.page_listeners.delete(listener);
+  }
+  private changed(id: string) {
+    for (const listener of this.page_listeners) {
+      try { listener(id); } catch { console.warn("Power page refresh failed", id); }
+    }
+  }
+  private readonly pages = new WeakMap<PowerDefinition, ReturnType<typeof page_runtime>>();
   private readonly installed = new Map<string, PowerDefinition>();
   private catalog: ProjectCatalog = { versions: [], active: {}, disabled: {} };
   private chain: Promise<void>;
@@ -99,24 +121,47 @@ export class PowerProjects {
     const power: PowerDefinition = {
       name: id, title: module?.title ?? id, description: module?.description ?? id, actions,
     };
-    for (const { name, description } of module?.actions ?? [{ name: "run", description: "Run an approved historical version." }]) {
+    this.lifetimes.set(power, new AbortController());
+    if (project && module) {
+      validate_actions(project, module.actions);
+      const contract = view_contract(project, module);
+      if (contract) this.pages.set(power, page_runtime(project, version, module, contract, this.store, this.engine,
+        () => this.lifetimes.get(power)!.signal));
+    }
+    const manifests: readonly import("../WorkerModule.js").WorkerActionManifest[] = module?.actions ?? [
+      { name: "run", access: "read", description: "Run an approved historical version." },
+    ];
+    for (const manifest of manifests) {
+      const { name, description, access } = manifest;
+      const write = access === "write";
       actions[name] = {
-        access: "read", description, timeout_ms: 20000,
-        ...(!project ? { input_schema: schema(run_input) } : {}),
+        access, description, timeout_ms: write ? 180000 : 20000,
+        ...(write ? { approval: "always" as const } : {}),
+        ...(!project ? { input_schema: schema(run_input) } : manifest.input ? { input_schema: schema(object_schema(manifest.input)) } : {}),
         execute: async ({ context, input }) => {
+          const signal = AbortSignal.any([context.call.abort_signal, this.lifetimes.get(power)!.signal]);
           const check = () => {
+            signal.throwIfAborted();
             if (this.installed.get(id) !== power) throw new Error("power_instance_changed");
             this.check_active(id, version);
           };
           check();
-          const port = await this.bind(context);
+          const port = await this.bind(context, write);
           check();
           const read: typeof port = (request, signal) => { check(); return port(request, signal); };
-          const signal = context.call.abort_signal;
           if ("project" in entry) {
-            const result = await this.engine.action(entry.project, module!.body, name, input, read, signal);
+            const data = entry.project.resources ? begin_access(this.store, entry.project, version, manifest,
+              context, signal, async () => { await this.bind(context, write); check(); }) : undefined;
+            if (write && !data) throw new Error("project_write_scope_required");
+            await data?.check();
+            const receipt = await data?.existing();
+            if (receipt) return { success: true, data: { already_committed: true, receipt } };
+            const result = await this.engine.action(entry.project, module!.body, name, input, read, signal, manifest, data?.records);
             check();
-            return result;
+            if (!result.success) return result;
+            const operation_id = await data?.finish();
+            if (operation_id && module?.views) this.changed(id);
+            return operation_id ? { ...result, message: `committed: ${operation_id}` } : result;
           }
           const legacy = run_input.parse(input);
           if (legacy.version !== version) throw new Error("project_version_unavailable");
@@ -125,6 +170,7 @@ export class PowerProjects {
           return { success: true, data };
         },
       };
+      if (write) bind_plan_approval(actions[name]!.execute);
     }
     set_power_origin(power, { source: "project", execution: "worker", version });
     bind_session_adapter(power, {
@@ -139,6 +185,55 @@ export class PowerProjects {
       },
     });
     return power;
+  }
+
+  /** 本机产品目录只投影已激活页面的静态契约，不泄露草稿、源码和其他工作区授权。 */
+  page_catalog() {
+    return Array.from(this.installed, ([id, power]) => {
+      const page = this.pages.get(power);
+      return page && this.available(id, page.summary.version) ? structuredClone(page.summary) : undefined;
+    }).filter(value => value !== undefined);
+  }
+
+  /** 仅供本机宿主，未挂载到管理 RPC、Agent 工具或 Work SDK。确认期间不持有目录锁。 */
+  async page_call(id: string, request: unknown, host: PageHost): Promise<PowerJsonValue> {
+    const args = page_request.parse(request);
+    const { workspace_id } = args;
+    const power = this.installed.get(id);
+    const page = power && this.pages.get(power);
+    if (!page || page.summary.generation !== args.generation) throw new Error("project_page_expired");
+    const { version, contract } = page.summary;
+    const check = () => {
+      this.check_active(id, version);
+      if (this.installed.get(id) !== power) throw new Error("project_page_expired");
+      host.check(workspace_id);
+    };
+    check();
+    if (args.op === "run") {
+      const result = await page.run(args, host, check);
+      if (contract.forms.some(form => form.action === args.action)) this.changed(id);
+      return result;
+    }
+    const binding = this.store.data_scope(id).binding;
+    if (!binding) throw new Error("project_binding_unavailable");
+    const token = binding.page_grants?.find(item => item.workspace_id === workspace_id)?.token ?? null;
+    if (args.op === "status") return { token, expected: binding.generation };
+    if (args.op === "grant" ? token || args.expected !== binding.generation : args.token !== token) throw new Error("project_grant_conflict");
+    const details = { power: id, version, workspace_id, collection: contract.table, actions: [...contract.actions] };
+    if (await host.confirm(args.op, details) !== true) throw new Error("project_page_cancelled");
+    return this.serial(async () => {
+      check();
+      if (this.catalog.bindings?.[id]?.generation !== binding.generation) throw new Error("project_grant_conflict");
+      const page_grants = (binding.page_grants ?? []).filter(item => item.workspace_id !== workspace_id);
+      const token = args.op === "grant" ? randomUUID() : null;
+      if (token) page_grants.push({ workspace_id, token });
+      const updated = { ...binding, page_grants, generation: randomUUID() };
+      const next = { ...this.catalog, bindings: { ...this.catalog.bindings, [id]: updated } };
+      await this.store.save(next);
+      this.catalog = next;
+      this.changed(id);
+      return { token, expected: updated.generation };
+    });
   }
 
   /** 仅解析既有 Session 中的历史请求，停用后不可回退至同名宿主程序。 */
@@ -170,22 +265,32 @@ export class PowerProjects {
 
   /** 每个导出的 Action 都必须提供一个样例；预览只能使用替身。 */
   async preview(input: PowerProject, inputs: Record<string, PowerJsonValue>, samples: Record<string, PowerJsonValue>,
-    author: string, signal: AbortSignal, check: () => void) {
+    author: string, signal: AbortSignal, check: () => void, fixtures: Fixtures = {}) {
     const project = project_schema.parse(input);
     this.check_reads(project);
-    const { body, actions } = compile_worker_module(project.files);
+    const module = compile_worker_module(project.files);
+    const { body, actions } = module;
+    validate_actions(project, actions);
+    const contract = view_contract(project, module);
+    if (!project.resources && Object.keys(fixtures).length) throw new Error("project_resources_required");
+    const changes: Record<string, PowerJsonValue> = {};
     const names = actions.map(item => item.name);
     if (Object.keys(inputs).length !== names.length || names.some(name => !Object.hasOwn(inputs, name))
       || Object.keys(project.instructions ?? {}).some(name => !names.includes(name))) throw new Error("project_action_mismatch");
     const outputs: Record<string, PowerJsonValue> = Object.create(null);
-    for (const name of names) {
+    for (const manifest of actions) {
+      const { name } = manifest;
+      const records = project.resources && new ProjectRecords(project.resources, manifest.uses ?? [], fixtures);
       check();
       const output = await this.engine.action(project, body, name, inputs[name]!, async request => {
         const key = `${request.power}.${request.action}`;
         if (!Object.hasOwn(samples, key)) throw new Error(`project_sample_missing: ${key}`);
         return samples[key]!;
-      }, signal);
+      }, signal, manifest, records);
       if (!output.success) throw new Error(`project_preview_failed: ${name}`);
+      const diff = records?.seal(manifest.access === "write");
+      if (contract) validate_view_result(contract, name, inputs[name], output.data, diff);
+      if (diff) changes[name] = diff;
       outputs[name] = output;
     }
     const version = project_version(project);
@@ -197,7 +302,54 @@ export class PowerProjects {
         await this.store.save(next);
         this.catalog = next;
       }
-      return { power: project.name, version, actions: names, outputs, active_version: this.catalog.active[project.name] ?? null };
+      const active_version = this.catalog.active[project.name] ?? null;
+      const previous = active_version && this.revision(project.name, active_version);
+      const before = previous && "project" in previous ? compile_worker_module(previous.project.files).actions : [];
+      return { power: project.name, version, actions: names, outputs, active_version,
+        ...(contract ? { page: contract } : {}),
+        ...(project.resources ? { changes, permissions: { before, after: actions },
+          affected_grants: this.catalog.bindings?.[project.name]?.grants.length ?? 0,
+          affected_page_grants: this.catalog.bindings?.[project.name]?.page_grants?.length ?? 0 } : {}) };
+    });
+  }
+
+  /** 当前主体只能管理自身在当前工作区的动作集合。替换授权须匹配既有授权代次。 */
+  access(id: string, version: string, workspace_id: string, agent_id: string, check: () => void,
+    change?: { /** 读取时的绑定代次。 */ generation: string; /** 完整动作集；空数组撤销。 */ actions: string[] }) {
+    return this.serial(async () => {
+      check();
+      const binding = this.catalog.bindings?.[id];
+      if (!binding || (this.catalog.active[id] ?? this.catalog.disabled[id]) !== version) throw new Error("project_binding_unavailable");
+      const current = binding.grants.find(item => item.agent_id === agent_id && item.workspace_id === workspace_id);
+      const revision = this.revision(id, version);
+      if (!("project" in revision)) throw new Error("project_resources_required");
+      const available = compile_worker_module(revision.project.files).actions;
+      if (!change) return { id, version, workspace_id, agent_id, generation: binding.generation, actions: current?.actions ?? [], available };
+      const actions = change.actions;
+      if (binding.generation !== change.generation || new Set(actions).size !== actions.length ||
+          actions.some(action => !available.some(item => item.name === action))) throw new Error("project_grant_conflict");
+      if (actions.length) this.check_active(id, version);
+      const grants = binding.grants.filter(item => item !== current);
+      if (actions.length) grants.push({ agent_id, workspace_id, actions });
+      const generation = randomUUID();
+      const next = { ...this.catalog, bindings: { ...this.catalog.bindings, [id]: { ...binding, grants, generation } } };
+      check();
+      await this.store.save(next);
+      this.catalog = next;
+      return { id, version, workspace_id, agent_id, generation, actions };
+    });
+  }
+
+  /** 只回读当前安装、工作区和调用主体的写入回执。 */
+  receipt(id: string, workspace: string, agent: string, operation_id: string, check: () => void) {
+    return this.serial(async () => {
+      check();
+      const binding = this.catalog.bindings?.[id];
+      if (!binding) throw new Error("project_binding_unavailable");
+      const { storage } = this.store.data_scope();
+      const result = await storage.get(`${workspace_scope(binding.installation, workspace)}:$receipts`, operation_id);
+      check();
+      return result && typeof result === "object" && !Array.isArray(result) && result.agent_id === agent ? result : null;
     });
   }
 
@@ -224,20 +376,35 @@ export class PowerProjects {
       const entry = this.revision(id, version);
       const source = "project" in entry ? entry.project : entry.source;
       this.check_reads(source);
+      const bindings = { ...this.catalog.bindings };
+      const prior = expected && this.revision(id, expected);
+      const resources = "project" in entry ? entry.project.resources : undefined;
+      if (prior && "project" in prior && prior.project.resources && !isDeepStrictEqual(prior.project.resources, resources)) {
+        throw new Error("project_schema_migration_required");
+      }
+      if (resources) {
+        this.store.data_scope();
+        if (resume && !bindings[id]) throw new Error("project_binding_unavailable");
+        bindings[id] = next_binding(bindings[id], resume);
+      }
       const previous = this.installed.get(id);
       if (this.powers.get(id) !== (previous ?? null)) throw new Error("project_name_conflict");
       const power = this.definition(entry);
-      if (previous) await this.powers.refresh(power, previous);
-      else await this.powers.add(power);
+      if (previous) {
+        this.lifetimes.get(previous)?.abort();
+        try { await this.powers.refresh(power, previous); }
+        finally { this.lifetimes.set(previous, new AbortController()); }
+      } else await this.powers.add(power);
       try {
         check();
         this.check_reads(source);
         const disabled = { ...this.catalog.disabled };
         delete disabled[id];
-        const next = { ...this.catalog, active: { ...this.catalog.active, [id]: version }, disabled };
+        const next = { ...this.catalog, active: { ...this.catalog.active, [id]: version }, disabled, bindings };
         await this.store.save(next);
         this.catalog = next;
         this.installed.set(id, power);
+        if (this.pages.has(power) || (previous && this.pages.has(previous))) this.changed(id);
         return { power: id, version, actions: Object.keys(power.actions!) };
       } catch (error) {
         if (previous) await this.powers.refresh(previous, power);
@@ -258,18 +425,27 @@ export class PowerProjects {
       delete active[id];
       if (remove) delete disabled[id];
       else disabled[id] = expected;
-      const next = { ...this.catalog, active, disabled };
+      const bindings = { ...this.catalog.bindings };
+      if (remove) delete bindings[id];
+      else if (bindings[id]) bindings[id] = next_binding(bindings[id], true);
+      const next = { ...this.catalog, active, disabled, bindings };
       await this.store.save(next);
       this.catalog = next;
       const power = this.installed.get(id);
-      if (power) await this.powers.remove(id, power);
+      if (power) {
+        this.lifetimes.get(power)?.abort();
+        await this.powers.remove(id, power);
+      }
       this.installed.delete(id);
+      if (power && this.pages.has(power)) this.changed(id);
       return { id, disabled: !remove, removed: remove };
     });
   }
 
   async close(): Promise<void> {
     this.closed = true;
+    this.page_listeners.clear();
+    for (const power of this.installed.values()) this.lifetimes.get(power)?.abort();
     this.engine.close();
     await this.chain;
   }

@@ -31,6 +31,8 @@ export type AgentSessionConstructor = new (
  * 本地 Agent 构造参数。
  */
 export interface AgentOptions {
+  /** 按用途整体替换个人选择；未配置的用途动态继承 City。 */
+  models?: import('@downcity/type').ModelSetConfig;
   /** 在预览和实际执行时按会话入口同步提供宿主规则。仅保存在运行实例，不改变 Agent 的个人指令。 */
   resolve_session_prompt?: (session: Readonly<Pick<SessionDescriptor, "type" | "kind">>) => {
     /** 仅作用于当前会话的产品指令；留空时不额外注入。 */

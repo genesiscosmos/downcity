@@ -10,7 +10,8 @@ import { normalize_agent_role, read_context_window, type ContextWindowPolicy, ty
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { AgentApprovalMode, CityRuntime, ModelClient, AgentTool as Tool, StorageProvider, ToolCallContext, ToolHookSet, WorkspaceRuntime, SessionTurnCommittedHookValue, SessionSystemMessage } from "@downcity/type";
 import { create_instruction_system_blocks, normalize_instruction_input } from "@/agent/AgentInstructions.js";
-import { agent_model } from "@/model/ConfiguredModel.js";
+import { ModelSet, format_model_source, read_model_set, type ModelSetConfig, type DecisionModel } from '@downcity/type';
+import { agent_model, bind_model, with_model_effort } from "@/model/ConfiguredModel.js";
 import type { AgentOptions, AgentSessionConstructor } from "@/types/agent/AgentOptions.js";
 import type { AgentBehavior } from "@/types/agent/AgentBehavior.js";
 import type { AgentReconfigureInput } from "@/types/agent/AgentReconfigureInput.js";
@@ -61,6 +62,16 @@ export class Agent {
 
   /** Agent 默认模型；Turn 开始时捕获，宿主可通过 `reconfigure` 更换。 */
   private agent_model?: ModelClient;
+  private model_overrides: ModelSetConfig;
+  private resolved_chat?: { /** 选择、授权与参数共同标识一次解析。 */ key: string; /** 可复用的延迟客户端。 */ client: ModelClient };
+  /** Agent 和 Group 同级；加入任何群都不会改变当前成员的默认模型。 */
+  readonly models = new ModelSet(() => this.model_overrides, () => this.host?.models);
+
+  /** 决策独立于正式聊天。禁用或缺省时不借用其他成员或群的决策客户端。 */
+  get decision_model(): DecisionModel | undefined {
+    const selection = this.models.resolve('decision');
+    return selection ? this.host?.decision_client?.(selection) : undefined;
+  }
   /** 仅保存本层选择，不缓存 City 默认值。 */
   private window_policy?: ContextWindowPolicy;
   /** Agent 和所属 Session 共享宿主注入的地址解析方式。 */
@@ -188,6 +199,8 @@ export class Agent {
     this.resolve_model = options.resolve_model;
     this.window_policy = read_context_window(options.context_window);
     this.agent_model = agent_model(options.model, this.resolve_model);
+    this.model_overrides = read_model_set(options.models ?? {});
+    if (this.model_overrides.chat === undefined && options.model) this.project_chat(options.model);
     this.agent_approval_mode = validate_approval_mode(options.approval_mode ?? "ask");
     this.workspace = options.workspace;
     this.resolve_work_workspace = options.resolve_work_workspace;
@@ -333,7 +346,26 @@ export class Agent {
 
   /** 返回 Agent 当前的默认模型。 */
   get model(): ModelClient | undefined {
-    return this.agent_model;
+    if (this.model_overrides.chat === null) return undefined;
+    if (this.agent_model) return this.agent_model;
+    const selected = this.models.resolve('chat');
+    if (!selected) return undefined;
+    const key = JSON.stringify(selected);
+    if (this.resolved_chat?.key === key) return this.resolved_chat.client;
+    const client = this.resolve_model ? bind_model(selected, this.resolve_model, selected.binding_id)
+      : this.host?.chat_client && with_model_effort(this.host.chat_client(selected), selected.params?.reasoning_effort);
+    if (client) this.resolved_chat = { key, client };
+    return client;
+  }
+
+  /** 将宿主直接注入的对话客户端映射为可读取的地址，客户端本身不进入配置。 */
+  private project_chat(model: AgentOptions['model']): void {
+    delete this.model_overrides.chat;
+    if (!model) return;
+    if (!('stream' in model)) this.model_overrides.chat = read_model_set({ chat: model }).chat;
+    else if (model.model_reference) this.model_overrides.chat = {
+      source: format_model_source(model.model_reference), ...(model.binding_id ? { binding_id: model.binding_id } : {}),
+    };
   }
 
   /** 更新 Agent 的静态基础指令。 */
@@ -353,7 +385,8 @@ export class Agent {
    */
   reconfigure(input: AgentReconfigureInput): void {
     if (this.dispose_promise) throw new Error("Agent is disposing");
-    const next_model = Object.hasOwn(input, "model") ? agent_model(input.model, this.resolve_model) : this.agent_model;
+    const next_models = input.models === undefined ? undefined : read_model_set(input.models);
+    const next_model = Object.hasOwn(input, 'model') ? agent_model(input.model, this.resolve_model) : next_models ? undefined : this.agent_model;
     if (input.approval_mode !== undefined) this.agent_approval_mode = validate_approval_mode(input.approval_mode);
     if (input.name !== undefined) {
       this.agent_name = String(input.name || "").trim() || this.id;
@@ -366,6 +399,8 @@ export class Agent {
       this.set_instruction(input.instruction);
     }
     this.agent_model = next_model;
+    if (next_models) this.model_overrides = next_models;
+    if (Object.hasOwn(input, 'model') && next_models?.chat === undefined) this.project_chat(input.model);
   }
 
   /** 空闲时替换完整行为；保留 Agent、Session ID 与历史，旧运行句柄不可继续执行。 */

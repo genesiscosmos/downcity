@@ -88,6 +88,8 @@ export interface AgentSessionActor extends SessionDescriptor {
  * 本地 Agent 返回的公开 session 接口。
  */
 export interface AgentSession extends AgentSessionActor {
+  /** 本地按用途解析下一次调用的模型，未覆盖的用途动态继承所属 Agent。 */
+  readonly models: import("@downcity/type").ModelSet;
   /** 执行已授权的程序版本；只在本地工作会话开放，接受后返回统一 Turn 句柄。 */
   execute(input: import("@downcity/type").SessionProgramInput): Promise<AgentSessionTurnHandle>;
   /** 本地可信宿主接收；选项不进入远程输入协议。 */

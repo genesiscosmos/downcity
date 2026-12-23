@@ -135,7 +135,9 @@ export async function run_model_step(input: RunModelStepInput): Promise<{
   if (collected.finish_reason === "unknown" || (!input.allow_empty_response && !collected.text.trim() && collected.tool_calls.length === 0)) {
     throw new ModelStreamFailure(describe_unusable_response(collected, call.max_output_tokens), collector.has_partial_output());
   }
-  if (input.resolve_iui) await publish_iui_parts(collected.assistant_parts, input.resolve_iui, input.abort_signal);
+  if (input.resolve_iui) {
+    await publish_iui_parts(collected.assistant_parts, input.resolve_iui, input.abort_signal, collected.finish_reason);
+  }
   // 完整流先可靠提交，再允许任何工具开始执行；保存失败不进入请求自动重试。
   if (input.assistant_output) {
     try { await input.assistant_output.finish_step(collected.assistant_parts, input.response_context_usage?.()); }

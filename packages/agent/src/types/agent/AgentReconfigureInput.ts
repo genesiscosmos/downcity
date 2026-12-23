@@ -11,6 +11,8 @@ import type { AgentApprovalMode, ModelClient } from "@downcity/type";
 
 /** `Agent.reconfigure` 接受的增量配置。 */
 export interface AgentReconfigureInput {
+  /** 按用途整体替换个人选择；未配置的用途动态继承 City。 */
+  models?: import('@downcity/type').ModelSetConfig;
   /** 用户指定的审批策略；仅可信宿主可更新，已有 Session 后续审批立即读取新值，pending 交互继续等待。 */
   approval_mode?: AgentApprovalMode;
   /**

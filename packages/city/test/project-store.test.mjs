@@ -146,6 +146,7 @@ test("外部直接记录不依赖文件端口，已有 scope.records 不回读�
     open_scope() { throw new Error("records only"); },
   });
   assert.deepEqual(await remote.load(), approved);
+  assert.throws(() => remote.data_scope(), /project_conditional_storage_required/);
   const disabled = { ...approved, active: {}, disabled: approved.active };
   await remote.save(disabled);
   assert.equal(writes, 1);

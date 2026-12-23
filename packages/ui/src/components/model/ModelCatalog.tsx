@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { same_model } from "@downcity/type";
 import { Menu } from "../menu";
-import { TbChevronRight, TbCoin, TbInfoCircle, TbStar, TbStarFilled } from "react-icons/tb";
+import { TbCheck, TbLoader2, TbChevronRight, TbCoin, TbInfoCircle, TbStar, TbStarFilled } from "react-icons/tb";
 import type { ModelCatalogProps, ModelSummary } from "../../types/model-controls";
 import { ControlMessagesProvider, use_control_translation } from "../../lib/control-messages";
 import { format_token_count } from "../../lib/model/model_format";
@@ -33,12 +33,31 @@ export function Favorite({ model, favorite_models, on_toggle_favorite, compact }
 }
 
 /** 主操作与两个辅助按钮互为同级，打开详情和收藏不会触发模型选择。 */
-function CatalogRow({ model, selected_model, on_select, on_info, ...favorites }: Pick<ModelCatalogProps, "selected_model" | "on_select" | "favorite_models" | "on_toggle_favorite"> & {
+function CatalogRow({ model, selected_model, on_select, on_info, embedded, label, pending_model, selection_disabled, icon_id, ...favorites }: Pick<ModelCatalogProps,
+  "selected_model" | "on_select" | "favorite_models" | "on_toggle_favorite" | "embedded" | "label" | "pending_model" | "selection_disabled" | "icon_id"> & {
   /** 当前条目，保留模型来源信息。 */ model: ModelSummary;
   /** 在当前目录打开模型详情。 */ on_info(): void;
 }) {
   const t = use_control_translation("settings");
   const active = same_model(model.model, selected_model);
+  const info = <Button size="icon" aria-label={t("model_catalog.details_for", { name: model.name })} title={t("model_catalog.details")} onClick={on_info}><TbInfoCircle className="size-3.5" /></Button>;
+  if (embedded) {
+    const pending = same_model(model.model, pending_model);
+    return <List.Action class_name="group pr-3.5">
+      <button type="button" aria-pressed={on_select ? active : undefined} disabled={!!on_select && selection_disabled}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left outline-none"
+        onClick={on_select ? () => on_select(model.model) : on_info}>
+        <LLMModelIcon model_id={icon_id?.(model) ?? model.id} model_name={model.name} tags={model.tags} size_class="size-4" />
+        <span title={model.name} className="dc-surface-foreground min-w-0 flex-1 truncate text-base">{model.name}</span>
+        {label && <span className="dc-surface-muted shrink-0 text-xs">{label}</span>}
+      </button>
+      <div className="flex max-w-0 shrink-0 items-center gap-1 overflow-hidden opacity-0 group-hover:max-w-16 group-hover:opacity-100 group-focus-within:max-w-16 group-focus-within:opacity-100 [@media(hover:none)]:max-w-16 [@media(hover:none)]:opacity-100">
+        <Favorite model={model} {...favorites} compact />{info}
+      </div>
+      {pending ? <TbLoader2 aria-hidden className="pointer-events-none size-4 shrink-0 animate-spin" />
+        : active && <TbCheck aria-hidden className="pointer-events-none size-4 shrink-0" />}
+    </List.Action>;
+  }
   const efforts = format_model_reasoning(model);
   return <div data-active={active || undefined} className="dc-surface-row dc-surface-action-row group flex min-h-10 w-full items-center gap-2 px-3.5 py-1">
     <button type="button" onClick={on_select ? () => on_select(model.model) : on_info} aria-pressed={on_select ? active : undefined}
@@ -54,13 +73,13 @@ function CatalogRow({ model, selected_model, on_select, on_info, ...favorites }:
     <div className="flex shrink-0 items-center gap-1">
       <Favorite model={model} {...favorites} compact />
       {model.context_window ? <span className="dc-count rounded-chip px-1.5 text-3xs leading-4 tabular-nums">{format_token_count(model.context_window)}</span> : null}
-      <Button size="icon" aria-label={t("model_catalog.details_for", { name: model.name })} title={t("model_catalog.details")} onClick={on_info}><TbInfoCircle className="size-3.5" /></Button>
+      {info}
     </div>
   </div>;
 }
 
 /** 标题和价格独立开合，关闭弹窗的过渡结束后才释放详情。 */
-function CatalogContent({ models, selected_model, on_select, favorite_models, on_toggle_favorite, empty_text, label, show_pricing, locale, render_actions }: ModelCatalogProps) {
+function CatalogContent({ models, selected_model, on_select, favorite_models, on_toggle_favorite, empty_text, label, show_pricing, locale, render_actions, embedded, pending_model, selection_disabled, icon_id }: ModelCatalogProps) {
   const t = use_control_translation("settings");
   const common = use_control_translation("common");
   const [expanded, set_expanded] = useState(false);
@@ -71,9 +90,10 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
   const current = models.find(item => same_model(item.model, selected_model));
   const favorites = { favorite_models, on_toggle_favorite };
   const rows = () => models.map(model => <CatalogRow key={JSON.stringify(model.model)} model={model} selected_model={selected_model}
-    {...favorites} on_select={on_select} on_info={() => { set_detail(model); set_open(true); }} />);
+    {...favorites} embedded={embedded} label={label} pending_model={pending_model} selection_disabled={selection_disabled} icon_id={icon_id}
+    on_select={on_select} on_info={() => { set_detail(model); set_open(true); }} />);
   return <>
-    <List.Panel>
+    {embedded ? (models.length ? rows() : <EmptyPlaceholder size="compact" title={empty_text} />) : <List.Panel>
       {label ? <div className="overflow-hidden">
         <button type="button" className="dc-list-panel-trigger flex min-h-12 w-full items-center gap-2 px-3.5 py-2.5 text-left text-xs text-muted-foreground"
           aria-expanded={expanded} onClick={() => set_expanded(value => !value)}>
@@ -97,7 +117,7 @@ function CatalogContent({ models, selected_model, on_select, favorite_models, on
           {pricing.length ? <ModelPricingChart data={pricing} locale={locale} /> : <EmptyPlaceholder size="compact" icon={<TbCoin />} title={t("pricing.empty")} />}
         </div>}
       </>}
-    </List.Panel>
+    </List.Panel>}
     <Dialog open={open} onOpenChange={set_open} onOpenChangeComplete={visible => { if (!visible) set_detail(undefined); }}>
       <Dialog.Content size="lg" close_label={common("dialog.close")}>
         {detail && <>

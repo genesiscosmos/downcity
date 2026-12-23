@@ -85,3 +85,5 @@ export { create_local_agent, resolve_local_agent_model } from './runtime/AgentAs
 export { create_local_data, with_local_data } from './runtime/LocalData.js';
 export { LocalTownHost } from './runtime/LocalTownHost.js';
 export type { LocalHostOptions, LocalCityData } from './types/LocalHost.js';
+
+export { agent_models } from './repositories/AgentModels.js';

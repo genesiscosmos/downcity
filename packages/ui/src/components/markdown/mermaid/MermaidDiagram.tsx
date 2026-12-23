@@ -26,7 +26,7 @@ import { TriangleAlert as TbAlertTriangle, Check as TbCheck, Copy as TbCopy, Max
 import { use_markdown_streaming } from "../markdown_stream_context";
 import { use_markdown_export } from "../markdown_export_context";
 import { MermaidFullscreen } from "./MermaidFullscreen";
-import { mermaid_action_button_class_name } from "./mermaid_styles";
+import { Dialog } from "../../dialog";
 import { use_document_theme_revision } from "../use_document_theme_revision";
 import { use_markdown_translation } from "../markdown_host_context";
 
@@ -71,7 +71,8 @@ export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagra
   const [failed, set_failed] = useState(false);
   const [attempt, set_attempt] = useState(0);
   const [copied, set_copied] = useState(false);
-  const [fullscreen, set_fullscreen] = useState(false);
+  // 淡出完成前保持消息挂载，避免滚动列表提前回收 Dialog 的宿主。
+  const [retain_dialog, set_retain_dialog] = useState(false);
 
   useEffect(() => {
     const element = container_ref.current;
@@ -172,7 +173,10 @@ export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagra
         if (!is_current()) return;
         set_failed(true);
         // 半截语法保留最后一次成功图表，生成结束仍失败才回退到源码。
-        if (!streaming) set_svg("");
+        if (!streaming) {
+          set_retain_dialog(false);
+          set_svg("");
+        }
       }
     };
     const timer = window.setTimeout(() => void render_diagram(), streaming ? streaming_render_delay : 0);
@@ -197,25 +201,31 @@ export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagra
   const state = svg ? "rendered" : failed && !streaming ? "failed" : "pending";
 
   return (
-    <div ref={container_ref} className={cn("markdown-mermaid", class_name)} data-mermaid-state={state} data-chat-retain-interaction={fullscreen ? "" : undefined}>
+    <div ref={container_ref} className={cn("markdown-mermaid", class_name)} data-mermaid-state={state} data-chat-retain-interaction={retain_dialog ? "" : undefined}>
       <div ref={canvas_ref} className="markdown-mermaid-canvas" hidden={!svg} dangerouslySetInnerHTML={{ __html: svg }} />
       {svg ? (
-        <>
+        <Dialog
+          onOpenChange={(open) => { if (open) set_retain_dialog(true); }}
+          onOpenChangeComplete={(open) => { if (!open) set_retain_dialog(false); }}
+        >
           <div className="markdown-mermaid-toolbar">
             <button
               type="button"
-              className={mermaid_action_button_class_name}
+              className="markdown-mermaid-action"
               title={translate(copied ? "mermaid.copied" : "mermaid.copy_source")}
               aria-label={translate("mermaid.copy_source")}
               onClick={() => void copy_source()}
             >
               {copied ? <TbCheck aria-hidden /> : <TbCopy aria-hidden />}
             </button>
-            <button type="button" className={mermaid_action_button_class_name} title={translate("mermaid.fullscreen")} aria-label={translate("mermaid.fullscreen")} onClick={() => set_fullscreen(true)}>
+            <Dialog.Trigger className="markdown-mermaid-action" title={translate("mermaid.fullscreen")} aria-label={translate("mermaid.fullscreen")}>
               <TbMaximize aria-hidden />
-            </button>
+            </Dialog.Trigger>
           </div>
-        </>
+          <Dialog.Content size="fullscreen" hide_close aria-label={translate("mermaid.diagram")}>
+            <MermaidFullscreen svg={svg} theme_source_ref={canvas_ref} />
+          </Dialog.Content>
+        </Dialog>
       ) : state === "pending" ? (
         <div className="markdown-mermaid-pending" role={visible ? "status" : undefined} aria-label={visible ? translate("mermaid.rendering") : undefined}>
           {visible ? <span className="markdown-mermaid-spinner" aria-hidden /> : null}
@@ -229,7 +239,7 @@ export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagra
             <span className="markdown-mermaid-status-text">{translate("mermaid.render_failed")}</span>
             <button
               type="button"
-              className={`${mermaid_action_button_class_name} markdown-mermaid-retry`}
+              className="markdown-mermaid-action markdown-mermaid-retry"
               onClick={() => {
                 // 重试是用户的显式动作，先回到渲染中，让这次尝试有反馈。
                 set_failed(false);
@@ -242,8 +252,6 @@ export function MermaidDiagram({ source: raw_source, class_name }: MermaidDiagra
           <div className="markdown-mermaid-source">{source}</div>
         </div>
       ) : null}
-
-      {fullscreen && svg ? <MermaidFullscreen svg={svg} theme_source_ref={canvas_ref} on_close={() => set_fullscreen(false)} /> : null}
     </div>
   );
 }

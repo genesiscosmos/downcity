@@ -1,4 +1,5 @@
 /** 宿主资源服务装配，复用当前 City 和仓储。 */
+import { format_model_source } from '@downcity/type';
 import { create_agent_profiles } from "../../application/AgentProfiles.js";
 import { ResourceService } from '../resources/ResourceService.js';
 import type { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
@@ -6,7 +7,7 @@ import { ResourceError } from '../resources/ResourceError.js';
 import type { GroupRepository } from '../repositories/GroupRepository.js';
 import { AgentMainWorkspaces, get_agent_main_workspace_id } from './AgentMainWorkspace.js';
 import { LOCAL_TOWN_CAPABILITIES, type LocalTownHost } from './LocalTownHost.js';
-import { Group } from '@downcity/agent';
+import { Group, type GroupOptions } from '@downcity/agent';
 import type { CityCore as City } from '../../city/runtime/CityCore.js';
 import type { LocalCityData, LocalHostOptions } from '../types/LocalHost.js';
 import { assemble_agent, create_local_agent_model, create_local_workspace, resolve_local_agent_model, reload_workspace_env } from './AgentAssembly.js';
@@ -54,12 +55,18 @@ export async function sync_local_groups(groups: GroupRepository, city: City): Pr
   for (const config of groups.list()) {
     const members = config.member_agent_ids.flatMap(id => { const agent = city.agents.get(id); return agent ? [agent] : []; });
     const existing = city.groups.get(config.group_id);
-    if (existing && existing.members.length === members.length && existing.members.every((agent, index) => agent === members[index])) continue;
-    if (existing) await city.groups.remove(config.group_id);
     const model = config.model;
-    city.groups.add(new Group({ id: config.group_id, name: config.name, instruction: config.instruction, members,
-      model: model ? { decision: (input, signal) => city.town.models.decision({ model, input: { ...input }, signal }) } : undefined,
-    }));
+    const decision = model ? { source: format_model_source(model), binding_id: config.binding_id } : model;
+    const previous = existing?.models.own('decision');
+    if (existing && existing.name === config.name && (existing.instruction ?? '') === config.instruction
+      && (decision ? previous?.source === decision.source && previous.binding_id === decision.binding_id : previous === decision)
+      && existing.members.length === members.length && existing.members.every((agent, index) => agent === members[index])) continue;
+    const definition: Omit<GroupOptions, "id"> = {
+      name: config.name, instruction: config.instruction, members,
+      models: { decision },
+    };
+    if (existing) await existing.update_definition(definition);
+    else city.groups.add(new Group({ id: config.group_id, ...definition }));
   }
 }
 

@@ -8,7 +8,6 @@
  */
 
 import type { AIActionMessage } from "@downcity/downtown";
-import type { TownSourceStatus } from "@/town/types/Town.js";
 import type { PowerJsonObject, PowerJsonValue } from "@/power/index.js";
 
 
@@ -204,34 +203,4 @@ export interface ImageResultInput {
   max_wait_ms?: number;
   /** 单次轮询间隔毫秒数，默认 1500；provider 的 `poll_after_ms` 更大时以它为准。 */
   poll_interval_ms?: number;
-}
-
-/** 图片模型信息。 */
-export interface ImageModel {
-  /** Town 统一模型 ID，用于 `image_create` 的 `model` 字段。 */
-  id: string;
-  /** 原始来源连接 ID；相同模型名仍分别展示。 */
-  source_id?: string;
-  /** 来源连接的可读名称。 */
-  source_name?: string;
-  /** 本次目录实际身份绑定；执行时不可切换到其他账户。 */
-  binding_id?: string;
-  /** 模型展示名称。 */
-  name: string;
-  /** 模型说明文本。 */
-  description?: string;
-  /** 模型支持的能力列表。 */
-  modalities: string[];
-  /** 模型标签。 */
-  tags?: string[];
-  /** 模型元数据。 */
-  meta?: PowerJsonObject;
-}
-
-/** 图片模型列表结果。 */
-export interface ImageModelsResult {
-  /** 可用于图片生成的模型列表；id 为 Town 统一模型 ID。 */
-  items: ImageModel[];
-  /** 各连接本次发现状态；不可用连接不会被当成空模型来源。 */
-  sources?: TownSourceStatus[];
 }

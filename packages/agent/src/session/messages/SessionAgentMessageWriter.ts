@@ -7,7 +7,7 @@
 
 import { tool_summary_facts } from "./SessionToolSummary.js";
 import type { ModelStreamEvent, SessionAgentContent, SessionAgentErrorPart, SessionAgentMessage, SessionAgentMessagePart, SessionAgentInputPart, SessionInputContent, SessionAgentToolPart } from "@downcity/type";
-import { is_iui_start } from "@/model/IUIStream.js";
+import { complete_iui_fence, is_iui_start } from "@/model/IUIStream.js";
 import { finalize_tool } from "@/model/results/ToolTerminal.js";
 import { assert_tool_terminal, tool_part_id } from "@/model/results/ResultReference.js";
 import type { SessionAgentMessageState } from "@/session/messages/SessionAgentMessageState.js";
@@ -461,11 +461,13 @@ export class SessionAgentMessageWriter {
       const { part_id, sequence, step_id } = current_part;
       if (final_part.type === "view" && final_part.power_id === "ui" && !final_part.source_tool_call_id) {
         const data = final_part.data;
-        if (data && typeof data === "object" && !Array.isArray(data) && data.markdown === current_part.text) {
+        if (data && typeof data === "object" && !Array.isArray(data) && data.markdown === complete_iui_fence(current_part.text)) {
           return { ...final_part, part_id, sequence, step_id };
         }
       }
-      if (final_part.type === "text" && current_part.text === final_part.text) return { ...final_part, part_id, sequence, step_id };
+      if (final_part.type === "text" && final_part.text === current_part.text) {
+        return { ...final_part, part_id, sequence, step_id };
+      }
       throw this.step_snapshot_error("IUI source differs");
     }
     if (current_part.type !== final_part.type) {

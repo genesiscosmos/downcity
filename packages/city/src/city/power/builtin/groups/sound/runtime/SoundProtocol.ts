@@ -9,14 +9,12 @@
 
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { PowerJsonObject, PowerJsonValue } from "@/power/index.js";
+import type { PowerJsonValue } from "@/power/index.js";
 import type {
   SoundAsrInput,
   SoundAsrResult,
   SoundAsrSegment,
   SoundCapabilityKind,
-  SoundModel,
-  SoundModelsResult,
   SoundTtsInput,
   SoundTtsResult,
 } from "@/city/power/builtin/groups/sound/types/Sound.js";
@@ -162,54 +160,6 @@ export async function resolve_asr_input(input: {
     media_type: local.media_type,
     filename: normalize_optional_string(input.payload.filename) ?? local.filename,
   };
-}
-
-/** 归一化 JSON 对象。 */
-function normalize_json_object(value: unknown): PowerJsonObject | undefined {
-  const record = to_record(value);
-  return record ? record as PowerJsonObject : undefined;
-}
-
-/** 归一化单个语音模型。 */
-function normalize_sound_model(value: SoundModel): SoundModel | null {
-  const record = to_record(value);
-  if (!record) return null;
-  const id = normalize_optional_string(record.id);
-  if (!id) return null;
-  const modalities = Array.isArray(record.modalities)
-    ? record.modalities
-      .map((item) => normalize_optional_string(item))
-      .filter((item): item is string => Boolean(item))
-    : [];
-  if (!modalities.includes("asr") && !modalities.includes("tts")) return null;
-  const tags = Array.isArray(record.tags)
-    ? record.tags
-      .map((item) => normalize_optional_string(item))
-      .filter((item): item is string => Boolean(item))
-    : undefined;
-  const meta = normalize_json_object(record.meta);
-  return {
-    id,
-    name: normalize_optional_string(record.name) ?? id,
-    ...(normalize_optional_string(record.description)
-      ? { description: normalize_optional_string(record.description) }
-      : {}),
-    modalities,
-    ...(tags?.length ? { tags } : {}),
-    ...(meta ? { meta } : {}),
-  };
-}
-
-/** 归一化并筛选语音模型列表。 */
-export function normalize_sound_models(
-  values: SoundModel[],
-  capability?: SoundCapabilityKind,
-): SoundModelsResult {
-  const items = values
-    .map((item) => normalize_sound_model(item))
-    .filter((item): item is SoundModel => item !== null)
-    .filter((item) => !capability || item.modalities.includes(capability));
-  return { items };
 }
 
 /** 校验并归一化单个 ASR 分段。 */

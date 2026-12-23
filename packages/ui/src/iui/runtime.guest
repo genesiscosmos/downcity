@@ -34,6 +34,11 @@
       const id = parent + "/" + tag + ":" + key;
       // Functions stay here. A true marker lets the frame validator check the binding.
       const { key: ignored, ...fields } = props;
+      // Node paths start with '/', so local panel state cannot shadow a declared state name.
+      if (tag === 'Accordion' && Object.hasOwn(fields, 'defaultValue')) {
+        [fields.value, fields.onChange] = state(id, fields.defaultValue);
+        delete fields.defaultValue;
+      }
       for (const name of ['onClick', 'onChange']) {
         if (!(name in fields)) continue;
         if (typeof fields[name] !== 'function') { fields[name] = false; continue; }

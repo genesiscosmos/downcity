@@ -5,6 +5,7 @@
  * 内部运行过程。本模块描述该过程的输入、结果与持久化记录。
  */
 
+import type { GroupProgress } from "@/types/group/GroupProgress.js";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type {
   DispatchGroupProfile,
@@ -63,6 +64,8 @@ export interface GroupDispatchRuntimeOptions {
 
 /** GroupSession 提交给调度策略的一次不可变输入快照。 */
 export interface GroupDispatchInput {
+  /** 仍未收口的请求进度，和待处理消息一起恢复。 */
+  readonly progress?: GroupProgress;
   /** 当前 Group 的只读语义画像。 */
   readonly group: DispatchGroupProfile;
   /** 本次调度由用户消息还是自动传播触发。 */
