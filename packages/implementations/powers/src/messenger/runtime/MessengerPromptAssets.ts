@@ -27,7 +27,7 @@ export const FEISHU_MESSENGER_CHANNEL_PROMPT = feishuMessengerPromptText.trim();
  */
 export const TELEGRAM_MESSENGER_CHANNEL_PROMPT = telegramMessengerPromptText.trim();
 
-/** 微信私聊纯文本能力与宿主交互边界。 */
+/** 微信私聊文本、附件能力与宿主交互边界。 */
 export const WECHAT_MESSENGER_CHANNEL_PROMPT = wechat_prompt_text.trim();
 
 /** QQ 单聊及群 @ 回复约束。 */

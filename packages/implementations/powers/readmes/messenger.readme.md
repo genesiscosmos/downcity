@@ -40,7 +40,11 @@ The Agent is asked to reply only when the model recommends it with at least 80% 
 
 In **Messenger → Add Bot Account → WeChat**, enter a name and select the default Agent, then choose **扫码登录** (scan to sign in). Scan with WeChat and confirm on your phone. If prompted for pairing digits, enter the digits shown by WeChat on your phone. After confirmation, choose **保存账号** (save account). Login sessions expire after five minutes. Leaving the page or choosing Cancel cancels an unsaved login.
 
-WeChat supports direct text messages, default Agent routing and reliable message queues. The QR sign-in binds the owner automatically when it returns a user ID. Otherwise, pair in a private chat. Incoming images, files, voice, and video receive an unsupported-content notice; text in mixed messages is still accepted. Outgoing media, groups, Thread/Topic targets, reactions, and buttons are unsupported. Unsupported outgoing content is rejected before enqueueing.
+WeChat private chats support sending and receiving text, images, files, voice messages, and videos through the default Agent. QR sign-in binds the owner automatically when it returns a user ID. Otherwise, pair in a private chat. Groups, Thread/Topic targets, reactions, and buttons are unsupported.
+
+When you message the Agent, each message can include up to 10 attachments totaling 8 MiB. The Agent receives WeChat voice transcripts when available. If an attachment cannot be read, the text and other available attachments still go through.
+
+To send attachments from the Agent, use local files in the current Workspace, up to 8 MiB each. Use `voice` for WAV or SILK clips up to 60 seconds. Use `audio` to send an original audio file such as an MP3. Captions follow their attachments as text.
 
 When the Account reports an expired login, open **Settings → 重新登录** (sign in again), scan with the original WeChat identity, and choose **保存登录** (save login). This preserves the Account ID, Conversations, and routing. Network failures reconnect with Account backoff; expired authentication waits for a fresh scan.
 

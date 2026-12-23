@@ -1,6 +1,6 @@
 {
   "name": "@downcity/powers",
-  "version": "1.5.42",
+  "version": "1.5.43",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -120,6 +120,7 @@
     "nodemailer": "^10.6.1",
     "playwright-core": "^1.62.1",
     "qrcode-generator": "^2.0.4",
+    "silk-wasm": "3.7.1",
     "smol-toml": "^1.7.1",
     "ws": "^8.21.0",
     "zod": "^4.4.3"

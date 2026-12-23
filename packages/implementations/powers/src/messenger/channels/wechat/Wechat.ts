@@ -1,5 +1,5 @@
 /**
- * 个人微信 iLink 私聊文本 Connector。平台批次串行处理，游标在可靠接收后推进。
+ * 个人微信 iLink 私聊 Connector。平台批次串行处理，游标在可靠接收后推进。
  * 账号停止取消长轮询与发送；认证失效明确要求重登，网络失败交给账号生命周期退避。
  */
 import { randomUUID } from "node:crypto";
@@ -10,11 +10,12 @@ import type { WechatAccountConfig } from "../../types/MessengerAccount.js";
 import type { MessengerChannelContentParams } from "../../types/MessengerContent.js";
 import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
 import type { MessengerChannelTestResult } from "../../types/ChannelStatus.js";
-import { validate_messenger_outbound } from "../../runtime/MessengerOutboundContent.js";
+import { preflight_messenger_content } from "../ContentPreflight.js";
+import { prepare_wechat_items, receive_wechat_files } from "./WechatMedia.js";
 import { WechatApiError, wechat_request } from "./WechatApi.js";
 import { WechatState } from "./WechatState.js";
 
-/** 已规范化的入站消息，只保留文本接入所需字段。 */
+/** 已规范化的入站消息，原始媒体引用仅在当前批次有效。 */
 interface WechatInbound {
   /** 字符串消息 ID，禁止经过浮点数转换。 */
   message_id: string;
@@ -22,17 +23,17 @@ interface WechatInbound {
   peer_id: string;
   /** 当前批次的回复令牌，只写私有状态。 */
   context_token?: string;
-  /** 消息文本，非文本块不做转写或下载。 */
+  /** 来自 text_item 的原始文本。 */
   text: string;
-  /** 是否包含尚未支持的内容。 */
-  unsupported: boolean;
+  /** 待准入后处理的非文本块，禁止写入队列。 */
+  attachments: Record<string, unknown>[];
   /** 平台引用的消息 ID，可用于公开文本问答。 */
   reply_id?: string;
   /** 可用的平台消息时间。 */
   received_at?: string;
 }
 
-/** 微信文本通道，实例仅属于一个 Account 生命周期。 */
+/** 微信私聊通道，实例仅属于一个 Account 生命周期。 */
 export class WechatChannel extends BaseMessengerChannel implements MessengerConnector {
   /** 私有文件包含游标和按对端隔离的令牌。 */
   private readonly state: WechatState;
@@ -97,31 +98,45 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
 
   /** 普通文本统一经过私有上下文发送出口。 */
   protected async sendTextToPlatform(params: ChannelSendTextParams): Promise<void> {
-    if (params.messageThreadId || (params.chatType && !["private", "direct"].includes(params.chatType))) throw new Error("微信只支持私聊文本");
+    if (params.messageThreadId || (params.chatType && !["private", "direct"].includes(params.chatType))) throw new Error("微信只支持私聊");
     await this.send_text(params.chatId, params.text);
   }
 
-  /** 整体预检后合并为一个纯文本请求，避免多块发送的部分成功重放。 */
-  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<void> {
-    validate_messenger_outbound("wechat", { account_id: this.account.account_id, chat_id: params.chatId,
-      ...((params.thread_id || params.messageThreadId) ? { thread_id: params.thread_id || String(params.messageThreadId) } : {}) }, params.content);
-    const text = params.content.map((block) => block.type === "text" ? block.text : "").join("\n");
-    await this.sendTextToPlatform({ ...params, text });
+  /** 消息与附件共用私聊校验、取消信号和发送回执。 */
+  protected async sendContentToPlatform(params: MessengerChannelContentParams): Promise<string | undefined> {
+    if (params.chatType && !["private", "direct"].includes(params.chatType)) throw new Error("微信只支持私聊");
+    return (await this.send_blocks(params)) || undefined;
   }
 
-  /** 每个发送任务都登记，取消后不允许开始新的请求。 */
   private send_text(peer_id: string, text: string): Promise<string> {
+    return this.send_blocks({ chatId: peer_id, content: [{ type: "text", text }], attachment_roots: [] });
+  }
+
+  /** 整批预检和上传完成后再按顺序发送。平台部分确认时明确提示，避免重放。 */
+  private send_blocks(params: MessengerChannelContentParams): Promise<string> {
     const operation = (async () => {
-      this.controller.signal.throwIfAborted();
+      const signal = this.controller.signal;
+      signal.throwIfAborted();
       if (this.login_required) throw new Error("微信登录已失效，请重新扫码登录");
-      const context_token = this.state.context(peer_id);
-      if (!context_token) throw new Error("没有该微信私聊的回复上下文，请先从微信发送消息");
-      const response = await this.request("sendmessage", { msg: {
-        from_user_id: "", to_user_id: peer_id, client_id: `downcity_${randomUUID()}`,
-        message_type: 2, message_state: 2, context_token,
-        item_list: [{ type: 1, text_item: { text } }],
-      } });
-      return string_id(response.message_id);
+      const peer_id = params.chatId;
+      if (!this.state.context(peer_id)) throw new Error("没有该微信私聊的回复上下文，请先从微信发送消息");
+      const blocks = await preflight_messenger_content(params, "wechat");
+      const items = await prepare_wechat_items(blocks, peer_id, signal, body => this.request("getuploadurl", body));
+      let message_id = "";
+      for (const [index, item] of items.entries()) {
+        signal.throwIfAborted();
+        try {
+          const response = await this.request("sendmessage", { msg: {
+            from_user_id: "", to_user_id: peer_id, client_id: `downcity_${randomUUID()}`,
+            message_type: 2, message_state: 2, context_token: this.state.context(peer_id), item_list: [item],
+          } });
+          message_id = string_id(response.message_id);
+        } catch (error) {
+          if (index) throw new Error(`微信已确认前 ${index} 条，第 ${index + 1} 条未确认，请核对后再发送`);
+          throw error;
+        }
+      }
+      return items.length === 1 ? message_id : "";
     })();
     this.sends.add(operation);
     void operation.then(() => this.sends.delete(operation), () => this.sends.delete(operation));
@@ -172,13 +187,13 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
     }
   }
 
-  /** 身份与准入先于引用处理及 Agent 调度；非文本只明确提示，不下载附件。 */
+  /** 身份与准入先于引用处理及 Agent 调度；只有纯文本可回答交互，媒体在准入后下载。 */
   private async receive(raw: unknown): Promise<void> {
     const signal = this.controller.signal;
     const message = normalize_inbound(raw, this.account.bot_id);
     if (!message || this.state.is_handled(message.peer_id, message.message_id)) return;
     if (message.context_token) this.state.save_context(message.peer_id, message.context_token);
-    const access = await this.evaluateIncomingAccess({ pairing: message.text?.trim() === "/pair", chatId: message.peer_id, chatType: "private", user_id: message.peer_id });
+    const access = await this.evaluateIncomingAccess({ pairing: !message.attachments.length && message.text.trim() === "/pair", chatId: message.peer_id, chatType: "private", user_id: message.peer_id });
     signal.throwIfAborted();
     if (!access.allowed) {
       // 准入结论已持久化；提示失败不能让拒绝消息阻塞整个轮询批次。
@@ -187,7 +202,7 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
         text: this.buildAccessBlockedText({ result: access }) }).catch(() => undefined);
       return;
     }
-    if (message.reply_id && message.text && !message.unsupported) {
+    if (message.reply_id && message.text && !message.attachments.length) {
       const response = await this.connector_context.receive_interaction({ chat_id: message.peer_id, chat_type: "private",
         user_id: message.peer_id, message_id: message.reply_id, event_id: message.message_id, text: message.text });
       signal.throwIfAborted();
@@ -197,22 +212,22 @@ export class WechatChannel extends BaseMessengerChannel implements MessengerConn
         return;
       }
     }
-    if (message.unsupported) {
-      // 混合内容先可靠接收文本，再记录处理结论，避免失败重放时丢失正文。
-      if (message.text) {
-        await this.enqueueMessage({ is_owner: access.is_owner, chatId: message.peer_id, chatType: "private", message_id: message.message_id,
-          user_id: message.peer_id, text: `${message.text}\n\n[微信附件尚未支持，未读取附件内容]`, receivedAt: message.received_at });
-        signal.throwIfAborted();
-      }
+    const { files, notes, failed } = await receive_wechat_files(message.attachments, this.dataPath, signal);
+    const body = [message.text, ...notes].filter(Boolean).join("\n");
+    if (body.trim() || files.length) {
+      const text = [body || "[微信附件]", failed ? "[部分微信内容未读取]" : ""].filter(Boolean).join("\n");
+      await this.enqueueMessage({ is_owner: access.is_owner, chatId: message.peer_id, chatType: "private", message_id: message.message_id,
+        user_id: message.peer_id, text, receivedAt: message.received_at, ...(files.length ? { files } : {}) });
+    } else if (failed) {
       await this.enqueueAuditMessage({ chatId: message.peer_id, message_id: message.message_id, user_id: message.peer_id,
-        text: "微信入站包含未支持的媒体内容，附件未读取" });
-      signal.throwIfAborted();
-      this.state.mark_handled(message.peer_id, message.message_id);
-      await this.send_text(message.peer_id, "当前微信通道支持私聊文本，暂不支持图片、文件、语音或视频。请发送文字。").catch(() => { this.logger.warn("微信未支持内容的提示未获投递确认"); });
-      return;
+        text: "微信附件未能读取" });
     }
-    if (message.text.trim()) await this.enqueueMessage({ is_owner: access.is_owner, chatId: message.peer_id, chatType: "private", message_id: message.message_id,
-      user_id: message.peer_id, text: message.text, receivedAt: message.received_at });
+    signal.throwIfAborted();
+    if (message.attachments.length) this.state.mark_handled(message.peer_id, message.message_id);
+    if (failed) {
+      await this.send_text(message.peer_id, "有内容未能读取，请检查格式或分开发送。每条消息最多 10 个附件，合计不超过 8 MiB。")
+        .catch(() => { this.logger.warn("微信附件提示未获投递确认"); });
+    }
   }
 }
 
@@ -233,7 +248,8 @@ function normalize_inbound(raw: unknown, bot_id: string): WechatInbound | undefi
   const ref = items.map((item) => item.ref_msg as { /** 引用服务端 ID，不从显示文本猜测。 */ svr_id?: unknown } | undefined).find((item) => item?.svr_id);
   const received_at = typeof source.create_time_ms === "number" && Number.isFinite(source.create_time_ms)
     && source.create_time_ms > 0 && source.create_time_ms < 8.64e15 ? new Date(source.create_time_ms).toISOString() : undefined;
-  return { message_id, peer_id, text: texts.join("\n"), unsupported: !items.length || items.some((item) => item.type !== 1 || typeof (item.text_item as { /** 平台文本字段。 */ text?: unknown } | undefined)?.text !== "string"),
+  const attachments = items.filter(item => item.type !== 1 || typeof (item.text_item as Record<string, unknown> | undefined)?.text !== "string");
+  return { message_id, peer_id, text: texts.join("\n"), attachments,
     ...(typeof source.context_token === "string" && source.context_token ? { context_token: source.context_token } : {}),
     ...(ref ? { reply_id: string_id(ref.svr_id) } : {}), received_at };
 }
