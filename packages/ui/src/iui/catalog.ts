@@ -51,7 +51,7 @@ export const catalog = {
   Separator: component(),
   Text: text,
   Badge: text,
-  Button: component({}, 'text', { onClick: 'function', action: 'object' }),
+  Button: component({}, 'text', { onClick: 'function', action: 'object', submit: 'object' }),
   Input: input,
   Textarea: input,
   Checkbox: toggle,
@@ -67,10 +67,16 @@ export const catalog = {
   LineChart: chart,
   AreaChart: chart,
   PieChart: chart,
-  Submit: component({ label: 'string', data: 'object' }),
 };
 
 export type ComponentName = keyof typeof catalog;
+
+/** 编译声明和 Worker 帧必须遵守相同的单一行为约束。 */
+export function check_button(has: (name: string) => boolean) {
+  if (Object.keys(catalog.Button.optional).filter(has).length !== 1) {
+    throw new SyntaxError('Button requires exactly one of onClick, action or submit');
+  }
+}
 
 /** Markdown is internal only. Never resolve model-supplied names on the prototype. */
 export function definition(tag: string): Component {

@@ -53,6 +53,13 @@ export interface BlockCallSite extends Partial<SessionCallContext> {
   /** 上游取消信号。 */
   readonly abort_signal?: AbortSignal;
 
+  /** 正式消息点击没有模型 Tool Part；这里仅接收经过校验的单次审批，缺少端口时拒绝。 */
+  readonly confirm_view_action?: (input: {
+    /** 实际请求审批的 Block 名称。 */ readonly block: string;
+    /** 实际请求审批的 Action 名称。 */ readonly action: string;
+    /** 通过 Action schema 后交给用户核对的参数快照。 */ readonly input: BlockJsonValue;
+  }) => Promise<boolean>;
+
   /** 上游交互端口；缺失时注入拒绝式实现。 */
   readonly interactions?: SessionInteractionPort;
 }

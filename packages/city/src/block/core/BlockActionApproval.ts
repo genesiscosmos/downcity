@@ -6,7 +6,7 @@
  * - 审批走调用方注入的 `interactions.approval`，动作实现不读取审批模式，也不自己发起交互。
  * - 所有入口都提供交互端口：无 Session 的入口由 `BlockCall` 注入拒绝式实现，而它不提供
  *   `approval`，因此「无人在场」不需要单独分支：缺少审批端口时一律明确失败，不静默放行。
- * - 审批必须归属到真实的模型工具调用；缺失 `tool_call_id` 时不放行，也不生成 pending Interaction。
+ * - 正式视图使用宿主独立审批；模型审批必须归属到真实的工具调用；缺失 `tool_call_id` 时不放行，也不生成 pending Interaction。
  */
 
 import type { BlockActionResult } from "@/block/index.js";
@@ -49,6 +49,17 @@ export async function request_block_action_approval(input: {
   readonly site: BlockCallSite;
 }): Promise<BlockActionApprovalDenial | undefined> {
   const action_label = `${input.block_name}.${input.action_name}`;
+  // 消息点击不属于模型 Tool Part，不能复用当时的自动审批或向已结束的 Turn 追加交互。
+  if (input.site.confirm_view_action) {
+    try {
+      const approved = await input.site.confirm_view_action({
+        block: input.block_name, action: input.action_name,
+        input: redact_public_value(input.payload, input.site.interactions),
+      });
+      if (approved === true && !input.site.abort_signal?.aborted) return;
+    } catch { /* 宿主关闭或无法确认时按拒绝处理。 */ }
+    return denial(`Block action "${action_label}" was not approved.`);
+  }
   // 拒绝式交互端口只有 request、没有 approval，因此这里同时覆盖「无 Session 入口」
   // 与「入口未接入审批」两种情况。
   const approval = input.site.interactions?.approval;

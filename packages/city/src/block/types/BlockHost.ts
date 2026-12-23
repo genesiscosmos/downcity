@@ -8,6 +8,7 @@
 import type { BlockTown } from "@/block/types/BlockTown.js";
 import type { BlockInteractionHost } from "./BlockInteraction.js";
 import type {
+  BlockContext,
   BlockLogger,
   BlockSessionMutation,
   BlockSessionPromptContent,
@@ -16,6 +17,13 @@ import type {
 } from "./BlockContext.js";
 import type { BlockJsonObject, BlockJsonValue } from "./Json.js";
 import type { BlockNotificationPublisher } from "./BlockNotification.js";
+
+/** 正式视图中静态声明的公开 Block Action；不包含宿主身份或权限。 */
+export interface BlockViewAction {
+  /** 已注册 Block 的名字。 */ readonly block: string;
+  /** Block 的公开 Action 名字。 */ readonly action: string;
+  /** 从已发布源码恢复的完整静态参数。 */ readonly input: BlockJsonObject;
+}
 
 /** Block 注册的一个页面业务动作。 */
 export interface BlockHostAction {
@@ -96,17 +104,14 @@ export interface BlockHostAgent {
 export interface BlockHostSystem extends BlockInteractionHost {
   /** 仅向 UI Block 提供；按原消息的 Session 绑定工作区，不接受页面指定的执行上下文。 */
   readonly view_actions?: {
-    /** 当前工作区是否具备本地消息动作执行条件。 */
-    available(agent_id: string, workspace_id: string): boolean;
-    /** 执行已由 UI Block 核对来源的静态动作；不向视图返回命令输出。 */
-    run(input: {
+    /** 发布前在当前会话检查公开动作、可用性和参数，不执行操作。 */
+    available(context: BlockContext, declaration: BlockViewAction): Promise<boolean>;
+    /** 执行已由 UI Block 核对来源的静态动作；不向视图返回执行结果。 */
+    run(input: BlockViewAction & {
       /** 原消息所属 Agent。 */ readonly agent_id: string;
       /** 原消息所属 Session 的存储类型。 */ readonly session_type: string;
       /** 原消息所属 Session。 */ readonly session_id: string;
       /** 从已发布的消息读取的来源轮次。 */ readonly turn_id: string;
-      /** 通过能力清单校验的 Block。 */ readonly block: string;
-      /** 通过能力清单校验的动作名。 */ readonly action: string;
-      /** 来自正式源码的静态参数。 */ readonly input: Record<string, string>;
     }): Promise<void>;
   };
   /** 读取本机稳定身份与基础资料，不涉及登录账号和记忆正文。 */

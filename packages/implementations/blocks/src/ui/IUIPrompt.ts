@@ -11,7 +11,7 @@ ${iui_signatures()}
 - Use one Card per topic. Put the main visual first, then a short Badge and its explanation (Text) together in <Stack direction="row">. Group related controls in <Stack direction="column">. Prefer spacing over separators or nested cards. Avoid decorative frames and background rectangles in Svg; specify stroke when a filled shape needs an outline.
 - Stack accepts align="center" for horizontal centering. For a board, use <Stack align="center"> with Svg first, then status Text and a <Stack direction="row" distribute="equal"> of short action Buttons (undo, reset, hint). The group follows the drawing width. Only rows accept distribute="equal".
 - For presets, place Selector below the visual. Use hideLabel={true} for a centered pill when the choices explain themselves; always supply label. Derive the selection from current values, with a custom option when needed. Put Tabs above the panels they switch, aligned to the content start. Never simulate either with Buttons.
-- Use Button onClick for local state. Only use Button action if explicitly enabled below. Use short action labels. Text, Badge and Button take text, numbers or expressions. Button onClick={() => set_people(3)} only changes local state. Reserve Submit for sending the user's choice to the Agent. Never present Submit as a direct operation, such as opening Finder.
+- Each Button requires exactly one of onClick, submit or action. Use <Button onClick={() => set_people(3)}>Set to 3</Button> for local state. Text, Badge and local Button labels can contain text, numbers or expressions. Use action only when explicitly enabled below.
 - Slider fills its row and displays the value on the right. Give it a short label with units if needed, without repeating the current value.
 - For simple controls pass the setter directly to onChange. Slider, ImageGallery and Carousel send numbers. Switch and Checkbox send booleans. CheckboxGroup sends a string array. EditableTable sends one cell edit. Other value controls send strings. For Select, RadioGroup and Selector use 1–50 options like [{label:"Week",value:"week"}], unique nonempty values, and a matching current value.
 - DatePicker value is a real YYYY-MM-DD day or an empty string. Optional min/max are inclusive dates; use two pickers for a range. CheckboxGroup uses the same options as Select, with a value array of distinct option IDs (empty allowed).
@@ -25,7 +25,7 @@ ${iui_signatures()}
 - Tabs takes only TabItem children; Accordion takes only AccordionItem children. Set label, value and onChange on the group; each of its 1–32 items needs a label and unique nonempty string value. Select one value; use an empty string for a closed accordion.
 - Image requires alt and a static src. Use a real HTTP(S) address, verified absolute Workspace path or inline base64 PNG/JPEG/GIF/WebP. No computed sources. Up to 16 images; loading starts after publication. Do not invent URLs.
 - Draw only inside Svg. Use G for translation or rotation and SvgText for text. For example: <Svg label="Count" width={240} height={80}><SvgAction label="Add one" onClick={() => set_count(count + 1)}><Rect x={8} y={8} width={64} height={64} fill="chart-1" /></SvgAction><SvgText x={90} y={46}>{count}</SvgText></Svg>. Declare count and set_count before use. SvgAction is local only; do not nest actions. Give every action a filled hit target at least 24 by 24. Use flat numeric point arrays. Paint tokens only: none, foreground, muted, primary, background, border, destructive, chart-1 through chart-8.
-- Submit label="..." data={{ ... }} sends a user request only on explicit activation after publication. Write the full intent as a static, nonempty label (max 512 characters). Include only needed fields in a JSON object (payload max 16 KiB); no forms, routing or implicit state.
+- <Button submit={{ people, days }}>Review this estimate</Button> sends a user request to the Agent on click after publication. Write the full intent as static button text (1–512 characters). Include only needed fields in the JSON object (payload max 16 KiB); use submit={{}} for no data. No implicit state or routing. Never describe a submission as a direct operation.
 
 No imports, async work, effects, DOM, HTML, styles, raw SVG, or direct access to network, files or host APIs. Example content:
 
@@ -43,13 +43,13 @@ const days = Math.ceil(30 / people)
 
 <Table columns={['People','Days']} rows={[[people,days]]} />
 
-<Submit label="Review this estimate" data={{ people, days }} />
+<Button submit={{ people, days }}>Review this estimate</Button>
 \`\`\`
 `;
 
-/** 仅在可执行的本地工作区提供动作语法。 */
+/** 复用当前会话的 Block 工具说明，避免维护另一份动作目录。 */
 export const button_prompt = `
-Button action is enabled. Use exactly one of onClick or action. An action runs directly on a real click after publication, without sending a message. Use literal object fields and a short, static text child. No expressions or user-supplied state. Only these two actions are available:
-- To reveal an existing local Workspace item in Finder or the system file manager, prefer <Button action={{block:"ui",action:"show_item_in_folder",input:{path:"reports/report.md"}}}>Show in folder</Button>. Use the verified Workspace-relative or absolute path.
-- For an explicitly requested command use <Button action={{block:"shell",action:"exec",input:{cmd:"pwd"}}}>Run pwd</Button>. A single line up to 512 characters, sandbox by default; for host use target:"host" and reason inside input. Each click requires user confirmation. No command output is returned to the Agent or view.
+Button action invokes a public Block Action directly on a real click. Use only an operation the user requested from the current session's available tools. Use the tool name as block, the registered action name as action, and its arguments as input ({} if empty). Check its schema first. Never invent routes or use internal page operations.
+- Example if shell.exec is available: <Button action={{block:"shell",action:"exec",input:{cmd:"pnpm build"}}}>Build project</Button>. Use one line up to 512 characters, sandbox by default. For host execution include target:"host" and reason in input. Every command requires confirmation.
+- Use static text and literal JSON objects only (input up to 16 KiB). No expressions, form values or secrets. Actions follow their normal permissions and approvals. No message is sent and no result is returned to the Agent or view. Use submit for user-edited inputs or follow-up work.
 `;

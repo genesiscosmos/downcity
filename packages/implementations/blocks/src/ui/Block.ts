@@ -4,7 +4,7 @@ import { iui_catalog_id } from "./ViewProtocol.js";
 import type { BlockDefinition, BlockSessionHooks, BlockContext, BlockLifecycleContext } from "@downcity/city/block";
 import { SESSION_HOOK_POINTS, iui_fence_source, is_closed_iui_fence, validate_session_view_content } from "@downcity/type";
 import { validate_iui_images } from "./IUIImages.js";
-import { activate_button, supports_button } from "./ButtonAction.js";
+import { activate_button } from "./ButtonAction.js";
 import { button_prompt, iui_prompt } from "./IUIPrompt.js";
 import { UIResourceFeedback } from "./ResourceFeedback.js";
 import { submit_ui_action } from "./SubmitAction.js";
@@ -22,10 +22,6 @@ export class UIBlock implements BlockDefinition {
 
   /** 当前城市为正式视图提供的执行端口。 */
   private view_actions?: BlockLifecycleContext["system"]["view_actions"];
-
-  private buttons_available(context: BlockContext) {
-    return !!context.workspace && !!this.view_actions?.available(context.agent.id, context.workspace.id);
-  }
 
   /** 宿主专用动作不进入模型工具目录，所有反馈目标需再次验证 canonical 来源。 */
   initialize(context: BlockLifecycleContext): void {
@@ -49,9 +45,10 @@ export class UIBlock implements BlockDefinition {
           fallback_text: content.match(/<[A-Z]\w*\s+(?:title|label)=["']([^"'\n]{1,200})["']/)?.[1]?.trim() || "Interactional UI",
         };
         validate_session_view_content(view);
-        const { submissions, images, actions } = compile_iui(content);
-        if (actions.length && (!this.buttons_available(context) || !actions.every(supports_button))) return value;
-        if (submissions.some(label => !label.trim() || label.length > 512)) return value;
+        const { images, actions } = compile_iui(content);
+        for (const declaration of actions) {
+          if (!await this.view_actions?.available(context, declaration)) return value;
+        }
         if (images.length && await validate_iui_images(context, images)) return value;
         return view;
       }],
@@ -59,5 +56,8 @@ export class UIBlock implements BlockDefinition {
   };
 
   /** 新界面仅使用 IUI；保留历史消息已记录的资源反馈。 */
-  async system(context: BlockContext): Promise<string> { return iui_prompt + (this.buttons_available(context) ? button_prompt : "") + (await this.resource_feedback?.system(context) ?? ""); }
+  async system(context: BlockContext): Promise<string> {
+    const buttons = this.view_actions && context.workspace && context.session ? button_prompt : "";
+    return iui_prompt + buttons + (await this.resource_feedback?.system(context) ?? "");
+  }
 }

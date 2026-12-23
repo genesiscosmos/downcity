@@ -25,9 +25,9 @@ export type InteractionalUIProps = {
   initial_state?: Record<string, unknown>;
   /** Receives local snapshots after a complete, validated frame; never submits them. */
   on_state_change?: (values: Record<string, unknown>) => void;
-  /** 仅处理用户激活的已发布动作按钮；不作为 Submit 回调的替代。 */
+  /** 用户点击时接收已发布的静态 Block Action 声明。 */
   on_button_action?: (action: IUIButtonAction) => unknown;
-  /** Called from a user-activated Submit control, never from sandbox code. */
+  /** Called from a user-activated submit button, never from sandbox code. */
   on_action?: (action: IUIAction) => unknown;
   /** Map a declared image to an approved address after publication. Omission or null shows alt text. */
   resolve_image?: (source: string) => string | null;
@@ -132,7 +132,7 @@ function Control({ item, host }: NodeProps): ReactNode {
   const { tag, id, props, children } = item;
   const label = String(props.label ?? '');
   // Busy changes only affect text synchronization and submission, never charts or static content.
-  const track_busy = tag === 'Input' || tag === 'Textarea' || tag === 'Submit' || (tag === 'Button' && !!props.action);
+  const track_busy = tag === 'Input' || tag === 'Textarea' || (tag === 'Button' && !!(props.action || props.submit));
   const read_busy = () => track_busy && session.read().busy;
   const busy = useSyncExternalStore(track_busy ? session.subscribe : ignore_updates, read_busy, read_busy);
   switch (tag) {
@@ -192,6 +192,13 @@ function Control({ item, host }: NodeProps): ReactNode {
       return /[<\[]|:\/\/|```/.test(text) ? <span key={id} style={{ whiteSpace: 'pre-wrap' }}>{text}</span> : <MarkdownView key={id} layout="embedded" text={text} />;
     }
     case 'Button':
+      if (props.submit) {
+        const request = { label: children.join(''), data: props.submit as Record<string, unknown> };
+        return <Button key={id} className="dc-iui-action" type="button" variant="primary" size="action"
+          disabled={!on_action || !published || busy || submitting} onClick={event => {
+            if (event.isTrusted && published && on_action) void session.submit(request, on_action);
+          }}>{request.label}</Button>;
+      }
       if (props.action) {
         const execute = host.on_button_action;
         const action = { label: children.join(''), ...props.action as Omit<IUIButtonAction, 'label'> };
@@ -201,7 +208,7 @@ function Control({ item, host }: NodeProps): ReactNode {
           }}>{action.label}</Button>;
       }
       return <Button key={id} className="dc-iui-action" type="button" variant="default" disabled={submitting}
-      onClick={() => session.change(id)}>{children.join('')}</Button>;
+        onClick={() => session.change(id)}>{children.join('')}</Button>;
     case 'Checkbox': return <Checkbox key={id} label={label} checked={Boolean(props.checked)} disabled={submitting} onCheckedChange={checked => session.change(id, checked)} />;
     case 'Switch': return <label key={id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <Switch aria-label={label} checked={Boolean(props.checked)} disabled={submitting}
@@ -254,10 +261,6 @@ function Control({ item, host }: NodeProps): ReactNode {
         step={Number(props.step ?? 1)} value={Number(props.value)} disabled={submitting}
         onValueChange={value => session.change(id, Number(value))} />
     </div>;
-    case 'Submit': return <Button key={id} className="dc-iui-action" type="button" variant="primary" size="action"
-      disabled={!on_action || !published || busy || submitting} onClick={() => {
-        if (published && on_action) void session.submit({ label, data: props.data as Record<string, unknown> }, on_action);
-      }}>{label}</Button>;
     default: return tag satisfies never;
   }
 }

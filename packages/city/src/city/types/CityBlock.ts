@@ -120,6 +120,8 @@ export interface CityBlockHost {
     /** 执行目录。 */ readonly cwd: string;
     /** 即将交给 Shell 的完整命令。 */ readonly cmd: string;
   }): Promise<boolean>;
+  /** 用户在正式消息中触发的 Block Action 审批；仅对本次点击生效。 */
+  confirm_view_action?: import("@/block/types/BlockCallSite.js").BlockCallSite["confirm_view_action"];
   /** Product-owned directory adapter; core never scans a user home implicitly. */
   directory?: {
     /** Load a Block or explicit collection root and complete registration. */

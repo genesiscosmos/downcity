@@ -310,7 +310,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
   }
 
   /** 读取指定 block 定义。 */
-  get_block(block_id: string): unknown | null {
+  get_block(block_id: string): BlockDefinition | null {
     return this.registry.get(block_id);
   }
 
@@ -537,8 +537,9 @@ export class CityBlockRuntime implements BlockRuntimeHost {
           return options.user.update(input.display_name.trim());
         },
         ...create_block_session_host(block_id, this.options.runtime_access, this.execution_profiles),
-        ...(block_id === "ui" && options.host?.confirm_view_shell && options.host.show_item_in_folder
-          ? { view_actions: create_view_actions(options, this) } : {}),
+        ...(block_id === "ui" ? {
+          view_actions: create_view_actions(options, this, (site, name) => this.registry.availability(this, site, name)),
+        } : {}),
         register_interaction_management: (authority) => {
           if (block_id !== "messenger") throw new Error("Interaction management is Messenger-only");
           const release = this.interaction_management.register(authority);

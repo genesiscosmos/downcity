@@ -1,7 +1,7 @@
 /** Treat even JSON returned by the guest as untrusted. No component receives a props spread. */
 import { validate_drawing } from './drawing_rules';
 import { icon_names } from './rich_rules';
-import { accepts_text, check_child, check_stack, definition, item_limit } from './catalog';
+import { accepts_text, check_button, check_child, check_stack, definition, item_limit } from './catalog';
 import type { Frame, Tree, ViewNode } from './types';
 
 function require_valid(value: unknown): asserts value {
@@ -34,7 +34,7 @@ function calendar_day(value: unknown): value is string {
 const icons = new Set<string>(icon_names);
 
 /** Check computed data before mapping it to the SDK. Structural bounds also limit DOM size. */
-function validate_props({ tag, props, children }: ViewNode, labels: string[]) {
+function validate_props({ tag, props, children }: ViewNode) {
   require_valid(typeof tag === 'string' && Array.isArray(children));
   const spec = definition(tag === 'Markdown' ? 'Text' : tag);
   if (spec.children === 'none') require_valid(!children.length);
@@ -47,7 +47,7 @@ function validate_props({ tag, props, children }: ViewNode, labels: string[]) {
     else if (expected === 'object') require_valid(record(field));
     else require_valid(expected === typeof field);
   }
-  const { direction, label, data, min = 0, max = 100, step = 1, value, options, columns, rows, series } = props;
+  const { direction, label, min = 0, max = 100, step = 1, value, options, columns, rows, series } = props;
   if ('label' in props) require_valid(nonempty(label));
   switch (tag) {
     case 'Stack': check_stack(direction ?? 'column', props.align, props.distribute); break;
@@ -120,7 +120,6 @@ function validate_props({ tag, props, children }: ViewNode, labels: string[]) {
       }
       break;
     }
-    case 'Submit': require_valid(typeof label === 'string' && labels.includes(label) && record(data)); break;
   }
 }
 
@@ -151,9 +150,11 @@ export function validate_frame(frame: Frame, labels: string[], images: string[],
       require_valid(typeof id === 'string' && id.length <= 1024 && !ids.has(id) && record(props));
       ids.add(id);
       if (tag === 'Image') require_valid(++image_count <= 16 && nonempty(props.src) && images.includes(props.src));
-      if (tag === 'Submit') require_valid(nonempty(props.label) && labels.includes(props.label));
       if (tag === 'Button') {
-        require_valid(Object.hasOwn(props, 'onClick') !== Object.hasOwn(props, 'action'));
+        check_button(name => Object.hasOwn(props, name));
+        if (Object.hasOwn(props, 'submit')) {
+          require_valid(children.length === 1 && nonempty(children[0]) && labels.includes(children[0]));
+        }
         if (Object.hasOwn(props, 'action')) {
           require_valid(record(props.action) && children.length === 1 && typeof children[0] === 'string');
           const declaration = JSON.stringify({ label: children[0], ...props.action });
@@ -173,7 +174,7 @@ export function validate_frame(frame: Frame, labels: string[], images: string[],
       }
       const { id, tag, children } = item;
       try {
-        validate_props(item, labels);
+        validate_props(item);
         check_child(parent, tag);
         const limit = item_limit(tag);
         if (limit) require_valid(children.length >= 1 && children.length <= limit);

@@ -21,8 +21,8 @@ export async function submit_ui_action(host: BlockLifecycleContext, raw: unknown
   if (source !== undefined) {
     // 只信任正式源码中的静态意图。动态 data 作为用户提供的 JSON，不参与路由。
     const { context } = action.payload;
-    if ("form_values" in action.payload || !context || typeof context !== "object" || Array.isArray(context)) throw new Error("IUI Submit requires only a JSON object context");
-    if (action.intent !== action.label || !compile_iui(source).submissions.includes(action.label)) throw new Error("Unknown IUI Submit intent");
+    if ("form_values" in action.payload || !context || typeof context !== "object" || Array.isArray(context)) throw new Error("Button submit requires only a JSON object context");
+    if (action.intent !== action.label || !compile_iui(source).submissions.includes(action.label)) throw new Error("Unknown Button submit intent");
   }
   const receipt = await host.system.prompt_agent_session({
     actor: { kind: "user", user_id: "local" }, agent_id: input.agent_id, type: input.session_type,

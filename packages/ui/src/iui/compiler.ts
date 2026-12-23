@@ -9,7 +9,7 @@ import { IuiEmitter } from "./compiler/emit.ts";
 type CompiledIui = {
   /** 可由 QuickJS 求值的函数表达式，接收节点构造器和状态访问器。 */
   program: string;
-  /** 按源码顺序收集的所有 Submit 静态标签，包含条件分支中的声明。 */
+  /** 按源码顺序收集的所有提交按钮的静态文本，包含条件分支中的声明。 */
   submissions: string[];
   /** 静态按钮清单，供宿主核对正式来源。 */
   actions: import("./types").IUIButtonAction[];

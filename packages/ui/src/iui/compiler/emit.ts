@@ -2,8 +2,8 @@
  * 仅改写 Babel 已定位的状态调用和 JSX。其余 JavaScript 原样保留，
  * 因此字符串、模板、注释和控制流不需要第二套语法或代码生成器。
  */
-import type { IUIButtonAction } from "../types";
-import { accepts_text, check_child, check_stack, definition, item_limit } from "../catalog";
+import type { IUIButtonAction, IUIButtonValue } from "../types";
+import { accepts_text, check_button, check_child, check_stack, definition, item_limit } from "../catalog";
 import { parse, type ParserOptions } from "@babel/parser";
 
 type Statement = ReturnType<typeof parse>["program"]["body"][number];
@@ -35,30 +35,49 @@ function literal_type(value: Expression): string | undefined {
   }
 }
 
-/** 只读取命名属性，不执行表达式或展开对象；用同一份规范化声明生成程序和清单。 */
-function button_action(value: Extract<Expression, { type: "ObjectExpression" }>) {
-  function fields(object: typeof value) {
-    const result = new Map<string, Expression>();
-    for (const prop of object.properties) {
-      if (prop.type !== "ObjectProperty" || prop.computed || prop.shorthand
-        || (prop.key.type !== "Identifier" && prop.key.type !== "StringLiteral")
-        || (prop.value.type !== "StringLiteral" && prop.value.type !== "ObjectExpression")) throw new SyntaxError("Expected static action fields");
-      const key = prop.key.type === "Identifier" ? prop.key.name : prop.key.value;
-      if (result.has(key) || Object.hasOwn(Object.prototype, key)) throw new SyntaxError("Invalid action key");
-      result.set(key, prop.value);
+/** 从语法树读取纯 JSON；不执行表达式，也不让同名字段在生成 JavaScript 时互相覆盖。 */
+function static_value(node: Expression, depth = 0): IUIButtonValue {
+  if (depth > 16) throw new SyntaxError("Button action too deep");
+  switch (node.type) {
+    case "StringLiteral": case "BooleanLiteral": return node.value;
+    case "NullLiteral": return null;
+    case "NumericLiteral": if (Number.isFinite(node.value)) return node.value; break;
+    case "UnaryExpression":
+      if (node.operator === "-" && node.argument.type === "NumericLiteral" && Number.isFinite(node.argument.value)) {
+        // JSON 传输会把 -0 写成 0，声明快照也必须持有相同的值。
+        return node.argument.value === 0 ? 0 : -node.argument.value;
+      }
+      break;
+    case "ArrayExpression": return node.elements.map(item => {
+      if (!item || item.type === "SpreadElement") throw new SyntaxError("Expected static array elements");
+      return static_value(item, depth + 1);
+    });
+    case "ObjectExpression": {
+      const fields: Record<string, IUIButtonValue> = {};
+      for (const prop of node.properties) {
+        if (prop.type !== "ObjectProperty" || prop.computed || prop.shorthand
+          || (prop.key.type !== "Identifier" && prop.key.type !== "StringLiteral")) throw new SyntaxError("Expected named static fields");
+        const key = prop.key.type === "Identifier" ? prop.key.name : prop.key.value;
+        if (Object.hasOwn(fields, key) || ["__proto__", "prototype", "constructor"].includes(key)) throw new SyntaxError("Invalid Button action key");
+        fields[key] = static_value(prop.value as Expression, depth + 1);
+      }
+      return fields;
     }
-    return result;
   }
-  const outer = fields(value);
-  const block = outer.get("block"), action = outer.get("action"), input = outer.get("input");
-  if (outer.size !== 3 || block?.type !== "StringLiteral" || !block.value.trim() || action?.type !== "StringLiteral"
-    || !action.value.trim() || input?.type !== "ObjectExpression") throw new SyntaxError("Expected { block, action, input }");
-  const args: Record<string, string> = {};
-  for (const [name, field] of fields(input)) {
-    if (field.type !== "StringLiteral") throw new SyntaxError("Expected static string inputs");
-    args[name] = field.value;
+  throw new SyntaxError("Expected static Button action JSON");
+}
+
+/** 路由和输入都来自同一份静态声明，组件库不依赖宿主的 Block 目录。 */
+function button_action(value: Extract<Expression, { type: "ObjectExpression" }>): Omit<IUIButtonAction, "label"> {
+  const fields = static_value(value) as Record<string, IUIButtonValue>;
+  const { block, action, input } = fields;
+  const name = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/;
+  if (Object.keys(fields).length !== 3 || typeof block !== "string" || !name.test(block)
+    || typeof action !== "string" || !name.test(action) || !input || typeof input !== "object" || Array.isArray(input)) {
+    throw new SyntaxError("Expected { block, action, input }");
   }
-  return { block: block.value, action: action.value, input: args };
+  if (new TextEncoder().encode(JSON.stringify(input)).length > 16384) throw new SyntaxError("Button action input too large");
+  return { block, action, input };
 }
 
 /** 一份文档共用提交清单和复杂度预算，状态绑定仅在对应的 JS 块中有效。 */
@@ -127,17 +146,20 @@ export class IuiEmitter {
       if (name !== "key" && !Object.hasOwn(allowed, name)) throw new SyntaxError(`Unknown ${tag} attribute: ${name}`);
       if (props.has(name)) throw new SyntaxError(`Duplicate ${tag} attribute: ${name}`);
       const value = attr.value?.type === "JSXExpressionContainer" ? attr.value.expression : attr.value;
-      if (tag === "Button" && name === "action") {
+      if (tag === "Button" && (name === "action" || name === "submit")) {
         const child = node.children[0];
-        if (node.children.length !== 1 || child?.type !== "JSXText" || !value || value.type !== "ObjectExpression") {
-          throw new SyntaxError("Button action requires a static label and object");
-        }
+        if (node.children.length !== 1 || child?.type !== "JSXText") throw new SyntaxError(`Button ${name} requires static text`);
         const label = jsx_text(child.value);
-        const action = button_action(value);
-        if (!label.trim() || label.length > 512 || this.actions.length >= 32) throw new SyntaxError("Invalid action button");
-        this.actions.push({ label, ...action });
-        props.set(name, JSON.stringify(action));
-        continue;
+        if (!label.trim() || label.length > 512) throw new SyntaxError("Invalid button label");
+        if (name === "action") {
+          if (value?.type !== "ObjectExpression" || this.actions.length >= 32) throw new SyntaxError("Invalid action button");
+          const action = button_action(value);
+          this.actions.push({ label, ...action });
+          props.set(name, JSON.stringify(action));
+          continue;
+        }
+        // 提交意图固定，数据表达式随本地状态求值。
+        this.submissions.push(label);
       }
       if (tag === "Image" && name === "src") {
         if (value?.type !== "StringLiteral" || !is_image_source(value.value)) {
@@ -145,10 +167,6 @@ export class IuiEmitter {
         }
         this.images.add(value.value);
         if (this.images.size > 16) throw new RangeError("Too many IUI image sources");
-      }
-      if (tag === "Submit" && name === "label") {
-        if (value?.type !== "StringLiteral" || !value.value.trim()) throw new SyntaxError("Submit requires a static label");
-        this.submissions.push(value.value);
       }
       if (!value && (name === "checked" || name === "hideLabel")) {
         props.set(name, "true");
@@ -172,9 +190,7 @@ export class IuiEmitter {
         props.set(name, `(${this.javascript(source, value, depth + 1)})`);
       }
     }
-    if (tag === "Button" && props.has("onClick") === props.has("action")) {
-      throw new SyntaxError("Button requires exactly one of onClick or action");
-    }
+    if (tag === "Button") check_button(name => props.has(name));
     if (stack) check_stack(stack.direction, stack.align, stack.distribute);
     for (const name of Object.keys(spec.required)) {
       if (!props.has(name)) throw new SyntaxError(`Missing ${tag}.${name}`);

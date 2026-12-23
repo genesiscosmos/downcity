@@ -18,7 +18,7 @@ const days = Math.ceil(30 / people)
 
 <Text>{people} 人，预计 {days} 个工作日</Text>
 
-<Submit label="请检查这份排期" data={{ people, days }} />
+<Button submit={{ people, days }}>请检查这份排期</Button>
 ```
 ````
 
@@ -30,7 +30,7 @@ const days = Math.ceil(30 / people)
 | --- | --- |
 | `Stack` | `direction="column"` 纵向排列，`direction="row"` 横向排列。 |
 | `Text` | 在子内容中混排文字和表达式。 |
-| `Button` | `onClick` 更新本地状态；`action` 执行宿主动作。两者只能选一个，按钮文字写在标签之间。 |
+| `Button` | `onClick` 更新本地状态，`action` 直接调用 Block Action，`submit` 向 Agent 提交请求。三者必选其一。 |
 | `Slider` | 提供 `label`、`min`、`max`、`step` 和 `value`，`onChange` 接收数字。 |
 | `Input`、`Textarea` | 提供 `label`、`value`，`onChange` 接收字符串。 |
 | `Checkbox`、`Switch` | 提供 `label`、`checked`，`onChange` 接收布尔值。 |
@@ -49,13 +49,14 @@ const days = Math.ceil(30 / people)
 | `Image` | 传静态 `src` 和 `alt`，仅在正式发布后由宿主解析，失败时显示替代文字。 |
 | `Svg`、`G`、`SvgAction` | 指定画布宽、高与标签。`SvgAction` 的 `onClick` 只改变本地状态，支持键盘操作，不允许嵌套。 |
 | `Circle`、`Rect`、`Line`、`Path`、`Polyline`、`Polygon`、`SvgText` | 只在绘图容器内使用，采用 SDK 主题颜色。 |
-| `Submit` | 用静态 `label` 写清请求，`data` 只包含要提交的 JSON 对象。 |
 
 编辑时按行 ID 更新对应单元格。用 `Button` 和数组操作增删、排序，映射 `ListItem` 时使用 `key={row.id}`，列表为空时改用 `Text`。这样排序后行操作仍指向原记录。
 
-在 Desktop 本地工作区中，点击已发布的动作按钮可直接定位文件或目录，例如 `<Button action={{ block: "ui", action: "show_item_in_folder", input: { path: "reports/report.md" } }}>在 Finder 中显示</Button>`。路径相对于工作区根目录，也可以使用工作区内的绝对路径。按钮文字和参数必须是固定字符串。`shell.exec` 仅支持单行命令，默认使用沙箱，每次执行都要确认命令、目标和目录。这些操作不会向 Agent 发送请求。
+`action` 直接调用当前会话可用的公开 Block Action。`block` 和 `action` 指定名称，`input` 是符合该操作参数定义的固定 JSON 对象（最多 16 KiB），无参数时写 `{}`。需要读取表单值时用 `submit`。点击后按该操作的权限和审批规则执行，不会向 Agent 发消息，也不会把结果返回给 Agent 或视图。
 
-`Submit` 在正式发布后才可用。组件数据校验失败时，其他控件仍可操作。修正数据后恢复显示和提交。标签最长 512 个字符；提交内容限 16 KiB，不自动附带其他字段或本地状态。对话接收请求后，后续执行仍遵循当前会话的审批规则。
+例如，`<Button action={{ block: "shell", action: "exec", input: { cmd: "pnpm build" } }}>构建项目</Button>` 请求执行固定的单行命令（最多 512 个字符）。默认使用沙箱，宿主机执行时填写 `target: "host"` 和 `reason`。每次点击都要确认命令、目标和目录。
+
+`action` 和 `submit` 仅在界面通过校验并发布后可用，按钮文字必须是固定文本（1–512 个字符）。`submit` 使用按钮文字作为请求意图，值为可引用本地状态的 JSON 对象，提交内容限 16 KiB。只发送明确列出的字段，没有数据时使用 `submit={{}}`。
 
 ## 预览与限制
 

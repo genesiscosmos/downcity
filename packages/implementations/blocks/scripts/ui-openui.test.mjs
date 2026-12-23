@@ -14,7 +14,7 @@ const content = [
   '```iui-js\nconst [people, set_people] = useState(3)\nconst days = Math.ceil(30 / people)\n```',
   '<Slider label="团队人数" min={1} max={10} step={1}\n  value={people} onChange={set_people} />',
   '<Text>{people} 人，预计 {days} 天</Text>',
-  '<Submit label="检查排期" data={{ people, days }} />',
+  '<Button submit={{ people, days }}>检查排期</Button>',
 ].join('\n\n');
 
 const block = new UIBlock();
@@ -40,10 +40,10 @@ test("禁止远程调用、未知组件、未完成描述；字符串中的同�
 });
 
 test('未闭合、空内容、无效提交和不可用本地图片不得发布', async () => {
-  for (const value of ['```iui\n<Text>Draft</Text>', '```iui\n \n```',
-    '```iui\n<Submit label="' + 'a'.repeat(513) + '" data={{}} />\n```']) {
+  for (const value of ['```iui\n<Text>Draft</Text>', '```iui\n \n```']) {
     assert.equal(await publish(value), value);
   }
+  await assert.rejects(publish('```iui\n<Button submit={{}}>' + 'a'.repeat(513) + '</Button>\n```'), /Invalid button label/);
   await assert.rejects(publish('```iui\n<Missing />\n```'));
   const image = '```iui\n<Image src="/no-workspace/image.png" alt="test" />\n```';
   assert.equal(await hook({ value: image, context: { call: { abort_signal: new AbortController().signal } } }), image);
