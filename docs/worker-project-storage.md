@@ -1,15 +1,15 @@
-# Worker Power 项目存储与升级
+# Worker Block 项目存储与升级
 
 ## 哪一份代码生效
 
-新工程使用 `index.ts`，具名导出只读 `actions`；辅助模块留在 `src/`。本机完成审批安装后，`powers/<id>/power.toml` 保存工程描述、入口、依赖和文件清单，`index.ts` 与辅助文件是可编辑副本。预览仅记录待审版本，不注册 Power。手工写入文件、复制另一个目录、改写版本字段或删除文件都不能发布、停用或恢复 Power。
+新工程使用 `index.ts`，具名导出只读 `actions`；辅助模块留在 `src/`。本机完成审批安装后，`blocks/<id>/block.toml` 保存工程描述、入口、依赖和文件清单，`index.ts` 与辅助文件是可编辑副本。预览仅记录待审版本，不注册 Block。手工写入文件、复制另一个目录、改写版本字段或删除文件都不能发布、停用或恢复 Block。
 
 生效版本由原有 ProjectStore 的 `generated/catalog` 记录决定。默认本机 Provider 使用 `city.db` 的 `downcity_records` 表，作用域仍是 `city/generated`。历史版本、作者、已批准快照和启停指针一起条件提交；不保存预览样例或结果。外部 `records()` 和 `scope.records` 优先，纯文件后端保留加锁的 `catalog.json`。不提供文件能力的宿主只保存记录。记录保存的是批准后的版本，不是每次审批交互的完整审计日志。
 
 ## 如何编辑
 
-1. 用 `city.powers.inspect({ id, version })` 核对生效版本、完整文件和受影响规则数。以 `power.toml` 的 `files` 清单为准，不要递归打包整个目录。旧辅助文件可能仍在，`data/`、`.runtime/` 和配置不属于工程源码。
-2. 还原 `project = { name, files, reads, instructions? }`。`entry` 是副本路径，`source_entry` 是原工程的虚拟路径。旧 `src/power.ts` 映射到本机 `index.ts`，提交旧工程时仍把内容放回原键；切换成新键需要调整相对导入并重新审批。`package_json` 保存原始 `package.json` 文本，不在宿主安装依赖。`kind = "legacy-body"` 是旧函数体，只能按历史版本运行；若要编辑为新工程，先改成具名导出的模块再预览。
+1. 用 `city.blocks.inspect({ id, version })` 核对生效版本、完整文件和受影响规则数。以 `block.toml` 的 `files` 清单为准，不要递归打包整个目录。旧辅助文件可能仍在，`data/`、`.runtime/` 和配置不属于工程源码。
+2. 还原 `project = { name, files, reads, instructions? }`。`entry` 是副本路径，`source_entry` 是原工程的虚拟路径。旧 `src/block.ts` 映射到本机 `index.ts`，提交旧工程时仍把内容放回原键；切换成新键需要调整相对导入并重新审批。`package_json` 保存原始 `package.json` 文本，不在宿主安装依赖。`kind = "legacy-body"` 是旧函数体，只能按历史版本运行；若要编辑为新工程，先改成具名导出的模块再预览。
 3. 对完整工程调用 `preview`，提供每个 Action 的样例及只读依赖替身。核对结果后通过 `install` 或 `update` 审批，更新同时核对 `expected_version` 与 `affected_rules`。单独检查绑定旧版本的 Hook；不会自动转绑。
 4. `disable` 停用，`enable` 只恢复指定的停用版本；`remove` 撤销指针但保留历史和文件。不要用删除文件替代这些操作。
 
@@ -25,4 +25,4 @@
 
 存储端必须支持 `StorageRecords.atomic_if(checks, changes)`。同一事务核对目录快照、所有已读记录及回执不存在，全部匹配才写入一条新修订与操作回执。缺失记录由 `undefined` 表示，与 JSON `null` 不同。本机 SQLite 提供此能力。缺少条件事务的 Provider 可预览，安装记录工程时会返回 `project_conditional_storage_required`。目录变动也可能使待确认计划失效，需重新读取并确认。
 
-`views` 保存在工程入口源码的批准快照中。Desktop 的页面授权 `page_grants` 只对本机用户和对应工作区有效，撤权不删除记录。重启或同版本启用后保留授权，旧页面实例的调用代次失效；升级时清空页面和 Agent 两类授权。页面与 Work 共用条件提交，表单还检查固定的目标主键和编辑前快照。页面刷新只广播 Power ID，不携带业务记录。
+`views` 保存在工程入口源码的批准快照中。Desktop 的页面授权 `page_grants` 只对本机用户和对应工作区有效，撤权不删除记录。重启或同版本启用后保留授权，旧页面实例的调用代次失效；升级时清空页面和 Agent 两类授权。页面与 Work 共用条件提交，表单还检查固定的目标主键和编辑前快照。页面刷新只广播 Block ID，不携带业务记录。

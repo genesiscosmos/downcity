@@ -4,7 +4,7 @@ import type { AgentActivityPresentation, AgentToolIdentity } from "../../types/a
 import type { ActivityQuestion, ActivityReadableDetail, ActivityText } from "../../types/activity-readable";
 import { activity_item_limit, activity_text_limit, bounded_text, redact_private, object_value, read_input, text_value } from "./activity_detail_shared.ts";
 
-/** 本批覆盖的闭集，不让 Power 进入非 Power 适配器。 */
+/** 本批覆盖的闭集，不让 Block 进入非 Block 适配器。 */
 const builtin_names = new Set(["read", "write", "edit", "grep", "find", "ask_user"]);
 /** 用于折叠行的有限长度目标；正文保留完整目标。 */
 function target_of(part: SessionAgentToolPart): string {
@@ -76,7 +76,7 @@ function read_question_detail(part: SessionAgentToolPart): ActivityReadableDetai
   return detail;
 }
 
-/** 在稳定身份判定之后覆盖非 Power 工具；其他活动保持已有规则。 */
+/** 在稳定身份判定之后覆盖非 Block 工具；其他活动保持已有规则。 */
 export function resolve_builtin_activity(part: SessionAgentToolPart, identity: AgentToolIdentity, base: AgentActivityPresentation): AgentActivityPresentation {
   if (identity.kind !== "builtin" || !builtin_names.has(part.tool_name)) return base;
   const output = part.detail === "summary" ? part.summary : object_value(part.output);

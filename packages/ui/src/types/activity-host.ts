@@ -1,4 +1,4 @@
-/** 活动领域适配边界；共享 UI 不依赖 Desktop、Power 注册表或网络客户端。 */
+/** 活动领域适配边界；共享 UI 不依赖 Desktop、Block 注册表或网络客户端。 */
 import type { ComponentType, ReactNode } from "react";
 import type { ActivityRowProps } from "./activity-row";
 import type { AgentActivityPart } from "./chat-blocks";
@@ -9,10 +9,10 @@ import type { AgentActivityVisualKind } from "./activity";
 export interface ActivityHost {
   /** 当前语言标识；传给宿主领域适配器，不影响传输。 */
   locale?: string;
-  /** 已确认的 Power 名、标题与可选图标地址。 */
-  powers?: ReadonlyMap<string, {
-    /** Power 面向用户的标题。 */ title: string;
-    /** 已授权的 Power 图标资源地址。 */ icon_url?: string;
+  /** 已确认的 Block 名、标题与可选图标地址。 */
+  blocks?: ReadonlyMap<string, {
+    /** Block 面向用户的标题。 */ title: string;
+    /** 已授权的 Block 图标资源地址。 */ icon_url?: string;
   }>;
   /** 可选的状态边界组件；可适配阅读状态并在明确展开时启动读取，行结构继续使用共享 ActivityRow。 */
   row_component?: ComponentType<ActivityRowProps & {
@@ -30,8 +30,8 @@ export interface ActivityHost {
     render: (detail: import("@downcity/type").SessionAgentToolPart) => ReactNode): ReactNode;
   /** 领域摘要与懒详情；返回 undefined 使用公共 canonical 展示，null 表示隐藏。 */
   describe?(part: AgentActivityPart, group_summary: boolean): ActivityRowSummary | null | undefined;
-  /** Power 或类型图标；返回 undefined 使用共享的类型图标。 */
-  render_icon?(kind: AgentActivityVisualKind, power_name?: string): ReactNode;
+  /** Block 或类型图标；返回 undefined 使用共享的类型图标。 */
+  render_icon?(kind: AgentActivityVisualKind, block_name?: string): ReactNode;
   /** 可信资源入口；省略时只展示路径，不赋予浏览器本地文件权限。 */
   render_file?(path: string, label: string): ReactNode;
 }

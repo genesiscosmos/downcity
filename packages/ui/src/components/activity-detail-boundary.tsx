@@ -1,4 +1,4 @@
-/** 领域详情的共享错误边界；单个 Power 展示失败不卸载整条会话。 */
+/** 领域详情的共享错误边界；单个 Block 展示失败不卸载整条会话。 */
 import { Component, type ReactNode } from "react";
 /** 只持有当前详情的局部失败状态，不重试业务或执行工具。 */
 export class ActivityDetailBoundary extends Component<{

@@ -4,11 +4,11 @@
  * 关键点（中文）
  * - 该文件只描述本机 RPC 的线协议，不包含 socket 或业务执行逻辑。
  * - Client 与 Server 共享同一份 request/frame 类型，避免协议两边漂移。
- * - Power 控制协议与 RemoteAgent 传输都由 City 持有，Agent 不感知传输层。
+ * - Block 控制协议与 RemoteAgent 传输都由 City 持有，Agent 不感知传输层。
  */
 
-import type { PromptPowerEvent, PromptPowerResult } from "@downcity/type";
-import type { RemotePromptInput } from "@/types/remote/PromptPowerTransport.js";
+import type { PromptBlockEvent, PromptBlockResult } from "@downcity/type";
+import type { RemotePromptInput } from "@/types/remote/PromptBlockTransport.js";
 import type {
   AgentInteractionChange,
   AgentListInteractionsInput,
@@ -71,17 +71,17 @@ type RpcRequestPayload =
     }
   | {
       /** 请求关联标识。 */ id: string;
-      /** 请求级执行通道建立。 */ method: "sdk.powers.open";
+      /** 请求级执行通道建立。 */ method: "sdk.blocks.open";
       /** 执行所属会话。 */ params: { /** Session 标识。 */ session_id: string; /** 来源分区。 */ type: string; /** 客户端预先登记的订阅标识。 */ subscription_id: string };
     }
   | {
       /** 请求关联标识。 */ id: string;
-      /** 提交调用结果。 */ method: "sdk.powers.result";
-      /** 调用所属通道与结果。 */ params: { /** 通道标识。 */ channel_id: string; /** 返回结果。 */ result: PromptPowerResult };
+      /** 提交调用结果。 */ method: "sdk.blocks.result";
+      /** 调用所属通道与结果。 */ params: { /** 通道标识。 */ channel_id: string; /** 返回结果。 */ result: PromptBlockResult };
     }
   | {
       /** 请求关联标识。 */ id: string;
-      /** 关闭执行通道。 */ method: "sdk.powers.close";
+      /** 关闭执行通道。 */ method: "sdk.blocks.close";
       /** 目标通道。 */ params: { /** 通道标识。 */ channel_id: string };
     }
   | {
@@ -332,35 +332,35 @@ type RpcRequestPayload =
   | {
       /** 请求 id，用于匹配响应。 */
       id: string;
-      /** 列出 power catalog。 */
-      method: "internal.powers.catalog";
+      /** 列出 block catalog。 */
+      method: "internal.blocks.catalog";
     }
   | {
       /** 请求 id，用于匹配响应。 */
       id: string;
-      /** 列出 power 状态。 */
-      method: "internal.powers.list";
+      /** 列出 block 状态。 */
+      method: "internal.blocks.list";
     }
   | {
       /** 请求 id，用于匹配响应。 */
       id: string;
-      /** 检查 power 可用性。 */
-      method: "internal.powers.availability";
-      /** power 参数。 */
+      /** 检查 block 可用性。 */
+      method: "internal.blocks.availability";
+      /** block 参数。 */
       params: {
-        /** power 名称。 */
-        power_name: string;
+        /** block 名称。 */
+        block_name: string;
       };
     }
   | {
       /** 请求 id，用于匹配响应。 */
       id: string;
-      /** 执行 power action。 */
-      method: "internal.powers.action";
-      /** power action 参数。 */
+      /** 执行 block action。 */
+      method: "internal.blocks.action";
+      /** block action 参数。 */
       params: {
-        /** power 名称。 */
-        power_name: string;
+        /** block 名称。 */
+        block_name: string;
         /** action 名称。 */
         action_name: string;
         /** action payload。 */
@@ -446,7 +446,7 @@ export interface RpcReadyFrame {
 /**
  * RPC 事件帧。
  */
-export type RpcEventFrame = RpcSessionEventFrame | RpcPowerEventFrame | RpcInteractionEventFrame;
+export type RpcEventFrame = RpcSessionEventFrame | RpcBlockEventFrame | RpcInteractionEventFrame;
 
 /** 绑定 Agent 的 canonical Interaction 变化，不混入 Session mutation。 */
 export interface RpcInteractionEventFrame {
@@ -456,10 +456,10 @@ export interface RpcInteractionEventFrame {
 }
 
 /** 只发给提供方 socket 的执行控制帧。 */
-export interface RpcPowerEventFrame {
-  /** 独立于普通 Session 事件的帧类型。 */ type: "power-event";
+export interface RpcBlockEventFrame {
+  /** 独立于普通 Session 事件的帧类型。 */ type: "block-event";
   /** 客户端订阅标识。 */ subscription_id: string;
-  /** 执行控制消息。 */ event: PromptPowerEvent;
+  /** 执行控制消息。 */ event: PromptBlockEvent;
 }
 
 /** 普通 Session 事件帧。 */

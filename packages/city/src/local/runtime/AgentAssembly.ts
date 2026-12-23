@@ -5,7 +5,7 @@ import { SshWorkspace } from '@downcity/workspace-ssh';
 import type { WorkspaceRuntime } from '@downcity/type/workspace';
 import { resolve_workspace_ssh_access, resolve_local_agent_env, type LocalAgentConfig, type LocalWorkspaceConfig } from '../product.js';
 import type { LocalHostOptions } from '../types/LocalHost.js';
-import type { LocalPowerPlatform } from '../powers/LocalPowerPlatform.js';
+import type { LocalBlockPlatform } from '../blocks/LocalBlockPlatform.js';
 import {
   Agent,
   DeferredModelClient,
@@ -17,11 +17,11 @@ import { AskQuestionsTool } from "@downcity/agent/tools";
 import { Shell, Workspace } from "../../index.js";
 import os from 'node:os';
 
-/** 统一合并持久身份、Power 行为和宿主注入的执行能力。 */
-export function create_local_agent(config: LocalAgentConfig, powers: LocalPowerPlatform,
-  defaults: Parameters<LocalPowerPlatform['agent_behavior']>[1],
+/** 统一合并持久身份、Block 行为和宿主注入的执行能力。 */
+export function create_local_agent(config: LocalAgentConfig, blocks: LocalBlockPlatform,
+  defaults: Parameters<LocalBlockPlatform['agent_behavior']>[1],
   runtime: Pick<AgentOptions, 'workspace' | 'resolve_model' | 'resolve_session_prompt' | 'resolve_work_workspace' | 'prepare_work_session'>): Agent {
-  const behavior = powers.agent_behavior(config, defaults);
+  const behavior = blocks.agent_behavior(config, defaults);
   return new Agent({
     ...behavior,
     ...runtime,
@@ -39,8 +39,8 @@ export function create_local_agent(config: LocalAgentConfig, powers: LocalPowerP
 }
 
 /** 独立宿主按 Town 绑定解析模型。 */
-export function assemble_agent(config: LocalAgentConfig, powers: LocalPowerPlatform, town: Town): Agent {
-  return create_local_agent(config, powers, { model: create_local_agent_model(config, town), tools: create_agent_tools() }, {
+export function assemble_agent(config: LocalAgentConfig, blocks: LocalBlockPlatform, town: Town): Agent {
+  return create_local_agent(config, blocks, { model: create_local_agent_model(config, town), tools: create_agent_tools() }, {
     resolve_model: (ref, binding_id) => create_bound_model(ref, town, undefined, binding_id),
   });
 }

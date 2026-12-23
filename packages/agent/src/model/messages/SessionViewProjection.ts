@@ -1,4 +1,4 @@
-/** Power 输出的模型历史投影：保留 canonical 原始参数，模型只读取已发布内容摘要。 */
+/** Block 输出的模型历史投影：保留 canonical 原始参数，模型只读取已发布内容摘要。 */
 import type { JsonValue, SessionMessage } from "@downcity/type";
 
 /** 读取当前消息中由可信执行来源关联的展示摘要。 */
@@ -14,7 +14,7 @@ export function published_view_summaries(message: SessionMessage): ReadonlyMap<s
 }
 
 /**
- * 已发布内容只压缩描述字段，保留 Power 调用 envelope 与其余参数。
+ * 已发布内容只压缩描述字段，保留 Block 调用 envelope 与其余参数。
  *
  * 不能把整个 input 替换为摘要：模型需要知道 action 已经执行过。
  * 未识别的业务形状原样返回；原始参数始终保存在 canonical Tool Part。
@@ -27,7 +27,7 @@ export function project_published_tool_input(input: JsonValue | undefined, summa
     return { ...input, args: { ...args, content: omitted } };
   }
   if (is_object(args.spec)) {
-    return { ...input, args: { ...args, spec: { _downcity_projection: "published_power_content", summary } } };
+    return { ...input, args: { ...args, spec: { _downcity_projection: "published_block_content", summary } } };
   }
   return input;
 }

@@ -18,11 +18,11 @@ import { reject_failed_session_turn } from "./SessionTurnFailure.js";
 import { finalize_session_execution } from "./SessionTurnFinalization.js";
 import { execute_program_stage, program_checkpoint, program_namespace, program_prompt, resume_program } from "./SessionProgram.js";
 import type { SessionProgramSubmission } from "@/types/sdk/SessionProgram.js";
-import type { PromptPowerDescriptor, SessionActionEvent, SessionInteractionLifecycle, SessionInteractionPort } from "@downcity/type";
+import type { PromptBlockDescriptor, SessionActionEvent, SessionInteractionLifecycle, SessionInteractionPort } from "@downcity/type";
 import type { AgentSessionPromptInput, NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle, AgentSessionTurnResult } from "@/types/sdk/AgentSessionTurn.js";
-import { describe_prompt_powers, set_turn_prompt_powers, clear_turn_prompt_powers } from "@/session/input/PromptPowers.js";
+import { describe_prompt_blocks, set_turn_prompt_blocks, clear_turn_prompt_blocks } from "@/session/input/PromptBlocks.js";
 import { latest_session_input, read_prompt_input, session_input_facts, type SessionInputFact } from "./SessionInputFacts.js";
 import { normalize_prompt, assert_prompt_binding, persist_prompt_input, resolve_idempotent_prompt } from "./SessionPromptInputs.js";
 import type { SessionStepExecutionInput, SessionTurnExecutionResult } from "@/types/session/SessionExecution.js";
@@ -125,7 +125,7 @@ export class SessionLoop {
   private readonly failed_releases: Array<() => void> = [];
   private active_turn: ActiveSessionTurnState | null = null;
   /** 尚未完成 canonical 接收的幂等 Prompt，防止进程内并发重复入队。 */
-  private readonly pending_bindings = new Map<string, PromptPowerDescriptor[] | SessionProgramSubmission["binding"]>();
+  private readonly pending_bindings = new Map<string, PromptBlockDescriptor[] | SessionProgramSubmission["binding"]>();
   private readonly pending_request_handles = new Map<string, Promise<AgentSessionTurnHandle>>();
   /** 手动重试与输入接收共用 Session 的步骤检查点。 */
   readonly model_retry: SessionModelRetryControl;
@@ -230,7 +230,7 @@ export class SessionLoop {
   async prompt_input(input: AgentSessionPromptInput): Promise<AgentSessionTurnHandle> {
     return await this.receive_prompt(input, true);
   }
-  /** 所有接收入口共享取消、Powers 快照及 callback 校验。 */
+  /** 所有接收入口共享取消、Blocks 快照及 callback 校验。 */
   private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
     const normalized = normalize_prompt(input, force_input, this.completions);
     timing?.bind(normalized);
@@ -270,7 +270,7 @@ export class SessionLoop {
     const pending_actor = identity ? this.pending_actors.get(identity.turn_id) : undefined;
     if (pending_actor && !same_session_prompt_actor(pending_actor, input.actor)) throw new Error("request_id belongs to a different Session prompt actor");
     const owner = this.occupation.occupied_by;
-    if (owner && input.powers?.length && !pending_actor) throw new Error("Prompt Powers can only be installed when starting a Turn");
+    if (owner && input.blocks?.length && !pending_actor) throw new Error("Prompt Blocks can only be installed when starting a Turn");
     this.model_retry.notify_input();
     const release = this.occupation.acquire(input.actor, this.session_id, this.current_turn_id());
     if (identity) this.pending_actors.set(identity.turn_id, input.actor);
@@ -379,9 +379,9 @@ export class SessionLoop {
       return await this.enqueue_prompt(input, undefined, undefined, options?.on_queued);
     }
     const pending_handle = this.pending_request_handles.get(request_identity.turn_id);
-    const binding = input.program?.binding ?? describe_prompt_powers(input.powers ?? []);
+    const binding = input.program?.binding ?? describe_prompt_blocks(input.blocks ?? []);
     if (pending_handle) {
-      if (!isDeepStrictEqual(this.pending_bindings.get(request_identity.turn_id), binding)) throw new Error(input.program ? "request_id already belongs to a different program version or input" : "request_id already belongs to different Prompt Powers or query");
+      if (!isDeepStrictEqual(this.pending_bindings.get(request_identity.turn_id), binding)) throw new Error(input.program ? "request_id already belongs to a different program version or input" : "request_id already belongs to different Prompt Blocks or query");
       const handle = await pending_handle;
       input.abort_signal?.throwIfAborted();
       return handle;
@@ -429,9 +429,9 @@ export class SessionLoop {
       });
     }
     // 已丢失执行方的请求只能失败收口，不允许通过重试接管未知副作用。
-    const lost_powers = persisted_message?.meta?.powers !== undefined;
+    const lost_blocks = persisted_message?.meta?.blocks !== undefined;
     // 稳定身份属于输入；检查点合并可能把它绑定到另一条实际 Turn。
-    return await this.enqueue_prompt(lost_powers ? { ...input, powers: undefined } : input, persisted_message
+    return await this.enqueue_prompt(lost_blocks ? { ...input, blocks: undefined } : input, persisted_message
       ? { ...request_identity, turn_id: persisted_message.message.turn_id ?? request_identity.turn_id }
       : request_identity, persisted_message ?? undefined, options?.on_queued);
   }
@@ -710,13 +710,13 @@ export class SessionLoop {
       return;
     }
 
-    if (active_turn.turn_context && input.powers?.length) {
-      set_turn_prompt_powers(active_turn.turn_context, input.powers);
+    if (active_turn.turn_context && input.blocks?.length) {
+      set_turn_prompt_blocks(active_turn.turn_context, input.blocks);
     }
     active_turn.prompt_started = true;
     try {
-      if (persisted_message?.meta?.powers !== undefined) {
-        throw new Error("Caller Power execution was interrupted; automatic replay is unavailable");
+      if (persisted_message?.meta?.blocks !== undefined) {
+        throw new Error("Caller Block execution was interrupted; automatic replay is unavailable");
       }
       if (!input.program) await this.require_model(turn_context);
       await receive(false);
@@ -736,7 +736,7 @@ export class SessionLoop {
       await this.fail_active_turn(active_turn, error);
     } finally {
       if (!this.internal_inputs.get(active_turn.turn_id)?.has_pending()) this.internal_inputs.delete(active_turn.turn_id);
-      if (active_turn.turn_context) clear_turn_prompt_powers(active_turn.turn_context);
+      if (active_turn.turn_context) clear_turn_prompt_blocks(active_turn.turn_context);
     }
   }
 

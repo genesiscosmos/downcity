@@ -4,7 +4,7 @@
  * Preview is the default. Stop Downcity before applying. The complete active and
  * archived Session trees are backed up before writes. Only canonical identity
  * fields and attachment paths are rewritten; message text and opaque IDs remain
- * unchanged. External Power/task/messenger references must be migrated by their
+ * unchanged. External Block/task/messenger references must be migrated by their
  * owners using the emitted manifest before restarting Downcity.
  */
 import fs from "node:fs/promises";

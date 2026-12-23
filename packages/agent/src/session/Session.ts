@@ -53,7 +53,7 @@ export class Session implements AgentSession {
    * 读取当前 Agent 用户可见名称。
    *
    * 关键点（中文）：走回调而不是创建时快照，使 `Agent.reconfigure` 后的身份立即
-   * 与 system prompt / Power 上下文一致，不再出现同一 Turn 内两个身份。
+   * 与 system prompt / Block 上下文一致，不再出现同一 Turn 内两个身份。
    */
   private readonly get_agent_name: SessionOptions["get_agent_name"];
   /** 读取当前 Agent 一句话能力描述；与名称同一时机实时读取。 */
@@ -396,12 +396,12 @@ export class Session implements AgentSession {
   /** 租约在调用本方法前已同步取得，覆盖初始化等待和排队。 */
   private async submit_prompt(input: AgentSessionPromptInput, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
     this.assert_execution_profile?.();
-    if (this.assert_execution_profile && input.powers?.length) throw new Error("execution_profile_immutable: Prompt Powers are not allowed");
+    if (this.assert_execution_profile && input.blocks?.length) throw new Error("execution_profile_immutable: Prompt Blocks are not allowed");
     await this.prepare_submission(input.abort_signal);
-    if (input.powers?.length) {
+    if (input.blocks?.length) {
       const tools = this.get_tools();
-      for (const power of input.powers) {
-        if (Object.hasOwn(tools, power.name)) throw new Error(`Prompt Power name conflicts with existing tool: ${power.name}`);
+      for (const block of input.blocks) {
+        if (Object.hasOwn(tools, block.name)) throw new Error(`Prompt Block name conflicts with existing tool: ${block.name}`);
       }
     }
     return await this.session_loop.prompt(input, options, timing);

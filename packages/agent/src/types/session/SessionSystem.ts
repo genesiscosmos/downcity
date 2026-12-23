@@ -22,11 +22,11 @@ export interface BuildSessionSystemBlocksInput {
   /** 读取当前调用方传入的 Instruction System Block。 */
   get_instruction_system_blocks: () => AgentSessionSystemBlock[];
   /** 读取当前 Session 扩展的 System Block。 */
-  get_power_system_blocks: () => Promise<AgentSessionSystemBlock[]>;
+  get_block_system_fragments: () => Promise<AgentSessionSystemBlock[]>;
 }
 
-/** 解析 Power system blocks 所需的稳定执行输入。 */
-export interface ResolveSessionPowerSystemBlocksInput {
+/** 解析 Block 提供的系统指令片段 所需的稳定执行输入。 */
+export interface ResolveSessionBlockSystemBlocksInput {
   /** 当前 Session 的稳定标识。 */
   session_id: string;
   /** 当前 Turn 的稳定标识；控制面预览等非 Turn 调用允许为空。 */
@@ -35,6 +35,6 @@ export interface ResolveSessionPowerSystemBlocksInput {
   hooks: ToolHookSet;
   /** 向扩展能力暴露的只读调用环境。 */
   context: ToolCallContext;
-  /** Power system 解析失败后的可选降级观测入口。 */
+  /** Block system 解析失败后的可选降级观测入口。 */
   on_error?: (error: unknown) => void | Promise<void>;
 }

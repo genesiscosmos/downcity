@@ -7,7 +7,7 @@ import type { ModelJsonValue } from "@downcity/type";
 
 /** 单个模型工具结果的 UTF-8 JSON 上限。 */
 export const TOOL_RESULT_MAX_BYTES = 32 * 1024;
-/** Session Power 单次返回数据的 UTF-8 JSON 上限。 */
+/** Session Block 单次返回数据的 UTF-8 JSON 上限。 */
 export const HISTORY_PAGE_MAX_BYTES = 64 * 1024;
 
 /** canonical 原文定位；分类由调用者的 Session 阅读上下文补充。 */

@@ -103,7 +103,7 @@ export class IUISession {
     if (this.streaming || this.snapshot.published_source !== this.source || this.snapshot.busy || this.snapshot.submitting || !this.snapshot.frame || this.snapshot.frame.incomplete) return;
     this.notify({ submitting: true, rejected: false });
     try { await handler(action); }
-    catch { this.notify({ rejected: 'power' in action ? 'button' : 'submit' }); }
+    catch { this.notify({ rejected: 'block' in action ? 'button' : 'submit' }); }
     finally { this.notify({ submitting: false }); }
   }
 }

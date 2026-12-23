@@ -42,7 +42,7 @@ test("重启继续当天讨论，截止缺项留在原 Session；编辑与暂停
     const agent = new Agent({ id: "host", model });
     city = new City({ name: "daily", agents: [agent], workspaces: [new Workspace({ id: "demo", path: root })],
       storage: new LocalStorageProvider(root) }).host;
-    await city.powers.settled();
+    await city.blocks.settled();
     await agent.hooks.list();
     return agent.hooks;
   }

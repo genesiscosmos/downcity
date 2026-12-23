@@ -13,7 +13,7 @@ import { effective_context_window, read_model_context_window } from "@downcity/t
 import { model_input_digest } from "../runner/SessionModelInput.js";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
 import type { JsonValue, ModelClient, AgentTool as Tool, SessionHookContextBlock, SessionTurnContextHookValue, ToolCallContext, WorkspaceRuntime } from "@downcity/type";
-import { compose_prompt_power_tools, prompt_power_context_blocks, read_turn_prompt_powers, set_turn_prompt_powers } from "./PromptPowers.js";
+import { compose_prompt_block_tools, prompt_block_context_fragments, read_turn_prompt_blocks, set_turn_prompt_blocks } from "./PromptBlocks.js";
 import type { BoundAgentTool, ToolCallSite } from "@/types/tool/BoundAgentTool.js";
 import { create_lookup_tool } from "@/model/results/LookupTool.js";
 import { lookup_result } from "@/model/results/ResultReader.js";
@@ -27,7 +27,7 @@ import { is_action_result, validate_session_view_content, SESSION_HOOK_POINTS, s
 import { max_request_media_bytes } from "@downcity/type/workspace";
 import { measure_request } from "@/session/runner/RequestBudget.js";
 import { run_guard_point, run_pipeline_point } from "@/session/input/SessionHookRunner.js";
-import { normalize_power_system_blocks, resolve_session_power_system_blocks } from "@/session/input/SessionSystem.js";
+import { normalize_block_system_fragments, resolve_session_block_system_fragments } from "@/session/input/SessionSystem.js";
 import { to_system_messages } from "./composer/ComposerAssembly.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 
@@ -83,9 +83,9 @@ export class StepInput {
     const baseline = await this.read_turn_system(turn_context);
     let compose_input = await this.gather(turn_context.model, turn_context, advance_count, "step", baseline);
     // 必要更正直接替换基线，不随预算推迟，也不在低权限参考区重复注入完整 Profile。
-    this.apply_context_updates(baseline, compose_input.state.power_context_blocks);
+    this.apply_context_updates(baseline, compose_input.state.block_context_fragments);
     compose_input = { ...compose_input, state: { ...compose_input.state,
-      power_context_blocks: compose_input.state.power_context_blocks.filter(block => !block.checkpoint_block),
+      block_context_fragments: compose_input.state.block_context_fragments.filter(block => !block.checkpoint_block),
     } };
     const model = compose_input.state.model;
     if (!model) throw new Error("requires a configured model.");
@@ -118,7 +118,7 @@ export class StepInput {
     });
     const original_config = config_digest();
     request.validate_retry = async () => {
-      if (powers.some(power => power.abort_signal?.aborted)) throw new SessionRecoveryInvalidation("released", "Original Power execution is unavailable");
+      if (blocks.some(block => block.abort_signal?.aborted)) throw new SessionRecoveryInvalidation("released", "Original Block execution is unavailable");
       const current_tools = this.options.get_tools();
       if (this.options.get_model && this.options.get_model() !== configured_model
         || this.options.get_context_window?.() !== configured_window
@@ -146,18 +146,18 @@ export class StepInput {
     // 留出后续工具结果与引用协议开销；拒绝不能容纳的显式读取，避免成功回执后才超限。
     const media_tokens = Math.max(0, (budget.input_budget ?? 0) - budget.estimated_input_tokens - 8192);
     // 只捕获未绑定工具及值快照；失败描述不能保留原 Turn 的闭包。
-    const powers = read_turn_prompt_powers(turn_context);
+    const blocks = read_turn_prompt_blocks(turn_context);
     const retry_baseline = structuredClone(baseline);
     const step_state = structuredClone({ workspace_env: compose_input.state.env, agent_systems: compose_input.state.systems });
-    const power_blocks = structuredClone(turn_context.step.power_context_blocks);
+    const retry_context_fragments = structuredClone(turn_context.step.block_context_fragments);
     const user_messages = structuredClone(turn_context.input.user_messages());
     const bind_tools = (context: SessionTurnContext) => ({ ...this.bind_turn_context_to_tools(tools, context, media_tokens), lookup });
     const rebind_retry = async (context: SessionTurnContext): Promise<SessionStepExecutionInput> => {
       if (context.model !== configured_model || context.context_window !== configured_window) throw new Error("Session model changed; start a new request");
       this.turn_systems.set(context, Promise.resolve(structuredClone(retry_baseline)));
-      if (powers.length) set_turn_prompt_powers(context, powers);
+      if (blocks.length) set_turn_prompt_blocks(context, blocks);
       context.step.commit(structuredClone(step_state));
-      await context.step.resolve_power_context_blocks(async () => structuredClone(power_blocks));
+      await context.step.resolve_block_context_fragments(async () => structuredClone(retry_context_fragments));
       for (const message of user_messages) context.input.observe_user_message(message);
       return { ...request, rebind_retry, tools: bind_tools(context), resolve_iui: this.bind_iui(context) };
     };
@@ -248,7 +248,7 @@ export class StepInput {
       ? baseline.instruction_blocks.map(block => ({ ...block }))
       : this.instruction_blocks();
     const workspace_env = Object.freeze({ ...this.read_workspace_env() });
-    // Power system 参与 Compose，必须先看到当前检查点已确定的 env 与 instruction。
+    // Block system 参与 Compose，必须先看到当前检查点已确定的 env 与 instruction。
     turn_context?.step.commit({
       workspace_env,
       agent_systems: instruction_system_blocks.map((block) => block.content),
@@ -260,23 +260,23 @@ export class StepInput {
         })
       : this.create_session_call_context(workspace_env);
     const hooks = this.options.get_hooks();
-    const resolved_power_system_blocks = baseline
+    const resolved_block_system_fragments = baseline
       ? []
-      : await resolve_session_power_system_blocks({
+      : await resolve_session_block_system_fragments({
           session_id: this.options.session_id,
           ...(turn_context?.session.turn_id
             ? { turn_id: turn_context.session.turn_id }
             : {}),
           hooks,
           context: call_context,
-          on_error: async (error) => await this.log_power_hook_warning(
+          on_error: async (error) => await this.log_block_hook_warning(
             SESSION_HOOK_POINTS.system_context,
             error,
             turn_context?.session.turn_id,
           ),
         });
-    const power_context_blocks = turn_context && purpose === "step"
-      ? await turn_context.step.resolve_power_context_blocks(async () => {
+    const block_context_fragments = turn_context && purpose === "step"
+      ? await turn_context.step.resolve_block_context_fragments(async () => {
           const value: SessionTurnContextHookValue = {
             system_blocks: Object.freeze((baseline?.blocks ?? []).map((block) => Object.freeze({ ...block }))),
             session_id: this.options.session_id,
@@ -297,12 +297,12 @@ export class StepInput {
               value: value as unknown as JsonValue,
               context: call_context,
             });
-            return normalize_power_context_blocks(
+            return normalize_block_context_fragments(
               (output as unknown as SessionTurnContextHookValue)?.blocks,
             );
           } catch (error) {
             if (error && typeof error === "object" && "code" in error && error.code === "SESSION_CONTEXT_REQUIRED") throw error;
-            await this.log_power_hook_warning(
+            await this.log_block_hook_warning(
               SESSION_HOOK_POINTS.turn_context,
               error,
               turn_context.session.turn_id,
@@ -313,8 +313,8 @@ export class StepInput {
       : [];
     const tools = { ...this.options.get_tools() };
     if (turn_context) {
-      for (const [name, tool] of Object.entries(compose_prompt_power_tools(turn_context))) {
-        if (Object.hasOwn(tools, name)) throw new Error(`Prompt Power name conflicts with existing tool: ${name}`);
+      for (const [name, tool] of Object.entries(compose_prompt_block_tools(turn_context))) {
+        if (Object.hasOwn(tools, name)) throw new Error(`Prompt Block name conflicts with existing tool: ${name}`);
         tools[name] = tool;
       }
     }
@@ -336,10 +336,10 @@ export class StepInput {
         ),
         tools: Object.freeze(tools),
         instruction_system_blocks,
-        power_system_blocks: resolved_power_system_blocks,
-        power_context_blocks: [
-          ...power_context_blocks,
-          ...(turn_context ? prompt_power_context_blocks(turn_context) : []),
+        block_system_fragments: resolved_block_system_fragments,
+        block_context_fragments: [
+          ...block_context_fragments,
+          ...(turn_context ? prompt_block_context_fragments(turn_context) : []),
         ],      },
       purpose,
       read_history: async from_sequence => await this.options.store.list_messages(from_sequence),
@@ -378,7 +378,7 @@ export class StepInput {
     for (const update of updates) {
       const block = update.checkpoint_block;
       if (!block) continue;
-      if (block.source !== "power" || !block.name.startsWith(`${update.source_power}/`)) throw new Error("Invalid required context checkpoint ownership");
+      if (block.source !== "block" || !block.name.startsWith(`${update.source_block}/`)) throw new Error("Invalid required context checkpoint ownership");
       if (replacements.has(block.name)) throw new Error("Duplicate context checkpoint replacement");
       replacements.set(block.name, block);
     }
@@ -413,32 +413,32 @@ export class StepInput {
       const result: unknown = await run_pipeline_point<JsonValue>({
         hooks, point_name, value: markdown,
         context: this.create_tool_call_context(turn, { tool_call_id: "", messages: [] }),
-        on_error: (name, error) => this.log_power_hook_warning(name, error, turn.session.turn_id),
+        on_error: (name, error) => this.log_block_hook_warning(name, error, turn.session.turn_id),
       });
       if (typeof result === "string") return;
       try { validate_session_view_content(result); } catch { return; }
-      if (result.power_id !== "ui" || result.schema_version !== 2) return;
+      if (result.block_id !== "ui" || result.schema_version !== 2) return;
       const { data, fallback_text } = result;
       if (!data || typeof data !== "object" || Array.isArray(data) || data.markdown !== markdown || data.format !== "iui") return;
-      return { type: "view", power_id: "ui", schema_version: 2, data, fallback_text };
+      return { type: "view", block_id: "ui", schema_version: 2, data, fallback_text };
     };
   }
 
-  /** Power 上下文 Hook 失败只降级当前扩展内容。 */
-  private async log_power_hook_warning(
+  /** Block 上下文 Hook 失败只降级当前扩展内容。 */
+  private async log_block_hook_warning(
     point_name: string,
     error: unknown,
     turn_id?: string,
   ): Promise<void> {
     try {
-      await this.options.logger.log("warn", "[agent] session power hook failed", {
+      await this.options.logger.log("warn", "[agent] session block hook failed", {
         session_id: this.options.session_id,
         ...(turn_id ? { turn_id } : {}),
         point_name,
         error: error instanceof Error ? error.message : String(error),
       });
     } catch {
-      // Power 已经降级，日志失败不能反向阻断 Session。
+      // Block 已经降级，日志失败不能反向阻断 Session。
     }
   }
 
@@ -606,16 +606,16 @@ export class StepInput {
 }
 
 /** 把 Turn pipeline 输出限制为低权限动态参考内容块。 */
-function normalize_power_context_blocks(input: unknown): SessionHookContextBlock[] {
+function normalize_block_context_fragments(input: unknown): SessionHookContextBlock[] {
   if (!Array.isArray(input)) return [];
   return input.flatMap((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return [];
     const record = item as Record<string, unknown>;
-    const source_power = String(record.source_power || "").trim();
+    const source_block = String(record.source_block || "").trim();
     const name = String(record.name || "").trim();
     const content = String(record.content || "").trim();
     if (
-      !source_power ||
+      !source_block ||
       !name ||
       !content ||
       record.trust_level !== "reference"
@@ -626,9 +626,9 @@ function normalize_power_context_blocks(input: unknown): SessionHookContextBlock
           .filter(Boolean)
       : [];
     const version = String(record.version || "").trim();
-    const checkpoint_block = normalize_power_system_blocks([record.checkpoint_block])[0];
+    const checkpoint_block = normalize_block_system_fragments([record.checkpoint_block])[0];
     return [{
-      source_power,
+      source_block,
       name,
       content,
       trust_level: "reference" as const,

@@ -41,7 +41,7 @@ export async function manage_resources_tui(): Promise<void> {
             const input = await prompts({ type: "text", name: "value", message: "Agent name" });
             if (input.value) await client.call("agent.update", { id: choice.id, name: input.value });
           }
-          if (action.value === "delete" && await confirm_action("Permanently delete Agent configuration, Sessions, archives, attachments, skills, logs and owned Power data?")) await client.call("agent.delete", { id: choice.id });
+          if (action.value === "delete" && await confirm_action("Permanently delete Agent configuration, Sessions, archives, attachments, skills, logs and owned Block data?")) await client.call("agent.delete", { id: choice.id });
         } else await sessions_tui(client, String(choice.id));
       }
     } catch (error) { await show_result(error instanceof Error ? error.message : String(error)); }

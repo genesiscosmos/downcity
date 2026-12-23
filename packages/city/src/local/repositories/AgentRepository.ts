@@ -150,7 +150,7 @@ export class AgentRepository {
     for (const filename of [get_local_agent_path(this.root_path, agent_id), this.read_path(agent_id)]) {
       if (fs.lstatSync(filename).isSymbolicLink()) throw new Error(`Invalid Agent import path: ${agent_id}`);
     }
-    for (const folder of ["powers", "memory"]) {
+    for (const folder of ["blocks", "memory"]) {
       if (fs.existsSync(path.join(get_local_agent_path(this.root_path, agent_id), folder))) throw new Error(`Agent data requires offline migration: ${agent_id}`);
     }
     if (fs.existsSync(`${this.legacy_path(agent_id)}.commit`)) throw new Error(`Agent configuration recovery required: ${agent_id}`);
@@ -499,13 +499,13 @@ function normalize_agent_description(input?: string): string {
   return String(input || "").trim();
 }
 
-/** 校验 Power 的公开稳定 ID。 */
-export function normalize_power_id(input: string): string {
-  const power_id = String(input || "").trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]*$/u.test(power_id)) {
-    throw new Error(`Invalid Power ID: ${input}`);
+/** 校验 Block 的公开稳定 ID。 */
+export function normalize_block_id(input: string): string {
+  const block_id = String(input || "").trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9_-]*$/u.test(block_id)) {
+    throw new Error(`Invalid Block ID: ${input}`);
   }
-  return power_id;
+  return block_id;
 }
 
 /** 策略只接受明确枚举，缺省收敛为逐次询问。 */

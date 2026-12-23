@@ -5,7 +5,7 @@ export interface SurfaceDefaults {
   /** Layout.Sidebar、左侧 Layout.Panel 和导航栏。 */ Sidebar?: string | null;
   /** Layout.BayBar 和右侧 Layout.Panel。 */ BayBar?: string | null;
   /** Layout.Main 和应用的主画布。 */ MainView?: string | null;
-  /** List.Panel 内部的行与控件，包括 PowerControls.ListSection。 */ ListPanel?: string | null;
+  /** List.Panel 内部的行与控件，包括 BlockControls.ListSection。 */ ListPanel?: string | null;
   /** Card 内容，不改变外壳或主操作。 */ Card?: string | null;
   /** Accordion 内容，不改变外壳。 */ Accordion?: string | null;
   /** SettingSection 的正文。 */ SettingSection?: string | null;

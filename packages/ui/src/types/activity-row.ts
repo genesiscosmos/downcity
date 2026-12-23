@@ -10,7 +10,7 @@ export interface ActivityRowSummary {
   tone: AgentActivityTone;
   /** 文件改动统计，紧跟路径且不属于路径链接。 */
   diff_stat: AgentActivityDiffStat | null;
-  /** 本地化状态文案；Power 可将状态并入身份标题。 */
+  /** 本地化状态文案；Block 可将状态并入身份标题。 */
   state: string;
   /** 主标题或可信文件路径链接。 */
   identity: ReactNode;

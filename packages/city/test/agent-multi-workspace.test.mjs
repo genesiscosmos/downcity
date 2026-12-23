@@ -1,4 +1,4 @@
-/** 验证一个 Agent 可以进入多个 Workspace，且 Power Context 与生命周期彼此隔离。 */
+/** 验证一个 Agent 可以进入多个 Workspace，且 Block Context 与生命周期彼此隔离。 */
 
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -9,16 +9,16 @@ import { Agent } from "@downcity/agent";
 import { City } from "../bin/index.js";
 import { Workspace } from "@downcity/city";
 import {
-  add_test_power,
-  create_power_registration,
-  create_test_power as create_power,
-} from "./helpers/CityPowerTestBinding.mjs";
+  add_test_block,
+  create_block_registration,
+  create_test_block as create_block,
+} from "./helpers/CityBlockTestBinding.mjs";
 
-test("one Agent enters multiple Workspaces with contextual Power execution", async () => {
+test("one Agent enters multiple Workspaces with contextual Block execution", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-workspaces-"));
   const lifecycle_events = [];
   const contexts = [];
-  const power = create_power({
+  const block = create_block({
     name: "context_probe",
     title: "Context Probe",
     description: "Records the current Workspace Context.",
@@ -57,21 +57,21 @@ test("one Agent enters multiple Workspaces with contextual Power execution", asy
     data_root_path: path.join(root, "data"),
   });
   const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
-  await add_test_power(city, power);
+  await add_test_block(city, block);
   city.agents.add(agent);
 
   try {
-    const first_powers = city.powers.scope({ agent_id: agent.id, workspace_id: first_workspace.id });
-    const second_powers = city.powers.scope({ agent_id: agent.id, workspace_id: second_workspace.id });
+    const first_blocks = city.blocks.scope({ agent_id: agent.id, workspace_id: first_workspace.id });
+    const second_blocks = city.blocks.scope({ agent_id: agent.id, workspace_id: second_workspace.id });
     const [first_result, second_result] = await Promise.all([
-      first_powers.run_action({ power: "context_probe", action: "inspect" }),
-      second_powers.run_action({ power: "context_probe", action: "inspect" }),
+      first_blocks.run_action({ block: "context_probe", action: "inspect" }),
+      second_blocks.run_action({ block: "context_probe", action: "inspect" }),
     ]);
     assert.equal(first_result.data.workspace_id, "sdk");
     assert.equal(second_result.data.workspace_id, "homepage");
     assert.deepEqual(new Set(contexts.map((item) => item.workspace_id)), new Set(["sdk", "homepage"]));
     assert.equal(contexts[0].data_path, contexts[1].data_path);
-    assert.match(contexts[0].data_path, /\/memory\/agents\/coder\/powers\/context_probe$/u);
+    assert.match(contexts[0].data_path, /\/memory\/agents\/coder\/blocks\/context_probe$/u);
     assert.equal(lifecycle_events.filter((item) => item === "initialize").length, 1);
 
     assert.equal(await city.workspaces.remove("sdk"), first_workspace);
@@ -84,10 +84,10 @@ test("one Agent enters multiple Workspaces with contextual Power execution", asy
 
 });
 
-test("PowerContext sessions keep the current Workspace binding", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-power-sessions-"));
+test("BlockContext sessions keep the current Workspace binding", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-block-sessions-"));
   let linked_session_id = "";
-  const power = create_power({
+  const block = create_block({
     name: "session_probe",
     title: "Session Probe",
     description: "Validates the current Workspace Session view.",
@@ -115,14 +115,14 @@ test("PowerContext sessions keep the current Workspace binding", async () => {
       },
     },
   });
-  const agent = new Agent({ id: "power-session-agent" });
+  const agent = new Agent({ id: "block-session-agent" });
   const workspace = new Workspace({
-    id: "power-session-workspace",
+    id: "block-session-workspace",
     path: root,
     data_root_path: path.join(root, "data"),
   });
   const city = new City({ name: "test", workspaces: [workspace] }).host;
-  await add_test_power(city, power);
+  await add_test_block(city, block);
   city.agents.add(agent);
 
   try {
@@ -132,11 +132,11 @@ test("PowerContext sessions keep the current Workspace binding", async () => {
     const unsubscribe = linked_session.subscribe((mutation) => {
       mutations.push(mutation);
     });
-    const result = await city.powers.scope({
+    const result = await city.blocks.scope({
       agent_id: agent.id,
       workspace_id: workspace.id,
     }).run_action({
-      power: "session_probe",
+      block: "session_probe",
       action: "inspect",
       execution_context: {
         session_id: linked_session.id,
@@ -147,12 +147,12 @@ test("PowerContext sessions keep the current Workspace binding", async () => {
     unsubscribe();
     assert.equal(result.success, true);
     assert.deepEqual(result.data, {
-      linked_workspace_id: "power-session-workspace",
-      task_workspace_id: "power-session-workspace",
+      linked_workspace_id: "block-session-workspace",
+      task_workspace_id: "block-session-workspace",
       direct_session_id: linked_session.id,
       direct_turn_id: "turn-direct-context",
-      direct_agent_id: "power-session-agent",
-      direct_workspace_id: "power-session-workspace",
+      direct_agent_id: "block-session-agent",
+      direct_workspace_id: "block-session-workspace",
     });
     const messages = await linked_session.messages();
     assert.equal(messages.items.at(-1)?.role, "agent");
@@ -170,10 +170,10 @@ test("PowerContext sessions keep the current Workspace binding", async () => {
   }
 });
 
-test("Power runtime data is isolated by Agent and shared across Workspaces", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-power-data-"));
+test("Block runtime data is isolated by Agent and shared across Workspaces", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-block-data-"));
   const contexts = [];
-  const power = create_power({
+  const block = create_block({
     name: "data_probe",
     title: "Data Probe",
     description: "Records its runtime data path.",
@@ -198,36 +198,36 @@ test("Power runtime data is isolated by Agent and shared across Workspaces", asy
   const second_workspace = new Workspace({ id: "two", path: path.join(root, "two"), data_root_path: path.join(root, "data") });
   const third_workspace = new Workspace({ id: "three", path: path.join(root, "three"), data_root_path: path.join(root, "data") });
   const city = new City({ name: "test", workspaces: [first_workspace, second_workspace, third_workspace] }).host;
-  const registration = create_power_registration(power);
-  await city.powers.add(registration);
+  const registration = create_block_registration(block);
+  await city.blocks.add(registration);
   city.agents.add(agent_a);
   city.agents.add(agent_b);
   try {
     await Promise.all([
-      city.powers.scope({ agent_id: agent_a.id, workspace_id: first_workspace.id })
-        .run_action({ power: "data_probe", action: "inspect" }),
-      city.powers.scope({ agent_id: agent_a.id, workspace_id: second_workspace.id })
-        .run_action({ power: "data_probe", action: "inspect" }),
-      city.powers.scope({ agent_id: agent_b.id, workspace_id: third_workspace.id })
-        .run_action({ power: "data_probe", action: "inspect" }),
+      city.blocks.scope({ agent_id: agent_a.id, workspace_id: first_workspace.id })
+        .run_action({ block: "data_probe", action: "inspect" }),
+      city.blocks.scope({ agent_id: agent_a.id, workspace_id: second_workspace.id })
+        .run_action({ block: "data_probe", action: "inspect" }),
+      city.blocks.scope({ agent_id: agent_b.id, workspace_id: third_workspace.id })
+        .run_action({ block: "data_probe", action: "inspect" }),
     ]);
     const agent_a_paths = contexts.filter((item) => item.agent_id === "data_agent_a").map((item) => item.data_path);
     const agent_b_paths = contexts.filter((item) => item.agent_id === "data_agent_b").map((item) => item.data_path);
     assert.equal(new Set(agent_a_paths).size, 1);
     assert.equal(new Set(agent_b_paths).size, 1);
     assert.notEqual(agent_a_paths[0], agent_b_paths[0]);
-    assert.match(agent_a_paths[0], /\/memory\/agents\/data_agent_a\/powers\/data_probe$/u);
-    assert.match(agent_b_paths[0], /\/memory\/agents\/data_agent_b\/powers\/data_probe$/u);
+    assert.match(agent_a_paths[0], /\/memory\/agents\/data_agent_a\/blocks\/data_probe$/u);
+    assert.match(agent_b_paths[0], /\/memory\/agents\/data_agent_b\/blocks\/data_probe$/u);
   } finally {
     await city.close();
     await fs.rm(root, { recursive: true, force: true });
   }
 });
 
-test("Power can ignore Workspace while still receiving its Context", async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-global-power-"));
+test("Block can ignore Workspace while still receiving its Context", async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-global-block-"));
   let calls = 0;
-  const power = create_power({
+  const block = create_block({
     name: "counter",
     title: "Counter",
     description: "Uses only Agent-level state.",
@@ -254,22 +254,22 @@ test("Power can ignore Workspace while still receiving its Context", async () =>
     data_root_path: path.join(root, "data"),
   });
   const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
-  await add_test_power(city, power);
+  await add_test_block(city, block);
   city.agents.add(agent);
   try {
-    assert.equal((await city.powers.scope({ agent_id: agent.id, workspace_id: first_workspace.id })
-      .run_action({ power: "counter", action: "increment" })).data.value, 1);
-    assert.equal((await city.powers.scope({ agent_id: agent.id, workspace_id: second_workspace.id })
-      .run_action({ power: "counter", action: "increment" })).data.value, 2);
+    assert.equal((await city.blocks.scope({ agent_id: agent.id, workspace_id: first_workspace.id })
+      .run_action({ block: "counter", action: "increment" })).data.value, 1);
+    assert.equal((await city.blocks.scope({ agent_id: agent.id, workspace_id: second_workspace.id })
+      .run_action({ block: "counter", action: "increment" })).data.value, 2);
   } finally {
     await city.close();
     await fs.rm(root, { recursive: true, force: true });
   }
 });
 
-test("Workspace cleanup is independent from Power lifecycle", async () => {
+test("Workspace cleanup is independent from Block lifecycle", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-agent-cleanup-"));
-  const power = create_power({ name: "cleanup_observer" });
+  const block = create_block({ name: "cleanup_observer" });
   const agent = new Agent({ id: "cleanup_agent" });
   const workspace = new Workspace({
     id: "cleanup",
@@ -277,7 +277,7 @@ test("Workspace cleanup is independent from Power lifecycle", async () => {
     data_root_path: path.join(root, "data"),
   });
   const city = new City({ name: "test", workspaces: [workspace] }).host;
-  await add_test_power(city, power);
+  await add_test_block(city, block);
   city.agents.add(agent);
 
   try {

@@ -9,7 +9,7 @@ const public_directory = resolve(sdk_directory, "../..");
 const project_directory = resolve(public_directory, "..");
 const targets = [
   resolve(project_directory, "private/apps/desktop/src/renderer"),
-  resolve(public_directory, "packages/implementations/powers/src"),
+  resolve(public_directory, "packages/implementations/blocks/src"),
 ];
 const failures = [];
 
@@ -36,4 +36,4 @@ for (const target of targets) {
 if (failures.length) {
   console.error("Application renderers must import reusable UI from @downcity/ui:\n" + failures.join("\n"));
   process.exitCode = 1;
-} else console.log("UI import boundary verified: Desktop and Power renderers use SDK APIs.");
+} else console.log("UI import boundary verified: Desktop and Block renderers use SDK APIs.");

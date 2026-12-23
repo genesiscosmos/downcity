@@ -34,7 +34,7 @@ import type {
   AgentSessionTurnHandle,
   AgentSessionTurnResult,
 } from "@downcity/agent";
-import { PromptPowerExecution } from "./PromptPowerExecution.js";
+import { PromptBlockExecution } from "./PromptBlockExecution.js";
 import { SessionEventHub } from "@/remote/SessionEventHub.js";
 import type {
   RemoteSessionTransport,
@@ -120,13 +120,13 @@ export class RemoteSession implements RemoteAgentSession {
       const lifecycle = this.turns_by_id.get(mutation.turn_id);
       if (lifecycle) observed.set(mutation.turn_id, lifecycle);
     });
-    const execution = input.powers?.length ? new PromptPowerExecution(input.powers) : undefined;
+    const execution = input.blocks?.length ? new PromptBlockExecution(input.blocks) : undefined;
     try {
       await this.ensure_event_pump();
-      const { powers: _powers, ...wire_input } = input;
+      const { blocks: _blocks, ...wire_input } = input;
       let channel_id: string | undefined;
       if (execution) {
-        const channel = await this.transport.open_power_channel({
+        const channel = await this.transport.open_block_channel({
           session_id: this.id, type: this.type,
           on_event: (event) => execution.on_event(event),
           on_close: () => { void execution.close().catch(() => {}); },
@@ -136,7 +136,7 @@ export class RemoteSession implements RemoteAgentSession {
       }
       const turn = await this.transport.prompt(this.id, this.type, {
         ...wire_input,
-        ...(execution ? { powers: execution.descriptors, execution_channel_id: channel_id } : {}),
+        ...(execution ? { blocks: execution.descriptors, execution_channel_id: channel_id } : {}),
       });
       const handle: AgentSessionTurnHandle = turn.result
         ? { id: turn.id, result: turn.result, finished: Promise.resolve(turn.result) }

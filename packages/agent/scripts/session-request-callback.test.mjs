@@ -86,7 +86,7 @@ test("重建 City 后按保存的 callback 名称和参数恢复，不重跑任�
   const second_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const second = second_city.agents.add(new Agent({ id: "persistent", model, callbacks: { saved: async (input) => { received.resolve(input); } } }));
   try {
-    await second_city.powers.settled();
+    await second_city.blocks.settled();
     await second.resume_work();
     const input = await within(received.promise);
     assert.deepEqual(input.data, { job_id: 7 });

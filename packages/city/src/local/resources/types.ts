@@ -39,7 +39,7 @@ export interface ResourceHost {
 /** 持有 root 租约的同一组业务依赖。 */
 export interface ResourceDependencies {
   /** 宿主已装配的共享扩展用例，离线普通资源浏览可省略。 */
-  power_sources?: import("../powers/LocalPowerPlatform.js").LocalPowerPlatform;
+  block_sources?: import("../blocks/LocalBlockPlatform.js").LocalBlockPlatform;
   /** 离线显式模型选择使用的 Town resolver，不装配 Agent 或启动宿主。 */
   resolve_model?: (model: ModelReference) => Promise<ModelClient>;
   /** 已经规范化并验证身份的 root。 */
@@ -61,5 +61,5 @@ export interface ResourceDependencies {
   /** Agent 详情与 ID 复用检查使用的外部引用摘要，不参与删除。 */
   agent_references: (agent_id: string) => Promise<Record<string, unknown>[]>;
   /** 离线配置同样复用领域所有者的结构化引用提取，不在控制面搜索任意 JSON。 */
-  power_configuration_agent_ids?: (power_id: string, config: Record<string, unknown>) => readonly string[];
+  block_configuration_agent_ids?: (block_id: string, config: Record<string, unknown>) => readonly string[];
 }

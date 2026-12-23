@@ -60,15 +60,15 @@ jobs:
         run: >-
           node --test scripts/session-storage-sqlite.test.mjs scripts/session-initialization.test.mjs
           scripts/session-turn-context.test.mjs scripts/session-executor-context-pressure.test.mjs
-      - name: Check City file tools, Power projects and hooks
+      - name: Check City file tools, Block projects and hooks
         working-directory: packages/city
         run: >-
-          node --test test/file-tools.test.mjs test/project-store.test.mjs test/city-power-project.test.mjs
+          node --test test/file-tools.test.mjs test/project-store.test.mjs test/city-block-project.test.mjs
           test/hook-store.test.mjs test/hook-watch.test.mjs test/hook-deadline.test.mjs
-      - name: Check Power entry points, skills and Messenger
-        working-directory: packages/implementations/powers
+      - name: Check Block entry points, skills and Messenger
+        working-directory: packages/implementations/blocks
         run: >-
-          node --test scripts/power-subpaths.test.mjs scripts/skill-power.test.mjs
+          node --test scripts/block-subpaths.test.mjs scripts/skill-block.test.mjs
           scripts/messenger-storage.test.mjs scripts/messenger-delivery.test.mjs
       - name: Check usage accounting
         working-directory: packages/implementations/services

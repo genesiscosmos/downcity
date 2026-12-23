@@ -8,7 +8,7 @@
 
 import type { PrivateShellHostContext } from "../ShellPrivateValues.js";
 import { create_shell_output_redactor, SHELL_REDACTION_ERROR } from "../ShellPrivateValues.js";
-import { redact_public_value } from "@/power/core/PowerPrivateValues.js";
+import { redact_public_value } from "@/block/core/BlockPrivateValues.js";
 import type { ShellRuntimeState } from "@/shell/session/ShellRuntimeTypes.js";
 import type {
   ShellActionResponse,

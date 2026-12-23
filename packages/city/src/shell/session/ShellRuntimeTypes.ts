@@ -8,7 +8,7 @@
  */
 
 import type { ShellHostContext } from "@downcity/type/shell";
-import type { PrivateValuePort, SecretRedactionStream } from "@/power/core/PowerPrivateValues.js";
+import type { PrivateValuePort, SecretRedactionStream } from "@/block/core/BlockPrivateValues.js";
 import type { ShellProcessHandle } from "@downcity/type/shell";
 import type {
   ShellSessionSnapshot,

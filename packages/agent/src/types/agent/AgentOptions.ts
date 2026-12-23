@@ -80,7 +80,7 @@ export interface AgentOptions {
    *
    * 关键点（中文）
    * - tools 归属于 agent 级，而不是 session 级。
-   * - 与 Workspace 工具、容器 Power 工具在 Session 创建时合并；同名冲突立即失败。
+   * - 与 Workspace 工具、容器 Block 工具在 Session 创建时合并；同名冲突立即失败。
    */
   tools?: Record<string, Tool>;
 
@@ -88,7 +88,7 @@ export interface AgentOptions {
    * 当前 agent 自有的检查点处理器集合。
    *
    * 关键点（中文）
-   * - 与容器提供的 Power hooks 合并；同名检查点按「容器在前、自有在后」顺序执行。
+   * - 与容器提供的 Block hooks 合并；同名检查点按「容器在前、自有在后」顺序执行。
    * - 不传入时只使用容器提供的 hooks。
    */
   session_hooks?: ToolHookSet;
@@ -125,7 +125,7 @@ export interface AgentOptions {
   workspace?: WorkspaceRuntime;
 
   /**
-   * 为 Session Power start 动作显式指定的项目 Workspace ID 提供运行时实例。
+   * 为 Session Block start 动作显式指定的项目 Workspace ID 提供运行时实例。
    *
    * 由宿主持有项目目录并校验目标；Agent 不查询 City registry。
    * 未提供时不支持通过 session.start 派发项目工作，禁止继承调用会话的私有目录。

@@ -71,7 +71,7 @@ test("动态 Extension Interaction 使用通用 type/payload 完成恢复", asyn
 
   try {
     const handle = await interactions.request({
-      type: "power:deployment/confirm",
+      type: "block:deployment/confirm",
       turn_id: "turn-1",
       tool_call_id: "call-deploy",
       tool_name: "deployment_confirm",
@@ -94,7 +94,7 @@ test("动态 Extension Interaction 使用通用 type/payload 完成恢复", asyn
     const result = await interactions.respond({
       interaction_id: handle.interaction_id,
       response: {
-        type: "power:deployment/confirm",
+        type: "block:deployment/confirm",
         outcome: "resolved",
         payload: { decision: "confirmed" },
       },

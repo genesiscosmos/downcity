@@ -9,7 +9,7 @@ export type { DurableStorage } from "./types/store/DurableStorage.js";
 
 /** 一次绑定同时提供会话和工作记录，防止宿主只恢复消息却丢失完成事实。 */
 export function durable_agent(database: DurableStorage, agent_id: string): {
-  /** 该对象中 Agent 和 Power 使用的文件作用域。 */
+  /** 该对象中 Agent 和 Block 使用的文件作用域。 */
   storage: StorageProvider;
   /** 只接受与已绑定 Agent 一致的访问。 */
   sessions: (id: string) => SessionStore;

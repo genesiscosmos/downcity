@@ -11,7 +11,7 @@ import { program_namespace } from "./SessionProgram.js";
 import type { SessionCompletionPort } from "@/types/agent/SessionCompletion.js";
 import { local_user_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
 import { is_agent_session_prompt_input_empty, type AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
-import { snapshot_prompt_powers, describe_prompt_powers } from "../input/PromptPowers.js";
+import { snapshot_prompt_blocks, describe_prompt_blocks } from "../input/PromptBlocks.js";
 import type { SessionAgentInputPart, SessionUserMessage } from "@downcity/type";
 import type { NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import { same_session_prompt_actor, session_prompt_actor_schema } from "@/types/sdk/SessionPromptActor.js";
@@ -29,14 +29,14 @@ export function assert_prompt_actor(fact: SessionInputFact, input: NormalizedAge
   }
 }
 
-/** 同一次 canonical 读取同时校验调用对象、Power 与 callback 绑定。 */
+/** 同一次 canonical 读取同时校验调用对象、Block 与 callback 绑定。 */
 export function assert_prompt_binding(previous: SessionInputFact, input: NormalizedAgentSessionPromptInput): void {
   assert_prompt_actor(previous, input);
   if (!is_deep_strict_equal(previous.meta?.program, input.program?.binding)) {
     throw new Error("request_id already belongs to a different program version or input");
   }
-  if (!is_deep_strict_equal(previous.meta?.powers ?? [], describe_prompt_powers(input.powers ?? []))) {
-    throw new Error("request_id already belongs to different Prompt Powers or query");
+  if (!is_deep_strict_equal(previous.meta?.blocks ?? [], describe_prompt_blocks(input.blocks ?? []))) {
+    throw new Error("request_id already belongs to different Prompt Blocks or query");
   }
   if (input.callback && !is_deep_strict_equal(previous.meta?.callback, {
     name: input.callback.name, data: input.callback.data ?? null, request_id: input.request_id,
@@ -96,8 +96,8 @@ export function normalize_prompt(input: AgentSessionPromptInput, force_input: bo
     ...input, program: undefined, actor, input_kind: force_input || actor.kind !== "user" ? "input" : "user",
   };
   if (is_agent_session_prompt_input_empty(normalized)) throw new Error("session.prompt requires a non-empty query");
-  if (normalized.powers?.length) {
-    normalized = { ...normalized, powers: snapshot_prompt_powers(normalized.powers) };
+  if (normalized.blocks?.length) {
+    normalized = { ...normalized, blocks: snapshot_prompt_blocks(normalized.blocks) };
   }
   if (normalized.callback) {
     if (!normalized.request_id?.trim()) throw new Error("Session callback requires request_id");

@@ -8,8 +8,8 @@
 
 import type { AgentSessionCollection } from "@downcity/agent";
 import type { Agent } from "@downcity/agent";
-import type { AgentPowerRuntime } from "@/power/types/PowerExecutionRuntime.js";
-import type { PowerSnapshot } from "@/power/index.js";
+import type { AgentBlockRuntime } from "@/block/types/BlockExecutionRuntime.js";
+import type { BlockSnapshot } from "@/block/index.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
 import type { SessionSystemMessage } from "@downcity/type";
 import type { RpcEventFrame } from "@/city/transport/types/RpcProtocol.js";
@@ -75,10 +75,10 @@ export interface RpcAgentContext {
   workspace: WorkspaceRuntime;
   /** 当前 Agent 唯一的 Session 集合。 */
   sessions: AgentSessionCollection;
-  /** 当前 Agent 在 Workspace 中可用的 Power 调用面。 */
-  powers: AgentPowerRuntime;
-  /** 读取当前 Agent 的 Power 状态。 */
-  list_power_states: () => PowerSnapshot[];
+  /** 当前 Agent 在 Workspace 中可用的 Block 调用面。 */
+  blocks: AgentBlockRuntime;
+  /** 读取当前 Agent 的 Block 状态。 */
+  list_block_states: () => BlockSnapshot[];
   /** 解析当前 Session 的 system messages。 */
   resolve_system_messages: (input: {
     /** 目标 Session ID。 */
@@ -92,8 +92,8 @@ export interface RpcAgentContext {
 export interface RpcSocketSubscription {
   /** 主体交互订阅的 Agent 所有者；存在时仅允许 interactions.unsubscribe 取消。 */
   interaction_agent_id?: string;
-  /** 请求级 Power 通道，由当前 socket 拥有。 */
-  power_channel?: import("@/city/transport/session/PromptPowerChannel.js").ServerPromptPowerChannel;
+  /** 请求级 Block 通道，由当前 socket 拥有。 */
+  block_channel?: import("@/city/transport/session/PromptBlockChannel.js").ServerPromptBlockChannel;
   /** 被订阅的 session id。 */
   session_id: string;
   /** 取消订阅函数。 */

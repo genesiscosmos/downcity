@@ -27,11 +27,11 @@ import type {
   SessionMessagePage,
 } from "@downcity/agent";
 import type {
-  RemoteAgentPowerActionInput,
-  RemoteAgentPowerActionResult,
-} from "@/types/remote/RemoteAgentPowerAction.js";
+  RemoteAgentBlockActionInput,
+  RemoteAgentBlockActionResult,
+} from "@/types/remote/RemoteAgentBlockAction.js";
 import type { SessionMutation } from "@downcity/agent";
-import type { RemotePromptInput, OpenPromptPowerChannel, PromptPowerChannel } from "@/types/remote/PromptPowerTransport.js";
+import type { RemotePromptInput, OpenPromptBlockChannel, PromptBlockChannel } from "@/types/remote/PromptBlockTransport.js";
 import type { AgentSessionStopResult } from "@downcity/agent";
 import { RpcClient, parse_rpc_url } from "@/remote/transports/RpcClient.js";
 import type {
@@ -74,8 +74,8 @@ export class RpcRemoteAgentTransport implements RemoteAgentTransport {
     });
   }
 
-  async open_power_channel(input: OpenPromptPowerChannel): Promise<PromptPowerChannel> {
-    return await this.client.open_power_channel(input);
+  async open_block_channel(input: OpenPromptBlockChannel): Promise<PromptBlockChannel> {
+    return await this.client.open_block_channel(input);
   }
 
   async stop(session_id: string, type: string, expected_turn_id?: string, expected_message?: import("@downcity/type").SessionMessageCheckpoint): Promise<AgentSessionStopResult> {
@@ -181,11 +181,11 @@ export class RpcRemoteAgentTransport implements RemoteAgentTransport {
     return await this.client.clean_archive();
   }
 
-  async run_power_action(
-    input: RemoteAgentPowerActionInput,
-  ): Promise<RemoteAgentPowerActionResult> {
-    return await this.client.run_internal_power_action({
-      power_name: input.power,
+  async run_block_action(
+    input: RemoteAgentBlockActionInput,
+  ): Promise<RemoteAgentBlockActionResult> {
+    return await this.client.run_internal_block_action({
+      block_name: input.block,
       action_name: input.action,
       ...(input.payload !== undefined ? { payload: input.payload } : {}),
     });

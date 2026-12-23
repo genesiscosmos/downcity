@@ -21,8 +21,8 @@ const city_source = path.join(public_root, "packages/city/src/");
 export async function load_runtime(agent_database = true, protocol = "current", filesystem = false) {
   if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14", "historical-v15", "historical-v16", "historical-v17"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
   const historical_version = protocol === "current" ? undefined : Number(protocol.slice("historical-v".length));
-  // City 的错误类使用 TS 参数属性；由已安装编译器转换，避免依赖 Node 的实验转换模式。
-  const typescript = agent_database ? create_require(path.join(city_source, "offline.cjs"))("typescript") : undefined;
+  // City 错误类和 Type 的模型配置类都使用 TS 参数属性；由已安装编译器转换，避免依赖 Node 的实验转换模式。
+  const typescript = create_require(path.join(city_source, "offline.cjs"))("typescript");
   const hook = register_hooks({
     resolve(specifier, context, next_resolve) {
       const parent_path = context.parentURL?.startsWith("file:") ? file_url_to_path(context.parentURL) : "";
@@ -46,7 +46,7 @@ export async function load_runtime(agent_database = true, protocol = "current", 
       const file_path = url.startsWith("file:") ? file_url_to_path(url) : "";
       if (file_path.endsWith(".ts") && [agent_source, type_source, city_source].some(root => file_path.startsWith(root))) {
         const source = fs.readFileSync(file_path, "utf8");
-        return { format: "module", source: file_path.startsWith(city_source)
+        return { format: "module", source: file_path.startsWith(city_source) || file_path.startsWith(type_source)
           ? typescript.transpileModule(source, { compilerOptions: { target: typescript.ScriptTarget.ESNext, module: typescript.ModuleKind.ESNext } }).outputText
           : strip_types(source, { mode: "strip", sourceUrl: url }), shortCircuit: true };
       }

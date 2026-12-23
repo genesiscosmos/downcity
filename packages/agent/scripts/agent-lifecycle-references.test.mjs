@@ -50,16 +50,16 @@ function add_message(database, session_key, role, turn_id, state = null, sequenc
   return message_id;
 }
 
-test("普通 agent.list/get 工具输出、callback.data、powers 不形成生命周期引用", async () => {
+test("普通 agent.list/get 工具输出、callback.data、blocks 不形成生命周期引用", async () => {
   await with_root(async root => {
     const session_id = random_uuid();
     const messages = [{ role: "agent", parts: [
       { type: "tool", tool_name: "agent.list", output: { agents: [{ agent_id: "target" }] } },
       { type: "tool", tool_name: "agent.get", output: { parent: { agent_id: "target" }, target_agent_id: "target" } },
       { type: "input", meta: { from: { kind: "user", user_id: "local" },
-        callback: { name: "custom", data: { agent_id: "target" } }, powers: { parent_agent_id: "target" } } },
+        callback: { name: "custom", data: { agent_id: "target" } }, blocks: { parent_agent_id: "target" } } },
     ] }, { role: "user", meta: { from: { kind: "user", user_id: "local" },
-      callback: { agent_id: "target" }, powers: { agent_id: "target" } }, parts: [] }];
+      callback: { agent_id: "target" }, blocks: { agent_id: "target" } }, parts: [] }];
     const event = { completion_id: `completion:${session_id}:turn`, session_id, turn_id: "turn", messages };
     await save_completion(root, "pending", session_id, "turn", { event });
     assert.deepEqual(await read_agent_lifecycle_references(root, "owner", "target"), []);

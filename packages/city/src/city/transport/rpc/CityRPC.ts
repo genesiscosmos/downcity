@@ -18,7 +18,7 @@ import type { CityRuntimeAccess } from "@/city/types/CityRuntimeAccess.js";
 /** CityRPC 实际使用的 City 内部访问能力。 */
 type CityRpcAccess = Pick<
   CityRuntimeAccess,
-  "get_agent" | "list_agents" | "enter_workspace" | "power_scope" | "power_snapshots"
+  "get_agent" | "list_agents" | "enter_workspace" | "block_scope" | "block_snapshots"
 >;
 
 const DEFAULT_RPC_HOST = "127.0.0.1";
@@ -122,7 +122,7 @@ export class CityRPC {
           const agent = this.runtime_access.get_agent(agent_id);
           if (!agent) throw new Error(`Agent not found: ${agent_id}`);
           const sessions = agent.sessions;
-          const powers = this.runtime_access.power_scope(agent_id, workspace_id);
+          const blocks = this.runtime_access.block_scope(agent_id, workspace_id);
           const reload_workspace_env = this.runtime_options.reload_workspace_env;
           return {
             instance_id: this.runtime_options.instance_id,
@@ -133,8 +133,8 @@ export class CityRPC {
               agent,
               workspace,
               sessions,
-              powers,
-              list_power_states: () => this.runtime_access.power_snapshots(),
+              blocks,
+              list_block_states: () => this.runtime_access.block_snapshots(),
               resolve_system_messages: async (input) =>
                 await agent.resolve_system_messages(workspace, input),
             }),

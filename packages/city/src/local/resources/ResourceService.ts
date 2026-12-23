@@ -1,5 +1,5 @@
 /** 白名单资源用例组合；命令、TUI、管理通道和 Desktop IPC 不重复实现业务。 */
-import { project_methods } from "../../power/projects/ProjectManagement.js";
+import { project_methods } from "../../block/projects/ProjectManagement.js";
 import { ConfigResources } from "./ConfigResources.js";
 import { AgentResources } from "./AgentResources.js";
 import { WorkspaceResources } from "./WorkspaceResources.js";
@@ -20,11 +20,11 @@ export class ResourceService implements ResourceDispatcher {
   /** 既有共享配置写入口，与资源删除共用协调器。 */
   readonly config: ConfigResources;
   /** 支持的完整操作名，不允许任意函数路径访问。 */
-  readonly capabilities = ["agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.execute", "agent.deletion.result", "group.list", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", "session.create", "session.list", "session.get", "session.history", "session.receipt", "session.send", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.power.get", "config.power.set", "config.env.get", "config.env.set", "config.env.delete"];
+  readonly capabilities = ["agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.execute", "agent.deletion.result", "group.list", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", "session.create", "session.list", "session.get", "session.history", "session.receipt", "session.send", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.block.get", "config.block.set", "config.env.get", "config.env.set", "config.env.delete"];
 
   constructor(private readonly dependencies: ResourceDependencies) {
-    if (dependencies.host) this.capabilities.push("city.powers", "session.watch", ...project_methods.map(key => `city.powers.${key}`));
-    if (dependencies.power_sources) this.capabilities.push(...dependencies.power_sources.service.capabilities);
+    if (dependencies.host) this.capabilities.push("city.blocks", "session.watch", ...project_methods.map(key => `city.blocks.${key}`));
+    if (dependencies.block_sources) this.capabilities.push(...dependencies.block_sources.service.capabilities);
     if (dependencies.town) this.capabilities.push(...dependencies.town.capabilities);
     this.agents = new AgentResources(dependencies);
     this.workspaces = new WorkspaceResources(dependencies);
@@ -41,12 +41,12 @@ export class ResourceService implements ResourceDispatcher {
   /** input 只能为普通记录；每个领域用例继续检查实际字段。 */
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     require_resource_value(input && typeof input === "object" && !Array.isArray(input), "Resource input must be an object");
-    if (method === "city.powers" && this.dependencies.host) return this.dependencies.host.city.powers.snapshots();
-    if (method.startsWith("city.powers.") && this.dependencies.host) {
+    if (method === "city.blocks" && this.dependencies.host) return this.dependencies.host.city.blocks.snapshots();
+    if (method.startsWith("city.blocks.") && this.dependencies.host) {
       const city = this.dependencies.host.city;
-      return city.manage_project(method.slice("city.powers.".length), input);
+      return city.manage_project(method.slice("city.blocks.".length), input);
     }
-    if (method.startsWith("power.") && this.dependencies.power_sources) return await this.dependencies.power_sources.service.dispatch(method, input);
+    if (method.startsWith("block.") && this.dependencies.block_sources) return await this.dependencies.block_sources.service.dispatch(method, input);
     validate_resource_input(method, input);
     if (method.startsWith("config.")) return await this.config.call(method, input);
     if (method.startsWith("town.")) {

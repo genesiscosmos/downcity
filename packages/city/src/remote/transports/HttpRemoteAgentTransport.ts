@@ -30,12 +30,12 @@ import type {
   SessionMessagePage,
 } from "@downcity/agent";
 import type {
-  RemoteAgentPowerActionInput,
-  RemoteAgentPowerActionResult,
-} from "@/types/remote/RemoteAgentPowerAction.js";
+  RemoteAgentBlockActionInput,
+  RemoteAgentBlockActionResult,
+} from "@/types/remote/RemoteAgentBlockAction.js";
 import type { SessionMutation } from "@downcity/agent";
-import type { RemotePromptInput, OpenPromptPowerChannel, PromptPowerChannel } from "@/types/remote/PromptPowerTransport.js";
-import { open_http_power_channel } from "./HttpPromptPowerChannel.js";
+import type { RemotePromptInput, OpenPromptBlockChannel, PromptBlockChannel } from "@/types/remote/PromptBlockTransport.js";
+import { open_http_block_channel } from "./HttpPromptBlockChannel.js";
 import type { AgentSessionStopResult } from "@downcity/agent";
 import type {
   RemoteAgentTransport,
@@ -136,8 +136,8 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     return { id, result: payload.turn?.result ?? null };
   }
 
-  async open_power_channel(input: OpenPromptPowerChannel): Promise<PromptPowerChannel> {
-    const channel = await open_http_power_channel(this.session_url(input.session_id, input.type, "/power-executions/events"), this.headers(), input);
+  async open_block_channel(input: OpenPromptBlockChannel): Promise<PromptBlockChannel> {
+    const channel = await open_http_block_channel(this.session_url(input.session_id, input.type, "/block-executions/events"), this.headers(), input);
     const close = async () => { this.resources.delete(close); await channel.close(); };
     if (this.closed) { await channel.close(); throw new Error("Remote City connection closed"); }
     this.resources.add(close);
@@ -438,25 +438,25 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     };
   }
 
-  async run_power_action(
-    input: RemoteAgentPowerActionInput,
-  ): Promise<RemoteAgentPowerActionResult> {
-    const payload = await read_http_action_json<RemoteAgentPowerActionResult>(
-      `${this.base_url}/api/powers/action`,
+  async run_block_action(
+    input: RemoteAgentBlockActionInput,
+  ): Promise<RemoteAgentBlockActionResult> {
+    const payload = await read_http_action_json<RemoteAgentBlockActionResult>(
+      `${this.base_url}/api/blocks/action`,
       {
         method: "POST",
         headers: this.headers({
           "Content-Type": "application/json",
         }),
         body: JSON.stringify({
-          power_name: input.power,
+          block_name: input.block,
           action_name: input.action,
           ...(input.payload !== undefined ? { payload: input.payload } : {}),
         }),
       },
     );
     if (typeof payload.success !== "boolean") {
-      throw new Error("Remote power action returned an invalid response");
+      throw new Error("Remote block action returned an invalid response");
     }
     return payload;
   }

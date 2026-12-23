@@ -2,7 +2,7 @@
  * StepInput 的构造参数类型。
  *
  * 这些字段共同描述「为每个 Step 准备模型输入」所需的最小只读资源；StepInput 不拥有
- * Message、Store、Model 或 Power 生命周期。
+ * Message、Store、Model 或 Block 生命周期。
  */
 
 import type { AgentTool as Tool, SessionDescriptor, ToolHookSet, WorkspaceRuntime, SessionCallContext } from "@downcity/type";
@@ -56,6 +56,6 @@ export interface StepInputOptions extends SessionCallContext {
   get_created_at: () => number;
   /** 读取当前 Session 的参考时区。 */
   get_timezone: () => string;
-  /** 记录 Power Hook 降级等可观察事件。 */
+  /** 记录 Block Hook 降级等可观察事件。 */
   logger: Logger;
 }

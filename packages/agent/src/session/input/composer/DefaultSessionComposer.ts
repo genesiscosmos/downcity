@@ -23,7 +23,7 @@ import type {
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import {
   build_composer_system_blocks,
-  inject_power_context,
+  inject_block_context,
   to_system_messages,
 } from "@/session/input/composer/ComposerAssembly.js";
 import {
@@ -56,9 +56,9 @@ export class DefaultSessionComposer implements SessionComposer {
     const history = await input.read_history(checkpoint?.through_message_sequence);
     const tail = checkpoint ? slice_messages_after_checkpoint(history, checkpoint) : history;
     // 扩展引用只注入真实尾部，避免把新内容误附在历史摘录上。
-    const messages = inject_power_context(
+    const messages = inject_block_context(
       await session_messages_to_model_messages(tail, input.session.project_root, input.attachment_root),
-      input.state.power_context_blocks ?? [],
+      input.state.block_context_fragments ?? [],
     );
     const retained = checkpoint?.retained ?? [];
     const turn_id = input.turn.turn_id;

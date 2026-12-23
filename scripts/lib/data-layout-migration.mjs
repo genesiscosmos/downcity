@@ -152,7 +152,7 @@ function apply_layout(root, backup, manifest, runtime) {
   fs.unlinkSync(pending);
   sync_directory(root);
   // 门禁本身也拒绝 pending；独占租约内撤下标记后核验，失败立即重新封闭数据根。
-  try { runtime.assert_current_data_layout(root); }
+  try { runtime.assert_shared_data_layout(root, "powers"); }
   catch (error) { write_receipt(pending, { migration_id: manifest.migration_id, backup }); throw error; }
   // Only empty namespace containers are removed; unrelated contents are retained for operator review.
   for (const name of ["user", "memory", "city"]) {
@@ -257,7 +257,7 @@ export async function migrate_data_layout({ root_path, backup_path, receipt_path
       manifest.backup_mode = no_backup ? "none" : "full";
       if (mode === "apply") {
         if (!manifest.moves.length && !manifest.empty_sources.length && !manifest.containers.length && !manifest.user_inventory) {
-          runtime.assert_current_data_layout(root);
+          runtime.assert_shared_data_layout(root, "powers");
           return { status: "not_required", mode };
         }
         prepare_backup(root, backup, manifest);
@@ -274,7 +274,7 @@ export async function migrate_data_layout({ root_path, backup_path, receipt_path
     if (mode === "verify") {
       if (stat_optional(path.join(root, pending_name))) throw new Error("layout_migration_pending_use_rollback");
       verify_layout(root, backup, manifest);
-      runtime.assert_current_data_layout(root);
+      runtime.assert_shared_data_layout(root, "powers");
     } else if (mode === "rollback") rollback_layout(root, backup, manifest);
     else throw new Error("layout_mode_invalid");
     return { status: mode === "verify" ? "verified" : "rolled_back", mode, migration_id: manifest.migration_id };

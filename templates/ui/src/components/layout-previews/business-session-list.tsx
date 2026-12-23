@@ -14,7 +14,7 @@ export interface BusinessSessionSample {
 
 /** 直接消费 SDK 名称标记和补充槽，局部数组只记录 pin 集合。 */
 export function BusinessSessionList({ entries, selected, on_select, locale = "en" }: {
-  /** 当前目录可展示的 Session；不包含外部 Power 业务条目。 */ entries: readonly BusinessSessionSample[];
+  /** 当前目录可展示的 Session；不包含外部 Block 业务条目。 */ entries: readonly BusinessSessionSample[];
   /** 当前主视图已经选择的 Session。 */ selected: string;
   /** 宿主提交页面选择并负责 Work 历史。 */ on_select(entry: BusinessSessionSample): void;
   /** 菜单与置顶语义的界面语言。 */ locale?: "en" | "zh";

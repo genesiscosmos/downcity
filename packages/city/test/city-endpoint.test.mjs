@@ -74,7 +74,7 @@ test('默认和显式路径并发启动只持有一个进程，断开、停止�
   assert.equal(status.state, 'ready');
   assert.deepEqual(await second.status(), status);
   assert.deepEqual(await first.workspaces.list(), []);
-  assert.ok((await second.powers.list()).length > 0);
+  assert.ok((await second.blocks.list()).length > 0);
   const alice = await first.agents.create({ name: 'Alice', id: 'alice' });
   const chat = await alice.sessions.create();
   const peer = await second.agents.get('alice');

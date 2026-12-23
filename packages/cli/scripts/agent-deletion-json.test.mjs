@@ -13,7 +13,7 @@ import { ResourceStore } from "../../city/bin/local/index.js";
 
 const cli_path = fileURLToPath(new URL("../bin/downcity.js", import.meta.url));
 
-test("CLI deletes an Agent with legacy history and preserves the associated Group, Power data and Shell snapshot", async () => {
+test("CLI deletes an Agent with legacy history and preserves the associated Group, Block data and Shell snapshot", async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "agent-deletion-json-"));
   const call = (args, expected = 0) => {
     const result = spawnSync(process.execPath, [cli_path, ...args, "--root", root, "--json"], { encoding: "utf8", env: { ...process.env, DC_PLATFORM_ROOT: root } });
@@ -33,9 +33,9 @@ test("CLI deletes an Agent with legacy history and preserves the associated Grou
     const group_store = new ResourceStore(root, true, false);
     try { group_store.groups.create({ group_id: "team", member_agent_ids: ["fixture"], model: { downtown: "test", id: "model" } }); }
     finally { group_store.close(); }
-    const power_file = path.join(root, "powers", "fixture_power", "data", "agents", "fixture", "record.txt");
+    const block_file = path.join(root, "blocks", "fixture_block", "data", "agents", "fixture", "record.txt");
     const shell_file = path.join(root, "workspaces", "shared", "shell", "broken", "snapshot.json");
-    for (const [file, content] of [[power_file, "power record"], [shell_file, "{} trailing text"]]) {
+    for (const [file, content] of [[block_file, "block record"], [shell_file, "{} trailing text"]]) {
       await fs.mkdir(path.dirname(file), { recursive: true });
       await fs.writeFile(file, content);
     }
@@ -46,7 +46,7 @@ test("CLI deletes an Agent with legacy history and preserves the associated Grou
     assert.equal(result.deleted, true);
     assert.equal(result.operation.state, "completed");
     await assert.rejects(fs.stat(path.join(root, "agents", "fixture")), { code: "ENOENT" });
-    assert.equal(await fs.readFile(power_file, "utf8"), "power record");
+    assert.equal(await fs.readFile(block_file, "utf8"), "block record");
     assert.equal(await fs.readFile(shell_file, "utf8"), "{} trailing text");
     assert.deepEqual(call(["group", "list"]).data.items[0].member_agent_ids, []);
     const persisted = new ResourceStore(root, false, true);

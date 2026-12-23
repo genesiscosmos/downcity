@@ -1,4 +1,4 @@
-/** 只使用隔离的 City 数据目录；不读取开发者的 Power 或数据库。 */
+/** 只使用隔离的 City 数据目录；不读取开发者的 Block 或数据库。 */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from "node:fs/promises";
@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parse } from "smol-toml";
 import { Agent, City, LocalStorageProvider, MemoryStorageProvider, Workspace } from "../bin/index.js";
-import { import_power_source } from "../bin/local/powers/PowerSourceInstall.js";
-import { LocalPowerPlatform } from "../bin/local/powers/LocalPowerPlatform.js";
-import { compile_worker_module } from "../bin/power/WorkerModule.js";
-import { ProjectStore } from "../bin/power/projects/ProjectStore.js";
-import { project_version, source_version } from "../bin/power/projects/PowerProject.js";
+import { import_block_source } from "../bin/local/blocks/BlockSourceInstall.js";
+import { LocalBlockPlatform } from "../bin/local/blocks/LocalBlockPlatform.js";
+import { compile_worker_module } from "../bin/block/WorkerModule.js";
+import { ProjectStore } from "../bin/block/projects/ProjectStore.js";
+import { project_version, source_version } from "../bin/block/projects/BlockProject.js";
 
 const scope = ["city", "generated"];
 const project = { name: "example", reads: [], files: {
@@ -26,7 +26,7 @@ const empty = { versions: [], active: {}, disabled: {} };
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "project-store-"));
-  const dir = join(root, "powers", "example");
+  const dir = join(root, "blocks", "example");
   let city;
   t.after(async () => { await city?.close(); await rm(root, { recursive: true, force: true }); });
   return { root, dir, async open() {
@@ -36,8 +36,8 @@ async function fixture(t) {
     const workspace = new Workspace({ id: "demo", path: root });
     city = new City({ name: "fixture", storage, agents: [agent], workspaces: [workspace] });
     await city.start();
-    const run = () => city.host.powers.scope({ agent_id: agent.id, workspace_id: workspace.id })
-      .run_action({ power: "example", action: "check", payload: {} });
+    const run = () => city.host.blocks.scope({ agent_id: agent.id, workspace_id: workspace.id })
+      .run_action({ block: "example", action: "check", payload: {} });
     return { city, storage, run, agent };
   } };
 }
@@ -45,55 +45,55 @@ async function fixture(t) {
 test("index.ts 多文件审批、重启与手改隔离，停用不复活，Hook 不跟随新版本", async t => {
   const { dir, open, root } = await fixture(t);
   const first = await open();
-  const preview = await first.city.powers.preview({ project, inputs: { check: {} } });
+  const preview = await first.city.blocks.preview({ project, inputs: { check: {} } });
   assert.equal(preview.outputs.check.data, 42);
   assert.equal(preview.version, version);
-  assert.equal(first.city.host.powers.get("example"), null);
+  assert.equal(first.city.host.blocks.get("example"), null);
   await assert.rejects(readFile(join(dir, "index.ts")), { code: "ENOENT" });
   const revised = structuredClone(project);
   revised.files["src/lib/value.ts"] = "export function value() { return 99; }";
-  await assert.rejects(first.city.powers.install({ project: revised, approved_version: version }), /approval_mismatch/);
-  await first.city.powers.install({ project, approved_version: version });
+  await assert.rejects(first.city.blocks.install({ project: revised, approved_version: version }), /approval_mismatch/);
+  await first.city.blocks.install({ project, approved_version: version });
   assert.equal((await first.storage.runtime_records(scope).get("generated", "catalog")).active.example, version);
   await assert.rejects(readFile(join(root, "city", "generated", "catalog.json")), { code: "ENOENT" });
-  const manifest = parse(await readFile(join(dir, "power.toml"), "utf8"));
+  const manifest = parse(await readFile(join(dir, "block.toml"), "utf8"));
   assert.equal(manifest.entry, "index.ts");
   assert.equal(manifest.package_json, project.files["package.json"]);
   assert.equal(manifest.version, undefined);
   assert.equal(await readFile(join(dir, "index.ts"), "utf8"), project.files["index.ts"]);
   assert.equal(await readFile(join(dir, "src/lib/value.ts"), "utf8"), project.files["src/lib/value.ts"]);
-  await first.agent.hooks.save({ id: "daily", workspace_id: "demo", on: { watch: "clock.daily", time: "10:30", timezone: "UTC" }, action: { power: "example", action: "check", version } });
+  await first.agent.hooks.save({ id: "daily", workspace_id: "demo", on: { watch: "clock.daily", time: "10:30", timezone: "UTC" }, action: { block: "example", action: "check", version } });
   await writeFile(join(dir, "index.ts"), "unapproved draft");
-  await writeFile(join(dir, "power.toml"), 'active = true\nversion = "forged"');
+  await writeFile(join(dir, "block.toml"), 'active = true\nversion = "forged"');
   const restored = await open();
   assert.equal((await restored.run()).error, "generated_work_session_required");
-  const saved = (await restored.city.powers.inspect({ id: "example", version })).entries[0];
+  const saved = (await restored.city.blocks.inspect({ id: "example", version })).entries[0];
   assert.equal(saved.available, true);
   assert.deepEqual(saved.project, project);
-  assert.equal((await restored.city.powers.preview({ project: saved.project, inputs: { check: {} } })).outputs.check.data, 42);
+  assert.equal((await restored.city.blocks.preview({ project: saved.project, inputs: { check: {} } })).outputs.check.data, 42);
   const change = { id: "example", expected_version: version, affected_rules: 1 };
-  await restored.city.powers.disable(change);
+  await restored.city.blocks.disable(change);
   const disabled = await open();
-  assert.equal(disabled.city.host.powers.get("example"), null);
+  assert.equal(disabled.city.host.blocks.get("example"), null);
   assert.equal((await disabled.agent.hooks.list())[0].state, "unavailable");
-  await disabled.city.powers.enable({ id: "example", approved_version: version });
-  const updated = await disabled.city.powers.preview({ project: revised, inputs: { check: {} } });
-  await disabled.city.powers.update({ project: revised, approved_version: updated.version, expected_version: version, affected_rules: 1 });
+  await disabled.city.blocks.enable({ id: "example", approved_version: version });
+  const updated = await disabled.city.blocks.preview({ project: revised, inputs: { check: {} } });
+  await disabled.city.blocks.update({ project: revised, approved_version: updated.version, expected_version: version, affected_rules: 1 });
   const last = await open();
-  const active = (await last.city.powers.inspect({ id: "example", version: updated.version })).entries[0];
+  const active = (await last.city.blocks.inspect({ id: "example", version: updated.version })).entries[0];
   assert.equal(active.available, true);
   assert.deepEqual(active.project, revised);
   assert.equal(updated.outputs.check.data, 99);
   assert.equal((await last.agent.hooks.list())[0].state, "unavailable");
   assert.equal(await readFile(join(dir, "index.ts"), "utf8"), "unapproved draft");
-  assert.equal(await readFile(join(dir, "power.toml"), "utf8"), 'active = true\nversion = "forged"');
+  assert.equal(await readFile(join(dir, "block.toml"), "utf8"), 'active = true\nversion = "forged"');
 });
 
 test("旧 catalog 只导入一次，保留原始入口、旧脚本摘要与停用历史", async t => {
   const { root, dir } = await fixture(t);
   const provider = new LocalStorageProvider(root);
   t.after(() => provider.dispose());
-  const old = { name: "example", reads: [], files: { "src/power.ts": project.files["index.ts"].replace("./src/", "./"), "src/lib/value.ts": project.files["src/lib/value.ts"] } };
+  const old = { name: "example", reads: [], files: { "src/block.ts": project.files["index.ts"].replace("./src/", "./"), "src/lib/value.ts": project.files["src/lib/value.ts"] } };
   const source = { id: "gen_old", description: "Old", code: 'return {kind:"done",value:data};', reads: [] };
   const raw = { versions: [{ project: old, author: "a", version: project_version(old) }, { source, author: "a", version: source_version(source) }], active: { example: project_version(old), gen_old: source_version(source) } };
   const files = provider.open_scope(scope).files;
@@ -101,9 +101,9 @@ test("旧 catalog 只导入一次，保留原始入口、旧脚本摘要与停�
   const store = new ProjectStore(provider);
   const initial = await store.load();
   assert.deepEqual(initial, { ...raw, disabled: {} });
-  assert.equal(parse(await readFile(join(dir, "power.toml"), "utf8")).source_entry, "src/power.ts");
-  assert.equal(await readFile(join(dir, "index.ts"), "utf8"), old.files["src/power.ts"]);
-  assert.equal(await readFile(join(root, "powers/gen_old/index.ts"), "utf8"), source.code);
+  assert.equal(parse(await readFile(join(dir, "block.toml"), "utf8")).source_entry, "src/block.ts");
+  assert.equal(await readFile(join(dir, "index.ts"), "utf8"), old.files["src/block.ts"]);
+  assert.equal(await readFile(join(root, "blocks/gen_old/index.ts"), "utf8"), source.code);
   const stopped = { ...initial, active: {}, disabled: raw.active };
   await store.save(stopped);
   assert.equal((await files.read_file("catalog.json")).toString(), JSON.stringify(raw));
@@ -154,7 +154,7 @@ test("外部直接记录不依赖文件端口，已有 scope.records 不回读�
   await memory.open_scope(scope).files.write_file_atomically("catalog.json", "not a catalog");
   const scoped = new ProjectStore({ open_scope: path => ({ ...memory.open_scope(path), records }) });
   assert.deepEqual(await scoped.load(), disabled);
-  assert.equal((await memory.open_scope(["powers", "example"]).files.read_file("index.ts")).toString(), project.files["index.ts"]);
+  assert.equal((await memory.open_scope(["blocks", "example"]).files.read_file("index.ts")).toString(), project.files["index.ts"]);
   assert.equal(writes, 1);
 });
 
@@ -166,7 +166,7 @@ test("纯文件后端保留加锁目录；并发落败者不更新文件；同�
   await first.save(approved);
   await assert.rejects(other.save(empty), /catalog_changed/);
   assert.deepEqual(await new ProjectStore(memory).load(), approved);
-  const mixed = { ...project.files, "src/power.ts": project.files["index.ts"] };
+  const mixed = { ...project.files, "src/block.ts": project.files["index.ts"] };
   assert.throws(() => project_version({ ...project, files: mixed }), /Expected one entry/);
   assert.throws(() => compile_worker_module(mixed), /project_entry_invalid/);
   assert.throws(() => compile_worker_module({ ...project.files, "../bad.ts": "" }), /project_file_denied/);
@@ -175,15 +175,15 @@ test("纯文件后端保留加锁目录；并发落败者不更新文件；同�
 test("新建文件不能安装；Worker 目录不会被宿主源码自动扫描或直接加载", async t => {
   const { root, dir, open } = await fixture(t);
   await mkdir(join(dir, "src"), { recursive: true });
-  await writeFile(join(dir, "power.toml"), 'name = "example"');
+  await writeFile(join(dir, "block.toml"), 'name = "example"');
   await writeFile(join(dir, "index.ts"), "draft");
-  await writeFile(join(dir, "src/power.ts"), "another draft");
+  await writeFile(join(dir, "src/block.ts"), "another draft");
   const { city } = await open();
-  assert.equal(city.host.powers.get("example"), null);
-  const platform = new LocalPowerPlatform(root, { list: () => [] });
-  await platform.load_directory(join(root, "powers"));
+  assert.equal(city.host.blocks.get("example"), null);
+  const platform = new LocalBlockPlatform(root, { list: () => [] });
+  await platform.load_directory(join(root, "blocks"));
   await assert.rejects(platform.load_directory(dir), /preview and approval/);
-  await assert.rejects(import_power_source(root, { kind: "local", location: dir }), /preview and approval/);
+  await assert.rejects(import_block_source(root, { kind: "local", location: dir }), /preview and approval/);
   assert.equal(platform.repository.get("example"), null);
   assert.equal(await readFile(join(dir, "index.ts"), "utf8"), "draft");
   await platform.dispose();

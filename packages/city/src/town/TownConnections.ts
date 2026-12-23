@@ -8,7 +8,7 @@ import { assert_downtown_id, normalize_downtown_url } from "./DowntownId.js";
 import { ExecutionLease, TownError, guarded_user } from "./ExecutionLease.js";
 import type { TownConnection, TownRegistrationOptions, TownRegistration, TownSource, TownUser } from "./types/Town.js";
 
-/** 包内执行句柄；原始客户端不进入 Power 或公开连接投影。 */
+/** 包内执行句柄；原始客户端不进入 Block 或公开连接投影。 */
 export interface TownConnectionState {
   /** 对外的不可变非秘密事实。 */
   source: TownSource;
@@ -101,7 +101,7 @@ export class TownConnections {
     } finally { end_change(); }
   }
 
-  /** City 先停止其 Agent 与 Power，再关闭 Town；外部未收口请求仍会明确报 busy。 */
+  /** City 先停止其 Agent 与 Block，再关闭 Town；外部未收口请求仍会明确报 busy。 */
   async close(): Promise<void> {
     const releases: Array<() => void> = [];
     try {

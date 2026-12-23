@@ -14,12 +14,12 @@ export type HookTarget = Exclude<HookRecord["rule"]["action"], string>;
 
 /** 绑定当前 Agent 的权限和资源解析路径。 */
 export interface HookHost {
-  /** 只等待时钟发布，不与其他 Power 初始化相互等待。 */
+  /** 只等待时钟发布，不与其他 Block 初始化相互等待。 */
   readonly ready: Promise<void>;
   /** 只校验所有者和资源授权，未命中时不创建 Workspace。 */
   check(workspace_id: string, on: HookRecord["rule"]["on"]): void;
   /** 当前已发布的接收来源，不为观察者创建新连接。 */
-  watch(name: string): import("../../power/index.js").PowerWatch | undefined;
+  watch(name: string): import("../../block/index.js").BlockWatch | undefined;
   /** 已发布的 Messenger 是否同时支持入队与只读核对，不要求账号在线。 */
   can_deliver(): boolean;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
@@ -46,5 +46,5 @@ export interface HookDelivery {
 }
 
 /** 城市核对真实调用者及资源权限后，只返回当前主体自己的规则入口。 */
-export type ResolveChatHooks = (context: import("../../power/index.js").PowerContext,
+export type ResolveChatHooks = (context: import("../../block/index.js").BlockContext,
   workspace_id: string) => Pick<import("@downcity/agent").Agent, "hooks" | "sessions">;

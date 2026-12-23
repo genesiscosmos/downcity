@@ -1,6 +1,6 @@
 /**
  * 模型侧创建持久 Agent 的宿主协议。
- * 身份目录、模型装配与失败回滚由宿主负责，Power 只接收完成注册的主体。
+ * 身份目录、模型装配与失败回滚由宿主负责，Block 只接收完成注册的主体。
  */
 import type { ModelReference } from "@downcity/type";
 import type { Agent } from "@downcity/agent";

@@ -2,7 +2,7 @@
  * Downcity Button 基础组件。
  *
  * 关键说明（中文）
- * - Desktop、Power 与生成界面共用同一组件及尺寸：default 28px、compact 24px、action 34px、plus 36px、big 48px、large 56px。
+ * - Desktop、Block 与生成界面共用同一组件及尺寸：default 28px、compact 24px、action 34px、plus 36px、big 48px、large 56px。
  * - 默认 ghost；variant 选择颜色职责，size 选择尺寸，shape 选择轮廓，原生状态由 Base UI 提供。
  */
 

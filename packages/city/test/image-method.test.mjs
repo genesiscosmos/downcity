@@ -1,5 +1,5 @@
 /**
- * @file 验证 ai power `image` 动作组的两步式任务协议。
+ * @file 验证 ai block `image` 动作组的两步式任务协议。
  *
  * 关键点（中文）
  * - 图像能力位于 `ai` 工具的 `image.*` 动作里，按 `{ action, args }` 调用。
@@ -39,12 +39,12 @@ async function create_fixture(options = {}) {
     downtown: { user: { ai: current_image_ai } },
   }).host;
   city.agents.add(agent);
-  // power 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
-  await city.powers.settled();
+  // block 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
+  await city.blocks.settled();
   // 动作执行时会用调用环境里的 session_id 解析真实 Session 句柄，
   // 因此夹具必须创建真实 Session，并把它的标识回填到调用环境。
   const session = await agent.sessions.create({ workspace });
-  const tools = city.power_tools;
+  const tools = city.block_tools;
   return {
     root,
     workspace_path,
@@ -112,7 +112,7 @@ function create_image_message(url = "https://storage.example.com/result.png") {
   };
 }
 
-test("ai power 同时暴露 image 与 sound 动作组，image 是其中一个组", async () => {
+test("ai block 同时暴露 image 与 sound 动作组，image 是其中一个组", async () => {
   const fixture = await create_fixture({
     image_create: () => ({ job_id: "img_1", status: "queued" }),
     image_result: () => ({ job_id: "img_1", status: "queued" }),
@@ -122,10 +122,10 @@ test("ai power 同时暴露 image 与 sound 动作组，image 是其中一个组
     assert.equal("image_create" in fixture.tools, false);
     const index = await fixture.call({});
     assert.equal(index.success, true);
-    assert.equal(index.power, "ai");
+    assert.equal(index.block, "ai");
     assert.ok(
       index.data.actions.some((item) => item.action.startsWith("image.")),
-      "image actions appear in the power index",
+      "image actions appear in the block index",
     );
     const image_actions = index.data.actions.filter((item) => item.action.startsWith("image."));
     assert.deepEqual(
@@ -153,7 +153,7 @@ test("image 动作组贡献一段 session system 说明", async () => {
     const image_block = messages.find((message) =>
       String(message.content || "").includes("# Image actions")
     );
-    assert.ok(image_block, "ai power should inject one system block covering its action groups");
+    assert.ok(image_block, "ai block should inject one system block covering its action groups");
     assert.match(image_block.content, /# Image actions/u);
     assert.match(image_block.content, /explicitly confirm/u);
     assert.match(image_block.content, /# Sound actions/u);
@@ -249,7 +249,7 @@ test("image result 成功时只返回本地路径", async () => {
         fixture.root,
         "agents",
         "image_agent",
-        "powers",
+        "blocks",
         "ai",
         "image",
         "results",
@@ -305,7 +305,7 @@ test("image result 把内联 data URL 落盘为本地路径", async () => {
         fixture.root,
         "agents",
         "image_agent",
-        "powers",
+        "blocks",
         "ai",
         "image",
         "results",

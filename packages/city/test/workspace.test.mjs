@@ -252,7 +252,7 @@ test("Workspace owns env and publishes only real changes", async (t) => {
   await workspace.dispose();
 });
 
-test("Agent rejects Workspace Tool conflicts and does not reserve Power Tool names", async (t) => {
+test("Agent rejects Workspace Tool conflicts and does not reserve Block Tool names", async (t) => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-workspace-tools-"));
   t.after(async () => await fs.rm(root_path, { recursive: true, force: true }));
 
@@ -265,13 +265,13 @@ test("Agent rejects Workspace Tool conflicts and does not reserve Power Tool nam
     workspace_conflict_agent.sessions.create({ workspace }),
     /Agent tool name conflict: "read"/,
   );
-  const power_conflict_agent = new Agent({
-    id: "power-tool-conflict",
-    tools: { power_call: {} },
+  const block_conflict_agent = new Agent({
+    id: "block-tool-conflict",
+    tools: { block_call: {} },
   });
-  const power_named_workspace = new Workspace({ id: "power_name_workspace", path: root_path, data_root_path: path.join(root_path, "data") });
-  const session = await power_conflict_agent.sessions.create({ workspace: power_named_workspace });
-  assert.equal(session.workspace_id, "power_name_workspace");
-  await Promise.all([workspace_conflict_agent.dispose(), power_conflict_agent.dispose()]);
-  await Promise.all([workspace.dispose(), power_named_workspace.dispose()]);
+  const block_named_workspace = new Workspace({ id: "block_name_workspace", path: root_path, data_root_path: path.join(root_path, "data") });
+  const session = await block_conflict_agent.sessions.create({ workspace: block_named_workspace });
+  assert.equal(session.workspace_id, "block_name_workspace");
+  await Promise.all([workspace_conflict_agent.dispose(), block_conflict_agent.dispose()]);
+  await Promise.all([workspace.dispose(), block_named_workspace.dispose()]);
 });

@@ -42,9 +42,9 @@ export function AgentMessageContent({ message_id, blocks, streaming, smooth = tr
   return <div className={agent_message_actions_group_class_name}><div data-chat-content-region={message_id} className={agent_message_content_class_name}>{blocks.map(block => <Fragment key={block_key(block)}>{render(block)}</Fragment>)}</div>{actions}</div>;
 }
 
-/** Power 预览发布后沿用工具来源键，流式阶段不重新挂载业务界面。 */
+/** Block 预览发布后沿用工具来源键，流式阶段不重新挂载业务界面。 */
 function block_key(block: AgentMessageBlock): string {
-  if (block.type === "view" && block.part.source_tool_call_id) return `power-source:${block.part.source_tool_call_id}`;
+  if (block.type === "view" && block.part.source_tool_call_id) return `block-source:${block.part.source_tool_call_id}`;
   if (block.type === "attachment") return `${block.part.part_id}:attachment:${block.offset}`;
   if (block.type === "interaction") return `interaction:${block.interaction.interaction_id}`;
   return block.type === "activity" ? block.parts[0]?.part_id ?? "activity" : block.part.part_id;

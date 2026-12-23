@@ -1,16 +1,16 @@
 /**
  * 本地存储与 Repository 组合入口。
  *
- * Agent、Group 与 Workspace 登记共享 SQLite；Agent 私有文件与 Power 各由其仓储管理。
+ * Agent、Group 与 Workspace 登记共享 SQLite；Agent 私有文件与 Block 各由其仓储管理。
  */
 
 import { assert_current_data_layout } from './LocalDataLayout.js';
 import { get_local_database_path, resolve_local_root_path } from './LocalPaths.js';
 import { LocalDatabase } from '../database/LocalDatabase.js';
-import { LocalPowerPlatform } from '../powers/LocalPowerPlatform.js';
+import { LocalBlockPlatform } from '../blocks/LocalBlockPlatform.js';
 import { CityTokenRepository } from '../repositories/CityTokenRepository.js';
 import { TownConnectionRepository } from '../repositories/TownConnectionRepository.js';
-import { AgentRepository, GroupRepository, ensure_local_schema, PowerRepository, LocalSettingRepository, WorkspaceRepository } from '../product.js';
+import { AgentRepository, GroupRepository, ensure_local_schema, BlockRepository, LocalSettingRepository, WorkspaceRepository } from '../product.js';
 
 import type { LocalCityData } from '../types/LocalHost.js';
 
@@ -25,11 +25,11 @@ export function create_local_data(root_path_input?: string): LocalCityData {
     const workspaces = new WorkspaceRepository(database);
     const agents = new AgentRepository(root_path, database);
     const groups = new GroupRepository(database);
-    const powers = new PowerRepository(root_path);
+    const blocks = new BlockRepository(root_path);
     const city_tokens = new CityTokenRepository(database);
     const town_connections = new TownConnectionRepository(database);
-    const power_sources = new LocalPowerPlatform(root_path, agents);
-    return { root_path, database, agents, groups, workspaces, powers, settings, city_tokens, town_connections, power_sources };
+    const block_sources = new LocalBlockPlatform(root_path, agents);
+    return { root_path, database, agents, groups, workspaces, blocks, settings, city_tokens, town_connections, block_sources };
   } catch (error) { database.close(); throw error; }
 }
 

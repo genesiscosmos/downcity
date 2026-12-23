@@ -4,10 +4,10 @@
  * 关键点（中文）
  * - Tool 的种类判断、生命周期文案、单行摘要与展开详情都在这里定义一次；组件只渲染结果，
  *   不按 Tool 名称分支。Action 共用同一套结果结构，按 action_type 识别种类。
- * - **身份与摘要是两件事。** 身份回答「谁在做」（内置工具 / 哪个 power 的哪个 action），
+ * - **身份与摘要是两件事。** 身份回答「谁在做」（内置工具 / 哪个 block 的哪个 action），
  *   摘要回答「对什么做」（文件路径、命令、查询词）。此前两者被压成一个字符串，
- *   于是 power 名与 action id 以原始英文标识符的形式裸露在界面上。
- * - **不猜语义。** 内置工具是闭集，按白名单判定；power 按目录与唯一输入契约判定；
+ *   于是 block 名与 action id 以原始英文标识符的形式裸露在界面上。
+ * - **不猜语义。** 内置工具是闭集，按白名单判定；block 按目录与唯一输入契约判定；
  *   两者都不命中就是 unknown，显示原始工具名。子串启发式（`includes("search")`）已删除：
  *   它会误伤 `research`、`web_search`、`questionnaire`，而这些名字的归属上游本来就知道。
  * - 输入读取只有一条规则：结构化参数优先，未收口时回退到流式原文。摘要与详情共用它，
@@ -31,7 +31,7 @@ import type {
   AgentActivityTone,
   AgentToolIdentity,
   AgentToolVisualKind,
-  ChatPowerLookup,
+  ChatBlockLookup,
 } from "../../types/activity";
 
 /** 推理摘要只认独立标题行并限制长度；正文在展开时按文本和行数上限构造。 */
@@ -59,10 +59,10 @@ type FieldNames = readonly string[];
 /**
  * 内置 Tool 的白名单：工具名 → 视觉种类。
  *
- * 关键点（中文）：这是 Workspace 与 Agent 注册的全部非 power 工具（见 WorkspaceTools 与
+ * 关键点（中文）：这是 Workspace 与 Agent 注册的全部非 block 工具（见 WorkspaceTools 与
  * DesktopAgentAssembly）。它是闭集，因此白名单是安全的判定方式，不会误伤第三方名字。
  */
-const BUILTIN_TOOL_KINDS: ReadonlyMap<string, Exclude<AgentToolVisualKind, "power" | "generic">> = new Map([
+const BUILTIN_TOOL_KINDS: ReadonlyMap<string, Exclude<AgentToolVisualKind, "block" | "generic">> = new Map([
   ["read", "read"],
   ["write", "write"],
   ["edit", "edit"],
@@ -86,11 +86,11 @@ function count_text_lines(text: string): number {
 }
 
 
-/** City 自有 Power 的稳定身份；不依赖可安装 Power 目录加载完成。 */
-const CITY_OWNED_POWER_NAMES: ReadonlySet<string> = new Set(["context", "ai", "agent", "shell", "session"]);
+/** City 自有 Block 的稳定身份；不依赖可安装 Block 目录加载完成。 */
+const CITY_OWNED_BLOCK_NAMES: ReadonlySet<string> = new Set(["context", "ai", "agent", "shell", "session"]);
 
-/** City 直接注册的 power 在活动行上的标题。 */
-const CITY_OWNED_POWER_TITLES: Readonly<Record<string, string>> = {
+/** City 直接注册的 block 在活动行上的标题。 */
+const CITY_OWNED_BLOCK_TITLES: Readonly<Record<string, string>> = {
   context: "Context",
   ai: "AI",
   agent: "Agent",
@@ -126,7 +126,7 @@ const readable_tool_rule: AgentToolRule = {
  * 每个视觉种类的展示规则；新增种类时由类型系统强制补全。
  *
  * 内置工具的状态词本身就是动词（「已读取」「已搜索」），因此摘要只放目标对象；
- * power 的「谁在做」由身份文案表达，摘要放 action 参数。
+ * block 的「谁在做」由身份文案表达，摘要放 action 参数。
  */
 const AGENT_TOOL_RULES: Record<AgentToolVisualKind, AgentToolRule> = {
   // 这些工具的目标和正文由 resolve_builtin_activity 按明确结果契约提供。
@@ -136,7 +136,7 @@ const AGENT_TOOL_RULES: Record<AgentToolVisualKind, AgentToolRule> = {
   grep: readable_tool_rule,
   find: readable_tool_rule,
   ask: readable_tool_rule,
-  power: readable_tool_rule,
+  block: readable_tool_rule,
   generic: plain_tool_rule,
 };
 
@@ -144,21 +144,21 @@ const AGENT_TOOL_RULES: Record<AgentToolVisualKind, AgentToolRule> = {
  * 判定一次 Tool 调用的稳定身份。
  *
  * 判定顺序即优先级，三点必须保持：
- * 1. **目录命中优先。** `power_names` 是「当前有哪些 power」的事实源，命中即 power，
+ * 1. **目录命中优先。** `block_names` 是「当前有哪些 block」的事实源，命中即 block，
  *    首帧就能确定身份，不会先显示成 unknown 再跳。
  * 2. **契约命中兜底。** 工具在目录未加载、
- *    或 power 已卸载后回看历史消息时，按 `{ action, args }` 输入契约判定。
+ *    或 block 已卸载后回看历史消息时，按 `{ action, args }` 输入契约判定。
  * 3. **白名单只覆盖闭集。** 两者都不命中就是 unknown，显示原始工具名，不猜语义。
  */
 export function resolve_agent_tool_identity(
   part: SessionAgentToolPart,
-  power_names?: ReadonlySet<string>,
+  block_names?: ReadonlySet<string>,
 ): AgentToolIdentity {
   const action = part.detail === "summary" && typeof part.summary?.action === "string" ? part.summary.action : read_input(part, ["action"]);
-  if (power_names?.has(part.tool_name) || CITY_OWNED_POWER_NAMES.has(part.tool_name)) {
-    return { kind: "power", power_name: part.tool_name, action_name: action };
+  if (block_names?.has(part.tool_name) || CITY_OWNED_BLOCK_NAMES.has(part.tool_name)) {
+    return { kind: "block", block_name: part.tool_name, action_name: action };
   }
-  if (action) return { kind: "power", power_name: part.tool_name, action_name: action };
+  if (action) return { kind: "block", block_name: part.tool_name, action_name: action };
   const builtin = BUILTIN_TOOL_KINDS.get(part.tool_name);
   if (builtin) return { kind: "builtin", tool: builtin };
   return { kind: "unknown", tool_name: part.tool_name };
@@ -167,22 +167,22 @@ export function resolve_agent_tool_identity(
 /** 把身份映射为行首图标种类。 */
 function visual_kind_of(identity: AgentToolIdentity): AgentToolVisualKind {
   if (identity.kind === "builtin") return identity.tool;
-  if (identity.kind === "power") return "power";
+  if (identity.kind === "block") return "block";
   return "generic";
 }
 
 /** 按身份选取摘要、展开判断与详情共用的规则。 */
 function tool_rule_of(identity: AgentToolIdentity): AgentToolRule {
-  if (identity.kind === "power") return AGENT_TOOL_RULES.power;
+  if (identity.kind === "block") return AGENT_TOOL_RULES.block;
   return identity.kind === "builtin" ? AGENT_TOOL_RULES[identity.tool] : AGENT_TOOL_RULES.generic;
 }
 
 /** 将 canonical Tool 映射为图标种类、身份、生命周期文案、语气、摘要与展开详情。 */
 export function resolve_agent_tool_presentation(
   part: SessionAgentToolPart,
-  power_names?: ReadonlySet<string>,
+  block_names?: ReadonlySet<string>,
 ): AgentActivityPresentation {
-  const identity = resolve_agent_tool_identity(part, power_names);
+  const identity = resolve_agent_tool_identity(part, block_names);
   const visual_kind = visual_kind_of(identity);
   const rule = tool_rule_of(identity);
   const base: AgentActivityPresentation = {
@@ -208,7 +208,7 @@ export function resolve_agent_tool_presentation(
  * - edit：逐项把 `old_text` / `new_text` 按行拆开相加，与 diff 的 `+N -M` 同语义。
  *
  * 三个前提：内置的 write / edit、成功终态、输出已经到达。
- * 失败没有产生任何改动；输入未收口时还不知道会写多少；power 不猜。
+ * 失败没有产生任何改动；输入未收口时还不知道会写多少；block 不猜。
  */
 function resolve_diff_stat(part: SessionAgentToolPart, identity: AgentToolIdentity): AgentActivityDiffStat | null {
   if (identity.kind !== "builtin") return null;
@@ -358,28 +358,28 @@ function object_value(value: unknown): Record<string, unknown> | undefined {
 }
 
 /**
- * 解析活动行要用的 Power 事实表。
+ * 解析活动行要用的 Block 事实表。
  *
- * 关键点（中文）：两处来源合并成一张表——Desktop Power catalog（含第三方安装的 power）
+ * 关键点（中文）：两处来源合并成一张表——Desktop Block catalog（含第三方安装的 block）
  * 与 City 直接注册的 `context` / `ai` / `agent` / `shell`。目录未加载时返回空表，判定会自动降级到输入契约，
  * 不会显示成未知工具。
  */
-export function resolve_chat_power_lookup(powers: readonly { power_id: string; title: string; icon_url?: string }[]): ChatPowerLookup {
+export function resolve_chat_block_lookup(blocks: readonly { block_id: string; title: string; icon_url?: string }[]): ChatBlockLookup {
   const lookup = new Map<string, { title: string; icon_url?: string }>();
-  for (const power_id of CITY_OWNED_POWER_NAMES) {
-    lookup.set(power_id, { title: CITY_OWNED_POWER_TITLES[power_id] || power_id });
+  for (const block_id of CITY_OWNED_BLOCK_NAMES) {
+    lookup.set(block_id, { title: CITY_OWNED_BLOCK_TITLES[block_id] || block_id });
   }
-  for (const power of powers) {
-    lookup.set(power.power_id, {
-      title: power.title || power.power_id,
-      ...(power.icon_url ? { icon_url: power.icon_url } : {}),
+  for (const block of blocks) {
+    lookup.set(block.block_id, {
+      title: block.title || block.block_id,
+      ...(block.icon_url ? { icon_url: block.icon_url } : {}),
     });
   }
   return lookup;
 }
 
-/** 从事实表取出全部 power 名，供身份判定使用。 */
-export function chat_power_names(lookup: ChatPowerLookup): ReadonlySet<string> {
+/** 从事实表取出全部 block 名，供身份判定使用。 */
+export function chat_block_names(lookup: ChatBlockLookup): ReadonlySet<string> {
   return new Set(lookup.keys());
 }
 

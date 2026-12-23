@@ -3,7 +3,7 @@
  *
  * 关键点（中文）
  * - 统一管理 session 缓存、创建、恢复、默认配置注入与列表查询。
- * - 该服务只负责 Session 生命周期与查询，不负责 Power / RPC 启停。
+ * - 该服务只负责 Session 生命周期与查询，不负责 Block / RPC 启停。
  * - Session 对象创建细节集中在这里，避免 facade 和 lifecycle 重复依赖 Session 构造逻辑。
  */
 
@@ -608,7 +608,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
    *
    * 关键点（中文）
    * - 正在执行的 Session 会先停止，避免删除后继续写入。
-   * - 该方法不处理任何 Power 自有数据。
+   * - 该方法不处理任何 Block 自有数据。
    */
   async remove(session_id: string, type = SESSION_TYPE_WORK): Promise<boolean> {
     return await this.lifecycle.access(() => this.remove_existing_session(session_id, type),

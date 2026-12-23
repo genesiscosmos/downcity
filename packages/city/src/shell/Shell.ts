@@ -26,7 +26,7 @@ import type {
 } from "@downcity/type/shell";
 import type { ShellRuntimeState } from "@/shell/session/ShellRuntimeTypes.js";
 import type { PrivateShellExecutionContext, PrivateShellHostContext } from "@/shell/session/ShellPrivateValues.js";
-import { redact_public_value } from "@/power/core/PowerPrivateValues.js";
+import { redact_public_value } from "@/block/core/BlockPrivateValues.js";
 import {
   close_all_shell_sessions,
   close_shell_session,

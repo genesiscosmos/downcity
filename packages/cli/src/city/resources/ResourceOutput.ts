@@ -62,7 +62,7 @@ export async function execute_resource_command(command: string, options: Record<
     if (["agent.delete", "workspace.remove"].includes(command) && parameters.yes !== true) {
       if (json || !process.stdin.isTTY || !process.stdout.isTTY) throw new ResourceError("usage_error", "Non-interactive deletion/removal requires --yes", 2);
       const { default: prompts } = await import("../tui/Prompts.js");
-      const answer = await prompts({ type: "confirm", name: "confirmed", message: command === "agent.delete" ? `Stop all sessions and permanently delete Agent ${parameters.id} and its private files? Power data is retained.` : `Remove Workspace ${parameters.id} registration and release idle resources? Project files and history are retained.`, initial: false });
+      const answer = await prompts({ type: "confirm", name: "confirmed", message: command === "agent.delete" ? `Stop all sessions and permanently delete Agent ${parameters.id} and its private files? Block data is retained.` : `Remove Workspace ${parameters.id} registration and release idle resources? Project files and history are retained.`, initial: false });
       if (answer.confirmed !== true) throw new ResourceError("cancelled", "Cancelled", 130);
     }
     if (command === "session.send") {

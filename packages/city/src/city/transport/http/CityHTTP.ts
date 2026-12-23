@@ -27,7 +27,7 @@ import type { WorkspaceRuntime } from "@/workspace/index.js";
 /** CityHTTP 实际使用的 City 内部访问能力。 */
 type CityHttpAccess = Pick<
   CityRuntimeAccess,
-  "get_agent" | "list_agents" | "enter_workspace" | "power_scope"
+  "get_agent" | "list_agents" | "enter_workspace" | "block_scope"
 >;
 
 /** 在单一 HTTP 端口暴露 City 的多 Agent transport。 */
@@ -254,12 +254,12 @@ export class CityHTTP {
         }
       }
 
-      const powers = this.runtime_access.power_scope(agent_id, workspace_id);
-      const sdk_router = new AgentHTTP({ agent, workspace, powers }).router();
+      const blocks = this.runtime_access.block_scope(agent_id, workspace_id);
+      const sdk_router = new AgentHTTP({ agent, workspace, blocks }).router();
       const extension = this.runtime_options.create_agent_extension?.({
         agent,
         workspace,
-        powers,
+        blocks,
         sdk_router,
       });
       const router = extension?.router ?? sdk_router;

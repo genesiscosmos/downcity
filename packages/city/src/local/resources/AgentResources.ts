@@ -55,7 +55,7 @@ export class AgentResources {
       const model_id = optional_model(input.model);
       const definition_id = optional_text(input.definition_id);
       const reasoning_effort = optional_text(input.reasoning_effort);
-      if (definition_id && !this.dependencies.power_sources?.catalog.agents.has(definition_id)) throw new ResourceError("definition_unavailable", "The selected Agent definition is unavailable", 2);
+      if (definition_id && !this.dependencies.block_sources?.catalog.agents.has(definition_id)) throw new ResourceError("definition_unavailable", "The selected Agent definition is unavailable", 2);
       const model = await this.resolve_selected_model(model_id);
       const config = this.dependencies.agents.create({ agent_id, approval_mode: optional_approval_mode(input.approval_mode) ?? "ask", name: input.name as string, role: optional_role(input.role), description: optional_text(input.description) ?? "", instruction: optional_text(input.instruction) ?? "", ...((model_id || definition_id || reasoning_effort) ? { execution: { ...(model?.model_reference ? { model: { ...model.model_reference }, ...(model.binding_id ? { binding_id: model.binding_id } : {}) } : {}), ...(definition_id ? { definition_id } : {}), ...(reasoning_effort ? { reasoning_effort } : {}) } as JsonObject } : {}) });
       this.dependencies.host?.invalidate({ kind: "agent", id: agent_id, operation: "created", revision: resource_revision(config) });

@@ -13,7 +13,7 @@ import { LocalStorageProvider } from "../bin/workspace/storage/LocalStorageProvi
 import { MemoryStorageProvider } from "../bin/workspace/storage/MemoryStorageProvider.js";
 
 const scope = ["agents", "owner", "hooks"];
-const rule = { id: "stock", workspace_id: "work", on: { watch: "inventory.changed", sku: "雪" }, action: { power: "inventory", action: "count", version: "pinned-1" } };
+const rule = { id: "stock", workspace_id: "work", on: { watch: "inventory.changed", sku: "雪" }, action: { block: "inventory", action: "count", version: "pinned-1" } };
 const entry = () => ({ rule: structuredClone(rule), version: randomUUID(), runs: [] });
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), "city-hook-store-"));
@@ -71,7 +71,7 @@ test("旧 JSON 保留审批版本、游标与历史；过期实例不改投影�
   const backup = JSON.stringify([item]);
   await writeFile(join(dir, "rules.json"), backup);
   const stale = new HookStore(provider, "owner");
-  item.rule.action = { power: "gen_daily", action: "run", version: "legacy-version" };
+  item.rule.action = { block: "gen_daily", action: "run", version: "legacy-version" };
   assert.deepEqual(await store.load(), [item]);
   assert.deepEqual(await stale.load(), [item]);
   const edited = { ...entry(), rule: { ...rule, action: "new version" } };
@@ -158,7 +158,7 @@ test("聊天保存和移除仍须审批，文件不能指定自己的审批 UUID
   assert.deepEqual(schema.parse({ rule }), { rule });
   assert.throws(() => schema.parse({ rule: { ...rule, version: randomUUID() } }));
   assert.throws(() => schema.parse({ rule: { ...rule, runs: [] } }));
-  assert.throws(() => schema.parse({ rule: { ...rule, action: { power: "inventory", action: "count" } } }));
+  assert.throws(() => schema.parse({ rule: { ...rule, action: { block: "inventory", action: "count" } } }));
 });
 
 test("作用域记录优先于文件，投影写入失败不重试已经提交的事务", async () => {

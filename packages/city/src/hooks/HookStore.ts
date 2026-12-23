@@ -12,23 +12,23 @@ import { clock_source } from "../clock/Clock.js";
 
 const identifier = z.string().trim().min(1).max(512);
 /** 内置日历由时钟校验；其他来源的参数在绑定时按已发布的 Watch 声明校验。 */
-const power_source = z.object({ watch: z.string().max(512).regex(/^[\w-]+\.[\w-]+$/u)
+const block_source = z.object({ watch: z.string().max(512).regex(/^[\w-]+\.[\w-]+$/u)
   .refine(name => !name.startsWith("clock.")) }).catchall(z.json());
 
-export function is_clock(on: z.infer<typeof clock_source> | z.infer<typeof power_source>): on is z.infer<typeof clock_source> {
+export function is_clock(on: z.infer<typeof clock_source> | z.infer<typeof block_source>): on is z.infer<typeof clock_source> {
   return on.watch === "clock.at" || on.watch === "clock.daily";
 }
 
 const text_action = z.string().trim().min(1).max(32768);
 /** 版本必须在审批前明确，持久化时不隐式查询最新版。 */
 const action_target = z.strictObject({
-  power: identifier, action: identifier, version: identifier, input: z.json().optional(),
+  block: identifier, action: identifier, version: identifier, input: z.json().optional(),
 });
 
 export const hook_rule = z.strictObject({
   id: z.string().regex(/^[\w-][\w.-]{0,127}$/u),
   workspace_id: identifier,
-  on: z.union([clock_source, power_source]),
+  on: z.union([clock_source, block_source]),
   model_turns_per_hour: z.int().min(1).max(600).optional(),
   deadline: z.strictObject({
     time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u),
@@ -143,7 +143,7 @@ export class HookStore {
     for (const { rule } of items) {
       const ref = rule.action;
       if (typeof ref === "object" && "id" in ref && ref.id.startsWith("gen_")) {
-        rule.action = { power: ref.id, action: "run", version: ref.version };
+        rule.action = { block: ref.id, action: "run", version: ref.version };
         changed = true;
       }
     }

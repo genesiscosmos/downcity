@@ -18,7 +18,7 @@
 
 默认文本位于 `src/model/prompts/assets/core.prompt.ts.txt`，由构建流程生成同路径 TypeScript 模块。core 是各类 Session 共享的默认规则；具体任务的交付要求仍决定必要的深度，用户和 Agent 的回复偏好也参与最终表达。
 
-每个 Turn 从当前运行时的 Agent 指令、Profile、Power 配置和 Session 事实生成 system。同轮 Step 复用确定基线，必要更正在下一请求前处理，完整 system 不持久化或恢复。
+每个 Turn 从当前运行时的 Agent 指令、Profile、Block 配置和 Session 事实生成 system。同轮 Step 复用确定基线，必要更正在下一请求前处理，完整 system 不持久化或恢复。
 
 ## 按需操作细节
 

@@ -81,7 +81,7 @@ async function create_turn_harness(execute_turn, options = {}) {
   return { messages, root_path, turn, hooks };
 }
 
-test("Power 调用环境保留完整 Session origin", async () => {
+test("Block 调用环境保留完整 Session origin", async () => {
   const origin = {
     category: "chat",
     type: "group",

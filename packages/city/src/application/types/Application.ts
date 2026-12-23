@@ -1,11 +1,11 @@
 /** 应用公开导出协议：校验、授权和文档与真实领域实现共同发布。 */
 import type { z } from "zod";
-import type { PowerContext } from "../../power/index.js";
+import type { BlockContext } from "../../block/index.js";
 
 /** 单次桥接的可信应用调用；脚本只能提供业务参数。 */
 export interface ApplicationCall {
-  /** City 创建的当前 Power 调用上下文，绝不进入引擎。 */
-  readonly context: PowerContext;
+  /** City 创建的当前 Block 调用上下文，绝不进入引擎。 */
+  readonly context: BlockContext;
   /** 宿主生成的执行标识。 */
   readonly execution_id: string;
   /** 当前调用的可取消信号。 */

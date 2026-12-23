@@ -1,13 +1,13 @@
 /**
  * 工具与 Hook 调用环境协议。
  *
- * AgentTool 与 Power Hook 在执行时统一获得这份上下文。它只承载「当前执行身份」，
+ * AgentTool 与 Block Hook 在执行时统一获得这份上下文。它只承载「当前执行身份」，
  * 由 Agent 在每个执行检查点构造并注入；City 侧句柄（storage、config、logger、
- * Workspace 文件端口）不在这里，由 City 在调用时按 Power 补齐。
+ * Workspace 文件端口）不在这里，由 City 在调用时按 Block 补齐。
  *
  * 关键点（中文）
  * - 这是一个值快照，不是运行时对象；工具实现无法借它回查 Agent、Session 或 City。
- * - Workspace 文件、Shell、Power 与自定义工具共享同一份契约，不区分来源。
+ * - Workspace 文件、Shell、Block 与自定义工具共享同一份契约，不区分来源。
  */
 
 import type { ModelMessage } from "../model/ModelMessage.js";

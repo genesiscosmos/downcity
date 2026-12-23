@@ -1,5 +1,5 @@
 /**
- * 既有 Env/Token/Power 配置入口的宿主写协调。所有持久化变更与资源删除使用同一 root
+ * 既有 Env/Token/Block 配置入口的宿主写协调。所有持久化变更与资源删除使用同一 root
  * 租约和短事务协调器；交互收集由产品层完成，不在事务中等待用户。
  */
 import fs from "node:fs/promises";
@@ -9,7 +9,7 @@ import dotenv from "dotenv";
 import { mutate_env_text } from "./EnvMutation.js";
 import { LocalDatabase } from "../database/LocalDatabase.js";
 import { CityTokenRepository } from "../repositories/CityTokenRepository.js";
-import { PowerRepository } from "../repositories/PowerRepository.js";
+import { BlockRepository } from "../repositories/BlockRepository.js";
 import type { ResourceDependencies } from "./types.js";
 import type { CityTokenConfig } from "../types/CityToken.js";
 import { ResourceError, require_resource_value } from "./ResourceError.js";
@@ -20,27 +20,27 @@ export class ConfigResources {
 
   /** 已有配置操作统一调度，在线必须由 root 宿主执行。 */
   async call(method: string, input: Record<string, unknown>): Promise<unknown> {
-    const read_only = ["config.token.list", "config.token.get", "config.power.get", "config.env.get"].includes(method);
+    const read_only = ["config.token.list", "config.token.get", "config.block.get", "config.env.get"].includes(method);
     const operation = async () => {
       if (method.startsWith("config.token.")) {
         const result = this.token(method, input, read_only);
         if (!read_only) this.dependencies.host?.invalidate({ kind: "city_token", id: String((result as { token_id?: string }).token_id ?? input.token_id), operation: method === "config.token.create" ? "created" : method === "config.token.remove" ? "removed" : "updated" });
         return result;
       }
-      if (method.startsWith("config.power.")) {
-        const repository = new PowerRepository(this.dependencies.root_path);
-        const power_id = String(input.power_id ?? "");
-        if (method === "config.power.get") return repository.get_config(power_id);
-        require_resource_value(method === "config.power.set" && input.config && typeof input.config === "object" && !Array.isArray(input.config), "Power configuration must be an object");
+      if (method.startsWith("config.block.")) {
+        const repository = new BlockRepository(this.dependencies.root_path);
+        const block_id = String(input.block_id ?? "");
+        if (method === "config.block.get") return repository.get_config(block_id);
+        require_resource_value(method === "config.block.set" && input.config && typeof input.config === "object" && !Array.isArray(input.config), "Block configuration must be an object");
         const config = input.config as import("@downcity/type").JsonObject;
-        const references = this.dependencies.host?.city.powers.get(power_id)?.agent_resources?.configuration_agent_ids
-          ?? ((value: Record<string, unknown>) => this.dependencies.power_configuration_agent_ids?.(power_id, value) ?? []);
+        const references = this.dependencies.host?.city.blocks.get(block_id)?.agent_resources?.configuration_agent_ids
+          ?? ((value: Record<string, unknown>) => this.dependencies.block_configuration_agent_ids?.(block_id, value) ?? []);
         for (const agent_id of references(config)) {
           this.dependencies.coordinator.assert_available(agent_id);
           if (!this.dependencies.agents.get(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
         }
-        const result = repository.set_config(power_id, config);
-        this.dependencies.host?.invalidate({ kind: "power", id: power_id, operation: "updated" });
+        const result = repository.set_config(block_id, config);
+        this.dependencies.host?.invalidate({ kind: "block", id: block_id, operation: "updated" });
         return result;
       }
       require_resource_value(method.startsWith("config.env."), "Unsupported configuration operation");

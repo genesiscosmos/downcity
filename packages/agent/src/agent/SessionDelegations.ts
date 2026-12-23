@@ -136,7 +136,7 @@ export class SessionDelegations implements SessionDelegationPort {
     return { ...receipt, result: completed.result };
   }
 
-  /** 宿主完成 Power、Workspace 与订阅装配后显式调用；不等待工作执行结束。 */
+  /** 宿主完成 Block、Workspace 与订阅装配后显式调用；不等待工作执行结束。 */
   async resume(): Promise<void> {
     if (this.options.is_resource_guarded?.()) throw new Error("Agent delegation resources are guarded");
     this.suspended = false;

@@ -289,7 +289,7 @@ Plugin 可以独立提供两类可选能力：
 - `main`：统一导出 City Plugin 实例、生命周期与宿主管理 actions。
 - `renderer`：按宿主协议声明的 React ESM 入口，导出 `mainview` 业务插槽；`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息 `view` 独立声明。
 
-这些能力属于同一个 Plugin ID。工作页面声明 `mainview`，接收 `{ power, navigation, notifications, ui }`。注册能力为 `has_mainview`，业务 action surface 为 `mainview`。使用 `Page` 在主页面内组织分类、筛选与列表详情导航；集合复用 `List`、`ListSection`、`ListItem`、`TreeItem`、`ListHint` 与 `CreateMenu`。`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息渲染独立声明。SDK 用户可直接把 Plugin 模块交给 City。
+这些能力属于同一个 Plugin ID。工作页面声明 `mainview`，接收 `{ block, navigation, notifications, ui }`。注册能力为 `has_mainview`，业务 action surface 为 `mainview`。使用 `Page` 在主页面内组织分类、筛选与列表详情导航；集合复用 `List`、`ListSection`、`ListItem`、`TreeItem`、`ListHint` 与 `CreateMenu`。`config`、`agent_config`、资源 `views`、`activity`、`input` 和消息渲染独立声明。SDK 用户可直接把 Plugin 模块交给 City。
 
 Plugin 执行实例可以提供：
 
@@ -322,7 +322,7 @@ Task 时，交付目标固定记录原始 `agent_id`、`workspace_id`、`origin_
 scheduler 同步失败时必须分别报告两个事实。释放 scheduler、timer 与已受理执行时，单项失败不能中断其他
 资源收口，最终统一聚合错误。
 
-Plugin 只有一个实例和一套 City 生命周期，不再存在独立 main 对象。Plugin 在 `initialize(PluginLifecycleContext)` 中注册宿主管理 action 与 Config action，并初始化自己拥有的 City 级长期资源；`dispose` 负责统一释放。初始化失败的 Plugin 不能进入执行 Registry，但 City 必须保留不可执行的错误快照；显式 `add()` 继续返回失败，由宿主隔离该 Plugin 并继续启动其他主体。宿主的 Powers 目录持续保留在应用 Sidebar，列出带完整 page 或 Config 的 Power。选择后在 Mainview 挂载 Power 自己组织的完整 page，资源详情和编辑通过 `ui.open_view` 在 BayBar 打开。页面通过 Power 级 action gateway 调用宿主管理 action。Config 使用独立 gateway；City 在 Config action 调用时注入该 Plugin 的唯一配置存储。Renderer 是受信任本地 UI 代码，由宿主提供 React runtime、主题与 `ui.components`，但不注入 Desktop controller、Node 或 Electron 对象。
+Plugin 只有一个实例和一套 City 生命周期，不再存在独立 main 对象。Plugin 在 `initialize(PluginLifecycleContext)` 中注册宿主管理 action 与 Config action，并初始化自己拥有的 City 级长期资源；`dispose` 负责统一释放。初始化失败的 Plugin 不能进入执行 Registry，但 City 必须保留不可执行的错误快照；显式 `add()` 继续返回失败，由宿主隔离该 Plugin 并继续启动其他主体。宿主的 Blocks 目录持续保留在应用 Sidebar，列出带完整 page 或 Config 的 Block。选择后在 Mainview 挂载 Block 自己组织的完整 page，资源详情和编辑通过 `ui.open_view` 在 BayBar 打开。页面通过 Block 级 action gateway 调用宿主管理 action。Config 使用独立 gateway；City 在 Config action 调用时注入该 Plugin 的唯一配置存储。Renderer 是受信任本地 UI 代码，由宿主提供 React runtime、主题与 `ui.components`，但不注入 Desktop controller、Node 或 Electron 对象。
 
 ### 4.6 Agent 定义的本地事实源
 
@@ -443,20 +443,20 @@ Downcity 的安全边界负责防止意外逃逸、路径混乱和未审批的�
 
 “系统能够做什么”与“当前调用是否允许做”是两个问题。
 
-- Capability 由 Workspace、Tool、City Power、Plugin 和 Shell 提供。
+- Capability 由 Workspace、Tool、City Block、Plugin 和 Shell 提供。
 - Policy 由宿主、Sandbox、审批和 Plugin 业务规则决定。
 
 不要为了权限控制复制一套文件系统或创建无业务意义的 RuntimeFileSystem。也不要把所有能力塞进 Shell，只因为 Shell 可以访问系统。
 
-### 6.3 City Power 与 Plugin 的划分
+### 6.3 City Block 与 Plugin 的划分
 
 两者都是 City 级能力注册，区别在于能力从哪里来、以及模型怎么用。
 
-**City Power**：
+**City Block**：
 
 - 能力来源是 City 自己持有的资源：Downtown、当前 Workspace、Session。
 - 不需要账号、凭据、第三方安装与设置页。
-- 以 `context` / `ai` / `agent` 三个领域 power 暴露给模型，动作 id 为 `组名.动作名`，说明文本统一注入 session system。
+- 以 `context` / `ai` / `agent` 三个领域 block 暴露给模型，动作 id 为 `组名.动作名`，说明文本统一注入 session system。
 - 只读事实（`env`、`sandbox` 等）与会写的能力（`image`、`sound`）用同一套契约，区别在各自动作声明了 `read` 还是 `write`。
 
 **Plugin**：
@@ -466,9 +466,9 @@ Downcity 的安全边界负责防止意外逃逸、路径混乱和未审批的�
 - 需要 Page / Config 这类产品界面。
 - 需要参与 `plugin↔plugin` 扩展点（例如 messenger 的 `augmentInbound`）。
 
-当前实现：`context`（`env`、`sandbox`、`workspaces`、`usage` 四个动作组）、`ai`（`image`、`sound`）、`agent` 是 City Power；messenger、task、memory、skill、web 是 Plugin。
+当前实现：`context`（`env`、`sandbox`、`workspaces`、`usage` 四个动作组）、`ai`（`image`、`sound`）、`agent` 是 City Block；messenger、task、memory、skill、web 是 Plugin。
 
-能力归 City、触发归 Plugin 的场景（例如入站语音自动转写）通过 `PluginContext.city.powers.run_action()` 调用 City Power 的动作，不把触发逻辑搬进 City。
+能力归 City、触发归 Plugin 的场景（例如入站语音自动转写）通过 `PluginContext.city.blocks.run_action()` 调用 City Block 的动作，不把触发逻辑搬进 City。
 
 ### 6.3 host 执行必须显式
 

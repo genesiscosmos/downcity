@@ -4,9 +4,9 @@ Memory 使用统一记录表达持续约定 Agreement 与知识 Knowledge。来�
 
 ## 1. 身份与全局用户中心
 
-City 管理平台唯一 local User 的基础资料。MemoryPower 维护该 User、各 Agent 和 Workspace 范围内的记忆。服务账户不是记忆身份；切换 Downtown 账号不切换 User 数据。外部渠道沿用宿主授权，本地单用户产品边界不变。
+City 管理平台唯一 local User 的基础资料。MemoryBlock 维护该 User、各 Agent 和 Workspace 范围内的记忆。服务账户不是记忆身份；切换 Downtown 账号不切换 User 数据。外部渠道沿用宿主授权，本地单用户产品边界不变。
 
-MemoryPower 拥有内容语义、来源绑定和 Job 编排；Provider/Store 拥有授权范围内的查询和原子提交；Session 消费只读投影；renderer 消费公开记录与回执。所有持久化使用 City 分配的私有存储，不写项目目录。
+MemoryBlock 拥有内容语义、来源绑定和 Job 编排；Provider/Store 拥有授权范围内的查询和原子提交；Session 消费只读投影；renderer 消费公开记录与回执。所有持久化使用 City 分配的私有存储，不写项目目录。
 
 ## 2. 归属与上下文
 
@@ -58,7 +58,7 @@ digest 从显式选定的有界 Session 材料提炼指定 kind，revise 绑定�
 
 ## 5. 模块与提交边界
 
-`@downcity/powers/memory` 是公开聚合入口。内部依赖直接指向 `MemoryProtocol`、`MemoryTransaction`、`MemoryRecordStore`、`MemoryAgreementProjection`、`MemoryRecordTools`、`MemoryManagementActions` 与 `MemoryRecordsProvider`。范围枚举完整实际前缀，User 路由到 `powers/memory/user/`，Agent 路由到 `agents/<id>/memory/`，Workspace 路由到 `powers/memory/workspaces/<hex>/`，后台信号账本位于 `powers/memory/dreaming/`；`city_memory_available` 控制执行期 Workspace 共享存储能力，scope 仅有 User、Agent、Workspace。
+`@downcity/blocks/memory` 是公开聚合入口。内部依赖直接指向 `MemoryProtocol`、`MemoryTransaction`、`MemoryRecordStore`、`MemoryAgreementProjection`、`MemoryRecordTools`、`MemoryManagementActions` 与 `MemoryRecordsProvider`。范围枚举完整实际前缀，User 路由到 `blocks/memory/user/`，Agent 路由到 `agents/<id>/memory/`，Workspace 路由到 `blocks/memory/workspaces/<hex>/`，后台信号账本位于 `blocks/memory/dreaming/`；`city_memory_available` 控制执行期 Workspace 共享存储能力，scope 仅有 User、Agent、Workspace。
 
 | 边界 | 职责 |
 | --- | --- |
@@ -96,7 +96,7 @@ Profile、列表摘要和搜索分片是可重建视图，不能作为写入旁�
 
 范围首次使用统一经过 `prepare_memory_scope`：地址由可信访问上下文解析；已存在 manifest 时严格读取，保持版本、来源和回执不变。缺少 manifest 时，在与 records commit 相同的跨进程范围锁内复查标记与材料，只有真正空范围才原子创建 `confirmed_empty`、scope version `0`。User、新 Agent、普通 Workspace 和内部主工作区遵循同一规则，不依赖注册列表或名称前缀豁免；每个必需范围独立检查。
 
-空范围判断使用 Adapter 的 `has_entries` 元数据能力，覆盖范围完整物理前缀，包括临时文件、孤立版本、Markdown、历史、抑制和未知文件。宿主提供的定向领域探针额外覆盖外部 User/Agent `PROFILE.md`、普通 Agent 的 `powers/memory` 和 Workspace runtime 的已知 Memory 布局；来源账本和 Profile 备份在当前 memory 子树中检查。探针不读取正文，不扫描私人 Session 历史。链接、损坏 manifest、权限及其他读取错误均失败，不作为空证据；Adapter 根自身的 `.locks` 是唯一排除的内部锁目录。
+空范围判断使用 Adapter 的 `has_entries` 元数据能力，覆盖范围完整物理前缀，包括临时文件、孤立版本、Markdown、历史、抑制和未知文件。宿主提供的定向领域探针额外覆盖外部 User/Agent `PROFILE.md`、普通 Agent 的 `blocks/memory` 和 Workspace runtime 的已知 Memory 布局；来源账本和 Profile 备份在当前 memory 子树中检查。探针不读取正文，不扫描私人 Session 历史。链接、损坏 manifest、权限及其他读取错误均失败，不作为空证据；Adapter 根自身的 `.locks` 是唯一排除的内部锁目录。
 
 有旧材料且无 manifest 时继续抛出 `MEMORY_MIGRATION_REQUIRED`，必需范围未就绪会阻止上下文加载。迁移须先固定旧材料、预览映射，核对全部有效约定及缺标题/来源不足条目，再确认范围切换。保留原文、历史时间语义、墓碑、旧 ID 映射和备份，不根据旧分类推断用户授权。运行时不自动转换已有材料，不提供双格式读取；迁移发布须隔离旧运行路径的写入。
 
@@ -104,7 +104,7 @@ Profile、列表摘要和搜索分片是可重建视图，不能作为写入旁�
 
 Memory Job 固定模型和计费绑定，切换服务账户不会改变已有请求或静默改换重试账户。来源读取有预算，可能缺较早记录或不可读工具结果；整理器不能补造实验。模型仍可能漏记、漏查或误判支持程度，结构验证不构成质量百分比保证。
 
-实现方案见 [Memory 对象与动作设计](../../docs/design/memory-records-and-actions.md)，公开参数和使用方式见 [Memory README](../packages/implementations/powers/readmes/memory.readme.md)。
+实现方案见 [Memory 对象与动作设计](../../docs/design/memory-records-and-actions.md)，公开参数和使用方式见 [Memory README](../packages/implementations/blocks/readmes/memory.readme.md)。
 
 
-本机身份及 display_name/created_at/updated_at 由 City UserRepository 持有，保存在 downcity.db 的 local_user；MemoryPower 仅通过宿主基础资料端口读取及更新展示名，不自行构造身份仓储。数据归属门禁在 CLI、Desktop、City、Memory 与离线引用检查入口执行；显式 scripts/migrate-data-layout.mjs 持 root lease、保留字节清单与数据库备份，运行时不做布局兼容。
+本机身份及 display_name/created_at/updated_at 由 City UserRepository 持有，保存在 downcity.db 的 local_user；MemoryBlock 仅通过宿主基础资料端口读取及更新展示名，不自行构造身份仓储。数据归属门禁在 CLI、Desktop、City、Memory 与离线引用检查入口执行；显式 scripts/migrate-data-layout.mjs 持 root lease、保留字节清单与数据库备份，运行时不做布局兼容。

@@ -3,8 +3,8 @@
  *
  * 关键点（中文）
  * - Session 创建并拥有上下文，Executor 和 Tool 通过领域分区协作。
- * - 所有可变数组、Power lease 与取消监听都封装在本模块内。
- * - Power 每次只获得新建的只读快照，不能越过扩展边界访问内核运行能力。
+ * - 所有可变数组、Block lease 与取消监听都封装在本模块内。
+ * - Block 每次只获得新建的只读快照，不能越过扩展边界访问内核运行能力。
  */
 
 import { randomUUID } from "node:crypto";
@@ -27,7 +27,7 @@ class DefaultSessionTurnContext implements SessionTurnContext {
   private workspace_env_snapshot?: Readonly<Record<string, string>>;
   private agent_systems_snapshot: readonly string[] = Object.freeze([]);
   /** 当前 Step 已提交的扩展动态上下文；重试从原请求恢复。 */
-  private power_context_blocks_snapshot: readonly SessionHookContextBlock[] = Object.freeze([]);
+  private block_context_fragments_snapshot: readonly SessionHookContextBlock[] = Object.freeze([]);
   private observed_user_messages: SessionUserMessage[] = [];
   private pending_assistant_parts: SessionAssistantResultBatch[] = [];
   private turn_effects: ToolEffect[] = [];
@@ -93,8 +93,8 @@ class DefaultSessionTurnContext implements SessionTurnContext {
       get agent_systems() {
         return context.agent_systems_snapshot;
       },
-      get power_context_blocks() {
-        return context.power_context_blocks_snapshot;
+      get block_context_fragments() {
+        return context.block_context_fragments_snapshot;
       },
       commit: (input) => {
         context.workspace_env_snapshot = Object.freeze({
@@ -104,8 +104,8 @@ class DefaultSessionTurnContext implements SessionTurnContext {
           ...input.agent_systems,
         ]);
       },
-      resolve_power_context_blocks: async (resolver) =>
-        await context.resolve_power_context_blocks(resolver),
+      resolve_block_context_fragments: async (resolver) =>
+        await context.resolve_block_context_fragments(resolver),
     });
 
     this.input = Object.freeze({
@@ -159,11 +159,11 @@ class DefaultSessionTurnContext implements SessionTurnContext {
   }
 
   /** 每步请求前重新检查必要更正，并提交本次不可变上下文。 */
-  private async resolve_power_context_blocks(
+  private async resolve_block_context_fragments(
     resolver: () => Promise<readonly SessionHookContextBlock[]>,
   ): Promise<readonly SessionHookContextBlock[]> {
     const blocks = await resolver();
-    this.power_context_blocks_snapshot = Object.freeze(
+    this.block_context_fragments_snapshot = Object.freeze(
       (Array.isArray(blocks) ? blocks : []).map((block) => Object.freeze({
         ...block,
         ...(block.citations
@@ -171,7 +171,7 @@ class DefaultSessionTurnContext implements SessionTurnContext {
           : {}),
       })),
     );
-    return this.power_context_blocks_snapshot;
+    return this.block_context_fragments_snapshot;
   }
 
   /** 闭合当前运行拥有的全部资源。 */

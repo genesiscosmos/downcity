@@ -34,9 +34,9 @@ try {
 }
 ```
 
-只有自建实例能通过 `owner.host` 装配原生 Agent、Workspace 和 Power。直接访问该属性会初始化执行核心。自建实例默认使用内存存储，`close()` 同时释放其执行资源。
+只有自建实例能通过 `owner.host` 装配原生 Agent、Workspace 和 Block。直接访问该属性会初始化执行核心。自建实例默认使用内存存储，`close()` 同时释放其执行资源。
 
-连接受保护服务时使用 `{ endpoint: "https://city.example.com", token }`。服务端通过 `runtime.http.authorize_agent` 限制可见 Agent。`agents.list()` 列出摘要，`agents.get(id)` 返回绑定当前连接的 Agent，找不到时返回 `null`。HTTP 暂不支持 Workspace、Power 目录查询及进程管理。
+连接受保护服务时使用 `{ endpoint: "https://city.example.com", token }`。服务端通过 `runtime.http.authorize_agent` 限制可见 Agent。`agents.list()` 列出摘要，`agents.get(id)` 返回绑定当前连接的 Agent，找不到时返回 `null`。HTTP 暂不支持 Workspace、Block 目录查询及进程管理。
 
 ## 通过 Agent 使用会话
 

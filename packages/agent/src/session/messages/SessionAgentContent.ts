@@ -39,7 +39,7 @@ export function create_session_agent_content_part(
     case "view":
       validate_session_view_content(content);
       return {
-        type: "view", power_id: content.power_id, schema_version: content.schema_version,
+        type: "view", block_id: content.block_id, schema_version: content.schema_version,
         data: content.data, fallback_text: content.fallback_text, part_id, sequence,
         ...(source_tool_call_id ? { source_tool_call_id } : {}),
       };

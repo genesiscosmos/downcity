@@ -51,9 +51,9 @@ function create_input(model) {
         name: "agent",
         content: "Base instruction",
       }],
-      managed_power_system_blocks: [],
-      power_system_blocks: [],
-      power_context_blocks: [],
+      managed_block_system_fragments: [],
+      block_system_fragments: [],
+      block_context_fragments: [],
     },
     purpose: "step",
     read_history: async from_sequence => structuredClone(canonical_messages.filter(message => from_sequence === undefined || message.sequence >= from_sequence)),
@@ -76,11 +76,11 @@ test("DefaultSessionComposer 从 canonical 快照组装 Step 输入", async () =
   assert.match(step.system.at(-1).content, /composer-session/);
 });
 
-test("DefaultSessionComposer 只把 Power Context 注入模型副本", async () => {
+test("DefaultSessionComposer 只把 Block Context 注入模型副本", async () => {
   const model = new MockModelClient({ modelId: "composer-context-model" });
   const input = create_input(model);
-  input.state.power_context_blocks = [{
-    source_power: "memory",
+  input.state.block_context_fragments = [{
+    source_block: "memory",
     name: "recall",
     content: "用户偏好使用中文。",
     trust_level: "reference",

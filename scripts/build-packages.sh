@@ -23,7 +23,7 @@ ALL_PACKAGES=(
   "database-sqlite"
   "database-postgresql"
   "services"
-  "powers"
+  "blocks"
   "ui"
   "cli"
 )
@@ -37,7 +37,7 @@ usage() {
   echo "  --type --sandbox-microsandbox --sandbox-native"
   echo "  --agent --city --workspace-cloudflare-computer --downtown"
   echo "  --database-d1 --database-sqlite --database-postgresql"
-  echo "  --services --powers --ui --cli --all"
+  echo "  --services --blocks --ui --cli --all"
   echo ""
   echo "  --no-bump           只构建，不修改 package version"
   echo "  --no-global-install 不同步本机全局 Downcity CLI"
@@ -110,7 +110,7 @@ while [[ $# -gt 0 ]]; do
     --database-sqlite) add_package "database-sqlite" ;;
     --database-postgresql) add_package "database-postgresql" ;;
     --services) add_package "services" ;;
-    --powers) add_package "powers" ;;
+    --blocks) add_package "blocks" ;;
     --ui) add_package "ui" ;;
     --cli) add_package "cli" ;;
     --all) PACKAGES=("${ALL_PACKAGES[@]}") ;;
@@ -123,7 +123,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ${#PACKAGES[@]} -eq 0 ]]; then
-  echo "Error: 至少需要显式指定一个 package，例如 --agent 或 --agent --powers。" >&2
+  echo "Error: 至少需要显式指定一个 package，例如 --agent 或 --agent --blocks。" >&2
   usage
 fi
 

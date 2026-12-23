@@ -15,18 +15,18 @@ Downcity 为 Agent、模型、工具、任务、记忆和权限提供一套可�
 - Agent 身份、项目 Workspace 与 Session 历史各自独立管理。
 - 模型与服务有明确的来源身份，每条连接独立登录。
 - 通过 City 托管 Agent，通过 CLI、SDK 或自定义界面交互。
-- 通过 Power、服务、Workspace 实现和可复用 UI 组件扩展应用。
+- 通过 Block、服务、Workspace 实现和可复用 UI 组件扩展应用。
 
 ## 仓库组成
 
 | 包 / 目录 | 作用 |
 | --- | --- |
 | `downcity` | CLI 聚合包：`downcity` / `city` 管理本机 Agent、Workspace 和 City 宿主；`downtown` 管理 Downtown 服务端。 |
-| `@downcity/city` | City 组装、Agent 注册、Town 连接、Workspace/Shell 资源、Power、存储、RemoteAgent 和 HTTP/RPC 传输。 |
+| `@downcity/city` | City 组装、Agent 注册、Town 连接、Workspace/Shell 资源、Block、存储、RemoteAgent 和 HTTP/RPC 传输。 |
 | `@downcity/agent` | Agent 与 Group 执行、Session、模型/工具循环及宿主扩展接口。 |
 | `@downcity/downtown` | Downtown 服务端与 SDK，提供模型、服务、鉴权和用户/管理员访问。源码位于 `packages/downtown`。 |
 | `@downcity/type` | 模型、Workspace、Shell、Session 与宿主集成的共享协议。 |
-| `@downcity/powers` | 任务、记忆、技能、网页、消息和界面呈现等可复用能力。 |
+| `@downcity/blocks` | 任务、记忆、技能、网页、消息和界面呈现等可复用能力。 |
 | `@downcity/services` | 账户、额度、用量、组织、反馈与支付服务。 |
 | `@downcity/sandbox-native` | Workspace Shell 使用的操作系统原生 Sandbox 实现。 |
 | `@downcity/ui` | Console 与宿主应用可复用的 React + Tailwind 组件。 |
@@ -38,8 +38,8 @@ Downcity 为 Agent、模型、工具、任务、记忆和权限提供一套可�
 - 通过 `downcity on`、`downcity status`、`downcity off` 管理 CLI City 宿主，Agent 共享宿主生命周期。
 - 通过 CLI 或 SDK 创建 Session、发送消息和查看历史。
 - 通过 `downcity towns` 管理独立的 Downtown 连接，发现模型与服务。
-- 将 Workspace 的文件/Shell 工具与内建、自定义 Power 组合使用。
-- 通过 `city power install` 安装预构建包或本地/Git 代码来源，统一使用 `list`、`inspect`、`config`、`reload`、`update`、`uninstall` 和 `action` 管理。操作使用稳定 `power_id`，统一列表显示安装形态、来源和实际状态。代码来源还可提供 Agent 定义、模型及 Downtown 连接，详见 [Power 管理](https://downcity.ai/zh/docs/cli/powers)。
+- 将 Workspace 的文件/Shell 工具与内建、自定义 Block 组合使用。
+- 通过 `city block install` 安装预构建包或本地/Git 代码来源，统一使用 `list`、`inspect`、`config`、`reload`、`update`、`uninstall` 和 `action` 管理。操作使用稳定 `block_id`，统一列表显示安装形态、来源和实际状态。代码来源还可提供 Agent 定义、模型及 Downtown 连接，详见 [Block 管理](https://downcity.ai/zh/docs/cli/blocks)。
 
 ## 平台支持
 
@@ -207,7 +207,7 @@ downcity/
 │   ├── downtown/             # @downcity/downtown
 │   ├── implementations/
 │   │   ├── databases/
-│   │   ├── powers/
+│   │   ├── blocks/
 │   │   ├── sandboxes/
 │   │   ├── services/
 │   │   └── workspaces/
@@ -268,7 +268,7 @@ pnpm -C packages/ui typecheck
 ```bash
 pnpm dev:cli
 pnpm dev:agent
-pnpm dev:powers
+pnpm dev:blocks
 pnpm dev:ui-sdk
 pnpm dev:ui-template
 ```

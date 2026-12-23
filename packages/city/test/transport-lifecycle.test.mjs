@@ -35,10 +35,10 @@ function create_transport_agent() {
         throw new Error("session list failed")
       },
     },
-    powers: {
-      async run_action({ power, action, payload }) {
-        if (action === "throw") throw new Error("power failed")
-        return { success: true, data: { power, action, payload } }
+    blocks: {
+      async run_action({ block, action, payload }) {
+        if (action === "throw") throw new Error("block failed")
+        return { success: true, data: { block, action, payload } }
       },
     },
   }
@@ -50,32 +50,32 @@ test("AgentHTTP exposes stable validation and domain error responses", async () 
   assert.equal(http.router(), router)
   assert.equal(http.server(), http.server())
 
-  const missing_power = await router.request("/api/powers/action", {
+  const missing_block = await router.request("/api/blocks/action", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ action_name: "run" }),
   })
-  assert.equal(missing_power.status, 400)
-  assert.deepEqual(await missing_power.json(), {
+  assert.equal(missing_block.status, 400)
+  assert.deepEqual(await missing_block.json(), {
     success: false,
-    error: "power_name is required",
+    error: "block_name is required",
   })
 
-  const missing_action = await router.request("/api/powers/action", {
+  const missing_action = await router.request("/api/blocks/action", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ power_name: "test" }),
+    body: JSON.stringify({ block_name: "test" }),
   })
   assert.equal(missing_action.status, 400)
   assert.equal((await missing_action.json()).error, "action_name is required")
 
-  const power_failure = await router.request("/api/powers/action", {
+  const block_failure = await router.request("/api/blocks/action", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ power_name: "test", action_name: "throw" }),
+    body: JSON.stringify({ block_name: "test", action_name: "throw" }),
   })
-  assert.equal(power_failure.status, 500)
-  assert.equal((await power_failure.json()).error, "power failed")
+  assert.equal(block_failure.status, 500)
+  assert.equal((await block_failure.json()).error, "block failed")
 
   const session_failure = await router.request("/api/sdk/sessions")
   assert.equal(session_failure.status, 500)

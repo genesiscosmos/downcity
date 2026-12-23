@@ -92,17 +92,17 @@ User Message 与 Agent Message 的稳定语义检查点必须先提交 SQLite，
 `build_session_system_blocks()` 是默认 system block 的唯一组装入口，顺序固定为：
 
 ```text
-Agent（identity + instruction）→ Power（after_instruction）→ Downcity core → Power（默认位置、before_session）→ Session context
+Agent（identity + instruction）→ Block（after_instruction）→ Downcity core → Block（默认位置、before_session）→ Session context
 ```
 
-默认 Composer 通过该入口组装基础 system。Power system 必须先经过
+默认 Composer 通过该入口组装基础 system。Block system 必须先经过
 `session.system_context` Hook 检查点。
 
-Agent 身份（`name` 与 `id`）与静态 instruction 合并为第一个 `instruction/agent` block。Power 可通过 `after_instruction` 紧随该块，或通过 `before_session` 放在 Session context 前。`session` block 只描述 session 自身，使 Agent 身份固定在同一 Agent 所有 Session 的稳定前缀中。
+Agent 身份（`name` 与 `id`）与静态 instruction 合并为第一个 `instruction/agent` block。Block 可通过 `after_instruction` 紧随该块，或通过 `before_session` 放在 Session context 前。`session` block 只描述 session 自身，使 Agent 身份固定在同一 Agent 所有 Session 的稳定前缀中。
 
 `SessionStepInput.system` / `system_blocks` 表达当前 Turn 的基础指令；可选 `context_system_blocks` 表达每次 `compose()` 生成的动态 system 上下文。`DefaultSessionComposer` 将最新 checkpoint 摘要放入动态字段。
 
-`StepInput` 以 Turn Context 为弱键保存内存基线，每个 Turn 首次请求从当前 Agent instruction、完整 User/Agent Profile、Power 配置与 Session 事实生成基础 blocks。同轮 Step 复用基线，普通配置修改在下一 Turn 生效。每步请求前重新调用 `session.turn_context`，必要更正通过同源 `checkpoint_block` 完整替换或建立对应块，不依赖预算超限，不重复注入参考区。授权在请求与工具执行边界按当前策略校验。
+`StepInput` 以 Turn Context 为弱键保存内存基线，每个 Turn 首次请求从当前 Agent instruction、完整 User/Agent Profile、Block 配置与 Session 事实生成基础 blocks。同轮 Step 复用基线，普通配置修改在下一 Turn 生效。每步请求前重新调用 `session.turn_context`，必要更正通过同源 `checkpoint_block` 完整替换或建立对应块，不依赖预算超限，不重复注入参考区。授权在请求与工具执行边界按当前策略校验。
 
 请求重试保持原始确定输入和现有配置/授权校验；重新绑定执行上下文时带回原基线，后续 Step 延续同轮上下文。`session.system()` 从当前配置生成预览并追加动态 blocks，不改变活动 Turn 的基线。system 不落盘，SDK 不提供持久化或手动同步完整提示词的接口。
 

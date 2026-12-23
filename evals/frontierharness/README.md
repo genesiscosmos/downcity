@@ -12,7 +12,7 @@ DeepSWE 当前状态：2026-11-18 已完成固定镜像拉取、禁网预检和 
 
 Harbor/Pier 持有任务环境及 verifier 生命周期。Python `DowncityAgent` / `DowncityPierAgent` 组合 `EvalRuntime`，启动一次性 Node 进程；Node 使用公开 `Agent`、`ModelClient`、`sessions.create()`、`session.prompt()`、`stop()`、`messages()` 和 `dispose()`。stdio 使用带请求 id 的有界 JSONL，没有监听端口或服务。
 
-Agent 只注册 `terminal_exec`，不绑定 Workspace、City、文件 Power 或宿主 Shell。所有任务文件读取、搜索、写入和运行程序都经 Python 的 `environment.exec()` 进入当前容器。宿主仅运行 SDK、模型连接和证据导出。模型凭据不会通过 `environment.exec(env=...)` 传入容器。
+Agent 只注册 `terminal_exec`，不绑定 Workspace、City、文件 Block 或宿主 Shell。所有任务文件读取、搜索、写入和运行程序都经 Python 的 `environment.exec()` 进入当前容器。宿主仅运行 SDK、模型连接和证据导出。模型凭据不会通过 `environment.exec(env=...)` 传入容器。
 
 命令包装层依赖任务容器已有 `/bin/bash` 与 GNU coreutils（`head`、`cat`、`timeout`、`base64`、`wc`、`mkfifo` 等）。`setup()` 只检查能力并创建独立 `/tmp/downcity-eval-*` 目录，不联网安装依赖。命令以 harness 设定的用户执行。Pier 公开 `install_spec()` 返回 None，`network_allowlist()` 返回空 `NetworkAllowlist`；模型网络不进入任务环境。
 

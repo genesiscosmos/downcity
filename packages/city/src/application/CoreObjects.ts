@@ -1,7 +1,7 @@
 /** City 当前上下文与公开集合对象；每个执行绑定真实 caller，领域对象不离开宿主。 */
 import { z } from "zod";
-import { session_archive_input, session_archive_result, session_list_input, session_metadata_schema, session_page_schema, session_title_input } from "../power/types/PowerSessionManagement.js";
-import type { PowerAgentHandle } from "../power/types/PowerContext.js";
+import { session_archive_input, session_archive_result, session_list_input, session_metadata_schema, session_page_schema, session_title_input } from "../block/types/BlockSessionManagement.js";
+import type { BlockAgentHandle } from "../block/types/BlockContext.js";
 import type { ApplicationCall, ApplicationObject } from "./types/Application.js";
 
 const empty = z.object({}).strict();
@@ -77,7 +77,7 @@ export function create_core_objects(assert_resource_access?: (agent_id: string, 
     };
   };
   const current_ref = (call: ApplicationCall) => ({ agent_id: call.context.agent.id, session_id: call.context.session!.id, type: call.context.session!.type });
-  const describe_agent = (agent: PowerAgentHandle) => ({ id: agent.id, name: agent.name, role: agent.role ? [...agent.role] : undefined, description: agent.description });
+  const describe_agent = (agent: BlockAgentHandle) => ({ id: agent.id, name: agent.name, role: agent.role ? [...agent.role] : undefined, description: agent.description });
   const bind_collection = (agent_id: string, call: ApplicationCall) => ({
     get: (target: { /** 会话永久 UUID。 */ session_id: string; /** 持久化分类。 */ type: string }) => bind_session({ ...target, agent_id }, call),
     list: async (input: z.input<typeof session_list_input>) => {

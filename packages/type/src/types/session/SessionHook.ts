@@ -10,9 +10,9 @@ import type { SessionSystemBlock } from "./SessionSystem.js";
 
 /** 宿主 Hook 在当前 Turn 提供的低权限 User 参考内容。 */
 export interface SessionHookContextBlock {
-  /** 产生当前内容块的 Power 稳定名称。 */
-  source_power: string;
-  /** Power 内稳定且非空的内容块名称。 */
+  /** 产生当前内容块的 Block 稳定名称。 */
+  source_block: string;
+  /** Block 内稳定且非空的内容块名称。 */
   name: string;
   /** 注入 User 模型副本参考区的完整文本。 */
   content: string;
@@ -22,7 +22,7 @@ export interface SessionHookContextBlock {
   citations?: string[];
   /** 当前内容块的可选来源版本，用于审计和恢复。 */
   version?: string;
-  /** 请求前必须完整替换的同 Power system 块；只更新当前 Turn 基线，不重复注入参考区，不能修改其他来源。 */
+  /** 请求前必须完整替换的同 Block system 块；只更新当前 Turn 基线，不重复注入参考区，不能修改其他来源。 */
   checkpoint_block?: SessionSystemBlock;
 }
 

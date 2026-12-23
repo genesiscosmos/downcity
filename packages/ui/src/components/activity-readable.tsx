@@ -1,5 +1,5 @@
 /**
- * 非 Power 活动的只读详情，仅在父活动展开时挂载。
+ * 非 Block 活动的只读详情，仅在父活动展开时挂载。
  * 正文有预览上限；问答仅回显，交互表单由输入区承载。
  */
 import { MarkdownView } from "./markdown/MarkdownView";

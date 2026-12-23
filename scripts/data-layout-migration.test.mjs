@@ -100,7 +100,7 @@ test("Power 与 Agent 数据完整往返，空 Memory 占位不遮蔽有效数�
   assert.deepEqual(inventory(path.join(item.root, "agents"), { allow_links: true }), before);
   assert.equal((await item.run("apply")).status, "verified");
   for (const file of ["auth/key.json", "servers/old.toml", "power.toml"]) assert.ok(fs.existsSync(path.join(item.root, "powers/mcp", file)));
-  runtime.assert_current_data_layout(item.root);
+  runtime.assert_shared_data_layout(item.root, "powers");
   assert.equal((await item.run("verify")).status, "verified");
   assert.equal(fs.readFileSync(path.join(item.root, "powers/memory/data/agents/alice/agent/alice/manifest.json"), "utf8"), "synthetic:agents/alice/memory/agent/alice/manifest.json");
   assert.equal(fs.readFileSync(path.join(item.root, "powers/messenger/data/shared/messenger.db-wal"), "utf8"), "synthetic:powers/messenger/messenger.db-wal");

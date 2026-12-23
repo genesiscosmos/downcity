@@ -1,9 +1,9 @@
 /**
  * Composer 共用的组装原语。
  *
- * 本模块只做无状态的纯组装：把已冻结的 Step 状态转成 system blocks，并把 Power 动态
+ * 本模块只做无状态的纯组装：把已冻结的 Step 状态转成 system blocks，并把 Block 动态
  * 参考内容注入模型消息副本。所有内置 Composer 都复用这里，避免各自复制 system 与
- * Power 拼接逻辑。
+ * Block 拼接逻辑。
  */
 
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
@@ -13,7 +13,7 @@ import type { SessionSystemMessage } from "@downcity/type";
 import type { ModelMessage } from "@downcity/type";
 import { build_session_system_blocks } from "@/session/input/SessionSystem.js";
 
-/** 把当前 Step 生效的 instruction 与 Power blocks 组装成 system blocks。 */
+/** 把当前 Step 生效的 instruction 与 Block 提供的指令片段 组装成 system blocks。 */
 export async function build_composer_system_blocks(
   input: SessionComposeInput,
 ): Promise<AgentSessionSystemBlock[]> {
@@ -26,8 +26,8 @@ export async function build_composer_system_blocks(
     get_instruction_system_blocks: () => [
       ...(input.state.instruction_system_blocks ?? []),
     ],
-    get_power_system_blocks: async () => [
-      ...(input.state.power_system_blocks ?? []),
+    get_block_system_fragments: async () => [
+      ...(input.state.block_system_fragments ?? []),
     ],
   });
 }
@@ -42,19 +42,19 @@ export function to_system_messages(
   }));
 }
 
-/** 把低权限 Power 内容渲染为与用户原文分离的模型参考区。 */
-export function render_power_context_blocks(
+/** 把低权限 Block 内容渲染为与用户原文分离的模型参考区。 */
+export function render_block_context_fragments(
   blocks: readonly SessionHookContextBlock[],
 ): string {
   return blocks.map((block) => [
-    `<extension-context extension="${escape_xml_attribute(block.source_power)}" name="${escape_xml_attribute(block.name)}" trust="reference">`,
+    `<extension-context extension="${escape_xml_attribute(block.source_block)}" name="${escape_xml_attribute(block.name)}" trust="reference">`,
     block.content,
     "</extension-context>",
   ].join("\n")).join("\n\n");
 }
 
 /** 只修改模型消息副本，把动态参考信息前置到当前最后一条 User Message。 */
-export function inject_power_context(
+export function inject_block_context(
   messages: ModelMessage[],
   blocks: readonly SessionHookContextBlock[],
 ): ModelMessage[] {
@@ -64,14 +64,14 @@ export function inject_power_context(
     if (!message || message.role !== "user") continue;
     messages[index] = {
       ...message,
-      content: [{ type: "text", text: render_power_context_blocks(blocks) }, ...message.content],
+      content: [{ type: "text", text: render_block_context_fragments(blocks) }, ...message.content],
     };
     break;
   }
   return messages;
 }
 
-/** 转义模型上下文标签属性，避免 Power 名称破坏边界。 */
+/** 转义模型上下文标签属性，避免 Block 名称破坏边界。 */
 function escape_xml_attribute(value: string): string {
   return value
     .replaceAll("&", "&amp;")

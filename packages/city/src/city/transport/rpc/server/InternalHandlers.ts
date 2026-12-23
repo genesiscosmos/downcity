@@ -4,7 +4,7 @@
  * 关键点（中文）
  * - 只处理 `internal.*` 方法。
  * - 这些方法服务 downcity 本机管理通道，不属于 RemoteAgent 的用户 SDK 面。
- * - Session 与 Power 数据通过 Agent 能力操作，不读取领域内部路径。
+ * - Session 与 Block 数据通过 Agent 能力操作，不读取领域内部路径。
  */
 
 import { SESSION_TYPE_WORK } from "@downcity/type";
@@ -87,8 +87,8 @@ export async function handle_internal_rpc_request(params: {
       const context = requireAgent(options);
       const session_id = String(request.params.session_id || "").trim();
       if (!session_id) throw new Error("Missing session_id");
-      const result = await context.powers.run_action({
-        power: "messenger",
+      const result = await context.blocks.run_action({
+        block: "messenger",
         action: "history_clear",
         payload: { session_id: session_id },
       });
@@ -117,41 +117,41 @@ export async function handle_internal_rpc_request(params: {
       });
       return true;
     }
-    case "internal.powers.catalog": {
+    case "internal.blocks.catalog": {
       const context = requireAgent(options);
       write_success(request.id, {
-        powers: context.powers.list(),
+        blocks: context.blocks.list(),
       });
       return true;
     }
-    case "internal.powers.list": {
+    case "internal.blocks.list": {
       const context = requireAgent(options);
       write_success(request.id, {
-        powers: context.list_power_states(),
+        blocks: context.list_block_states(),
       });
       return true;
     }
-    case "internal.powers.availability": {
+    case "internal.blocks.availability": {
       const context = requireAgent(options);
-      const availability = await context.powers.availability(
-        request.params.power_name,
+      const availability = await context.blocks.availability(
+        request.params.block_name,
       );
       write_success(request.id, {
-        power_name: request.params.power_name,
+        block_name: request.params.block_name,
         availability,
       });
       return true;
     }
-    case "internal.powers.action": {
+    case "internal.blocks.action": {
       const context = requireAgent(options);
-      const result = await context.powers.run_action({
-        power: request.params.power_name,
+      const result = await context.blocks.run_action({
+        block: request.params.block_name,
         action: request.params.action_name,
         payload: request.params.payload,
       });
       write_success(request.id, {
         ...result,
-        power_name: request.params.power_name,
+        block_name: request.params.block_name,
         action_name: request.params.action_name,
       });
       return true;

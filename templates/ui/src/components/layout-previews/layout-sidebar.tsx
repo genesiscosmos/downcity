@@ -17,7 +17,7 @@ export default function layout_sidebar_preview() {
     { id: "project", kind: "Workspace", name: "Downcity", icon: Folder },
     { id: "team", kind: "Group", name: zh ? "产品组" : "Product team", icon: Users },
     { id: "plan", kind: "Session", name: zh ? "发布计划" : "Release plan", icon: MessageCircle },
-    { id: "memory", kind: "Power", name: "Memory", icon: BookOpen },
+    { id: "memory", kind: "Block", name: "Memory", icon: BookOpen },
   ]);
   const sections = zh ? ["账户", "外观", "聊天"] : ["Account", "Appearance", "Chat"];
   const current = items.find(item => item.id === selected)!;
@@ -29,13 +29,13 @@ export default function layout_sidebar_preview() {
       <Menu><Menu.Trigger asChild><Button size="icon" aria-label={zh ? "筛选" : "Filter"}><Filter /></Button></Menu.Trigger>
         <Menu.Content align="end">
           <Menu.RadioGroup aria-label={zh ? "资源类型" : "Resource type"} value={filter} onValueChange={set_filter}>
-            {["", "Agent", "Group", "Workspace", "Session", "Power"].map(kind =>
+            {["", "Agent", "Group", "Workspace", "Session", "Block"].map(kind =>
               <Menu.RadioItem key={kind} value={kind} closeOnClick={false}>{kind || (zh ? "全部类型" : "All types")}</Menu.RadioItem>)}
           </Menu.RadioGroup>
         </Menu.Content>
       </Menu>
       <Menu><Menu.Trigger asChild><Button size="icon" aria-label={zh ? "创建" : "Create"}><Plus /></Button></Menu.Trigger>
-        <Menu.Content align="end">{["Agent", "Group", "Workspace", "Power"].map(kind => <Menu.Item key={kind} onClick={() => {
+        <Menu.Content align="end">{["Agent", "Group", "Workspace", "Block"].map(kind => <Menu.Item key={kind} onClick={() => {
           const example = items.find(item => item.kind === kind)!;
           const id = `example-${items.length}`;
           set_items([{ ...example, id, name: `${kind} ${items.length + 1}` }, ...items]);

@@ -6,7 +6,7 @@
  */
 
 import type { Agent } from "@downcity/agent";
-import type { AgentPowerRuntime } from "@/power/types/PowerExecutionRuntime.js";
+import type { AgentBlockRuntime } from "@/block/types/BlockExecutionRuntime.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
 import type { Hono } from "hono";
 import type { ModelReference } from "@downcity/type";
@@ -47,7 +47,7 @@ export interface CityHttpRuntimeOptions {
     agent: Agent;
     /** 当前路由对应的 Agent Workspace 执行作用域。 */
     workspace: WorkspaceRuntime;
-    powers: AgentPowerRuntime;
+    blocks: AgentBlockRuntime;
     /** City 提供的标准 RemoteAgent SDK Router。 */
     sdk_router: Hono;
   }) => CityAgentHttpExtension;

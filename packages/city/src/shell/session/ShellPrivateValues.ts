@@ -10,7 +10,7 @@
  */
 
 import type { ShellExecutionContext, ShellHostContext } from "@downcity/type/shell";
-import type { PrivateValuePort, SecretRedactionStream } from "@/power/core/PowerPrivateValues.js";
+import type { PrivateValuePort, SecretRedactionStream } from "@/block/core/BlockPrivateValues.js";
 
 /** Execution-local extension carried structurally through the Shell runner. */
 export interface PrivateShellExecutionContext extends ShellExecutionContext {

@@ -20,13 +20,13 @@ test('装配失败释放写租约，重试成功后只有宿主拥有关闭权',
     await rm(root, { recursive: true, force: true });
   });
   const options = {
-    create_builtin_power_registrations: () => [],
-    read_power_agent_references: async () => [],
-    read_power_configuration_agent_ids: () => [],
+    create_builtin_block_registrations: () => [],
+    read_block_agent_references: async () => [],
+    read_block_configuration_agent_ids: () => [],
     create_sandbox_provider: () => assert.fail('不应创建项目'),
     shutdown: () => assert.fail('客户端断开不应请求退出'),
   };
-  await assert.rejects(start_local_host({ ...options, create_builtin_power_registrations() { throw new Error('assembly failed'); } }), /assembly failed/);
+  await assert.rejects(start_local_host({ ...options, create_builtin_block_registrations() { throw new Error('assembly failed'); } }), /assembly failed/);
   assert.equal(await read_city_host_state(root), null);
   RootLease.acquire_write(root).release();
   runtime = await start_local_host(options);

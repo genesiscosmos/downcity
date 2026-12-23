@@ -17,7 +17,7 @@ export async function city_on(options: CityDaemonOptions): Promise<void> {
   }
   if (existing_host.state !== "offline") throw new CliError({ title: "City is starting" });
   if (options.foreground) {
-    // 只有前台宿主进程需要装配 City、Power 和监听器。
+    // 只有前台宿主进程需要装配 City、Block 和监听器。
     const { run_city_foreground } = await import("./Run.js");
     await run_city_foreground(options);
     return;

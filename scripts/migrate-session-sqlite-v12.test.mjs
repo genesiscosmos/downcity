@@ -8,7 +8,7 @@ import { randomUUID as random_uuid, randomBytes as random_bytes } from "node:cry
 import { DatabaseSync } from "node:sqlite";
 import { spawnSync as spawn_sync } from "node:child_process";
 import { fileURLToPath as file_url_to_path } from "node:url";
-import { load_runtime } from "./lib/session-runtime.mjs";
+import { load_runtime } from "./lib/session-v12-runtime.mjs";
 import { load_runtime as load_v11 } from "./lib/session-v11-runtime.mjs";
 import { preflight, plan_batch, migrate, verify_batch, restore_batch, read_manifest } from "./lib/session-v12-migration.mjs";
 import { fingerprint_file } from "./lib/session-v9-database.mjs";

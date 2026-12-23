@@ -25,7 +25,7 @@ test("SQLite 主类别与 extended code 保留，原始正文和 stack 不进入
 });
 
 test("旧 Part 明确报告离线迁移，未知类型保持存储错误且不泄露正文", () => {
-  for (const type of ["inbox", "power", "unknown"]) {
+  for (const type of ["inbox", "block", "unknown"]) {
     let failure;
     try {
       decode_session_message({ message_id: "message", sequence: 1, revision: 1, role: "agent", state: "done",

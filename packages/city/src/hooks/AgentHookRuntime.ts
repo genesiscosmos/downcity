@@ -1,6 +1,6 @@
 /**
  * City 为每个已绑定 Agent 维护一份可重建索引。接收与变更串行落盘；执行只经过 Work Session，
- * 不在存储事务里等待模型、Power 或审批。同一规则串行，主体内不同规则有界并行。
+ * 不在存储事务里等待模型、Block 或审批。同一规则串行，主体内不同规则有界并行。
  */
 import { HookQueue } from "./HookQueue.js";
 import { bind_watch } from "./HookWatch.js";
@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import type { Agent, AgentHooks, AgentHookView, SessionProgramExecutor } from "@downcity/agent";
 import type { StorageProvider } from "@downcity/type";
 import type { CityProgramContext } from "../city/types/City.js";
-import type { PowerWatch, PowerWatchEvent } from "../power/index.js";
+import type { BlockWatch, BlockWatchEvent } from "../block/index.js";
 import type { HookDelivery, HookHost, HookRecord, HookRun } from "../types/hooks/HookRuntime.js";
 import { CityClock, clock_event } from "../clock/Clock.js";
 import { observe_schedule, opening, report_action, report_receipt, submit_deadline } from "./HookDeadline.js";
@@ -52,7 +52,7 @@ export class AgentHookRuntime {
   private readonly items = new Map<string, HookRecord>();
   private readonly stops = new Map<string, () => void>();
   private readonly unavailable = new Set<string>();
-  private readonly sources = new Map<string, PowerWatch>();
+  private readonly sources = new Map<string, BlockWatch>();
   private delivery_ready = false;
   private chain: Promise<void>;
   private readonly active = new Map<string, HookDelivery>();
@@ -169,7 +169,7 @@ export class AgentHookRuntime {
     this.active.get(id)?.controller.abort();
   }
 
-  /** Power 可晚于 Agent 加入或在运行期间替换。旧读者失效，已受理的工作从同一请求恢复。 */
+  /** Block 可晚于 Agent 加入或在运行期间替换。旧读者失效，已受理的工作从同一请求恢复。 */
   refresh_sources(): void {
     if (this.closed) return;
     void this.serial(async () => {
@@ -198,7 +198,7 @@ export class AgentHookRuntime {
   private attach(item: HookRecord): void {
     if (this.closed || source_state(item) !== "watching") return;
     const { id, on } = item.rule;
-    const receive = async (event: PowerWatchEvent, deadline = false, signal?: AbortSignal) => {
+    const receive = async (event: BlockWatchEvent, deadline = false, signal?: AbortSignal) => {
       // 旧来源排队时可能已被替换，进入持久化队列后再检查一次订阅身份。
       try { await this.serial(async () => {
         if (!signal?.aborted) await this.accept(item, event, deadline);
@@ -243,7 +243,7 @@ export class AgentHookRuntime {
   }
 
   /** 只有先写入发生项，才允许创建 Session；重复回调、夏令时回拨和重启共享同一身份。 */
-  private async accept(item: HookRecord, event: PowerWatchEvent, deadline: boolean): Promise<void> {
+  private async accept(item: HookRecord, event: BlockWatchEvent, deadline: boolean): Promise<void> {
     if (!this.current(item)) return;
     const { rule, version } = item;
     const source = this.sources.get(rule.id);

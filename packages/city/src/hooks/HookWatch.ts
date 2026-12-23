@@ -3,11 +3,11 @@
  * 按实例缓存校验器；替换后不继承旧声明。
  */
 import { z } from "zod";
-import type { PowerWatch, PowerWatchEvent } from "../power/index.js";
+import type { BlockWatch, BlockWatchEvent } from "../block/index.js";
 import type { HookRecord, HookRun } from "../types/hooks/HookRuntime.js";
 import { is_clock } from "./HookStore.js";
 
-const validators = new WeakMap<PowerWatch, {
+const validators = new WeakMap<BlockWatch, {
   /** 观察参数。 */
   input: z.ZodType;
   /** 事件可见字段。 */
@@ -15,7 +15,7 @@ const validators = new WeakMap<PowerWatch, {
 }>();
 const fields = z.record(z.string(), z.json());
 
-export function bind_watch(rule: HookRecord["rule"], watch?: PowerWatch) {
+export function bind_watch(rule: HookRecord["rule"], watch?: BlockWatch) {
   if (!watch || is_clock(rule.on)) throw new Error("hook_watch_unavailable");
   const { watch: _name, ...input } = rule.on;
   let checks = validators.get(watch);
@@ -29,7 +29,7 @@ export function bind_watch(rule: HookRecord["rule"], watch?: PowerWatch) {
     throw new Error("Unknown source field");
   }
   const { output } = checks;
-  function validate(event: PowerWatchEvent): void {
+  function validate(event: BlockWatchEvent): void {
     if (typeof event.id !== "string" || !event.id || event.id !== event.id.trim() || event.id.length > 512
       || (event.ref !== undefined && typeof event.ref !== "string") || !Number.isSafeInteger(event.occurred_at)
       || !fields.safeParse(event.fields).success || !output.safeParse(event.fields).success
@@ -37,7 +37,7 @@ export function bind_watch(rule: HookRecord["rule"], watch?: PowerWatch) {
   }
   return {
     input, validate,
-    restore(run: HookRun): PowerWatchEvent | undefined {
+    restore(run: HookRun): BlockWatchEvent | undefined {
       const observed = run.snapshot ? { id: run.occurrence, fields: run.snapshot, ref: run.event_ref }
         : watch.journal?.read(run.occurrence);
       if (!observed) return;

@@ -1,6 +1,6 @@
 {
   "name": "downcity",
-  "version": "1.6.27",
+  "version": "1.6.28",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -42,7 +42,7 @@
     "@downcity/agent": "workspace:^",
     "@downcity/city": "workspace:^",
     "@downcity/downtown": "workspace:^",
-    "@downcity/powers": "workspace:^",
+    "@downcity/blocks": "workspace:^",
     "@downcity/sandbox-native": "workspace:^",
     "@downcity/type": "workspace:*",
     "@downcity/workspace-ssh": "workspace:*",

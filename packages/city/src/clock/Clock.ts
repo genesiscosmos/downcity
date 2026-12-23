@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import type { ClockSource } from "@downcity/agent";
-import type { PowerDefinition, PowerWatchSource, PowerWatches } from "../power/index.js";
+import type { BlockDefinition, BlockWatchSource, BlockWatches } from "../block/index.js";
 import type { ClockEvent, ClockReceiver, DailyOptions } from "../types/clock/Clock.js";
 import { CronTriggerEngine } from "./CronTrigger.js";
 
@@ -39,7 +39,7 @@ export function clock_event(on: ClockSource, occurred_at: number): ClockEvent {
 }
 
 /** 单次计时器按剩余时间分段，避免超过 Node 的有符号 32 位 timer 限制。 */
-function start_at(source: PowerWatchSource): () => void {
+function start_at(source: BlockWatchSource): () => void {
   const on = clock_source.parse({ ...source.input, watch: "clock.at" });
   if (on.watch !== "clock.at") throw new Error("clock_at_required");
   const target = Date.parse(on.at);
@@ -55,7 +55,7 @@ function start_at(source: PowerWatchSource): () => void {
 }
 
 /** 每个 City 一份可重建的时间路由。停止只取消当前观察，不撤销其他接收者。 */
-export class CityClock implements PowerDefinition {
+export class CityClock implements BlockDefinition {
   readonly name = "clock";
   readonly title = "Clock";
   readonly description = "Observe a single instant or a daily local time.";
@@ -69,7 +69,7 @@ export class CityClock implements PowerDefinition {
       description: "One ISO 8601 instant with an explicit UTC offset.",
       input: { type: "object", required: ["at"], properties: { at: { type: "string", format: "date-time" } }, additionalProperties: false },
       output: { type: "object", required: ["at"], properties: { at: { type: "string" } } },
-      start: (source: PowerWatchSource) => {
+      start: (source: BlockWatchSource) => {
         if (this.disposed) throw new Error("clock_unavailable");
         return start_at(source);
       },
@@ -80,7 +80,7 @@ export class CityClock implements PowerDefinition {
         time: { type: "string" }, timezone: { type: "string" } }, additionalProperties: false },
       output: { type: "object", required: ["date", "time", "timezone", "weekday"], properties: {
         date: { type: "string" }, time: { type: "string" }, timezone: { type: "string" }, weekday: { type: "integer", minimum: 1, maximum: 7 } } },
-      start: (source: PowerWatchSource) => {
+      start: (source: BlockWatchSource) => {
         if (this.disposed) throw new Error("clock_unavailable");
         const on = clock_source.parse({ ...source.input, watch: "clock.daily" });
         if (on.watch !== "clock.daily") throw new Error("clock_daily_required");
@@ -96,7 +96,7 @@ export class CityClock implements PowerDefinition {
         return () => this.cron.unregister(id);
       },
     },
-  } satisfies PowerWatches;
+  } satisfies BlockWatches;
 
   async initialize(): Promise<void> {
     if (this.disposed) throw new Error("clock_disposed");
@@ -117,7 +117,7 @@ export class CityClock implements PowerDefinition {
     group.add(receive);
     if (!this.receivers.has(key)) {
       const controller = new AbortController();
-      const source: PowerWatchSource = {
+      const source: BlockWatchSource = {
         input: on.watch === "clock.at" ? { at: on.at } : { time: on.time, timezone: on.timezone },
         abort_signal: controller.signal,
         emit: async event => {

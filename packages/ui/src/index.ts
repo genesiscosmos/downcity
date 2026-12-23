@@ -15,7 +15,7 @@ export { ActivityItem } from "./components/activity-item";
 export { ActivityHeader } from "./components/activity-header";
 export { ActivityDetailPanel } from "./components/activity-detail-panel";
 export type { ActivityProps, ActivityItemProps, ActivityHeaderProps, ActivityDetailPanelProps } from "./types/activity-components";
-export { PowerControls } from "./components/power-controls";
+export { BlockControls } from "./components/block-controls";
 export { ModelSelector } from "./components/model/ModelSelector";
 export { ModelDetails } from "./components/model/ModelDetails";
 export { ModelCatalog } from "./components/model/ModelCatalog";
@@ -342,7 +342,7 @@ export type { ActivityHost } from "./types/activity-host";
 export type { ActivityRowProps, ActivityRowSummary } from "./types/activity-row";
 export type { AgentActivityPresentation, AgentActivityDetail, AgentActivityTone, AgentActivityDiffStat, AgentActivityEditPair, AgentToolIdentity, AgentToolVisualKind, AgentActivityVisualKind, AgentActionVisualKind } from "./types/activity";
 export type { ActivityReadableDetail, ActivityReadableBody, ActivityText, ActivityQuestion } from "./types/activity-readable";
-export { resolve_agent_tool_presentation, resolve_agent_action_presentation, resolve_agent_reasoning_presentation, resolve_agent_tool_identity, resolve_chat_power_lookup, chat_power_names, read_streaming_input_values } from "./lib/activity/agent_activity_presentation";
+export { resolve_agent_tool_presentation, resolve_agent_action_presentation, resolve_agent_reasoning_presentation, resolve_agent_tool_identity, resolve_chat_block_lookup, chat_block_names, read_streaming_input_values } from "./lib/activity/agent_activity_presentation";
 
 // 已加载消息中待处理交互的无副作用投影，供状态来源适配器复用。
 export { message_pending_interactions } from "./components/chat-status";

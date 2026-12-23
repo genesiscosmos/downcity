@@ -67,10 +67,10 @@ export class ResourceClient {
         return { data, meta: { root_path: this.root_path, host: { owner: state.owner, instance_id: state.instance_id }, source: "host", observed_at: new Date().toISOString() } };
       } finally { await client.close(); }
     }
-    const readonly = ["agent.list", "agent.get", "agent.deletion.inspect", "agent.deletion.result", "group.list", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.power.get", "config.env.get"].includes(method);
+    const readonly = ["agent.list", "agent.get", "agent.deletion.inspect", "agent.deletion.result", "group.list", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.block.get", "config.env.get"].includes(method);
     if (method.startsWith("session.") && !readonly) throw new ResourceError("host_offline", "Start City explicitly with city on or open Desktop before executing this command", 5);
-    // 配置写入的同步校验必须先准备好；纯列表查询不加载 Power 运行时。
-    const power_config = method === "config.power.set" ? await import("@downcity/powers") : undefined;
+    // 配置写入的同步校验必须先准备好；纯列表查询不加载 Block 运行时。
+    const block_config = method === "config.block.set" ? await import("@downcity/blocks") : undefined;
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
     let store: ResourceStore | undefined;
     let service: ResourceService | undefined;
@@ -93,12 +93,12 @@ export class ResourceClient {
         resolve_model: selection_town ? async (model_id) => {
           return resolve_local_agent_model(model_id, selection_town);
         } : undefined,
-        power_configuration_agent_ids: power_config
-          ? (power_id, config) => power_config.read_power_configuration_agent_ids(this.root_path, power_id, config)
+        block_configuration_agent_ids: block_config
+          ? (block_id, config) => block_config.read_block_configuration_agent_ids(this.root_path, block_id, config)
           : undefined,
         agent_references: async (agent_id) => {
-          const { read_power_agent_references } = await import("@downcity/powers");
-          return [...current_store.agent_references(agent_id), ...await read_power_agent_references(this.root_path, agent_id, readonly)];
+          const { read_block_agent_references } = await import("@downcity/blocks");
+          return [...current_store.agent_references(agent_id), ...await read_block_agent_references(this.root_path, agent_id, readonly)];
         },
       });
       await service.agents.deletion.restore_admission();

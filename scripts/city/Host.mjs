@@ -1,11 +1,11 @@
 /** 官方独立进程只注入具体实现，使用本机管理通道。 */
 import { start_local_host } from '@downcity/city/local/host';
-import { create_builtin_power_registrations, read_power_agent_references, read_power_configuration_agent_ids } from '@downcity/powers';
+import { create_builtin_block_registrations, read_block_agent_references, read_block_configuration_agent_ids } from '@downcity/blocks';
 import { NativeSandboxProvider } from '@downcity/sandbox-native';
 
 try {
   const runtime = await start_local_host({
-    create_builtin_power_registrations, read_power_agent_references, read_power_configuration_agent_ids,
+    create_builtin_block_registrations, read_block_agent_references, read_block_configuration_agent_ids,
     create_sandbox_provider: ssh => new NativeSandboxProvider({ ssh }),
     shutdown: () => process.emit('SIGTERM'),
   });

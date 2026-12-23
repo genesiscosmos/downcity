@@ -2,7 +2,7 @@
  * Downcity 跨包时间格式协议。
  *
  * 关键点（中文）
- * - 时区与日期格式是 Agent、City Power 与 Power 实现共用的口径；口径漂移会让模型
+ * - 时区与日期格式是 Agent、City Block 与 Block 实现共用的口径；口径漂移会让模型
  *   在不同来源看到不一致的日期，因此定义在共享定义层。
  * - 全部为纯函数：只依赖 JS 标准库 `Intl`，不读取进程状态、不访问 IO。
  * - 日期统一使用 sv-SE locale，输出 ISO 风格 `YYYY-MM-DD`，便于模型稳定解析。

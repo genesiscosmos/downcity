@@ -222,7 +222,7 @@ export class SessionWork implements SessionWorkContract {
     await this.stop_subtree(input.session_id, new Set(), false);
   }
 
-  /** 控制权限在服务层检查，非 Power 调用也不能跳过父子约束。 */
+  /** 控制权限在服务层检查，非 Block 调用也不能跳过父子约束。 */
   private async require_control_target(session_id: string, caller: SessionDelegationCaller): Promise<SessionWorkListEntry> {
     const snapshot = await this.options.read_session(session_id, "work");
     if (snapshot.archived) throw new Error("session_archived: cannot control an archived Session");

@@ -1,4 +1,4 @@
-/** 消息展示的可移植契约；领域状态、导航与 Power 渲染由宿主拥有。 */
+/** 消息展示的可移植契约；领域状态、导航与 Block 渲染由宿主拥有。 */
 import type { CSSProperties, ReactNode, Ref } from "react";
 import type { DowncityChatMessage, DowncityChatPanelProps } from "./chat";
 import type { MarkdownViewTextSize } from "../components/markdown/markdown_text_size";

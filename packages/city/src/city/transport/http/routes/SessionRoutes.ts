@@ -17,9 +17,9 @@ import type {
 } from "@downcity/agent";
 import type { AgentSessionCollection } from "@downcity/agent";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import type { RemotePromptInput } from "@/types/remote/PromptPowerTransport.js";
+import type { RemotePromptInput } from "@/types/remote/PromptBlockTransport.js";
 import { register_archived_session_routes } from "./ArchivedSessionRoutes.js";
-import { register_prompt_power_routes } from "./PromptPowerRoutes.js";
+import { register_prompt_block_routes } from "./PromptBlockRoutes.js";
 import type { RespondSessionInteractionInput } from "@downcity/agent";
 
 const NDJSON_CONTENT_TYPE = "application/x-ndjson; charset=utf-8";
@@ -42,7 +42,7 @@ export function register_sdk_session_routes(
     type,
     workspace ? { workspace } : undefined,
   );
-  const prompt_with_powers = register_prompt_power_routes(app, get_session);
+  const prompt_with_blocks = register_prompt_block_routes(app, get_session);
   app.get("/api/sdk/sessions", async (c) => {
     try {
       const input: AgentListSessionsInput = {
@@ -122,7 +122,7 @@ export function register_sdk_session_routes(
       }
       const body = (await c.req.json()) as RemotePromptInput;
       const session = await get_session(session_id, c.req.query("type"));
-      const turn = await prompt_with_powers(c, body, (input) => session.prompt(input));
+      const turn = await prompt_with_blocks(c, body, (input) => session.prompt(input));
       return c.json({
         success: true,
         turn: {

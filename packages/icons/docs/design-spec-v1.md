@@ -338,7 +338,7 @@ const icon_design = {
 
 几何只定义一次。静态SVG、React、HTML、结构拆解、代码示例从同一图标定义生成；不为解释画另一套更漂亮的图。
 
-引擎负责有限几何／材料／时间能力，图标定义负责自己的形状和结构，React实例负责时钟与清理，宿主负责业务状态。不给图标库增加任务数据、Agent ID或Power catalog知识。
+引擎负责有限几何／材料／时间能力，图标定义负责自己的形状和结构，React实例负责时钟与清理，宿主负责业务状态。不给图标库增加任务数据、Agent ID或Block catalog知识。
 
 - 保留独立ES模块与tree-shaking，常规组件不导入全库registry。
 - registry是显式白名单，未知名称有稳定且合适的fallback；不加载任意模块或外部URL。
@@ -411,7 +411,7 @@ flowchart TD
 ## 12. Desktop迁移原则
 
 1. 先接受一组代表母版，再冻结首版规范变量。
-2. 盘点Desktop直接导入、共享UI本地SVG、Power fallback、Presentation按名称动态和嵌套图标入口，区分品牌／用户资源／图表。
+2. 盘点Desktop直接导入、共享UI本地SVG、Block fallback、Presentation按名称动态和嵌套图标入口，区分品牌／用户资源／图表。
 3. 按语义归并同义图标，不将上游导入数量直接当原创绘制数量。
 4. 分批迁移高频操作与共享组件，每批清理重复图形并回归其他消费者。
 5. 全量完成需静态导入与动态入口都闭环，例外逐项列明；打包审查不能只看源码import为零。

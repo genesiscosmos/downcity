@@ -3,7 +3,7 @@
  *
  * 关键点（中文）
  * - 聚合 tasks/runs/logs 相关接口。
- * - 任务动作统一复用 task power runtime command，不在 UI 层重复实现业务语义。
+ * - 任务动作统一复用 task block runtime command，不在 UI 层重复实现业务语义。
  */
 
 import type { ControlRouteRegistrationParams } from "@/city/agent/http/control/types/ControlRoutes.js";
@@ -31,7 +31,7 @@ export function registerControlTaskRoutes(
       try {
         const runtime = params.get_context();
         const status = toOptionalString(c.req.query("status"));
-        const result = await runtime.powers.run_action({ power: "task", action: "list", payload: status ? { status } : {} });
+        const result = await runtime.blocks.run_action({ block: "task", action: "list", payload: status ? { status } : {} });
         if (!result.success) throw new Error(result.error || "Task list unavailable");
         const data = result.data as { tasks?: unknown[] };
         return c.json({ success: true, tasks: data.tasks ?? [], scheduling_active: false });
@@ -52,7 +52,7 @@ export function registerControlTaskRoutes(
         }
 
         const limit = toLimit(c.req.query("limit"), 50);
-        const result = await runtime.powers.run_action({ power: "task", action: "history", payload: { title } });
+        const result = await runtime.blocks.run_action({ block: "task", action: "history", payload: { title } });
         if (!result.success) return c.json({ success: false, error: result.error }, 404);
         const data = result.data as { runs?: unknown[] };
         return c.json({ success: true, title, runs: data.runs?.slice(0, limit) ?? [] });
@@ -75,7 +75,7 @@ export function registerControlTaskRoutes(
           return c.json({ success: false, error: "Invalid timestamp" }, 400);
         }
 
-        const result = await runtime.powers.run_action({ power: "task", action: "run_detail", payload: { title, timestamp } });
+        const result = await runtime.blocks.run_action({ block: "task", action: "run_detail", payload: { title, timestamp } });
         if (!result.success) return c.json({ success: false, error: result.error }, 404);
         const data = result.data as { run: Record<string, unknown> };
         return c.json({ success: true, ...data.run });

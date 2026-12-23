@@ -1,0 +1,120 @@
+/**
+ * Session Block 的只读 activity：工作指令、消息、历史 Part 与待响应事项。
+ * 所有事实只来自本次 tool.output.data；不查询实时状态，不提供回复、批准或控制按钮。
+ * 折叠阶段只判断业务字段是否存在，正文归一化与格式化在展开时进行。
+ */
+import { session_activity_resource } from "./SessionActivityResource.js";
+import { action_sentences, preparing_sentence } from "./SessionCopy.js";
+import { with_activity_error } from "./ActivityError.js";
+import { createElement as create_element, type ReactNode } from "react";
+import type { BlockActivityProps, BlockActivityRenderer, BlockActivityDescription } from "../types/BlockActivityRenderer.js";
+import { action_id, activity_tone, failure_text, input_args, is_chinese, output_data, record_items, record_value, short_text, text_value } from "./Activity.js";
+
+
+/** 仅展示可读回复说明；未知 payload 不序列化。 */
+function has_response(props: BlockActivityProps): boolean {
+  return action_id(props) === "reply" && Boolean(text_value(input_args(props).note));
+}
+
+/** 读取 canonical history 的明确有界预览信封；不递归扫描任意工具内容。 */
+function history_part_text(value: unknown): string {
+  let preview = record_value(record_value(value).preview);
+  if (preview.view === "bounded_preview") preview = record_value(preview.preview);
+  if (preview.view === "object_preview") preview = record_value(preview.fields);
+  const text = preview.text;
+  return typeof text === "string" ? text : record_value(text).view === "text_preview" ? text_value(record_value(text).text) : "";
+}
+
+/** 历史片段需要实际正文；纯工具参数、ID 与元数据不进入详情。 */
+function has_part_text(value: unknown): boolean {
+  return Boolean(history_part_text(value));
+}
+
+/** 判断受限历史页是否有正文，不扫描整份历史。 */
+function has_history_text(data: Record<string, unknown>): boolean {
+  if (data.view === "field_text") return data.encoding === "text" && data.field === "text" && Boolean(text_value(data.text));
+  return record_items(data.items).some(item => data.view === "part_preview" ? has_part_text(item) : record_items(item.parts).some(has_part_text));
+}
+
+/** 描述只挑选标题和稳定目标；不展开 JSON、消息正文或完整历史。 */
+function describe_session(props: BlockActivityProps): BlockActivityDescription {
+  if (props.tool.state === "input-streaming") return { title: preparing_sentence[is_chinese(props.locale) ? 0 : 1], tone: "running", has_detail: false };
+  const args = input_args(props);
+  const data = output_data(props);
+  const target = record_value(data.session);
+  const action = action_id(props);
+  const chinese = is_chinese(props.locale);
+  const tone = activity_tone(props);
+  const is_list = action === "check" && !text_value(args.session_id);
+  // 查看动作可跨会话类型，仅依据明确的请求或结果类型选择名称；列表仍用通用“会话”。
+  const session_type = text_value(args.session_type) || text_value(target.session_type);
+  const copy_key = !is_list && ["check", "messages", "part"].includes(action) && ["work", "chat"].includes(session_type)
+    ? `${action}.${session_type}` : action;
+  let title = (action_sentences[copy_key] ?? action_sentences.unknown)![tone];
+  const has_messages = record_items(data.messages).some(item => text_value(item.text));
+  const has_pending = record_items(data.pending_interactions).some(item => text_value(item.title) || text_value(item.description));
+  const count = Array.isArray(data.sessions) ? data.sessions.length : undefined;
+  if (tone === "complete") {
+    if (action === "reply" && data.status === "denied") title = ["已拒绝工作会话请求", "Declined work session request"];
+    if (is_list && count !== undefined) title = [`已列出 ${count} 个会话`, `Listed ${count} ${count === 1 ? "session" : "sessions"}`];
+  }
+
+  const resource = session_activity_resource(props);
+  return {
+    title: title[chinese ? 0 : 1], resource,
+    summary: resource?.label || (is_list ? undefined : short_text(target.title) || short_text(args.title)),
+    tone,
+    has_detail: !is_list && Boolean(text_value(args.query) || text_value(data.failure) || failure_text(props)
+      || has_response(props) || has_messages || has_history_text(data) || has_pending),
+  };
+}
+
+/** 安全正文：作为 React 文本显示，长文本只在展开后截取。 */
+function text_block(text: string, mono = false): ReactNode {
+  return create_element("pre", {
+    className: `whitespace-pre-wrap break-words ${mono ? "font-mono" : "font-sans"}`,
+  }, text.length > 2000 ? `${text.slice(0, 2000)}…` : text);
+}
+
+/** 独立语义段落，不附加空占位区域。 */
+function section(title: string, children: ReactNode): ReactNode {
+  return create_element("section", { className: "space-y-2" }, create_element("p", { className: "font-medium" }, title), children);
+}
+
+/** 历史正文仅展示可读文本，不显示片段、消息标识与工具 JSON。 */
+function history_detail(data: Record<string, unknown>, chinese: boolean): ReactNode {
+  if (!has_history_text(data)) return null;
+  if (data.view === "field_text") return section(chinese ? "消息内容" : "Message content", text_block(text_value(data.text)));
+  const parts = record_items(data.items).flatMap(item => data.view === "part_preview" ? [item] : record_items(item.parts));
+  const texts = parts.filter(has_part_text).slice(0, 12);
+  return section(chinese ? "历史预览" : "History preview", create_element("div", { className: "space-y-3" },
+    ...texts.map((part, index) => create_element("div", { key: index }, text_block(history_part_text(part)))),
+    data.has_more === true || data.truncated === true || parts.length > 12 ? create_element("p", { className: "text-muted-foreground" }, chinese ? "仅显示部分内容" : "Showing partial content") : null));
+}
+
+/** Session 专用按需正文，不导入 Desktop 翻译、类型或组件。 */
+function session_detail(props: BlockActivityProps) {
+  const args = input_args(props);
+  const data = output_data(props);
+  const chinese = is_chinese(props.locale);
+  // 创建动作由外层描述与资源名称提供上下文，详情直接展示工作指令。
+  const is_start = action_id(props) === "start";
+  const messages = record_items(data.messages).filter(message => text_value(message.text));
+  const pending = record_items(data.pending_interactions).filter(item => text_value(item.title) || text_value(item.description));
+  const response = has_response(props) ? text_value(args.note) : "";
+  const failure = text_value(data.failure);
+  return create_element("div", { className: "space-y-3" },
+    text_value(args.query) ? (is_start ? text_block(text_value(args.query)) : section(chinese ? "工作指令" : "Instruction", text_block(text_value(args.query)))) : null,
+    response ? section(chinese ? "回复内容" : "Response", text_block(response)) : null,
+    messages.length ? section(chinese ? "最近消息" : "Recent messages", messages.map((message, index) => create_element("div", { key: index, className: "space-y-1 border-l border-border pl-2" },
+      create_element("p", { className: "text-muted-foreground" }, text_value(message.role) === "user" ? (chinese ? "用户" : "User") : text_value(message.role) === "agent" ? "Agent" : text_value(message.role)),
+      text_block(text_value(message.text))))) : null,
+    history_detail(data, chinese),
+    pending.length ? section(chinese ? "待响应事项" : "Pending interactions", pending.map((item, index) => create_element("div", { key: index, className: "space-y-1 border-l border-border pl-2" },
+      text_value(item.title) ? create_element("p", { className: "font-medium" }, short_text(item.title)) : null,
+      text_value(item.description) ? text_block(text_value(item.description)) : null))) : null,
+    failure ? section(chinese ? "失败信息" : "Failure", create_element("div", { className: "text-inherit" }, text_block(failure))) : null);
+}
+
+/** Session 自有 activity 插槽。 */
+export const SESSION_ACTIVITY_RENDERER: BlockActivityRenderer = with_activity_error({ describe: describe_session, detail: session_detail });

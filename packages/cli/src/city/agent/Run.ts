@@ -6,7 +6,7 @@
 
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 import { start_local_host } from '@downcity/city/local/host';
-import { create_builtin_power_registrations, read_power_agent_references, read_power_configuration_agent_ids } from '@downcity/powers';
+import { create_builtin_block_registrations, read_block_agent_references, read_block_configuration_agent_ids } from '@downcity/blocks';
 import { create_sandbox_provider } from '../sandbox/PlatformSandbox.js';
 import { create_agent_http_gateway_app } from './AgentHttpGateway.js';
 import { AuthService } from '../runtime/auth/AuthService.js';
@@ -19,7 +19,7 @@ export async function run_city_foreground(options: CityDaemonOptions): Promise<v
   const http_port = options.http_port ?? 5314;
   const rpc_port = options.rpc_port ?? 15314;
   const runtime = await start_local_host({
-    create_builtin_power_registrations, read_power_agent_references, read_power_configuration_agent_ids,
+    create_builtin_block_registrations, read_block_agent_references, read_block_configuration_agent_ids,
     create_sandbox_provider, shutdown: () => { process.emit('SIGTERM'); },
     network: {
       host, http_port, rpc_port, instance_id: process.env.DOWNCITY_DAEMON_INSTANCE_ID?.trim(),
@@ -36,7 +36,7 @@ export async function run_city_foreground(options: CityDaemonOptions): Promise<v
             } catch { return false; }
             finally { auth.close(); }
           },
-          create_agent_extension: ({ agent, workspace, powers, sdk_router }) => {
+          create_agent_extension: ({ agent, workspace, blocks, sdk_router }) => {
             const auth_service = new AuthService({
               agent_id: agent.id,
               repository: data.city_tokens,
@@ -51,13 +51,13 @@ export async function run_city_foreground(options: CityDaemonOptions): Promise<v
                   workspace_id: workspace.id,
                   data_path,
                   sessions: agent.sessions,
-                  powers,
+                  blocks,
                   id: agent.id,
-                  list_power_states: () => city.powers.snapshots(),
+                  list_block_states: () => city.blocks.snapshots(),
                   resolve_system_messages: (input) =>
                     agent.resolve_system_messages(workspace, input),
-                  register_power_http_routes: (app) => {
-                    city.powers.register_http_routes(app, {
+                  register_block_http_routes: (app) => {
+                    city.blocks.register_http_routes(app, {
                       agent_id: agent.id,
                       workspace_id: workspace.id,
                     });

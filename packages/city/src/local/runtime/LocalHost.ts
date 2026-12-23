@@ -37,17 +37,17 @@ export async function start_local_host(options: LocalHostOptions) {
     const town = new LocalTownHost(data);
     cleanup.defer(() => town.dispose());
     const get_city = (): CityCore => city;
-    const powers = options.create_builtin_power_registrations({ platform_root_path: root_path, get_city });
+    const blocks = options.create_builtin_block_registrations({ platform_root_path: root_path, get_city });
     const owner: City = new City({
       name: 'default', city_id: resolve_local_city_id(root_path), models: data.settings.models, context_window: data.settings.context_window,
-      ...local(root_path), town: town.options, powers,
-      power_host: {
-        directory: data.power_sources,
-        config: power_id => ({
-          path: data.powers.config_path(power_id),
-          get: () => structuredClone(data.powers.get_config(power_id)),
+      ...local(root_path), town: town.options, blocks,
+      block_host: {
+        directory: data.block_sources,
+        config: block_id => ({
+          path: data.blocks.config_path(block_id),
+          get: () => structuredClone(data.blocks.get_config(block_id)),
           set: async config => {
-            await resources.config.call('config.power.set', { power_id, config: structuredClone(config) });
+            await resources.config.call('config.block.set', { block_id, config: structuredClone(config) });
           },
         }),
       },
@@ -77,22 +77,22 @@ export async function start_local_host(options: LocalHostOptions) {
       },
     });
     cleanup.defer(() => owner.close());
-    cleanup.defer(() => data.power_sources.dispose());
+    cleanup.defer(() => data.block_sources.dispose());
     const city: CityCore = owner.host;
     town.attach(city.town);
     cleanup.defer(() => town.close_responses());
-    data.power_sources.attach(city, () => {});
+    data.block_sources.attach(city, () => {});
     const main = new AgentMainWorkspaces(city, root_path, config => create_local_workspace(config, root_path, options.create_sandbox_provider));
     const resources = create_local_resources(data, city, coordinator, town, main, options);
     cleanup.defer(() => resources.dispose());
     await resources.agents.deletion.restore_admission();
     await owner.start();
-    data.power_sources.reserve_power_ids(powers.map(registration => registration.power.name));
-    try { await city.powers.load_directory(path.join(root_path, 'powers')); }
-    catch (error) { if (!(error instanceof AggregateError)) throw error; console.error('Power directory loading failed', error); }
+    data.block_sources.reserve_block_ids(blocks.map(registration => registration.block.name));
+    try { await city.blocks.load_directory(path.join(root_path, 'blocks')); }
+    catch (error) { if (!(error instanceof AggregateError)) throw error; console.error('Block directory loading failed', error); }
     for (const config of data.agents.list()) {
       if (config.data_missing || coordinator.blocked_agents.has(config.agent_id)) continue;
-      city.agents.add(assemble_agent(config, data.power_sources, city.town));
+      city.agents.add(assemble_agent(config, data.block_sources, city.town));
     }
     await sync_local_groups(data.groups, city);
     await Promise.all(city.agents.list().map(agent => agent.resume_work()));

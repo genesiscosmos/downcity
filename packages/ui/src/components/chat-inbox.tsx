@@ -71,7 +71,7 @@ function input_title(part: DowncityChatInputPart): string {
   switch (part.kind) {
     case "shell_result": return "runtime_input.command_result";
     case "delegation_result": return "runtime_input.work_result";
-    case "power_result": return "runtime_input.background_result";
+    case "block_result": return "runtime_input.background_result";
     case "tool_media": return "runtime_input.attachment";
     case "task": return "runtime_input.task";
     case "memory": return "runtime_input.memory";

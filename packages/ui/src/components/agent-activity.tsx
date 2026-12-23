@@ -25,7 +25,7 @@ const activity_host_context = createContext<ActivityHost | undefined>(undefined)
 export function ActivityProvider({ host, children }: { /** 领域能力，不持有网络或业务执行。 */ host?: ActivityHost; /** 需要继承领域能力的消息树。 */ children: ReactNode }) {
   return <activity_host_context.Provider value={host}>{children}</activity_host_context.Provider>;
 }
-/** 可直接从 @downcity/ui 挂载，不需要 Desktop 或 Power 注册表。 */
+/** 可直接从 @downcity/ui 挂载，不需要 Desktop 或 Block 注册表。 */
 export function AgentActivity(props: AgentActivityProps) {
   return <ControlMessagesProvider translate={props.translate}><ActivityContent {...props} /></ControlMessagesProvider>;
 }
@@ -35,12 +35,12 @@ function ActivityContent({ parts, host: explicit_host }: AgentActivityProps) {
   const inherited_host = useContext(activity_host_context);
   const host = explicit_host ?? inherited_host;
   const translate = use_control_translation("chat");
-  const power_names = useMemo(() => new Set(host?.powers?.keys() ?? []), [host?.powers]);
-  const icon_for = (kind: AgentActivityVisualKind, power_name?: string) => {
-    const custom = host?.render_icon?.(kind, power_name);
+  const block_names = useMemo(() => new Set(host?.blocks?.keys() ?? []), [host?.blocks]);
+  const icon_for = (kind: AgentActivityVisualKind, block_name?: string) => {
+    const custom = host?.render_icon?.(kind, block_name);
     if (custom !== undefined) return custom;
-    const url = power_name ? host?.powers?.get(power_name)?.icon_url : undefined;
-    return <ActivityIcon kind={kind} power_name={power_name} icon_url={url} />;
+    const url = block_name ? host?.blocks?.get(block_name)?.icon_url : undefined;
+    return <ActivityIcon kind={kind} block_name={block_name} icon_url={url} />;
   };
   const from_presentation = (presentation: AgentActivityPresentation, group: boolean): ActivityRowSummary => ({
     icon: presentation.visual_kind === "reasoning" ? null : icon_for(presentation.visual_kind),
@@ -69,7 +69,7 @@ function ActivityContent({ parts, host: explicit_host }: AgentActivityProps) {
     if (part.type === "reasoning") { const presentation = resolve_agent_reasoning_presentation(part); return presentation.read_detail ? from_presentation(presentation, group) : null; }
     if (part.type === "action") return from_presentation(resolve_agent_action_presentation(part), group);
     if (part.type === "input") {
-      const key = part.kind === "shell_result" ? "command_result" : part.kind === "delegation_result" ? "work_result" : part.kind === "power_result" ? "background_result" : part.kind === "tool_media" ? "attachment" : "message";
+      const key = part.kind === "shell_result" ? "command_result" : part.kind === "delegation_result" ? "work_result" : part.kind === "block_result" ? "background_result" : part.kind === "tool_media" ? "attachment" : "message";
       return { icon: <TbArrowDownLeft className="activity-tool-icon" />, incoming: true, tone: "complete", diff_stat: null,
         state: "", identity: translate(`runtime_input.${key}`), summary: "",
         render_body: group ? undefined : () => <>{part.content.map((item, index) => item.type === "file"
@@ -78,22 +78,22 @@ function ActivityContent({ parts, host: explicit_host }: AgentActivityProps) {
           : item.type === "context" ? <div key={index}><small>{item.tag}</small><pre>{redact_private(bounded_text(item.context))}</pre></div> : null)}</>,
       };
     }
-    const presentation = resolve_agent_tool_presentation(part, power_names);
+    const presentation = resolve_agent_tool_presentation(part, block_names);
     const failed = activity_call_failed(part);
     const pending = part.state !== "completed" && part.state !== "failed" && (part.state === "waiting-user" || part.interactions?.some(item => item.status === "pending"));
     const row = from_presentation(presentation, group);
-    const power = presentation.tool_identity?.kind === "power" ? presentation.tool_identity : undefined;
-    if (power) {
-      row.icon = icon_for("power", power.power_name);
-      row.identity = host?.powers?.get(power.power_name)?.title ?? power.power_name;
-      row.summary = power.action_name;
-      row.state = pending ? translate("activity.waiting_confirmation") : translate(part.state === "completed" ? "activity.power.completed" : "activity.power.running", { action: power.action_name || power.power_name });
+    const block = presentation.tool_identity?.kind === "block" ? presentation.tool_identity : undefined;
+    if (block) {
+      row.icon = icon_for("block", block.block_name);
+      row.identity = host?.blocks?.get(block.block_name)?.title ?? block.block_name;
+      row.summary = block.action_name;
+      row.state = pending ? translate("activity.waiting_confirmation") : translate(part.state === "completed" ? "activity.block.completed" : "activity.block.running", { action: block.action_name || block.block_name });
     }
     if (pending) { row.tone = "waiting"; row.state = translate("activity.waiting_confirmation"); }
-    if (failed) { row.tone = "failed"; row.state = translate(`activity.${presentation.visual_kind}.failed`, { action: power?.action_name || part.tool_name }); }
+    if (failed) { row.tone = "failed"; row.state = translate(`activity.${presentation.visual_kind}.failed`, { action: block?.action_name || part.tool_name }); }
     if (group) return row;
     if (failed) row.render_body = () => <ActivityErrorContent reason={row.state || translate("activity.error_detail.tool_failed", { tool: part.tool_name })} original={activity_error_original(part)} />;
-    else if (host?.show_tool_details !== false && !power && !row.render_body && (part.input !== undefined || part.input_text || part.output !== undefined)) row.render_body = () => {
+    else if (host?.show_tool_details !== false && !block && !row.render_body && (part.input !== undefined || part.input_text || part.output !== undefined)) row.render_body = () => {
       const detail = read_tool_detail(part);
       if (detail) return <><ActivityReadableDetailView detail={detail} streaming={presentation.input_streaming} /></>;
       return <>

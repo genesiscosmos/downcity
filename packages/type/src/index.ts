@@ -34,11 +34,11 @@ export type {
   ModelPricing,
 } from "./types/CityModel.js";
 
-export type { PromptPower, PromptPowerAction, PromptPowerDescriptor, PromptPowerActionDescriptor, PromptPowerActionExample, PromptPowerCallContext, PromptPowerCall, PromptPowerEvent, PromptPowerResult } from "./types/session/PromptPower.js";
+export type { PromptBlock, PromptBlockAction, PromptBlockDescriptor, PromptBlockActionDescriptor, PromptBlockActionExample, PromptBlockCallContext, PromptBlockCall, PromptBlockEvent, PromptBlockResult } from "./types/session/PromptBlock.js";
 
 export type { AuthRoutePolicy } from "./types/auth/AuthRoute.js";
 
-export type { CityRuntime, PowerSurface } from "./types/city/CityRuntime.js";
+export type { CityRuntime, BlockSurface } from "./types/city/CityRuntime.js";
 
 export {
   MODEL_PROTOCOL_VERSION,

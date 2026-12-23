@@ -1,7 +1,7 @@
 /**
  * Agent 工具协议。
  *
- * AgentTool 是 Agent 可调用的唯一工具形态：Workspace 文件工具、Shell 工具、Power
+ * AgentTool 是 Agent 可调用的唯一工具形态：Workspace 文件工具、Shell 工具、Block
  * 工具与 Agent 自定义工具都使用这份契约。执行环境由 Agent 在调用时注入，工具实现
  * 不读取任何隐式全局状态，也无法自行获取 Session 或 Workspace 对象。
  */

@@ -7,6 +7,6 @@ import type { ChatControlMessages } from "./chat-controls";
 export interface AgentActivityProps extends ChatControlMessages {
   /** canonical Tool、Action、Reasoning 与 Input；相邻非推理活动自动分组。 */
   parts: readonly AgentActivityPart[];
-  /** 可选领域元数据、资源入口、Power 详情和阅读状态适配；缺省时组件完整可用。 */
+  /** 可选领域元数据、资源入口、Block 详情和阅读状态适配；缺省时组件完整可用。 */
   host?: ActivityHost;
 }

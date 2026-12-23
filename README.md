@@ -16,18 +16,18 @@ Downcity provides a reusable runtime for Agents, models, tools, tasks, memory, a
 - Keep Agent identities independent of project Workspaces and Session history.
 - Connect models and services with explicit source identities and per-connection sign-in.
 - Host Agents in a managed City and interact through the CLI, SDK, or your own interface.
-- Extend applications with Powers, services, Workspace implementations, and reusable UI components.
+- Extend applications with Blocks, services, Workspace implementations, and reusable UI components.
 
 ## Packages
 
 | Package | Purpose |
 | --- | --- |
 | `downcity` | CLI bundle: `downcity` / `city` manages local Agents, Workspaces, and the City host; `downtown` manages Downtown servers. |
-| `@downcity/city` | City composition, Agent registry, Town connections, Workspace/Shell resources, Powers, storage, RemoteAgent, and HTTP/RPC transport. |
+| `@downcity/city` | City composition, Agent registry, Town connections, Workspace/Shell resources, Blocks, storage, RemoteAgent, and HTTP/RPC transport. |
 | `@downcity/agent` | Agent and Group execution, Sessions, model/tool loops, and host extension interfaces. |
 | `@downcity/downtown` | Downtown server and SDK for models, services, authentication, and user/admin access. Source: `packages/downtown`. |
 | `@downcity/type` | Shared protocols for models, Workspaces, Shell, Sessions, and host integrations. |
-| `@downcity/powers` | Reusable capabilities including tasks, memory, skills, web, messaging, and presentation. |
+| `@downcity/blocks` | Reusable capabilities including tasks, memory, skills, web, messaging, and presentation. |
 | `@downcity/services` | Services for accounts, credits, usage, organizations, feedback, and payments. |
 | `@downcity/sandbox-native` | Native OS sandbox implementation for Workspace Shell execution. |
 | `@downcity/ui` | React + Tailwind components for Console and host applications. |
@@ -39,8 +39,8 @@ Downcity provides a reusable runtime for Agents, models, tools, tasks, memory, a
 - Use `downcity on`, `downcity status`, and `downcity off` to manage the CLI City host. Agents share the host lifecycle.
 - Create Sessions, send messages, and inspect history through the CLI or SDK.
 - Use `downcity towns` to manage independent Downtown connections and discover models and services.
-- Combine Workspace file/Shell tools with built-in and application-defined Powers.
-- Use `city power install` for prebuilt packages or local/Git code sources, then manage them through one `list`, `inspect`, `config`, `reload`, `update`, `uninstall`, and `action` entry point. Operations use the stable `power_id`; the unified list reports installation form, source and observed state. Code sources can also publish Agent definitions, models and Downtown connections. See [Power management](https://downcity.ai/docs/cli/powers).
+- Combine Workspace file/Shell tools with built-in and application-defined Blocks.
+- Use `city block install` for prebuilt packages or local/Git code sources, then manage them through one `list`, `inspect`, `config`, `reload`, `update`, `uninstall`, and `action` entry point. Operations use the stable `block_id`; the unified list reports installation form, source and observed state. Code sources can also publish Agent definitions, models and Downtown connections. See [Block management](https://downcity.ai/docs/cli/blocks).
 
 ## Platform Support
 
@@ -208,7 +208,7 @@ downcity/
 │   ├── downtown/             # @downcity/downtown
 │   ├── implementations/
 │   │   ├── databases/
-│   │   ├── powers/
+│   │   ├── blocks/
 │   │   ├── sandboxes/
 │   │   ├── services/
 │   │   └── workspaces/
@@ -270,7 +270,7 @@ Development entry points (choose the one you need):
 ```bash
 pnpm dev:cli
 pnpm dev:agent
-pnpm dev:powers
+pnpm dev:blocks
 pnpm dev:ui-sdk
 pnpm dev:ui-template
 ```

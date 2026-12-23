@@ -36,7 +36,7 @@ test("当前 workspace 被解析为四个稳定发布层", () => {
       "@downcity/icons",
       "@downcity/services",
     ],
-    ["@downcity/powers"],
+    ["@downcity/blocks"],
   ]);
 
   const outputs = create_workflow_outputs(graph);

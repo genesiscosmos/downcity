@@ -1,5 +1,5 @@
 /** City 公共入口。自建对象拥有执行资源，连接对象仅持有本次访问的客户端。 */
-import { project_client, type ProjectManagement } from '../power/projects/ProjectManagement.js';
+import { project_client, type ProjectManagement } from '../block/projects/ProjectManagement.js';
 import { Agent } from '@downcity/agent';
 import { city_sessions } from './CitySessions.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
@@ -11,7 +11,7 @@ import { local_endpoint } from '../local/process/Endpoint.js';
 import { connect_local_city, local_status, stop_local_city } from '../local/process/LocalProcess.js';
 import type { LocalHostClient } from '../local/resources/LocalHostClient.js';
 import { ResourceError, require_agent_id } from '../local/resources/ResourceError.js';
-import type { PowerSnapshot } from '../power/types/PowerRuntime.js';
+import type { BlockSnapshot } from '../block/types/BlockRuntime.js';
 import type { WorkspaceResources } from '../local/resources/WorkspaceResources.js';
 import type { AgentResources } from '../local/resources/AgentResources.js';
 
@@ -74,7 +74,7 @@ export class City {
   }
 
   private async open(): Promise<void> {
-    if (this.#creation) await this.host.powers.settled();
+    if (this.#creation) await this.host.blocks.settled();
     else if (this.#remote) await this.#remote.agents.list();
     else this.#local = await connect_local_city(this.#root!);
     this.assert_open();
@@ -138,19 +138,19 @@ export class City {
     },
   };
 
-  /** 实际运行的 Power 快照，与可安装的 Power 来源目录分开。 */
-  readonly powers: ProjectManagement & { /** 查询所有实际注册的 Power。 */ list(): Promise<PowerSnapshot[]> } = {
+  /** 实际运行的 Block 快照，与可安装的 Block 来源目录分开。 */
+  readonly blocks: ProjectManagement & { /** 查询所有实际注册的 Block。 */ list(): Promise<BlockSnapshot[]> } = {
     ...project_client(async (method, input) => {
       this.assert_ready();
-      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Power management is unavailable', 5);
-      if (this.#local) return this.#local.call(`city.powers.${method}`, input, { timeout_ms: 130000 });
+      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Block management is unavailable', 5);
+      if (this.#local) return this.#local.call(`city.blocks.${method}`, input, { timeout_ms: 130000 });
       return this.host.manage_project(method, input);
     }),
-    list: async (): Promise<PowerSnapshot[]> => {
+    list: async (): Promise<BlockSnapshot[]> => {
       this.assert_ready();
-      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Power discovery is unavailable', 5);
-      if (this.#local) return await this.#local.call('city.powers') as PowerSnapshot[];
-      return this.host.powers.snapshots();
+      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Block discovery is unavailable', 5);
+      if (this.#local) return await this.#local.call('city.blocks') as BlockSnapshot[];
+      return this.host.blocks.snapshots();
     },
   };
 

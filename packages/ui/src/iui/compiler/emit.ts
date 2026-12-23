@@ -50,15 +50,15 @@ function button_action(value: Extract<Expression, { type: "ObjectExpression" }>)
     return result;
   }
   const outer = fields(value);
-  const power = outer.get("power"), action = outer.get("action"), input = outer.get("input");
-  if (outer.size !== 3 || power?.type !== "StringLiteral" || !power.value.trim() || action?.type !== "StringLiteral"
-    || !action.value.trim() || input?.type !== "ObjectExpression") throw new SyntaxError("Expected { power, action, input }");
+  const block = outer.get("block"), action = outer.get("action"), input = outer.get("input");
+  if (outer.size !== 3 || block?.type !== "StringLiteral" || !block.value.trim() || action?.type !== "StringLiteral"
+    || !action.value.trim() || input?.type !== "ObjectExpression") throw new SyntaxError("Expected { block, action, input }");
   const args: Record<string, string> = {};
   for (const [name, field] of fields(input)) {
     if (field.type !== "StringLiteral") throw new SyntaxError("Expected static string inputs");
     args[name] = field.value;
   }
-  return { power: power.value, action: action.value, input: args };
+  return { block: block.value, action: action.value, input: args };
 }
 
 /** 一份文档共用提交清单和复杂度预算，状态绑定仅在对应的 JS 块中有效。 */

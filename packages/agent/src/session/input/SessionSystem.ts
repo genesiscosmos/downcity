@@ -3,12 +3,12 @@
  *
  * 关键点（中文）
  * - 面向 `Agent` SDK 的本地会话执行场景。
- * - 注入调用方显式传入的静态 instruction 与 Power system blocks。
+ * - 注入调用方显式传入的静态 instruction 与 Block 提供的系统指令片段。
  * - SDK 不在 system 中注入动态变量；动态上下文应由调用方放入 user message。
  */
 
 import type { AgentSessionSystemBlock, AgentSessionSystemSessionInfo } from "@/types/agent/SessionTypes.js";
-import type { BuildSessionSystemBlocksInput, ResolveSessionPowerSystemBlocksInput } from "@/types/session/SessionSystem.js";
+import type { BuildSessionSystemBlocksInput, ResolveSessionBlockSystemBlocksInput } from "@/types/session/SessionSystem.js";
 import type { JsonValue, SessionSystemContextHookValue } from "@downcity/type";
 import { SESSION_HOOK_POINTS } from "@downcity/type";
 import { run_pipeline_point } from "@/session/input/SessionHookRunner.js";
@@ -25,7 +25,7 @@ function normalize_system_blocks(
       if (
         source !== "core" &&
         source !== "instruction" &&
-        source !== "power" &&
+        source !== "block" &&
         source !== "session"
       ) {
         return null;
@@ -40,8 +40,8 @@ function normalize_system_blocks(
     .filter((block): block is AgentSessionSystemBlock => Boolean(block));
 }
 
-/** 把 system pipeline 输出限制为稳定的 Power 命名内容块。 */
-export function normalize_power_system_blocks(
+/** 把 system pipeline 输出限制为稳定的 Block 命名内容块。 */
+export function normalize_block_system_fragments(
   input: unknown,
 ): AgentSessionSystemBlock[] {
   if (!Array.isArray(input)) return [];
@@ -52,7 +52,7 @@ export function normalize_power_system_blocks(
     const content = String(record.content || "").trim();
     if (!name || !content) return [];
     const position = record.position;
-    return [{ source: "power" as const, name, content,
+    return [{ source: "block" as const, name, content,
       ...(position === "after_instruction" || position === "before_session" ? { position } : {}),
     }];
   });
@@ -66,8 +66,8 @@ export function normalize_power_system_blocks(
  *   `system()` 通道，因此不需要判断「静态说明写哪里」。
  * - 普通扩展失败可降级；SESSION_CONTEXT_REQUIRED 表示完整约束不可用，必须阻止模型调用。
  */
-export async function resolve_session_power_system_blocks(
-  input: ResolveSessionPowerSystemBlocksInput,
+export async function resolve_session_block_system_fragments(
+  input: ResolveSessionBlockSystemBlocksInput,
 ): Promise<AgentSessionSystemBlock[]> {
   const value: SessionSystemContextHookValue = {
     session_id: input.session_id,
@@ -81,7 +81,7 @@ export async function resolve_session_power_system_blocks(
       value: value as unknown as JsonValue,
       context: input.context,
     });
-    return normalize_power_system_blocks(
+    return normalize_block_system_fragments(
       (output as unknown as SessionSystemContextHookValue)?.blocks,
     );
   } catch (error) {
@@ -151,15 +151,15 @@ export async function build_session_system_blocks(
     throw new Error("build_session_system_blocks requires a non-empty timezone");
   }
   const instructions = normalize_system_blocks(input.get_instruction_system_blocks());
-  const powers = normalize_system_blocks(await input.get_power_system_blocks());
-  const after_instruction = powers.filter((block) => block.position === "after_instruction");
-  const other_powers = powers.filter((block) => !block.position);
-  const before_session = powers.filter((block) => block.position === "before_session");
+  const blocks = normalize_system_blocks(await input.get_block_system_fragments());
+  const after_instruction = blocks.filter((block) => block.position === "after_instruction");
+  const other_blocks = blocks.filter((block) => !block.position);
+  const before_session = blocks.filter((block) => block.position === "before_session");
   const last_instruction = instructions.reduce((last, block, index) => block.source === "instruction" ? index : last, -1);
   instructions.splice(last_instruction + 1, 0, ...after_instruction);
   return [
     ...instructions,
-    ...other_powers,
+    ...other_blocks,
     ...before_session,
     // session block 放在最后，尽量保留前缀 system blocks 的跨 session 缓存命中。
     create_session_system_block(

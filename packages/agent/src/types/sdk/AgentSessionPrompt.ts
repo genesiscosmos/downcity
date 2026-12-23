@@ -8,7 +8,7 @@
 
 import type { SessionPromptActor } from "./SessionPromptActor.js";
 import type { SessionCallback } from "@/types/agent/SessionCallback.js";
-import type { SessionUserContent, PromptPower } from "@downcity/type";
+import type { SessionUserContent, PromptBlock } from "@downcity/type";
 
 /**
  * Session user message part 类型。
@@ -44,8 +44,8 @@ export type AgentSessionPromptContent = SessionUserContent;
 export interface AgentSessionPromptInput {
   /** 宿主取消本次输入接收；非模型参数，不持久化，也不替代已接收 Turn 的 stop。 */
   abort_signal?: AbortSignal;
-  /** 只在创建本次 Turn 时装配的调用方 Powers；运行中追加输入不能替换。 */
-  powers?: readonly PromptPower[];
+  /** 只在创建本次 Turn 时装配的调用方 Blocks；运行中追加输入不能替换。 */
+  blocks?: readonly PromptBlock[];
   /**
    * 由可信宿主绑定的调用对象；省略时为本地用户。
    *

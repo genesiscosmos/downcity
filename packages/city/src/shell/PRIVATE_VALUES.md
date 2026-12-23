@@ -1,6 +1,6 @@
 # Session private values in City Shell
 
-Shell Power passes resolved input through to Shell. City does not expand references a second time or reject resolved Shell input because it happens to match a known secret. Reference resolution and protected command/path fields remain owned by the Agent.
+Shell Block passes resolved input through to Shell. City does not expand references a second time or reject resolved Shell input because it happens to match a known secret. Reference resolution and protected command/path fields remain owned by the Agent.
 
 ## Required Session port
 
@@ -45,28 +45,28 @@ At process exit, the stream ends before the output write chain drains and termin
 
 `HostApprovalRuntime` redacts the complete command/stdin, cwd and reason before constructing approval/audit data. It redacts stdin before preview truncation, preventing a long secret's unmatched prefix from reaching the audit file. Audit serialization redacts dynamic keys as well. Shell host warning logs use the action-local redactor.
 
-`ShellPower.session_send` now accepts `reason`, required by the existing host stdin approval path.
+`ShellBlock.session_send` now accepts `reason`, required by the existing host stdin approval path.
 
 ## Remaining scope
 
-Non-Shell private Power execution remains blocked temporarily because actions can persist arbitrary input or launch detached work. Its current match-based guard can reject unrelated inputs matching short known values. Replacing that heuristic requires the Agent to pass an explicit private-invocation marker derived before resolution; Shell no longer uses that heuristic.
+Non-Shell private Block execution remains blocked temporarily because actions can persist arbitrary input or launch detached work. Its current match-based guard can reject unrelated inputs matching short known values. Replacing that heuristic requires the Agent to pass an explicit private-invocation marker derived before resolution; Shell no longer uses that heuristic.
 
-The standalone `run_sandbox_command` SDK path has no Session privacy context and is not the Shell Power route. Custom sandbox providers remain responsible for not logging or persisting raw process requests; the audited native provider and City launcher do not write command/stdin text to their runtime directories. Arbitrary transformations or deliberate external transmission by executed programs are outside exact-value output redaction.
+The standalone `run_sandbox_command` SDK path has no Session privacy context and is not the Shell Block route. Custom sandbox providers remain responsible for not logging or persisting raw process requests; the audited native provider and City launcher do not write command/stdin text to their runtime directories. Arbitrary transformations or deliberate external transmission by executed programs are outside exact-value output redaction.
 
 验证：共享 type、Agent 和 City 构建通过；City、CLI、Desktop 类型检查通过。现有 Agent 交互/模型工具执行 15 项检查与 Shell 审批/命令/进程 5 项检查通过；另使用合成值验证私密提交、引用解析、跨块输出及清理后遮罩。尚未完成真实 Desktop 手动输入与第三方服务联调。
 
 ## Changed City source files across this work
 
-- `power/Power.ts`
-- `power/core/PowerActionApproval.ts`
-- `power/core/PowerActionExecution.ts`
-- `power/core/PowerActionInteraction.ts`
-- `power/core/PowerContext.ts`
-- `power/core/PowerPrivateValues.ts` (new)
-- `power/core/PowerRegistry.ts`
-- `power/types/PowerCall.ts`
-- `city/power/builtin/CityAction.ts`
-- `city/power/builtin/shell/ShellPower.ts`
+- `block/Block.ts`
+- `block/core/BlockActionApproval.ts`
+- `block/core/BlockActionExecution.ts`
+- `block/core/BlockActionInteraction.ts`
+- `block/core/BlockContext.ts`
+- `block/core/BlockPrivateValues.ts` (new)
+- `block/core/BlockRegistry.ts`
+- `block/types/BlockCall.ts`
+- `city/block/builtin/CityAction.ts`
+- `city/block/builtin/shell/ShellBlock.ts`
 - `shell/Shell.ts`
 - `shell/approval/HostApprovalRuntime.ts`
 - `shell/session/ShellActionRuntimeSupport.ts`

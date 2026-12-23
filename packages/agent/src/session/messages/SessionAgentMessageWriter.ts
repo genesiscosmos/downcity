@@ -459,7 +459,7 @@ export class SessionAgentMessageWriter {
     // 仅把标记过的流式围栏原位发布；步骤、序号、来源由 Writer 分配，不能由 JSX 指定。
     if (current_part.type === "text" && current_part.preview === "iui") {
       const { part_id, sequence, step_id } = current_part;
-      if (final_part.type === "view" && final_part.power_id === "ui" && !final_part.source_tool_call_id) {
+      if (final_part.type === "view" && final_part.block_id === "ui" && !final_part.source_tool_call_id) {
         const data = final_part.data;
         if (data && typeof data === "object" && !Array.isArray(data) && data.markdown === complete_iui_fence(current_part.text)) {
           return { ...final_part, part_id, sequence, step_id };

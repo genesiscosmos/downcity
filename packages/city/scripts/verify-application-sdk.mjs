@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { PublicApplication } from '../bin/application/PublicApplication.js';
 import { create_core_objects } from '../bin/application/CoreObjects.js';
-import { compile_cell } from '../bin/city/power/builtin/runtime/engine/CompileCell.js';
+import { compile_cell } from '../bin/city/block/builtin/runtime/engine/CompileCell.js';
 
 const application = new PublicApplication([...create_core_objects(), {
   name: 'verification',

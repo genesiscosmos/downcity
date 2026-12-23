@@ -1,4 +1,4 @@
-/** Main page column and aligned safe-area header, shared by applications and Powers. */
+/** Main page column and aligned safe-area header, shared by applications and Blocks. */
 import { use_surface } from "../surface-provider";
 import { useContext } from "react";
 import { cn } from "../../lib/utils";

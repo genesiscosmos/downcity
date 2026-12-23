@@ -111,7 +111,7 @@ export interface SessionTurnContext {
     readonly agent_systems: readonly string[];
 
     /** 当前 Step 已提交的扩展动态上下文，重试保留原请求副本。 */
-    readonly power_context_blocks: readonly SessionHookContextBlock[];
+    readonly block_context_fragments: readonly SessionHookContextBlock[];
 
     /** 原子提交当前 Step 使用的 env 与 instruction 快照。 */
     commit(input: {
@@ -123,7 +123,7 @@ export interface SessionTurnContext {
     }): void;
 
     /** 在请求边界解析并提交动态上下文；重试由原输入直接恢复，不重新采集。 */
-    resolve_power_context_blocks(
+    resolve_block_context_fragments(
       resolver: () => Promise<readonly SessionHookContextBlock[]>,
     ): Promise<readonly SessionHookContextBlock[]>;
   };

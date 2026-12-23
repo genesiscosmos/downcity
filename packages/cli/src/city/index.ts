@@ -19,7 +19,7 @@ import { register_city_remote_command } from "@/city/command/RemoteCommand.js";
 import { registerAgentCommands } from "@/city/command/AgentCommand.js";
 import { register_group_commands, register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
 import { registerGatewayCommands } from "@/city/command/GatewayCommand.js";
-import { registerPowersCommand } from "@/city/command/PowerCommand.js";
+import { registerBlocksCommand } from "@/city/command/BlockCommand.js";
 import { runInteractiveCityManager } from "@/city/shared/CityManager.js";
 import { read_persisted_downcity_cli_locale } from "@/city/shared/DowncityConfigStore.js";
 import { report_cli_startup_error } from "@/city/runtime/StartupError.js";
@@ -92,7 +92,7 @@ export function registerCityCommands(program: Command): void {
     agentVersion: installedAgentVersion,
     hiddenPortOption: Option,
   });
-  registerPowersCommand(program);
+  registerBlocksCommand(program);
   register_city_token_command(program);
   register_city_remote_command(program);
 
@@ -143,7 +143,7 @@ async function run_downcity_cli(): Promise<void> {
   const argv = process.argv.slice(2);
   const invoked_name = resolve_invoked_name();
   // 交互入口先检查旧布局。帮助、版本和带独立数据根的资源命令不能访问默认目录。
-  const read_local_settings = !argv.some(item => ["agent", "workspace", "session", "token", "env", "power", "on", "off", "restart", "status", "--help", "--version", "-h", "-v"].includes(item));
+  const read_local_settings = !argv.some(item => ["agent", "workspace", "session", "token", "env", "block", "on", "off", "restart", "status", "--help", "--version", "-h", "-v"].includes(item));
   if (read_local_settings) assert_current_data_layout(resolve_resource_root());
   const cli_locale = resolveCliLocale({
     argv,
@@ -187,7 +187,7 @@ async function run_downcity_cli(): Promise<void> {
 
   // 识别根命令时跳过全局选项，避免把 towns 等子命令的 status 或参数值识别为本机状态。
   const root_command = argv.find((item, index) => !item.startsWith("-") && argv[index - 1] !== "--lang");
-  const resource_json = argv.includes("--json") && (root_command === "status" || argv.some((item) => ["agent", "workspace", "session", "power"].includes(item)));
+  const resource_json = argv.includes("--json") && (root_command === "status" || argv.some((item) => ["agent", "workspace", "session", "block"].includes(item)));
   if (resource_json) {
     const configure_json_errors = (command: Command): void => {
       command.exitOverride();

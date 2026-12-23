@@ -5,7 +5,7 @@
  */
 import type { SessionCommand } from "@/types/session/SessionCommand.js";
 import type { SessionRetryCommandOptions } from "@/types/session/SessionRetryCommand.js";
-import { clear_turn_prompt_powers } from "../input/PromptPowers.js";
+import { clear_turn_prompt_blocks } from "../input/PromptBlocks.js";
 import { complete_session_turn } from "./SessionTurnCompletion.js";
 
 /** 构造无新增输入、无旧调用方回调的同 Turn 继续调用。 */
@@ -20,7 +20,7 @@ export function create_model_retry_command(input: SessionRetryCommandOptions): S
       input.release(active);
       if (!active.settle_after_release) active.deferred_finished.resolve(final_result);
     } finally {
-      if (active.turn_context) clear_turn_prompt_powers(active.turn_context);
+      if (active.turn_context) clear_turn_prompt_blocks(active.turn_context);
     }
   } };
 }

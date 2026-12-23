@@ -1,4 +1,4 @@
-/** 通过一个非内置、无日志的 Power 验证观察、串行与跨规则调度；不连接外部服务。 */
+/** 通过一个非内置、无日志的 Block 验证观察、串行与跨规则调度；不连接外部服务。 */
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { Agent, City, LocalStorageProvider, Workspace } from "../bin/index.js";
-import { project_actions } from "../bin/power/projects/ProjectActions.js";
+import { project_actions } from "../bin/block/projects/ProjectActions.js";
 import { MockModelClient } from "../../agent/scripts/ModelClientMock.mjs";
 
 async function until(read) {
@@ -18,7 +18,7 @@ async function until(read) {
   assert.fail("missing hook transition");
 }
 
-test("Power 来源按声明绑定，同规则有序、其他规则并行，模型交接受限", async t => {
+test("Block 来源按声明绑定，同规则有序、其他规则并行，模型交接受限", async t => {
   const root = await mkdtemp(join(tmpdir(), "hook-watch-"));
   const streams = new Map();
   const inventory = { name: "inventory", title: "Stock", description: "Test stock feed", watches: {
@@ -38,7 +38,7 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   const agent = new Agent({ id: "host", model });
   const storage = new LocalStorageProvider(root);
   const city = new City({ name: "store", agents: [agent], storage,
-    workspaces: [new Workspace({ id: "demo", path: root })], powers: [inventory],
+    workspaces: [new Workspace({ id: "demo", path: root })], blocks: [inventory],
     runtime: { program_executor: async ({ data }) => {
       calls.push(data.id);
       if (data.id === "block") await gate.promise;
@@ -46,7 +46,7 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
     } },
   }).host;
   t.after(async () => { gate.resolve(); await city.close(); await rm(root, { recursive: true, force: true }); });
-  await city.powers.settled();
+  await city.blocks.settled();
   const rule = id => ({ id, workspace_id: "demo", on: { watch: "inventory.changed", sku: id },
     filter: { stock: 1 }, action: { id: "count", version: "1" } });
   const state = async id => (await agent.hooks.list()).find(item => item.id === id);
@@ -73,9 +73,9 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   await until(async () => (await state("a")).runs[0].status === "done");
   assert.deepEqual(calls, ["block", "other", "later"]);
   assert.equal((await state("a")).activity.model_turns, 0);
-  await city.powers.remove("inventory");
+  await city.blocks.remove("inventory");
   await until(async () => (await state("a")).state === "unavailable");
-  await city.powers.add(inventory);
+  await city.blocks.add(inventory);
   await until(async () => (await state("a")).state === "watching" && streams.has("a"));
   await agent.hooks.save({ ...rule("c"), model_turns_per_hour: 1, action: "Report stock" });
   await emit("c", "first");
@@ -95,8 +95,8 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   } };
   const target = { name: "gen_counter", title: "Counter", version: "v1", description: "Count",
     actions: { capture, confirm: { ...capture, approval: "always" } } };
-  await city.powers.add(target);
-  const action = { power: target.name, action: "capture", version: "v1" };
+  await city.blocks.add(target);
+  const action = { block: target.name, action: "capture", version: "v1" };
   for (const patch of [{ version: "v2" }, { action: "missing" }, { action: "confirm" }]) {
     await assert.rejects(agent.hooks.save({ ...rule("d"), action: { ...action, ...patch } }), /hook_executor_unavailable/);
   }
@@ -109,8 +109,8 @@ test("Power 来源按声明绑定，同规则有序、其他规则并行，模�
   await emit("e", "fixed");
   await until(async () => (await state("e")).runs[0]?.status === "done");
   assert.deepEqual(received[1], ["host", "demo", null]);
-  await city.powers.remove(target.name);
-  await city.powers.add({ ...target, version: "v2" });
+  await city.blocks.remove(target.name);
+  await city.blocks.add({ ...target, version: "v2" });
   assert.equal((await state("d")).state, "unavailable");
   assert.equal(received.length, 2);
 });
@@ -123,15 +123,15 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
   const city = new City({ name: "shared", agents: [owner, other], workspaces: [new Workspace({ id: "demo", path: root })],
     storage: new LocalStorageProvider(root) }).host;
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
-  await city.powers.settled();
+  await city.blocks.settled();
   const actions = project_actions(city.projects, () => owner);
   const context = { agent: owner, city, session: { type: "chat", kind: "desktop" }, call: { abort_signal: new AbortController().signal } };
   const run = async (action, params) => {
-    const entry = actions[`powers.${action}`];
+    const entry = actions[`blocks.${action}`];
     const input = entry.input_schema.zod.parse({ workspace_id: "demo", ...params });
     return (await entry.execute({ input, context })).data;
   };
-  const project = { name: "inventory", reads: [], files: { "src/power.ts": `
+  const project = { name: "inventory", reads: [], files: { "src/block.ts": `
     export const actions = {
       count: { access: "read", description: "Stock", async execute({ input }) { return { success:true, data:input }; } },
       empty: { access: "read", description: "Empty", async execute() { return { success:true, data:false }; } },
@@ -142,23 +142,23 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
   assert.equal(preview.outputs.count.data, 1);
   assert.equal(preview.outputs.empty.data, false);
   const installed = await run("install", { project });
-  const ref = { power: installed.power, version: installed.version, action: "count" };
+  const ref = { block: installed.block, version: installed.version, action: "count" };
   const rule = { id: "stock", workspace_id: "demo", on: { watch: "clock.daily", time: "10:30", timezone: "UTC" }, action: ref };
   await owner.hooks.save(rule);
-  const lookup = { id: ref.power, version: ref.version };
-  const { impact, powers } = await run("list", lookup);
-  assert.deepEqual(powers, [{ power: project.name, version: ref.version, source: "project", execution: "worker", actions: ["count", "empty"], watches: [] }]);
+  const lookup = { id: ref.block, version: ref.version };
+  const { impact, blocks } = await run("list", lookup);
+  assert.deepEqual(blocks, [{ block: project.name, version: ref.version, source: "project", execution: "worker", actions: ["count", "empty"], watches: [] }]);
   assert.deepEqual(impact, { hooks: ["stock"], other_count: 0 });
   await other.hooks.save({ ...rule, id: "other_private", paused: true });
-  const change = { id: ref.power, expected_version: ref.version, impact };
+  const change = { id: ref.block, expected_version: ref.version, impact };
   await assert.rejects(run("disable", change), /impact_changed/);
   await assert.rejects(run("update", { expected_version: ref.version, project, impact }), /impact_changed/);
   const refreshed = await run("list", lookup);
   assert.deepEqual(refreshed.impact, { hooks: ["stock"], other_count: 1 });
   assert.equal((await run("disable", { ...change, impact: refreshed.impact })).disabled, true);
-  assert.equal(city.powers.get(ref.power), null);
+  assert.equal(city.blocks.get(ref.block), null);
   await run("enable", lookup);
-  const next = { ...project, files: { "src/power.ts": project.files["src/power.ts"].replace("empty:", "changed:") } };
+  const next = { ...project, files: { "src/block.ts": project.files["src/block.ts"].replace("empty:", "changed:") } };
   const update = { project: next, expected_version: ref.version, impact: refreshed.impact };
   await assert.rejects(run("update", update), /preview_required/);
   await run("preview", { project: next, inputs: { count: 1, changed: {} } });
@@ -166,7 +166,7 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
   assert.deepEqual(replacement.actions.sort(), ["changed", "count"]);
   assert.equal((await owner.hooks.list())[0].state, "unavailable");
   await assert.rejects(run("update", update), /version_conflict/);
-  await run("remove", { id: ref.power, expected_version: replacement.version });
-  await assert.rejects(run("enable", { id: ref.power, version: replacement.version }), /version_conflict/);
+  await run("remove", { id: ref.block, expected_version: replacement.version });
+  await assert.rejects(run("enable", { id: ref.block, version: replacement.version }), /version_conflict/);
   assert.deepEqual((await run("list", lookup)).entries[0].project, project);
 });

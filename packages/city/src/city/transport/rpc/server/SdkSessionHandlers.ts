@@ -6,7 +6,7 @@
  * - 这些方法是 RemoteAgent RPC transport 的稳定 SDK 面。
  */
 
-import { ServerPromptPowerChannel } from "@/city/transport/session/PromptPowerChannel.js";
+import { ServerPromptBlockChannel } from "@/city/transport/session/PromptBlockChannel.js";
 import type { RpcRequest } from "@/city/transport/types/RpcProtocol.js";
 import type {
   RpcSocketSubscription,
@@ -73,26 +73,26 @@ export async function handle_sdk_session_rpc_request(params: {
       write_success(request.id, { data });
       return true;
     }
-    case "sdk.powers.open": {
+    case "sdk.blocks.open": {
       const session = await get_session(request.params.session_id, request.params.type);
       const subscription_id = request.params.subscription_id;
       if (subscriptions.has(subscription_id)) throw new Error("Subscription already exists");
       const key = JSON.stringify([options.agent?.id, session.id, session.type]);
-      const channel = new ServerPromptPowerChannel(key, (event) => write_event({ type: "power-event", subscription_id, event }));
-      subscriptions.set(subscription_id, { session_id: session.id, power_channel: channel, unsubscribe: () => channel.close() });
+      const channel = new ServerPromptBlockChannel(key, (event) => write_event({ type: "block-event", subscription_id, event }));
+      subscriptions.set(subscription_id, { session_id: session.id, block_channel: channel, unsubscribe: () => channel.close() });
       channel.abort_controller.signal.addEventListener("abort", () => subscriptions.delete(subscription_id), { once: true });
       write_success(request.id, { channel_id: channel.id });
       return true;
     }
-    case "sdk.powers.result": {
-      const channel = [...subscriptions.values()].find((item) => item.power_channel?.id === request.params.channel_id)?.power_channel;
-      if (!channel) throw new Error("Power channel unavailable on this connection");
+    case "sdk.blocks.result": {
+      const channel = [...subscriptions.values()].find((item) => item.block_channel?.id === request.params.channel_id)?.block_channel;
+      if (!channel) throw new Error("Block channel unavailable on this connection");
       channel.result(request.params.result);
       write_success(request.id, {});
       return true;
     }
-    case "sdk.powers.close": {
-      const channel = [...subscriptions.values()].find((item) => item.power_channel?.id === request.params.channel_id)?.power_channel;
+    case "sdk.blocks.close": {
+      const channel = [...subscriptions.values()].find((item) => item.block_channel?.id === request.params.channel_id)?.block_channel;
       channel?.close();
       write_success(request.id, {});
       return true;
@@ -121,15 +121,15 @@ export async function handle_sdk_session_rpc_request(params: {
     }
     case "sdk.sessions.prompt": {
       const session = await get_session(request.params.session_id, request.params.type);
-      const { powers, execution_channel_id, ...base } = request.params.input;
-      if (!powers?.length && execution_channel_id) throw new Error("Power channel requires Powers");
-      const channel = powers?.length
-        ? [...subscriptions.values()].find((item) => item.power_channel?.id === execution_channel_id)?.power_channel
+      const { blocks, execution_channel_id, ...base } = request.params.input;
+      if (!blocks?.length && execution_channel_id) throw new Error("Block channel requires Blocks");
+      const channel = blocks?.length
+        ? [...subscriptions.values()].find((item) => item.block_channel?.id === execution_channel_id)?.block_channel
         : undefined;
-      if (powers?.length && !channel) throw new Error("Power execution channel unavailable on this connection");
+      if (blocks?.length && !channel) throw new Error("Block execution channel unavailable on this connection");
       try {
-        const runtime_powers = channel?.prepare(request.params.input, JSON.stringify([options.agent?.id, session.id, session.type]));
-        const turn = await session.prompt({ ...base, ...(runtime_powers ? { powers: runtime_powers } : {}) });
+        const runtime_blocks = channel?.prepare(request.params.input, JSON.stringify([options.agent?.id, session.id, session.type]));
+        const turn = await session.prompt({ ...base, ...(runtime_blocks ? { blocks: runtime_blocks } : {}) });
         if (channel) void turn.finished.then(() => channel.close(), () => channel.close());
         write_success(request.id, { turn: { id: turn.id, result: turn.result } });
       } catch (error) { channel?.close(); throw error; }

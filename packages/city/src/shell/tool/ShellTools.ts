@@ -23,7 +23,7 @@ import { validate_chat_send_command } from "@/shell/tool/ShellToolFormatting.js"
 import {
   create_private_safe_interaction_port,
   redact_public_value,
-} from "@/power/core/PowerPrivateValues.js";
+} from "@/block/core/BlockPrivateValues.js";
 import type { PrivateShellExecutionContext } from "@/shell/session/ShellPrivateValues.js";
 import type {
   ShellToolAction,

@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { LocalFileSystem } from "../packages/city/bin/workspace/LocalFileSystem.js";
 import { RootLease, resolve_resource_root } from "../packages/city/bin/local/resources/RootLease.js";
-import { NotificationStore } from "../packages/implementations/powers/bin/notification/NotificationStore.js";
+import { convert_notifications } from "./lib/block-storage-conversion.mjs";
+import { NotificationStore } from "../packages/implementations/blocks/bin/notification/NotificationStore.js";
 import { diagnostic, ordinary, sync_path } from "./lib/session-v8-files.mjs";
 
 /** 只解释旧 agent_session 目标里的两个已知字段，混用新旧字段时拒绝覆盖。 */
@@ -36,7 +37,7 @@ async function migrate(root_path, backup_path) {
         return { ...item, target };
       });
       const staged = Buffer.from(JSON.stringify(rows));
-      const candidate = new NotificationStore({ files: { path_exists: async () => true, read_file: async () => staged } });
+      const candidate = new NotificationStore({ files: { path_exists: async () => true, read_file: async () => Buffer.from(JSON.stringify(convert_notifications(JSON.parse(staged.toString("utf8"))))) } });
       await candidate.list();
       if (!converted) return { records: rows.length, converted };
 
@@ -48,7 +49,7 @@ async function migrate(root_path, backup_path) {
       sync_path(backup_path);
       sync_path(path.dirname(backup_path));
       await files.write_file_atomically("notifications.json", staged);
-      await new NotificationStore({ files }).list();
+      if (!fs.readFileSync(file_path).equals(staged)) throw new Error("notification_write_mismatch");
       return { records: rows.length, converted, backup_file };
     });
   } finally { lease.release(); }

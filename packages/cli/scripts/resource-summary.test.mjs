@@ -126,14 +126,14 @@ test("中英文名称按终端列对齐；SSH 路径、数据缺失与阻塞状�
   assert.match(output, /SSH · dev:\/work\/项目/);
 });
 
-test("根帮助与实际命令树一致；帮助和轻量查询不加载宿主或内建 Power", (ctx) => {
+test("根帮助与实际命令树一致；帮助和轻量查询不加载宿主或内建 Block", (ctx) => {
   const { home, root, run } = fixture(ctx);
   const guard = path.join(home, "lightweight.mjs");
   fs.writeFileSync(guard, `
     import { registerHooks } from "node:module";
     registerHooks({
       resolve(id, context, next) {
-        if (id === "@downcity/powers" || id === "@downcity/sandbox-native" || id === "@downcity/city/local/host" || id.endsWith("/LocalHost.js")) {
+        if (id === "@downcity/blocks" || id === "@downcity/sandbox-native" || id === "@downcity/city/local/host" || id.endsWith("/LocalHost.js")) {
           throw new Error("Unexpected runtime dependency: " + id);
         }
         if (process.argv.at(-1) === "--help" && id.startsWith("@downcity/")) {

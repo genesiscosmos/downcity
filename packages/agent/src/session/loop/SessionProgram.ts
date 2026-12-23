@@ -79,7 +79,7 @@ export function is_program_handoff(message: SessionMessage): boolean {
     || message.parts.length !== 2 || message.stable_part_sequence !== 2) return false;
   const [request, handoff] = message.parts;
   if (request?.type !== "input" || request.sequence !== 1 || request.kind !== program_namespace
-    || request.step_id || request.meta?.powers || request.meta?.callback || !request.meta?.program
+    || request.step_id || request.meta?.blocks || request.meta?.callback || !request.meta?.program
     || handoff?.type !== "input" || handoff.sequence !== 2 || handoff.kind !== "program_handoff"
     || handoff.step_id || handoff.meta || handoff.source || handoff.input_id !== handoff_id(message.turn_id)) return false;
   const actor = request.meta.from;

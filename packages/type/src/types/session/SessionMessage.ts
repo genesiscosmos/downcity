@@ -120,8 +120,8 @@ export interface SessionMessageMeta {
   };
   /** 本条输入的发起方；归一化后必然存在。 */
   from: SessionPromptActor;
-  /** 本次请求装配的 Power 描述快照；未使用 `powers` 时省略。 */
-  powers?: JsonValue;
+  /** 本次请求装配的 Block 描述快照；未使用 `blocks` 时省略。 */
+  blocks?: JsonValue;
   /** Turn 完成回调绑定；仅携带 `callback` 的请求写入。 */
   callback?: JsonValue;
 }
@@ -185,7 +185,7 @@ export interface SessionAgentToolPart {
   type: "tool";
   /** 仅只读摘要页设置；终态摘要不携带参数、结果或模型快照，不可用于执行恢复。 */
   detail?: "summary";
-  /** 仅展示流使用的已解析 Power 视图；不属于持久工具参数。 */
+  /** 仅展示流使用的已解析 Block 视图；不属于持久工具参数。 */
   preview?: SessionViewContent;
   /** 工具声明的有界展示事实。与模型输出、结果引用和授权无关。 */
   summary?: JsonObject;
@@ -315,7 +315,7 @@ export interface SessionAgentErrorPart {
   };
 }
 
-/** 已持久化的 Power 回复内容，身份与顺序统一由 Session 分配。 */
+/** 已持久化的 Block 回复内容，身份与顺序统一由 Session 分配。 */
 export interface SessionAgentViewPart extends SessionViewContent {
   /** 由执行运行时绑定的来源 Tool Call；模型历史据此使用摘要替代大型调用参数。 */
   source_tool_call_id?: string;

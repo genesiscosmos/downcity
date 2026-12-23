@@ -1,4 +1,4 @@
-/** 可提交给 powers.preview 的库存示例。只导出源码与样例，不安装、不连接真实数据。 */
+/** 可提交给 blocks.preview 的库存示例。只导出源码与样例，不安装、不连接真实数据。 */
 const source = `/** 工作区库存。每个变更读取目标键后提交单条候选记录。 */
 export const title = "Inventory"
 export const description = "Workspace inventory and minimum levels"

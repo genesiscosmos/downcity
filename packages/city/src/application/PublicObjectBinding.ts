@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ApplicationCall, ApplicationObject, ApplicationPolicy, BoundPublicObject } from "./types/Application.js";
-import { assert_public_execution_input } from "../power/core/PowerPrivateValues.js";
+import { assert_public_execution_input } from "../block/core/BlockPrivateValues.js";
 
 /** 只枚举 schema 中声明的公开成员，不读取实现的 getter 或原型。 */
 export function public_methods(contract: z.ZodObject, prefix = ""): string[] {
@@ -52,7 +52,7 @@ export class PublicObjectBinding {
     const name = parts.at(-1)!;
     const method = schema instanceof z.ZodObject ? schema.shape[name] : undefined;
     if (!(method instanceof z.ZodFunction)) throw new Error("host_unavailable: unknown public method");
-    assert_public_execution_input({ power: "context", action: symbol, payload: raw_input }, call.context.call.interactions);
+    assert_public_execution_input({ block: "context", action: symbol, payload: raw_input }, call.context.call.interactions);
     const input = function_input(method).parse(raw_input);
     const path = `${reference.path}.${parts.join(".")}`;
     await this.policy?.authorize(path, input, call);

@@ -132,7 +132,7 @@ test("写前提交后 canonical 收口中断，重建 Agent 后复用结果且�
   const second_city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
   const second = second_city.agents.add(create_agent(named_handler("result_outbox", async (event) => { received.resolve(event); }), model));
   try {
-    await second_city.powers.settled();
+    await second_city.blocks.settled();
     await second.resume_work();
     const event = await within(received.promise);
     assert.equal(event.turn_id, initial.id);
@@ -223,7 +223,7 @@ test("Chat Turn 已结束后结果继续交付，临时恢复失败不会重跑�
   const worker = city.agents.add(new Agent({ id: "worker", model: create_model(() => { worker_calls++; }) }));
   const delivered = deferred();
   try {
-    await city.powers.settled();
+    await city.blocks.settled();
     const parent = await caller.sessions.create({ type: "chat", kind: "conversation" });
     const caller_turn = await parent.prompt({ request_id: "original", query: "start independent work" });
     await caller_turn.finished;
@@ -275,7 +275,7 @@ test("停止Chat只结束当前回复，已派Main继续并交付", async () => 
     work_entered.resolve(); await release_work.promise; return { text: "Main completed" };
   } }) }));
   try {
-    await city.powers.settled();
+    await city.blocks.settled();
     const chat = await caller.sessions.create({ type: "chat", kind: "conversation" });
     chat.dispose_title_generation();
     chat.subscribe((mutation) => { if (mutation.variant === "turn" && mutation.type === "finish" && mutation.status === "completed") delivered.resolve(); });
@@ -309,7 +309,7 @@ test("Task Main 等待跨Agent Child，并在停止时收口Child", async () => 
     child_entered.resolve(); await release_child.promise; return { text: "child result" };
   } }) }));
   try {
-    await city.powers.settled();
+    await city.blocks.settled();
     const main = await owner.sessions.create({ origin: { category: "work", type: "task", delegation_depth: 1 } });
     main.dispose_title_generation();
     const turn = await main.prompt({ query: "task main", request_id: "main-turn" });
@@ -354,7 +354,7 @@ test("Child问题留在原Session，用户回答后仅将执行结果回传Main"
     return { text: "child answered" };
   } }) }));
   try {
-    await city.powers.settled();
+    await city.blocks.settled();
     const main = await owner.sessions.create({ origin: { category: "work", type: "task" } });
     main.dispose_title_generation();
     const turn = await main.prompt({ query: "main", request_id: "main" });

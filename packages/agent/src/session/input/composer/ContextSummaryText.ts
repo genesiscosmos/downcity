@@ -23,10 +23,10 @@ export function render_summary_text(messages: readonly ModelMessage[]): string {
   }).join("\n\n");
 }
 
-/** Power 标准回执只取实际 data；失败没有 data 时保留错误正文。 */
+/** Block 标准回执只取实际 data；失败没有 data 时保留错误正文。 */
 function unwrap_tool_result(value: ModelJsonValue): ModelJsonValue {
   if (!value || Array.isArray(value) || typeof value !== "object") return value;
-  if (typeof value.power === "string" && typeof value.action === "string" && typeof value.success === "boolean") {
+  if (typeof value.block === "string" && typeof value.action === "string" && typeof value.success === "boolean") {
     if (value.data !== undefined && value.data !== null) return value.data;
     return value.error ?? value.message ?? null;
   }

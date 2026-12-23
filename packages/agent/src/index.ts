@@ -4,11 +4,11 @@
  * 关键点（中文）
  * - 这是 agent 包核心运行时的稳定公开入口；可选 Tool 通过 `@downcity/agent/tools` 导出。
  * - 只导出 Agent SDK 与必要的 Session 协议类型。
- * - HTTP、RPC、Power、Workspace 与 Sandbox 实现不从根入口暴露。
+ * - HTTP、RPC、Block、Workspace 与 Sandbox 实现不从根入口暴露。
  */
 
-export { describe_prompt_powers, snapshot_prompt_powers, execute_prompt_power } from "./session/input/PromptPowers.js";
-export type { PromptPower, PromptPowerAction, PromptPowerDescriptor, PromptPowerCallContext } from "@downcity/type";
+export { describe_prompt_blocks, snapshot_prompt_blocks, execute_prompt_block } from "./session/input/PromptBlocks.js";
+export type { PromptBlock, PromptBlockAction, PromptBlockDescriptor, PromptBlockCallContext } from "@downcity/type";
 
 export type { AgentBehavior } from "./types/agent/AgentBehavior.js";
 export type {

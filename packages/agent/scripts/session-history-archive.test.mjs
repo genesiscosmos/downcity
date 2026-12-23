@@ -1,4 +1,4 @@
-/** 验证 compact 前原文分页与 SDK/Session Power 归档，包括忙碌拒绝和旧句柄封闭。 */
+/** 验证 compact 前原文分页与 SDK/Session Block 归档，包括忙碌拒绝和旧句柄封闭。 */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Agent, City, Workspace } from "../../city/bin/index.js";
@@ -12,8 +12,8 @@ async function fixture(generate = async () => ({ text: "result" })) {
   const city = new City({ name: "test", workspaces: [workspace] }).host;
   const agent = city.agents.add(new Agent({ id: "owner", model }));
   const main = await agent.sessions.create({ type: "chat", kind: "conversation" });
-  const tool = city.power_tools.session;
-  assert.ok(tool, "City registers Session Power");
+  const tool = city.block_tools.session;
+  assert.ok(tool, "City registers Session Block");
   const context = { agent_id: agent.id, agent_name: agent.name, agent_description: "", agent_instructions: [], session_id: main.id, session_origin: main.origin, turn_id: "caller-turn", tool_call_id: "call" };
   const create_work = async () => await agent.sessions.create({ workspace, origin: create_work_origin({
     agent_id: agent.id, session_id: main.id, origin: main.origin,

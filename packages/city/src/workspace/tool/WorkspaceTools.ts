@@ -3,8 +3,8 @@
  *
  * 职责说明（中文）
  * - 统一创建当前 Workspace 的文件与搜索工具。
- * - Shell 不在其中：它虽然属于 Workspace，但只在模型面以 `shell` power 暴露一次，
- *   避免同一个能力同时出现在 Workspace Tool 与 power 两处。
+ * - Shell 不在其中：它虽然属于 Workspace，但只在模型面以 `shell` block 暴露一次，
+ *   避免同一个能力同时出现在 Workspace Tool 与 block 两处。
  */
 
 import { create_file_tools } from "@/workspace/tool/FileTools.js";

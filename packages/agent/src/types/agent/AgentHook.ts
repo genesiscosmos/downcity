@@ -25,9 +25,9 @@ export interface MessengerSource {
 }
 
 /** 固定版本的 Action 引用。调用者和实际执行环境由 City 解析。 */
-export interface PowerActionRef {
-  /** City 注册的 Power 名称。 */
-  readonly power: string;
+export interface BlockActionRef {
+  /** City 注册的 Block 名称。 */
+  readonly block: string;
   /** 此版本显式发布的 Action 名称。 */
   readonly action: string;
   /** 审批时目录中的精确版本；不可用时停止投递。 */
@@ -42,9 +42,9 @@ export interface AgentHook {
   readonly id: string;
   /** 工作使用的项目，保存和执行时分别核验访问权。 */
   readonly workspace_id: string;
-  /** 时间或已发布 Power 的观察来源；除 watch 外的属性由该来源的输入声明校验。 */
+  /** 时间或已发布 Block 的观察来源；除 watch 外的属性由该来源的输入声明校验。 */
   readonly on: ClockSource | MessengerSource | {
-    /** 已装载的 Power 名称与观察名，以点分隔。 */
+    /** 已装载的 Block 名称与观察名，以点分隔。 */
     readonly watch: string;
     /** 直接传给观察器的 JSON 参数；宿主身份不能由参数覆盖。 */
     readonly [field: string]: import("@downcity/type").JsonValue;
@@ -71,8 +71,8 @@ export interface AgentHook {
   readonly filter?: Readonly<Record<string, string | number | boolean>>;
   /** 仅用于文本响应，在同一次模型请求中判断是否需要行动。 */
   readonly attention?: string;
-  /** 文本指令、固定版本的 Power Action 或宿主显式提供的底层程序。 */
-  readonly action: string | PowerActionRef | SessionProgramRef;
+  /** 文本指令、固定版本的 Block Action 或宿主显式提供的底层程序。 */
+  readonly action: string | BlockActionRef | SessionProgramRef;
   /** 暂停后停止投递，恢复不补做错过的发生项。 */
   readonly paused?: boolean;
 }

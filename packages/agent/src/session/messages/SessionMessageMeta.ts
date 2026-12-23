@@ -7,7 +7,7 @@
 
 import type { SessionMessage, SessionMessageMeta } from "@downcity/type";
 import type { NormalizedAgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
-import { describe_prompt_powers } from "@/session/input/PromptPowers.js";
+import { describe_prompt_blocks } from "@/session/input/PromptBlocks.js";
 
 /** 从已归一化调用对象的 prompt 输入构建消息级记账；`from` 始终存在。 */
 export function build_session_message_meta(
@@ -16,11 +16,11 @@ export function build_session_message_meta(
   return {
     from: structuredClone(input.actor),
     ...(input.program ? { program: structuredClone(input.program.binding) } : {}),
-    ...(input.powers?.length
+    ...(input.blocks?.length
       ? {
-          powers: JSON.parse(
-            JSON.stringify(describe_prompt_powers(input.powers)),
-          ) as SessionMessageMeta["powers"],
+          blocks: JSON.parse(
+            JSON.stringify(describe_prompt_blocks(input.blocks)),
+          ) as SessionMessageMeta["blocks"],
         }
       : {}),
     ...(input.callback

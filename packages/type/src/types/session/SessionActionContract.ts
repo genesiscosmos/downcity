@@ -2,7 +2,7 @@
  * Session system message 与 Action 结果的中立协议。
  *
  * 关键点（中文）
- * - 这些结构同时被 Agent 执行链与 Power 动作返回值使用，属于跨侧数据契约。
+ * - 这些结构同时被 Agent 执行链与 Block 动作返回值使用，属于跨侧数据契约。
  * - 只描述数据形状，不引用任何实现包。
  */
 
@@ -47,7 +47,7 @@ export type ActionResultMessage =
  * - `output` 是标准 Tool Result，原样交给模型执行器和 canonical Tool Part。
  * - `messages` 是执行后产生的运行期 User 输入或 canonical Agent 内容。
  * - `effects` 是当前 Turn 只追加收集、并在收口检查点解释的已发生副作用。
- * - Message Parts 复用 Downcity Session UI 协议，不再建立文件、图片或 Power 专用桥接。
+ * - Message Parts 复用 Downcity Session UI 协议，不再建立文件、图片或 Block 专用桥接。
  */
 export interface ActionResult<TOutput = unknown> {
   /** 返回给调用方、模型执行器与 canonical Tool Part 的标准执行输出。 */

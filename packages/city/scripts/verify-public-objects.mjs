@@ -13,11 +13,11 @@ import { ResourceCoordinator } from '../bin/local/resources/ResourceCoordinator.
 import { create_agent_profiles } from '../bin/application/AgentProfiles.js';
 import { PublicApplication } from '../bin/application/PublicApplication.js';
 import { create_core_objects } from '../bin/application/CoreObjects.js';
-import { create_power_city_directory } from '../bin/city/power/PowerCityBridge.js';
-import { RuntimeService } from '../bin/city/power/builtin/runtime/RuntimeService.js';
-import { ContextPower } from '../bin/city/power/builtin/ContextPower.js';
-import { SessionRuntimePool } from '../bin/city/power/builtin/runtime/SessionRuntimePool.js';
-import { execute_power_action } from '../bin/power/core/PowerActionExecution.js';
+import { create_block_city_directory } from '../bin/city/block/BlockCityBridge.js';
+import { RuntimeService } from '../bin/city/block/builtin/runtime/RuntimeService.js';
+import { ContextBlock } from '../bin/city/block/builtin/ContextBlock.js';
+import { SessionRuntimePool } from '../bin/city/block/builtin/runtime/SessionRuntimePool.js';
+import { execute_block_action } from '../bin/block/core/BlockActionExecution.js';
 import { ApprovalInteraction } from '../../agent/bin/session/messages/ApprovalInteraction.js';
 
 const root_path = await fs.mkdtemp(path.join(os.tmpdir(), 'downcity-public-objects-'));
@@ -35,7 +35,7 @@ const caller = new Agent({ id: 'fixture_caller', name: 'Fixture Caller' });
 const fixture_workspace = new Workspace({ id: 'fixture_workspace', path: root_path });
 const other_workspace = new Workspace({ id: 'other_workspace', path: root_path });
 const caller_session = await caller.sessions.create({ type: 'chat', kind: 'main' });
-const directory = create_power_city_directory({ access: {
+const directory = create_block_city_directory({ access: {
   get_agent: id => id === caller.id ? caller : id === target.id ? target : null,
   list_agents: () => [caller, target], list_workspaces: () => [fixture_workspace, other_workspace],
 } });
@@ -89,23 +89,23 @@ try {
   assert.match(application.declarations, /profile/);
   assert(application.help({ query: 'profile.update' }).symbols.length);
   runtime = new RuntimeService(objects, { authorize: (_symbol, _input, call) => guard(call) });
-  const power = new ContextPower(runtime);
-  const action = power.actions.execute;
-  const discover = async (payload = {}, overrides = {}) => await execute_power_action({
-    power_name: 'context', action_name: 'help', action: power.actions.help, payload,
+  const block = new ContextBlock(runtime);
+  const action = block.actions.execute;
+  const discover = async (payload = {}, overrides = {}) => await execute_block_action({
+    block_name: 'context', action_name: 'help', action: block.actions.help, payload,
     site: { agent_id: context.agent.id, session_id: context.session.id, interactions },
     host: { context_for: (_name, site) => ({ ...context, abort_signal: site.abort_signal, ...overrides }) },
   });
-  // 帮助不得进入池调度（其中才创建引擎），也不得触发脚本执行；只走正常 Power 只读流水线。
+  // 帮助不得进入池调度（其中才创建引擎），也不得触发脚本执行；只走正常 Block 只读流水线。
   const schedule = SessionRuntimePool.prototype.schedule;
   SessionRuntimePool.prototype.schedule = () => { throw new Error('Discovery attempted engine creation'); };
   const execute = runtime.execute;
   runtime.execute = () => { throw new Error('Discovery attempted guest execution'); };
   let root_help;
   try {
-    assert.equal(power.actions.help.access, 'read');
-    assert.equal(power.actions.help.approval, undefined);
-    assert.match(power.system(), /context.help first/);
+    assert.equal(block.actions.help.access, 'read');
+    assert.equal(block.actions.help.approval, undefined);
+    assert.match(block.system(), /context.help first/);
     root_help = await discover();
     assert.equal(root_help.success, true);
     assert.deepEqual(root_help.data.objects, [...objects.map(object => object.name), 'runtime']);
@@ -138,7 +138,7 @@ try {
   const run = async (code, options = {}) => {
     expected_code = code;
     const site = { agent_id: context.agent.id, session_id: context.session.id, turn_id: context.turn.id, tool_call_id: context.call.tool_call_id, interactions, ...options.site };
-    return await execute_power_action({ power_name: 'context', action_name: 'execute', action, payload: { code, timeout_ms: 5000, ...options.payload }, site,
+    return await execute_block_action({ block_name: 'context', action_name: 'execute', action, payload: { code, timeout_ms: 5000, ...options.payload }, site,
       host: { context_for: (_name, actual_site) => ({ ...context, session: { ...context.session, id: actual_site.session_id }, abort_signal: actual_site.abort_signal }) } });
   };
   const value = result => { assert.equal(result.success, true, JSON.stringify(result)); return result.data.value; };

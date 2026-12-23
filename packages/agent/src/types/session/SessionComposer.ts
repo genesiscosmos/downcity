@@ -48,9 +48,9 @@ export interface SessionComposeState {
   /** 当前 Step 生效的 instruction system blocks。 */
   instruction_system_blocks: readonly AgentSessionSystemBlock[];
   /** 当前 Step 捕获的扩展 system blocks。 */
-  power_system_blocks: readonly AgentSessionSystemBlock[];
-  /** 当前 Step 请求前采集的 Power 动态上下文，重试保留原输入。 */
-  power_context_blocks: readonly SessionHookContextBlock[];
+  block_system_fragments: readonly AgentSessionSystemBlock[];
+  /** 当前 Step 请求前采集的 Block 动态上下文，重试保留原输入。 */
+  block_context_fragments: readonly SessionHookContextBlock[];
 }
 
 /** Composer 可读取的当前 Turn 快照。 */

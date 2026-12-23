@@ -1,13 +1,13 @@
 {
   "name": "@downcity/city",
-  "version": "1.5.57",
+  "version": "1.5.58",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
     "directory": "packages/city"
   },
   "type": "module",
-  "description": "Downcity City 组合根、Power 生命周期与 Agent transport 运行时",
+  "description": "Downcity City 组合根、Block 生命周期与 Agent transport 运行时",
   "files": [
     "bin"
   ],
@@ -27,8 +27,8 @@
       "default": "./bin/http/OutboundHttp.js"
     },
     "#context-engine": {
-      "workerd": "./bin/city/power/builtin/runtime/engine/UnavailableEngine.js",
-      "default": "./bin/city/power/builtin/runtime/engine/LocalEngine.js"
+      "workerd": "./bin/city/block/builtin/runtime/engine/UnavailableEngine.js",
+      "default": "./bin/city/block/builtin/runtime/engine/LocalEngine.js"
     }
   },
   "exports": {
@@ -52,9 +52,9 @@
       "types": "./bin/application/index.d.ts",
       "import": "./bin/application/index.js"
     },
-    "./powers": {
-      "types": "./bin/powers.d.ts",
-      "import": "./bin/powers.js"
+    "./blocks": {
+      "types": "./bin/blocks.d.ts",
+      "import": "./bin/blocks.js"
     },
     "./browser": {
       "types": "./bin/browser.d.ts",
@@ -68,13 +68,13 @@
       "types": "./bin/local/index.d.ts",
       "import": "./bin/local/index.js"
     },
-    "./power": {
-      "types": "./bin/power/index.d.ts",
-      "import": "./bin/power/index.js"
+    "./block": {
+      "types": "./bin/block/index.d.ts",
+      "import": "./bin/block/index.js"
     },
-    "./power/react": {
-      "types": "./bin/power/react.d.ts",
-      "import": "./bin/power/react.js"
+    "./block/react": {
+      "types": "./bin/block/react.d.ts",
+      "import": "./bin/block/react.js"
     },
     "./workspace": {
       "types": "./bin/workspace/index.d.ts",
@@ -94,7 +94,7 @@
   },
   "scripts": {
     "build": "node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && node scripts/build-host.mjs",
-    "migrate:power-config-v2": "node scripts/migrate-power-config-v2.mjs",
+    "migrate:block-config-v2": "node scripts/migrate-block-config-v2.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs test/local/*.test.mjs",
     "prepack": "npm run build && node ../../scripts/rewrite-workspace-dependencies.mjs prepare ./package.json",

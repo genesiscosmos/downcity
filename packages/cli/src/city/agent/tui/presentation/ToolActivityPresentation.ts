@@ -77,7 +77,7 @@ function resolve_tool_fields(part: SessionAgentToolPart): ToolActivityField[] {
     ]);
   }
   if (tool_name.startsWith("shell_") || tool_name === "shell") {
-    // shell power 把参数嵌在 args 内，故命令先读平铺字段、再回落一层。
+    // shell block 把参数嵌在 args 内，故命令先读平铺字段、再回落一层。
     const nested = as_record(input?.args);
     return compact_fields([
       field("action", read_string(input, "action")),

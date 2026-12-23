@@ -7,7 +7,7 @@ import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { session_call_context } from "@downcity/type";
 import { Agent, City, LocalStorageProvider, Workspace } from "../bin/index.js";
-import { project_actions } from "../bin/power/projects/ProjectActions.js";
+import { project_actions } from "../bin/block/projects/ProjectActions.js";
 import { MockModelClient } from "../../agent/scripts/ModelClientMock.mjs";
 import { project, fixtures, inputs } from "../examples/inventory.mjs";
 
@@ -33,7 +33,7 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
       const session = await agent.sessions.create({ workspace });
       const management = project_actions(host.projects, () => agent);
       const manage = async (name, args) => {
-        const entry = management[`powers.${name}`];
+        const entry = management[`blocks.${name}`];
         const input = entry.input_schema.zod.parse({ workspace_id: workspace.id, id, ...args });
         return ok(await entry.execute({ input, context: { agent, call: { abort_signal: new AbortController().signal } } }));
       };
@@ -44,7 +44,7 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
           return actions.length ? manage("grant", { generation, version, actions }) : manage("revoke", { generation, version });
         },
         call(action, payload, request = allow, tool_call_id = randomUUID()) {
-          return host.power_runtime.run_action({ power: id, action, payload, site: {
+          return host.block_runtime.run_action({ block: id, action, payload, site: {
             agent_id: agent.id, workspace, session_id: session.id, ...session_call_context(session),
             turn_id: "turn", tool_call_id, interactions: { approval: { request }, redact_secret_values: value => value },
           } });
@@ -56,19 +56,19 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   const warnings = t.mock.method(console, "warn");
   const actor = await open();
   const malformed = { ...project, files: { "index.ts": project.files["index.ts"].replace('query: "get"', 'query: "create"') } };
-  await assert.rejects(city.powers.preview({ project: malformed, inputs, fixtures }), /project_view_action_invalid/);
+  await assert.rejects(city.blocks.preview({ project: malformed, inputs, fixtures }), /project_view_action_invalid/);
   const wrong_target = { ...project, files: { "index.ts": project.files["index.ts"].replace('items.put(input)', 'items.put({ ...input, sku: "C" })').replace('items.get(input.sku)', 'items.get("C")') } };
-  await assert.rejects(city.powers.preview({ project: wrong_target, inputs, fixtures }), /invalid form target/);
-  const preview = await city.powers.preview({ project, inputs, fixtures });
+  await assert.rejects(city.blocks.preview({ project: wrong_target, inputs, fixtures }), /invalid form target/);
+  const preview = await city.blocks.preview({ project, inputs, fixtures });
   version = preview.version;
   const invalid = { ...project, files: { "index.ts": project.files["index.ts"].replace('"items.put"', '"unknown.put"') } };
-  await assert.rejects(city.powers.preview({ project: invalid, inputs, fixtures }), /project_unknown_resource/);
-  await assert.rejects(city.powers.preview({ project, inputs, fixtures: { items: [...fixtures.items, ...fixtures.items] } }), /project_fixture_duplicate/);
-  await assert.rejects(city.powers.preview({ project, inputs: { ...inputs, create: { ...inputs.create, quantity: -1 } }, fixtures }));
+  await assert.rejects(city.blocks.preview({ project: invalid, inputs, fixtures }), /project_unknown_resource/);
+  await assert.rejects(city.blocks.preview({ project, inputs, fixtures: { items: [...fixtures.items, ...fixtures.items] } }), /project_fixture_duplicate/);
+  await assert.rejects(city.blocks.preview({ project, inputs: { ...inputs, create: { ...inputs.create, quantity: -1 } }, fixtures }));
   assert.equal(preview.changes.adjust.before.quantity, 12);
   assert.equal(preview.changes.adjust.after.quantity, 9);
   assert.equal(preview.outputs.get.data.quantity, 12);
-  const install = () => city.powers.install({ project, approved_version: version });
+  const install = () => city.blocks.install({ project, approved_version: version });
   await install();
   const page = host.projects.page_catalog()[0];
   assert.deepEqual(page.contract.views, preview.page.views);
@@ -89,7 +89,7 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   await ada.grant(actions);
   await assert.rejects(ada.agent.hooks.save({ id: "issue_goods", workspace_id: "alpha",
     on: { watch: "clock.daily", time: "10:30", timezone: "UTC" },
-    action: { power: id, action: "adjust", version, input: inputs.adjust } }), /hook_executor_unavailable/);
+    action: { block: id, action: "adjust", version, input: inputs.adjust } }), /hook_executor_unavailable/);
   await bob.grant(["get"]);
   await other.grant(["get"]);
   assert.equal(await read(ada), null);
@@ -145,10 +145,10 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   await resumed.grant(actions);
   assert.equal((await read(resumed)).quantity, 9);
   const revised = { ...project, files: { ...project.files, "README.md": "Inventory v2" } };
-  const update = await city.powers.preview({ project: revised, inputs, fixtures });
+  const update = await city.blocks.preview({ project: revised, inputs, fixtures });
   let upgrading;
   const stale = await resumed.call("adjust", inputs.adjust, async () => {
-    upgrading = city.powers.update({ project: revised, expected_version: version, approved_version: update.version, affected_rules: 0 });
+    upgrading = city.blocks.update({ project: revised, expected_version: version, approved_version: update.version, affected_rules: 0 });
     await upgrading;
     return allow();
   });
@@ -162,9 +162,9 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   version = update.version;
   await resumed.grant(actions);
   assert.equal((await read(resumed)).quantity, 9);
-  await city.powers.remove({ id, expected_version: version, affected_rules: 0 });
-  await city.powers.install({ project: revised, approved_version: version });
+  await city.blocks.remove({ id, expected_version: version, affected_rules: 0 });
+  await city.blocks.install({ project: revised, approved_version: version });
   await resumed.grant(actions);
   assert.equal(await read(resumed), null);
-  assert.equal(warnings.mock.calls.some(call => String(call.arguments[0]).startsWith("[Power] inventory:")), false);
+  assert.equal(warnings.mock.calls.some(call => String(call.arguments[0]).startsWith("[Block] inventory:")), false);
 });

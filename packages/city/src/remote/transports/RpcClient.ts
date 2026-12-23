@@ -15,7 +15,7 @@ import type { RemoteInteractionSubscriptionInput } from "@/types/remote/RemoteAg
 import type { TransportSubscription } from "@/remote/RemoteTransport.js";
 import { validate_interaction_list_input, validate_interaction_response_input } from "@/remote/InteractionValidation.js";
 import { randomUUID } from "node:crypto";
-import type { RemotePromptInput, OpenPromptPowerChannel, PromptPowerChannel } from "@/types/remote/PromptPowerTransport.js";
+import type { RemotePromptInput, OpenPromptBlockChannel, PromptBlockChannel } from "@/types/remote/PromptBlockTransport.js";
 import type {
   AgentCreateSessionInput,
   AgentListSessionsInput,
@@ -37,10 +37,10 @@ import type { JsonValue } from "@downcity/agent";
 import type { JsonObject } from "@downcity/agent";
 import type { AgentSessionStopResult } from "@downcity/agent";
 import type {
-  PowerActionResult,
-} from "@/power/index.js";
-import type { PowerAvailability, PowerView } from "@/power/index.js";
-import type { PowerSnapshot } from "@/power/index.js";
+  BlockActionResult,
+} from "@/block/index.js";
+import type { BlockAvailability, BlockView } from "@/block/index.js";
+import type { BlockSnapshot } from "@/block/index.js";
 import type { SessionMutation } from "@downcity/agent";
 import type {
   RespondSessionInteractionInput,
@@ -85,7 +85,7 @@ export class RpcClient {
   private buffered = "";
   private readonly pending_requests = new Map<string, PendingRequest>();
   private readonly subscriptions = new Map<string, RpcSubscription>();
-  private readonly power_subscriptions = new Map<string, OpenPromptPowerChannel>();
+  private readonly block_subscriptions = new Map<string, OpenPromptBlockChannel>();
   private readonly interaction_subscriptions = new Map<string, RemoteInteractionSubscriptionInput>();
   private request_sequence = 0;
 
@@ -406,29 +406,29 @@ export class RpcClient {
     };
   }
 
-  /** 建立只属于当前 socket 的请求级 Power 通道。 */
-  async open_power_channel(input: OpenPromptPowerChannel): Promise<PromptPowerChannel> {
+  /** 建立只属于当前 socket 的请求级 Block 通道。 */
+  async open_block_channel(input: OpenPromptBlockChannel): Promise<PromptBlockChannel> {
     const subscription_id = randomUUID();
-    this.power_subscriptions.set(subscription_id, input);
+    this.block_subscriptions.set(subscription_id, input);
     try {
       const data = await this.request<{ channel_id: string }>({
-        method: "sdk.powers.open", params: { session_id: input.session_id, type: input.type, subscription_id },
+        method: "sdk.blocks.open", params: { session_id: input.session_id, type: input.type, subscription_id },
       });
       let closed = false;
       return {
         id: data.channel_id,
         result: async (result) => {
-          if (!closed) await this.request({ method: "sdk.powers.result", params: { channel_id: data.channel_id, result } });
+          if (!closed) await this.request({ method: "sdk.blocks.result", params: { channel_id: data.channel_id, result } });
         },
         close: async () => {
           if (closed) return;
           closed = true;
-          this.power_subscriptions.delete(subscription_id);
+          this.block_subscriptions.delete(subscription_id);
           // 连接已丢失时不为清理重新建立 socket。
-          if (this.socket && !this.socket.destroyed) await this.request({ method: "sdk.powers.close", params: { channel_id: data.channel_id } });
+          if (this.socket && !this.socket.destroyed) await this.request({ method: "sdk.blocks.close", params: { channel_id: data.channel_id } });
         },
       };
-    } catch (error) { this.power_subscriptions.delete(subscription_id); throw error; }
+    } catch (error) { this.block_subscriptions.delete(subscription_id); throw error; }
   }
 
   /**
@@ -483,60 +483,60 @@ export class RpcClient {
   }
 
   /**
-   * 列出 Agent runtime 注册的 power catalog。
+   * 列出 Agent runtime 注册的 block catalog。
    */
-  async list_internal_power_catalog(): Promise<PowerView[]> {
-    const data = await this.request<{ powers: PowerView[] }>({
-      method: "internal.powers.catalog",
+  async list_internal_block_catalog(): Promise<BlockView[]> {
+    const data = await this.request<{ blocks: BlockView[] }>({
+      method: "internal.blocks.catalog",
     });
-    return Array.isArray(data.powers) ? data.powers : [];
+    return Array.isArray(data.blocks) ? data.blocks : [];
   }
 
   /**
-   * 列出 Agent runtime 内 power 状态。
+   * 列出 Agent runtime 内 block 状态。
    */
-  async list_internal_power_states(): Promise<PowerSnapshot[]> {
-    const data = await this.request<{ powers: PowerSnapshot[] }>({
-      method: "internal.powers.list",
+  async list_internal_block_states(): Promise<BlockSnapshot[]> {
+    const data = await this.request<{ blocks: BlockSnapshot[] }>({
+      method: "internal.blocks.list",
     });
-    return Array.isArray(data.powers) ? data.powers : [];
+    return Array.isArray(data.blocks) ? data.blocks : [];
   }
 
   /**
-   * 检查 Agent runtime 内 power 可用性。
+   * 检查 Agent runtime 内 block 可用性。
    */
-  async get_internal_power_availability(
-    power_name: string,
-  ): Promise<PowerAvailability> {
+  async get_internal_block_availability(
+    block_name: string,
+  ): Promise<BlockAvailability> {
     const data = await this.request<{
-      availability: PowerAvailability;
+      availability: BlockAvailability;
     }>({
-      method: "internal.powers.availability",
+      method: "internal.blocks.availability",
       params: {
-        power_name: power_name,
+        block_name: block_name,
       },
     });
     return data.availability;
   }
 
   /**
-   * 执行 Agent runtime 内 power action。
+   * 执行 Agent runtime 内 block action。
    */
-  async run_internal_power_action(params: {
-    power_name: string;
+  async run_internal_block_action(params: {
+    block_name: string;
     action_name: string;
     payload?: JsonValue;
-  }): Promise<PowerActionResult<JsonValue> & {
-    power_name?: string;
+  }): Promise<BlockActionResult<JsonValue> & {
+    block_name?: string;
     action_name?: string;
   }> {
-    return await this.request<PowerActionResult<JsonValue> & {
-      power_name?: string;
+    return await this.request<BlockActionResult<JsonValue> & {
+      block_name?: string;
       action_name?: string;
     }>({
-      method: "internal.powers.action",
+      method: "internal.blocks.action",
       params: {
-        power_name: params.power_name,
+        block_name: params.block_name,
         action_name: params.action_name,
         ...(params.payload !== undefined ? { payload: params.payload } : {}),
       },
@@ -677,8 +677,8 @@ export class RpcClient {
       subscription?.on_event(payload.event);
       return;
     }
-    if ("type" in payload && payload.type === "power-event") {
-      this.power_subscriptions.get(payload.subscription_id)?.on_event(payload.event);
+    if ("type" in payload && payload.type === "block-event") {
+      this.block_subscriptions.get(payload.subscription_id)?.on_event(payload.event);
       return;
     }
     if ("type" in payload && payload.type === "interaction-event") {
@@ -709,9 +709,9 @@ export class RpcClient {
     const interaction_subscriptions = [...this.interaction_subscriptions.values()];
     this.interaction_subscriptions.clear();
     for (const subscription of interaction_subscriptions) subscription.on_close(new Error(message));
-    const power_subscriptions = [...this.power_subscriptions.values()];
-    this.power_subscriptions.clear();
-    for (const subscription of power_subscriptions) subscription.on_close(new Error(message));
+    const block_subscriptions = [...this.block_subscriptions.values()];
+    this.block_subscriptions.clear();
+    for (const subscription of block_subscriptions) subscription.on_close(new Error(message));
     for (const subscription of this.subscriptions.values()) {
       subscription.on_close(new Error(message));
     }

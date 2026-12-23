@@ -16,7 +16,7 @@ timezone = "Asia/Shanghai"
 
 ## 修改与审批
 
-将草稿中的完整规则作为 `hooks.save` 的 `rule`，不要传本机文件路径。更新时提交 `hooks.list` 返回的 `expected_version`。Desktop Chat 保存和移除都需要用户批准；SDK 宿主负责自己的授权边界。Power 目标中的 `action.version` 是已固定的目标版本，不是规则版本，不能省略或自动换成最新版。包含 `null` 等不能无损表示为 TOML 的字段会用 `on_json` 或 `action_json` 保存，提交前还原为相应的 JSON 值。
+将草稿中的完整规则作为 `hooks.save` 的 `rule`，不要传本机文件路径。更新时提交 `hooks.list` 返回的 `expected_version`。Desktop Chat 保存和移除都需要用户批准；SDK 宿主负责自己的授权边界。Block 目标中的 `action.version` 是已固定的目标版本，不是规则版本，不能省略或自动换成最新版。包含 `null` 等不能无损表示为 TOML 的字段会用 `on_json` 或 `action_json` 保存，提交前还原为相应的 JSON 值。
 
 本机 `city.db` 用既有 `downcity_records` 协议保存每个 Agent 的生效快照、规则版本、游标和运行索引；不是另一个配置注册库。它保存审批后的生效状态，不是所有历史审批请求的审计日志。已注入记录服务时沿用其 `hooks/rules` 键，不额外切换到 SQLite。纯文件或内存 Provider 仍可使用锁保护的 `rules.json`；仅记录宿主没有文件视图。
 

@@ -167,15 +167,15 @@
     width: 2px;
     height: auto;
   }
-  /* Power 导航仅覆盖线形尺寸，溢出由共用轨道处理。 */
-  .dc-power-navigation[data-variant="line"] {
+  /* Block 导航仅覆盖线形尺寸，溢出由共用轨道处理。 */
+  .dc-block-navigation[data-variant="line"] {
     width: 100%;
     --selector-height: var(--ui-control-height-36);
     --selector-inset: 0px;
     --selector-size: var(--ui-font-size-xs);
     --selector-padding: calc(var(--ui-spacing) * 3);
   }
-  .dc-power-navigation[data-variant="line"] .dc-selector-item::after {
+  .dc-block-navigation[data-variant="line"] .dc-selector-item::after {
     inset-inline: calc(var(--ui-spacing) * 2);
     border-radius: 999px;
   }

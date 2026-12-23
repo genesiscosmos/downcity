@@ -1,4 +1,4 @@
-/** 资源所有者面向 Agent 生命周期的窄报告协议；不暴露内部表、存储或 Power 私密配置。 */
+/** 资源所有者面向 Agent 生命周期的窄报告协议；不暴露内部表、存储或 Block 私密配置。 */
 
 /** 所有者认定的强引用、运行占用或证据缺口。 */
 export interface AgentResourceFinding {

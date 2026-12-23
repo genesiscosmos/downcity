@@ -134,7 +134,7 @@ test("host Shell 审批保留当前 Turn 并等待用户决定", async () => {
     path: project_root, data_root_path: path.join(project_root, "data"),
     shell: new Shell({ sandbox_provider }),
   });
-  // shell 属于 Workspace，但只在模型面以 City 注册的 `shell` power 暴露。
+  // shell 属于 Workspace，但只在模型面以 City 注册的 `shell` block 暴露。
   // 存储必须落到临时目录：Shell 会在 data_path 下创建真实执行目录。
   const city = new City({
     name: "test",
@@ -142,7 +142,7 @@ test("host Shell 审批保留当前 Turn 并等待用户决定", async () => {
     storage: new LocalStorageProvider(path.join(project_root, "city-data")),
   }).host;
   city.agents.add(agent);
-  await city.powers.settled();
+  await city.blocks.settled();
 
   try {
     const session = await agent.sessions.create({
@@ -187,7 +187,7 @@ test("host Shell 审批保留当前 Turn 并等待用户决定", async () => {
       response: { type: "approval", outcome: "resolved", payload: { decision: "approved" } },
     });
     assert.equal(tool_part?.state, "completed");
-    // power 工具的统一信封把 shell 字段放在 data 内。
+    // block 工具的统一信封把 shell 字段放在 data 内。
     assert.equal(tool_part?.output?.data?.output, "approval-ok");
   } finally {
     await city.close();

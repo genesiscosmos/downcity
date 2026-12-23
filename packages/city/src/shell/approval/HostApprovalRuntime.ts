@@ -10,7 +10,7 @@ import fs from "fs-extra";
 import path from "node:path";
 import { generate_id } from "@/utils/Id.js";
 import type { PrivateShellHostContext } from "@/shell/session/ShellPrivateValues.js";
-import { redact_public_value } from "@/power/core/PowerPrivateValues.js";
+import { redact_public_value } from "@/block/core/BlockPrivateValues.js";
 import type {
   ShellApprovalStatus,
   ShellApprovalToolName,

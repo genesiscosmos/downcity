@@ -3,8 +3,8 @@
  *
  * 关键点（中文）
  * - 动态输入和输出只能通过领域行为读写。
- * - Step 切换和 Context dispose 都会闭合 Power Hook 作用域。
- * - Power 只获得独立的只读快照，不能访问根上下文能力。
+ * - Step 切换和 Context dispose 都会闭合 Block Hook 作用域。
+ * - Block 只获得独立的只读快照，不能访问根上下文能力。
  */
 
 import assert from "node:assert/strict";
@@ -85,21 +85,21 @@ test("SessionTurnContext 把 Workspace env 与 Agent systems 固化为只读快�
 
   assert.deepEqual(context.step.workspace_env, { REGION: "cn" });
   assert.deepEqual(context.step.agent_systems, ["system"]);
-  // 快照必须冻结：Power 拿到的是值，不是可以回写内核的引用。
+  // 快照必须冻结：Block 拿到的是值，不是可以回写内核的引用。
   assert.equal(Object.isFrozen(context.step.workspace_env), true);
   assert.equal(Object.isFrozen(context.step.agent_systems), true);
 });
 
 /**
- * Power hook 不再经 SessionTurnContext 装配。
+ * Block hook 不再经 SessionTurnContext 装配。
  *
  * 旧实现里 Step 通过 `step.replace_hooks()` 打开 hook 作用域、通过
- * `step.hook_context()` 取执行上下文。重构后 Power 产物由 City 编译并推送给 Agent，
+ * `step.hook_context()` 取执行上下文。重构后 Block 产物由 City 编译并推送给 Agent，
  * 这两个入口连同作用域类一起被删了（见 063d6cd1e）。
  *
  * 这条断言守的是「别再把它们长回来」：Session 层不再认识 hook 作用域。
  */
-test("SessionTurnContext 不再承担 Power hook 装配", () => {
+test("SessionTurnContext 不再承担 Block hook 装配", () => {
   const context = create_session_turn_context({
     session_id: "session-context-test",
     session_origin: { category: "work", type: "work" },
@@ -110,7 +110,7 @@ test("SessionTurnContext 不再承担 Power hook 装配", () => {
   }
 });
 
-test("SessionTurnContext 每步解析 Power Context 并提交独立只读结果", async () => {
+test("SessionTurnContext 每步解析 Block Context 并提交独立只读结果", async () => {
   const context = create_session_turn_context({
     session_id: "session-context-test",
     session_origin: { category: "work", type: "work" },
@@ -120,7 +120,7 @@ test("SessionTurnContext 每步解析 Power Context 并提交独立只读结果"
   const resolver = async () => {
     resolve_count += 1;
     return [{
-      source_power: "memory",
+      source_block: "memory",
       name: "recall",
       content: "stable recall",
       trust_level: "reference",
@@ -128,12 +128,12 @@ test("SessionTurnContext 每步解析 Power Context 并提交独立只读结果"
     }];
   };
 
-  const first = await context.step.resolve_power_context_blocks(resolver);
-  const second = await context.step.resolve_power_context_blocks(resolver);
+  const first = await context.step.resolve_block_context_fragments(resolver);
+  const second = await context.step.resolve_block_context_fragments(resolver);
 
   assert.equal(resolve_count, 2);
   assert.notEqual(first, second);
-  assert.equal(second, context.step.power_context_blocks);
+  assert.equal(second, context.step.block_context_fragments);
   assert.equal(Object.isFrozen(first), true);
   assert.equal(Object.isFrozen(first[0]), true);
   assert.equal(Object.isFrozen(first[0].citations), true);

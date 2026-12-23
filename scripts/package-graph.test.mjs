@@ -31,7 +31,7 @@ test("CLI 构建闭包完全来自 manifest 运行时依赖", () => {
       "ui",
       "workspace-ssh",
       "city",
-      "powers",
+      "blocks",
       "cli",
     ],
   );
@@ -39,7 +39,7 @@ test("CLI 构建闭包完全来自 manifest 运行时依赖", () => {
 
 test("分组 package 与应用 package 都按 manifest 身份解析真实目录", () => {
   assert.equal(resolve_package_path(workspace_root, "database-d1"), "packages/implementations/databases/d1");
-  assert.equal(resolve_package_path(workspace_root, "powers"), "packages/implementations/powers");
+  assert.equal(resolve_package_path(workspace_root, "blocks"), "packages/implementations/blocks");
   assert.equal(resolve_package_path(workspace_root, "sandbox-microsandbox"), "packages/implementations/sandboxes/microsandbox");
   assert.equal(resolve_package_path(workspace_root, "services"), "packages/implementations/services");
   assert.equal(resolve_package_path(workspace_root, "workspace-cloudflare-computer"), "packages/implementations/workspaces/cloudflare-computer");

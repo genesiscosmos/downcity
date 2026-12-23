@@ -322,7 +322,7 @@ function decode_session_part(
       if (role !== "agent") throw invalid_part(row, "Input content requires agent role");
       return decode_session_input_part(row, content);
     case "view": {
-      if (role !== "agent") throw invalid_part(row, "Power content requires agent role");
+      if (role !== "agent") throw invalid_part(row, "Block content requires agent role");
       const part = { ...content, type: "view" };
       validate_session_view_content(part);
       return { ...part, ...identity, ...optional_string(content, "source_tool_call_id", row) };
@@ -588,7 +588,7 @@ function parse_message_meta(row: SessionMessageRow): SessionMessageMeta {
   if (!from.success) throw invalid_meta(row, "meta.from must be a valid Session prompt actor");
   return {
     from: from.data,
-    ...(meta.powers === undefined ? {} : { powers: meta.powers as JsonValue }),
+    ...(meta.blocks === undefined ? {} : { blocks: meta.blocks as JsonValue }),
     ...(meta.callback === undefined ? {} : { callback: meta.callback as JsonValue }),
   };
 }

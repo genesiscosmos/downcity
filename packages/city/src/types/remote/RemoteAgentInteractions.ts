@@ -2,7 +2,7 @@
  * Agent 交互集合的远程传输能力。
  *
  * Agent 身份由连接绑定，线协议仅携带原 Session/Turn/Interaction 引用。
- * 私密提交与普通响应使用不同协议方法，不经过 Power action 或 Session prompt。
+ * 私密提交与普通响应使用不同协议方法，不经过 Block action 或 Session prompt。
  */
 import type {
   AgentInteraction,

@@ -157,7 +157,7 @@ export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithout
   /** 当前进程仍可重试的消息标识。 */ retry_message_id?: string;
   /** 重试当前有效的失败请求。 */ on_retry_message?: (message_id: string) => Promise<void>;
   /** 顶部自定义操作。 */ render_header_actions?: () => React.ReactNode;
-  /** 完整活动块的宿主能力；默认提供内建展示，Power 与导航按需适配。 */ activity_host?: import("./activity-host").ActivityHost;
+  /** 完整活动块的宿主能力；默认提供内建展示，Block 与导航按需适配。 */ activity_host?: import("./activity-host").ActivityHost;
   /** 与默认输入共用外壳的状态面板；宿主持有跨来源交互与子会话能力，本地队列由 runtime 适配。 */ status_panel?: Omit<import("./status-panel").StatusPanelProps, "queue" | "composer">;
   /** 底部自定义内容。 */ render_footer?: () => React.ReactNode;
 }

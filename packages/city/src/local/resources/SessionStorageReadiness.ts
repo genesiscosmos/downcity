@@ -51,8 +51,8 @@ export async function assert_session_storage_ready(root_path: string, registered
         throw new Error(`session_migration_required: 检测到旧 Session 分库，请先完成离线转换；agent_id=${entry.name}; expected_version=${AGENT_SESSION_SCHEMA_VERSION}`);
       }
     }
-    for (const folder of ["powers", "memory"]) {
-      if (await exists(path.join(agents_path, entry.name, folder))) throw new Error(`data_layout_migration_required: Agent Power data must be migrated offline; agent_id=${entry.name}`);
+    for (const folder of ["blocks", "memory"]) {
+      if (await exists(path.join(agents_path, entry.name, folder))) throw new Error(`data_layout_migration_required: Agent Block data must be migrated offline; agent_id=${entry.name}`);
     }
     const database_path = path.join(agents_path, entry.name, "sessions.db");
     if (!(await exists(database_path))) continue;

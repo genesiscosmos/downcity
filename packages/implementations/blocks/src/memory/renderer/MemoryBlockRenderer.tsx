@@ -1,0 +1,31 @@
+/** Memory 主页面管理用户约定、用户知识和项目知识；Agent 私有内容保留在 Profile 入口。 */
+import { MEMORY_INPUT_RENDERER } from "./MemoryInput.js";
+import { define_block_renderer } from "@downcity/city/block/react";
+import { MEMORY_ACTIVITY_RENDERER } from "@/builtin/renderer/BuiltinActivity.js";
+import { memory_detail_view } from "./MemoryDetailView.js";
+import { memory_audit_view } from "./MemoryRecordAudit.js";
+import { memory_job_resource } from "./MemoryJobResource.js";
+import { memory_agent_view } from "./MemoryAgentView.js";
+
+import { MemoryMainview } from "./MemoryMainview.js";
+
+/** 完整记忆管理页，分类导航与资源列表由业务自行组织。 */
+export const MEMORY_BLOCK_RENDERER = create_memory_block_renderer();
+
+/** 每个受信宿主拥有独立集合浏览缓存；资源 tab 的关闭检查由宿主按 tab 注入。 */
+export function create_memory_block_renderer() {
+  const scroll_positions = new Map<string, number>();
+  return define_block_renderer({
+    activity: MEMORY_ACTIVITY_RENDERER,
+    input: MEMORY_INPUT_RENDERER,
+    mainview: function memory_mainview(props) {
+      return <MemoryMainview {...props} scroll_positions={scroll_positions} />;
+    },
+    views: [
+      { id: "memory_detail", label: "记忆", component: memory_detail_view },
+      { id: "memory_audit", label: "追溯信息", component: memory_audit_view },
+      { id: "memory_job_detail", label: "处理记录", component: memory_job_resource },
+    ],
+    agent_config: { id: "knowledge", label: "记忆", component: memory_agent_view },
+  });
+}

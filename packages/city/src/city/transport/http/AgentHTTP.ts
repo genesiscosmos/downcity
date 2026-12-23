@@ -12,7 +12,7 @@ import type http from "node:http";
 import { Hono } from "hono";
 import type { Agent, AgentSessionCollection } from "@downcity/agent";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
-import type { AgentPowerRuntime } from "@/power/types/PowerExecutionRuntime.js";
+import type { AgentBlockRuntime } from "@/block/types/BlockExecutionRuntime.js";
 import { register_sdk_session_routes } from "@/city/transport/http/routes/SessionRoutes.js";
 import { register_runtime_routes } from "@/city/transport/http/routes/RuntimeRoutes.js";
 import { register_sdk_interaction_routes } from "@/city/transport/http/routes/InteractionsRoutes.js";
@@ -44,7 +44,7 @@ export interface AgentHttpServerHandle {
 export class AgentHTTP {
   private readonly agent: Agent;
   private readonly workspace?: WorkspaceRuntime;
-  private readonly powers?: AgentPowerRuntime;
+  private readonly blocks?: AgentBlockRuntime;
   private readonly session_collection: AgentSessionCollection;
   private cached_router: Hono | null = null;
   private cached_server: AgentHttpServerHandle | null = null;
@@ -55,15 +55,15 @@ export class AgentHTTP {
       agent: Agent;
       /** 当前路由引用的 Workspace。 */
       workspace: WorkspaceRuntime;
-      /** 当前路由的 Power 执行范围。 */
-      powers: AgentPowerRuntime;
+      /** 当前路由的 Block 执行范围。 */
+      blocks: AgentBlockRuntime;
     },
     workspace?: WorkspaceRuntime,
   ) {
     if ("agent" in agent_or_workspace) {
       this.agent = agent_or_workspace.agent;
       this.workspace = agent_or_workspace.workspace;
-      this.powers = agent_or_workspace.powers;
+      this.blocks = agent_or_workspace.blocks;
     } else {
       this.agent = agent_or_workspace;
       this.workspace = workspace;
@@ -83,7 +83,7 @@ export class AgentHTTP {
     const router = new Hono();
     register_sdk_session_routes(router, this.session_collection, this.workspace);
     register_sdk_interaction_routes(router, this.agent);
-    if (this.powers) register_runtime_routes(router, this.powers);
+    if (this.blocks) register_runtime_routes(router, this.blocks);
     this.cached_router = router;
     return router;
   }

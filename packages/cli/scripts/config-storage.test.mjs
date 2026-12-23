@@ -1,4 +1,4 @@
-/** CLI 文件型 Agent/Power 配置与本地控制面行为测试。 */
+/** CLI 文件型 Agent/Block 配置与本地控制面行为测试。 */
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -7,8 +7,8 @@ import path from "node:path";
 import test from "node:test";
 import Database from "better-sqlite3";
 import { parse as parse_toml } from "smol-toml";
-import { PowerSourceManager, PowerSourceRepository, PowerSourceService, resolve_power_source_host_modules } from "@downcity/city/local";
-import { create_builtin_power_registrations } from "@downcity/powers";
+import { BlockSourceManager, BlockSourceRepository, BlockSourceService, resolve_block_source_host_modules } from "@downcity/city/local";
+import { create_builtin_block_registrations } from "@downcity/blocks";
 import { spawnSync } from "node:child_process";
 
 function create_temp_root() {
@@ -21,11 +21,11 @@ test("City reset 只删除 SQLite 数据库文件", async () => {
   const preserved_files = [
     path.join(platform_root, ".env"),
     path.join(platform_root, "agents", "keep", "agent.json"),
-    path.join(platform_root, "powers", "keep.txt"),
+    path.join(platform_root, "blocks", "keep.txt"),
   ];
   try {
     fs.mkdirSync(path.join(platform_root, "agents", "keep"), { recursive: true });
-    fs.mkdirSync(path.join(platform_root, "powers"), { recursive: true });
+    fs.mkdirSync(path.join(platform_root, "blocks"), { recursive: true });
     for (const file_path of [database_path, `${database_path}-wal`, `${database_path}-shm`, ...preserved_files]) {
       fs.writeFileSync(file_path, "keep");
     }
@@ -60,7 +60,7 @@ test("Agent 文件定义与 Workspace 数据库索引独立管理", async () => 
     const agent_dir = path.join(platform_root, "agents", "file_agent");
     const agent_file = parse_toml(fs.readFileSync(path.join(agent_dir, "agent.toml"), "utf8"));
     assert.equal(agent_file.schema_version, 2);
-    assert.equal("powers" in agent_file, false);
+    assert.equal("blocks" in agent_file, false);
     assert.equal(agent_file.instructions, "You are File Agent.");
     assert.equal(agents.get_agent_config("file_agent").instruction, agent_file.instructions);
 
@@ -69,9 +69,9 @@ test("Agent 文件定义与 Workspace 数据库索引独立管理", async () => 
       .all().map((row) => row.name);
     database.close();
     assert.equal(tables.includes("managed_agents"), false);
-    assert.equal(tables.includes("agent_powers"), false);
-    assert.equal(tables.includes("power_resources"), false);
-    assert.equal(tables.includes("power_installations"), false);
+    assert.equal(tables.includes("agent_blocks"), false);
+    assert.equal(tables.includes("block_resources"), false);
+    assert.equal(tables.includes("block_installations"), false);
   } finally {
     delete process.env.DC_PLATFORM_ROOT;
     fs.rmSync(platform_root, { recursive: true, force: true });
@@ -152,51 +152,51 @@ test("City HTTP Bearer Token 按允许的 Agent 范围隔离", async () => {
   }
 });
 
-/** 离线 CLI 经 City 的同一管理入口准备 Power，测试目录随用例一起回收。 */
-function power_fixture(t, fields = {}) {
+/** 离线 CLI 经 City 的同一管理入口准备 Block，测试目录随用例一起回收。 */
+function block_fixture(t, fields = {}) {
   const root_path = create_temp_root();
   t.after(() => fs.rmSync(root_path, { recursive: true, force: true }));
   const source = path.join(root_path, "source");
   fs.mkdirSync(path.join(source, "src"), { recursive: true });
-  fs.writeFileSync(path.join(source, "power.json"), JSON.stringify({ id: "example", ...fields }));
-  fs.writeFileSync(path.join(source, "src/power.ts"), "export default function main() {}\n");
-  const repository = new PowerSourceRepository(root_path, true);
-  const service = new PowerSourceService(new PowerSourceManager(repository, {
+  fs.writeFileSync(path.join(source, "block.json"), JSON.stringify({ id: "example", ...fields }));
+  fs.writeFileSync(path.join(source, "src/block.ts"), "export default function main() {}\n");
+  const repository = new BlockSourceRepository(root_path, true);
+  const service = new BlockSourceService(new BlockSourceManager(repository, {
     root_path,
-    host_modules: resolve_power_source_host_modules(),
-    assert_power_id(power_id) {
-      if (power_id === "messenger") throw new Error("Power ID conflict");
+    host_modules: resolve_block_source_host_modules(),
+    assert_block_id(block_id) {
+      if (block_id === "messenger") throw new Error("Block ID conflict");
     },
   }));
-  const add = () => service.dispatch("power.add", { source });
-  return { root_path, source, service, add, directory: path.join(root_path, "powers", "example") };
+  const add = () => service.dispatch("block.add", { source });
+  return { root_path, source, service, add, directory: path.join(root_path, "blocks", "example") };
 }
 
-test("第三方 Power 使用清单 ID，源码和准备好的快照按身份归档", async (t) => {
-  const { add, directory } = power_fixture(t);
+test("第三方 Block 使用清单 ID，源码和准备好的快照按身份归档", async (t) => {
+  const { add, directory } = block_fixture(t);
   const result = await add();
-  assert.equal(result.power_id, "example");
+  assert.equal(result.block_id, "example");
   assert.equal(result.status, "pending");
   const snapshot = result.pending_snapshot;
-  assert.ok(fs.existsSync(path.join(directory, "src/power.ts")));
+  assert.ok(fs.existsSync(path.join(directory, "src/block.ts")));
   assert.ok(fs.existsSync(path.join(directory, "dist", snapshot.snapshot_id, snapshot.entry)));
 });
 
 test("同一来源重装复用 City 唯一记录并保留配置", async (t) => {
-  const { add, service, directory } = power_fixture(t);
+  const { add, service, directory } = block_fixture(t);
   const first = await add();
-  const input = { power_id: first.power_id };
-  await service.dispatch("power.configure", { ...input, configuration: { language: "en" } });
+  const input = { block_id: first.block_id };
+  await service.dispatch("block.configure", { ...input, configuration: { language: "en" } });
   const again = await add();
   assert.equal(again.pending_snapshot.snapshot_id, first.pending_snapshot.snapshot_id);
-  assert.equal((await service.dispatch("power.list", {})).length, 1);
-  assert.equal((await service.dispatch("power.configuration", input)).config.language, "en");
+  assert.equal((await service.dispatch("block.list", {})).length, 1);
+  assert.equal((await service.dispatch("block.configuration", input)).config.language, "en");
   assert.match(fs.readFileSync(path.join(directory, "config.toml"), "utf8"), /language\s*=\s*"en"/u);
 });
 
-test("Power 快照复制本地图标并保留远程图标地址", async (t) => {
+test("Block 快照复制本地图标并保留远程图标地址", async (t) => {
   for (const icon of ["logo.svg", "https://example.org/logo.svg"]) {
-    const { add, directory, source } = power_fixture(t, { icon });
+    const { add, directory, source } = block_fixture(t, { icon });
     fs.writeFileSync(path.join(source, "logo.svg"), "<svg/>");
     const { pending_snapshot } = await add();
     const dist = path.join(directory, "dist", pending_snapshot.snapshot_id);
@@ -206,57 +206,57 @@ test("Power 快照复制本地图标并保留远程图标地址", async (t) => {
   }
 });
 
-test("第三方 Power 保留声明的 Markdown 文档，拒绝无效声明", async (t) => {
-  const { source, directory, add } = power_fixture(t, { readme: "Guide.md" });
+test("第三方 Block 保留声明的 Markdown 文档，拒绝无效声明", async (t) => {
+  const { source, directory, add } = block_fixture(t, { readme: "Guide.md" });
   fs.writeFileSync(path.join(source, "Guide.md"), "# Example");
   await add();
   assert.equal(fs.readFileSync(path.join(directory, "Guide.md"), "utf8"), "# Example");
-  await assert.rejects(power_fixture(t, { readme: 123 }).add(), /readme/u);
+  await assert.rejects(block_fixture(t, { readme: 123 }).add(), /readme/u);
 });
 
-test("Power 安装拒绝预留 ID、非法清单与目录外入口", async (t) => {
-  await assert.rejects(power_fixture(t, { id: "messenger" }).add(), /Power ID conflict/u);
-  await assert.rejects(power_fixture(t, { id: 123 }).add(), /power.json/u);
-  const { add, root_path } = power_fixture(t, { main: "../other.ts" });
+test("Block 安装拒绝预留 ID、非法清单与目录外入口", async (t) => {
+  await assert.rejects(block_fixture(t, { id: "messenger" }).add(), /Block ID conflict/u);
+  await assert.rejects(block_fixture(t, { id: 123 }).add(), /block.json/u);
+  const { add, root_path } = block_fixture(t, { main: "../other.ts" });
   fs.writeFileSync(path.join(root_path, "other.ts"), "export default {};");
-  await assert.rejects(add(), /Power entry must stay inside its directory/u);
+  await assert.rejects(add(), /Block entry must stay inside its directory/u);
 });
 
 test("离线安装和保存配置均不运行入口", async (t) => {
-  const { source, root_path, add, service } = power_fixture(t);
+  const { source, root_path, add, service } = block_fixture(t);
   const marker = path.join(root_path, "executed");
-  fs.writeFileSync(path.join(source, "src/power.ts"),
+  fs.writeFileSync(path.join(source, "src/block.ts"),
     `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(marker)}, 'executed'); export default function main() {}`);
   const result = await add();
   assert.equal(result.status, "pending");
-  const updated = await service.dispatch("power.configure", { power_id: result.power_id, configuration: { enabled: true } });
+  const updated = await service.dispatch("block.configure", { block_id: result.block_id, configuration: { enabled: true } });
   assert.equal(updated.error, null);
   assert.equal(fs.existsSync(marker), false);
 });
 
-test("已安装的 Power 不能通过修改清单切换身份", async (t) => {
-  const { add, directory, service } = power_fixture(t);
+test("已安装的 Block 不能通过修改清单切换身份", async (t) => {
+  const { add, directory, service } = block_fixture(t);
   const original = await add();
-  fs.writeFileSync(path.join(directory, "power.json"), JSON.stringify({ id: "other" }));
-  const result = await service.dispatch("power.reload", { power_id: original.power_id });
-  assert.equal(result.error.code, "power_id_conflict");
+  fs.writeFileSync(path.join(directory, "block.json"), JSON.stringify({ id: "other" }));
+  const result = await service.dispatch("block.reload", { block_id: original.block_id });
+  assert.equal(result.error.code, "block_id_conflict");
   assert.equal(result.pending_snapshot.snapshot_id, original.pending_snapshot.snapshot_id);
 });
 
-test("内建 Power 注册表与 CLI 目录共享身份及页面能力", async (t) => {
+test("内建 Block 注册表与 CLI 目录共享身份及页面能力", async (t) => {
   const platform_root_path = create_temp_root();
   t.after(() => fs.rmSync(platform_root_path, { recursive: true, force: true }));
-  const registrations = await create_builtin_power_registrations({ platform_root_path });
-  const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "power", "list", "--json"], {
+  const registrations = await create_builtin_block_registrations({ platform_root_path });
+  const result = spawnSync(process.execPath, [path.resolve("bin/downcity.js"), "block", "list", "--json"], {
     encoding: "utf8", timeout: 20000, env: { ...process.env, DC_PLATFORM_ROOT: platform_root_path },
   });
   assert.equal(result.status, 0, result.stderr);
-  const { powers } = JSON.parse(result.stdout);
+  const { blocks } = JSON.parse(result.stdout);
   for (const name of ["messenger", "memory", "web", "skills", "mcp"]) {
-    const registration = registrations.find(({ power }) => power.name === name);
+    const registration = registrations.find(({ block }) => block.name === name);
     assert.equal(registration.has_mainview, true);
     assert.equal(registration.has_config, name === "mcp");
-    assert.ok(powers.some((item) => item.power_id === name && item.kind === "builtin"));
+    assert.ok(blocks.some((item) => item.block_id === name && item.kind === "builtin"));
   }
 });
 

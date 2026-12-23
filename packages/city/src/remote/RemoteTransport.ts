@@ -21,16 +21,16 @@ import type {
   AgentSessionSystemSnapshot,
 } from "@downcity/agent";
 import type {
-  RemoteAgentPowerActionInput,
-  RemoteAgentPowerActionResult,
-} from "@/types/remote/RemoteAgentPowerAction.js";
+  RemoteAgentBlockActionInput,
+  RemoteAgentBlockActionResult,
+} from "@/types/remote/RemoteAgentBlockAction.js";
 import type { SessionMutation } from "@downcity/agent";
 import type {
   RespondSessionInteractionInput,
   SessionInteractionResult,
   SessionInteractionRequest,
 } from "@downcity/agent";
-import type { RemotePromptInput, PromptPowerChannel, OpenPromptPowerChannel } from "@/types/remote/PromptPowerTransport.js";
+import type { RemotePromptInput, PromptBlockChannel, OpenPromptBlockChannel } from "@/types/remote/PromptBlockTransport.js";
 import type { AgentSessionStopResult } from "@downcity/agent";
 import type {
   ListSessionMessagesInput,
@@ -58,7 +58,7 @@ export type RemoteSessionTransport = {
     input: RemotePromptInput,
   ): Promise<import("@/types/remote/RemoteTurn.js").RemotePromptTurn>;
   /** 为本次 Prompt 建立独立执行通道。 */
-  open_power_channel(input: OpenPromptPowerChannel): Promise<PromptPowerChannel>;
+  open_block_channel(input: OpenPromptBlockChannel): Promise<PromptBlockChannel>;
   /** 停止当前 session turn，并取消未吸收队列。 */
   stop(session_id: string, type: string, expected_turn_id?: string, expected_message?: import("@downcity/type").SessionMessageCheckpoint): Promise<AgentSessionStopResult>;
   /** 订阅 session 事件。 */
@@ -126,10 +126,10 @@ export type RemoteAgentTransport = RemoteSessionTransport & import("@/types/remo
   archive_sessions(input?: AgentArchiveSessionsInput): Promise<AgentArchiveSessionsResult>;
   /** 清空归档 sessions。 */
   clean_archive(): Promise<AgentCleanArchiveResult>;
-  /** 执行远程 Agent runtime 内的 power action。 */
-  run_power_action(
-    input: RemoteAgentPowerActionInput,
-  ): Promise<RemoteAgentPowerActionResult>;
+  /** 执行远程 Agent runtime 内的 block action。 */
+  run_block_action(
+    input: RemoteAgentBlockActionInput,
+  ): Promise<RemoteAgentBlockActionResult>;
   /** 关闭 transport 持有的长期连接。 */
   close?(): Promise<void>;
 };

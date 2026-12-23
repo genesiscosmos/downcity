@@ -6,7 +6,7 @@
  * - 通过交互式问题收集 Agent 身份与默认模型
  *
  * 设计要点
- * - Power 由 City 统一持有，Agent 创建流程不识别具体 Power
+ * - Block 由 City 统一持有，Agent 创建流程不识别具体 Block
  * - 避免写入无意义的默认值：能省则省，保持配置简洁
  */
 import type { ModelReference } from "@downcity/type";
@@ -192,13 +192,13 @@ export async function initCommand(
   const nextSteps: string[] = [
     "Add reusable capabilities under .agents/skills",
     "Use downcity agent model --set <model-id> to update the Agent default model",
-    "Use downcity power list to review installed Powers and their config status",
+    "Use downcity block list to review installed Blocks and their config status",
   ];
   if (primaryModelId) {
     nextSteps.push('Use "city agent chat <agent_id>" to confirm the Agent can reach its configured model');
   }
 
-  nextSteps.push('Run "city on" for long-running Power and remote transport lifecycle');
+  nextSteps.push('Run "city on" for long-running Block and remote transport lifecycle');
 
   emitCliList({
     tone: "accent",

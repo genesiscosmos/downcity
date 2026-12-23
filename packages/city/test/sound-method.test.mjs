@@ -1,5 +1,5 @@
 /**
- * @file 验证 ai power `sound` 动作组的模型发现、ASR/TTS 调用与程序化调用入口。
+ * @file 验证 ai block `sound` 动作组的模型发现、ASR/TTS 调用与程序化调用入口。
  */
 
 import test from "node:test";
@@ -11,9 +11,9 @@ import path from "node:path";
 import { Agent } from "@downcity/agent";
 import { City, LocalStorageProvider, Workspace } from "../bin/index.js";
 import {
-  add_test_power,
-  create_test_power,
-} from "./helpers/CityPowerTestBinding.mjs";
+  add_test_block,
+  create_test_block,
+} from "./helpers/CityBlockTestBinding.mjs";
 
 /** 当前测试注入的语音 AI 服务实现。 */
 let current_sound_ai;
@@ -37,12 +37,12 @@ async function create_fixture(options = {}) {
     downtown: { user: { ai: current_sound_ai } },
   }).host;
   city.agents.add(agent);
-  // power 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
-  await city.powers.settled();
+  // block 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
+  await city.blocks.settled();
   // 动作执行时会用调用环境里的 session_id 解析真实 Session 句柄，
   // 因此夹具必须创建真实 Session，并把它的标识回填到调用环境。
   const session = await agent.sessions.create({ workspace });
-  const tools = city.power_tools;
+  const tools = city.block_tools;
   return {
     root,
     workspace_path,
@@ -94,12 +94,12 @@ async function create_fixture(options = {}) {
   };
 }
 
-test("ai power 同时承载 image 与 sound 两个动作组", async () => {
+test("ai block 同时承载 image 与 sound 两个动作组", async () => {
   const fixture = await create_fixture({ asr: () => ({ text: "hi" }), tts: () => ({}) });
   try {
     assert.deepEqual(Object.keys(fixture.tools).sort(), ["agent", "ai", "context", "session", "shell"]);
     const index = await fixture.call({});
-    assert.equal(index.power, "ai");
+    assert.equal(index.block, "ai");
     const action_ids = index.data.actions.map((item) => item.action);
     assert.ok(action_ids.includes("sound.asr"));
     assert.ok(action_ids.includes("image.create"));
@@ -279,7 +279,7 @@ test("无 Session 的程序化调用被拒绝式审批端口拦下", async () =>
     tts: () => ({}),
   });
   try {
-    await add_test_power(fixture.city, create_test_power({
+    await add_test_block(fixture.city, create_test_block({
       name: "voice-probe",
       title: "Voice Probe",
       description: "test",
@@ -287,8 +287,8 @@ test("无 Session 的程序化调用被拒绝式审批端口拦下", async () =>
         run: {
           description: "invoke sound asr",
           execute: async ({ context, input }) => {
-            const result = await context.city.powers.run_action({
-              power: "ai",
+            const result = await context.city.blocks.run_action({
+              block: "ai",
               action: "sound.asr",
               payload: input,
             });
@@ -302,9 +302,9 @@ test("无 Session 的程序化调用被拒绝式审批端口拦下", async () =>
       },
     }));
     const run = async (payload) =>
-      await fixture.city.powers
+      await fixture.city.blocks
         .scope({ agent_id: fixture.agent.id, workspace_id: fixture.workspace.id })
-        .run_action({ power: "voice-probe", action: "run", payload });
+        .run_action({ block: "voice-probe", action: "run", payload });
 
     // `sound.asr` 声明了审批，而这条程序化入口没有 Session，
     // 因此审批不可用，调用被拦下，而不是默默消耗额度。

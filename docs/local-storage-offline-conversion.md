@@ -45,3 +45,17 @@ node scripts/restore-native-chats.mjs --root /absolute/data/root --apply
 ```
 
 第一条命令备份 Work 库并在独立副本核对；第二条命令再次备份和核对后，以事务移除已确认与原生 Chat 完全一致的 Work 副本。原生 Chat 数据、主指针和附件不改写；来源审计及多余附件副本保留。存在新增消息、内容差异、执行或协作事实时拒绝删除。备份和回执保存在相邻的 `.downcity-migration/restore-chat-*` 中。
+
+## City Blocks 离线副本
+
+本地 City 的数据根若存在 `powers/`，宿主会拒绝启动。此工具只适用于已经完成共享数据布局迁移、Agent Session 数据库为 v18、使用内置能力的本地根。先停掉所有访问该目录的 Desktop、City 和其他写入进程。保留独立备份，并预留一份完整数据副本的空间。
+
+在已安装依赖的 `public/` 目录运行，第二个路径必须是尚不存在的同级目录：
+
+```sh
+node scripts/migrate-blocks.mjs --offline /path/to/city /path/to/city-blocks
+```
+
+工具在源根取得独占租约，复制业务数据，跳过运行目录 `runtimes/`。副本使用 `blocks/` 和 `block.toml`，转换本地 Hook 调用目标、通知来源与目标、Session 请求元数据和视图身份。它不会改写用户正文、第三方源码或工具结果。原根业务文件保留，工具不会自动切换数据根或启动进程。
+
+第三方源码、安装快照、生成项目版本、混合目录及不匹配的数据库须单独检查。失败副本可能包含私有数据，带 `block-conversion.pending` 标记时不可使用；处理原因后从原根向另一个新目录重试。不要删除标记强行启动。切换前检查副本的配置、历史会话、通知和指向原根的绝对路径或链接。回退时停写并使用原根，副本中新产生的写入不会自动合并。

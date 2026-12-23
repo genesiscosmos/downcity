@@ -28,7 +28,7 @@ import { SessionCompletions } from "@/agent/SessionCompletions.js";
 import type { AgentStorage } from "@/types/agent/AgentStorage.js";
 import type { SessionComposer } from "@/types/session/SessionComposer.js";
 import type { SessionChildWorkInput, SessionChildWorkTarget } from "@/types/session/SessionChildWork.js";
-import { build_session_system_blocks, resolve_session_power_system_blocks } from "@/session/input/SessionSystem.js";
+import { build_session_system_blocks, resolve_session_block_system_fragments } from "@/session/input/SessionSystem.js";
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
 import { resolve_system_timezone } from "@/session/storage/Metadata.js";
 import { SessionWork } from "@/agent/SessionWork.js";
@@ -126,7 +126,7 @@ export class Agent {
   /** 预览与执行共用同一个组装入口，执行配置可以单独指定个人指令。 */
   private readonly instruction_blocks: (session: SessionDescriptor, instruction?: readonly string[]) => AgentSessionSystemBlock[];
 
-  /** Agent 自有检查点处理器；与容器提供的 Power hooks 合并使用。 */
+  /** Agent 自有检查点处理器；与容器提供的 Block hooks 合并使用。 */
   private custom_hooks: ToolHookSet;
 
   /**
@@ -138,7 +138,7 @@ export class Agent {
   /** 容器绑定时注入的主体发现与项目解析能力。 */
   private work_host?: AgentWorkHost;
   /** 委派执行与结果回传运行时；独立于工具的生命周期。 */
-  /** Agent 自有异步记账准入；不持有 Power 或宿主资源。 */
+  /** Agent 自有异步记账准入；不持有 Block 或宿主资源。 */
   private background_resource_guards = 0;
   private background_resource_writes = 0;
   private resources_disposed = false;
@@ -245,7 +245,7 @@ export class Agent {
       agent_id: this.id,
       acquire_execution: options.acquire_execution,
       // 关键点（中文）：身份用回调实时读取，使重配后的名称与描述立即进入 system、
-      // Power 上下文与工具调用环境，三处不再出现同一 Turn 内身份漂移。
+      // Block 上下文与工具调用环境，三处不再出现同一 Turn 内身份漂移。
       get_agent_name: () => this.agent_name,
       get_agent_role: () => this.role,
       get_agent_description: () => this.agent_description,
@@ -466,7 +466,7 @@ export class Agent {
   }
 
   /**
-   * 宿主完成 Workspace、Power 和消息订阅装配后恢复未完成委派。
+   * 宿主完成 Workspace、Block 和消息订阅装配后恢复未完成委派。
    * 只启动后台观察，不等待子任务结束；也可用于重试暂时失败的结果投递。
    */
   async resume_work(): Promise<void> {
@@ -513,7 +513,7 @@ export class Agent {
     if (!session_id) {
       throw new Error("resolve_system_messages requires a non-empty session_id");
     }
-    // 真实来源以持久化 metadata 为准：system 组装与 Power 上下文必须看到同一个身份，
+    // 真实来源以持久化 metadata 为准：system 组装与 Block 上下文必须看到同一个身份，
     // 不能用调用参数顶替。
     const type = normalize_session_type(input.type ?? SESSION_TYPE_WORK);
     const storage = this.resolve_storage();
@@ -528,7 +528,7 @@ export class Agent {
       ...normalize_session_descriptor(metadata),
       instruction_system_blocks,
     });
-    const power_system_blocks = await resolve_session_power_system_blocks({
+    const block_system_fragments = await resolve_session_block_system_fragments({
       session_id,
       hooks,
       context,
@@ -540,7 +540,7 @@ export class Agent {
       created_at: Date.now(),
       timezone: resolve_system_timezone(),
       get_instruction_system_blocks: () => instruction_system_blocks,
-      get_power_system_blocks: async () => power_system_blocks,
+      get_block_system_fragments: async () => block_system_fragments,
     });
     return blocks.map((block) => ({ role: "system", content: block.content }));
   }
@@ -635,21 +635,21 @@ export class Agent {
   }
 
   /**
-   * 返回当前生效的工具集合：Workspace 工具 + 容器 Power 工具 + Agent 自有工具。
+   * 返回当前生效的工具集合：Workspace 工具 + 容器 Block 工具 + Agent 自有工具。
    *
    * 关键点（中文）
-   * - 容器 Power 工具从环境句柄实时读取，不缓存；容器增删 Power 后下一次求值即生效。
+   * - 容器 Block 工具从环境句柄实时读取，不缓存；容器增删 Block 后下一次求值即生效。
    * - 静态 Workspace Tool 与 Agent Tool 的命名冲突属于 Session 创建不变量，装配时立即失败。
    */
   private resolve_tools(workspace?: WorkspaceRuntime): Record<string, Tool> {
     const tools: Record<string, Tool> = {};
     if (workspace) register_tools(tools, workspace.tools, "WorkspaceTools");
-    register_tools(tools, this.host?.power_tools ?? {}, "Power");
+    register_tools(tools, this.host?.block_tools ?? {}, "Block");
     register_tools(tools, this.custom_tools, "AgentOptions.tools");
     return tools;
   }
 
-  /** 向 City 的 Session Power 提供本 Agent 持有的会话工作服务。 */
+  /** 向 City 的 Session Block 提供本 Agent 持有的会话工作服务。 */
   get_session_work(): SessionWorkContract {
     return this.resolve_session_work();
   }
@@ -740,10 +740,10 @@ export class Agent {
 
   /** 读取原始处理器；完成日志重放不能再次进入持久化包装器。 */
   private resolve_raw_hooks(): ToolHookSet {
-    const power_hooks = this.host?.power_hooks;
-    if (!power_hooks) return this.custom_hooks;
-    if (this.custom_hooks === EMPTY_TOOL_HOOK_SET) return power_hooks;
-    return merge_tool_hook_sets(power_hooks, this.custom_hooks);
+    const block_hooks = this.host?.block_hooks;
+    if (!block_hooks) return this.custom_hooks;
+    if (this.custom_hooks === EMPTY_TOOL_HOOK_SET) return block_hooks;
+    return merge_tool_hook_sets(block_hooks, this.custom_hooks);
   }
 
   /** Agent 为完成 Hook 提供持久化与恢复；不将 callback 逻辑写进 Session 执行器。 */

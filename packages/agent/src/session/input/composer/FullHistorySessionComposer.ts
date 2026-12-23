@@ -13,7 +13,7 @@ import type {
 } from "@/types/session/SessionComposer.js";
 import {
   build_composer_system_blocks,
-  inject_power_context,
+  inject_block_context,
   to_system_messages,
 } from "@/session/input/composer/ComposerAssembly.js";
 
@@ -34,13 +34,13 @@ export class FullHistorySessionComposer implements SessionComposer {
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
-      messages: inject_power_context(
+      messages: inject_block_context(
         await session_messages_to_model_messages(
           history,
           input.session.project_root,
           input.attachment_root,
         ),
-        input.state.power_context_blocks ?? [],
+        input.state.block_context_fragments ?? [],
       ),
       tools: { ...input.state.tools },
       context_diagnostics: {

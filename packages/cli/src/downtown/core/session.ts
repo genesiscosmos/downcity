@@ -3,7 +3,7 @@
  *
  * 关键说明（中文）
  * - downtown 的 server profile、管理员会话、Cloudflare account 与语言写入 `downcity.db`。
- * - 配置通过共享 LocalSettingRepository 保存；仅初始化设置表，不装配 City 或 Power。
+ * - 配置通过共享 LocalSettingRepository 保存；仅初始化设置表，不装配 City 或 Block。
  * - user session 由 `city` 维护，本模块只负责 Downtown admin 管理态。
  * - registry 不保存当前操作目标，每次操作由调用方显式指定或交互选择。
  */

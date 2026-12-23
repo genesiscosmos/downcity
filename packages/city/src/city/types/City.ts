@@ -9,12 +9,12 @@ import type { CityCreateAgent } from "@/city/types/CityCreateAgent.js";
 import type { CityHttpRuntimeOptions } from "@/city/transport/types/CityHttpRuntime.js";
 import type { CityRpcRuntimeOptions } from "@/city/transport/types/CityRpcRuntime.js";
 import type { Agent, SessionProgramContext, SessionProgramExecutor } from "@downcity/agent";
-import type { PowerJsonValue, PowerActionResult } from "../../power/index.js";
+import type { BlockJsonValue, BlockActionResult } from "../../block/index.js";
 import type { TownOptions } from "@/town/types/Town.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
 import type { CityEnvironment } from "./CityEnvironment.js";
 import type { Group } from "@downcity/agent";
-import type { CityPowerCollection, CityPowerHost } from "@/city/types/CityPower.js";
+import type { CityBlockCollection, CityBlockHost } from "@/city/types/CityBlock.js";
 
 /** City 的资源容器构造参数。 */
 export interface CityOptions extends CityEnvironment {
@@ -39,11 +39,11 @@ export interface CityOptions extends CityEnvironment {
   /** City 启动时注册的 Group；成员 Agent 必须已经在当前 City 中。 */
   groups?: readonly Group[] | Readonly<Record<string, Group>>;
 
-  /** Power 生命周期使用的平台配置、通知与系统能力。 */
-  power_host?: CityPowerHost;
+  /** Block 生命周期使用的平台配置、通知与系统能力。 */
+  block_host?: CityBlockHost;
 
-  /** City 启动时登记的 Power catalog。 */
-  powers?: CityPowerCollection;
+  /** City 启动时登记的 Block catalog。 */
+  blocks?: CityBlockCollection;
 
   /** HTTP/RPC transport 与宿主扩展配置；仅供宿主装配层使用。 */
   runtime?: CityRuntimeOptions;
@@ -52,14 +52,14 @@ export interface CityOptions extends CityEnvironment {
 /** 仅限已装配的本地宿主程序。动作继承本次 Session，不能从输入覆盖调用身份。 */
 export interface CityProgramContext extends SessionProgramContext {
   /** 通过 City 的统一校验和审批路径执行；工具专属审批无法在程序中伪造。 */
-  run_action(power: string, action: string, payload?: PowerJsonValue): Promise<PowerActionResult>;
+  run_action(block: string, action: string, payload?: BlockJsonValue): Promise<BlockActionResult>;
 }
 
 /** City 构造时可注入的 transport 扩展能力。 */
 export interface CityRuntimeOptions {
   /** 可信宿主装配的版本化程序执行端口；绑定 City 时只使用 City 的授权实现。 */
   readonly program_executor?: (input: Parameters<SessionProgramExecutor>[0], context: CityProgramContext) => ReturnType<SessionProgramExecutor>;
-  /** 宿主显式挂载的公开应用对象；真实服务不进入通用 PowerContext。 */
+  /** 宿主显式挂载的公开应用对象；真实服务不进入通用 BlockContext。 */
   application_objects?: readonly ApplicationObject[];
   /** 宿主应用能力授权策略；不能通过脚本或普通配置修改。 */
   application_policy?: ApplicationPolicy;

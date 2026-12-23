@@ -23,7 +23,7 @@ import type { AgentManagerAgentSummary } from "./AgentManagerTypes.js";
 import type { tui_prompt_option } from "@/shared/types/TuiPrompt.js";
 
 /** Agents 首页中的 City 级动作。 */
-export type agent_list_city_action = "powers" | "language" | "help";
+export type agent_list_city_action = "blocks" | "language" | "help";
 
 /** Agent 列表页面的 City 级导航扩展。 */
 export interface interactive_agent_manager_options {
@@ -124,11 +124,11 @@ function build_agent_options(
             disabled: true,
           },
           {
-            label: "Powers",
-            value: "powers",
+            label: "Blocks",
+            value: "blocks",
             hint: t({
-              zh: "安装、更新或配置全局 Power",
-              en: "Install, update or configure global Powers",
+              zh: "安装、更新或配置全局 Block",
+              en: "Install, update or configure global Blocks",
             }),
           },
           {
@@ -148,7 +148,7 @@ function build_agent_options(
 }
 
 function is_city_action(value: string): value is agent_list_city_action {
-  return value === "powers"
+  return value === "blocks"
     || value === "language"
     || value === "help";
 }

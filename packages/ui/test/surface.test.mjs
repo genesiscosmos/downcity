@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Accordion, Card, Layout, List, Menu, PowerControls, SettingSection, SurfaceProvider, ThemeContainer } from '../dist/index.js';
+import { Accordion, Card, Layout, List, Menu, BlockControls, SettingSection, SurfaceProvider, ThemeContainer } from '../dist/index.js';
 
 function surfaces(component, props = {}, children = 'Example') {
   const markup = renderToStaticMarkup(createElement(component, props, children));
@@ -32,9 +32,9 @@ test('同一任意名称可直接用于不同布局和列表，不被内部标�
   assert.deepEqual(surfaces(Layout.Main, { 'data-surface': name }, createElement(Layout.Header, { title: 'Notes' })), [name]);
 });
 
-test('Power 分组保持继承，宿主可显式指定内容配色', () => {
+test('Block 分组保持继承，宿主可显式指定内容配色', () => {
   const content = createElement(SettingSection, { title: 'Info', variant: 'padded' },
-    createElement(PowerControls.ListSection, { label: 'Power' }, createElement(List.Item, { label: 'ID' })));
+    createElement(BlockControls.ListSection, { label: 'Block' }, createElement(List.Item, { label: 'ID' })));
   for (const name of ['bar', 'reading-room', 'raised']) {
     assert.deepEqual(surfaces(Layout.BayBar, { 'data-surface': name }, content), [name]);
   }
@@ -47,17 +47,17 @@ test('对象把名称交给内容层，外壳不切换表面', () => {
     assert.doesNotMatch(html.split('>')[0], /data-surface=/);
     assert.match(html, /<div (?=[^>]*data-surface="inside")(?=[^>]*dc-surface-content)[^>]*>body<\/div>/);
   }
-  assert.deepEqual(surfaces(PowerControls.ListSection, { 'data-surface': 'tools' }), ['tools']);
+  assert.deepEqual(surfaces(BlockControls.ListSection, { 'data-surface': 'tools' }), ['tools']);
   const nested = createElement(Card, { 'data-surface': 'inside' }, createElement(List.Panel, null, 'nested'));
   assert.deepEqual(surfaces(Layout.BayBar, {}, nested), ['inside']);
 });
 
 
-test('应用默认值按组件生效，Power 分组复用列表策略，不额外创建 DOM', () => {
+test('应用默认值按组件生效，Block 分组复用列表策略，不额外创建 DOM', () => {
   const defaults = { Sidebar: 'rail', BayBar: 'tools', MainView: 'page', Card: 'sheet', ListPanel: 'rows',
     Accordion: 'details', SettingSection: 'preferences', Menu: 'popup' };
   const result = surfaces(SurfaceProvider, { surfaces: defaults }, [Layout.Sidebar, Layout.BayBar, Layout.Main,
-    Card, List.Panel, PowerControls.ListSection, Accordion, SettingSection, Menu.Surface].map((component, key) =>
+    Card, List.Panel, BlockControls.ListSection, Accordion, SettingSection, Menu.Surface].map((component, key) =>
     createElement(component, { key }, 'content')));
   assert.deepEqual(result, ['rail', 'tools', 'page', 'sheet', 'rows', 'rows', 'details', 'preferences', 'popup']);
   assert.equal(renderToStaticMarkup(createElement(SurfaceProvider, { surfaces: defaults }, 'body')), 'body');

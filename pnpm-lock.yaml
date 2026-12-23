@@ -171,9 +171,9 @@ importers:
       '@downcity/downtown':
         specifier: workspace:^
         version: link:../downtown
-      '@downcity/powers':
+      '@downcity/blocks':
         specifier: workspace:^
-        version: link:../implementations/powers
+        version: link:../implementations/blocks
       '@downcity/sandbox-native':
         specifier: workspace:^
         version: link:../implementations/sandboxes/native
@@ -378,7 +378,7 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  packages/implementations/powers:
+  packages/implementations/blocks:
     dependencies:
       '@downcity/agent':
         specifier: workspace:^

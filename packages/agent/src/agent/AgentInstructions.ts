@@ -5,7 +5,7 @@
  * - 分别组装 Agent 身份与个人指令、宿主规则和 SDK 核心行为。
  * - identity 与 instruction 合并为 Agent block，之后保留 SDK core；core 不被替代。
  * - identity 与 core 都由 SDK 注入，调用方 instruction 只决定中间一段。
- * - 不读取 Session、Power 或 runtime 状态，保持为纯函数。
+ * - 不读取 Session、Block 或 runtime 状态，保持为纯函数。
  */
 
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";

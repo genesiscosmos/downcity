@@ -6,7 +6,7 @@ export type IUIButtonAction = {
   /** 用户点击时看到的完整按钮文本。 */
   label: string;
   /** 由宿主注册的能力标识。 */
-  power: string;
+  block: string;
   /** 对应能力内的动作名。 */
   action: string;
   /** 静态文本参数，不能从表单、表达式或本地状态拼接。 */

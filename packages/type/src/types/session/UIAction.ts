@@ -38,7 +38,7 @@ export function validate_ui_action(value: unknown): asserts value is UIActionDat
   const payload = data.payload as Record<string, unknown> | null;
   if (!payload || typeof payload !== "object" || Array.isArray(payload) || Object.keys(payload).some(key => !["context", "form_values"].includes(key))) throw new Error("Invalid UI payload");
   if ("form_values" in payload && (!payload.form_values || typeof payload.form_values !== "object" || Array.isArray(payload.form_values))) throw new Error("Invalid UI form_values");
-  validate_session_view_content({ type: "view", power_id: "ui", schema_version: 1, fallback_text: "action", data: value });
+  validate_session_view_content({ type: "view", block_id: "ui", schema_version: 1, fallback_text: "action", data: value });
   if (new TextEncoder().encode(JSON.stringify(payload)).byteLength > 16 * 1024) throw new Error("UI payload exceeds 16 KiB");
 }
 /** 已存入历史消息的操作沿用原始标识；两种标识共用严格的 UI 操作校验。 */

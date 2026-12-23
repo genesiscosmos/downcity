@@ -49,7 +49,7 @@ export async function session_messages_to_model_messages(
 
 /**
  * 摘要复用正常消息投影，仅省略 reasoning，并把附件转换为引用而非加载二进制。
- * 保留完整源 Message 供 Power 已发布内容裁剪使用，避免逐 Part 投影丢失关联。
+ * 保留完整源 Message 供 Block 已发布内容裁剪使用，避免逐 Part 投影丢失关联。
  */
 export async function project_summary_part(
   message: SessionMessage,

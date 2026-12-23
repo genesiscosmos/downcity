@@ -3,7 +3,7 @@
  *
  * 关键点（中文）
  * - 裸 `city` 直接打开 Agent 列表，不保留额外的 City Dashboard。
- * - 全局 Power 与语言管理放在 Agents 首页的设置分组；引导与 city towns 共用登录流程。
+ * - 全局 Block 与语言管理放在 Agents 首页的设置分组；引导与 city towns 共用登录流程。
  * - 只在用户明确选择启动时复用 city on。
  */
 
@@ -11,7 +11,7 @@ import {
   runInteractiveAgentManager,
   type agent_list_city_action,
 } from "@/city/agent/AgentManager.js";
-import { runInteractivePowerManager } from "@/city/command/PowerCommand.js";
+import { runInteractiveBlockManager } from "@/city/command/BlockCommand.js";
 import { promptAndPersistCityCliLocale } from "@/city/shared/InteractiveLocale.js";
 import { ManagedTuiRuntime } from "@/shared/tui/ManagedTuiRuntime.js";
 import { t } from "@/shared/CliLocale.js";
@@ -46,7 +46,7 @@ async function run_city_list_action(
   action: agent_list_city_action,
   program: CityHelpProgram,
 ): Promise<void> {
-  if (action === "powers") await runInteractivePowerManager();
+  if (action === "blocks") await runInteractiveBlockManager();
   if (action === "language") await promptAndPersistCityCliLocale({ silent: true });
   if (action === "help") {
     // 等用户明确返回再刷新列表，避免下一帧直接擦掉帮助。

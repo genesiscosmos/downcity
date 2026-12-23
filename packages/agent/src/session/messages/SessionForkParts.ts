@@ -2,7 +2,7 @@
  * Fork 中 Input Part 的复制规则。
  *
  * input_id 在每个 Session 的独立数据库内唯一，复制时保留以标识同一条来源事实。
- * source 保留原始因果引用；meta 中的 actor、Powers 和 callback 属于源请求，不能在
+ * source 保留原始因果引用；meta 中的 actor、Blocks 和 callback 属于源请求，不能在
  * 目标 Session 中重新获得执行权。承载 Message 的 origin 由导入边界写入。
  */
 import type { SessionAgentInputPart } from "@downcity/type";

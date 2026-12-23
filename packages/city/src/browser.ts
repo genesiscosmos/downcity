@@ -9,7 +9,7 @@ export { RemoteCity, RemoteCityAgent } from "./remote/RemoteCity.js";
 export { encode_city_connection, decode_city_connection } from "./remote/CityConnection.js";
 export type { CityConnection } from "./types/remote/CityConnection.js";
 export type { RemoteCityOptions, RemoteCityAgentInfo } from "./types/remote/RemoteCity.js";
-export type { PromptPower, PromptPowerAction, PromptPowerCallContext } from "@downcity/type";
+export type { PromptBlock, PromptBlockAction, PromptBlockCallContext } from "@downcity/type";
 
 /** 浏览器远程客户端，方法与 Node RemoteAgent 相同，仅接受 HTTP/HTTPS。 */
 export class RemoteAgent extends RemoteAgentCore {

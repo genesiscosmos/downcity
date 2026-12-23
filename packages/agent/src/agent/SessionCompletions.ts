@@ -53,7 +53,7 @@ export class SessionCompletions {
     if (!name.trim() || !this.handlers().has(`callback:${name}`)) throw new Error(`Unknown Session callback: ${name}`);
   }
 
-  /** 专用执行只保存完成结果，不注册普通 Agent/Power 的对外投递接收方。 */
+  /** 专用执行只保存完成结果，不注册普通 Agent/Block 的对外投递接收方。 */
   result_only_port(): import("@/types/agent/SessionCompletion.js").SessionCompletionPort {
     return {
       validate_callback: () => { throw new Error("execution_profile_immutable: ordinary completion callbacks are forbidden"); },

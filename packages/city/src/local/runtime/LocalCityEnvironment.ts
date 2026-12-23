@@ -1,5 +1,5 @@
 /**
- * 本机 City 装配。技能由 Power 按需读取，不向工作区授予 agents 目录权限。
+ * 本机 City 装配。技能由 Block 按需读取，不向工作区授予 agents 目录权限。
  * 环境仅返回构造参数，不持有运行时或发起后台任务。
  */
 import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";

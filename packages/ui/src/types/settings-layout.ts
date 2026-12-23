@@ -10,7 +10,7 @@ export interface DowncitySettingsContainerProps {
 
 /** SettingSection 的展示参数。 */
 export interface DowncitySettingSectionProps {
-  /** 分区标题，可组合 Power 的计数或状态。 */ title?: ReactNode;
+  /** 分区标题，可组合 Block 的计数或状态。 */ title?: ReactNode;
   /** 分区说明，可组合宿主共享内容。 */ description?: ReactNode;
   /** 分区右侧操作。 */ action?: ReactNode;
   /** 窄宽度下允许标题和操作分别换行。 */ wrap_actions?: boolean;

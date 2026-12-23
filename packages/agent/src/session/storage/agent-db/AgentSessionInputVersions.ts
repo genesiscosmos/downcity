@@ -53,7 +53,7 @@ export function read_session_input_versions(owner: SessionSqlOwner, session_id: 
           .update("\0").update(content).digest("hex");
         current.parts.push({ part_id, sha256 });
       }
-      // 文本/推理没有结构化子内容；其余类型均递归检查，包含 power.data 中的文件。
+      // 文本/推理没有结构化子内容；其余类型均递归检查，包含 block.data 中的文件。
       if (type !== "text" && type !== "reasoning") {
         const parsed = JSON.parse(content) as Record<string, unknown>;
         collect_attachment_paths({ ...parsed, type }, paths);

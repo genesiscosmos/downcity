@@ -145,6 +145,6 @@ export const activity_labels: Readonly<Record<string, string>> = {
   "chat:status_panel.stop_session": "停止",
   "chat:status_panel.confirm_stop_title": "停止此子会话？",
   "chat:status_panel.confirm_stop_description": "将停止当前子会话的执行。",
-  "chat:activity.power.running": "正在调用 Power",
-  "chat:activity.power.completed": "已调用 Power"
+  "chat:activity.block.running": "正在调用 Block",
+  "chat:activity.block.completed": "已调用 Block"
 };

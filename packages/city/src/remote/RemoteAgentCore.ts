@@ -4,7 +4,7 @@
  */
 import { SESSION_TYPE_WORK } from "@downcity/type";
 import type { AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentCreateSessionInput, AgentListSessionsInput, AgentSessionSummaryPage, AgentSessions, RemoteAgentSession } from "@downcity/agent";
-import type { RemoteAgentPowerActionInput, RemoteAgentPowerActionResult } from "@/types/remote/RemoteAgentPowerAction.js";
+import type { RemoteAgentBlockActionInput, RemoteAgentBlockActionResult } from "@/types/remote/RemoteAgentBlockAction.js";
 import type { RemoteAgentTransport } from "./RemoteTransport.js";
 import { RemoteSession } from "./RemoteSession.js";
 import { RemoteAgentInteractions } from "./RemoteAgentInteractions.js";
@@ -23,13 +23,13 @@ export class RemoteAgentCore {
     this.interactions = this.interaction_collection;
   }
 
-  /** 直接执行远程 runtime 已注册的 Power Action。 */
-  async run_power_action(input: RemoteAgentPowerActionInput): Promise<RemoteAgentPowerActionResult> {
-    const power = String(input.power || "").trim();
+  /** 直接执行远程 runtime 已注册的 Block Action。 */
+  async run_block_action(input: RemoteAgentBlockActionInput): Promise<RemoteAgentBlockActionResult> {
+    const block = String(input.block || "").trim();
     const action = String(input.action || "").trim();
-    if (!power) throw new Error("run_power_action requires a non-empty power");
-    if (!action) throw new Error("run_power_action requires a non-empty action");
-    return await this.transport.run_power_action({ power, action, ...(input.payload !== undefined ? { payload: input.payload } : {}) });
+    if (!block) throw new Error("run_block_action requires a non-empty block");
+    if (!action) throw new Error("run_block_action requires a non-empty action");
+    return await this.transport.run_block_action({ block, action, ...(input.payload !== undefined ? { payload: input.payload } : {}) });
   }
 
   /** 释放 Transport 拥有的连接。 */

@@ -183,7 +183,7 @@ export const sidebar_row_focus_class_name = "outline-none";
  *
  * 侧栏的行有两种结构，这里的拆分就是为了它们：
  *
- * 1. **单一控件行**：整行就是一个 `<button>`（Power 条目、设置条目、树行的叶子），
+ * 1. **单一控件行**：整行就是一个 `<button>`（Block 条目、设置条目、树行的叶子），
  *    使用 `sidebar_item_class_name`，保留聚焦能力并移除原生轮廓。
  * 2. **复合行**：行底是 `<div>`，里面还有多个可聚焦元素（树行的箭头 + 标签 + 操作菜单），
  *    使用 `sidebar_item_base_class_name` 承担底色，内部按钮分别保留键盘操作。

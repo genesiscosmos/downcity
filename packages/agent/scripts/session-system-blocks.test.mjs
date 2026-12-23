@@ -52,7 +52,7 @@ test("identity block falls back to agent id when name is empty", () => {
   assert.match(blocks[0].content, /You are "reviewer" \(agent id: reviewer\)\./);
 });
 
-test("session system blocks are ordered as identity, instruction, core, power, session", async () => {
+test("session system blocks are ordered as identity, instruction, core, block, session", async () => {
   const blocks = await build_session_system_blocks({
     agent_id: "agent-test",
     project_root: "/tmp/downcity-project",
@@ -66,12 +66,12 @@ test("session system blocks are ordered as identity, instruction, core, power, s
         agent_name: "Agent Test",
         instruction: ["使用中文回复。"],
       }),
-    get_managed_power_system_blocks: async () => [],
-    get_power_system_blocks: async () => [
+    get_managed_block_system_fragments: async () => [],
+    get_block_system_fragments: async () => [
       {
-        source: "power",
+        source: "block",
         name: "task",
-        content: "# Task Power\n\n任务插件说明。",
+        content: "# Task Block\n\n任务插件说明。",
       },
     ],
   });
@@ -81,7 +81,7 @@ test("session system blocks are ordered as identity, instruction, core, power, s
     [
       "instruction:agent",
       "core:default",
-      "power:task",
+      "block:task",
       "session:context",
     ],
   );
@@ -89,7 +89,7 @@ test("session system blocks are ordered as identity, instruction, core, power, s
   assert.match(blocks[0].content, /使用中文回复。$/);
   assert.match(blocks[1].content, /write it as a project document/);
   assert.doesNotMatch(blocks[1].content, /ui\.show/);
-  assert.equal(blocks[2].content, "# Task Power\n\n任务插件说明。");
+  assert.equal(blocks[2].content, "# Task Block\n\n任务插件说明。");
   const context = blocks[3].content;
   assert.match(context, /^Current session context:/);
   assert.match(context, /This session is "session-test"\./);
