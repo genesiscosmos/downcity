@@ -3,14 +3,23 @@
  * 这里只读取 AST，不执行模块、调用 getter、解析依赖或加载 Node 模块。
  */
 import { posix } from "node:path";
-import { parse_views, type ProjectViews } from "./projects/ProjectViews.js";
+import { endpoint, type ProjectEndpoint } from "./projects/ProjectNetwork.js";
+import { parse_streams, type Streams } from "./projects/ProjectStreams.js";
+import { event_declarations } from "./projects/ProjectEvents.js";
+import { literal as static_object, parse_views, type ProjectViews } from "./projects/ProjectViews.js";
+import type { BlockMethod } from "./authoring/Signature.js";
+import { compile_block } from "./authoring/CompileBlock.js";
 import ts from "typescript";
 import { field_map, type FieldMap } from "./projects/ProjectResources.js";
 
 /** 一个静态可执行 Action 的目录信息。 */
 export interface WorkerActionManifest {
+  /** 单文件 Block 由编译器提取的有序签名，独立于记录工程的字段表。 */
+  readonly signature?: BlockMethod;
   /** Action 的稳定名称。 */
   readonly name: string;
+  /** 可选的固定 GET 地址和宿主凭据别名。 */
+  readonly http?: ProjectEndpoint;
   /** 真实写入只能在宿主确认后提交。 */
   readonly access: "read" | "write";
   /** 本动作可用的记录操作或已声明的宿主读取。 */
@@ -25,12 +34,18 @@ export interface WorkerActionManifest {
 
 /** Worker 能够执行的模块快照。 */
 export interface WorkerModuleManifest {
+  /** 常驻类的静态接口；此时 body 只包含已检查的类声明。 */
+  readonly service?: Pick<ReturnType<typeof import("./authoring/CompileBlock.js").inspect_block>, "title" | "methods" | "events" | "socket">;
   /** Block 的可见标题。 */
   readonly title?: string;
   /** Block 的用途说明。 */
   readonly description?: string;
   /** 由 Desktop 渲染的静态页面，不拼入 Worker 执行代码。 */
   readonly views?: ProjectViews;
+  /** 已静态核对的记录写入事件，不能在 Worker 中启动外部连接。 */
+  readonly events?: ReturnType<typeof event_declarations.parse>;
+  /** 按事件名称索引的只读 WebSocket 声明。 */
+  readonly streams?: Streams;
   /** 静态发现的 Action。 */
   readonly actions: readonly WorkerActionManifest[];
   /** 去除模块导出外壳、可交给 CompileCell 的代码。 */
@@ -61,7 +76,7 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
   const fields = new Set<string>();
   let description = "";
   let access: "read" | "write" = "read";
-  const declarations: { input?: FieldMap; output?: FieldMap; uses?: string[] } = {};
+  const declarations: { http?: ProjectEndpoint; input?: FieldMap; output?: FieldMap; uses?: string[] } = {};
   for (const field of property.initializer.properties) {
     if (!field.name || !ts.isIdentifier(field.name) || fields.has(field.name.text)) throw new Error("project_action_field_invalid");
     const key = field.name.text;
@@ -70,6 +85,10 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
       ts.isPropertyAssignment(field) && (ts.isArrowFunction(field.initializer) || ts.isFunctionExpression(field.initializer)))) continue;
     if (ts.isPropertyAssignment(field)) {
       const value = field.initializer;
+      if (key === "http") {
+        declarations.http = endpoint("https:").parse(static_object(value));
+        continue;
+      }
       if (key === "access") {
         const mode = literal(value);
         if (mode === "read" || mode === "write") { access = mode; continue; }
@@ -94,17 +113,25 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
   }
   if (!description || !fields.has("access") || !fields.has("execute")) throw new Error(`project_action_incomplete: ${name}`);
   if (access === "write" && !declarations.uses?.some(use => use.endsWith(".put"))) throw new Error("project_action_field_denied: write");
+  if (declarations.http && (access !== "read" || !declarations.input)) throw new Error("project_http_input_required");
   return { name, description, access, ...declarations };
 }
 
 /** 仅从工程内解析相对具名导入。每个辅助文件只导出函数，单独闭包保持局部名称。 */
-export function compile_worker_module(files: Readonly<Record<string, string>>): WorkerModuleManifest {
+export function compile_worker_module(files: Readonly<Record<string, string>>, mode: "new" | "approved" = "new"): WorkerModuleManifest {
   const entry = worker_entry(files);
+  const main = ts.createSourceFile(entry, files[entry]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+  if (main.statements.some(node => ts.isClassDeclaration(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword))) {
+    if (entry !== "index.ts" || Object.keys(files).length !== 1) throw new Error("block_single_file_required");
+    return compile_block(main.text, mode);
+  }
   const modules = new Map<string, string>();
   const visiting = new Set<string>();
   const bodies: string[] = [];
   const metadata = new Map<string, string>();
   let views: ProjectViews | undefined;
+  let streams: Streams | undefined;
+  let events: WorkerModuleManifest["events"];
   let actions: WorkerActionManifest[] = [];
   for (const path of Object.keys(files)) {
     if (!/^(?:index\.ts|README\.md|package\.json|src\/(?:[\w-]+\/)*[\w-]+\.ts)$/u.test(path)) throw new Error(`project_file_denied: ${path}`);
@@ -115,7 +142,7 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
     if (visiting.has(path)) throw new Error(`project_import_cycle: ${path}`);
     if (!Object.hasOwn(files, path) || (path !== entry && !path.startsWith("src/"))) throw new Error(`project_file_missing: ${path}`);
     visiting.add(path);
-    const file = ts.createSourceFile(path, files[path]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
+    const file = path === entry ? main : ts.createSourceFile(path, files[path]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
     const errors = ts.transpileModule(files[path]!, { fileName: path, reportDiagnostics: true,
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).diagnostics;
     if (errors?.length || file.referencedFiles.length || file.typeReferenceDirectives.length || file.libReferenceDirectives.length) {
@@ -159,6 +186,11 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
       if (path !== entry) {
         if (!ts.isArrowFunction(value) && !ts.isFunctionExpression(value)) throw new Error(`project_helper_function_required: ${name}`);
         exported.push(name);
+      } else if (name === "events" && !events) {
+        const parsed = parse_streams(value);
+        events = event_declarations.parse(parsed.records);
+        streams = parsed.streams;
+        if (!Object.keys(streams).length) continue;
       } else if (name === "views" && !views) {
         views = parse_views(value);
         continue;
@@ -172,13 +204,21 @@ export function compile_worker_module(files: Readonly<Record<string, string>>): 
       lines.push(`const ${name} = ${printer.printNode(ts.EmitHint.Expression, value, file)};`);
     }
     const id = `__project_${modules.size}`;
-    const result = path === entry ? "actions" : `{ ${exported.join(", ")} }`;
-    bodies.push(`const ${path === entry ? "actions" : id} = (() => {\n${lines.join("\n")}\nreturn ${result};\n})();`);
+    const entry_result = streams && Object.keys(streams).length
+      ? (actions.length ? "{ actions, events }" : "events") : "actions";
+    const result = path === entry ? entry_result : `{ ${exported.join(", ")} }`;
+    bodies.push(`const ${path === entry ? result : id} = (() => {\n${lines.join("\n")}\nreturn ${result};\n})();`);
     visiting.delete(path);
     modules.set(path, id);
     return id;
   }
   load(entry);
-  if (!actions.length || Object.keys(files).some(key => key.endsWith(".ts") && !modules.has(key))) throw new Error("project_incomplete_module");
-  return { ...Object.fromEntries(metadata), ...(views ? { views } : {}), actions, body: bodies.join("\n") };
+  if ((!actions.length && !Object.keys(streams ?? {}).length) || Object.keys(files).some(key => key.endsWith(".ts") && !modules.has(key))) throw new Error("project_incomplete_module");
+  if (actions.some(action => streams && Object.hasOwn(streams, action.name))) throw new Error("project_event_action_invalid");
+  for (const [name, event] of Object.entries(events ?? {})) {
+    if (actions.some(item => item.name === name) || !actions.some(item => item.name === event.action && item.access === "write")) {
+      throw new Error(`project_event_action_invalid: ${name}`);
+    }
+  }
+  return { ...Object.fromEntries(metadata), ...(events && Object.keys(events).length ? { events } : {}), ...(streams && Object.keys(streams).length ? { streams } : {}), ...(views ? { views } : {}), actions, body: bodies.join("\n") };
 }

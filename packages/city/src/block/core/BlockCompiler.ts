@@ -12,6 +12,7 @@ import {
   type ToolCallContext,
   type ToolHookSet,
 } from "@downcity/type";
+import { action_schema } from "../ActionSchema.js";
 import { z } from "zod";
 import { SESSION_HOOK_POINTS } from "@downcity/type";
 import type { BlockRuntimeRecord } from "../types/BlockRuntimeRecord.js";
@@ -145,6 +146,7 @@ function describe_tool(block: BlockDefinition): string {
     header,
     "",
     "Actions (omit \"action\" to list them with their input schema):",
+    ...(Object.keys(block.events ?? {}).length ? ["Omit action for subscription inputs and approval policies. Events are not actions."] : []),
     ...actions.map(([action_id, action]) => `- ${action_id}: ${first_line(action.description)}`),
   ].join("\n");
 }
@@ -254,7 +256,13 @@ async function invoke_tool(
   }
 }
 
-/** 构造省略 action 时返回的动作索引。 */
+/** 复制公开事件契约；工具索引仅取订阅所需字段。 */
+export function event_summaries(block: BlockDefinition) {
+  return Object.entries(block.events ?? {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, { description, input, output }]) => structuredClone({ name, description, input, output }));
+}
+
+/** 只在按需索引中列出订阅入口，完整事件输出留给 Registry 查询。 */
 function build_index_data(block: BlockDefinition): JsonObject {
   const actions = Object.entries(block.actions || {})
     .sort(([left], [right]) => left.localeCompare(right))
@@ -263,10 +271,12 @@ function build_index_data(block: BlockDefinition): JsonObject {
     block: block.name,
     title: String(block.title || block.name || "").trim(),
     description: String(block.description || "").trim(),
+    events: event_summaries(block).map(({ name, description, input }) => ({ name, description, input })),
     actions: actions.map((action) => ({
       action: action.name,
       description: action.description,
       access: action.access,
+      approval: action.approval,
       returns: action.returns,
       has_input_schema: action.has_input_schema,
       ...(action.input_schema ? { input_schema: action.input_schema } : {}),
@@ -286,9 +296,7 @@ export function to_action_summary(
     approval: action.approval ?? false,
     returns: String(action.returns || "").trim(),
     has_input_schema: Boolean(action.input_schema),
-    ...(action.input_schema?.json_schema
-      ? { input_schema: action.input_schema.json_schema }
-      : {}),
+    ...(action.input_schema ? { input_schema: action_schema(action.input_schema) } : {}),
     ...(action.examples ? { examples: action.examples } : {}),
     has_command: Boolean(action.command),
     has_api: Boolean(action.api),
@@ -304,11 +312,11 @@ export function session_denial(block: BlockDefinition, kind?: string): string | 
 /** 装载前校验实际 JS 导出，保证能力目录不会因错拼字段或无效检查点而部分发布。 */
 export function validate_block_definition(block: BlockDefinition): void {
   const invalid = (key: string): never => { throw new Error(`Invalid Block declaration: ${block.name}.${key}`); };
-  for (const key of ["hooks", "compile_tool", "compile_hooks"]) if (key in block) invalid(key);
+  for (const key of ["hooks", "watches", "compile_tool", "compile_hooks"]) if (key in block) invalid(key);
   for (const key of ["system", "initialize", "dispose", "availability"] as const) {
     if (block[key] !== undefined && typeof block[key] !== "function") invalid(key);
   }
-  for (const group of ["actions", "watches", "session_hooks", "blocked_session_kinds"] as const) {
+  for (const group of ["actions", "events", "session_hooks", "blocked_session_kinds"] as const) {
     const value = block[group];
     if (value !== undefined && (!value || typeof value !== "object" || Array.isArray(value))) invalid(group);
   }
@@ -317,10 +325,10 @@ export function validate_block_definition(block: BlockDefinition): void {
     if (action.approval !== undefined && ![true, false, "always"].includes(action.approval)) invalid(`actions.${key}.approval`);
   }
   const schema = z.record(z.string(), z.json());
-  for (const [key, watch] of Object.entries(block.watches ?? {})) {
+  for (const [key, watch] of Object.entries(block.events ?? {})) {
     if (!key || key.trim() !== key || Object.hasOwn(block.actions ?? {}, key)
       || typeof watch?.start !== "function" || typeof watch.description !== "string"
-      || !schema.safeParse(watch.input).success || !schema.safeParse(watch.output).success) invalid(`watches.${key}`);
+      || !schema.safeParse(watch.input).success || !schema.safeParse(watch.output).success) invalid(`events.${key}`);
   }
   for (const [kind, reason] of Object.entries(block.blocked_session_kinds ?? {})) {
     if (!kind.trim() || typeof reason !== "string" || !reason.trim()) invalid(`blocked_session_kinds.${kind}`);

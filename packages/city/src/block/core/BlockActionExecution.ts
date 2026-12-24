@@ -9,7 +9,7 @@
  * - Action 普通失败只返回业务结果，不修改 Block 生命周期状态。
  */
 
-import type { BlockAction, BlockActionResult } from "@/block/index.js";
+import type { BlockAction, BlockActions, BlockActionResult } from "@/block/index.js";
 import type { BlockCallSite, BlockRuntimeHost } from "@/block/index.js";
 import { validate_session_view_content, type JsonValue } from "@downcity/type";
 import { request_block_action_approval, requires_plan_approval } from "./BlockActionApproval.js";
@@ -44,7 +44,7 @@ export interface ExecuteBlockActionInput {
   /** 当前 Action 稳定名称。 */
   action_name: string;
   /** 当前 Action 定义。 */
-  action: BlockAction<JsonValue, JsonValue>;
+  action: BlockActions[string];
   /** 未校验的调用 payload。 */
   payload: JsonValue;
   /** 本次调用的来源身份。 */
@@ -75,7 +75,7 @@ function parse_action_payload(
 }
 
 /** 解析 Action 的可选协作式超时。 */
-function resolve_timeout_ms(action: BlockAction<JsonValue, JsonValue>): number | undefined {
+function resolve_timeout_ms(action: BlockActions[string]): number | undefined {
   if (action.timeout_ms === undefined) return undefined;
   if (!Number.isInteger(action.timeout_ms) || action.timeout_ms <= 0) {
     throw new Error("Block action timeout_ms must be a positive integer");
@@ -189,7 +189,8 @@ export async function execute_block_action(
       ...input.site,
       abort_signal: abort_scope.signal,
     });
-    const result = await input.action.execute({
+    // 仅在同一动作的 schema 校验与审批通过后恢复调用签名，不向目录暴露任意 JSON 调用能力。
+    const result = await (input.action.execute as BlockAction["execute"])({
       context,
       input: parsed_payload.input,
       block_name: input.block_name,

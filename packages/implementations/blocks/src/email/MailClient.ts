@@ -1,9 +1,9 @@
 /**
- * 短生命周期 IMAP 客户端。每次操作独立连接并关闭，不监听后台邮箱。
+ * IMAP 客户端。查询使用独立短连接，邮件事件由 EmailReceived 按邮箱维护连接。
  * 强制校验证书和 TLS；日志关闭，底层认证错误不会携带凭据返回模型。
  */
 import { ImapFlow } from "imapflow";
-import type { FetchMessageObject, SearchObject } from "imapflow";
+import type { FetchMessageObject, MessageAddressObject, SearchObject } from "imapflow";
 import { simpleParser } from "mailparser";
 import type { ParsedMail } from "mailparser";
 import { createHash } from "node:crypto";
@@ -15,13 +15,8 @@ import type {
 } from "./types/Email.js";
 
 export const MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
-/** 在单次取消、超时与连接失败下统一释放 IMAP。 */
-export async function with_imap<T>(
-  account: EmailAccount,
-  signal: AbortSignal,
-  operation: (client: ImapFlow) => Promise<T>,
-): Promise<T> {
-  signal.throwIfAborted();
+/** 两种连接复用相同的 TLS、认证和日志限制；监听连接空闲时由 ImapFlow 进入 IDLE。 */
+export function imap_client(account: EmailAccount, listen = false): ImapFlow {
   const client = new ImapFlow({
     host: account.imap.host,
     port: account.imap.port,
@@ -29,14 +24,26 @@ export async function with_imap<T>(
     doSTARTTLS: !account.imap.secure,
     auth: { user: account.imap.user, pass: account.imap.password },
     logger: false,
-    disableAutoIdle: true,
+    disableAutoIdle: !listen,
+    ...(listen ? { maxIdleTime: 240000 } : {}),
     connectionTimeout: 15000,
     greetingTimeout: 15000,
-    socketTimeout: 30000,
+    socketTimeout: listen ? 120000 : 30000,
     tls: { rejectUnauthorized: true, minVersion: "TLSv1.2" },
   });
   // EventEmitter 必须显式消费异步 socket 错误，防止认证或退出失败导致进程异常。
   client.on("error", () => {});
+  return client;
+}
+
+/** 在单次取消、超时与连接失败下统一释放 IMAP。 */
+export async function with_imap<T>(
+  account: EmailAccount,
+  signal: AbortSignal,
+  operation: (client: ImapFlow) => Promise<T>,
+): Promise<T> {
+  signal.throwIfAborted();
+  const client = imap_client(account);
   const operation_signal = AbortSignal.any([
     signal,
     AbortSignal.timeout(60000),
@@ -72,13 +79,21 @@ export async function with_mailbox<T>(
     lock.release();
   }
 }
+/** 仅返回协议中实际存在的公开地址字段。 */
+function address_view({ name, address }: MessageAddressObject) {
+  return {
+    ...(typeof name === "string" ? { name } : {}),
+    ...(typeof address === "string" ? { address } : {}),
+  };
+}
+
 /** 列表投影，绝不把 IMAP 大对象或原始正文送入消息列表。 */
 function message_summary(message: FetchMessageObject) {
   return {
     uid: message.uid,
     subject: message.envelope?.subject ?? "",
-    from: message.envelope?.from ?? [],
-    to: message.envelope?.to ?? [],
+    from: message.envelope?.from?.map(address_view) ?? [],
+    to: message.envelope?.to?.map(address_view) ?? [],
     date:
       message.envelope?.date instanceof Date
         ? message.envelope.date.toISOString()
@@ -121,6 +136,8 @@ export async function list_messages(client: ImapFlow, input: EmailListInput) {
     input.mailbox,
     cursor?.uid_validity,
     async (uid_validity) => {
+      // 游标耗尽时也保留账号、邮箱和 UID 代次，便于调用方识别结果归属。
+      const page = { account_id: input.account_id, mailbox: input.mailbox, uid_validity };
       const query: SearchObject = { all: true };
       if (input.query?.text) query.text = input.query.text;
       if (input.query?.from) query.from = input.query.from;
@@ -128,7 +145,7 @@ export async function list_messages(client: ImapFlow, input: EmailListInput) {
       if (input.query?.unseen) query.seen = false;
       if (cursor) {
         if (cursor.before_uid <= 1)
-          return { messages: [], uid_validity, next_cursor: null };
+          return { ...page, messages: [], next_cursor: null };
         query.uid = `1:${cursor.before_uid - 1}`;
       }
       const matches = await client.search(query, { uid: true });
@@ -155,13 +172,7 @@ export async function list_messages(client: ImapFlow, input: EmailListInput) {
               }),
             ).toString("base64url")
           : null;
-      return {
-        account_id: input.account_id,
-        mailbox: input.mailbox,
-        uid_validity,
-        messages,
-        next_cursor,
-      };
+      return { ...page, messages, next_cursor };
     },
   );
 }

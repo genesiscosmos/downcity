@@ -10,6 +10,7 @@ import { get_logger } from "@downcity/agent";
 import type { CityBlockBatch } from "../types/CityBlockBatch.js";
 import type { CityBlockInput } from "@/city/types/CityBlock.js";
 import type { CityBlockRecord, CityBlockRuntimeOptions } from "@/city/types/CityBlockRuntime.js";
+import { block_origin } from "../../block/BlockOrigin.js";
 import { block_manifest } from "../../block/core/BlockCatalog.js";
 import type { BlockDefinition, CityBlockRegistration, BlockLifecycleContext, BlockSnapshot } from "@/block/index.js";
 import type { BlockRegistry } from "@/block/core/BlockRegistry.js";
@@ -110,7 +111,9 @@ export class CityBlockLifecycle {
       if (refresh && existing) {
         this.assert_ready(existing);
         // 原地更新只能更换纯声明，不能让旧连接失去释放入口或跳过新版本初始化。
-        if ([existing.block, registration.block].some(block => block.initialize || block.dispose || Object.keys(block.watches ?? {}).length)) {
+        // Worker 工程事件只有宿主提交回调，没有长期连接。注册表替换后订阅按实例重绑。
+        if ([existing.block, registration.block].some(block => block.initialize || block.dispose ||
+          (Object.keys(block.events ?? {}).length && block_origin(block).execution !== "worker"))) {
           throw new Error(`Stateful Block requires remove/add or directory reload: ${block_id}`);
         }
         existing.registration = registration;

@@ -8,6 +8,7 @@ import type { JsonValue, StorageProvider } from "@downcity/type";
 import type { HookRecord } from "../types/hooks/HookRuntime.js";
 import { LocalStorageProvider } from "../workspace/storage/LocalStorageProvider.js";
 import { z } from "zod";
+import { subscription_source } from "./SubscriptionModule.js";
 import { clock_source } from "../clock/Clock.js";
 
 const identifier = z.string().trim().min(1).max(512);
@@ -37,7 +38,7 @@ export const hook_rule = z.strictObject({
   }).optional(),
   filter: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
   attention: z.string().trim().min(1).max(8192).optional(),
-  action: z.union([text_action, action_target, z.strictObject({ id: identifier, version: identifier })]),
+  action: z.union([text_action, action_target, z.strictObject({ subscription: subscription_source }), z.strictObject({ id: identifier, version: identifier })]),
   paused: z.boolean().optional(),
 }).refine(rule => !rule.attention || typeof rule.action === "string", "attention requires a text action")
   .refine(rule => !rule.deadline || (is_clock(rule.on) && rule.on.watch === "clock.daily" && rule.deadline.time > rule.on.time && !rule.attention),
@@ -55,7 +56,8 @@ const run_schema = z.strictObject({
   session_id: identifier.optional(), turn_id: identifier.optional(), error: identifier.optional(),
   status: z.enum(["pending", "running", "done", "failed", "filtered", "cancelled"]),
 });
-export const hook_record = z.strictObject({ rule: hook_rule, version: z.uuid(), cursor: z.int().nonnegative().optional(),
+export const checkpoint = z.string().min(1).max(512);
+export const hook_record = z.strictObject({ rule: hook_rule, version: z.uuid(), cursor: z.int().nonnegative().optional(), checkpoint: checkpoint.optional(),
   failures: z.int().nonnegative().optional(), resume_at: z.int().optional(), model_turns: z.array(z.int()).optional(),
   paused_reason: z.string().optional(), runs: z.array(run_schema) });
 const records_schema = z.array(hook_record).refine(items => new Set(items.map(item => item.rule.id)).size === items.length);

@@ -11,6 +11,8 @@ export interface BlockWatchEvent {
   readonly ref?: string;
   /** 有序来源的持久位置。接收者将它与发生项一起提交，不能以时间戳代替。 */
   readonly cursor?: number;
+  /** 无本地日志时的外部读取位置，和本次事件原子保存。只放非敏感标识。 */
+  readonly checkpoint?: string;
   /** 允许用于预筛选的事实字段，应符合输出声明。 */
   readonly fields: BlockJsonObject;
 }
@@ -23,6 +25,12 @@ export interface BlockWatchSource {
   readonly abort_signal: AbortSignal;
   /** 从此位置之后读取。仅支持可恢复的有序来源，未指定时从当前末尾开始。 */
   readonly after?: number;
+  /** 仅供宿主按已有授权核验订阅归属；Worker 不获得 Agent 或 Workspace 实例。 */
+  belongs_to?(agent_id: string, workspace_id: string): boolean;
+  /** 当前订阅上次成功消费的外部读取位置，新增、替换和恢复时为空。 */
+  readonly checkpoint?: string;
+  /** 没有事件时提交初始位置或跳过空区间；不创建工作会话。 */
+  save_checkpoint?(position: string): Promise<void>;
   /** 等待 City 接收事实，不等待后续响应完成。 */
   emit(event: BlockWatchEvent): Promise<void>;
 }
@@ -60,4 +68,4 @@ export interface BlockWatch extends Omit<BlockWatchView, "name"> {
 /** 停止一个监听并等待其回调收口。 */
 export type BlockWatchStop = () => void | Promise<void>;
 /** 以模块内稳定名称登记的观察定义。 */
-export type BlockWatches = Readonly<Record<string, BlockWatch>>;
+export type BlockEvents = Readonly<Record<string, BlockWatch>>;

@@ -30,8 +30,11 @@ export const binding = z.strictObject({
 export type ProjectBinding = z.infer<typeof binding>;
 
 /** 有存储权限的工程必须逐个动作列出依赖；写入必须能读回对应记录用于确认。 */
-export function validate_actions(project: BlockProject, actions: readonly WorkerActionManifest[]) {
-  const allowed = new Set(project.reads.map(item => `${item.block}.${item.action}`));
+export function validate_actions(project: BlockProject, actions: readonly WorkerActionManifest[], service = false) {
+  if ((service || actions.some(action => action.signature)) && (project.reads || project.resources || project.instructions)) {
+    throw new Error("block_options_denied");
+  }
+  const allowed = new Set(project.reads?.map(item => `${item.block}.${item.action}`));
   for (const action of actions) {
     const uses = action.uses ?? [];
     const writes = uses.filter(use => !use.startsWith("read:") && use.endsWith(".put"));
@@ -41,7 +44,7 @@ export function validate_actions(project: BlockProject, actions: readonly Worker
     if (project.resources && !action.input) throw new Error(`project_input_required: ${action.name}`);
     for (const use of uses) {
       if (use.startsWith("read:")) {
-        if (!allowed.has(use.slice(5))) throw new Error(`project_dependency_missing: ${use}`);
+        if (project.reads && !allowed.has(use.slice(5))) throw new Error(`project_dependency_missing: ${use}`);
         continue;
       }
       const [table, op] = use.split(".");

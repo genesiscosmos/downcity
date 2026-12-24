@@ -18,7 +18,7 @@ export class SourceBlock implements BlockDefinition {
   readonly description: string;
   readonly actions: BlockActions;
   readonly session_hooks: BlockDefinition["session_hooks"];
-  readonly watches: BlockDefinition["watches"];
+  readonly events: BlockDefinition["events"];
   readonly blocked_session_kinds: BlockDefinition["blocked_session_kinds"];
   readonly resolves: BlockDefinition["resolves"];
   readonly http: BlockDefinition["http"];
@@ -27,7 +27,7 @@ export class SourceBlock implements BlockDefinition {
 
   constructor(readonly name: string, private readonly source: BlockDefinition, private readonly gate: BlockSourceGate) {
     this.blocked_session_kinds = source.blocked_session_kinds;
-    this.watches = source.watches;
+    this.events = source.events;
     this.renderers = source.renderers;
     this.title = source.title;
     this.title_locales = source.title_locales;
@@ -54,7 +54,7 @@ export class SourceBlock implements BlockDefinition {
       ...action,
       ...(action.execute ? { execute: async (...args: Parameters<NonNullable<typeof action.execute>>) => {
         const release = gate.acquire(`block:${name}.${id}`);
-        try { return await action.execute!.apply(action, args); }
+        try { return await Reflect.apply(action.execute, action, args); }
         finally { release(); }
       } } : {}),
     }]));

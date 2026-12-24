@@ -98,6 +98,12 @@ export class Agent {
     return this.work_host.hooks;
   }
 
+  /** 当前主体的订阅，运行与恢复由绑定的 City 负责。 */
+  get subscriptions(): import("@/types/agent/AgentSubscription.js").AgentSubscriptions {
+    if (!this.work_host?.subscriptions) throw new Error("agent_subscriptions_unavailable");
+    return this.work_host.subscriptions;
+  }
+
   /** 宿主定义的 Agent 级 JSON 状态，与 Session 共用存储生命周期。 */
   get variables(): import("@/types/agent/AgentVariables.js").AgentVariables {
     if (this.dispose_promise) throw new Error("Agent is disposing");

@@ -160,7 +160,15 @@ export interface BlockAction<TInput extends BlockJsonValue = BlockJsonValue, TRe
 }
 
 /** BlockDefinition Action 集合。 */
-export type BlockActions = Record<string, BlockAction<BlockJsonValue, BlockJsonValue>>;
+export type BlockActions = Record<string, BlockAction | SchemaAction>;
+
+/** 异构目录保留元数据，但隐藏具体输入类型。只有校验当前动作的 schema 后才能调用。 */
+type SchemaAction = Omit<BlockAction, "execute" | "input_schema"> & {
+  /** 窄输入动作必须提供运行时校验器。 */
+  readonly input_schema: BlockActionInputSchema & Required<Pick<BlockActionInputSchema, "zod">>;
+  /** 目录本身无法证明输入属于哪个动作。 */
+  readonly execute: BlockAction<never>["execute"];
+};
 
 /** BlockDefinition pipeline 处理器。 */
 export type BlockPipelineHook<TValue extends BlockJsonValue = BlockJsonValue> = (input: {
@@ -248,7 +256,7 @@ export interface BlockDefinition {
   /** BlockDefinition 用途说明。 */ readonly description: string;
   /** BlockDefinition Action 集合。 */ readonly actions?: BlockActions;
   /** 同一 Block 输出的观察源声明；不会自动变为模型工具。 */
-  readonly watches?: import("./BlockWatch.js").BlockWatches;
+  readonly events?: import("./BlockWatch.js").BlockEvents;
   /** 按会话用途禁止发现和执行动作，值为给调用者的拒绝说明。 */
   readonly blocked_session_kinds?: Readonly<Record<string, string>>;
   /** 在 Session 运行时检查点调用的处理器。 */
@@ -282,7 +290,7 @@ export interface CityBlockRegistration {
 export type BlockState = "initializing" | "ready" | "error" | "disposing" | "cleanup_failed";
 
 /** BlockDefinition 可观察快照。 */
-export interface BlockSnapshot extends BlockRuntimeOrigin, Pick<BlockView, "actions" | "watches"> {
+export interface BlockSnapshot extends BlockRuntimeOrigin, Pick<BlockView, "actions" | "events"> {
   /** BlockDefinition 稳定 ID。 */ readonly name: string;
   /** BlockDefinition 用户可见标题。 */ readonly title: string;
   /** BlockDefinition 用途说明。 */ readonly description: string;
@@ -310,7 +318,7 @@ export interface BlockView extends BlockRuntimeOrigin {
   /** BlockDefinition 标题。 */ readonly title: string;
   /** BlockDefinition 描述。 */ readonly description: string;
   /** Action ID 列表。 */ readonly actions: string[];
-  /** 模块声明的观察源名称，按稳定顺序列出。 */ readonly watches: string[];
+  /** 模块声明的观察源名称，按稳定顺序列出。 */ readonly events: string[];
   /** Pipeline 点列表。 */ readonly pipelines: string[];
   /** Guard 点列表。 */ readonly guards: string[];
   /** Effect 点列表。 */ readonly effects: string[];
@@ -338,6 +346,6 @@ export interface BlockReadView extends BlockRuntimeOrigin {
   /** BlockDefinition ID。 */ readonly name: string;
   /** BlockDefinition 标题。 */ readonly title: string;
   /** BlockDefinition 描述。 */ readonly description: string;
-  /** 观察源的公开契约，不包含活跃连接或可执行函数。 */ readonly watches: import("./BlockWatch.js").BlockWatchView[];
+  /** 观察源的公开契约，不包含活跃连接或可执行函数。 */ readonly events: import("./BlockWatch.js").BlockWatchView[];
   /** Action 元数据。 */ readonly actions: BlockActionReadView[];
 }

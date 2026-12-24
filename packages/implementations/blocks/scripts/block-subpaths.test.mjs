@@ -139,3 +139,38 @@ test("memory 子路径导出 Provider 与 Storage Adapter", async () => {
   assert.equal(typeof memory_module.FileMemoryStorageAdapter, "function");
   assert.equal(typeof memory_module.get_default_file_memory_root_path, "function");
 });
+
+/** 验证真实工具响应，而非只检查声明了校验器。 */
+test("内建动作的按需索引与 Prompt 输入契约一致", async () => {
+  const { create_builtin_block_registrations } = await import("../bin/index.js");
+  const { compile_block_tool } = await import("../../../city/bin/block/core/BlockCompiler.js");
+  const { export_prompt_block } = await import("../../../city/bin/block/PromptBlock.js");
+  const registrations = create_builtin_block_registrations({ platform_root_path: process.cwd() });
+  for (const name of ["github", "email", "messenger", "web"]) {
+    const { block } = registrations.find(entry => entry.block.name === name);
+    const tool = compile_block_tool({ block, use: fn => fn() }, {});
+    const { output } = await tool.execute({}, { interactions: { redact_secret_values: value => value } });
+    const prompt = export_prompt_block(block, {}, () => { throw new Error("index only"); });
+    assert.equal(output.data.actions.length, Object.keys(block.actions).length);
+    if (name === "email") {
+      const [received] = output.data.events;
+      assert.equal(received.name, "received");
+      assert.deepEqual(received.input.required, ["account_id"]);
+      assert.deepEqual(Object.keys(received).sort(), ["description", "input", "name"]);
+      const approval = action => output.data.actions.find(item => item.action === action).approval;
+      assert.equal(approval("send"), true);
+      assert.equal(approval("reply"), true);
+      assert.equal(approval("mark_read"), false);
+    }
+    if (name === "github") assert.match(output.data.actions[0].returns, /incomplete.*failed.*gap/);
+    for (const { action, input_schema } of output.data.actions) {
+      assert.ok(input_schema?.properties, `${name}.${action}`);
+      assert.deepEqual(input_schema, prompt.actions[action].input_schema);
+      if (name === "github") {
+        assert.deepEqual(input_schema.required, ["repo"]);
+        assert.equal(input_schema.properties.include_ci.type, "boolean");
+        assert.equal(input_schema.additionalProperties, false);
+      }
+    }
+  }
+});

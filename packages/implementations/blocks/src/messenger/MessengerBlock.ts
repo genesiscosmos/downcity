@@ -27,7 +27,7 @@ import { create_messenger_agent_actions } from "./runtime/MessengerAgentActions.
 export class MessengerBlock implements BlockDefinition {
   /** Block 稳定 ID。 */
   readonly name = "messenger";
-  readonly watches = { received: received_watch(() => this.require_runtime().received) };
+  readonly events = { received: received_watch(() => this.require_runtime().received) };
 
   /** 宿主按所有者端口注册，引用与入口关闭均由 Messenger Runtime 负责。 */
   get agent_resources() { return this.require_runtime().agent_resources; }

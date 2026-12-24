@@ -2,7 +2,12 @@
  * City 为每个已绑定 Agent 维护一份可重建索引。接收与变更串行落盘；执行只经过 Work Session，
  * 不在存储事务里等待模型、Block 或审批。同一规则串行，主体内不同规则有界并行。
  */
+import { run_subscription } from "@downcity/agent";
 import { HookQueue } from "./HookQueue.js";
+import { isDeepStrictEqual } from "node:util";
+import { checkpoint } from "./HookStore.js";
+import { WorkerRuntime } from "../block/projects/WorkerRuntime.js";
+import { subscription_module } from "./SubscriptionModule.js";
 import { bind_watch } from "./HookWatch.js";
 import { randomUUID } from "node:crypto";
 import type { Agent, AgentHooks, AgentHookView, SessionProgramExecutor } from "@downcity/agent";
@@ -47,7 +52,7 @@ function source_state(item: HookRecord): AgentHookView["state"] {
   return "watching";
 }
 
-export class AgentHookRuntime {
+export class SubscriptionRuntime {
   private readonly store: HookStore;
   private readonly items = new Map<string, HookRecord>();
   private readonly stops = new Map<string, () => void>();
@@ -74,11 +79,26 @@ export class AgentHookRuntime {
       list: () => this.serial(async () => [...this.items.values()].map(item => this.view(item))),
       save: async (input, expected) => {
         const rule = hook_rule.parse(input);
+        const source = typeof rule.action === "object" && "subscription" in rule.action ? rule.action.subscription : undefined;
         return await this.serial(async () => {
           const previous = this.items.get(rule.id);
           if (previous?.version !== expected) throw new Error("hook_version_conflict");
+          const old_action = previous?.rule.action;
+          const old_source = typeof old_action === "object" && "subscription" in old_action ? old_action.subscription : undefined;
+          if (previous && (source !== undefined) !== (old_source !== undefined)) {
+            throw new Error("subscription_name_conflict");
+          }
           if (previous && previous.rule.workspace_id !== rule.workspace_id) throw new Error("hook_workspace_mismatch");
-          if (!rule.paused) {
+          // 暂停旧版本不依赖事件源是否仍在线；暂停期间提交的新源码仍须通过完整校验。
+          const changed_source = source !== undefined && source !== old_source;
+          if (source !== undefined) {
+            const module = subscription_module(source);
+            if (module.name !== rule.id || !isDeepStrictEqual(module.on, rule.on) || rule.filter || rule.deadline) {
+              throw new Error("subscription_binding_mismatch");
+            }
+            if (changed_source) WorkerRuntime.validate(module.code);
+          }
+          if (!rule.paused || changed_source) {
             this.check(rule);
             if (is_clock(rule.on) && rule.on.watch === "clock.at" && Date.parse(rule.on.at) <= Date.now()) throw new Error("hook_time_passed");
           }
@@ -221,6 +241,15 @@ export class AgentHookRuntime {
       const controller = new AbortController();
       const stop = Promise.resolve(watch.start({
         input, after: item.cursor,
+        belongs_to: (agent_id, workspace_id) => agent_id === this.agent.id && workspace_id === item.rule.workspace_id,
+        ...(!watch.journal ? {
+          checkpoint: item.checkpoint,
+          save_checkpoint: (position: string) => this.serial(async () => {
+            if (controller.signal.aborted || !this.current(item) || this.host.watch(on.watch) !== watch) return;
+            const current = this.items.get(id)!;
+            if (current.checkpoint !== position) await this.replace(id, { ...current, checkpoint: checkpoint.parse(position) });
+          }),
+        } : {}),
         abort_signal: controller.signal,
         emit: async event => {
           if (!controller.signal.aborted && this.host.watch(on.watch) === watch) {
@@ -257,9 +286,11 @@ export class AgentHookRuntime {
       if (event.cursor === undefined || current.cursor === undefined || !Number.isSafeInteger(event.cursor)) throw new Error("hook_cursor_invalid");
       if (event.cursor <= current.cursor) return;
     }
+    const progress = source?.journal ? { cursor: event.cursor }
+      : event.checkpoint !== undefined ? { checkpoint: checkpoint.parse(event.checkpoint) } : {};
     const occurrence = deadline ? `${event.id}:deadline` : event.id;
     if (current.runs.some(run => run.occurrence === occurrence && (is_clock(rule.on) || run.version === version))) {
-      if (source?.journal) await this.replace(rule.id, { ...current, cursor: event.cursor });
+      if (source?.journal || event.checkpoint !== undefined) await this.replace(rule.id, { ...current, ...progress });
       return;
     }
     // 截止只处理同版已命中的日期，不再用截止时间匹配开工过滤条件。
@@ -283,7 +314,7 @@ export class AgentHookRuntime {
       if (event.ref !== undefined) run.event_ref = event.ref;
     }
     const runs = recent([run, ...current.runs]);
-    await this.replace(rule.id, { ...current, runs, ...(source?.journal ? { cursor: event.cursor } : {}) });
+    await this.replace(rule.id, { ...current, runs, ...progress });
     this.unavailable.delete(rule.id);
     if (is_clock(rule.on) && rule.on.watch === "clock.at") {
       this.stops.get(rule.id)?.();
@@ -364,61 +395,68 @@ export class AgentHookRuntime {
         await this.update(item, run, { status: "failed", error: "hook_start_incomplete" });
         return;
       }
-      const session = await this.agent.sessions.ensure_session({ creation_key: start?.request_id ?? run.request_id, workspace });
-      session_id = session.id;
-      if (!this.current(item)) return;
-      if ((run.session_id && run.session_id !== session.id) || (start && start.session_id !== session.id)) throw new Error("hook_session_changed");
-      const controller = new AbortController();
-      this.active.set(item.rule.id, { record: item, run, controller, session_id });
-      const submit = async (request_id: string, data: import("@downcity/type").JsonValue) => {
-        // 已持久交接恢复时 Session 不再进入程序阶段，提交前也要核对当前授权和程序版本。
-        if (!this.current(item)) throw new Error("hook_revoked");
-        this.check(item.rule);
-        const request = { request_id, program_ref: { id: program_id(item), version: item.version }, data, abort_signal: controller.signal };
-        const handle = run.phase === "deadline" ? await submit_deadline(session, request, controller.signal,
-          busy => { if (busy) this.waiting.add(item.rule.id); else this.waiting.delete(item.rule.id); })
-          : await session.execute(request);
-        if (request_id === run.request_id) stage = "hook_result_unknown";
-        // 取消只针对本次受理的 Turn，不能误停随后到达的协作者回调。
-        const stop = () => { void session.stop(handle.id).catch(() => undefined); };
-        controller.signal.addEventListener("abort", stop, { once: true });
-        if (controller.signal.aborted) stop();
-        const result = await handle.finished.finally(() => controller.signal.removeEventListener("abort", stop));
-        return { id: handle.id, result };
-      };
-      stage = "hook_submission_failed";
-      const { id, result } = await submit(run.request_id, {
-        id: event.id, occurred_at: event.occurred_at, fields: event.fields, ...(event.ref ? { ref: event.ref } : {}),
-        ...(run.phase ? { phase: run.phase } : {}),
+      await run_subscription({ ...event, occurred_at: run.occurred_at }, {
+        current: () => this.current(item),
+        target: async () => {
+          const session = await this.agent.sessions.ensure_session({ creation_key: start?.request_id ?? run.request_id, workspace });
+          session_id = session.id;
+          return session;
+        },
+        execute: async (event, session) => {
+          if ((run.session_id && run.session_id !== session.id) || (start && start.session_id !== session.id)) throw new Error("hook_session_changed");
+          const controller = new AbortController();
+          this.active.set(item.rule.id, { record: item, run, controller, session_id: session.id });
+          const submit = async (request_id: string, data: import("@downcity/type").JsonValue) => {
+            // 已持久交接恢复时 Session 不再进入程序阶段，提交前也要核对当前授权和程序版本。
+            if (!this.current(item)) throw new Error("hook_revoked");
+            this.check(item.rule);
+            const request = { request_id, program_ref: { id: program_id(item), version: item.version }, data, abort_signal: controller.signal };
+            const handle = run.phase === "deadline" ? await submit_deadline(session, request, controller.signal,
+              busy => { if (busy) this.waiting.add(item.rule.id); else this.waiting.delete(item.rule.id); })
+              : await session.execute(request);
+            if (request_id === run.request_id) stage = "hook_result_unknown";
+            // 取消只针对本次受理的 Turn，不能误停随后到达的协作者回调。
+            const stop = () => { void session.stop(handle.id).catch(() => undefined); };
+            controller.signal.addEventListener("abort", stop, { once: true });
+            if (controller.signal.aborted) stop();
+            const result = await handle.finished.finally(() => controller.signal.removeEventListener("abort", stop));
+            return { id: handle.id, result };
+          };
+          stage = "hook_submission_failed";
+          const { id, result } = await submit(run.request_id, {
+            id: event.id, occurred_at: event.occurred_at, fields: event.fields, ...(event.ref ? { ref: event.ref } : {}),
+            ...(run.phase ? { phase: run.phase } : {}),
+          });
+          if (!this.current(item)) return;
+          if (!this.items.get(item.rule.id)?.runs.some(entry => entry.request_id === run.request_id && unfinished(entry))) return;
+          let delivery_id: string | undefined;
+          if (result.success && run.phase === "deadline" && item.rule.deadline?.messenger) {
+            stage = "hook_delivery_unconfirmed";
+            if (!result.text?.trim()) throw new Error("hook_report_empty");
+            this.active.set(item.rule.id, { record: item, run, controller, session_id: session.id, report: result.text });
+            const read_result = async (phase: "delivery" | "receipt") => {
+              const receipt = await submit(`${run.request_id}:${phase}`, { source_turn: id });
+              if (!receipt.result.success) throw new Error("hook_delivery_failed");
+              return report_receipt.parse(JSON.parse(receipt.result.text));
+            };
+            // 已受理的交付轮无结果时，只能查 Outbox。不能用新的执行身份重新发送。
+            const accepted = await read_result("delivery").catch(error => {
+              if (run.status !== "running" || !this.current(item) || controller.signal.aborted) throw error;
+              this.active.set(item.rule.id, { record: item, run, controller, session_id: session.id, report: null });
+              return read_result("receipt");
+            });
+            if (!this.current(item)) return;
+            delivery_id = accepted.delivery_id;
+            if (accepted.status === "failed") {
+              await this.update(item, run, { status: "failed", error: "hook_delivery_unconfirmed", delivery_id });
+              return;
+            }
+          }
+          stage = "hook_settlement_failed";
+          await this.update(item, run, { session_id, turn_id: id, ...(delivery_id ? { delivery_id } : {}), status: result.success ? "done" : "failed",
+            ...(!result.success ? { error: run.status === "running" ? "hook_result_unconfirmed" : "hook_turn_failed" } : {}) });
+        },
       });
-      if (!this.current(item)) return;
-      if (!this.items.get(item.rule.id)?.runs.some(entry => entry.request_id === run.request_id && unfinished(entry))) return;
-      let delivery_id: string | undefined;
-      if (result.success && run.phase === "deadline" && item.rule.deadline?.messenger) {
-        stage = "hook_delivery_unconfirmed";
-        if (!result.text?.trim()) throw new Error("hook_report_empty");
-        this.active.set(item.rule.id, { record: item, run, controller, session_id, report: result.text });
-        const read_result = async (phase: "delivery" | "receipt") => {
-          const receipt = await submit(`${run.request_id}:${phase}`, { source_turn: id });
-          if (!receipt.result.success) throw new Error("hook_delivery_failed");
-          return report_receipt.parse(JSON.parse(receipt.result.text));
-        };
-        // 已受理的交付轮无结果时，只能查 Outbox。不能用新的执行身份重新发送。
-        const accepted = await read_result("delivery").catch(error => {
-          if (run.status !== "running" || !this.current(item) || controller.signal.aborted) throw error;
-          this.active.set(item.rule.id, { record: item, run, controller, session_id: session.id, report: null });
-          return read_result("receipt");
-        });
-        if (!this.current(item)) return;
-        delivery_id = accepted.delivery_id;
-        if (accepted.status === "failed") {
-          await this.update(item, run, { status: "failed", error: "hook_delivery_unconfirmed", delivery_id });
-          return;
-        }
-      }
-      stage = "hook_settlement_failed";
-      await this.update(item, run, { session_id, turn_id: id, ...(delivery_id ? { delivery_id } : {}), status: result.success ? "done" : "failed",
-        ...(!result.success ? { error: run.status === "running" ? "hook_result_unconfirmed" : "hook_turn_failed" } : {}) });
     } catch (error) {
       if (!this.current(item)) return;
       if (stage === "hook_settlement_failed") throw error;

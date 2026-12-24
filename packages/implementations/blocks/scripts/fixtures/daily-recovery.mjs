@@ -72,7 +72,7 @@ async function settled(phase) {
 
 if (mode !== "recover") {
   const timers = new Map();
-  city.blocks.get("clock").watches.daily.start = source => {
+  city.blocks.get("clock").events.daily.start = source => {
     timers.set(source.input.time, source);
     return () => timers.delete(source.input.time);
   };

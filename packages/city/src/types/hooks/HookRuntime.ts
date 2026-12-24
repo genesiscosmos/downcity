@@ -47,4 +47,4 @@ export interface HookDelivery {
 
 /** 城市核对真实调用者及资源权限后，只返回当前主体自己的规则入口。 */
 export type ResolveChatHooks = (context: import("../../block/index.js").BlockContext,
-  workspace_id: string) => Pick<import("@downcity/agent").Agent, "hooks" | "sessions">;
+  workspace_id: string) => Pick<import("@downcity/agent").Agent, "hooks" | "sessions" | "subscriptions">;

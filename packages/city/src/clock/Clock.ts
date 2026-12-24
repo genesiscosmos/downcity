@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import type { ClockSource } from "@downcity/agent";
-import type { BlockDefinition, BlockWatchSource, BlockWatches } from "../block/index.js";
+import type { BlockDefinition, BlockWatchSource, BlockEvents } from "../block/index.js";
 import type { ClockEvent, ClockReceiver, DailyOptions } from "../types/clock/Clock.js";
 import { CronTriggerEngine } from "./CronTrigger.js";
 
@@ -64,7 +64,7 @@ export class CityClock implements BlockDefinition {
   private readonly stops = new Map<string, () => void>();
   private readonly cron = new CronTriggerEngine();
 
-  readonly watches = {
+  readonly events = {
     at: {
       description: "One ISO 8601 instant with an explicit UTC offset.",
       input: { type: "object", required: ["at"], properties: { at: { type: "string", format: "date-time" } }, additionalProperties: false },
@@ -96,7 +96,7 @@ export class CityClock implements BlockDefinition {
         return () => this.cron.unregister(id);
       },
     },
-  } satisfies BlockWatches;
+  } satisfies BlockEvents;
 
   async initialize(): Promise<void> {
     if (this.disposed) throw new Error("clock_disposed");
@@ -126,7 +126,7 @@ export class CityClock implements BlockDefinition {
           await Promise.allSettled([...group].map(send => send(fact)));
         },
       };
-      const watch = on.watch === "clock.at" ? this.watches.at : this.watches.daily;
+      const watch = on.watch === "clock.at" ? this.events.at : this.events.daily;
       const stop = watch.start(source);
       this.receivers.set(key, group);
       this.stops.set(key, () => { controller.abort(); stop(); });

@@ -363,3 +363,5 @@ export type { JsonObject, JsonPrimitive, JsonValue } from "@downcity/type";
 export { resolve_session_id } from "./utils/ResolveSessionId.js";
 
 export type * from "./types/agent/AgentHook.js";
+export type * from "./types/agent/AgentSubscription.js";
+export { run_subscription, decide_subscription } from "./Subscription.js";

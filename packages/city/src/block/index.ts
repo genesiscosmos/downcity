@@ -5,10 +5,13 @@
  * Block 模块声明能力，City 统一编译工具、装配检查点并管理生命周期。
  */
 
+export { Event, event } from "./authoring/Event.js";
+export { Block, action } from "./authoring/Block.js";
 export { create_action } from "./runtime.js";
 export { builtin_block, block_origin } from "./BlockOrigin.js";
 export type { BlockActionRef } from "@downcity/agent";
 export type * from "./types/BlockWatch.js";
+export { create_event } from "./BlockEvent.js";
 export { BlockResources } from "./BlockResources.js";
 export { DESKTOP_REACT_RENDERER_PROTOCOL, DESKTOP_RENDERER_PROTOCOLS, select_block_renderer, validate_block_renderers, block_renderer_files } from "./RendererBindings.js";
 export type { BlockRendererBinding, BlockRendererBindings, BlockRendererSelection } from "./types/BlockRendererBinding.js";

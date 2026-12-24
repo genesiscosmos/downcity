@@ -4,7 +4,7 @@ import type { BlockProjects } from "./BlockProjects.js";
 import { project_id, project_schema, project_version, version } from "./BlockProject.js";
 
 import { fixtures } from "./ProjectResources.js";
-const preview = z.strictObject({ fixtures, project: project_schema, inputs: z.record(z.string(), z.json()), samples: z.record(z.string(), z.json()).default({}) });
+const preview = z.strictObject({ fixtures, project: project_schema, inputs: z.record(z.string(), z.json()).default({}), samples: z.record(z.string(), z.json()).default({}) });
 const inspect = z.strictObject({ id: project_id, version: version.optional(), offset: z.int().nonnegative().default(0) });
 const install = z.strictObject({ project: project_schema, approved_version: version });
 const change = z.strictObject({ id: project_id, expected_version: version, affected_rules: z.int().nonnegative() });

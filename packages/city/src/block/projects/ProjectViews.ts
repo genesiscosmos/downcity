@@ -19,7 +19,7 @@ const declaration = z.strictObject({
 export type ProjectViews = z.infer<typeof declaration>;
 
 /** 只接受有限深度的字符串、数组和对象。拒绝展开、方法、计算属性和重复字段。 */
-function literal(node: ts.Expression, depth = 0): unknown {
+export function literal(node: ts.Expression, depth = 0): unknown {
   if (depth > 6) throw new Error("project_view_depth");
   if (ts.isStringLiteral(node)) return node.text;
   if (ts.isArrayLiteralExpression(node)) return node.elements.map(child => literal(child, depth + 1));
@@ -52,7 +52,7 @@ export function view_contract(project: BlockProject, module: WorkerModuleManifes
   function require_action(name: string, op: "list" | "get" | "put", keys: string[]) {
     const action = module.actions.find(value => value.name === name);
     const uses = op === "put" ? [`${table}.get`, `${table}.put`] : [`${table}.${op}`];
-    if (!action?.input || actions.includes(name) || action.access !== (op === "put" ? "write" : "read")
+    if (!action?.input || action.http || actions.includes(name) || action.access !== (op === "put" ? "write" : "read")
       || !isDeepStrictEqual([...(action.uses ?? [])].sort(), uses) || !isDeepStrictEqual(Object.keys(action.input).sort(), [...keys].sort())
       || (op === "list" && (action.input.after !== "string" || action.output))
       || (op !== "list" && (action.input[main.key] !== "string" || (action.output && !isDeepStrictEqual(action.output, fields))))) {

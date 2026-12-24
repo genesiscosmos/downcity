@@ -69,8 +69,16 @@ test("default Block, declared read and anonymous paginated REST request", async 
 
 test("reject invalid repositories and extra options, propagate caller cancellation", async t => {
   const calls = mock_http(t);
+  const root = await mkdtemp(join(tmpdir(), "github-input-"));
+  const city = new City({ name: "input", storage: new LocalStorageProvider(root), blocks: [new GitHubBlock()] }).host;
+  t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
+  await city.blocks.settled();
   for (const input of [{ repo: "a/.." }, { repo: "a/%2f" }, { repo: "https://github.com/a/b" }, { repo, url: "other" }]) {
-    await assert.rejects(list(input));
+    const result = await city.block_runtime.run_action({
+      block: "github", action: "list_open_prs", payload: input, site: { agent_id: "owner" },
+    });
+    assert.equal(result.success, false);
+    assert.match(JSON.stringify(result), /Invalid payload for github\.list_open_prs/);
   }
   await assert.rejects(list({ repo }, AbortSignal.abort()), { name: "AbortError" });
   assert.equal(calls.length, 0);
@@ -123,8 +131,8 @@ test("published preview, installation and Hook: done for empty and gap; ask only
   const engine = new WorkerRuntime();
   t.after(() => engine.close());
   const signal = new AbortController().signal;
-  const { body } = compile_worker_module(preview.project.files);
-  const run = read => engine.action(preview.project, body, "check", preview.inputs.check, read, signal);
+  const { body, actions: [manifest] } = compile_worker_module(preview.project.files);
+  const run = read => engine.action(preview.project, body, "check", preview.inputs.check, read, signal, manifest);
   const empty = await run(async request => preview.samples[`${request.block}.${request.action}`]);
   assert.equal(empty.handoff, undefined);
   assert.equal(empty.data.candidates, 0);
@@ -174,7 +182,7 @@ test("PR 巡查进入 Work Session，无候选和查询失败均不调用模型"
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.blocks.settled();
   let clock;
-  city.blocks.get("clock").watches.daily.start = source => { clock = source; return () => {}; };
+  city.blocks.get("clock").events.daily.start = source => { clock = source; return () => {}; };
   const check = () => {};
   const project = structuredClone(preview.project);
   await city.projects.preview(project, structuredClone(preview.inputs), structuredClone(preview.samples), agent.id, new AbortController().signal, check);

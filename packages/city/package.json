@@ -1,6 +1,6 @@
 {
   "name": "@downcity/city",
-  "version": "1.5.59",
+  "version": "1.5.60",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -67,6 +67,10 @@
     "./local": {
       "types": "./bin/local/index.d.ts",
       "import": "./bin/local/index.js"
+    },
+    "./block/build": {
+      "types": "./bin/block/build.d.ts",
+      "import": "./bin/block/build.js"
     },
     "./block": {
       "types": "./bin/block/index.d.ts",

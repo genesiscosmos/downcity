@@ -2,14 +2,17 @@
  * 每个 City 一份隔离 Block 目录。草稿与生效版本分离，管理变更串行，执行不持有管理锁。
  * 工程编译为标准 BlockDefinition。只在隔离执行器内执行源码，调用身份由真实 Work Session 或本机页面宿主绑定。
  */
+import { z } from "zod";
 import type { SessionProgramRef, SessionProgramResult, StorageProvider } from "@downcity/type";
 import type { CityBlocks } from "../../city/types/CityBlock.js";
 import { block_origin, set_block_origin } from "../BlockOrigin.js";
 import { bind_session_adapter } from "../BlockTarget.js";
 import type { BlockDefinition, BlockJsonValue } from "../index.js";
+import { method_input } from "../authoring/Signature.js";
 import { compile_worker_module } from "../WorkerModule.js";
-import { project_name, project_version, project_schema, run_input, schema,
+import { declared_reads, project_name, project_version, project_schema, run_input, schema,
   type BindRead, type BlockProject, type ProjectCatalog, type Revision } from "./BlockProject.js";
+import { project_events } from "./ProjectEvents.js";
 import { page_runtime, page_request, type PageHost } from "./ProjectPageRuntime.js";
 import { view_contract, validate_view_result } from "./ProjectViews.js";
 import { ProjectStore } from "./ProjectStore.js";
@@ -19,6 +22,9 @@ import { bind_plan_approval } from "../core/BlockActionApproval.js";
 import { object_schema, validate_actions, type Fixtures } from "./ProjectResources.js";
 import { begin_access, next_binding, workspace_scope } from "./ProjectAccess.js";
 import { ProjectRecords } from "./ProjectRecords.js";
+import { ProjectNetwork, type NetworkPort } from "./ProjectNetwork.js";
+import { stream_events, run_stream } from "./ProjectStreams.js";
+import { ServiceInstances } from "./ServiceInstance.js";
 import { WorkerRuntime } from "./WorkerRuntime.js";
 
 /** 只允许显式声明为只读且无需审批的 Action；生成程序永远不能递归调用生成程序。 */
@@ -31,7 +37,6 @@ export function assert_readable(block: BlockDefinition | null, action: string): 
 
 export class BlockProjects {
   private readonly store: ProjectStore;
-  private readonly engine = new WorkerRuntime();
   /** 注册表会等待在途调用结束；替换前先中止该实例尚未提交的计划。 */
   private readonly lifetimes = new WeakMap<BlockDefinition, AbortController>();
   private readonly page_listeners = new Set<(id: string) => void>();
@@ -46,6 +51,8 @@ export class BlockProjects {
     }
   }
   private readonly pages = new WeakMap<BlockDefinition, ReturnType<typeof page_runtime>>();
+  private readonly services = new WeakMap<BlockDefinition, ReturnType<ServiceInstances["create"]>>();
+  private readonly shutdown = new AbortController();
   private readonly installed = new Map<string, BlockDefinition>();
   private catalog: ProjectCatalog = { versions: [], active: {}, disabled: {} };
   private chain: Promise<void>;
@@ -60,10 +67,21 @@ export class BlockProjects {
       hooks: string[];
       /** 其他已装载主体或项目的引用数，不泄露其规则名。 */
       other_count: number;
-    }>) {
+    }>, private readonly engine = new WorkerRuntime(),
+    private readonly network: NetworkPort = new ProjectNetwork()) {
     this.store = new ProjectStore(storage);
     this.ready = this.restore().catch(() => { this.broken = true; });
     this.chain = this.ready;
+  }
+
+  /** 恢复、正式提交和回滚都必须先建立唯一可用实例，再启动外部输入。 */
+  private activate(id: string, block: BlockDefinition) {
+    this.installed.set(id, block);
+    if (this.closed) return;
+    this.services.get(block)?.activate(this.network, this.lifetimes.get(block)!.signal, () => {
+      if (this.installed.get(id) !== block) throw new Error("block_instance_changed");
+      this.check_active(id, block.version!);
+    });
   }
 
   private async restore(): Promise<void> {
@@ -72,9 +90,9 @@ export class BlockProjects {
       if (this.closed) return;
       // 与宿主同名时不接管该名称；目录保留不可用状态供管理者查看和停用。
       try {
-        const block = this.definition(this.revision(id, this.catalog.active[id]!));
+        const block = this.definition(this.revision(id, this.catalog.active[id]!), "approved");
         await this.blocks.add(block);
-        this.installed.set(id, block);
+        this.activate(id, block);
       } catch { continue; }
     }
   }
@@ -88,8 +106,16 @@ export class BlockProjects {
     return result;
   }
 
-  private check_reads(source: Pick<BlockProject, "reads">): void {
-    for (const read of source.reads) assert_readable(this.blocks.get(read.block), read.action);
+  /** 缓存不可变快照的静态依赖；每次调用仍按当前注册实例复核可读性。 */
+  private readonly dependencies = new WeakMap<BlockProject, ReturnType<typeof declared_reads>>();
+
+  private check_reads(source: BlockProject | Required<Pick<BlockProject, "reads">>) {
+    let reads = source.reads;
+    if ("files" in source && !reads) {
+      reads = this.dependencies.get(source) ?? declared_reads(compile_worker_module(source.files, "approved").actions);
+      this.dependencies.set(source, reads);
+    }
+    for (const read of reads ?? []) assert_readable(this.blocks.get(read.block), read.action);
   }
 
   private revision(id: string, version: string): Revision {
@@ -108,25 +134,38 @@ export class BlockProjects {
   }
 
   private available(id: string, version: string): boolean {
-    try { this.check_active(id, version); return true; } catch { return false; }
+    try {
+      this.check_active(id, version);
+      const runtime = this.services.get(this.installed.get(id)!)?.runtime;
+      return !runtime || runtime.state === "running";
+    } catch { return false; }
   }
 
   /** 所有 Action 都经同一 Registry，声明由静态编译器读取，真实调用才绑定读取端口。 */
-  private definition(entry: Revision): BlockDefinition {
+  private definition(entry: Revision, mode: "new" | "approved"): BlockDefinition {
     const id = project_name(entry);
     const { version } = entry;
     const project = "project" in entry ? entry.project : undefined;
-    const module = project && compile_worker_module(project.files);
+    const module = project && compile_worker_module(project.files, mode);
     const actions: NonNullable<BlockDefinition["actions"]> = Object.create(null);
-    const block: BlockDefinition = {
+    const service = module?.service && ServiceInstances.for_city(this.blocks).create(id, version, module, false, actions);
+    const channel = project_events(module?.events, version, () =>
+      this.catalog.active[id] === version ? this.catalog.bindings?.[id]?.grants ?? [] : []);
+    const block: BlockDefinition = service?.block ?? {
+      events: { ...channel.events, ...stream_events(module?.streams ?? {}, id, version, module?.body ?? "",
+        this.engine, this.network, () => this.lifetimes.get(block)!.signal, () => {
+          this.check_active(id, version);
+          if (this.installed.get(id) !== block) throw new Error("block_instance_changed");
+        }) },
       name: id, title: module?.title ?? id, description: module?.description ?? id, actions,
     };
+    if (service) this.services.set(block, service);
     this.lifetimes.set(block, new AbortController());
     if (project && module) {
-      validate_actions(project, module.actions);
+      validate_actions(project, module.actions, !!module.service);
       const contract = view_contract(project, module);
       if (contract) this.pages.set(block, page_runtime(project, version, module, contract, this.store, this.engine,
-        () => this.lifetimes.get(block)!.signal));
+        () => this.lifetimes.get(block)!.signal, channel.committed));
     }
     const manifests: readonly import("../WorkerModule.js").WorkerActionManifest[] = module?.actions ?? [
       { name: "run", access: "read", description: "Run an approved historical version." },
@@ -137,7 +176,9 @@ export class BlockProjects {
       actions[name] = {
         access, description, timeout_ms: write ? 180000 : 20000,
         ...(write ? { approval: "always" as const } : {}),
-        ...(!project ? { input_schema: schema(run_input) } : manifest.input ? { input_schema: schema(object_schema(manifest.input)) } : {}),
+        ...(!project ? { input_schema: schema(run_input) }
+          : manifest.signature ? { input_schema: schema(method_input(manifest.signature)) }
+          : manifest.input ? { input_schema: schema(object_schema(manifest.input)) } : {}),
         execute: async ({ context, input }) => {
           const signal = AbortSignal.any([context.call.abort_signal, this.lifetimes.get(block)!.signal]);
           const check = () => {
@@ -148,6 +189,11 @@ export class BlockProjects {
           check();
           const port = await this.bind(context, write);
           check();
+          if (service) {
+            const data = await service.invoke(manifest.signature!, input, signal);
+            check();
+            return { success: true, data };
+          }
           const read: typeof port = (request, signal) => { check(); return port(request, signal); };
           if ("project" in entry) {
             const data = entry.project.resources ? begin_access(this.store, entry.project, version, manifest,
@@ -156,16 +202,20 @@ export class BlockProjects {
             await data?.check();
             const receipt = await data?.existing();
             if (receipt) return { success: true, data: { already_committed: true, receipt } };
-            const result = await this.engine.action(entry.project, module!.body, name, input, read, signal, manifest, data?.records);
+            const result = await this.engine.action(entry.project, module!.body, name, input, read, signal, manifest, data?.records,
+              manifest.http ? async abort => {
+                check();
+                return this.network.get(manifest.http!, id, version, input, abort);
+              } : undefined);
             check();
             if (!result.success) return result;
-            const operation_id = await data?.finish();
+            const operation_id = await data?.finish(channel.committed);
             if (operation_id && module?.views) this.changed(id);
             return operation_id ? { ...result, message: `committed: ${operation_id}` } : result;
           }
           const legacy = run_input.parse(input);
           if (legacy.version !== version) throw new Error("project_version_unavailable");
-          const data = await this.engine.legacy(entry.source, legacy.data, read, signal);
+          const data = await this.engine.program(entry.source, legacy.data, read, signal);
           check();
           return { success: true, data };
         },
@@ -255,7 +305,9 @@ export class BlockProjects {
         && (manage || this.catalog.active[project_name(item)] === item.version)).reverse();
       const entries = rows.slice(offset, offset + 10).map(item => {
         const id = project_name(item);
-        return { id, version: item.version, active_version: this.catalog.active[id] ?? null,
+        const installed = this.installed.get(id);
+        const runtime = installed && this.catalog.active[id] === item.version && this.services.get(installed)?.runtime;
+        return { id, ...(runtime ? { service_state: runtime.state } : {}), version: item.version, active_version: this.catalog.active[id] ?? null,
           disabled_version: this.catalog.disabled[id] ?? null, available: this.available(id, item.version),
           ...(manage && version ? item : {}) };
       });
@@ -267,10 +319,11 @@ export class BlockProjects {
   async preview(input: BlockProject, inputs: Record<string, BlockJsonValue>, samples: Record<string, BlockJsonValue>,
     author: string, signal: AbortSignal, check: () => void, fixtures: Fixtures = {}) {
     const project = project_schema.parse(input);
-    this.check_reads(project);
     const module = compile_worker_module(project.files);
     const { body, actions } = module;
-    validate_actions(project, actions);
+    validate_actions(project, actions, !!module.service);
+    const reads = declared_reads(actions);
+    this.check_reads({ reads });
     const contract = view_contract(project, module);
     if (!project.resources && Object.keys(fixtures).length) throw new Error("project_resources_required");
     const changes: Record<string, BlockJsonValue> = {};
@@ -278,20 +331,65 @@ export class BlockProjects {
     if (Object.keys(inputs).length !== names.length || names.some(name => !Object.hasOwn(inputs, name))
       || Object.keys(project.instructions ?? {}).some(name => !names.includes(name))) throw new Error("project_action_mismatch");
     const outputs: Record<string, BlockJsonValue> = Object.create(null);
-    for (const manifest of actions) {
+    let websocket: BlockJsonValue | undefined;
+    if (module.service) {
+      check();
+      const preview = ServiceInstances.for_city(this.blocks).create(project.name, project_version(project), module, true);
+      const abort = AbortSignal.any([signal, this.shutdown.signal]);
+      await preview.start(abort);
+      try {
+        if (module.service.socket) {
+          const messages = z.array(z.json()).min(1).max(16).parse(samples.websocket);
+          for (const message of messages) {
+            check();
+            if (Buffer.byteLength(JSON.stringify(message)) > 65536) throw new Error("block_socket_message_limit");
+            await preview.sample(message, abort);
+          }
+          websocket = { ...module.service.socket, events: preview.samples };
+        }
+        for (const method of module.service.methods) {
+          check();
+          const data = await preview.invoke(method, inputs[method.name]!, abort);
+          outputs[method.name] = { success: true, data };
+        }
+      } finally { await preview.stop(); }
+    } else for (const manifest of actions) {
       const { name } = manifest;
+      if (manifest.http && !Object.hasOwn(samples, `http.${name}`)) throw new Error(`project_sample_missing: http.${name}`);
       const records = project.resources && new ProjectRecords(project.resources, manifest.uses ?? [], fixtures);
       check();
       const output = await this.engine.action(project, body, name, inputs[name]!, async request => {
         const key = `${request.block}.${request.action}`;
         if (!Object.hasOwn(samples, key)) throw new Error(`project_sample_missing: ${key}`);
         return samples[key]!;
-      }, signal, manifest, records);
+      }, signal, manifest, records, async () => samples[`http.${name}`]!);
       if (!output.success) throw new Error(`project_preview_failed: ${name}`);
       const diff = records?.seal(manifest.access === "write");
       if (contract) validate_view_result(contract, name, inputs[name], output.data, diff);
       if (diff) changes[name] = diff;
       outputs[name] = output;
+    }
+    const network = Object.fromEntries(actions.filter(item => item.http).map(item => [item.name, item.http!]));
+    const streams: Record<string, BlockJsonValue> = {};
+    for (const [name, spec] of Object.entries(module.streams ?? {})) {
+      check();
+      const { legacy, ...declaration } = spec;
+      if (legacy) throw new Error("project_stream_methods_required: subscribe, receive");
+      const sample = z.union([
+        z.strictObject({ input: z.json(), message: z.json() }),
+        z.strictObject({ input: z.json(), messages: z.array(z.json()).min(1).max(16) }),
+      ]).parse(samples[`websocket.${name}`]);
+      const { frame } = await run_stream(this.engine, body, name, spec, sample.input, signal);
+      let state: BlockJsonValue = null;
+      const events: BlockJsonValue[] = [];
+      for (const message of "messages" in sample ? sample.messages : [sample.message]) {
+        check();
+        const next = await run_stream(this.engine, body, name, spec, sample.input, signal, message, state);
+        state = next.state;
+        events.push(next.event);
+      }
+      if (!events.some(Boolean)) throw new Error(`project_stream_sample_filtered: ${name}`);
+      streams[name] = { ...declaration, frame, ...("messages" in sample ? { events } : { event: events[0]! }) };
     }
     const version = project_version(project);
     return this.serial(async () => {
@@ -304,8 +402,13 @@ export class BlockProjects {
       }
       const active_version = this.catalog.active[project.name] ?? null;
       const previous = active_version && this.revision(project.name, active_version);
-      const before = previous && "project" in previous ? compile_worker_module(previous.project.files).actions : [];
+      const before = previous && "project" in previous ? compile_worker_module(previous.project.files, "approved").actions : [];
       return { block: project.name, version, actions: names, outputs, active_version,
+        ...(websocket ? { websocket } : {}),
+        ...(module.service ? { persistent: true, events: Object.fromEntries(module.service.events.map(event => [event.name, event])) } : {}),
+        ...(reads.length ? { reads } : {}),
+        ...(Object.keys(network).length ? { http: network } : {}),
+        ...(module.events || module.streams ? { events: { ...module.events, ...streams } } : {}),
         ...(contract ? { page: contract } : {}),
         ...(project.resources ? { changes, permissions: { before, after: actions },
           affected_grants: this.catalog.bindings?.[project.name]?.grants.length ?? 0,
@@ -323,7 +426,7 @@ export class BlockProjects {
       const current = binding.grants.find(item => item.agent_id === agent_id && item.workspace_id === workspace_id);
       const revision = this.revision(id, version);
       if (!("project" in revision)) throw new Error("project_resources_required");
-      const available = compile_worker_module(revision.project.files).actions;
+      const available = compile_worker_module(revision.project.files, "approved").actions;
       if (!change) return { id, version, workspace_id, agent_id, generation: binding.generation, actions: current?.actions ?? [], available };
       const actions = change.actions;
       if (binding.generation !== change.generation || new Set(actions).size !== actions.length ||
@@ -389,13 +492,21 @@ export class BlockProjects {
       }
       const previous = this.installed.get(id);
       if (this.blocks.get(id) !== (previous ?? null)) throw new Error("project_name_conflict");
-      const block = this.definition(entry);
+      const block = this.definition(entry, resume ? "approved" : "new");
+      const replace = previous && (this.services.has(previous) || this.services.has(block));
       if (previous) {
         this.lifetimes.get(previous)?.abort();
-        try { await this.blocks.refresh(block, previous); }
-        finally { this.lifetimes.set(previous, new AbortController()); }
-      } else await this.blocks.add(block);
+        if (replace) {
+          if (!await this.blocks.remove(id, previous)) throw new Error("block_instance_changed");
+          this.installed.delete(id);
+        } else {
+          try { await this.blocks.refresh(block, previous); }
+          finally { this.lifetimes.set(previous, new AbortController()); }
+        }
+      }
       try {
+        if (!previous || replace) await this.blocks.add(block);
+        this.shutdown.signal.throwIfAborted();
         check();
         this.check_reads(source);
         const disabled = { ...this.catalog.disabled };
@@ -403,12 +514,25 @@ export class BlockProjects {
         const next = { ...this.catalog, active: { ...this.catalog.active, [id]: version }, disabled, bindings };
         await this.store.save(next);
         this.catalog = next;
-        this.installed.set(id, block);
+        this.activate(id, block);
         if (this.pages.has(block) || (previous && this.pages.has(previous))) this.changed(id);
         return { block: id, version, actions: Object.keys(block.actions!) };
       } catch (error) {
-        if (previous) await this.blocks.refresh(previous, block);
-        else await this.blocks.remove(id, block);
+        this.lifetimes.get(block)?.abort();
+        try {
+          if (previous && !replace) await this.blocks.refresh(previous, block);
+          else {
+            if (this.blocks.get(id) === block) await this.blocks.remove(id, block);
+            // 旧实例已经销毁，必须从仍然生效的批准快照重新创建。
+            if (replace && prior && !this.closed) {
+              const restored = this.definition(prior, "approved");
+              await this.blocks.add(restored);
+              this.activate(id, restored);
+            }
+          }
+        } catch (rollback) {
+          throw new AggregateError([error, rollback], "project_rollback_failed");
+        }
         throw error;
       }
     });
@@ -444,6 +568,7 @@ export class BlockProjects {
 
   async close(): Promise<void> {
     this.closed = true;
+    this.shutdown.abort();
     this.page_listeners.clear();
     for (const block of this.installed.values()) this.lifetimes.get(block)?.abort();
     this.engine.close();

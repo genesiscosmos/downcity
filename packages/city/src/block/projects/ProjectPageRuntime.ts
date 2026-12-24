@@ -1,4 +1,5 @@
 /** Desktop 本机用户调用通道。与 Work 共用 Worker、数据作用域、读集与条件事务；无 Session、Agent 或宿主依赖端口。 */
+import type { project_events } from "./ProjectEvents.js";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -27,7 +28,8 @@ export const page_request = z.discriminatedUnion("op", [
 type Invocation = Extract<z.infer<typeof page_request>, { op: "run" }>;
 
 export function page_runtime(project: BlockProject, version: string, module: WorkerModuleManifest, contract: ViewContract,
-  store: ProjectStore, engine: WorkerRuntime, lifetime: () => AbortSignal) {
+  store: ProjectStore, engine: WorkerRuntime, lifetime: () => AbortSignal,
+  committed: ReturnType<typeof project_events>["committed"]) {
   const id = project.name;
   const generation = randomUUID();
   const summary = { id, generation, version, title: module.title || id, description: module.description || "", contract };
@@ -61,6 +63,7 @@ export function page_runtime(project: BlockProject, version: string, module: Wor
       if (await host.confirm("write", structuredClone({ ...identity, ...diff })) !== true) throw new Error("project_page_cancelled");
       await check();
       await records.commit(fence, operation_id, { ...identity, collection: diff.collection, key: diff.key, committed_at: Date.now() });
+      await committed(workspace_id, action, operation_id, diff.collection, diff.key);
       return { operation_id, record: diff.after };
     },
   };

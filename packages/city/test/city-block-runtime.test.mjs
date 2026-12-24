@@ -28,15 +28,15 @@ class ObservableBlock {
   description = "Observes City lifecycle";
 
   constructor(events) {
-    this.events = events;
+    this.lifecycle_log = events;
   }
 
   initialize() {
-    this.events.push("initialize");
+    this.lifecycle_log.push("initialize");
   }
 
   dispose() {
-    this.events.push("dispose");
+    this.lifecycle_log.push("dispose");
   }
 
   actions = {

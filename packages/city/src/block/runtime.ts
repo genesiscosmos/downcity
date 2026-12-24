@@ -40,9 +40,12 @@ function normalize_input_schema<TInput extends BlockJsonValue>(
 export function create_action<TSchema extends z.ZodTypeAny, TResult extends BlockJsonValue = BlockJsonValue>(
   options: CreateBlockActionOptions<InferZodJson<TSchema>, TResult> & {
     /** 用于推导 payload 的 Zod schema。 */
-    readonly input_schema?: TSchema | BlockActionInputSchema<InferZodJson<TSchema>>;
+    readonly input_schema: TSchema;
   },
-): BlockAction<InferZodJson<TSchema>, TResult>;
+): BlockAction<InferZodJson<TSchema>, TResult> & {
+  /** 归一化后保留原始校验器，供目录识别带输入约束的动作。 */
+  readonly input_schema: { /** 动作的输入校验器。 */ readonly zod: TSchema };
+};
 
 /** 创建不依赖 Zod 推导的 Block Action。 */
 export function create_action<TResult extends BlockJsonValue = BlockJsonValue>(

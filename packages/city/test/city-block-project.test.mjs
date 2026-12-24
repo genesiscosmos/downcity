@@ -14,7 +14,7 @@ export const actions = {
   count: {access: "read", description: "Count", async execute({input}) {return {success:true, data:input.length}}},
   first: {access: "read", description: "First", async execute({input}) {return {success:true, data:input[0]}}}
 };`;
-const project = { name: "stock", files: { "src/block.ts": entry }, reads: [] };
+const project = { name: "stock", files: { "src/block.ts": entry } };
 const inputs = { count: [1,2], first: [false] };
 
 async function fixture(t) {
@@ -90,4 +90,47 @@ test("历史审批目录原样恢复并允许停用，不因目录增加字段�
   await city.blocks.disable({ id: source.id, expected_version: version, affected_rules: 0 });
   const restored = await open();
   assert.equal((await restored.blocks.inspect({ id: source.id, version })).entries[0].disabled_version, version);
+});
+
+/** 重启后只发布事件；不能为没有主动调用需求的来源生成虚拟动作。 */
+test("纯事件工程：无 inputs 即可预览、安装和恢复，空工程与无生产者事件被拒绝", async t => {
+  const open = await fixture(t);
+  const city = await open();
+  const stream = source => ({ name: "prices", files: { "index.ts": source } });
+  for (const source of ['export const title = "Empty"', 'export const events = { changed: { action: "put", description: "missing" } }']) {
+    await assert.rejects(city.blocks.preview({ project: stream(source) }), /project_/);
+  }
+  const project = stream(`export const events = { tick: {
+    description: "Quote", input: {}, output: { cents: "integer" }, websocket: { url: "wss://market.example.com/ticks" },
+    subscribe() { return null }, receive({message}) { return {event: {id: "q", fields: message}} }
+  } }`);
+  const samples = { "websocket.tick": { input: {}, message: { cents: 100 } } };
+  const preview = await city.blocks.preview({ project, samples });
+  assert.deepEqual(preview.actions, []);
+  assert.equal(preview.events.tick.event.fields.cents, 100);
+  const installed = await city.blocks.install({ project, approved_version: preview.version });
+  assert.deepEqual(installed.actions, []);
+  const restored = await open();
+  const block = restored.host.blocks.get("prices");
+  assert.deepEqual(Object.keys(block.events), ["tick"]);
+  assert.deepEqual(Object.keys(block.actions ?? {}), []);
+});
+
+/** 同一个读取调用在两个动作中只有显式声明的那一个能通过宿主桥。 */
+test("按动作汇总宿主读取，未声明的同工程动作不能继承权限", async t => {
+  const city = await (await fixture(t))();
+  const read = `return context.city.blocks.run_action({block:"context",action:"env.get"})`;
+  const project = { name: "lookup", files: { "index.ts": `export const actions = {
+    check: { access:"read", description:"Check", uses:["read:context.env.get"], async execute({context}) { ${read} } },
+    other: { access:"read", description:"Other", async execute({context,input}) {
+      if (input) { ${read} }
+      return {success:true,data:false}
+    } }
+  }` } };
+  const args = { project, inputs: {check:{}, other:false}, samples: {"context.env.get": { agent_id:"demo" }} };
+  const preview = await city.blocks.preview(args);
+  assert.deepEqual(preview.reads, [{ block:"context", action:"env.get" }]);
+  assert.equal(preview.outputs.check.data.agent_id, "demo");
+  await assert.rejects(city.blocks.preview({ ...args, inputs: {check:{}, other:true} }), /generated_read_undeclared/);
+  await assert.rejects(city.blocks.preview({ ...args, project: { ...project, reads:preview.reads } }), /reads/);
 });

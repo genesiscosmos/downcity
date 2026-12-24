@@ -6,7 +6,7 @@
  * Workspace/Town 资源和统一 transport。
  */
 
-import { AgentHookRuntime } from "../../hooks/AgentHookRuntime.js";
+import { SubscriptionRuntime } from "../../hooks/SubscriptionRuntime.js";
 import { CityClock } from "../../clock/Clock.js";
 import { Agent, Group } from "@downcity/agent";
 import { create_city_user } from "../block/CityLocalUser.js";
@@ -26,7 +26,11 @@ import manifest from "../../../package.json" with { type: "json" };
 import { builtin_block } from "../../block/BlockOrigin.js";
 import { execute_target, resolve_target } from "../../block/BlockTarget.js";
 import { dispatch_project } from "../../block/projects/ProjectManagement.js";
-import { BlockProjects } from "../../block/projects/BlockProjects.js";
+import { ProjectNetwork } from "../../block/projects/ProjectNetwork.js";
+import { WorkerRuntime } from "../../block/projects/WorkerRuntime.js";
+import { subscription_module } from "../../hooks/SubscriptionModule.js";
+import { subscriptions } from "../../hooks/Subscriptions.js";
+import { assert_readable, BlockProjects } from "../../block/projects/BlockProjects.js";
 import { ModelSet, read_model_set, parse_model_source, type ModelSetConfig, type PurposeModel, type DecisionModel, read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type BlockSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
@@ -50,10 +54,12 @@ export class CityCore implements CityRuntime {
   /** 只在已绑定的本地工作 Session 内调用，实际程序目录和版本授权由宿主提供。 */
   readonly program_executor: CityRuntime["program_executor"];
   readonly projects: BlockProjects;
+  /** 单城统一限制后台订阅和生成工程的并发解释器数量。 */
+  private readonly workers = new WorkerRuntime();
   private readonly host_executor: CityRuntimeOptions["program_executor"];
   private readonly clock = new CityClock();
   private readonly clock_ready: Promise<void>;
-  private readonly hook_runtimes = new Map<string, AgentHookRuntime>();
+  private readonly hook_runtimes = new Map<string, SubscriptionRuntime>();
   /** City 持有的底层 Storage；默认是进程内存储。 */
   readonly storage: NonNullable<CityOptions["storage"]>;
 
@@ -247,13 +253,17 @@ export class CityCore implements CityRuntime {
       let other_count = 0;
       for (const [agent_id, runtime] of this.hook_runtimes) {
         for (const rule of await runtime.api.list()) {
-          if (typeof rule.action === "string" || ("block" in rule.action ? rule.action.block : rule.action.id) !== id || rule.action.version !== version) continue;
+          // 同一规则即便同时订阅和调用该工程，也只计入一次版本变更影响。
+          const listens = rule.on.watch.startsWith(`${id}.`) && "version" in rule.on && rule.on.version === version;
+          const calls = typeof rule.action !== "string" && !("subscription" in rule.action) &&
+            ("block" in rule.action ? rule.action.block : rule.action.id) === id && rule.action.version === version;
+          if (!listens && !calls) continue;
           if (agent_id === caller && rule.workspace_id === workspace) hooks.push(rule.id);
           else other_count++;
         }
       }
       return { hooks: hooks.sort(), other_count };
-    });
+    }, this.workers, new ProjectNetwork(options.project_bearer));
     this.block_runtime.track_restore(this.projects.ready);
     this.context_runtime = new RuntimeService([
       ...create_core_objects(options.runtime?.assert_resource_access),
@@ -711,18 +721,47 @@ export class CityCore implements CityRuntime {
       throw new Error(`Agent already exists in City: ${agent.id}`);
     }
     const open_sessions = this.open_sessions;
-    const hooks = new AgentHookRuntime(agent, this.storage, this.clock, {
+    const hooks = new SubscriptionRuntime(agent, this.storage, this.clock, {
       execute: async (target, input, context) => {
+        if ("subscription" in target) {
+          const program = subscription_module(target.subscription);
+          const check = () => {
+            this.assert_active();
+            context.abort_signal.throwIfAborted();
+            if (this.require_agent(agent.id) !== agent || !context.workspace_id ||
+                agent.sessions.peek(context.session_id, "work")?.workspace_id !== context.workspace_id) {
+              throw new Error("subscription_owner_changed");
+            }
+            this.assert_resource_access?.(agent.id, context.workspace_id);
+          };
+          check();
+          return await this.workers.program(program, input.data, async (request, signal) => {
+            check();
+            const session = agent.sessions.peek(context.session_id, "work")!;
+            const result = await this.block_runtime.run_program_action({ ...request, site: {
+              agent_id: agent.id, session_id: session.id, turn_id: context.turn_id,
+              ...session_call_context(session), workspace: this.require_workspace(agent.id, context.workspace_id!), abort_signal: signal,
+            } }, check);
+            if (!result.success) throw new Error("subscription_read_failed");
+            return result.data ?? null;
+          }, context.abort_signal);
+        }
         if ("block" in target) return await execute_target(this.blocks, target, input.data, context);
         if (!this.host_executor) throw new Error("session_program_executor_unavailable");
         return await this.host_executor({ ...input, program_ref: { ...target } }, context);
       },
       ready: Promise.all([this.clock_ready, this.projects.ready]).then(() => undefined),
-      has_target: target => "block" in target ? !!resolve_target(this.blocks, target) : !!this.host_executor,
+      has_target: target => {
+        if ("subscription" in target) {
+          for (const read of subscription_module(target.subscription).reads) assert_readable(this.blocks.get(read.block), read.action);
+          return true;
+        }
+        return "block" in target ? !!resolve_target(this.blocks, target) : !!this.host_executor;
+      },
       watch: name => {
         const [block, key] = name.split(".");
-        const watches = this.blocks.get(block)?.watches;
-        return watches && Object.hasOwn(watches, key) ? watches[key] : undefined;
+        const events = this.blocks.get(block)?.events;
+        return events && Object.hasOwn(events, key) ? events[key] : undefined;
       },
       can_deliver: () => {
         const actions = this.blocks.get("messenger")?.actions;
@@ -743,6 +782,7 @@ export class CityCore implements CityRuntime {
     try {
       agent.bind(this, {
         hooks: hooks.api,
+        subscriptions: subscriptions(hooks.api),
         ...(open_sessions ? { open_sessions: () => open_sessions(agent.id) } : {}),
         list_agents: () => [...this.agents_by_id.values()],
         resolve_agent: (agent_id) => this.require_agent(agent_id),

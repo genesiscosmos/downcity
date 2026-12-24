@@ -42,7 +42,9 @@ const CITY_BLOCK_ACTIONS = {
     "sound.tts",
   ],
   agent: ["agent.create", "agent.list", "blocks.disable", "blocks.enable",
-    "blocks.grant", "blocks.grants", "blocks.install", "blocks.list", "blocks.preview", "blocks.receipt", "blocks.remove", "blocks.revoke", "blocks.update", "hooks.list", "hooks.remove", "hooks.result", "hooks.save"],
+    "blocks.grant", "blocks.grants", "blocks.install", "blocks.list", "blocks.preview", "blocks.receipt", "blocks.remove", "blocks.revoke", "blocks.update", "hooks.list", "hooks.remove", "hooks.result", "hooks.save",
+    "subscriptions.add", "subscriptions.get", "subscriptions.list", "subscriptions.pause", "subscriptions.preview",
+    "subscriptions.remove", "subscriptions.result", "subscriptions.resume", "subscriptions.update"],
 };
 
 /**

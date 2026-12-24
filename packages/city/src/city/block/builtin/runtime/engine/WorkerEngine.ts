@@ -14,12 +14,12 @@ export class WorkerEngine {
   private execution_id = "";
   private stopped = false;
 
-  constructor() {
+  constructor(on_exit?: () => void) {
     this.ready = new Promise((resolve, reject) => {
       this.reject_ready = reject;
       this.worker.on("error", error => { const failure = error instanceof Error ? error : new Error(String(error)); this.failure = failure; reject(failure); this.reject?.(failure); });
       this.worker.on("exit", code => {
-        if (!this.stopped) { const error = new Error(`engine_failed: worker exited (${code})`); this.failure = error; reject(error); this.reject?.(error); }
+        if (!this.stopped) { on_exit?.(); const error = new Error(`engine_failed: worker exited (${code})`); this.failure = error; reject(error); this.reject?.(error); }
       });
       this.worker.on("message", message => {
         if (message.type === "ready") { resolve(); return; }

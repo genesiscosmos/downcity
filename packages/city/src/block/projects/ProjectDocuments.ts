@@ -25,7 +25,7 @@ function documents(item: Revision): Map<string, string> {
   } else {
     const project = item.project;
     const entry = worker_entry(project.files);
-    Object.assign(metadata, { kind: "module", source_entry: entry, reads: project.reads });
+    Object.assign(metadata, { kind: "module", source_entry: entry, ...(project.reads ? { reads: project.reads } : {}) });
     if (project.resources) metadata.resources = ordered_resources(project.resources);
     if (project.instructions) metadata.instructions = Object.fromEntries(Object.entries(project.instructions).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
     for (const filename of Object.keys(project.files).sort()) {

@@ -21,7 +21,7 @@ async function until(read) {
 test("Block 来源按声明绑定，同规则有序、其他规则并行，模型交接受限", async t => {
   const root = await mkdtemp(join(tmpdir(), "hook-watch-"));
   const streams = new Map();
-  const inventory = { name: "inventory", title: "Stock", description: "Test stock feed", watches: {
+  const inventory = { name: "inventory", title: "Stock", description: "Test stock feed", events: {
     changed: {
       description: "changes",
       input: { type: "object", required: ["sku"], properties: { sku: { type: "string" } }, additionalProperties: false },
@@ -131,7 +131,7 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
     const input = entry.input_schema.zod.parse({ workspace_id: "demo", ...params });
     return (await entry.execute({ input, context })).data;
   };
-  const project = { name: "inventory", reads: [], files: { "src/block.ts": `
+  const project = { name: "inventory", files: { "src/block.ts": `
     export const actions = {
       count: { access: "read", description: "Stock", async execute({ input }) { return { success:true, data:input }; } },
       empty: { access: "read", description: "Empty", async execute() { return { success:true, data:false }; } },
@@ -147,7 +147,7 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
   await owner.hooks.save(rule);
   const lookup = { id: ref.block, version: ref.version };
   const { impact, blocks } = await run("list", lookup);
-  assert.deepEqual(blocks, [{ block: project.name, version: ref.version, source: "project", execution: "worker", actions: ["count", "empty"], watches: [] }]);
+  assert.deepEqual(blocks, [{ block: project.name, version: ref.version, source: "project", execution: "worker", actions: ["count", "empty"], events: [] }]);
   assert.deepEqual(impact, { hooks: ["stock"], other_count: 0 });
   await other.hooks.save({ ...rule, id: "other_private", paused: true });
   const change = { id: ref.block, expected_version: ref.version, impact };

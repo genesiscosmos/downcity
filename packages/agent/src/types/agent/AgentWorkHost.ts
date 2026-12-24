@@ -9,6 +9,8 @@ import type { Agent } from "@/agent/Agent.js";
 export interface AgentWorkHost {
   /** 仅绑定给当前 Agent 的规则集合；不提供跨主体管理入口。 */
   readonly hooks?: import("./AgentHook.js").AgentHooks;
+  /** 绑定当前 Agent 的持久 TypeScript 订阅集合，独立运行时可不提供。 */
+  readonly subscriptions?: import("./AgentSubscription.js").AgentSubscriptions;
   /** 宿主为本 Agent 单独提供的持久会话集合；由 Agent 负责排空与释放。 */
   open_sessions?: () => import("../store/SessionStore.js").SessionStore;
   /** 枚举同一容器内持有委派记录的主体，供跨主体子工作等待与取消。 */

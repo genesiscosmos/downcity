@@ -72,7 +72,10 @@ export interface AgentHook {
   /** 仅用于文本响应，在同一次模型请求中判断是否需要行动。 */
   readonly attention?: string;
   /** 文本指令、固定版本的 Block Action 或宿主显式提供的底层程序。 */
-  readonly action: string | BlockActionRef | SessionProgramRef;
+  readonly action: string | BlockActionRef | SessionProgramRef | {
+    /** 由 City 校验并与来源同版持久化的完整订阅模块。 */
+    readonly subscription: string;
+  };
   /** 暂停后停止投递，恢复不补做错过的发生项。 */
   readonly paused?: boolean;
 }

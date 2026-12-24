@@ -92,6 +92,15 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
     action: { block: id, action: "adjust", version, input: inputs.adjust } }), /hook_executor_unavailable/);
   await bob.grant(["get"]);
   await other.grant(["get"]);
+  const subscribe = (name, target) => `export default subscribe({
+    name: "${name}", description: "Confirmed inventory change",
+    on: inventory.events.adjusted({ version: "${target}" }),
+    execute({ event }) { return event.key; }
+  })`;
+  await assert.rejects(ada.agent.subscriptions.add(subscribe("wrong", "uninstalled"), "alpha"), /hook_watch_input_invalid/);
+  await ada.agent.subscriptions.add(subscribe("changed", version), "alpha");
+  await ada.agent.subscriptions.add(subscribe("elsewhere", version), "beta");
+  await bob.agent.subscriptions.add(subscribe("changed", version), "alpha");
   assert.equal(await read(ada), null);
   ok(await ada.call("create", fixtures.items[0]));
   assert.equal((await read(bob)).quantity, 12);
@@ -120,6 +129,10 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   assert.equal(prompts, 1);
   assert.equal(ok(await ada.call("adjust", inputs.adjust, approve, "winner")).already_committed, true);
   assert.equal(prompts, 1);
+  // 失败、竞争落败和回执重放均不产生第二次事件；同工作区只读授权也不能接收写入事件。
+  assert.deepEqual((await ada.agent.subscriptions.get("changed")).runs.map(run => run.occurrence), [operation_id]);
+  assert.deepEqual((await ada.agent.subscriptions.get("elsewhere")).runs, []);
+  assert.deepEqual((await bob.agent.subscriptions.get("changed")).runs, []);
   const revoked = await ada.call("adjust", inputs.adjust, async () => { await ada.grant([]); return allow(); });
   assert.equal(revoked.success, false);
   assert.equal((await read(bob)).quantity, 9);
@@ -148,7 +161,7 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
   const update = await city.blocks.preview({ project: revised, inputs, fixtures });
   let upgrading;
   const stale = await resumed.call("adjust", inputs.adjust, async () => {
-    upgrading = city.blocks.update({ project: revised, expected_version: version, approved_version: update.version, affected_rules: 0 });
+    upgrading = city.blocks.update({ project: revised, expected_version: version, approved_version: update.version, affected_rules: 3 });
     await upgrading;
     return allow();
   });

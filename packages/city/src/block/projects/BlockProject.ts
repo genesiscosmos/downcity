@@ -1,4 +1,5 @@
 /** 隔离 Block 的持久声明、版本和受限读取端口。所有外部输入和存储恢复共用同一校验。 */
+import type { WorkerActionManifest } from "../WorkerModule.js";
 import { createHash } from "node:crypto";
 import { resources, binding } from "./ProjectResources.js";
 import { z } from "zod";
@@ -27,16 +28,37 @@ export const run_input = z.strictObject({ version, data: z.json() });
 export const read_input = dependency.extend({ payload: z.json().optional() });
 /** 工程只包含可移植文件与审批声明，不接受调用者指定宿主、权限或已编译代码。 */
 const action_id = dependency.shape.action;
-export const project_schema = z.strictObject({
+const stored_project = z.strictObject({
   name: project_id,
   resources: resources.optional(),
   files: z.record(z.string().min(1).max(192), z.string().max(65536)),
-  reads: z.array(dependency).max(8),
+  // 仅历史快照存有工程级授权。新版本的依赖已包含在参与版本计算的源码中。
+  reads: z.array(dependency).max(8).optional(),
   instructions: z.record(action_id, z.string().trim().min(1).max(4096)).optional(),
-}).refine(project => (Object.hasOwn(project.files, "index.ts") !== Object.hasOwn(project.files, "src/block.ts")) && Object.keys(project.files).length <= 24
-  && Buffer.byteLength(JSON.stringify(project.files)) <= 65536, "Expected one entry: index.ts or legacy src/block.ts; maximum 24 files and 64 KiB");
+});
+function valid_files(project: z.infer<typeof stored_project>) {
+  return (Object.hasOwn(project.files, "index.ts") !== Object.hasOwn(project.files, "src/block.ts")) && Object.keys(project.files).length <= 24
+  && Buffer.byteLength(JSON.stringify(project.files)) <= 65536;
+}
+const entry_error = "Expected one entry: index.ts or legacy src/block.ts; maximum 24 files and 64 KiB";
+const snapshot_schema = stored_project.refine(valid_files, entry_error);
+export const project_schema = stored_project.omit({ reads: true }).refine(valid_files, entry_error);
+
+/** 按第一个点拆分，保留动作名中的点。合集只供目录与可用性检查，不授予单个动作。 */
+export function declared_reads(actions: readonly WorkerActionManifest[]) {
+  const keys = new Set<string>();
+  for (const action of actions) {
+    for (const use of action.uses ?? []) if (use.startsWith("read:")) keys.add(use.slice(5));
+  }
+  if (keys.size > 8) throw new Error("project_dependency_limit");
+  return [...keys].sort().map(key => {
+    const dot = key.indexOf(".");
+    if (dot < 1) throw new Error(`project_dependency_invalid: ${key}`);
+    return dependency.parse({ block: key.slice(0, dot), action: key.slice(dot + 1) });
+  });
+}
 /** 允许由开发者与 Agent 共同维护的文件快照。 */
-export type BlockProject = z.infer<typeof project_schema>;
+export type BlockProject = z.infer<typeof snapshot_schema>;
 /** Worker 只允许返回业务结果与显式交接意图，消息和指令不接受动态注入。 */
 export const action_result = z.strictObject({
   success: z.boolean(), data: z.json().optional(), error: z.string().optional(), message: z.string().optional(),
@@ -48,7 +70,7 @@ export const catalog = z.strictObject({
   bindings: z.record(project_id, binding).optional(),
   versions: z.array(z.union([
     z.strictObject({ source: legacy_definition, version, author: z.string().min(1) }),
-    z.strictObject({ project: project_schema, version, author: z.string().min(1) }),
+    z.strictObject({ project: snapshot_schema, version, author: z.string().min(1) }),
   ])),
   disabled: z.record(project_id, version).default({}),
   active: z.record(project_id, version),
@@ -86,7 +108,7 @@ export function ordered_resources(value: z.infer<typeof resources>) {
 
 /** 使用固定字段顺序，避免不同存储后端的键排序改变版本。 */
 export function project_version(input: BlockProject): string {
-  const project = project_schema.parse(input);
+  const project = snapshot_schema.parse(input);
   const normalized = project.resources && ordered_resources(project.resources);
   const content = { ...project, resources: normalized, files: sorted(project.files), instructions: sorted(project.instructions ?? {}) };
   return createHash("sha256").update(JSON.stringify(content)).digest("hex");

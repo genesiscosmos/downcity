@@ -2,7 +2,7 @@
  * 将本地 City 已拥有的 Block 导出为请求级能力。
  * 执行仍经过提供方 Block runtime，不复制 City 上下文到远端或跳过宿主装配。
  */
-import { z } from "zod";
+import { action_schema } from "./ActionSchema.js";
 import type { PromptBlock, PromptBlockCallContext } from "@downcity/type";
 import type { BlockDefinition } from "./types/BlockRuntime.js";
 import type { BlockRuntimeHost, BlockCallSite } from "./types/BlockCallSite.js";
@@ -21,8 +21,7 @@ export function export_prompt_block(
     name: block.name, title: block.title, description: block.description, instruction,
     actions: Object.fromEntries(Object.entries(block.actions ?? {}).map(([name, action]) => [name, {
       description: action.description, returns: action.returns, access: action.access, examples: action.examples,
-      input_schema: action.input_schema?.json_schema
-        ?? (action.input_schema?.zod ? z.toJSONSchema(action.input_schema.zod) : { type: "object", properties: {}, additionalProperties: false }),
+      input_schema: action_schema(action.input_schema),
       timeout_ms: action.timeout_ms,
       execute: async (input, context) => {
         if (host.get_block(block.name) !== block) throw new Error("Exported Block is no longer registered in its host");

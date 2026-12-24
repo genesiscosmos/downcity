@@ -1,4 +1,5 @@
 /** 工作区绑定与变更确认。只信任 City 的安装、调用身份与已校验记录，不执行项目提供的审批代码。 */
+import type { project_events } from "./ProjectEvents.js";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID, createHash } from "node:crypto";
 import type { BlockContext } from "../index.js";
@@ -50,7 +51,7 @@ export function begin_access(store: ProjectStore, project: BlockProject, version
     async existing() {
       return write ? storage.get(`${scope}:$receipts`, operation_id) : undefined;
     },
-    async finish() {
+    async finish(committed: ReturnType<typeof project_events>["committed"]) {
       const diff = records.seal(write);
       await check();
       if (!diff) return;
@@ -63,6 +64,7 @@ export function begin_access(store: ProjectStore, project: BlockProject, version
       if (denial) throw new Error(denial.error ?? "project_not_approved");
       await check();
       await records.commit(fence, operation_id, { ...identity, collection: diff.collection, key: diff.key, committed_at: Date.now() });
+      await committed(workspace_id, manifest.name, operation_id, diff.collection, diff.key);
       return operation_id;
     },
   };

@@ -5,7 +5,7 @@ import { validate_block_definition } from "../../block/core/BlockCompiler.js";
 import { BlockSourceFailure } from "./BlockSourceError.js";
 
 const exports_allowed = new Set([
-  "title", "title_locales", "description", "actions", "watches", "session_hooks", "blocked_session_kinds",
+  "title", "title_locales", "description", "actions", "events", "session_hooks", "blocked_session_kinds",
   "initialize", "dispose", "availability", "system", "resolves", "http", "renderers", "agent_resources",
   "agents", "models", "downtowns",
 ]);

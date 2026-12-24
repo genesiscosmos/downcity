@@ -36,7 +36,7 @@ export function block_manifest(block: BlockDefinition) {
     actions: Object.keys(block.actions || {}).sort((left, right) =>
       left.localeCompare(right),
     ),
-    watches: Object.keys(block.watches ?? {}).sort(),
+    events: Object.keys(block.events ?? {}).sort(),
   };
 }
 

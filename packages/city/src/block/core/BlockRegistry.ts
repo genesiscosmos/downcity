@@ -27,7 +27,7 @@ import type {
   GuardHook,
   PipelineHook,
 } from "@downcity/type";
-import { compile_block_tool, compile_session_hooks, to_action_summary, session_denial } from "./BlockCompiler.js";
+import { compile_block_tool, compile_session_hooks, event_summaries, to_action_summary, session_denial } from "./BlockCompiler.js";
 import { execute_block_action } from "@/block/core/BlockActionExecution.js";
 import { assert_public_execution_input } from "./BlockPrivateValues.js";
 import type {
@@ -413,8 +413,7 @@ export class BlockRegistry {
       title: String(block.title || block.name || "").trim(),
       description: String(block.description || "").trim(),
       actions,
-      watches: Object.entries(block.watches ?? {}).sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, { description, input, output }]) => structuredClone({ name, description, input, output })),
+      events: event_summaries(block),
     };
   }
 

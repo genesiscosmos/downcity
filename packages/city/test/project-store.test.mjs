@@ -13,7 +13,7 @@ import { ProjectStore } from "../bin/block/projects/ProjectStore.js";
 import { project_version, source_version } from "../bin/block/projects/BlockProject.js";
 
 const scope = ["city", "generated"];
-const project = { name: "example", reads: [], files: {
+const project = { name: "example", files: {
   "index.ts": `import { value } from './src/lib/value.js';
 export const actions = { check: { description: "Check", access: "read", async execute() { return {success:true,data:value()}; } } };`,
   "src/lib/value.ts": "export function value() { return 42; }",

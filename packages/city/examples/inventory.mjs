@@ -2,6 +2,7 @@
 const source = `/** 工作区库存。每个变更读取目标键后提交单条候选记录。 */
 export const title = "Inventory"
 export const description = "Workspace inventory and minimum levels"
+export const events = { adjusted: { action: "adjust", description: "Inventory adjustment committed" } }
 export const views = {
   main: { kind: "collection", query: "list", key: "sku", columns: ["sku", "quantity", "minimum"],
     open: "item", create: "new_item", filter: "low_stock" },
@@ -67,7 +68,7 @@ export const actions = {
 }`;
 
 export const project = {
-  name: "inventory", files: { "index.ts": source }, reads: [],
+  name: "inventory", files: { "index.ts": source },
   resources: { records: { items: { key: "sku", schema: 1,
     fields: { sku: "string", quantity: "nonnegative_integer", minimum: "nonnegative_integer" } } } },
 };
