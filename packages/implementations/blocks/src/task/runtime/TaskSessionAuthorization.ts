@@ -1,4 +1,5 @@
 /** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Town 授权。 */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { z } from "zod";
 import { is_model_reference, SESSION_KIND_TASK } from "@downcity/type";
 import type { HookInput, BlockLifecycleContext, BlockStorage } from "@downcity/city/block";
@@ -33,7 +34,7 @@ export function register_task_execution_profile(host: BlockLifecycleContext): vo
     resolve: async (context) => {
       const run_id = /^task:([0-9a-f-]+):(executor|reviewer)$/u.exec(context.creation_key ?? "")?.[1];
       if (!run_id) throw new Error("Task Session requires a run authorization key");
-      const record = authorization_schema.parse(JSON.parse((await host.storage.files.read_file(`run-authorizations/${z.uuid().parse(run_id)}.json`)).toString("utf8")));
+      const record = authorization_schema.parse(JSON.parse(decode_utf8(await host.storage.files.read_file(`run-authorizations/${z.uuid().parse(run_id)}.json`))));
       if (record.agent_id !== context.agent_id || record.workspace_id !== context.workspace_id || context.kind !== SESSION_KIND_TASK) throw new Error("Task execution authorization is outside its Agent or Workspace");
       if (!host.town) throw new Error("Task execution requires Town model authorization");
       const model = host.town.models.client(record.model, { binding_id: record.binding_id });
@@ -57,7 +58,7 @@ export async function assert_task_execution(
 ): Promise<void> {
   if (context.session?.kind !== SESSION_KIND_TASK) return;
   const current = host();
-  const record = authorization_schema.parse(JSON.parse((await current.storage.files.read_file(authorization_path(context.session.id))).toString("utf8")));
+  const record = authorization_schema.parse(JSON.parse(decode_utf8(await current.storage.files.read_file(authorization_path(context.session.id)))));
   if (record.agent_id !== context.agent.id || record.workspace_id !== context.workspace?.id) throw new Error("Task execution authorization is outside its Agent or Workspace");
   assert_execution_model(record, value, current.town);
 }

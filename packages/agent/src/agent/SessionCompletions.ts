@@ -7,6 +7,7 @@
  * 外部副作用与本地确认之间中断仍可能重放，因此必须按 completion_id 幂等。
  * 关闭会取消等待，忽略取消的业务函数不会阻止资源释放。函数和 ToolCallContext 不参与持久化。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { completion_lifecycle_header, encode_lifecycle_record } from "./AgentLifecycleHeader.js";
 import { createHash } from "node:crypto";
 import type { EffectHook, JsonValue, SessionTurnCommittedHookValue, ToolCallContext } from "@downcity/type";
@@ -415,7 +416,7 @@ export class SessionCompletions {
 
   /** 读取单条投递记录；异常上报后保留原文件供排查。 */
   private async read_record(file_path: string): Promise<SessionCompletionRecord> {
-    const record = JSON.parse((await this.options.files.read_file(file_path)).toString("utf8")) as SessionCompletionRecord;
+    const record = JSON.parse(decode_utf8(await this.options.files.read_file(file_path))) as SessionCompletionRecord;
     if (!record.event?.completion_id || !record.event.session_id || !record?.type || !record.deliveries) {
       throw new Error(`Invalid Session completion record: ${file_path}`);
     }

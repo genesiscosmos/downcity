@@ -3,6 +3,7 @@
  * 依赖受控 FileSystem，独立 SDK 的内存存储与 City 的持久化存储使用同一协议。
  * 数据损坏明确失败；执行与投递更新读取最新记录，避免停止和完成互相覆盖。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { delegation_lifecycle_header, encode_lifecycle_record } from "./AgentLifecycleHeader.js";
 import { createHash } from "node:crypto";
 import type { FileSystem } from "@downcity/type";
@@ -22,7 +23,7 @@ export class LocalSessionDelegationStore implements SessionDelegationStore {
   async get(delegation_id: string): Promise<SessionDelegationRecord | undefined> {
     const path = this.record_path(delegation_id);
     if (!(await this.files.path_exists(path))) return undefined;
-    const record = JSON.parse((await this.files.read_file(path)).toString("utf8")) as SessionDelegationRecord;
+    const record = JSON.parse(decode_utf8(await this.files.read_file(path))) as SessionDelegationRecord;
     // 无效期限会令最早到期时间变成 NaN，使整个 Agent 的定时器持续空转。
     if (record.delegation_id !== delegation_id || !record.caller?.session_id || !record.work_session_id
       || (record.delivery_state === "pending" && (!Number.isSafeInteger(record.retry_at) || record.retry_at < 0

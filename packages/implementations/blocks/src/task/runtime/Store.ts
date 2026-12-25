@@ -6,6 +6,7 @@
  * 因此本地与内存 Storage 保持同一语义。
  */
 
+import { decode_utf8 } from "@downcity/type/workspace";
 import path from "node:path";
 import { archive_task_facts } from "./TaskFacts.js";
 import type { BlockStorage } from "@downcity/city/block";
@@ -71,7 +72,7 @@ export async function inspect_task_definitions(
     const task_file_path = getTaskPath(root, task_id);
     let text = "";
     try {
-      text = (await storage.files.read_file(task_file_path)).toString("utf-8");
+      text = decode_utf8(await storage.files.read_file(task_file_path));
     } catch (error) {
       issues.push({
         task_id,
@@ -135,7 +136,7 @@ export async function readTask(params: {
   const root = require_storage_root(params.storage);
   const task_id = normalizeTaskId(params.taskId);
   const task_file_path = getTaskPath(root, task_id);
-  const text = (await params.storage.files.read_file(task_file_path)).toString("utf-8");
+  const text = decode_utf8(await params.storage.files.read_file(task_file_path));
   const parsed = parseTaskDefinition({
     taskId: task_id,
     text,

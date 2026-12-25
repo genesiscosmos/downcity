@@ -61,8 +61,8 @@ export function attach_shell_process_event_handlers(params: {
       state.on_terminal?.(session.snapshot.shell_id);
     });
   };
-  child.on_data((chunk: string | Buffer) => {
-    const text = Buffer.isBuffer(chunk) ? decoder.write(chunk) : String(chunk ?? "");
+  child.on_data((chunk) => {
+    const text = typeof chunk === "string" ? decoder.end() + chunk : decoder.write(chunk);
     void append_session_output(state, session, text).catch(() => undefined);
   });
   child.on_error((error: Error) => {

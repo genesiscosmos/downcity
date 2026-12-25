@@ -2,6 +2,7 @@
  * 邮件附件只在 Block 私有文件端口内保存。外部文件名只用作显示元数据，不参与路径拼接。
  * 发送仅接受本 Block 返回的随机标识，避免绕过 Workspace 能力权限读取任意宿主文件。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { randomUUID } from "node:crypto";
 import type { BlockStorage } from "@downcity/city/block";
 import type { Attachment } from "mailparser";
@@ -88,9 +89,7 @@ export async function outgoing_attachments(
       throw new Error("Invalid attachment metadata");
     const manifest = manifest_schema.parse(
       JSON.parse(
-        (await storage.files.read_file(`${directory}/manifest.json`)).toString(
-          "utf8",
-        ),
+        decode_utf8(await storage.files.read_file(`${directory}/manifest.json`)),
       ),
     );
     const size = await storage.files.file_size(`${directory}/content`);
@@ -103,7 +102,7 @@ export async function outgoing_attachments(
     attachments.push({
       filename: safe_filename(manifest.filename),
       contentType: manifest.content_type,
-      content,
+      content: Buffer.from(content),
     });
   }
   return attachments;

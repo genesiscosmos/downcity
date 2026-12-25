@@ -91,8 +91,8 @@ export class SshFileSystem implements FileSystem {
     async remove_path(target_path: string): Promise<void> { await this.rpc("remove", { path: this.resolve_path(target_path) }, { mutation: true }); }
     async move_path(source_path: string, target_path: string): Promise<void> { await this.rpc("move", { path: this.resolve_path(source_path), target: this.resolve_path(target_path) }, { mutation: true }); }
     async read_directory(directory_path: string): Promise<(WorkspaceDirectoryEntry & SshFileMetadata)[]> { return await this.rpc("list", { path: this.resolve_path(directory_path) }); }
-    async write_file_atomically(file_path: string, content: string | Buffer): Promise<void> { await this.rpc("write", { path: this.resolve_path(file_path), content: Buffer.from(content).toString("base64") }, { mutation: true }); }
-    async append_file(file_path: string, content: string | Buffer): Promise<void> { await this.rpc("append", { path: this.resolve_path(file_path), content: Buffer.from(content).toString("base64") }, { mutation: true }); }
+    async write_file_atomically(file_path: string, content: string | Uint8Array): Promise<void> { await this.rpc("write", { path: this.resolve_path(file_path), content: Buffer.from(content).toString("base64") }, { mutation: true }); }
+    async append_file(file_path: string, content: string | Uint8Array): Promise<void> { await this.rpc("append", { path: this.resolve_path(file_path), content: Buffer.from(content).toString("base64") }, { mutation: true }); }
     async with_file_lock<T>(lock_path: string, action: () => Promise<T>): Promise<T> {
         const key = this.resolve_path(lock_path);
         const previous = this.locks.get(key) || Promise.resolve();

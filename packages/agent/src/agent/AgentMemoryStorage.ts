@@ -122,14 +122,14 @@ class AgentMemoryFileSystem implements FileSystem {
   }
 
   /** 原子写入完整文件内容。 */
-  async write_file_atomically(file_path: string, content: string | Buffer): Promise<void> {
+  async write_file_atomically(file_path: string, content: string | Uint8Array): Promise<void> {
     const target_path = this.normalize(file_path);
     await this.ensure_directory(target_path.slice(0, target_path.lastIndexOf("/")));
     this.files_by_path.set(target_path, Buffer.from(content));
   }
 
   /** 向目标文件追加内容。 */
-  async append_file(file_path: string, content: string | Buffer): Promise<void> {
+  async append_file(file_path: string, content: string | Uint8Array): Promise<void> {
     const current = this.files_by_path.get(this.normalize(file_path)) ?? Buffer.alloc(0);
     await this.write_file_atomically(file_path, Buffer.concat([current, Buffer.from(content)]));
   }

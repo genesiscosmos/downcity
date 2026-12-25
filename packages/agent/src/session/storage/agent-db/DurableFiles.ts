@@ -49,7 +49,7 @@ function files_for(storage: DurableStorage, scope: string, locks: Map<string, Pr
       if (!row) sql.exec("INSERT INTO city_files VALUES (?, ?, -1, '')", scope, parent);
     }
   };
-  const write = (path: string, content: string | Buffer, append: boolean) => storage.transactionSync(() => {
+  const write = (path: string, content: string | Uint8Array, append: boolean) => storage.transactionSync(() => {
     const name = name_of(path);
     const old = info(name);
     if (!name || old?.size === -1) throw new Error("Expected file");

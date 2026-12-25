@@ -1,4 +1,5 @@
 /** 已批准 Worker 工程的可编辑副本。此模块没有注册、审批或执行能力。 */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { stringify } from "smol-toml";
 import type { StorageProvider, StorageScope } from "@downcity/type/workspace";
 import { worker_entry } from "../WorkerModule.js";
@@ -58,7 +59,7 @@ async function existing(scope: StorageScope, filename: string): Promise<string |
     } else if (!entry.is_file) throw new Error("project_document_file_invalid");
   }
   const bytes = files.read_file_bounded ? await files.read_file_bounded(filename, 1024 * 1024) : await files.read_file(filename);
-  return bytes.toString("utf8");
+  return decode_utf8(bytes);
 }
 
 /** 写入前比对整份旧副本。任一文件存在未发布变更则保留整份草稿；不递归清理旧文件。 */

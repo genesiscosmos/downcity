@@ -5,6 +5,7 @@
  * 不创建第二份索引或事实源。
  */
 
+import { decode_utf8 } from "@downcity/type/workspace";
 import path from "node:path";
 import type { BlockStorage } from "@downcity/city/block";
 import type { TaskRunDetailView, TaskRunHistoryItemView, TaskRunHistoryPage, TaskRunHistoryPageRequest } from "@/task/types/TaskCommand.js";
@@ -204,7 +205,7 @@ async function read_json_object(
   file_path: string,
 ): Promise<Record<string, unknown> | undefined> {
   try {
-    const value: unknown = JSON.parse((await storage.files.read_file(file_path)).toString("utf-8"));
+    const value: unknown = JSON.parse(decode_utf8(await storage.files.read_file(file_path)));
     return value && typeof value === "object" && !Array.isArray(value)
       ? value as Record<string, unknown>
       : undefined;
@@ -224,7 +225,7 @@ async function read_artifact(
     const bounded = bytes.byteLength <= MAX_ARTIFACT_BYTES
       ? bytes
       : bytes.subarray(0, MAX_ARTIFACT_BYTES);
-    const raw_content = bounded.toString("utf-8");
+    const raw_content = decode_utf8(bounded);
     const content = raw_content.startsWith(`${heading}\n`)
       ? raw_content.slice(heading.length).trimStart().trimEnd()
       : raw_content;

@@ -1,4 +1,5 @@
 /** Notification存储：更新按来源稳定键幂等保存，已读由用户控制；原执行结果不复制到这里。 */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { BlockStorage, BlockNotificationInput, BlockNotificationSource, BlockNotificationTarget } from "@downcity/city/block";
@@ -50,7 +51,7 @@ export class NotificationStore {
 
   async list(): Promise<NotificationRecord[]> {
     if (!await this.storage.files.path_exists("notifications.json")) return [];
-    const items: unknown = JSON.parse((await this.storage.files.read_file("notifications.json")).toString("utf8"));
+    const items: unknown = JSON.parse(decode_utf8(await this.storage.files.read_file("notifications.json")));
     return z.array(item_schema).parse(items);
   }
 

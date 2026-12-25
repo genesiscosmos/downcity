@@ -30,7 +30,6 @@ try {
   execFileSync('tar', ['-xzf', join(root, archive), '-C', sdk, '--strip-components=1']);
   link_dependency('.', join(sdk, 'node_modules'));
   link_dependency('zod');
-  link_dependency('@types/node');
   const entry = join(root, 'index.mts');
   writeFileSync(entry, `
     import { Block, action, type BlockContext } from '@downcity/city/block';
@@ -46,15 +45,16 @@ try {
   `);
   const program = ts.createProgram([entry], {
     strict: true, skipLibCheck: false, noEmit: true, target: ts.ScriptTarget.ES2022,
-    module: ts.ModuleKind.NodeNext, types: ['node'], typeRoots: [join(modules, '@types')],
+    module: ts.ModuleKind.NodeNext, types: [],
   });
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length) throw new Error(ts.formatDiagnostics(diagnostics, {
     getCanonicalFileName: name => name, getCurrentDirectory: () => root, getNewLine: () => '\n',
   }));
   for (const file of program.getSourceFiles()) {
-    // Node 自身声明了 sqlite 模块；只拒绝 SDK 引入其实现，避免把环境声明当成依赖。
+    // 即使某个依赖显式加载 Node 类型，也不能让它掩盖 SDK 对环境全局的引用。
     const path = file.fileName.replaceAll('\\', '/');
+    if (path.includes('/@types/node/')) throw new Error(`Block declarations load Node types: ${path}`);
     if (path.includes('/drizzle-orm/') || path.includes('/bin/session/storage/')) {
       throw new Error(`Block declarations depend on server storage: ${path}`);
     }
@@ -63,7 +63,7 @@ try {
       throw new Error(`Block declarations import node:sqlite: ${path}`);
     }
   }
-  console.log('[city-sdk] verified packed Block declarations (strict, skipLibCheck=false)');
+  console.log('[city-sdk] verified packed Block declarations (strict, types=[], skipLibCheck=false)');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

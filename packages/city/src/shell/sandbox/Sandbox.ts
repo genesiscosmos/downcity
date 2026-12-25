@@ -96,13 +96,16 @@ export async function run_sandbox_command(
 }> {
   const spawn = await spawn_shell_process({ ...input, target: "sandbox" });
   const output_chunks: string[] = [];
-  spawn.child.on_data((chunk) => output_chunks.push(String(chunk ?? "")));
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  spawn.child.on_data((chunk) => {
+    output_chunks.push(typeof chunk === "string" ? decoder.decode() + chunk : decoder.decode(chunk, { stream: true }));
+  });
   const exit_code = await new Promise<number>((resolve, reject) => {
     spawn.child.on_error(reject);
     spawn.child.on_exit(resolve);
     spawn.child.close_stdin?.();
   });
-  const stdout = output_chunks.join("");
+  const stdout = output_chunks.join("") + decoder.decode();
   if (exit_code !== 0) {
     throw new Error(stdout.trim() || `Sandbox command failed with exit code ${exit_code}`);
   }

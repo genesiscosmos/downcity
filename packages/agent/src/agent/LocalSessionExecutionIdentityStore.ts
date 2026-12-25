@@ -3,6 +3,7 @@
  * Loop 在调用模型及工具前等待原子保存；重启后的停止沿用该身份封闭迟到委派。
  * 使用 Agent 的 FileSystem，独立 SDK 的内存存储与 City 持久化存储遵循同一协议。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { createHash } from "node:crypto";
 import type { FileSystem } from "@downcity/type";
 import type { SessionExecutionIdentity, SessionExecutionIdentityStore } from "@/types/session/SessionExecutionIdentity.js";
@@ -15,7 +16,7 @@ export class LocalSessionExecutionIdentityStore implements SessionExecutionIdent
   async read(session_id: string, type: string): Promise<SessionExecutionIdentity | undefined> {
     const path = this.identity_path(session_id, type);
     if (!await this.files.path_exists(path)) return undefined;
-    const identity = JSON.parse((await this.files.read_file(path)).toString("utf8")) as SessionExecutionIdentity;
+    const identity = JSON.parse(decode_utf8(await this.files.read_file(path))) as SessionExecutionIdentity;
     this.assert_identity(identity);
     return identity;
   }

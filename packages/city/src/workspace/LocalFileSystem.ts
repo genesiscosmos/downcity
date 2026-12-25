@@ -192,7 +192,7 @@ export class LocalFileSystem implements FileSystem {
   /** 使用同目录临时文件与 fsync 原子覆盖 Workspace 文件。 */
   async write_file_atomically(
     file_path: string,
-    content: string | Buffer,
+    content: string | Uint8Array,
   ): Promise<void> {
     const resolved_path = this.resolve_path(file_path);
     await mkdir(path.dirname(resolved_path), {
@@ -204,7 +204,7 @@ export class LocalFileSystem implements FileSystem {
       .catch(() => undefined);
     await write_file_atomically({
       file_path: resolved_path,
-      content: Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"),
+      content: Buffer.isBuffer(content) ? content : Buffer.from(content),
       overwrite: true,
       ...(typeof mode === "number"
         ? { mode }
@@ -215,7 +215,7 @@ export class LocalFileSystem implements FileSystem {
   }
 
   /** 串行调用方可使用的文件追加能力。 */
-  async append_file(file_path: string, content: string | Buffer): Promise<void> {
+  async append_file(file_path: string, content: string | Uint8Array): Promise<void> {
     const resolved_path = this.resolve_path(file_path);
     await mkdir(path.dirname(resolved_path), {
       recursive: true,
@@ -223,7 +223,7 @@ export class LocalFileSystem implements FileSystem {
     });
     await appendFile(
       resolved_path,
-      Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8"),
+      content,
       this.file_mode !== undefined ? { mode: this.file_mode } : undefined,
     );
   }

@@ -3,6 +3,7 @@
  * 原生发布以正式消息为准，历史工具消息还需核对发布登记；先保存 pending 再向原轮幂等投递。
  * completed/closing Turn 的 saved 由此模块持久保管，并在该会话后续 system 中只读投影，绝不 prompt。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { compile_iui } from "@downcity/ui/iui/compiler";
@@ -97,6 +98,6 @@ export class UIResourceFeedback {
     const files = this.host.storage.files;
     if (!await files.path_exists(file_path)) return null;
     if (await files.file_size(file_path) > 256 * 1024) throw new Error("UI resource record exceeds budget");
-    return JSON.parse((await files.read_file(file_path)).toString("utf8")) as T;
+    return JSON.parse(decode_utf8(await files.read_file(file_path))) as T;
   }
 }

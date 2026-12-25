@@ -2,6 +2,7 @@
  * Desktop 写信提交的持久幂等边界。只创建普通 Chat Session，发送由 Agent 工具及审批完成。
  * 普通 Session 不支持 execution creation_key，因此本模块保存请求与会话映射；崩溃窗口宁可要求人工核对，也不重复排队。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { SESSION_TYPE_CHAT } from "@downcity/type";
@@ -55,7 +56,7 @@ export class EmailComposeRequests {
     if (await context.storage.files.path_exists(path)) {
       const record = record_schema.parse(
         JSON.parse(
-          (await context.storage.files.read_file(path)).toString("utf8"),
+          decode_utf8(await context.storage.files.read_file(path)),
         ),
       );
       if (record.fingerprint !== fingerprint)

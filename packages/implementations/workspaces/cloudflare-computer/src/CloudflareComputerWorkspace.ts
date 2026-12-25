@@ -7,6 +7,7 @@
  * - Runtime 执行由调用方通过 Cloudflare Computer tools 配置；本适配器不伪造本地 Shell。
  */
 
+import { decode_utf8 } from "@downcity/type/workspace";
 import { define_agent_tool } from "@downcity/type";
 import type {
   FileSystem,
@@ -93,10 +94,10 @@ class CloudflareComputerFileSystem implements FileSystem {
       is_file: entry.isFile !== false && entry.isDirectory !== true,
     }));
   }
-  async write_file_atomically(file_path: string, content: string | Buffer): Promise<void> {
+  async write_file_atomically(file_path: string, content: string | Uint8Array): Promise<void> {
     await this.remote_fs.writeFile(this.resolve_path(file_path), content);
   }
-  async append_file(file_path: string, content: string | Buffer): Promise<void> {
+  async append_file(file_path: string, content: string | Uint8Array): Promise<void> {
     const current = await this.read_file(file_path).catch(() => Buffer.alloc(0));
     await this.write_file_atomically(file_path, Buffer.concat([current, Buffer.from(content)]));
   }
@@ -275,7 +276,7 @@ function create_cloudflare_file_tools(files: FileSystem): WorkspaceTools {
       description: "Read a UTF-8 file from the Cloudflare Computer Workspace.",
       input_schema: cloudflare_read_input_schema,
       execute: async (input) => {
-        const lines = (await files.read_file(input.path)).toString("utf8").split(/\r?\n/u);
+        const lines = decode_utf8(await files.read_file(input.path)).split(/\r?\n/u);
         const start_line = input.offset ?? 0;
         const limit = input.limit ?? 2_000;
         const selected = lines.slice(start_line, start_line + limit);
@@ -302,7 +303,7 @@ function create_cloudflare_file_tools(files: FileSystem): WorkspaceTools {
       description: "Apply ordered exact replacements to a UTF-8 Workspace file.",
       input_schema: cloudflare_edit_input_schema,
       execute: async (input) => {
-        let content = (await files.read_file(input.path)).toString("utf8");
+        let content = decode_utf8(await files.read_file(input.path));
         for (const edit of input.edits) {
           const first_index = content.indexOf(edit.old_text);
           if (first_index < 0 || content.indexOf(edit.old_text, first_index + 1) >= 0) {

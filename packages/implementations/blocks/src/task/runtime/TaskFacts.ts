@@ -2,6 +2,7 @@
  * Task 可靠事实源：命令事实嵌入 canonical task.toml 原子发布，删除前归档同一事实。
  * Memory 只重放这些明确事实，不扫描 Session 或未验收的执行历史；本模块不决定记忆策略。
  */
+import { decode_utf8 } from "@downcity/type/workspace";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
@@ -26,7 +27,7 @@ export async function capture_task_fact(storage: BlockStorage, task: ShipTaskDef
   let source_error = "";
   if (item.run_timestamp) {
     try {
-      output = (await storage.files.read_file(path.join(getTaskRunDir(storage.path, task.taskId, item.run_timestamp), "output.md"))).toString("utf8");
+      output = decode_utf8(await storage.files.read_file(path.join(getTaskRunDir(storage.path, task.taskId, item.run_timestamp), "output.md")));
     } catch (error) { source_error = String(error); }
   } else { source_error = "Accepted item has no bound run artifact"; }
   const event_id = createHash("sha256").update(JSON.stringify([path.resolve(storage.path), task.taskId, item.item_id, event_type])).digest("hex");
@@ -56,7 +57,7 @@ export async function read_task_facts(storage: BlockStorage, tasks: readonly Shi
   if (await storage.files.path_exists(directory)) {
     for (const entry of await storage.files.read_directory(directory)) {
       if (entry.is_directory || !/^[a-f0-9]{64}\.json$/u.test(entry.name)) continue;
-      facts.push(task_fact_schema.parse(JSON.parse((await storage.files.read_file(path.join(directory, entry.name))).toString("utf8"))));
+      facts.push(task_fact_schema.parse(JSON.parse(decode_utf8(await storage.files.read_file(path.join(directory, entry.name))))));
     }
   }
   const unique = new Map<string, TaskFact>();

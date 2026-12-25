@@ -6,6 +6,7 @@
  * 活动/归档目录由集合层选择，数据视图不改变永久 Session 标识。
  */
 
+import { decode_utf8 } from "@downcity/type/workspace";
 import { LocalSessionAttachmentStore } from "../../session/storage/LocalSessionAttachmentStore.js";
 import type { SessionFileContent } from "@downcity/type";
 import { public_group_message } from "../GroupPublicMessage.js";
@@ -178,7 +179,7 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
       throw new Error("group_session_metadata_not_found");
     }
     const metadata: unknown = JSON.parse(
-      (await this.files.read_file(this.metadata_file_path)).toString("utf8"),
+      decode_utf8(await this.files.read_file(this.metadata_file_path)),
     );
     assert_group_session_metadata(metadata, this.session_id, this.group_id);
     return metadata;
@@ -249,7 +250,7 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
   /** 读取 JSONL；仅允许自动修复文件尾部不完整的一行。 */
   private async read_messages(repair_tail = false): Promise<GroupMessage[]> {
     if (!(await this.files.path_exists(this.messages_file_path))) return [];
-    const content = (await this.files.read_file(this.messages_file_path)).toString("utf8");
+    const content = decode_utf8(await this.files.read_file(this.messages_file_path));
     const lines = content.split("\n");
     const messages: GroupMessage[] = [];
     for (let line_index = 0; line_index < lines.length; line_index += 1) {
