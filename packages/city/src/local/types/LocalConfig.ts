@@ -1,6 +1,6 @@
-/** Downcity 本地 Agent 与 Workspace 配置管理视图。 */
+/** Downcity 本地 Agent、Group 与 Workspace 配置管理视图。 */
 
-import type { AgentApprovalMode, JsonObject, ModelReference } from "@downcity/type";
+import type { AgentApprovalMode, JsonObject } from "@downcity/type";
 import type { LocalWorkspaceSshAuthorization } from "./WorkspaceSsh.js";
 
 /** 本地 Workspace 的持久化配置。 */
@@ -29,10 +29,6 @@ export interface LocalGroupConfig {
   group_id: string;
   /** Group 的用户可见名称。 */
   name: string;
-  /** 群决策模型；省略时跟随 City，null 明确停用自动调度。 */
-  model?: ModelReference | null;
-  /** 用户明确选择模型时确认的非秘密授权来源；历史缺省不能自动接受当前账户。 */
-  binding_id?: string;
   /** Group 的协作目标指令。 */
   instruction: string;
   /** Group 成员 Agent 的稳定 ID 列表。 */

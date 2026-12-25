@@ -25,8 +25,8 @@ export async function activate_button(host: BlockLifecycleContext, raw: unknown)
   if (!actions) throw new Error("Button actions unavailable");
   const { agent_id, session_type, session_id, message_id, part_id, button: requested } = activation.parse(raw);
   const scope = { agent_id, session_type, session_id };
-  const { iui, tool_call_id, turn_id } = await read_published_ui(host, scope, message_id, part_id);
-  if (!iui || tool_call_id) throw new Error("Expected a native IUI view");
+  const { iui, tool_call_id, turn_id, disabled, invalid } = await read_published_ui(host, scope, message_id, part_id);
+  if (!iui || tool_call_id || invalid || disabled.includes(requested.label)) throw new Error("Expected a native IUI view");
   const declared = compile_iui(iui).actions.find(entry => isDeepStrictEqual(entry, requested));
   if (!declared) throw new Error("Unknown IUI button");
   const { block, action, input } = declared;

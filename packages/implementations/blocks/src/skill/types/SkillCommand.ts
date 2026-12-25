@@ -82,27 +82,17 @@ export type SkillLookupRequest = {
   name: string;
 };
 
-/**
- * skill lookup 响应。
- */
+/** 只有成功读取正文才能构造成功结果；失败分支不携带任何技能内容。 */
 export type SkillLookupResponse = {
-  /**
-   * lookup 是否成功。
-   */
-  success: boolean;
-  /**
-   * 命中的 skill 摘要。
-   */
-  skill?: SkillSummary;
-  /**
-   * `SKILL.md` 正文内容。
-   *
-   * 说明（中文）
-   * - 仅在命中 skill 且成功读取文件时返回。
-   */
-  content?: string;
-  /**
-   * 失败时的错误信息。
-   */
-  error?: string;
+  /** 已命中技能并读取非空正文。 */
+  success: true;
+  /** 与正文来自同一次查询的技能摘要。 */
+  skill: SkillSummary;
+  /** 由具体调用入口决定如何使用的 SKILL.md 正文。 */
+  content: string;
+} | {
+  /** 未命中或未能读取有效正文。 */
+  success: false;
+  /** 可向调用者返回的查找失败原因。 */
+  error: string;
 };

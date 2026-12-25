@@ -36,9 +36,14 @@ export interface ModelDisplayPreferences {
   /** 用户显式加入常用的模型引用。 */ favorite_models?: readonly ModelReference[];
   /** 按最近成功执行时间排列的模型引用，控件最多展示五个。 */ recent_models?: readonly ModelReference[];
 }
+/** 与具体模型互斥的用途状态，由宿主提供显示文案与写入行为。 */
 /** 表单模型选择器。 */
 export interface ModelSelectorProps extends ChatControlMessages, ModelDisplayPreferences {
-  /** 当前模型 ID。 */ selected_model?: ModelReference | null;
+  /** 当前生效的模型，默认状态下仍可展示其名称与推理档位。 */ selected_model?: ModelReference | null;
+  /** 模型名称旁的来源或默认状态提示。 */ trigger_hint?: string;
+  /** 宿主写入期间阻止操作。 */ disabled?: boolean;
+  /** 重置本层选择的入口。 */ default_option?: ChatModelSelectorProps["inherited_option"];
+  /** 收藏变更由宿主持久化。 */ on_toggle_favorite?(model: ModelReference): void;
   /** 当前显式推理档位 ID；省略时使用模型默认值，仅展示当前模型声明支持的档位。 */ reasoning_effort?: string;
   /** 宿主提供的模型目录，表单不限制模型能力。 */ models: readonly ModelSummary[];
   /** 目录是否正在加载。 */ loading?: boolean;
@@ -59,14 +64,13 @@ export interface ChatModelSelectorProps extends ChatControlMessages, ModelDispla
   inherited_option?: {
     /** 宿主的默认模型，独立于会话当前的自定义选择。 */
     default_model?: ModelReference | null;
-    avatar?: ReactNode;
-    custom_label: string;
-    on_customize?(): void;
-    label: string;
-    hint?: string;
-    selected: boolean;
-    disabled?: boolean;
-    on_select(): void;
+    /** 宿主提供的默认值描述，包含未配置或不可用状态。 */ default_name?: string;
+    /** 默认模型所属对象的头像。 */ avatar?: ReactNode;
+    /** 默认选项的名称。 */ label: string;
+    /** 描述默认值的来源。 */ hint?: string;
+    /** 仅在跟随默认值时选中。 */ selected: boolean;
+    /** 临时禁止恢复默认值。 */ disabled?: boolean;
+    /** 清除会话独立选择和推理参数。 */ on_select(): void;
   };
   /** 当前实际模型与推理配置。 */ configuration: ModelConfiguration;
   /** 模型目录，聊天自动筛选文字模型。 */ models: readonly ModelSummary[];
@@ -77,7 +81,8 @@ export interface ChatModelSelectorProps extends ChatControlMessages, ModelDispla
 /** 可独用的目录搜索与选择列表。 */
 export interface ModelOptionsProps extends ChatControlMessages, ModelDisplayPreferences {
   /** 展示候选，不改变宿主数组。 */ models: readonly ModelSummary[];
-  /** 当前选中 ID。 */ selected_model?: ModelReference | null;
+  /** 当前模型决定目录打开时的来源与排序。 */ selected_model?: ModelReference | null;
+  /** 默认值由单独选项标记时，目录仍定位到当前模型，但不标记为显式选择。 */ inherited?: boolean;
   /** 目录是否加载中。 */ loading: boolean;
   /** 选择候选。 */ on_select(model: ModelReference): void | Promise<void>;
   /** 自定义空结果文案。 */ empty_text?: string;
@@ -114,19 +119,15 @@ export interface ModelDetailProps {
   /** 已格式化的字段内容。 */ value: string;
 }
 
-/** 一组模型的列表、可选价格比较和详情弹窗。来源过滤、默认值和收藏均由宿主持有。 */
+/** 一个模型来源的折叠列表。目录只负责查看和收藏，默认值由模型选择器管理。 */
 export interface ModelCatalogProps extends ChatControlMessages, Pick<ModelDisplayPreferences, "favorite_models"> {
-  /** 已按宿主选定范围和能力过滤的条目；不同来源的同名模型保持独立。 */ models: readonly ModelSummary[];
-  /** 当前显式选择。目录过滤掉它时不自动选中其他模型。 */ selected_model?: ModelReference | null;
-  /** 默认作为可折叠的目录标题；嵌入已有面板时标明每行的选择用途。 */ label?: string;
-  /** 在宿主 List.Panel 中直接呈现行和详情，面板标题及价格入口由宿主提供。 */ embedded?: boolean;
-  /** 嵌入模式下正在保存的模型；按完整来源引用匹配加载图标。 */ pending_model?: ModelReference | null;
-  /** 保存默认值时暂时锁住其他行的选择，详情与收藏仍可用。 */ selection_disabled?: boolean;
-  /** 嵌入模式下用公开上游 ID 识别品牌，不改变模型身份或选择结果。 */ icon_id?(model: ModelSummary): string;
-  /** 当前范围没有候选时的文字。 */ empty_text: string;
-  /** 展示独立的价格对比入口；图表在展开时才挂载。 */ show_pricing?: boolean;
-  /** 价格图表的数字区域设置，默认使用浏览器区域。 */ locale?: string;
-  /** 点击行的主操作，省略时只打开详情。 */ on_select?(model: ModelReference): void;
-  /** 收藏切换，与主操作分离；省略时隐藏收藏入口。 */ on_toggle_favorite?(model: ModelReference): void;
-  /** 在详情信息后提供业务操作，例如决策模型验证。 */ render_actions?(model: ModelSummary): ReactNode;
+  /** 来源显示名称。 */ label: string;
+  /** 来源图标。 */ leading?: ReactNode;
+  /** 来源菜单，独立于展开操作。 */ action?: ReactNode;
+  /** 来源不可用或没有模型时替代数量的提示。 */ status?: ReactNode;
+  /** 跨来源搜索时展开匹配项，结束后恢复用户的折叠状态。 */ searching?: boolean;
+  /** 当前来源下的可见模型。 */ models: readonly ModelSummary[];
+  /** 识别品牌用的上游模型名，不影响模型身份。 */ icon_id?(model: ModelSummary): string;
+  /** 直接切换收藏，独立于模型详情操作。 */ on_toggle_favorite?(model: ModelReference): void;
+  /** 在详情后提供业务操作，例如决策模型验证。 */ render_actions?(model: ModelSummary): ReactNode;
 }

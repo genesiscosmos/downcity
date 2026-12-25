@@ -32,5 +32,8 @@ export async function read_published_ui(
       throw new Error("Invalid native IUI source");
     }
   } else if (typeof tool_call_id !== "string" || !tool_call_id.trim()) throw new Error("Invalid UI tool identity");
-  return { turn_id: message.turn_id, tool_call_id, content, iui };
+  const data = part.data;
+  const policy = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  const disabled = Array.isArray(policy.disabled) ? policy.disabled : [];
+  return { turn_id: message.turn_id, tool_call_id, content, iui, disabled, invalid: policy.invalid === true };
 }

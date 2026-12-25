@@ -36,8 +36,22 @@ export interface AgentSessionConfigurationUpdate {
   execution_profile?: SessionExecutionProfileReference;
 }
 
+/** 读取历史之前捕获的 Session 版本；仅允许本次压缩新增一次 running Action。 */
+export interface CheckpointGuard {
+  /** 永久会话标识，避免不同会话的相同版本混用。 */
+  readonly session_id: string;
+  /** 包含消息增删改的单调目录版本。 */
+  readonly revision: number;
+  /** 采样时尚未落库、本次压缩专属的 Action ID；省略则要求版本完全一致。 */
+  readonly action_id?: string;
+}
+
 /** Composer 私有命名空间内的累计摘要插入。 */
 export interface AgentSessionCheckpointInsert {
+  /** 历史快照的提交前置条件。 */
+  guard: CheckpointGuard;
+  /** 本摘要实际依赖的上一条 checkpoint；首次提交必须传 null。 */
+  previous_checkpoint_id: string | null;
   /** 幂等事务 UUID。 */
   operation_id: string;
   /** 精确目标 Session 记录身份。 */

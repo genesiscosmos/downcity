@@ -12,6 +12,7 @@ import { validate_interaction_list_input, validate_interaction_response_input } 
 /** 注册单一 Agent 的列表、订阅、普通响应及专用私密提交入口。 */
 export function register_sdk_interaction_routes(app: Hono, agent: Agent): void {
   const interactions = agent.interactions;
+  /** @rpc interactions.list */
   app.get("/api/sdk/interactions", async (c) => {
     let input;
     try {
@@ -31,6 +32,7 @@ export function register_sdk_interaction_routes(app: Hono, agent: Agent): void {
     }
   });
 
+  /** @rpc interactions.events */
   app.get("/api/sdk/interactions/events", (c) => {
     const encoder = new TextEncoder();
     const signal = c.req.raw.signal;
@@ -69,6 +71,7 @@ export function register_sdk_interaction_routes(app: Hono, agent: Agent): void {
     } });
   });
 
+  /** @rpc interactions.respond */
   app.post("/api/sdk/interactions/respond", async (c) => {
     let input;
     try { input = validate_interaction_response_input(await c.req.json()); }
@@ -81,6 +84,7 @@ export function register_sdk_interaction_routes(app: Hono, agent: Agent): void {
     }
   });
 
+  /** @rpc interactions.submit_private */
   app.post("/api/sdk/interactions/submit-private", async (c) => {
     c.header("Cache-Control", "no-store");
     try {

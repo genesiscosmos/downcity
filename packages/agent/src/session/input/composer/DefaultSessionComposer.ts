@@ -10,9 +10,8 @@
  * - 自定义压缩算法可以继承本类并只覆盖 `advance_context()`。
  */
 
-import { retained_context_messages } from "./ContextRetention.js";
+import { project_context } from "./ContextProjection.js";
 import { compact_context } from "./ContextCompaction.js";
-import { session_messages_to_model_messages } from "@/model/messages/SessionModelMessages.js";
 import type {
   SessionComposer,
   SessionComposeInput,
@@ -23,16 +22,12 @@ import type {
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import {
   build_composer_system_blocks,
-  inject_block_context,
   to_system_messages,
 } from "@/session/input/composer/ComposerAssembly.js";
 import {
   initialize_checkpoint_schema,
   read_latest_checkpoint,
 } from "@/session/input/composer/AdaptiveContextCheckpoint.js";
-import {
-  slice_messages_after_checkpoint,
-} from "@/session/input/composer/AdaptiveContextParts.js";
 
 /** 基于 Part 级 checkpoint 的默认 Composer。 */
 export class DefaultSessionComposer implements SessionComposer {
@@ -54,27 +49,12 @@ export class DefaultSessionComposer implements SessionComposer {
     const checkpoint = await read_latest_checkpoint(input.derived);
     // 包含 checkpoint 所在 Message，随后按 Part 精确截取，保留同 Message 后续内容。
     const history = await input.read_history(checkpoint?.through_message_sequence);
-    const tail = checkpoint ? slice_messages_after_checkpoint(history, checkpoint) : history;
-    // 扩展引用只注入真实尾部，避免把新内容误附在历史摘录上。
-    const messages = inject_block_context(
-      await session_messages_to_model_messages(tail, input.session.project_root, input.attachment_root),
-      input.state.block_context_fragments ?? [],
-    );
-    const retained = checkpoint?.retained ?? [];
-    const turn_id = input.turn.turn_id;
-    const fit_history = (available_tokens: number) => available_tokens <= 0 ? messages
-      : [...retained_context_messages(retained, turn_id, available_tokens), ...messages];
+    const context = await project_context(history, checkpoint, input.session.project_root,
+      input.attachment_root, input.state.block_context_fragments);
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
-      // 摘要随 checkpoint 更新，独立于基础 system 快照，不能被冻结或持久固化。
-      context_system_blocks: checkpoint?.summary.trim() ? [{
-        source: "session",
-        name: "context-summary",
-        content: `<session-context-summary>\n${checkpoint.summary}\n</session-context-summary>`,
-      }] : [],
-      messages: retained.length ? fit_history(Infinity) : messages,
-      ...(retained.length ? { fit_history } : {}),
+      ...context,
       tools: { ...input.state.tools },
       context_diagnostics: build_diagnostics(this.name, history, checkpoint),
     };

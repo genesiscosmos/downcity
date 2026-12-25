@@ -1,6 +1,7 @@
 /** 真人 UI 操作入口：核对正式 canonical 来源后复用 Session prompt 接收与调度。 */
 import { compile_iui } from "@downcity/ui/iui/compiler";
 import { read_published_ui } from "./PublishedUI.js";
+import { repair_labels } from "./ViewProtocol.js";
 import { z } from "zod";
 import { validate_ui_action, type JsonValue } from "@downcity/type";
 import type { BlockLifecycleContext } from "@downcity/city/block";
@@ -17,12 +18,13 @@ export async function submit_ui_action(host: BlockLifecycleContext, raw: unknown
   const input = submission_schema.parse(raw);
   const action = input.action;
   validate_ui_action(action);
-  const { iui: source } = await read_published_ui(host, input, action.source_message_id, action.source_part_id);
+  const { iui: source, invalid, tool_call_id } = await read_published_ui(host, input, action.source_message_id, action.source_part_id);
   if (source !== undefined) {
     // 只信任正式源码中的静态意图。动态 data 作为用户提供的 JSON，不参与路由。
     const { context } = action.payload;
     if ("form_values" in action.payload || !context || typeof context !== "object" || Array.isArray(context)) throw new Error("Button submit requires only a JSON object context");
-    if (action.intent !== action.label || !compile_iui(source).submissions.includes(action.label)) throw new Error("Unknown Button submit intent");
+    const repair = !tool_call_id && Object.values(repair_labels).includes(action.label) && !Object.keys(context).length;
+    if (action.intent !== action.label || (!repair && (invalid || !compile_iui(source).submissions.includes(action.label)))) throw new Error("Unknown Button submit intent");
   }
   const receipt = await host.system.prompt_agent_session({
     actor: { kind: "user", user_id: "local" }, agent_id: input.agent_id, type: input.session_type,

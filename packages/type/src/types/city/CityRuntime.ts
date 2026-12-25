@@ -26,7 +26,7 @@ export interface BlockSurface {
 /** 主体加入容器后可以使用的容器运行环境。 */
 export interface CityRuntime {
   /** 此 City 提供的按用途默认值，仅在本层没有配置时参与解析。 */
-  readonly models?: import('../model/ModelSet.js').ModelSet;
+  readonly models?: import('../model/ModelSet.js').ModelSet<import('../model/ModelSet.js').ModelPurpose, never>;
   /** 按已选地址和来源绑定创建决策客户端，决策不经过聊天通道。 */
   decision_client?(selection: import('../model/ModelSet.js').PurposeModel<'decision'>): import('../model/DecisionModel.js').DecisionModel;
   /** 通过宿主的 Town 取得对话客户端，供未注入解析器的成员使用。 */

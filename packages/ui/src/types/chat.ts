@@ -151,7 +151,8 @@ export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithout
   /** 替换整段正文，优先于逐个 Part 渲染；操作区独立。 */ render_message?: (props: DowncityChatMessageRenderProps) => React.ReactNode;
   /** 按原顺序定制 Part；undefined 沿用默认分组，null 跳过，其余节点单独展示。 */ render_part?: (part: DowncityChatMessagePart, message: DowncityChatMessage) => React.ReactNode;
   /** 用户消息的 meta 或 Agent 消息的 actions；省略时沿用各自默认操作。 */ render_message_actions?: (props: DowncityChatMessageRenderProps) => React.ReactNode;
-  /** 同时控制 Agent 名称行与头像；省略时沿用 AgentChatMessage 默认值。 */ show_agent_identity?: boolean;
+  /** Agent 回复布局：默认 chat 显示聊天气泡，work 使用 Work Session 的全宽文稿布局。 */ variant?: "chat" | "work";
+  /** chat 模式下同时控制 Agent 名称行与头像，默认显示；work 始终隐藏两者。 */ show_agent_identity?: boolean;
   /** 自定义无可见消息时的内容，返回 null 不显示空态。 */ render_empty?: () => React.ReactNode;
   /** 完整替换 ChatComposer（含状态面板和草稿）；返回 null 可提供只读对话。 */ render_composer?: () => React.ReactNode;
   /** 当前进程仍可重试的消息标识。 */ retry_message_id?: string;

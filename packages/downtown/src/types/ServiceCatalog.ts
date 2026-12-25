@@ -3,8 +3,25 @@
  *
  * 公开投影不包含业务处理器、检查回调或环境变量值。
  */
-import type { EnvRequirement, RouteAuth, ServiceRouteMethod } from "../service/service.js";
 import type { ApiDocumentation, ServiceAvailability } from "./ServiceDiscovery.js";
+
+/** 当前请求最终解析出的身份。 */
+export type RouteIdentity = "guest" | "user" | "admin";
+/** Action 可声明的可访问身份。空数组表示免登录。 */
+export type RouteAuth = Array<Exclude<RouteIdentity, "guest">>;
+
+/** Service route 支持的 HTTP 方法。 */
+export type ServiceRouteMethod = "GET" | "POST" | "OPTIONS" | "ALL";
+
+/** 只描述服务的配置要求，不传递实际值。 */
+export interface EnvRequirement {
+  /** 环境变量名。 */
+  key: string;
+  /** 此配置在服务中的用途。 */
+  description: string;
+  /** 缺少该配置时服务是否不可用。 */
+  required: boolean;
+}
 
 /** API 文档的 JSON 投影，回调及别名覆盖不会出现在传输结果中。 */
 export type PublicApiDocumentation = Omit<ApiDocumentation, "availability" | "aliases">;

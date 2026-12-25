@@ -98,6 +98,10 @@ export type SessionContextAdvanceTrigger =
 
 /** 上下文推进输入。 */
 export interface SessionContextAdvanceInput {
+  /** 普通请求的固定开销及动态参考快照；与摘要模型的输入窗口独立。 */
+  request_snapshot?: import("./ContextCompaction.js").ContextRequestSnapshot;
+  /** 读取本次历史之前捕获的存储版本，发布时必须仍有效。 */
+  checkpoint_guard?: import("@/session/input/composer/AdaptiveContextCheckpoint.js").CheckpointGuard;
   /** 当前 Session 身份快照。 */
   session: SessionComposeIdentity;
   /** 调用方读取的 canonical history 只读快照，按 sequence 升序。 */

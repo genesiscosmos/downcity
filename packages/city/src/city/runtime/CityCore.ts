@@ -6,6 +6,7 @@
  * Workspace/Town 资源和统一 transport。
  */
 
+import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";
 import { SubscriptionRuntime } from "../../hooks/SubscriptionRuntime.js";
 import { CityClock } from "../../clock/Clock.js";
 import { Agent, Group } from "@downcity/agent";
@@ -31,7 +32,7 @@ import { WorkerRuntime } from "../../block/projects/WorkerRuntime.js";
 import { subscription_module } from "../../hooks/SubscriptionModule.js";
 import { subscriptions } from "../../hooks/Subscriptions.js";
 import { assert_readable, BlockProjects } from "../../block/projects/BlockProjects.js";
-import { ModelSet, read_model_set, parse_model_source, type ModelSetConfig, type PurposeModel, type DecisionModel, read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type BlockSurface } from "@downcity/type";
+import { ModelSet, change_model_override, read_model_overrides, parse_model_source, type ModelOverrides, type PurposeModel, type DecisionModel, read_context_window, type ContextWindowPolicy, type ContextWindowUpdate, session_call_context, type CityRuntime, type BlockSurface } from "@downcity/type";
 import type { AgentTool, ToolHookSet } from "@downcity/type";
 import { MemoryStorageProvider } from "../../workspace/storage/MemoryStorageProvider.js";
 import { CityHTTP } from "@/city/transport/http/CityHTTP.js";
@@ -126,17 +127,18 @@ export class CityCore implements CityRuntime {
 
   /** 当前 City 的会话默认策略。 */
   private window_policy?: ContextWindowPolicy;
-  private model_defaults: ModelSetConfig;
+  private model_defaults: ModelOverrides;
   private readonly create_decision_client?: CityOptions['decision_client'];
-  readonly models = new ModelSet(() => this.model_defaults);
+  readonly models = new ModelSet<import("@downcity/type").ModelPurpose, never>(() => this.model_defaults, undefined,
+    change => this.set_models(change_model_override(this.model_defaults, change)));
 
   /** 默认值变更只影响之后的调用；已选中的运行客户端仍持有原来源。 */
-  set_models(models: ModelSetConfig): void {
+  set_models(models: ModelOverrides): void {
     this.assert_active();
-    this.model_defaults = read_model_set(models);
+    this.model_defaults = read_model_overrides(models);
   }
 
-  /** 所有判断沿用 Town 的执行能力检查和来源授权；不从群模型派生成员客户端。 */
+  /** 优先使用宿主工厂，默认沿用 Town 的执行能力检查和来源授权。 */
   decision_client(selection: PurposeModel<'decision'>): DecisionModel {
     if (this.create_decision_client) return this.create_decision_client(selection);
     const model = parse_model_source(selection.source);
@@ -146,6 +148,15 @@ export class CityCore implements CityRuntime {
   /** 未注入独立对话解析器的 Agent 使用 City 的 Town。 */
   chat_client(selection: PurposeModel<'chat'>) {
     return this.town.models.client(parse_model_source(selection.source), { binding_id: selection.binding_id });
+  }
+
+  /** SDK 记录只在专用命名空间内读取，独立进程使用宿主已有的运行记录库。 */
+  sdk_records(scope: string): import('../rpc/Resources.js').RecordStore {
+    const path = ['sdk', scope];
+    const records = this.storage instanceof LocalStorageProvider ? this.storage.runtime_records(path)
+      : this.storage.records?.(...path) ?? this.storage.open_scope(path).records;
+    if (!records) throw new Error('Storage provider does not support SDK records');
+    return records;
   }
 
   /** 缺省时所有未覆盖的会话使用模型容量。 */
@@ -164,7 +175,7 @@ export class CityCore implements CityRuntime {
 
   constructor(options: CityOptions = {}) {
     this.create_decision_client = options.decision_client;
-    this.model_defaults = read_model_set(options.models ?? {});
+    this.model_defaults = read_model_overrides(options.models ?? {});
     this.window_policy = read_context_window(options.context_window);
     this.workspace_binding = options.workspace_binding;
     this.open_sessions = options.persistence?.sessions;
@@ -338,7 +349,7 @@ export class CityCore implements CityRuntime {
       }
       finally { active = false; await Promise.allSettled(pending); }
     };
-    this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http);
+    this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http, scope => this.sdk_records(scope));
     this.rpc_transport = new CityRPC(this.runtime_access, runtime_options.rpc);
     this.agents = Object.freeze({
       add: (agent) => this.add_agent(agent),

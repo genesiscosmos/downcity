@@ -19,36 +19,6 @@ import { LocalStorageProvider, City, Agent, Workspace } from "@downcity/city";
 import { AskQuestionsTool } from "@downcity/agent/tools";
 import { MockModelClient } from "../../../agent/scripts/ModelClientMock.mjs";
 
-/** 启动 Messenger Block 并返回按 ID 注册的配置 action。 */
-async function start_messenger_block() {
-  const actions = new Map();
-  await new MessengerBlock().initialize({
-    block: {
-      id: "messenger",
-      action() {},
-      config_action(action) {
-        actions.set(action.id, action);
-      },
-    },
-    logger: {
-      debug() {},
-      info() {},
-      warn() {},
-      error() {},
-    },
-    system: {
-      async list_agents() { return []; },
-      async list_workspaces() { return []; },
-      async invoke_agent_block() { return {}; },
-      async append_agent_session_message() {},
-      async open_external() {},
-      async show_item_in_folder() {},
-      async write_clipboard_text() {},
-    },
-  });
-  return actions;
-}
-
 /** 启动 Skills Block，并注入测试 Workspace。 */
 async function start_skills_block(data_root_path, workspace_path) {
   const actions = new Map();
@@ -188,77 +158,51 @@ async function start_task_block(options = {}) {
   };
 }
 
-/** 创建可观察完整替换结果的唯一配置上下文。 */
-function create_config_context(initial_config) {
-  let config = structuredClone(initial_config);
-  return {
-    context: {
-      config: {
-        get() {
-          return structuredClone(config);
-        },
-        async set(next) {
-          config = structuredClone(next);
-        },
-      },
-    },
-    read: () => structuredClone(config),
-  };
+/** 用临时 City 注册实际宿主入口；账号始终禁用，不连接外部平台。 */
+async function start_messenger_block(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'downcity-messenger-'));
+  const configs = new Map();
+  const city = new City({
+    name: 'test', storage: new LocalStorageProvider(root), blocks: [new MessengerBlock()],
+    block_host: { config: id => ({
+      path: root,
+      get: () => structuredClone(configs.get(id) ?? {}),
+      set: async value => { configs.set(id, structuredClone(value)); },
+    }) },
+  }).host;
+  t.after(async () => {
+    try { await city.close(); } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+  await city.blocks.settled();
+  return { invoke: (action, input = {}) => city.blocks.invoke('messenger', `accounts.${action}`, input), configs };
 }
 
-test("Messenger Block 读取配置时不泄漏 Channel 凭据", async () => {
-  const actions = await start_messenger_block();
-  const store = create_config_context({
-    channels: [
-      { id: "telegram_main", type: "telegram", name: "Main", bot_token: "telegram-secret" },
-      { id: "feishu_main", type: "feishu", name: "Work", app_id: "cli_a", app_secret: "feishu-secret" },
-    ],
-  });
+const telegram_account = { provider: 'telegram', account_id: 'telegram-main', name: 'Main', enabled: false };
 
-  const config = await actions.get("config.read").run(undefined, store.context);
-
-  assert.equal(JSON.stringify(config).includes("telegram-secret"), false);
-  assert.equal(JSON.stringify(config).includes("feishu-secret"), false);
-  assert.deepEqual(config.channels.map((channel) => channel.secret_configured), [true, true]);
+test('Messenger Block 读取配置时不泄漏账号凭据', async t => {
+  const { invoke } = await start_messenger_block(t);
+  await invoke('create', { ...telegram_account, bot_token: 'fixture-token' });
+  await invoke('create', { provider: 'feishu', account_id: 'feishu-main', name: 'Backup', enabled: false, app_id: 'fixture-app', app_secret: 'fixture-secret' });
+  const snapshot = await invoke('snapshot');
+  assert.doesNotMatch(JSON.stringify(snapshot), /fixture-token|fixture-secret|bot_token|app_secret/);
+  assert.deepEqual(snapshot.accounts.map(account => account.credential_configured), [true, true]);
 });
 
-test("Messenger Block 保存时为空的凭据输入会保留已有凭据", async () => {
-  const actions = await start_messenger_block();
-  const store = create_config_context({
-    channels: [
-      { id: "telegram_main", type: "telegram", name: "Old", bot_token: "kept-secret" },
-    ],
-  });
-
-  const result = await actions.get("config.save").run({
-    owner_agent_id: "task-agent",
-    owner_workspace_id: "workspace-b",
-    queue: { max_concurrency: 4 },
-    channels: [{
-      id: "telegram_main",
-      type: "telegram",
-      name: "New",
-      bot_token: "",
-      secret_configured: true,
-    }],
-  }, store.context);
-
-  assert.equal(store.read().channels[0].bot_token, "kept-secret");
-  assert.equal(result.channels[0].secret_configured, true);
-  assert.equal("bot_token" in result.channels[0], false);
+test('Messenger Block 保存时为空的凭据输入会保留已有凭据', async t => {
+  const { invoke, configs } = await start_messenger_block(t);
+  await invoke('create', { ...telegram_account, bot_token: 'kept-secret' });
+  const result = await invoke('update', { ...telegram_account, name: 'Renamed', bot_token: '' });
+  assert.equal(configs.get('messenger').accounts[0].bot_token, 'kept-secret');
+  assert.equal(result.name, 'Renamed');
+  assert.equal(result.credential_configured, true);
+  assert.equal('bot_token' in result, false);
+  assert.equal((await invoke('snapshot')).accounts[0].credential_configured, true);
 });
 
-test("Messenger Block 拒绝没有凭据的新 Channel", async () => {
-  const actions = await start_messenger_block();
-  const store = create_config_context({ channels: [] });
-
-  await assert.rejects(
-    () => actions.get("config.save").run({
-      queue: {},
-      channels: [{ id: "telegram_new", type: "telegram", name: "New" }],
-    }, store.context),
-    /Telegram Bot Token is required/u,
-  );
+test('Messenger Block 拒绝没有凭据的新账号', async t => {
+  const { invoke } = await start_messenger_block(t);
+  await assert.rejects(invoke('create', telegram_account), /token/i);
+  assert.deepEqual((await invoke('snapshot')).accounts, []);
 });
 
 test("Skills Block 共享浏览与受限的项目读取，不暴露关联操作", async () => {
@@ -407,10 +351,10 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
   const actions = new Map();
   const block = new NotificationBlock();
   let receiver;
-  let pending = [{ origin: { category: "work", type: "task" }, reference: { session_category: "work", session_id: "s", turn_id: "t", interaction_id: "i" },
+  const session_id = "00000000-0000-4000-8000-000000000001";
+  let pending = [{ type: "work", kind: "task", reference: { session_type: "work", session_id, turn_id: "t", interaction_id: "i" },
     can_respond: true, interaction: { status: "pending", request: { title: "Question", created_at: 1 } } }];
-  const storage_id = "00000000-0000-4000-8000-000000000001";
-  const target = { kind: "agent_session", storage_id, agent_id: "a", category: "work", session_id: "s", origin_type: "work" };
+  const target = { kind: "agent_session", agent_id: "a", type: "work", session_id, session_kind: "work" };
   let offline = false;
   let group_removed = false;
   let session_archived = false;
@@ -424,7 +368,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
       register_notification_receiver: (value) => { receiver = value; return () => { receiver = undefined; }; },
       list_agents: async () => [{ agent_id: "a", name: "Agent" }],
       resolve_notification_targets: async (references) => references.map(reference => ({
-        target: reference.kind === "agent_session" ? { ...reference, storage_id } : reference,
+        target: reference,
         title: reference.kind === "agent_session" ? session_title : reference.kind === "group_session" ? "群聊标题检查" : undefined,
         availability: reference.kind === "block" ? "available" : reference.kind === "group_session" && group_removed ? "removed"
           : reference.kind === "agent_session" && offline ? "unknown" : reference.kind === "agent_session" && session_archived ? "archived" : "available",
@@ -435,7 +379,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
   };
   try {
     await block.initialize(context);
-    assert.deepEqual(Object.keys(block.actions), []);
+    assert.deepEqual(Object.keys(block.actions ?? {}), []);
     const source = { source_kind: "block", block_id: "task", agent_id: "a" };
     const input = { topic_key: "task:one", kind: "update", scope: "inbox", outcome: "success", title: "Done", body: "result" };
     await receiver.publish(source, input);
@@ -447,7 +391,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     assert.equal(first.unread_update_count, 1);
     assert.equal(first.unread_failure_count, 0);
     assert.equal(first.notifications.length, 2);
-    assert.equal(first.interactions[0].target.origin_type, "task");
+    assert.equal(first.interactions[0].target.session_kind, "task");
     assert.equal(first.interactions[0].session_title, session_title);
     assert.equal(first.notifications.find((item) => item.kind === "request").title, session_title);
     assert.equal(inbox_entries(first, "pending")[0].title, session_title);
@@ -459,7 +403,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     await actions.get("notification.list").run({});
     assert.equal(fs.readFileSync(saved_path, "utf8"), before_query);
     assert.equal(fs.statSync(saved_path).mtimeMs, query_mtime);
-    pending = [{ ...pending[0], origin: undefined }];
+    pending = [{ ...pending[0], kind: undefined }];
     receiver.interactions_changed();
     const unidentified = await actions.get("notification.list").run({});
     assert.equal(unidentified.interactions.length, 1);
@@ -509,19 +453,19 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     await receiver.dismiss(source, { topic_key: input.topic_key });
     assert.equal((await actions.get("notification.list").run({})).items.length, 0);
     const commit = async (origin, id = "done") => await block.session_hooks.effect["session.turn_committed"][0]({
-      context: { agent: { id: "a" }, snapshot: { session_origin: origin } },
-      value: { storage_id, completion_id: id, session_id: "s", status: "completed", result: { text: "Result" } },
+      context: { agent: { id: "a" }, session: origin },
+      value: { completion_id: id, session_id: origin.type === "chat" ? chat_target.session_id : session_id, status: "completed", result: { text: "Result" } },
     });
-    for (const type of ["task", "memory", "channel", "group"]) await commit({ category: "work", type });
-    await commit({ category: "work", type: "work", delegation_depth: 2 });
+    for (const kind of ["task", "memory", "channel", "group"]) await commit({ type: "work", kind });
+    await commit({ type: "work", kind: "work", delegation_depth: 2 });
     assert.equal((await actions.get("notification.list").run({})).items.length, 0);
-    await commit({ category: "work", type: "work", delegation_depth: 1 });
-    await commit({ category: "work", type: "work", delegation_depth: 1 });
+    await commit({ type: "work", kind: "work", delegation_depth: 1 });
+    await commit({ type: "work", kind: "work", delegation_depth: 1 });
     assert.equal((await actions.get("notification.list").run({})).unread_update_count, 1);
     await block.observe_view("window", target);
     assert.equal((await actions.get("notification.list").run({})).unread_update_count, 0);
     await block.observe_view("window");
-    await commit({ category: "work", type: "work", delegation_depth: 1 }, "another-turn-same-result");
+    await commit({ type: "work", kind: "work", delegation_depth: 1 }, "another-turn-same-result");
     const renewed = await actions.get("notification.list").run({});
     assert.equal(renewed.items.length, 1);
     assert.equal(renewed.unread_update_count, 1);
@@ -542,16 +486,16 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     session_title = "重命名后的会话";
     receiver.sources_changed();
     await block.observe_view("window", target);
-    const chat_target = { ...target, category: "chat", origin_type: "agent" };
+    const chat_target = { ...target, type: "chat", session_kind: "desktop", session_id: "00000000-0000-4000-8000-000000000002" };
     receiver.sources_changed();
-    await commit({ category: "chat", type: "agent" }, "agent-complete");
+    await commit({ type: "chat", kind: "desktop" }, "agent-complete");
     const chat_reply = await actions.get("notification.list").run({});
     assert.equal(chat_reply.items.length, 2);
     assert.equal(chat_reply.badge_count, 0);
     assert.equal(chat_reply.unread_update_count, 0);
     assert.equal(inbox_entries(chat_reply, "updates").length, 1);
     assert.equal(chat_reply.notifications[0].scope, "session");
-    await commit({ category: "chat", type: "agent" }, "next-turn");
+    await commit({ type: "chat", kind: "desktop" }, "next-turn");
     assert.equal((await actions.get("notification.list").run({})).items.length, 2);
     await block.observe_view("window", chat_target);
     const failure = { type: "group_event", group_id: "g", session_id: "gs", event: { type: "status", phase: "failed", turn_id: "gt", members: [] } };
@@ -567,7 +511,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     assert.equal(removed_group.items.find((item) => item.source_kind === "group").availability, "removed");
     session_archived = true; receiver.sources_changed();
     const archived = await actions.get("notification.list").run({});
-    assert.equal(archived.items.find((item) => item.target.kind === "agent_session" && item.target.category === "work").availability, "archived");
+    assert.equal(archived.items.find((item) => item.target.kind === "agent_session" && item.target.type === "work").availability, "archived");
     const archived_bytes = fs.readFileSync(saved_path, "utf8");
     await actions.get("notification.list").run({});
     assert.equal(fs.readFileSync(saved_path, "utf8"), archived_bytes);
@@ -577,13 +521,13 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     // 用户操作只针对点击时的普通 Inbox 更新版本；恶意传入 Interaction 或 session 也无效。
     session_archived = false;
     pending = ["question", "approval", "private"].map((type) => ({
-      origin: { category: "work", type: "work" }, can_respond: true,
-      reference: { session_category: "work", session_id: "s", turn_id: "t", interaction_id: type },
+      type: "work", kind: "work", can_respond: true,
+      reference: { session_type: "work", session_id, turn_id: "t", interaction_id: type },
       interaction: { status: "pending", request: { type, title: type, created_at: 1 } },
     }));
     receiver.interactions_changed();
     await block.observe_view("window");
-    await commit({ category: "chat", type: "agent" }, "unread-session-reply");
+    await commit({ type: "chat", kind: "desktop" }, "unread-session-reply");
     await receiver.publish(source, { ...input, event_id: "run-3" });
     await receiver.publish(source, { ...input, topic_key: "info", outcome: "info", event_id: "info-1" });
     const visible = await actions.get("notification.list").run({});
@@ -642,7 +586,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
 
 test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭确认独立，旧快照不能回退已读", async () => {
   const pending = (id) => ({ agent_id: "a", agent_name: "Agent", interaction: { can_respond: true,
-    reference: { session_category: "work", session_id: "s", turn_id: "t", interaction_id: id },
+    reference: { session_type: "work", session_id: "s", turn_id: "t", interaction_id: id },
     interaction: { status: "pending", request: { title: id, type: "question", payload: { questions: [] }, created_at: 1 } },
   } });
   const snapshot = { revision: 1, pending_request_count: 2, unread_update_count: 1, unread_failure_count: 0, badge_count: 2,

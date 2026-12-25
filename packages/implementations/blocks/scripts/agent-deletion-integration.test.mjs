@@ -31,8 +31,8 @@ test("deletion stops both active Sessions with Blocks loaded and preserves a sam
     await city.blocks.add(new TaskBlock());
     await city.blocks.add(new MemoryBlock({ platform_root_path: root }));
     await city.blocks.add(new MessengerBlock());
-    groups.create({ group_id: "team", model: { downtown: "test", id: "model" }, member_agent_ids: ["target"] });
-    const group = new Group({ id: "team", members: [agent], dispatch_strategy: { decide_dispatch: () => ({ member_ids: [] }) } });
+    groups.create({ group_id: "team", member_agent_ids: ["target"] });
+    const group = new Group({ id: "team", members: [agent] });
     city.groups.add(group);
     const group_session = await group.sessions.create();
     await group_session.prompt({ query: "Keep this conversation" });

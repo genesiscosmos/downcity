@@ -10,91 +10,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import http from "node:http";
-import os from "node:os";
+import { registerHooks } from "node:module";
 import path from "node:path";
 
-import { Agent } from "@downcity/agent";
-import { City, LocalStorageProvider, Workspace } from "../bin/index.js";
+import { ai_fixture, model_ref } from "./helpers/AiFixture.mjs";
+const create_fixture = options => ai_fixture("image", options);
 
-/** 当前测试注入的图片 AI 服务实现。 */
-let current_image_ai;
-
-/** 创建绑定测试图片服务的 City，并返回其 Agent、Workspace 与 ai 工具。 */
-async function create_fixture(options = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-image-method-"));
-  const workspace_path = path.join(root, "workspace");
-  await fs.mkdir(workspace_path, { recursive: true });
-  current_image_ai = {
-    catalog: async () => ({ all: () => (options.list_models ? options.list_models() : []) }),
-    image_create: options.image_create,
-    image_result: options.image_result,
-  };
-  const workspace = new Workspace({ id: "image_workspace", path: workspace_path });
-  const agent = new Agent({ id: "image_agent" });
-  const city = new City({
-    name: "test",
-    storage: new LocalStorageProvider(root),
-    workspaces: [workspace],
-    downtown: { user: { ai: current_image_ai } },
-  }).host;
-  city.agents.add(agent);
-  // block 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
-  await city.blocks.settled();
-  // 动作执行时会用调用环境里的 session_id 解析真实 Session 句柄，
-  // 因此夹具必须创建真实 Session，并把它的标识回填到调用环境。
-  const session = await agent.sessions.create({ workspace });
-  const tools = city.block_tools;
-  return {
-    root,
-    workspace_path,
-    workspace,
-    agent,
-    session,
-    city,
-    tools,
-    /**
-     * 调用一次 ai 工具。
-     *
-     * 关键点（中文）
-     * - 只接受 `{ action: "image.create", args }` 形式；工具按 AgentTool 协议
-     *   返回 ActionResult，这里只暴露模型侧 output。
-     */
-    call: async ({ action, args } = {}) => {
-      const result = await tools.ai.execute(
-        args === undefined ? { action } : { action, args },
-        {
-          agent_id: agent.id,
-          agent_name: agent.id,
-          agent_description: "",
-          agent_instructions: [],
-          session_id: session.id,
-          session_origin: session.origin,
-          workspace,
-          turn_id: "turn_test",
-          tool_call_id: "call_1",
-          messages: [],
-          // 测试关注图片行为本身，因此提供一个直接放行的审批入口；
-          // 无审批入口时声明 approval 的动作会被拒绝，属于另一条用例。
-          interactions: {
-            request: async () => {
-              throw new Error("image tests do not expect a pending interaction");
-            },
-            approval: {
-              request: async () => ({ approved: true, auto_approved: true }),
-            },
-          },
-        },
-      );
-      return result.output;
-    },
-    close: async () => {
-      await city.close();
-      await workspace.dispose();
-      await fs.rm(root, { recursive: true, force: true });
-    },
-  };
-}
+// 仅拦截图片存储的延迟传输模块，验证实际写盘与下载失败处理。
+const transport = registerHooks({
+  resolve(specifier, context, next) {
+    if (specifier !== "#media-http") return next(specifier, context);
+    return { shortCircuit: true, url: new URL("./helpers/ImageTransport.mjs", import.meta.url).href };
+  },
+});
+test.after(() => transport.deregister());
 
 /** 构造一张成功返回的远端图片消息。 */
 function create_image_message(url = "https://storage.example.com/result.png") {
@@ -148,7 +77,9 @@ test("image 动作组贡献一段 session system 说明", async () => {
   try {
     // 公开入口：Agent 按当前扩展产物解析一个 Session 可见的 system messages。
     const messages = await fixture.agent.resolve_system_messages(fixture.workspace, {
-      session_id: "s1",
+      session_id: fixture.session.id,
+      session_type: fixture.session.type,
+      session_kind: fixture.session.kind,
     });
     const image_block = messages.find((message) =>
       String(message.content || "").includes("# Image actions")
@@ -173,13 +104,15 @@ test("image create 返回任务并透传 prompt", async () => {
   });
   try {
     const result = await fixture.call({ action: "image.create",
-      args: { model: "image-model-id", prompt: "a rainy city corner", aspect_ratio: "16:9" },
+      args: { model: model_ref("image-model-id"), prompt: "a rainy city corner", aspect_ratio: "16:9" },
     });
     assert.equal(result.success, true);
     assert.deepEqual(result.data, { job_id: "img_1", status: "queued", poll_after_ms: 1 });
-    assert.equal(received.model, "image-model-id");
-    assert.equal(received.prompt, "a rainy city corner");
-    assert.equal(received.aspect_ratio, "16:9");
+    assert.equal(fixture.approvals.length, 1);
+    assert.equal(received.binding_id, "test-binding");
+    assert.equal(received.model.id, "image-model-id");
+    assert.equal(received.input.prompt, "a rainy city corner");
+    assert.equal(received.input.aspect_ratio, "16:9");
   } finally {
     await fixture.close();
   }
@@ -224,18 +157,12 @@ test("image result 默认只读一次", async () => {
 });
 
 test("image result 成功时只返回本地路径", async () => {
-  const server = http.createServer((_req, res) => {
-    res.writeHead(200, { "content-type": "image/png" });
-    res.end("image-bytes");
-  });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
   const fixture = await create_fixture({
     image_create: () => ({ job_id: "img_1", status: "queued" }),
     image_result: () => ({
       job_id: "img_remote",
       status: "succeeded",
-      result: create_image_message(`http://127.0.0.1:${port}/result.png`),
+      result: create_image_message("https://fixture.invalid/result.png"),
     }),
   });
   try {
@@ -247,10 +174,11 @@ test("image result 成功时只返回本地路径", async () => {
     assert.deepEqual(result.data.files, [
       path.join(
         fixture.root,
-        "agents",
-        "image_agent",
         "blocks",
         "ai",
+        "data",
+        "agents",
+        "image_agent",
         "image",
         "results",
         "img_remote",
@@ -261,7 +189,6 @@ test("image result 成功时只返回本地路径", async () => {
     assert.equal("messages" in result.data, false);
   } finally {
     await fixture.close();
-    await new Promise((resolve) => server.close(resolve));
   }
 });
 
@@ -271,14 +198,14 @@ test("image result 下载失败时保留远端地址并报告", async () => {
     image_result: () => ({
       job_id: "img_remote",
       status: "succeeded",
-      result: create_image_message("http://127.0.0.1:1/result.png"),
+      result: create_image_message("https://fixture.invalid/fail.png"),
     }),
   });
   try {
     const result = await fixture.call({ action: "image.result",
       args: { job_id: "img_remote" },
     });
-    assert.deepEqual(result.data.files, ["http://127.0.0.1:1/result.png"]);
+    assert.deepEqual(result.data.files, ["https://fixture.invalid/fail.png"]);
     assert.match(result.data.warning, /could not be stored locally/u);
   } finally {
     await fixture.close();
@@ -303,10 +230,11 @@ test("image result 把内联 data URL 落盘为本地路径", async () => {
     assert.deepEqual(result.data.files, [
       path.join(
         fixture.root,
-        "agents",
-        "image_agent",
         "blocks",
         "ai",
+        "data",
+        "agents",
+        "image_agent",
         "image",
         "results",
         "img_inline",
@@ -363,26 +291,28 @@ test("image result 失败任务返回错误信封", async () => {
 });
 
 test("image create 把本地图片转为 data URL", async () => {
+  let received;
   const fixture = await create_fixture({
-    image_create: (input) => ({ job_id: "img_1", status: "queued", received: input }),
+    image_create: ({ input }) => { received = input; return { job_id: "img_1", status: "queued" }; },
     image_result: () => ({ job_id: "img_1", status: "queued" }),
   });
   try {
     await fs.writeFile(path.join(fixture.workspace_path, "input.png"), "local-bytes");
     const result = await fixture.call({ action: "image.create",
       args: {
-        model: "image-model-id",
+        model: model_ref("image-model-id"),
         content: [
           { type: "text", text: "make it white" },
           { type: "image", url: "./input.png" },
         ],
       },
     });
-    const messages = result.data.received.messages;
+    assert.deepEqual(result.data, { job_id: "img_1", status: "queued" });
+    const messages = received.messages;
     assert.equal(messages.length, 1);
     assert.equal(messages[0].content[0].text, "make it white");
     assert.match(messages[0].content[1].data_url, /^data:image\/png;base64,/u);
-    assert.equal("prompt" in result.data.received, false);
+    assert.equal("prompt" in received, false);
   } finally {
     await fixture.close();
   }
@@ -395,13 +325,13 @@ test("image create 拒绝未声明参数与非法图片地址", async () => {
   });
   try {
     const unknown = await fixture.call({ action: "image.create",
-      args: { model: "m", messages: [{ role: "user" }] },
+      args: { model: model_ref("m"), messages: [{ role: "user" }] },
     });
     assert.equal(unknown.success, false);
     assert.match(unknown.error, /Invalid payload for ai\.image\.create/u);
 
     const data_url = await fixture.call({ action: "image.create",
-      args: { model: "m", content: [{ type: "image", url: "data:image/png;base64,AAAA" }] },
+      args: { model: model_ref("m"), content: [{ type: "image", url: "data:image/png;base64,AAAA" }] },
     });
     assert.equal(data_url.success, false);
     assert.match(data_url.error, /does not accept data URLs/u);

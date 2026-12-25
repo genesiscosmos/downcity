@@ -4,8 +4,11 @@
  * 目录快照只在同一连接代次与授权主体内保留 30 秒；精确解析和执行共享来源读取，
  * 并发等待分别支持取消，最后一个等待者离开时才中止底层请求。
  */
+import type { UserAsrResult } from "@downcity/downtown/contracts";
+import type { TownModelClient } from "./types/TownModels.js";
+export type { TownModelClient } from "./types/TownModels.js";
 import { randomUUID } from "node:crypto";
-import type { ModelClient, ModelCall, ModelStreamEvent, CityModelDescriptor, ModelReference, ClientModelReference } from "@downcity/type";
+import type { ModelCall, ModelStreamEvent, CityModelDescriptor, ModelReference, ClientModelReference } from "@downcity/type";
 import type { DowntownUser } from "@downcity/downtown";
 import { TownConnections, type TownConnectionState } from "./TownConnections.js";
 import { is_model_reference, same_model } from "@downcity/type";
@@ -26,14 +29,6 @@ interface DirectModelState {
   binding_id: string;
   /** 此来源的实际执行租约。 */
   gate: ExecutionLease;
-}
-
-/** 包装器向 Agent 暴露身份快照，但不让 Agent 理解 Downtown。 */
-export interface TownModelClient extends ModelClient {
-  /** 此客户端所属 Downtown 与服务端模型的结构化引用。 */
-  readonly model_reference: ModelReference;
-  /** 宿主可持久化的不透明身份绑定；恢复时必须传回 resolver。 */
-  readonly binding_id: string;
 }
 
 /** 统一文本、多模态目录与路由。 */
@@ -172,7 +167,7 @@ export class TownModels {
   }
 
   /** 语音识别同样固定模型来源。 */
-  asr(request: TownModelRequest<TownAsrInput>) {
+  asr(request: TownModelRequest<TownAsrInput>): Promise<UserAsrResult> {
     assert_business_input(request.input);
     return this.execute(request.model, request.binding_id, "asr", (state, model) => ai_json<Awaited<ReturnType<DowntownUser["ai"]["asr"]>>>(state.user, "asr", { ...request.input, model }, request.signal), false, request.signal);
   }

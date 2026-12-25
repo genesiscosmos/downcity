@@ -1,12 +1,13 @@
 /** 验证 compact 前原文分页与 SDK/Session Block 归档，包括忙碌拒绝和旧句柄封闭。 */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { compact_summary } from "./helpers/CompactSummary.mjs";
 import { Agent, City, Workspace } from "../../city/bin/index.js";
 import { MockModelClient } from "./ModelClientMock.mjs";
 import { create_work_origin } from "../bin/agent/SessionWorkPolicy.js";
 
 /** 真实 Session 存储和集合，模型使用固定结果，不消耗外部额度。 */
-async function fixture(generate = async () => ({ text: "result" })) {
+async function fixture(generate = async call => ({ text: JSON.stringify(call.prompt[0]).includes("context summarization assistant") ? compact_summary : "result" })) {
   const model = new MockModelClient({ id: "history-model", generate });
   const workspace = new Workspace({ id: "project", path: process.cwd() });
   const city = new City({ name: "test", workspaces: [workspace] }).host;

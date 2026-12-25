@@ -319,7 +319,7 @@ export class AgentRepository {
     const agent_id = normalize_agent_id(agent_id_input);
     for (const file_name of AVATAR_FILE_NAMES) {
       const file_path = path.join(get_local_agent_path(this.root_path, agent_id), file_name);
-      const stats = await fs.stat(file_path).catch((error: NodeJS.ErrnoException) => {
+      const stats = await fs.lstat(file_path).catch((error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return undefined;
         throw error;
       });
@@ -356,9 +356,23 @@ export class AgentRepository {
     const file_stat = fs.statSync(source_path);
     if (!file_stat.isFile()) throw new Error("Agent avatar must be a file");
     if (file_stat.size > MAX_AVATAR_BYTES) throw new Error("Agent avatar must be 2 MiB or smaller");
+    return this.save_avatar(agent_id, extension, fs.readFileSync(source_path));
+  }
+
+  /** 管理通道只接收栅格图；由文件签名确定后缀，拒绝调用方指定路径或 SVG。 */
+  set_avatar_bytes(agent_id: string, content: Buffer): void {
+    const header = content.subarray(0, 16).toString('hex');
+    const extension = header.startsWith('89504e470d0a1a0a0000000d49484452') ? '.png'
+      : header.startsWith('ffd8ff') ? '.jpg'
+      : /^52494646.{8}57454250565038(20|4c|58)$/u.test(header) ? '.webp' : undefined;
+    if (!extension) throw new Error('Agent avatar must be PNG, JPEG, or WebP');
+    this.save_avatar(normalize_agent_id(agent_id), extension, content);
+  }
+
+  private save_avatar(agent_id: string, extension: string, content: Buffer): string {
+    if (content.length > MAX_AVATAR_BYTES) throw new Error('Agent avatar must be 2 MiB or smaller');
     const agent_path = get_local_agent_path(this.root_path, agent_id);
     const target_path = path.join(agent_path, `avatar${extension}`);
-    const content = fs.readFileSync(source_path);
     this.write_atomic(target_path, content);
     for (const file_name of AVATAR_FILE_NAMES) {
       const existing_path = path.join(agent_path, file_name);
@@ -374,7 +388,7 @@ export class AgentRepository {
     for (const file_name of AVATAR_FILE_NAMES) fs.removeSync(path.join(agent_path, file_name));
   }
 
-  /** 保存由 Desktop 内置生成器产生的 SVG 头像。 */
+  /** 保存由内置生成器产生的 SVG 头像。 */
   set_generated_avatar(agent_id_input: string, svg_content: string): void {
     const agent_id = normalize_agent_id(agent_id_input);
     const content = String(svg_content || "").trim();

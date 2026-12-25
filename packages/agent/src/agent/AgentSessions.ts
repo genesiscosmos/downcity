@@ -127,6 +127,33 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   private readonly sessions_by_id = new Map<string, AgentManagedSession>();
   /** Session 实例观察器的生命周期跟随缓存，不另存交互状态。 */
   private readonly session_observers = new Map<string, () => void>();
+  /** 按分类和 ID 等待实例，实例释放时只取消该实例的监听。 */
+  private readonly attachments = new Map<string, Set<(session?: AgentSession) => void>>();
+
+  /** 浏览者可在执行器尚未加载时订阅，后续恢复时先接好监听再执行。 */
+  on_attached(id: string, type: string, attach: (session: AgentSession) => () => void): () => void {
+    const key = this.session_cache_key(id, type);
+    let release: (() => void) | undefined;
+    const update = (session?: AgentSession) => {
+      release?.();
+      release = session ? attach(session) : undefined;
+    };
+    update(this.sessions_by_id.get(key));
+    const listeners = this.attachments.get(key) ?? new Set<(session?: AgentSession) => void>();
+    this.attachments.set(key, listeners);
+    listeners.add(update);
+    return () => {
+      if (!listeners.delete(update)) return;
+      if (!listeners.size && this.attachments.get(key) === listeners) this.attachments.delete(key);
+      update();
+    };
+  }
+
+  private notify_attachment(key: string, session?: AgentSession): void {
+    for (const update of this.attachments.get(key) ?? []) {
+      try { update(session); } catch { this.logger.warn('Session attachment observer failed'); }
+    }
+  }
   /** Agent 注入的集合观察装配入口；包含恢复实例和 fork。 */
   private readonly observe_session?: AgentSessionsOptions["observe_session"];
   /** 可信宿主配置及同键创建互斥；业务模型不能注册资源。 */
@@ -885,12 +912,13 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   /** 在任何初始化或执行前建立观察；同一个缓存实例只订阅一次。 */
   private attach_session_observer(cache_key: string, session: AgentManagedSession): void {
     if (this.session_observers.has(cache_key)) return;
+    this.notify_attachment(cache_key, session);
     const release_subject = this.observe_session?.(session);
     const release_directory = session.subscribe((mutation) => {
       if (mutation.variant !== "session" || mutation.type !== "title") return;
       this.notify_directory_changed();
     });
-    this.session_observers.set(cache_key, () => { release_subject?.(); release_directory(); });
+    this.session_observers.set(cache_key, () => { this.notify_attachment(cache_key); release_subject?.(); release_directory(); });
   }
 
   /** 标题和归档清空只发目录事实，不改变通知记录。 */
@@ -915,6 +943,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     this.release_listeners.clear();
     for (const unsubscribe of this.session_observers.values()) unsubscribe();
     this.session_observers.clear();
+    this.attachments.clear();
   }
 
   /** 清理通知失败不能改变已经完成的卸载事实。 */

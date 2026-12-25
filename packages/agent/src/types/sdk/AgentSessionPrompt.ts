@@ -44,6 +44,8 @@ export type AgentSessionPromptContent = SessionUserContent;
 export interface AgentSessionPromptInput {
   /** 宿主取消本次输入接收；非模型参数，不持久化，也不替代已接收 Turn 的 stop。 */
   abort_signal?: AbortSignal;
+  /** 仅群成员显式 final_answer 段的公开正文累计快照；空串撤回。仅本次执行有效，最终消息以 finished 为准。 */
+  on_public_text?: (text: string) => void;
   /** 只在创建本次 Turn 时装配的调用方 Blocks；运行中追加输入不能替换。 */
   blocks?: readonly PromptBlock[];
   /**
@@ -81,7 +83,7 @@ export interface AgentSessionPromptInput {
 
 /** 已确定调用对象的 prompt 输入；Session 内部只处理这种形状。 */
 export type NormalizedAgentSessionPromptInput =
-  AgentSessionPromptInput & {
+  Omit<AgentSessionPromptInput, "on_public_text"> & {
     /** 已校验的可信调用对象，用于占用与请求归属。 */
     actor: SessionPromptActor;
     /** canonical 输入主体；可信后台结果可在用户占用下明确写入 input。 */

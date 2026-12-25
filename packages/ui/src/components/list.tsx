@@ -18,7 +18,7 @@ function ListRoot({ className, ...props }: ListProps) {
 
 /** 标题和附加操作是同级节点，操作不会触发折叠。 */
 function ListPanel({
-  children, class_name, variant = "raised", "data-surface": surface, label, leading, count, action,
+  children, class_name, variant = "raised", "data-surface": surface, label, leading, count, action, reveal_action,
   collapsible = false, default_expanded = true, loading = false, loading_label = "Loading…", empty,
 }: ListPanelProps) {
   const [expanded, set_expanded] = useState(default_expanded);
@@ -39,14 +39,14 @@ function ListPanel({
       <div data-surface={use_surface("ListPanel", surface)} className={cn("dc-surface-content",
         variant === "raised" ? "dc-list-panel" : !has_header && "divide-y divide-divider",
       )}>
-        {has_header && <div className="flex min-h-(--ui-control-height-40) items-center">
+        {has_header && <div className="dc-list-panel-header flex min-h-(--ui-control-height-40) items-center">
           {collapsible ? (
             <button type="button" aria-expanded={expanded} onClick={() => set_expanded((current) => !current)}
               className={cn(header_class_name, "dc-list-panel-trigger outline-none transition-colors")}>
               {header_content}
             </button>
           ) : <div className={header_class_name}>{header_content}</div>}
-          {action ? <div className="flex shrink-0 items-center gap-1 pr-2">{action}</div> : null}
+          {action ? <div className={cn("flex shrink-0 items-center gap-1 pr-2", reveal_action && "dc-list-panel-reveal")}>{action}</div> : null}
         </div>}
         {!has_header ? content : (!collapsible || expanded) && (
           <div className={cn("divide-y divide-divider", variant === "inset" && "border-t border-divider")}>{content}</div>

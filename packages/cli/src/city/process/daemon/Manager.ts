@@ -125,6 +125,8 @@ export async function diagnose_daemon_stale_reasons(): Promise<DaemonStaleReason
 
 /** 后台启动唯一 City daemon。 */
 export async function start_daemon_process(input: {
+  /** SDK 已解析的绝对数据目录，不受子进程工作目录影响。 */
+  root_path: string;
   /** 编译后的 CLI 入口。 */
   cli_path: string;
   /** 前台 City 参数。 */
@@ -154,6 +156,7 @@ export async function start_daemon_process(input: {
     stdio: ["ignore", log_fd, log_fd],
     env: {
       ...process.env,
+      DC_PLATFORM_ROOT: input.root_path,
       DOWNCITY_DAEMON: "1",
       DOWNCITY_DAEMON_INSTANCE_ID: instance_id,
     },

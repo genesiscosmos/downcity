@@ -8,7 +8,7 @@
  * - 配置属于 Web 工作区，不声明独立的设置中心 Config 面板。
  */
 
-import { type BlockDefinition, type BlockActions, BlockResources, create_action } from "@downcity/city/block";
+import { Block, type BlockContext, BlockResources, action } from "@downcity/city/block";
 import type {
   BlockJsonObject,
   BlockActionResult,
@@ -97,10 +97,46 @@ function failure_result(error: unknown): BlockActionResult<BlockJsonObject> {
   return { success: false, error: message, message };
 }
 
+// 无参查询接受任意 JSON 附加字段；输入目录无需递归展开 JSON 类型。
+const empty_input = z.object({}).catchall(z.unknown().pipe(z.json()));
+const search_input = z.object({
+  query: z.string().trim().min(1),
+  limit: z.number().int().min(1).max(100).optional(),
+  domains: z.array(z.string().trim().min(1)).max(50).optional(),
+});
+const open_input = z.object({ url: URL_SCHEMA, max_chars: MAX_CHARS_SCHEMA });
+const browser_create_session_input = z.object({
+  url: URL_SCHEMA.optional(),
+  include_screenshot: z.boolean().optional(),
+});
+const browser_observe_input = z.object({
+  session_id: SESSION_ID_SCHEMA,
+  include_screenshot: z.boolean().optional(),
+});
+const browser_act_input = z.object({
+  session_id: SESSION_ID_SCHEMA,
+  action: BROWSER_ACTION_SCHEMA,
+  include_screenshot: z.boolean().optional(),
+});
+const browser_semantic_act_input = z.object({
+  session_id: SESSION_ID_SCHEMA,
+  instruction: z.string().trim().min(1),
+  include_screenshot: z.boolean().optional(),
+});
+const browser_extract_input = z.object({
+  session_id: SESSION_ID_SCHEMA,
+  selector: z.string().trim().min(1).optional(),
+  max_chars: MAX_CHARS_SCHEMA,
+});
+const browser_semantic_extract_input = z.object({
+  session_id: SESSION_ID_SCHEMA,
+  instruction: z.string().trim().min(1),
+  max_chars: MAX_CHARS_SCHEMA,
+});
+const browser_close_session_input = z.object({ session_id: SESSION_ID_SCHEMA });
+
 /** WebBlock：组合显式注入的 Web provider。 */
-export class WebBlock implements BlockDefinition {
-  /** 当前 block 稳定名称。 */
-  readonly name = "web";
+export class WebBlock extends Block {
   /** 只记录本次调用明确可展示的字段，不保存正文、stdin 或完整参数。 */
   readonly summarize: import("@downcity/type").SessionToolSummarizer = part => {
     const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -116,14 +152,8 @@ export class WebBlock implements BlockDefinition {
     return facts;
   };
 
-  /** 插件标题。 */
-  readonly title = "Web";
   /** 当前 Block 的中英文展示标题，宿主按界面语言选择。 */
   readonly title_locales = { zh: "联网", en: "Web" };
-
-  /** 插件说明。 */
-  readonly description =
-    "Provides structured web search, document reading, and browser sessions through configured providers.";
 
   /** 构造时注入的 Provider 与固定配置。 */
   private readonly options: WebBlockOptions;
@@ -143,6 +173,7 @@ export class WebBlock implements BlockDefinition {
   private readonly released_providers = new WeakSet<WebSearchProvider | WebDocumentProvider>();
 
   constructor(options: WebBlockOptions = {}) {
+    super({ name: "web", title: "Web", description: "Provides structured web search, document reading, and browser sessions through configured providers." });
     assert_supported_config(options.config);
     this.options = {
       ...(options.config ? { config: { ...options.config } } : {}),
@@ -188,7 +219,7 @@ export class WebBlock implements BlockDefinition {
 
   /** 为 Provider 初始化和实际操作共用完整期限，并传播会话取消。 */
   private async execute_browser_action(
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
     execute: (provider: BrowserProvider, signal: AbortSignal) => Promise<BlockActionResult<BlockJsonObject>>,
   ): Promise<BlockActionResult<BlockJsonObject>> {
     try {
@@ -213,7 +244,7 @@ export class WebBlock implements BlockDefinition {
 
   /** 合并 City 配置与构造时固定配置。 */
   private resolve_config(
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
   ): WebBlockConfig {
     const config = {
       search_provider: "auto",
@@ -230,7 +261,7 @@ export class WebBlock implements BlockDefinition {
 
   /** 根据配置和当前环境选择搜索 Provider。 */
   private resolve_search_provider(
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
     config: WebBlockConfig,
   ): WebSearchProvider | undefined {
     if (this.search_provider) return this.search_provider;
@@ -258,7 +289,7 @@ export class WebBlock implements BlockDefinition {
 
   /** 根据配置和当前环境选择网页正文 Provider。 */
   private resolve_document_provider(
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
     config: WebBlockConfig,
   ): WebDocumentProvider | undefined {
     if (this.document_provider) return this.document_provider;
@@ -293,7 +324,7 @@ export class WebBlock implements BlockDefinition {
 
   /** 检查当前执行范围是否配置了至少一种 Web 能力。 */
   availability(
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
   ): BlockAvailability {
     const config = this.resolve_config(context);
     const available = Boolean(this.resolve_search_provider(context, config)
@@ -309,7 +340,7 @@ export class WebBlock implements BlockDefinition {
   /** 返回当前配置实际选择的浏览器 Provider 类型；未配置时为空。 */
   private resolve_browser_provider_type(
     config: WebBlockConfig,
-    context: import("@downcity/city/block").BlockContext,
+    context: BlockContext,
   ): string {
     if (this.browser_provider_factory) return "injected";
     if (config.browser_provider === "kernel" && !read_secret(config.kernel_api_key, context.workspace?.env.KERNEL_API_KEY)) return "";
@@ -317,7 +348,7 @@ export class WebBlock implements BlockDefinition {
   }
 
   /** 给模型注入最小且与当前已配置能力一致的使用说明。 */
-  system(context: import("@downcity/city/block").BlockContext): string {
+  system(context: BlockContext): string {
     const config = this.resolve_config(context);
     const has_direct_web = Boolean(
       this.resolve_search_provider(context, config)
@@ -343,215 +374,213 @@ export class WebBlock implements BlockDefinition {
     ].join("\n");
   }
 
-  /** WebBlock 结构化 actions。 */
-  readonly actions = {
-    [WEB_BLOCK_ACTIONS.status]: create_action({
-      description: "Inspect which Web providers are active for the current scope.",
-      returns: "provider, search_provider, document_provider, browser_provider, available, reasons",
-      access: "read",
-      input_schema: z.object({}).passthrough(),
-      execute: async ({ context }) => {
-        const config = this.resolve_config(context);
-        const availability = this.availability(context);
-        return {
-          success: true,
-          data: {
-            provider: this.name,
-            search_provider: this.resolve_search_provider(context, config)?.name ?? "",
-            document_provider: this.resolve_document_provider(context, config)?.name ?? "",
-            browser_provider: this.resolve_browser_provider_type(config, context),
-            available: availability.available,
-            reasons: availability.reasons,
-          },
-          message: "web status read",
-        };
+  @action({
+    description: "Inspect which Web providers are active for the current scope.",
+    returns: "provider, search_provider, document_provider, browser_provider, available, reasons",
+    access: "read",
+    input_schema: empty_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.status](_input: z.infer<typeof empty_input>, context: BlockContext): BlockActionResult {
+    const config = this.resolve_config(context);
+    const availability = this.availability(context);
+    return {
+      success: true,
+      data: {
+        provider: this.name,
+        search_provider: this.resolve_search_provider(context, config)?.name ?? "",
+        document_provider: this.resolve_document_provider(context, config)?.name ?? "",
+        browser_provider: this.resolve_browser_provider_type(config, context),
+        available: availability.available,
+        reasons: availability.reasons,
       },
-    }),
+      message: "web status read",
+    };
+  }
 
-    [WEB_BLOCK_ACTIONS.search]: create_action({
-      description: "Search the web with the configured search provider.",
-      returns: "results(title, url, snippet, published_at)",
-      access: "read",
-      input_schema: z.object({
-        query: z.string().trim().min(1),
-        limit: z.number().int().min(1).max(100).optional(),
-        domains: z.array(z.string().trim().min(1)).max(50).optional(),
-      }),
-      examples: [{ title: "Search official sources", payload: { query: "Playwright CDP documentation", limit: 5 } }],
-      execute: async ({ context, input }) => {
-        const config = this.resolve_config(context);
-        const search_provider = this.resolve_search_provider(context, config);
-        if (!search_provider) {
-          return failure_result("WebBlock search provider is not configured");
-        }
-        try {
-          const result = await search_provider.search(input as WebSearchInput);
-          return { success: true, data: result, message: "web search completed" };
-        } catch (error) {
-          return failure_result(error);
-        }
+  @action({
+    description: "Search the web with the configured search provider.",
+    returns: "results(title, url, snippet, published_at)",
+    access: "read",
+    examples: [{ title: "Search official sources", payload: { query: "Playwright CDP documentation", limit: 5 } }],
+    input_schema: search_input,
+    result: "full",
+  })
+  async [WEB_BLOCK_ACTIONS.search](input: z.infer<typeof search_input>, context: BlockContext): Promise<BlockActionResult> {
+    const config = this.resolve_config(context);
+    const search_provider = this.resolve_search_provider(context, config);
+    if (!search_provider) {
+      return failure_result("WebBlock search provider is not configured");
+    }
+    try {
+      const result = await search_provider.search(input as WebSearchInput);
+      return { success: true, data: result, message: "web search completed" };
+    } catch (error) {
+      return failure_result(error);
+    }
+  }
+
+  @action({
+    description: "Read a known URL with the configured document provider.",
+    returns: "url, title, text, truncated",
+    access: "read",
+    examples: [{ title: "Read official documentation", payload: { url: "https://playwright.dev/docs/api/class-playwright" } }],
+    input_schema: open_input,
+    result: "full",
+  })
+  async [WEB_BLOCK_ACTIONS.open](input: z.infer<typeof open_input>, context: BlockContext): Promise<BlockActionResult> {
+    const config = this.resolve_config(context);
+    const document_provider = this.resolve_document_provider(context, config);
+    if (!document_provider) {
+      return failure_result("WebBlock document provider is not configured");
+    }
+    try {
+      const result = await document_provider.open(input as WebOpenInput);
+      return { success: true, data: result, message: "web document opened" };
+    } catch (error) {
+      return failure_result(error);
+    }
+  }
+
+  @action({
+    description: "Create a browser session with an optional initial URL.",
+    returns: "session_id, provider, url",
+    access: "write",
+    examples: [{ title: "Open a page", payload: { url: "https://example.com" } }],
+    input_schema: browser_create_session_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_create_session](input: z.infer<typeof browser_create_session_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => {
+      const result = await provider.create_session(input as BrowserCreateSessionInput, signal);
+      if (signal.aborted) {
+        // 自定义 Provider 也可能迟到；禁止将迟到页面注册为可用结果。
+        void run_browser_operation(3_000, undefined, (cleanup_signal) => provider.close_session({ session_id: result.session_id }, cleanup_signal)).catch(() => undefined);
+        signal.throwIfAborted();
+      }
+      return { success: true, data: result, message: "browser session created" };
+    });
+  }
+
+  @action({
+    description: "Observe the current browser page as text and an optional screenshot.",
+    returns: "url, title, text, screenshot_path",
+    access: "read",
+    input_schema: browser_observe_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_observe](input: z.infer<typeof browser_observe_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => ({
+      success: true,
+      data: await provider.observe(input as BrowserObserveInput, signal),
+      message: "browser observed",
+    }));
+  }
+
+  @action({
+    description: "Execute one deterministic browser action and return the resulting observation.",
+    returns: "ok, action, url, observation",
+    access: "write",
+    examples: [{
+      title: "Click an observed element",
+      payload: {
+        session_id: "session-id",
+        action: { type: "click", ref: "e1", observation_generation: 1 },
       },
-    }),
+    }],
+    input_schema: browser_act_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_act](input: z.infer<typeof browser_act_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => ({
+      success: true,
+      data: await provider.act(input as BrowserActInput, signal),
+      message: "browser action completed",
+    }));
+  }
 
-    [WEB_BLOCK_ACTIONS.open]: create_action({
-      description: "Read a known URL with the configured document provider.",
-      returns: "url, title, text, truncated",
-      access: "read",
-      input_schema: z.object({ url: URL_SCHEMA, max_chars: MAX_CHARS_SCHEMA }),
-      examples: [{ title: "Read official documentation", payload: { url: "https://playwright.dev/docs/api/class-playwright" } }],
-      execute: async ({ context, input }) => {
-        const config = this.resolve_config(context);
-        const document_provider = this.resolve_document_provider(context, config);
-        if (!document_provider) {
-          return failure_result("WebBlock document provider is not configured");
-        }
-        try {
-          const result = await document_provider.open(input as WebOpenInput);
-          return { success: true, data: result, message: "web document opened" };
-        } catch (error) {
-          return failure_result(error);
-        }
+  @action({
+    description: "Execute one natural-language browser action through a semantic provider.",
+    returns: "ok, instruction, url, observation",
+    access: "write",
+    examples: [{
+      title: "Use a semantic browser action",
+      payload: {
+        session_id: "session-id",
+        instruction: "Click the sign in button",
       },
-    }),
+    }],
+    input_schema: browser_semantic_act_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_semantic_act](input: z.infer<typeof browser_semantic_act_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => {
+      if (!provider.semantic_act) return failure_result("WebBlock semantic browser action provider is not configured");
+      return { success: true, data: await provider.semantic_act(input as BrowserSemanticActInput, signal), message: "semantic browser action completed" };
+    });
+  }
 
-    [WEB_BLOCK_ACTIONS.browser_create_session]: create_action({
-      description: "Create a browser session with an optional initial URL.",
-      returns: "session_id, provider, url",
-      access: "write",
-      input_schema: z.object({
-        url: URL_SCHEMA.optional(),
-        include_screenshot: z.boolean().optional(),
-      }),
-      examples: [{ title: "Open a page", payload: { url: "https://example.com" } }],
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => {
-        const result = await provider.create_session(input as BrowserCreateSessionInput, signal);
-        if (signal.aborted) {
-          // 自定义 Provider 也可能迟到；禁止将迟到页面注册为可用结果。
-          void run_browser_operation(3_000, undefined, (cleanup_signal) => provider.close_session({ session_id: result.session_id }, cleanup_signal)).catch(() => undefined);
-          signal.throwIfAborted();
-        }
-        return { success: true, data: result, message: "browser session created" };
-      }),
-    }),
+  @action({
+    description: "Extract text from the page body or a CSS selector.",
+    returns: "url, text, truncated, selector",
+    access: "read",
+    input_schema: browser_extract_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_extract](input: z.infer<typeof browser_extract_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => ({
+      success: true,
+      data: await provider.extract(input as BrowserExtractInput, signal),
+      message: "browser content extracted",
+    }));
+  }
 
-    [WEB_BLOCK_ACTIONS.browser_observe]: create_action({
-      description: "Observe the current browser page as text and an optional screenshot.",
-      returns: "url, title, text, screenshot_path",
-      access: "read",
-      input_schema: z.object({
-        session_id: SESSION_ID_SCHEMA,
-        include_screenshot: z.boolean().optional(),
-      }),
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => ({
-        success: true,
-        data: await provider.observe(input as BrowserObserveInput, signal),
-        message: "browser observed",
-      })),
-    }),
+  @action({
+    description: "Extract page content through a semantic provider.",
+    returns: "url, text, extracted, truncated",
+    access: "read",
+    input_schema: browser_semantic_extract_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_semantic_extract](input: z.infer<typeof browser_semantic_extract_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => {
+      if (!provider.semantic_extract) return failure_result("WebBlock semantic browser extract provider is not configured");
+      return { success: true, data: await provider.semantic_extract(input as BrowserSemanticExtractInput, signal), message: "semantic browser content extracted" };
+    });
+  }
 
-    [WEB_BLOCK_ACTIONS.browser_act]: create_action({
-      description: "Execute one deterministic browser action and return the resulting observation.",
-      returns: "ok, action, url, observation",
-      access: "write",
-      input_schema: z.object({
-        session_id: SESSION_ID_SCHEMA,
-        action: BROWSER_ACTION_SCHEMA,
-        include_screenshot: z.boolean().optional(),
-      }),
-      examples: [{
-        title: "Click an observed element",
-        payload: {
-          session_id: "session-id",
-          action: { type: "click", ref: "e1", observation_generation: 1 },
-        },
-      }],
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => ({
-        success: true,
-        data: await provider.act(input as BrowserActInput, signal),
-        message: "browser action completed",
-      })),
-    }),
+  @action({
+    description: "Close a browser session and release its page resources.",
+    returns: "session_id, closed",
+    access: "write",
+    input_schema: browser_close_session_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_close_session](input: z.infer<typeof browser_close_session_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => {
+      await provider.close_session(input as BrowserCloseSessionInput, signal);
+      return { success: true, data: { session_id: input.session_id, closed: true }, message: "browser session closed" };
+    });
+  }
 
-    [WEB_BLOCK_ACTIONS.browser_semantic_act]: create_action({
-      description: "Execute one natural-language browser action through a semantic provider.",
-      returns: "ok, instruction, url, observation",
-      access: "write",
-      input_schema: z.object({
-        session_id: SESSION_ID_SCHEMA,
-        instruction: z.string().trim().min(1),
-        include_screenshot: z.boolean().optional(),
-      }),
-      examples: [{
-        title: "Use a semantic browser action",
-        payload: {
-          session_id: "session-id",
-          instruction: "Click the sign in button",
-        },
-      }],
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => {
-        if (!provider.semantic_act) return failure_result("WebBlock semantic browser action provider is not configured");
-        return { success: true, data: await provider.semantic_act(input as BrowserSemanticActInput, signal), message: "semantic browser action completed" };
-      }),
-    }),
-
-    [WEB_BLOCK_ACTIONS.browser_extract]: create_action({
-      description: "Extract text from the page body or a CSS selector.",
-      returns: "url, text, truncated, selector",
-      access: "read",
-      input_schema: z.object({
-        session_id: SESSION_ID_SCHEMA,
-        selector: z.string().trim().min(1).optional(),
-        max_chars: MAX_CHARS_SCHEMA,
-      }),
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => ({
-        success: true,
-        data: await provider.extract(input as BrowserExtractInput, signal),
-        message: "browser content extracted",
-      })),
-    }),
-
-    [WEB_BLOCK_ACTIONS.browser_semantic_extract]: create_action({
-      description: "Extract page content through a semantic provider.",
-      returns: "url, text, extracted, truncated",
-      access: "read",
-      input_schema: z.object({
-        session_id: SESSION_ID_SCHEMA,
-        instruction: z.string().trim().min(1),
-        max_chars: MAX_CHARS_SCHEMA,
-      }),
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => {
-        if (!provider.semantic_extract) return failure_result("WebBlock semantic browser extract provider is not configured");
-        return { success: true, data: await provider.semantic_extract(input as BrowserSemanticExtractInput, signal), message: "semantic browser content extracted" };
-      }),
-    }),
-
-    [WEB_BLOCK_ACTIONS.browser_close_session]: create_action({
-      description: "Close a browser session and release its page resources.",
-      returns: "session_id, closed",
-      access: "write",
-      input_schema: z.object({ session_id: SESSION_ID_SCHEMA }),
-      execute: async ({ context, input }) => this.execute_browser_action(context, async (provider, signal) => {
-        await provider.close_session(input as BrowserCloseSessionInput, signal);
-        return { success: true, data: { session_id: input.session_id, closed: true }, message: "browser session closed" };
-      }),
-    }),
-
-    [WEB_BLOCK_ACTIONS.browser_list_sessions]: create_action({
-      description: "List the browser sessions the configured provider still owns.",
-      returns: "provider, sessions(session_id, url, title, observation_generation)",
-      access: "read",
-      input_schema: z.object({}).passthrough(),
-      execute: async ({ context }) => this.execute_browser_action(context, async (provider, signal) => ({
-        success: true,
-        data: provider.list_sessions ? await provider.list_sessions(signal) : { provider: provider.name, sessions: [] },
-        message: "browser sessions listed",
-      })),
-    }),
-  } as unknown as BlockActions;
+  @action({
+    description: "List the browser sessions the configured provider still owns.",
+    returns: "provider, sessions(session_id, url, title, observation_generation)",
+    access: "read",
+    input_schema: empty_input,
+    result: "full",
+  })
+  [WEB_BLOCK_ACTIONS.browser_list_sessions](_input: z.infer<typeof empty_input>, context: BlockContext) {
+    return this.execute_browser_action(context, async (provider, signal) => ({
+      success: true,
+      data: provider.list_sessions ? await provider.list_sessions(signal) : { provider: provider.name, sessions: [] },
+      message: "browser sessions listed",
+    }));
+  }
 }
 
 /** 返回浏览器资源的 Agent 配置隔离键。 */
-function web_provider_key(context: import("@downcity/city/block").BlockContext): string {
+function web_provider_key(context: BlockContext): string {
   return JSON.stringify([context.agent.id, context.workspace?.id ?? null]);
 }
 

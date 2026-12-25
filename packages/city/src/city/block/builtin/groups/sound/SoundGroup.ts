@@ -12,10 +12,8 @@ import { downtown_model_schema } from "../../model-reference.js";
 import { same_model, type DowntownModelReference } from "@downcity/type";
 import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
-import type { BlockJsonValue } from "@/block/index.js";
-import type { BlockTown } from "@/block/types/BlockTown.js";
-import type { TownModelEntry, TownModelList } from "@/town/types/TownModels.js";
-import type { BlockContext } from "@/block/types/BlockContext.js";
+import { create_action, type BlockContext, type BlockJsonValue, type BlockTown } from "@/block/index.js";
+import type { TownModelEntry, TownModelList } from "@/index.js";
 import type {
   SoundAsrResult,
   SoundTtsOutput,
@@ -29,8 +27,7 @@ import {
   resolve_asr_input,
 } from "@/city/block/builtin/groups/sound/runtime/SoundProtocol.js";
 import { localize_sound_result } from "./runtime/SoundResultStorage.js";
-import { CityAction, CityActionError } from "@/city/block/builtin/CityAction.js";
-import { CityActionGroup } from "@/city/block/builtin/CityActionGroup.js";
+import { action_result, CityActionError } from "../../ActionResult.js";
 
 /** 语音动作仅使用 Town，不能隐式切换 Downtown 或账户。 */
 function require_sound_models(context: BlockContext): BlockTown["models"] {
@@ -125,20 +122,10 @@ const sound_models_input = z.strictObject({
 });
 
 /** 列出支持 ASR 或 TTS 的模型。 */
-class SoundModelsAction extends CityAction<z.infer<typeof sound_models_input>> {
-  readonly action = "models";
-  readonly description = "List models whose modalities include asr or tts.";
-  readonly returns = "items(model, id, name, description, modalities, tags, source_id, source_name)";
-  readonly args_schema = sound_models_input;
-
-  protected async run(
-    args: z.infer<typeof sound_models_input>,
-    context: BlockContext,
-  ): Promise<ReturnType<typeof public_ai_models>> {
-    const capability = normalize_models_input(args as BlockJsonValue);
-    const catalog = await list_models(context);
-    return public_ai_models(catalog.items.filter(entry => !capability || entry.modalities.includes(capability)));
-  }
+async function sound_models(context: BlockContext, args: z.infer<typeof sound_models_input>): Promise<ReturnType<typeof public_ai_models>> {
+  const capability = normalize_models_input(args as BlockJsonValue);
+  const catalog = await list_models(context);
+  return public_ai_models(catalog.items.filter(entry => !capability || entry.modalities.includes(capability)));
 }
 
 /** `sound.asr` 的输入。 */
@@ -162,24 +149,6 @@ const sound_asr_input = z.strictObject({
   filename: z.string().optional().describe("Optional original file name."),
 });
 
-/** 转写音频。 */
-class AsrAction extends CityAction<z.infer<typeof sound_asr_input>> {
-  readonly action = "asr";
-  readonly description =
-    "Transcribe audio. Provide exactly one of audio_path, url, or data_url.";
-  readonly returns = "text, segments, language, durationInSeconds";
-  readonly access = "write";
-  readonly approval = true;
-  readonly args_schema = sound_asr_input;
-
-  protected async run(
-    args: z.infer<typeof sound_asr_input>,
-    context: BlockContext,
-  ): Promise<SoundAsrResult> {
-    return await transcribe_audio(context, args);
-  }
-}
-
 /** `sound.tts` 的输入。 */
 const sound_tts_input = z.strictObject({
   /** Text to synthesize. */
@@ -198,56 +167,55 @@ const sound_tts_input = z.strictObject({
   instructions: z.string().optional().describe("Optional voice style."),
 });
 
-/** 合成语音并返回本地音频路径。 */
-class TtsAction extends CityAction<z.infer<typeof sound_tts_input>> {
-  readonly action = "tts";
-  readonly description = "Synthesize speech and return the local audio file path.";
-  readonly returns = "files(local absolute paths)";
-  readonly access = "write";
-  readonly approval = true;
-  readonly args_schema = sound_tts_input;
-
-  protected async run(
-    args: z.infer<typeof sound_tts_input>,
-    context: BlockContext,
-  ): Promise<SoundTtsOutput> {
-    return await synthesize_speech(context, args);
-  }
+/** 每个 AI Block 持有独立的动作声明，顺序即工具目录顺序。 */
+export function sound_actions() {
+  return {
+    "sound.models": create_action({
+      description: "List models whose modalities include asr or tts.",
+      returns: "items(model, id, name, description, modalities, tags, source_id, source_name)",
+      access: "read",
+      input_schema: sound_models_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => sound_models(context, input)),
+    }),
+    "sound.asr": create_action({
+      description: "Transcribe audio. Provide exactly one of audio_path, url, or data_url.",
+      returns: "text, segments, language, durationInSeconds",
+      access: "write", approval: true,
+      input_schema: sound_asr_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => transcribe_audio(context, input)),
+    }),
+    "sound.tts": create_action({
+      description: "Synthesize speech and return the local audio file path.",
+      returns: "files(local absolute paths)",
+      access: "write", approval: true,
+      input_schema: sound_tts_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => synthesize_speech(context, input)),
+    }),
+  };
 }
 
-/** `sound` 动作组。 */
-export class SoundGroup extends CityActionGroup {
-  readonly group = "sound";
-  protected readonly actions = [
-    new SoundModelsAction(),
-    new AsrAction(),
-    new TtsAction(),
-  ];
-
-  system(): string {
-    return [
-      "# Sound actions",
-      "",
-      "Use these actions for speech recognition (ASR) and text-to-speech (TTS).",
-      "Do not call `sound.tts` for ordinary text replies unless the user explicitly requests audio.",
-      "",
-      "## Actions",
-      "",
-      "- `sound.models`: list models whose modalities include `asr` or `tts`.",
-      "  Pass `capability` to filter the list.",
-      "- `sound.asr`: transcribe audio. Provide exactly one of `audio_path`, `url`, or `data_url`.",
-      "  Returns transcript text and may include timed segments, language, and duration.",
-      "- `sound.tts`: synthesize speech from required `text` and return `files` with the local audio path.",
-      "",
-      "## Model selection",
-      "",
-      "Omit `model` to use the configured ASR or TTS model. Without a default, auto-selection requires a single candidate in a complete catalog.",
-      "For an explicit choice, pass the item's `model` object from `sound.models`.",
-      "Do not switch models automatically if a request is disabled or fails.",
-      "Never use an ASR-only model for TTS or a TTS-only model for ASR.",
-      "",
-      "For local audio in Desktop Chat or Work, put <audio>path</audio> on its own line outside code, using the actual file path. For external chats use Messenger attachments instead.",
-      "Never invent a transcript or audio result when a call fails.",
-    ].join("\n");
-  }
-}
+/** 会话中使用这些动作的说明。 */
+export const sound_system = [
+  "# Sound actions",
+  "",
+  "Use these actions for speech recognition (ASR) and text-to-speech (TTS).",
+  "Do not call `sound.tts` for ordinary text replies unless the user explicitly requests audio.",
+  "",
+  "## Actions",
+  "",
+  "- `sound.models`: list models whose modalities include `asr` or `tts`.",
+  "  Pass `capability` to filter the list.",
+  "- `sound.asr`: transcribe audio. Provide exactly one of `audio_path`, `url`, or `data_url`.",
+  "  Returns transcript text and may include timed segments, language, and duration.",
+  "- `sound.tts`: synthesize speech from required `text` and return `files` with the local audio path.",
+  "",
+  "## Model selection",
+  "",
+  "Omit `model` to use the configured ASR or TTS model. Without a default, auto-selection requires a single candidate in a complete catalog.",
+  "For an explicit choice, pass the item's `model` object from `sound.models`.",
+  "Do not switch models automatically if a request is disabled or fails.",
+  "Never use an ASR-only model for TTS or a TTS-only model for ASR.",
+  "",
+  "For local audio in Desktop Chat or Work, put <audio>path</audio> on its own line outside code, using the actual file path. For external chats use Messenger attachments instead.",
+  "Never invent a transcript or audio result when a call fails.",
+].join("\n");

@@ -6,6 +6,7 @@ export type {
   StorageScope,
 } from "./types/storage/Storage.js";
 export type * from "./types/storage/Records.js";
+export { decode_utf8 } from "./types/workspace/FileSystem.js";
 export type { FileSystem, FileRangeReader, WorkspaceDirectoryEntry } from "./types/workspace/FileSystem.js";
 export type * from "./types/workspace/FileTool.js";
 /** 本地和 SSH 的文件源读取窗口，独立于模型可见的工具结果预算。 */

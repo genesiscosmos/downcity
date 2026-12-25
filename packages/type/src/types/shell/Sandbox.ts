@@ -135,6 +135,15 @@ export interface SandboxProcessRequest {
   rows?: number;
 }
 
+/** 进程句柄可接收的信号名。具体运行平台决定支持哪些信号。 */
+export type ShellProcessSignal =
+  | "SIGABRT" | "SIGALRM" | "SIGBUS" | "SIGCHLD" | "SIGCONT" | "SIGFPE"
+  | "SIGHUP" | "SIGILL" | "SIGINT" | "SIGIO" | "SIGIOT" | "SIGKILL"
+  | "SIGPIPE" | "SIGPOLL" | "SIGPROF" | "SIGPWR" | "SIGQUIT" | "SIGSEGV"
+  | "SIGSTKFLT" | "SIGSTOP" | "SIGSYS" | "SIGTERM" | "SIGTRAP" | "SIGTSTP"
+  | "SIGTTIN" | "SIGTTOU" | "SIGUNUSED" | "SIGURG" | "SIGUSR1" | "SIGUSR2"
+  | "SIGVTALRM" | "SIGWINCH" | "SIGXCPU" | "SIGXFSZ" | "SIGBREAK" | "SIGLOST" | "SIGINFO";
+
 /** pipe、PTY 与远程命令统一进程句柄。 */
 export interface ShellProcessHandle {
   /** 当前子进程在执行环境中的 PID。 */
@@ -142,7 +151,7 @@ export interface ShellProcessHandle {
   /** 当前进程 stdin 是否仍可写。 */
   readonly writable: boolean;
   /** 注册合并后的 stdout/stderr 输出监听器。 */
-  on_data(callback: (chunk: string | Buffer) => void): void;
+  on_data(callback: (chunk: string | Uint8Array) => void): void;
   /** 注册进程退出监听器。 */
   on_exit(callback: (exit_code: number) => void): void;
   /** 注册进程启动或运行错误监听器。 */
@@ -152,7 +161,7 @@ export interface ShellProcessHandle {
   /** 关闭非交互进程的 stdin。 */
   close_stdin?(): void;
   /** 请求结束当前进程。 */
-  kill(signal?: NodeJS.Signals): void;
+  kill(signal?: ShellProcessSignal): void;
 }
 
 /** Shell 在 Sandbox 或宿主启动进程后的中立结果。 */

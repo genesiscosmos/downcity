@@ -27,13 +27,13 @@ export async function local_status(root_path: string): Promise<CityStatus> {
 /** 同进程并发连接只拉起一个候选宿主，每个调用方独立握手、独立关闭。 */
 const starting = new Map<string, Promise<void>>();
 
-export async function connect_local_city(root_path: string): Promise<LocalHostClient> {
+export async function connect_local_city(root_path: string, launch_local = launch): Promise<LocalHostClient> {
   const current = await LocalHostClient.connect({ root_path });
   if (current) return current;
   const root = resolve_resource_root(root_path);
   let startup = starting.get(root);
   if (!startup) {
-    startup = launch(root).finally(() => starting.delete(root));
+    startup = ensure_running(root, launch_local).finally(() => starting.delete(root));
     starting.set(root, startup);
   }
   await startup;
@@ -42,10 +42,33 @@ export async function connect_local_city(root_path: string): Promise<LocalHostCl
   return client;
 }
 
+/** 其他进程已持有目录时等待其就绪，避免在启动窗口内重复装配。 */
+async function ensure_running(root: string, launch_local: typeof launch): Promise<void> {
+  const deadline = Date.now() + 30000;
+  let failed: { /** 保留启动异常，竞争者退出时不重复拉起。 */ cause: unknown } | undefined;
+  while (true) {
+    const status = await local_status(root);
+    if (status.state === 'ready') return;
+    if (status.state === 'offline') {
+      if (failed) throw failed.cause;
+      try { return await launch_local(root); }
+      catch (cause) {
+        // 两个进程可能同时观察到离线。重新核实租约，等待先获得写权限的宿主完成握手。
+        failed = { cause };
+        continue;
+      }
+    }
+    if (Date.now() >= deadline) throw new ResourceError('host_unreachable', 'Timed out waiting for City startup', 5, true);
+    await delay(100);
+  }
+}
+
 /** 子进程只借助启动管道报告失败，完成发现后不保留父进程依赖。 */
 async function launch(root_path: string): Promise<void> {
   const entry = fileURLToPath(new URL('./Host.mjs', import.meta.url));
-  const env = { ...process.env, DC_PLATFORM_ROOT: root_path };
+  const env: NodeJS.ProcessEnv = { ...process.env, DC_PLATFORM_ROOT: root_path };
+  // Electron 的可执行文件默认打开 GUI，独立 City 只需要 Node 环境。
+  if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1';
   // 新启动的实例不能继承调用进程的 daemon 身份。
   Reflect.deleteProperty(env, 'DOWNCITY_DAEMON_INSTANCE_ID');
   const child = spawn(process.execPath, [entry], {

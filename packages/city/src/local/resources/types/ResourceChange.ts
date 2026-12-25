@@ -13,3 +13,29 @@ export interface ResourceChange {
   /** 资源所属 Workspace；缺省环境变更代表 City 全局环境。 */
   workspace_id?: string;
 }
+
+/** 本机目录流只携带变更身份，展示内容由订阅者从当前记录读取。 */
+export type CityChange = {
+  /** 普通资源有已提交的变更。 */
+  event: "resource";
+  /** 仅含资源标识和可选版本。 */
+  change: ResourceChange;
+} | {
+  /** 活动会话已经创建。 */
+  event: "session_created";
+  /** 所属 Agent。 */
+  agent_id: string;
+  /** 持久化会话身份。 */
+  session_id: string;
+  /** 存储分类。 */
+  type: import("@downcity/agent").AgentSession["type"];
+  /** 会话角色。 */
+  kind: string;
+  /** 创建时绑定的项目或私有目录。 */
+  workspace_id?: string;
+} | ({
+  /** 会话已归档或删除。 */
+  event: "session_removed";
+  /** 所属 Agent。 */
+  agent_id: string;
+} & import("@downcity/agent").SessionRemovalEvent);

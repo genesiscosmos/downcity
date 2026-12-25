@@ -7,6 +7,7 @@
  * - Block 每次只获得新建的只读快照，不能越过扩展边界访问内核运行能力。
  */
 
+import { revoke_public_answer } from "../SessionPublicAnswer.js";
 import { randomUUID } from "node:crypto";
 import type { ToolEffect, SessionUserMessage, SessionHookContextBlock, SessionDescriptor } from "@downcity/type";
 import type { SessionAssistantResultBatch } from "@/types/turn/SessionAssistantOutput.js";
@@ -126,6 +127,7 @@ class DefaultSessionTurnContext implements SessionTurnContext {
         if (!context.init.append_input) {
           throw new Error("SessionTurnContext cannot persist runtime input input");
         }
+        revoke_public_answer(context);
         await context.init.append_input(structuredClone(input));
       },
     });

@@ -138,7 +138,7 @@ test('独立注册、撤下和重新加载，Skills 的过滤规则来自自己�
   const actions = await initialize(skills);
   assert.deepEqual(names(),['skills']);
   assert.deepEqual([...actions.keys()].sort(), ['skills.read','skills.read_shared','skills.snapshot']);
-  const list = async () => (await skills.actions.list.execute({context:{data_root_path:root},input:{scope:'city'}})).data.skills.map(s=>s.id);
+  const list = async () => (await registry.run_action({block:'skills', action:'list', payload:{scope:'city'}, site:{}, host:{context_for:()=>({data_root_path:root})}})).data.skills.map(s=>s.id);
   assert.deepEqual(await list(),[]);
   await initialize(mcp);
   assert.deepEqual(names(),['mcp','skills']);

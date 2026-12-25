@@ -9,12 +9,25 @@ export interface LocalSessionWatch {
   on_close: (error: Error) => void;
 }
 
+/** 目录流与会话正文流的回调类型在传输层保持分离。 */
+export type LocalWatch = LocalSessionWatch | {
+  /** 订阅指定群内的群聊事件。 */
+  group: (change: import('../resources/GroupSessionResources.js').GroupChange) => void | Promise<void>;
+  /** 连接异常断开后由调用方重新订阅。 */
+  on_close: (error: Error) => void;
+} | {
+  /** 依次处理已提交的目录通知。 */
+  changes: (change: import("../resources/types/ResourceChange.js").CityChange) => void | Promise<void>;
+  /** 意外断线通知。 */
+  on_close: (error: Error) => void;
+};
+
 /** 同机管理端口；生产使用受用户权限保护的管理通道，fixture 可注入内存端口。 */
 export interface LocalHostTransport {
   /** 只读发现当前根的宿主，不创建租约或业务存储。 */
   discover(root_path: string): Promise<CityHostState | null>;
   /** 按已发现实例和根身份请求；取消等待不等于取消已接受业务。 */
-  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal, watch?: LocalSessionWatch): Promise<unknown>;
+  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal, watch?: LocalWatch): Promise<unknown>;
 }
 
 /** 连接策略明确区分离线和宿主不可达，后者禁止本地 fallback。 */

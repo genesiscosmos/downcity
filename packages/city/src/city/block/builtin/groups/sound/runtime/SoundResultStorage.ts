@@ -5,7 +5,7 @@
  */
 import path from "node:path";
 import { createHash } from "node:crypto";
-import type { BlockContext } from "@/block/types/BlockContext.js";
+import type { BlockContext } from "@/block/index.js";
 import type { SoundTtsOutput, SoundTtsResult } from "../types/Sound.js";
 
 const MAX_AUDIO_BYTES = 50 * 1024 * 1024;

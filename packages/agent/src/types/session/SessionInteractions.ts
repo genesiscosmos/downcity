@@ -14,6 +14,8 @@ import type {
 export interface SessionPendingInteractionRuntime {
   /** 已经持久化的完整 Interaction 请求。 */
   request: SessionInteractionRequest;
+  /** 创建时交给消息层的脱敏快照；不随之后提交的私密值变化。 */
+  request_snapshot: string;
   /** 兑现原执行等待 Promise 的回调。 */
   resolve: (result: SessionInteractionResult) => void;
 }

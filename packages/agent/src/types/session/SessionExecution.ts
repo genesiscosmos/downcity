@@ -74,6 +74,8 @@ export interface SessionTurnExecutionInput {
  * Executor 通过 Composer 装配后的中间运行态。
  */
 export interface SessionStepExecutionInput {
+  /** 派生历史的代次，仅用于请求观测，不发送给 Provider。 */
+  context_diagnostics?: import("./SessionComposer.js").SessionContextDiagnostics;
   /** 当前 Turn 绑定的原生围栏发布器；校验失败时保留原文。 */
   resolve_iui?: (markdown: string) => Promise<import("@downcity/type").SessionViewContent | undefined>;
   /** Retry 首步沿用原 Step 身份，后续步骤正常生成。 */

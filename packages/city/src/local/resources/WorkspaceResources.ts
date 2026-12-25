@@ -22,6 +22,17 @@ export class WorkspaceResources {
 
   constructor(private readonly dependencies: ResourceDependencies) {}
 
+  /** 只返回登记目录的展示字段，保持仓库顺序；不探测项目目录或传输 SSH 授权。 */
+  async catalog() {
+    return (this.dependencies.workspaces?.list() ?? []).map(config => ({
+      workspace_id: config.workspace_id, workspace_path: config.workspace_path,
+      name: config.name, manager_agent_id: config.manager_agent_id,
+      created_at: config.created_at, updated_at: config.updated_at,
+      revision: resource_revision(config),
+      ...(config.source && { source: { kind: config.source.kind, host: config.source.host } }),
+    }));
+  }
+
   /** 登记和运行索引并集，内部 main 目录默认隐藏。 */
   async list(input: Record<string, unknown> = {}) {
     const configs = new Map((this.dependencies.workspaces?.list() ?? []).map((config) => [config.workspace_id, config]));
@@ -200,6 +211,6 @@ export class WorkspaceResources {
       try { path_state = (await fs.stat(workspace_path)).isDirectory() ? "available" : "inaccessible"; }
       catch (error) { path_state = is_missing_file(error) ? "missing" : "inaccessible"; }
     }
-    return { source: config?.source ?? { kind: "local" }, workspace_id, name: config?.name ?? workspace_id, manager_agent_id: config?.manager_agent_id ?? null, workspace_path, registered: !!config, internal: workspace_id.startsWith("agent-main:"), path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
+    return { source: config?.source ?? { kind: "local" as const }, workspace_id, name: config?.name ?? workspace_id, manager_agent_id: config?.manager_agent_id ?? null, workspace_path, registered: !!config, internal: workspace_id.startsWith("agent-main:"), path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
   }
 }

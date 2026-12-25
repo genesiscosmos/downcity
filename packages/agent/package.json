@@ -45,6 +45,9 @@
       "import": "./bin/tools/index.js",
       "types": "./bin/tools/index.d.ts"
     },
+    "./contracts": {
+      "types": "./bin/contracts.d.ts"
+    },
     "./session": {
       "import": "./bin/session/index.js",
       "types": "./bin/session/index.d.ts"

@@ -52,6 +52,7 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
       AND EXISTS (SELECT 1 FROM messages WHERE messages.session_key = sessions.session_key AND role = 'agent' AND state = 'streaming')`).all());
     case "archived_records": return owner.read(database => database.prepare("SELECT * FROM sessions WHERE archived = 1").all());
     case "configure": return configuration.update(operation.input);
+    case "checkpoint_guard": return configuration.checkpoint_guard(operation.session_id, operation.action_id);
     case "checkpoint_insert": return configuration.insert_checkpoint(operation.input);
     case "checkpoint": return configuration.checkpoint(operation.session_id, operation.namespace, operation.schema_version);
     case "metadata": return owner.read(database => {

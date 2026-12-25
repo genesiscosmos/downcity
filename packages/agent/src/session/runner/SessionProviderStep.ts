@@ -4,8 +4,10 @@
  * 最终 ModelCall 只构建一次；自动与手动尝试共享同一语义输入。
  * 失败草稿从当前输出撤掉；完整响应落盘后才能执行工具，工具阶段异常不重试模型。
  */
+import { start_public_answer, revoke_public_answer } from "../SessionPublicAnswer.js";
 import { report_prompt_model_boundary } from "../SessionPromptTiming.js";
 import { model_input_digest } from "./SessionModelInput.js";
+import { provider_cache_diagnostic, type RequestPrefixTracker } from "./RequestCache.js";
 import { estimate_request_sources } from "./RequestTokenEstimate.js";
 import { ModelContextAdvanced } from "./ContextRetry.js";
 import type { Logger } from "@/utils/logger/Logger.js";
@@ -37,6 +39,8 @@ export async function execute_session_provider_step(input: {
   record_context_usage?: () => Promise<void>;
   /** 请求阶段诊断，保持原执行器日志能力。 */
   logger?: Logger;
+  /** 会话内跨 Turn 共享的前缀观测计数器。 */
+  prefix_tracker?: RequestPrefixTracker;
   /** 识别上下文超限，避免套用普通自动请求重试。 */
   is_context_limit: (error: unknown) => boolean;
   /** 共用 Turn 的有界上下文推进；无法推进时失败结束。 */
@@ -78,19 +82,28 @@ export async function execute_session_provider_step(input: {
         // 每个尝试独立接收协议校验后的 usage，失败尝试不能泄漏到下一次重试。
         let actual_usage: ModelUsage | undefined;
         let measured_at = 0;
+        let prefix: ReturnType<RequestPrefixTracker["observe"]> | undefined;
         await output?.begin_step(step_id);
         try {
+          const observe = start_public_answer(turn_context);
           const result = await run_model_step({
             ...step_input, allow_empty_response: input.allow_empty_response, call: structuredClone(call), abort_signal: signal, model_abort_signal: model_signal,
             ...(output ? { assistant_output: output } : {}),
             on_diagnostic: diagnostic => {
-              if (diagnostic.phase === "request_start") report_prompt_model_boundary(turn_context, "request_start");
+              if (diagnostic.phase === "request_start") {
+                report_prompt_model_boundary(turn_context, "request_start");
+                prefix = input.prefix_tracker?.observe(step_input.context_diagnostics, call, model_id);
+              }
+              const terminal = diagnostic.phase === "stream_end" || diagnostic.phase === "request_failed";
               return input.logger?.log("info", `[agent] model_request.${diagnostic.phase}`, {
                 session_id: turn_context.session.session_id, turn_id: turn_context.session.turn_id,
                 invocation_id: attempt_id, model_id: step_input.model.id, ...diagnostic,
+                ...(terminal || diagnostic.phase === "request_start" ? prefix : {}),
+                ...(terminal ? provider_cache_diagnostic(actual_usage) : {}),
               });
             },
             on_event: event => {
+              observe?.(event);
               if (event.type === "text_delta" && event.delta.length) report_prompt_model_boundary(turn_context, "first_text");
               if (event.type === "model_usage") { actual_usage = { ...event.usage }; measured_at = Date.now(); }
             },
@@ -113,6 +126,7 @@ export async function execute_session_provider_step(input: {
           });
           return result;
         } catch (error) {
+          revoke_public_answer(turn_context);
           // 提交结果未知先回滚到权威快照，保留可能已经落盘的成功响应，禁止再生成。
           if (error instanceof ModelResponseCommitFailure || !response_committed) {
             await finish_failed_session_operation("abort_step", error, () => output?.abort_step());

@@ -253,15 +253,11 @@ function create_shell_action(input: {
   /** 把动作入参映射为工具入参。 */
   readonly to_payload?: (args: Record<string, unknown>) => BlockJsonObject;
 }): BlockAction {
-  const json_schema = to_json_schema(input.args_schema);
   return {
     description: input.description,
     returns: input.returns,
     access: input.access,
-    input_schema: {
-      zod: input.args_schema,
-      ...(json_schema ? { json_schema } : {}),
-    },
+    input_schema: { zod: input.args_schema },
     async execute(params) {
       const args = (params.input ?? {}) as Record<string, unknown>;
       const payload = input.to_payload ? input.to_payload(args) : (args as BlockJsonObject);
@@ -386,18 +382,5 @@ export class ShellBlock implements BlockDefinition {
       "`target: \"host\"` runs on the real machine and requires approval; pass `reason` when using it.",
       "Do not ask for a separate chat confirmation before a host call whose command and reason are already clear.",
     ].join("\n");
-  }
-}
-
-/** 尽力把 Zod schema 转为 JSON Schema；失败时返回 null。 */
-function to_json_schema(schema: unknown): BlockJsonObject | null {
-  const candidate = schema as { toJSONSchema?: () => unknown } | null;
-  if (!candidate || typeof candidate.toJSONSchema !== "function") return null;
-  try {
-    const value = candidate.toJSONSchema();
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    return value as BlockJsonObject;
-  } catch {
-    return null;
   }
 }

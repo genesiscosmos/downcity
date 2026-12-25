@@ -10,6 +10,9 @@
       "types": "./bin/index.d.ts",
       "import": "./bin/index.js"
     },
+    "./contracts": {
+      "types": "./bin/contracts.d.ts"
+    },
     "./node": {
       "types": "./bin/node/index.d.ts",
       "import": "./bin/node/index.js"

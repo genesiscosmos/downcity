@@ -2,19 +2,18 @@
 import path from 'node:path';
 import { City } from '../../city/City.js';
 import type { CityCore } from '../../city/runtime/CityCore.js';
-import { create_city_host_instance_id, read_city_host_state, register_city_host, unregister_city_host } from '../../city/host/CityHostRegistry.js';
-import { get_root_identity, resolve_resource_root, RootLease } from '../resources/RootLease.js';
-import { ManagementChannel, MANAGEMENT_VERSION } from '../resources/ManagementChannel.js';
+import { create_city_host_instance_id, read_city_host_state } from '../../city/host/CityHostRegistry.js';
+import { resolve_resource_root } from '../resources/RootLease.js';
+import { ManagementChannel } from '../resources/ManagementChannel.js';
 import { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
-import { assert_session_storage_ready } from '../resources/SessionStorageReadiness.js';
 import type { LocalHostOptions } from '../types/LocalHost.js';
 import { local } from './LocalCityEnvironment.js';
 import { resolve_local_city_id } from './LocalCityIdentity.js';
-import { create_local_data } from './LocalData.js';
+import { open_runtime_data } from './LocalData.js';
 import { LocalTownHost } from './LocalTownHost.js';
 import { AgentMainWorkspaces, get_agent_main_workspace_id } from './AgentMainWorkspace.js';
-import { create_local_resources, sync_local_groups, local_agent_profiles } from './LocalResources.js';
-import { assemble_agent, create_local_workspace, reload_workspace_env } from './AgentAssembly.js';
+import { create_local_resources, local_agent_profiles } from './LocalResources.js';
+import { create_local_workspace, reload_workspace_env } from './AgentAssembly.js';
 
 /** 进程入口仅持有启动摘要和关闭权。失败回滚与正常退出使用同一条逆序释放路径。 */
 export async function start_local_host(options: LocalHostOptions) {
@@ -23,16 +22,12 @@ export async function start_local_host(options: LocalHostOptions) {
   const root_path = resolve_resource_root();
   if (await read_city_host_state(root_path)) throw new Error('A City host already owns this root');
   const instance_id = network?.instance_id || create_city_host_instance_id();
-  const lease = RootLease.acquire_write(root_path);
   const cleanup = new AsyncDisposableStack();
-  cleanup.defer(() => lease.release());
+  const data = await open_runtime_data(root_path);
+  cleanup.defer(data.close);
   try {
-    let registered = false;
-    cleanup.defer(async () => { if (registered) await unregister_city_host(instance_id, root_path); });
-    const data = create_local_data(root_path);
-    cleanup.defer(() => data.database.close());
-    await assert_session_storage_ready(root_path, data.agents.registered_ids());
-    data.agents.recover_pending_commits();
+    let management: ManagementChannel | undefined;
+    cleanup.defer(async () => { await management?.unpublish(); });
     const coordinator = new ResourceCoordinator();
     const town = new LocalTownHost(data);
     cleanup.defer(() => town.dispose());
@@ -81,43 +76,34 @@ export async function start_local_host(options: LocalHostOptions) {
     const city: CityCore = owner.host;
     town.attach(city.town);
     cleanup.defer(() => town.close_responses());
-    data.block_sources.attach(city, () => {});
     const main = new AgentMainWorkspaces(city, root_path, config => create_local_workspace(config, root_path, options.create_sandbox_provider));
     const resources = create_local_resources(data, city, coordinator, town, main, options);
     cleanup.defer(() => resources.dispose());
+    data.block_sources.attach(city, resources.invalidate);
     await resources.agents.deletion.restore_admission();
     await owner.start();
     data.block_sources.reserve_block_ids(blocks.map(registration => registration.block.name));
     try { await city.blocks.load_directory(path.join(root_path, 'blocks')); }
     catch (error) { if (!(error instanceof AggregateError)) throw error; console.error('Block directory loading failed', error); }
-    for (const config of data.agents.list()) {
-      if (config.data_missing || coordinator.blocked_agents.has(config.agent_id)) continue;
-      city.agents.add(assemble_agent(config, data.block_sources, city.town));
-    }
-    await sync_local_groups(data.groups, city);
-    await Promise.all(city.agents.list().map(agent => agent.resume_work()));
+    const agents = await resources.agents.load_registered();
+    await resources.groups.sync();
+    await resources.resume_agents(agents);
     if (network) await city.listen({
       rpc: { host: '127.0.0.1', port: network.rpc_port },
       http: { host: network.host, port: network.http_port },
     });
-    const state = {
-      owner: network ? 'cli' as const : 'city' as const,
-      pid: process.pid, instance_id, started_at: new Date().toISOString(),
+    management = await ManagementChannel.publish(root_path, {
+      owner: network ? 'cli' : 'city', instance_id,
       ...(network && { http_host: network.host, http_port: network.http_port, rpc_host: '127.0.0.1', rpc_port: network.rpc_port }),
-      management_version: MANAGEMENT_VERSION, root_identity: get_root_identity(root_path), state: 'ready' as const,
-      capabilities: [...resources.capabilities, 'city.stop'],
-    };
-    const management = await ManagementChannel.listen(root_path, state, {
-      capabilities: state.capabilities, watch: resources.watch,
+    }, {
+      capabilities: [...resources.capabilities, 'city.stop'], watch: resources.watch, watch_changes: resources.watch_changes, watch_group: resources.watch_group,
       dispatch: async (method, input) => {
         if (method !== 'city.stop') return resources.dispatch(method, input);
         setImmediate(options.shutdown);
         return { accepted: true };
       },
     });
-    cleanup.defer(() => management.close());
-    await register_city_host({ ...state, management_endpoint: management.endpoint }, root_path);
-    registered = true;
+    cleanup.defer(() => management?.close());
     let stopping: Promise<void> | undefined;
     return { agent_count: city.agents.list().length, stop: () => stopping ??= cleanup.disposeAsync() };
   } catch (error) {

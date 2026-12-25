@@ -18,6 +18,7 @@ export interface ListPanelProps {
   /** 没有可显示的直接子项时展示的内容。 */ empty?: ReactNode;
   /** 可选的数量提示。 */ count?: number;
   /** 独立于折叠触发器的操作。 */ action?: ReactNode;
+  /** 标题操作在悬停、键盘聚焦或菜单打开时显示，触屏保持可见。 */ reveal_action?: boolean;
   /** 是否允许折叠有标题的组。 */ collapsible?: boolean;
   /** 有标题的组首次挂载时是否展开。 */ default_expanded?: boolean;
 }

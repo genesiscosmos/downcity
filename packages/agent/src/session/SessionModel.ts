@@ -1,6 +1,6 @@
 /** Session 选模和窗口策略。保存本层配置与原始授权，恢复历史不访问模型目录。 */
 import {
-  ModelSet, type ModelSetConfig, parse_model_source, read_model_config, read_context_window, resolve_context_window,
+  ModelSet, change_model, type ModelChange, type ModelPurpose, type ModelSetConfig, parse_model_source, read_model_config, read_context_window, resolve_context_window,
   type ContextWindowPolicy, type ModelClient, type ModelConfig,
 } from "@downcity/type";
 import type { AgentSessionSettings } from "@/types/agent/SessionState.js";
@@ -17,10 +17,13 @@ export class SessionModel {
   private inherited?: ModelClient;
   private pending = Promise.resolve();
 
-  constructor(private readonly agent: SessionOptions["agent"], private readonly store: SessionOptions["store"]) {}
-
   /** 聊天地址与绑定只从选模记录投影；跟随时只叠加参数，不固化 Agent 当前地址。 */
-  readonly models = new ModelSet(() => this.local_models(), () => this.agent.models);
+  readonly models: ModelSet<ModelPurpose, Exclude<ModelPurpose, "chat">>;
+
+  constructor(private readonly agent: SessionOptions["agent"], private readonly store: SessionOptions["store"],
+    write: (change: ModelChange) => Promise<void>) {
+    this.models = new ModelSet(() => this.local_models(), () => this.agent.models, write);
+  }
 
   private local_models(): ModelSetConfig {
     const { config, binding_id, models } = this.selected;
@@ -69,16 +72,26 @@ export class SessionModel {
 
   /** 先同步捕获用户确认的来源，再按调用顺序落盘，写失败保留现有值。 */
   async set(input: AgentSessionSettings): Promise<void> {
-    const config = input.model === undefined ? undefined : read_model_config(input.model, true);
+    const change = structuredClone(input.model_change);
+    let config = input.model === undefined ? undefined : read_model_config(input.model, true);
+    let requested_binding: string | undefined;
+    if (change?.purpose === "chat") {
+      const { chat } = change_model({}, change);
+      if (chat === null) throw new Error("session_chat_disable_unsupported");
+      requested_binding = chat?.binding_id;
+      config = chat ? read_model_config({ source: chat.source, params: chat.params }) : { source: "@agent" };
+    }
     const models = input.models === undefined ? undefined : read_session_models(input.models);
     const limit = input.context_window === null ? null : read_context_window(input.context_window);
     // 在当前调用栈内锁定选择时的账户，排队写入不能重新选择授权。
     const previous_binding = config?.source === this.selected.config.source ? this.selected.binding_id : undefined;
-    const client = !config || config.source === "@agent" ? undefined : bind_model(config, this.agent.resolve_model, previous_binding);
+    const client = !config || config.source === "@agent" ? undefined : bind_model(config, this.agent.resolve_model, requested_binding ?? previous_binding);
     const task = this.pending.then(async () => {
       // 在队列中合并，避免快速连续改模型和窗口时覆盖前一次提交。
       const selection: StoredSessionModel = {
-        models: models ?? this.selected.models,
+        models: change !== undefined && change?.purpose !== "chat"
+          ? read_session_models(change_model(this.selected.models ?? {}, change))
+          : models ?? this.selected.models,
         config: config ?? this.selected.config,
         binding_id: config ? client?.binding_id ?? null : this.selected.binding_id,
         context_window: limit === undefined ? this.context_window : limit ?? undefined,

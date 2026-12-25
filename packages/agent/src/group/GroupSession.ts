@@ -1,31 +1,23 @@
-/**
- * GroupSession：共享群聊上下文与唯一的整轮调度循环。
- *
- * 用户消息立即持久化并进入待处理集合。成员执行期间收集新输入，整轮结束后统一判断；
- * 决策期间有新输入时取消旧判断，只有最新上下文的决定可以启动成员。
- * 检查点只持有尚未消费的消息 ID，恢复、停止与正常执行共用同一条循环。
- */
-
+/** 群会话保存公开事件和成员私有会话的绑定。按批发布，只有成员订阅能决定自己是否响应。 */
+import { run_subscription, map_subscriptions } from "../Subscription.js";
+import { accepts_messages } from "./MemberSubscription.js";
+import { group_input, member_query } from "./GroupInput.js";
+import { member_recovery, type GroupMemberRecovery } from "./GroupMemberRecovery.js";
+import { group_message_id, GroupReplyPreview, public_group_message } from "./GroupPublicMessage.js";
+import type { AgentSessionTurnResult } from "@/types/sdk/AgentSessionTurn.js";
 import { nanoid } from "nanoid";
 import { createHash } from "node:crypto";
 import type { Agent } from "@/agent/Agent.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type { GroupMemberRuntime, GroupEventSubscriber, GroupEventUnsubscribe, GroupPromptInput, GroupPromptResult, GroupSessionContract } from "@/types/group/GroupSession.js";
-import type { DispatchStrategy } from "@/types/group/DispatchStrategy.js";
 import type { WorkspaceRuntime, RespondSessionInteractionInput } from "@downcity/type";
 import { SESSION_TYPE_CHAT, SESSION_KIND_GROUP, normalize_session_descriptor } from "@downcity/type";
-import type { GroupProgress } from "@/types/group/GroupProgress.js";
 import type { GroupSessionHistoryMeta, GroupSessionDataStore } from "@/types/group/GroupSessionStore.js";
-import { GroupDispatchRuntime, GroupDispatchStoppedError, GroupDispatchSupersededError } from "@/group/GroupDispatchRuntime.js";
-import type { GroupDispatchResult } from "@/types/group/GroupDispatch.js";
 import { normalize_session_title } from "@/session/storage/Metadata.js";
 import { create_runtime_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
-
 import { membership_checkpoint } from "@/group/MembershipCheckpoint.js";
-
 const max_dispatch_rounds = 32;
-
 /** GroupSession 的创建依赖。 */
 export interface GroupSessionOptions {
   /** 当前群聊上下文的稳定标识。 */
@@ -38,26 +30,24 @@ export interface GroupSessionOptions {
   readonly instruction?: string;
   /** Group 成员。 */
   readonly members: readonly Agent[];
-  /** Group 消息调度策略。 */
-  readonly dispatch_strategy: DispatchStrategy;
   /** Group 为成员执行提供的共享 Workspace。 */
   readonly workspace?: WorkspaceRuntime;
 }
-
 /** Group 的一个独立群聊上下文。 */
 export class GroupSession implements GroupSessionContract {
   readonly id: string;
   readonly group_id: string;
   readonly workspace_id?: string;
-
   private group_name: string;
   private instruction?: string;
   private members: readonly Agent[];
-  private progress?: GroupProgress;
   private delivery?: GroupSessionHistoryMeta["delivery"];
+  /** 每名成员至多保留其最近一次可恢复的失败。 */
+  private readonly recoveries = new Map<string, GroupMemberRecovery>();
+  private readonly previews = new Map<string, GroupReplyPreview>();
   private readonly in_flight = new Set<AgentSession>();
   private visible_from: Record<string, number> = {};
-  private readonly dispatch_runtime: GroupDispatchRuntime;
+  private deciding?: AbortController;
   private readonly workspace?: WorkspaceRuntime;
   private readonly messages_by_id: GroupMessage[] = [];
   private readonly subscribers = new Set<GroupEventSubscriber>();
@@ -70,8 +60,6 @@ export class GroupSession implements GroupSessionContract {
   private readonly pending_message_ids = new Set<string>();
   /** 仍在 pending 中但已交给成员的触发消息，供历史页恢复阅读状态。 */
   private readonly dispatched_pending_message_ids = new Set<string>();
-  /** 消息到达时空闲的用户输入；随 pending 检查点消费与恢复。 */
-  private readonly idle_response_message_ids = new Set<string>();
   /** 成员生成或等待输入都算忙；恢复后的 Session 也由 runtime 事件维护。 */
   private readonly busy_member_ids = new Set<string>();
   /** 从成员准备到整轮完成始终持有，覆盖运行态空隙与审批等待。 */
@@ -86,7 +74,6 @@ export class GroupSession implements GroupSessionContract {
   private disposed = false;
   private state_mutation_chain: Promise<void> = Promise.resolve();
   private metadata_mutation_chain: Promise<void> = Promise.resolve();
-
   constructor(options: GroupSessionOptions) {
     this.id = String(options.id || "").trim();
     this.group_id = String(options.group_id || "").trim();
@@ -95,7 +82,6 @@ export class GroupSession implements GroupSessionContract {
     this.group_name = options.group_name;
     this.instruction = options.instruction;
     this.members = options.members;
-    this.dispatch_runtime = new GroupDispatchRuntime({ dispatch_strategy: options.dispatch_strategy });
     this.workspace = options.workspace;
     this.workspace_id = options.workspace?.id;
   }
@@ -108,7 +94,6 @@ export class GroupSession implements GroupSessionContract {
     if (this.store === store) return this;
     this.store = store;
     await store.initialize();
-    await this.dispatch_runtime.initialize(store);
     const metadata = await store.read_metadata();
     if (metadata.group_id !== this.group_id) {
       throw new Error(`GroupSession "${this.id}" belongs to another Group`);
@@ -120,17 +105,17 @@ export class GroupSession implements GroupSessionContract {
     if (!metadata.workspace_id && requested_workspace_id) {
       await store.update_metadata({ workspace_id: requested_workspace_id });
     }
-    this.messages_by_id.push(...await store.list_messages());
+    const records = await store.list_messages();
+    this.messages_by_id.push(...records.map((record, index) => public_group_message(this.id, {
+      ...record, sequence: index + 1,
+      ...(record.failure ? { failure: { ...record.failure, retryable: false } } : {}),
+    }, record.body?.revision)));
     const message_ids = new Set(this.messages_by_id.map((message) => message.id));
     for (const message_id of metadata.pending_message_ids || []) {
       if (message_ids.has(message_id)) this.pending_message_ids.add(message_id);
     }
     for (const message_id of metadata.dispatched_pending_message_ids ?? []) {
       if (this.pending_message_ids.has(message_id)) this.dispatched_pending_message_ids.add(message_id);
-    }
-    const user_message_ids = new Set(this.messages_by_id.filter((message) => message.sender_type === "user").map((message) => message.id));
-    for (const message_id of metadata.idle_response_message_ids || []) {
-      if (this.pending_message_ids.has(message_id) && user_message_ids.has(message_id)) this.idle_response_message_ids.add(message_id);
     }
     const ids = this.members.map(agent => agent.id);
     const checkpoint = membership_checkpoint(metadata, ids, ids, this.messages_by_id.length);
@@ -162,16 +147,17 @@ export class GroupSession implements GroupSessionContract {
     if (Object.keys(valid_member_session_ids).length !== Object.keys(member_session_ids).length) {
       await store.update_metadata({ member_session_ids: valid_member_session_ids });
     }
-    this.progress = metadata.progress;
     if (metadata.delivery) {
       const { dispatch_id, input_ids, member_ids } = metadata.delivery;
       const consumed = this.messages_by_id.filter(item => input_ids.includes(item.id));
-      const outputs = this.messages_by_id.filter(item => item.dispatch_id === dispatch_id && item.sender_type === "agent");
-      const uncertain = member_ids.filter(id => !outputs.some(item => item.sender_id === id));
+      const outputs = this.messages_by_id.filter(item => item.dispatch_id === dispatch_id && !item.failure && item.sender_type === "agent");
+      const failures = this.messages_by_id.filter(item => item.dispatch_id === dispatch_id && item.failure);
+      const uncertain = member_ids.filter(id => !outputs.some(item => item.sender_id === id)
+        && !failures.some(item => item.failure?.agent_id === id));
       if (uncertain.length && consumed.length) {
         await this.append_dispatch_failure(consumed[0]!, `以下成员的执行结果尚未确认，已暂停，未重复投递：${uncertain.join("、")}`);
       }
-      await this.complete_dispatch_batch(consumed, uncertain.length ? [] : outputs);
+      await this.complete_dispatch_batch(consumed, uncertain.length || failures.length ? [] : outputs);
     }
     if (this.members.length && this.pending_message_ids.size > 0) this.request_dispatch();
     return this;
@@ -185,15 +171,13 @@ export class GroupSession implements GroupSessionContract {
     instruction?: string;
     /** 已验证的全量最新名单。 */
     members: readonly Agent[];
-    /** 已绑定当前决策模型的选择策略。 */
-    dispatch_strategy: DispatchStrategy;
   }): Promise<void> {
     await this.run_state_mutation(async () => {
       if (!this.store || this.disposed) throw new Error("GroupSession is unavailable");
       const next_ids = input.members.map(member => member.id);
       const removed = this.members.filter(member => !next_ids.includes(member.id));
       this.input_revision += 1;
-      this.dispatch_runtime.supersede();
+      this.deciding?.abort();
       await Promise.allSettled(this.member_session_promises.values());
       await this.message_append_chain;
       const checkpoint = membership_checkpoint({ member_visible_from: this.visible_from,
@@ -204,8 +188,9 @@ export class GroupSession implements GroupSessionContract {
       this.group_name = input.name;
       this.instruction = input.instruction;
       this.members = input.members;
-      this.dispatch_runtime.supersede(input.dispatch_strategy);
       for (const { id } of removed) {
+        this.recoveries.delete(id);
+        this.previews.get(id)?.close();
         this.member_session_ids.delete(id);
         this.member_sessions.delete(id);
         this.busy_member_ids.delete(id);
@@ -227,12 +212,12 @@ export class GroupSession implements GroupSessionContract {
   async prompt(input: GroupPromptInput): Promise<GroupPromptResult> {
     this.assert_available();
     if (!this.members.length) throw new Error("Add a Group member before sending messages");
-    const text = String(input?.query || "").trim();
+    const { text, parts, input_digest } = group_input(input.query);
     if (!text) throw new Error("group_session.prompt requires a non-empty query");
     const mentions = input.mentions?.map(({ agent_id, name }) => ({ agent_id, name })) ?? [];
     if (mentions.some(item => typeof item.agent_id !== "string" || !item.agent_id.trim()
       || typeof item.name !== "string" || !item.name.trim())) throw new Error("Invalid Group mention");
-    const matches = (message: GroupMessage) => message.text === text
+    const matches = (message: GroupMessage) => message.text === text && message.input_digest === input_digest
       && JSON.stringify(message.mentions ?? []) === JSON.stringify(mentions);
     const turn_id = input.request_id
       ? `group-request:${createHash("sha256").update(this.id).update("\u0000").update(input.request_id).digest("hex")}`
@@ -243,9 +228,8 @@ export class GroupSession implements GroupSessionContract {
       return { turn_id, success: true, message_count: this.messages_by_id.length };
     }
     // 必须在首个 await 前记录到达时状态；等决策开始时，上一轮可能已经结束。
-    const requires_idle_response = !this.member_round_active && this.busy_member_ids.size === 0 && this.interaction_sessions.size === 0;
     this.input_revision += 1;
-    this.dispatch_runtime.supersede();
+    this.deciding?.abort();
     const revision = this.input_revision;
     let accepted = false;
     let stop_command = false;
@@ -258,11 +242,16 @@ export class GroupSession implements GroupSessionContract {
           accepted = true;
           return;
         }
-        const message = await this.append_message({ sender_type: "user", sender_id: "user", text, turn_id, ...(mentions.length ? { mentions } : {}) });
+        for (const part of parts ?? []) {
+          if (part.type !== "file") continue;
+          if (!this.store?.save_attachment) throw new Error("Group attachments unavailable");
+          part.url = await this.store.save_attachment(part);
+        }
+        const message = await this.append_message({ sender_type: "user", sender_id: "user", text, turn_id,
+          ...(input_digest ? { input_digest } : {}), ...(mentions.length ? { mentions } : {}) }, group_message_id(), 1, parts);
         accepted = true;
         stop_command = /^(?:停止|停|停下|停止讨论|停止执行|stop)[。！!.\s]*$/i.test(text);
         this.pending_message_ids.add(message.id);
-        if (requires_idle_response) this.idle_response_message_ids.add(message.id);
         await this.persist_dispatch_checkpoint();
       });
       if (stop_command && revision === this.input_revision) await this.stop();
@@ -295,7 +284,10 @@ export class GroupSession implements GroupSessionContract {
 
   /** 读取共享消息快照。 */
   async messages(): Promise<readonly GroupMessage[]> {
-    return this.messages_by_id.map((message) => ({ ...message }));
+    return structuredClone(this.messages_by_id.map(message => {
+      if (!message.failure?.retryable || this.can_retry_member(message.id)) return message;
+      return public_group_message(this.id, { ...message, failure: { ...message.failure, retryable: false } }, message.body?.revision);
+    }));
   }
 
   /** 订阅未来共享消息。 */
@@ -334,6 +326,8 @@ export class GroupSession implements GroupSessionContract {
     if (this.disposed) return;
     if (this.stop_promise) return await this.stop_promise;
     this.stop_requested = true;
+    this.recoveries.clear();
+    for (const preview of this.previews.values()) preview.close();
     this.publish_status(undefined, "stopped");
     this.stop_promise = this.stop_dispatch();
     try {
@@ -346,8 +340,8 @@ export class GroupSession implements GroupSessionContract {
 
   /** 等待已接受输入落盘、取消正在执行的工作，再提交空检查点。 */
   private async stop_dispatch(): Promise<void> {
+    this.deciding?.abort();
     await Promise.allSettled([
-      this.dispatch_runtime.stop(),
       ...[...new Set([...this.member_sessions.values(), ...this.interaction_sessions.values(), ...this.in_flight])].map(session => session.stop()),
     ]);
     await this.state_mutation_chain;
@@ -356,9 +350,7 @@ export class GroupSession implements GroupSessionContract {
     this.interaction_sessions.clear();
     await this.run_state_mutation(async () => {
       this.pending_message_ids.clear();
-      this.progress = undefined;
       this.delivery = undefined;
-      this.idle_response_message_ids.clear();
       await this.persist_dispatch_checkpoint();
     });
   }
@@ -367,7 +359,7 @@ export class GroupSession implements GroupSessionContract {
   async dispose(): Promise<void> {
     if (this.disposed) return;
     await this.stop();
-    await this.dispatch_runtime.dispose();
+    this.deciding?.abort();
     this.disposed = true;
     this.subscribers.clear();
     for (const unsubscribe of this.member_session_unsubscribes.values()) unsubscribe();
@@ -378,7 +370,6 @@ export class GroupSession implements GroupSessionContract {
     this.member_running_counts.clear();
     this.busy_member_ids.clear();
     this.pending_message_ids.clear();
-    this.idle_response_message_ids.clear();
   }
 
   /** 唯一调度循环的入口；输入落盘或恢复只唤醒此处，不创建独立用户执行链。 */
@@ -418,70 +409,54 @@ export class GroupSession implements GroupSessionContract {
         round_count = 0;
         repeated_paths.clear();
       }
-      const turn_id = context_messages.filter((item) => item.sender_type === "user").at(-1)?.turn_id;
+      const turn_id = context_messages.filter(item => item.sender_type === "user").at(-1)?.turn_id;
       this.publish_status(turn_id, "dispatching", { message_id: message.id });
       try {
-        const dispatch = await this.decide_dispatch(has_user_input ? "user" : "auto", message, pending_messages);
+        const controller = new AbortController();
+        this.deciding = controller;
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
+        const members = this.members;
+        const pending = new Set(pending_messages.map(item => item.id));
+        const accepted = await map_subscriptions(members, agent => accepts_messages(agent,
+          context_messages.slice(this.visible_from[agent.id] ?? 0), pending, this.group_name, this.instruction, signal));
+        this.deciding = undefined;
         await this.state_mutation_chain;
         if (this.stop_requested || this.disposed) return;
-        // 输入版本在 prompt 入口同步递增，因此消息尚在落盘时也不能执行过期决定。
-        if (revision !== this.input_revision) continue;
-        const dispatch_key = JSON.stringify({
-          member_ids: dispatch.decision.member_ids,
-          messages: pending_messages.map((item) => [item.sender_id, item.text]),
-        });
-        if (dispatch.decision.member_ids.length > 0 && (
-          round_count >= max_dispatch_rounds || repeated_paths.has(dispatch_key)
-        )) {
-          await this.append_dispatch_failure(message, round_count >= max_dispatch_rounds
-            ? "Group auto dispatch limit reached."
-            : "Group auto dispatch detected a repeated path.");
+        if (controller.signal.aborted || revision !== this.input_revision) continue;
+        const targets = members.filter((_, index) => accepted[index]);
+        const member_ids = targets.map(agent => agent.id);
+        const path = JSON.stringify([member_ids, pending_messages.map(item => [item.sender_id, item.text])]);
+        if (!targets.length || repeated_paths.has(path) || round_count >= max_dispatch_rounds) {
           await this.complete_dispatch_batch(pending_messages, []);
           continue;
         }
-        repeated_paths.add(dispatch_key);
-        round_count += 1;
-        // 创建 Session 可能等待存储。所有成员准备完毕后统一复核版本，再向同一快照投递。
-        const { hybrid, member_ids } = dispatch.decision;
-        const targets = member_ids.map(id => {
-          const agent = this.get_member(id);
-          if (!agent) throw new Error(`Dispatch selected unknown member "${id}"`);
-          return agent;
-        });
-        const sessions = await Promise.allSettled(targets.map(agent => this.ensure_member_session(agent)));
-        await this.state_mutation_chain;
-        if (this.stop_requested || this.disposed) return;
-        if (revision !== this.input_revision) continue;
-        this.member_round_active = member_ids.length > 0;
+        repeated_paths.add(path);
+        round_count++;
+        this.member_round_active = true;
         try {
-          const previous = this.progress;
-          this.progress = hybrid?.progress;
-          if (hybrid?.blocker) await this.append_dispatch_failure(message, hybrid.blocker);
-          if (hybrid && member_ids.length) {
-            this.delivery = { dispatch_id: dispatch.dispatch_id, input_ids: pending_messages.map(item => item.id), member_ids };
-            await this.run_state_mutation(() => this.persist_dispatch_checkpoint());
-            if (this.stop_requested || this.disposed) return;
-            if (revision !== this.input_revision) {
-              this.progress = previous;
-              this.delivery = undefined;
-              await this.run_state_mutation(() => this.persist_dispatch_checkpoint());
-              continue;
-            }
-          }
-          const outputs = await this.run_dispatch_round(targets, sessions, message, context_messages, pending_messages, turn_id, dispatch.dispatch_id);
+          const dispatch_id = nanoid();
+          this.delivery = { dispatch_id, input_ids: [...pending], member_ids };
+          await this.run_state_mutation(() => this.persist_dispatch_checkpoint());
           if (this.stop_requested || this.disposed) return;
-          // 成员失败已留下独立记录，禁止自动重投失败的外部操作。
-          const incomplete = hybrid && outputs.length !== member_ids.length;
-          await this.complete_dispatch_batch(pending_messages, incomplete ? [] : outputs, hybrid?.action === "waiting");
+          if (revision !== this.input_revision) {
+            this.delivery = undefined;
+            await this.run_state_mutation(() => this.persist_dispatch_checkpoint());
+            continue;
+          }
+          const outputs = await this.run_dispatch_round(targets, message, context_messages, pending_messages, turn_id, dispatch_id);
+          if (this.stop_requested || this.disposed) return;
+          await this.complete_dispatch_batch(pending_messages, outputs);
         } finally {
+          for (const preview of this.previews.values()) preview.close();
+          this.previews.clear();
           this.in_flight.clear();
           this.member_round_active = false;
           for (const id of this.member_session_unsubscribes.keys()) if (!this.get_member(id)) this.detach_member(id);
         }
-      } catch (error) {
-        if (this.stop_requested || this.disposed || error instanceof GroupDispatchStoppedError) return;
-        if (error instanceof GroupDispatchSupersededError || revision !== this.input_revision) continue;
-        await this.append_dispatch_failure(message, error);
+      } catch {
+        if (this.stop_requested || this.disposed) return;
+        if (revision !== this.input_revision && !this.delivery) continue;
+        await this.append_dispatch_failure(message, "群聊消息投递失败，请稍后再试。");
         await this.complete_dispatch_batch(pending_messages, []);
         this.publish_status(turn_id, "failed");
         if (this.pending_message_ids.size === 0) return;
@@ -493,83 +468,55 @@ export class GroupSession implements GroupSessionContract {
   private async complete_dispatch_batch(
     consumed_messages: readonly GroupMessage[],
     outputs: readonly GroupMessage[],
-    waiting = false,
   ): Promise<void> {
     await this.run_state_mutation(async () => {
       this.delivery = undefined;
-      if (this.progress && outputs.length) {
-        const done = new Set(outputs.map(item => item.sender_id));
-        this.progress = {
-          ...this.progress,
-          evidence: [...new Set([...this.progress.evidence, ...outputs.map(item => item.id)])],
-          required: this.progress.required.filter(id => !done.has(id)),
-          order: this.progress.order.length && done.has(this.progress.order[0]!) ? this.progress.order.slice(1) : this.progress.order,
-        };
-      } else if (!waiting) this.progress = undefined;
       for (const message of consumed_messages) {
         this.pending_message_ids.delete(message.id);
-        this.idle_response_message_ids.delete(message.id);
       }
       for (const message of outputs) this.pending_message_ids.add(message.id);
       await this.persist_dispatch_checkpoint();
     });
   }
 
-  private async decide_dispatch(
-    trigger: "user" | "auto",
-    message: GroupMessage,
-    pending_messages: readonly GroupMessage[],
-  ): Promise<GroupDispatchResult> {
-    const pending_ids = new Set(pending_messages.map((item) => item.id));
-    return await this.dispatch_runtime.decide({
-      group: {
-        group_id: this.group_id,
-        name: this.group_name,
-        ...(this.instruction ? { instruction: this.instruction } : {}),
-      },
-      trigger,
-      progress: this.progress,
-      require_response: trigger === "user" && pending_messages.some((item) => this.idle_response_message_ids.has(item.id)),
-      current_message: message,
-      pending_messages,
-      history: this.messages_by_id.filter((item) => !pending_ids.has(item.id)),
-      members: this.members.map((member) => ({ agent_id: member.id, visible_from: this.visible_from[member.id] ?? 0, name: member.name, ...(member.role ? { role: member.role } : {}), description: member.description })),
-    });
-  }
-
-  /** 并行执行本轮选中成员，收齐整轮回复后才允许下一次成员选择。 */
+  /** 并发上限同时覆盖会话初始化、附件投递和实际生成。 */
   private async run_dispatch_round(
     targets: readonly Agent[],
-    sessions: readonly PromiseSettledResult<AgentSession>[],
     message: GroupMessage,
     context_messages: readonly GroupMessage[],
     pending_messages: readonly GroupMessage[],
     turn_id?: string,
     dispatch_id?: string,
   ): Promise<GroupMessage[]> {
-    const prepared_results = await Promise.all(targets.map(async (agent, index) => {
+    const delivered: string[] = [];
+    const results = await map_subscriptions(targets, async agent => {
+      const current = () => !this.stop_requested && !this.disposed && this.get_member(agent.id) === agent;
+      if (!current()) return null;
+      const preview = new GroupReplyPreview(this.group_id, this.id, agent.id, turn_id, event => this.publish_event(event));
+      this.previews.set(agent.id, preview);
+      this.recoveries.delete(agent.id);
+      let session: AgentSession | undefined;
+      let result: AgentSessionTurnResult | undefined;
       try {
-        const session = sessions[index]!;
-        if (session.status === "rejected") throw session.reason;
-        return { agent, turn: await this.prepare_member_delivery(agent, session.value, message, context_messages, pending_messages) };
-      } catch (error) {
-        await this.append_member_failure(agent, message, error);
-        return null;
-      }
-    }));
-    const prepared_deliveries = prepared_results.filter((item): item is NonNullable<typeof item> => item !== null);
-    if (prepared_deliveries.length > 0) {
-      this.dispatched_pending_message_ids.add(message.id);
-      if (this.store) await this.store.update_metadata({ dispatched_pending_message_ids: [...this.dispatched_pending_message_ids] });
-      this.publish_status(turn_id, "dispatched", {
-        message_id: message.id,
-        dispatched_member_ids: prepared_deliveries.map(({ agent }) => agent.id),
-      });
-    }
-    const results = await Promise.all(prepared_deliveries.map(({ agent, turn }) => (
-      this.execute_member_delivery(agent, message, turn, turn_id, dispatch_id)
-    )));
-    return results.filter((item): item is GroupMessage => Boolean(item));
+        const turn = await run_subscription(message, {
+          current,
+          target: () => this.ensure_member_session(agent),
+          execute: async (event, target) => {
+            session = target;
+            return this.prepare_member_delivery(agent, target, event, context_messages, pending_messages, preview);
+          },
+        });
+        delivered.push(agent.id);
+        if (delivered.length === 1) {
+          this.dispatched_pending_message_ids.add(message.id);
+          await this.store?.update_metadata({ dispatched_pending_message_ids: [...this.dispatched_pending_message_ids] }).catch(() => undefined);
+        }
+        this.publish_status(turn_id, "dispatched", { message_id: message.id, dispatched_member_ids: [...delivered] });
+        result = await turn.finished;
+      } catch { /* 下方只发布统一错误，不公开内部异常。 */ }
+      return this.finish_member(agent, message, preview, session, result, turn_id, dispatch_id);
+    });
+    return results.filter((item): item is GroupMessage => !!item);
   }
 
   /** 将本轮冻结的上下文提交给成员 Session。 */
@@ -579,6 +526,7 @@ export class GroupSession implements GroupSessionContract {
     message: GroupMessage,
     context_messages: readonly GroupMessage[],
     pending_messages: readonly GroupMessage[],
+    preview: GroupReplyPreview,
   ): Promise<Awaited<ReturnType<AgentSession["prompt"]>>> {
     if (this.get_member(agent.id) !== agent || this.member_sessions.get(agent.id) !== session) {
       throw new Error("Member no longer available for this delivery");
@@ -589,40 +537,41 @@ export class GroupSession implements GroupSessionContract {
     pending_messages = pending_messages.filter(item => visible.has(item.id));
     if (!visible.has(message.id)) throw new Error("Message predates Group membership");
     this.assert_available();
+    const query = await member_query(this.build_member_context(agent, message, context_messages, pending_messages),
+      context_messages, pending_messages, this.store!);
+    this.assert_available();
+    if (this.member_sessions.get(agent.id) !== session || this.get_member(agent.id) !== agent) throw new Error("Group membership changed");
     this.in_flight.add(session);
-    return await session.prompt({ actor: create_runtime_prompt_actor({ namespace: "group", object_id: JSON.stringify([this.group_id, this.id]) }), query: this.build_member_context(agent, message, context_messages, pending_messages) });
+    return await session.prompt({ on_public_text: text => preview.update(text), actor: create_runtime_prompt_actor({ namespace: "group", object_id: JSON.stringify([this.group_id, this.id]) }), query });
   }
 
-  /** 等待成员 Turn 完成，并把有效回复写回 Group。 */
-  private async execute_member_delivery(
-    agent: Agent,
-    message: GroupMessage,
-    turn: Awaited<ReturnType<AgentSession["prompt"]>>,
-    turn_id?: string,
-    dispatch_id?: string,
+  /** 终态只使用已确认的公开正文或固定错误文案；私有错误仅用于匹配恢复点。 */
+  private async finish_member(
+    agent: Agent, message: GroupMessage, preview: GroupReplyPreview,
+    session?: AgentSession, result?: AgentSessionTurnResult, turn_id?: string,
+    dispatch_id?: string, retry_of?: string,
   ): Promise<GroupMessage | null> {
+    const revision = preview.seal();
+    const envelope = { sender_type: "agent" as const, sender_id: agent.id, reply_to: message.id,
+      turn_id, dispatch_id, retry_of };
     try {
-      const result = await turn.finished;
-      if (this.stop_requested || this.disposed) return null;
-      if (!result.success) {
-        await this.append_member_failure(agent, message, result.error || "未知错误");
-        return null;
+      const recovery = session && result && !result.success
+        ? await member_recovery(preview.id, agent.id, session, result.turn_id) : undefined;
+      if (this.stop_requested || this.disposed || this.get_member(agent.id) !== agent
+        || (session && this.member_sessions.get(agent.id) !== session)) return null;
+      const text = result?.success ? preview.final_text(result.text ?? "") : "";
+      if (text) {
+        return await this.append_message({ ...envelope, text }, preview.id, revision);
       }
-      if (!result.text?.trim()) {
-        await this.append_member_failure(agent, message, "未生成有效回复");
-        return null;
-      }
-      return await this.append_message({
-        sender_type: "agent",
-        sender_id: agent.id,
-        text: result.text.trim(),
-        reply_to: message.id,
-        ...(turn_id ? { turn_id } : {}),
-        ...(dispatch_id ? { dispatch_id } : {}),
-      });
-    } catch (error) {
-      await this.append_member_failure(agent, message, error);
+      if (recovery) this.recoveries.set(agent.id, recovery);
+      await this.append_message({ ...envelope, sender_type: "system", sender_id: "system", text: "成员回复失败。",
+        failure: { agent_id: agent.id, retryable: !!recovery } }, preview.id, revision);
       return null;
+    } catch (error) {
+      this.recoveries.delete(agent.id);
+      throw error;
+    } finally {
+      preview.close();
     }
   }
 
@@ -637,15 +586,51 @@ export class GroupSession implements GroupSessionContract {
     });
   }
 
-  /** 把成员自身的投递或执行失败记录为共享事实。 */
-  private async append_member_failure(agent: Agent, message: GroupMessage, error: unknown): Promise<void> {
-    if (this.stop_requested || this.disposed) return;
-    await this.append_message({
-      sender_type: "system",
-      sender_id: "system",
-      text: `${agent.id} 执行失败：${error instanceof Error ? error.message : String(error)}`,
-      reply_to: message.id,
+  /** 只查询当前实例的恢复点，历史记录本身不授予执行权。 */
+  can_retry_member(message_id: string): boolean {
+    return !this.disposed && !this.stop_requested && [...this.recoveries.values()].some(item =>
+      item.failure_id === message_id && this.member_sessions.get(item.agent_id) === item.session);
+  }
+
+  /** 同步占用调度槽；后续用户输入照常入队，在单步恢复完成后处理。 */
+  async retry_member(message_id: string): Promise<void> {
+    const failure = this.messages_by_id.find(item => item.id === message_id);
+    const recovery = failure?.failure && this.recoveries.get(failure.failure.agent_id);
+    const agent = recovery && this.get_member(recovery.agent_id);
+    const message = this.messages_by_id.find(item => item.id === failure?.reply_to);
+    if (!failure || !recovery || !agent || !message || !this.can_retry_member(message_id)
+      || this.dispatch_loop_promise || this.pending_message_ids.size || this.member_round_active
+      || (message.sequence ?? 0) <= (this.visible_from[agent.id] ?? 0)) throw new Error("group_retry_unavailable");
+    this.recoveries.delete(agent.id);
+    this.member_round_active = true;
+    this.in_flight.add(recovery.session);
+    const task = Promise.resolve().then(async () => {
+      this.publish_status(failure.turn_id, "executing");
+      const current = await member_recovery(message_id, agent.id, recovery.session, recovery.turn_id);
+      if (!current || current.binding.message_id !== recovery.binding.message_id
+        || current.binding.error_part_id !== recovery.binding.error_part_id || this.disposed || this.stop_requested
+        || this.member_sessions.get(agent.id) !== recovery.session || this.get_member(agent.id) !== agent) {
+        throw new Error("group_retry_unavailable");
+      }
+      const replay = await recovery.session.retry_model_step(recovery.binding);
+      if (!replay.accepted) throw new Error("group_retry_unavailable");
+      const preview = new GroupReplyPreview(this.group_id, this.id, agent.id, failure.turn_id, event => this.publish_event(event));
+      const reply = await this.finish_member(agent, message, preview, recovery.session, replay.result, failure.turn_id, undefined, message_id);
+      if (reply) await this.complete_dispatch_batch([], [reply]);
     });
+    this.dispatch_loop_promise = task;
+    try { await task; }
+    catch { throw new Error("group_retry_unavailable"); }
+    finally {
+      this.in_flight.delete(recovery.session);
+      this.member_round_active = false;
+      if (!this.get_member(agent.id)) this.detach_member(agent.id);
+      this.dispatch_loop_promise = null;
+      if (!this.stop_requested && !this.disposed) {
+        this.publish_status(failure.turn_id, "idle");
+        if (this.pending_message_ids.size) this.request_dispatch();
+      }
+    }
   }
 
   /** 获取或创建一个成员专属的 AgentSession。 */
@@ -741,14 +726,12 @@ export class GroupSession implements GroupSessionContract {
       history || "（无）",
       "Current message:",
       format_message(message),
-      ...(this.progress?.order.length ? [`Current handoff (you are first; do only this step): ${this.progress.order.join(" → ")}`] : []),
       "Response constraints:",
       `- 只代表成员 ${agent.id} 自己发言。`,
       "- 最新用户请求优先于群聊长期目标；先直接回应当前问题，避免重复已有回复。",
       "- 无 @ 的群内提问默认面向全群；你俩、继续、再来一次继承最近相关对话的参与者。用户本轮要求继续时，不把上一轮已完成当作本轮已完成。问候、闲聊和游戏也可以简短回应，不要求新增知识。",
       "- 问候、确认在线或询问角色时简短回应；这些消息不授权检查目录、创建文档、写代码或启动开发。",
       "- 按本次已有分工只做当前轮的部分，先读前文；讨论中可以自行提出具体反例、补充或提出明确建议。不重复观点，不为了接话而反对。讨论不授权执行新工作。",
-      ...(this.progress?.discussion ? ["- 当前是共同讨论。结合上一位的实际观点作答；结论充分时直接给出建议，无需邀请他人继续。"] : []),
       "- 群成员仅以以上名单为准；City 的全部 Agent 列表不是本群名单，不凭名单推断成员在线或执行状态。",
       "- 不把历史系统错误解释为当前消息未送达的原因；没有当前证据时不推断故障已恢复。",
       "- 只陈述自己的成果，可以使用其他成员提供的事实继续推进用户目标。",
@@ -770,13 +753,14 @@ export class GroupSession implements GroupSessionContract {
   }
 
   /** 追加共享消息并发布事件；用户入队和整轮交接通过状态事务串行提交。 */
-  private async append_message(input: Omit<GroupMessage, "id" | "group_id" | "created_at" | "sequence">): Promise<GroupMessage> {
+  private async append_message(input: Omit<GroupMessage, "id" | "group_id" | "created_at" | "sequence" | "body">, id = group_message_id(), revision = 1, parts?: import("@downcity/type").SessionModelUserContent[]): Promise<GroupMessage> {
     const append = async () => {
-      const message: GroupMessage = { ...input, id: `group-message-${nanoid(12)}`, group_id: this.group_id, sequence: this.messages_by_id.length + 1, created_at: Date.now() };
+      const message = public_group_message(this.id, { ...input, id, group_id: this.group_id,
+        sequence: this.messages_by_id.length + 1, created_at: Date.now() }, revision, parts);
       if (!this.store) throw new Error(`GroupSession "${this.id}" is not initialized`);
       await this.store.append_message(message);
       this.messages_by_id.push(message);
-      this.publish_event({ type: "message", message });
+      this.publish_event({ type: "message", message: structuredClone(message) });
       return message;
     };
     const task = this.message_append_chain.then(append, append);
@@ -804,11 +788,9 @@ export class GroupSession implements GroupSessionContract {
       if (!this.pending_message_ids.has(message_id)) this.dispatched_pending_message_ids.delete(message_id);
     }
     if (this.store) await this.store.update_metadata({
-      progress: this.progress,
       delivery: this.delivery,
       dispatched_pending_message_ids: [...this.dispatched_pending_message_ids],
       pending_message_ids: [...this.pending_message_ids],
-      idle_response_message_ids: [...this.idle_response_message_ids],
     });
   }
 

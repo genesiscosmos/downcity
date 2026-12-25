@@ -5,6 +5,9 @@
 import type { Downtown, DowntownUser, DowntownAccountProvider } from "@downcity/downtown";
 import type { TownImageJobStore, TownImageJobOrigin } from "./TownImageJobs.js";
 
+import type { TownSource } from "./TownResources.js";
+export type { TownSource, TownSourceStatus, TownExecutionOptions } from "./TownResources.js";
+
 /** 注册关系的非秘密身份事实。 */
 export interface TownRegistrationOptions {
   /** 可改的展示名；不参与路由，缺省使用客户端名称。 */
@@ -21,22 +24,6 @@ export interface TownRegistration extends TownRegistrationOptions {
   client: Downtown;
 }
 
-/** 对宿主和界面公开的非秘密连接投影。 */
-export interface TownSource {
-  /** 稳定连接标识，不含冒号，改名不改变此值。 */
-  downtown_id: string;
-  /** 可读名称。 */
-  name: string;
-  /** 当前目标地址；变更地址必须替换身份 scope。 */
-  endpoint_url: string;
-  /** 已核验主体与目标地址的非秘密授权来源。 */
-  auth_scope_id: string;
-  /** 当前注册代次；重新注册后旧句柄失效。 */
-  revision: number;
-  /** 宿主是否能持久恢复这个来源。 */
-  durable: boolean;
-}
-
 /** 受控用户视图，不提供本地凭据修改或管理员能力。 */
 export type TownUser = Pick<DowntownUser, "ai" | "payment" | "relay" | "current" | "service" | "list_services" | "describe_service" | "openapi"> & {
   /** 只公开登录方式发现；交互、设备会话与凭据提交由宿主适配器处理。 */
@@ -47,14 +34,6 @@ export type TownUser = Pick<DowntownUser, "ai" | "payment" | "relay" | "current"
 export interface TownConnection extends TownSource {
   /** 带 City 来源标签的受控普通用户能力。 */
   readonly user: TownUser;
-}
-
-/** 每个目录独立报告的可用性，错误码不包含上游正文或凭据。 */
-export interface TownSourceStatus extends TownSource {
-  /** 本次来源目录读取是否成功。 */
-  status: "available" | "unavailable";
-  /** 不可用时的稳定错误码，界面可据此提示登录或重试。 */
-  error_code?: string;
 }
 
 /** 宿主可在身份提交门禁内持久化，以拒绝晚到回调。 */
@@ -106,12 +85,4 @@ export interface TownOptions {
     /** 只允许查询原任务，不提供历史账户的新建或其他计费能力。 */
     ai: Pick<DowntownUser["ai"], "image_result">;
   }>;
-}
-
-/** 模型或后台工作恢复时传入的执行约束。 */
-export interface TownExecutionOptions {
-  /** 已确认的非秘密身份绑定；不匹配时拒绝而不自动接受当前账户。 */
-  binding_id?: string;
-  /** 取消请求及结果消费。 */
-  signal?: AbortSignal;
 }

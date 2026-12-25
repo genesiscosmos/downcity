@@ -2,12 +2,13 @@
  * 精确归档记录的HTTP只读与删除入口。
  * UUID只在端点已绑定的Agent集合内解析；不创建Session actor，不调用模型和Workspace。
  */
+import { archive_views } from '../../../rpc/ArchiveViews.js';
 import type { Hono } from "hono";
 import type { AgentSessionCollection } from "@downcity/agent";
 
 /** 由已认证的Agent HTTP组合根注册，身份不取自请求Agent字段。 */
 export function register_archived_session_routes(app: Hono, sessions: AgentSessionCollection): void {
-  for (const suffix of ["", "/part", "/messages", "/configuration", "/interactions", "/context-usage"] as const) {
+  for (const suffix of archive_views) {
     app.get(`/api/sdk/archived-sessions/:session_id${suffix}`, async c => {
       try {
         const session_id = c.req.param("session_id");
@@ -33,6 +34,7 @@ export function register_archived_session_routes(app: Hono, sessions: AgentSessi
       }
     });
   }
+  /** @rpc archives.remove */
   app.delete("/api/sdk/archived-sessions/:session_id", async c => {
     try {
       const session_id = c.req.param("session_id");

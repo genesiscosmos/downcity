@@ -19,9 +19,9 @@ import type { CityBlockCollection, CityBlockHost } from "@/city/types/CityBlock.
 /** City 的资源容器构造参数。 */
 export interface CityOptions extends CityEnvironment {
   /** 宿主为已批准的工程版本和精确 URL 提供 Bearer 认证。未授权的组合必须返回 undefined。 */
-  project_bearer?: (block: string, version: string, url: string, alias: string) => string | undefined;
+  project_bearer?: import("../../block/projects/ProjectNetwork.js").ProjectBearer;
   /** 宿主默认模型；群和成员分别按用途继承。 */
-  models?: import('@downcity/type').ModelSetConfig;
+  models?: import('@downcity/type').ModelOverrides;
   /** 宿主可提供附带调用记录的决策客户端工厂。 */
   decision_client?: NonNullable<import('@downcity/type').CityRuntime['decision_client']>;
   /** 当前 City 的默认会话窗口，缺省或 auto 时使用模型完整容量。 */

@@ -1,7 +1,6 @@
 /** IUI 发布前检查编译器枚举的静态图片。只有 Workspace 读取本地字节，远程资源留给浏览器。 */
 import type { BlockContext } from "@downcity/city/block";
 import { validate_ui_image } from "./ImageValidation.js";
-import { describe_ui_resource } from "./Resources.js";
 
 const file_limit = 8 * 1024 * 1024;
 const total_limit = 32 * 1024 * 1024;
@@ -49,8 +48,9 @@ function validate_gif(bytes: Buffer): void {
   throw invalid;
 }
 
-/** 首次失败即终止发布，错误只使用资源描述，不回显内联数据。 */
-export async function validate_iui_images(context: BlockContext, images: string[]): Promise<string | null> {
+/** 逐项拒绝不可用来源。整个文档共用时间和字节预算。 */
+export async function validate_iui_images(context: BlockContext, images: string[]): Promise<string[]> {
+  const blocked: string[] = [];
   const signal = AbortSignal.any([context.call.abort_signal, AbortSignal.timeout(15_000)]);
   let total_bytes = 0;
   for (const source of images) {
@@ -69,9 +69,10 @@ export async function validate_iui_images(context: BlockContext, images: string[
       if (/^GIF8[79]a$/.test(buffer.toString("latin1", 0, 6))) validate_gif(buffer);
       else validate_ui_image(bytes);
       signal.throwIfAborted();
-    } catch (reason) {
-      return `Image validation failed: ${describe_ui_resource(source)}. ${reason instanceof Error ? reason.message : "Resource unavailable"}`;
+    } catch {
+      context.call.abort_signal.throwIfAborted();
+      blocked.push(source);
     }
   }
-  return null;
+  return blocked;
 }

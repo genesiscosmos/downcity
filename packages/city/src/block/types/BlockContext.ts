@@ -9,7 +9,7 @@
 
 import type { BlockTown } from "@/block/types/BlockTown.js";
 import type { ModelSetConfig, SessionDescriptor, SessionUserContent } from "@downcity/type";
-import type { WorkspaceShell } from "@/workspace/index.js";
+import type { WorkspaceShell } from "@downcity/type/workspace";
 import type { FileSystem } from "@downcity/type";
 import type { SessionInteractionPort } from "@downcity/type";
 import type { BlockJsonObject, BlockJsonValue } from "./Json.js";
@@ -168,7 +168,7 @@ export interface BlockAgentHandle {
   /** 当前 Agent 持有的 Session 集合端口。 */
   readonly sessions: BlockSessionCollection;
   /** Agent 的工作委派服务；服务按可信调用身份检查创建者、层级和父子关系。 */
-  readonly work: import("@downcity/agent").SessionWorkContract;
+  readonly work: import("@downcity/agent/contracts").SessionWorkContract;
 }
 
 /** Block 可直接使用的 Workspace 受限句柄。 */

@@ -4,6 +4,8 @@
  * 在执行装配前只读检查迁移标记、数据库格式和全根身份；不初始化或修复数据。
  * 迁移中间态即使已经发布部分 Agent DB 也不能进入正常执行。
  */
+import { prepare_agent_session_storage } from "@downcity/agent/local";
+import { setImmediate as next_turn } from "node:timers/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readFile as read_file, readdir, lstat } from "node:fs/promises";
@@ -26,6 +28,21 @@ async function exists(file_path: string): Promise<boolean> {
 
 /** 未迁移旧根及未完成批次拒绝执行；新建空根无需伪造迁移记录。 */
 export async function assert_session_storage_ready(root_path: string, registered_ids?: readonly string[]): Promise<void> {
+  await inspect_storage(root_path, registered_ids);
+}
+
+/** 仅由持有写租约的宿主调用。整根校验成功后再准备已有数据库的附件协调，不为空 Agent 建库。 */
+export async function prepare_session_storage(root_path: string, registered_ids: readonly string[]): Promise<void> {
+  const existing = await inspect_storage(root_path, registered_ids);
+  for (const agent_id of existing) {
+    prepare_agent_session_storage({ agent_id, storage_root_path: path.join(root_path, "agents", agent_id) });
+    await next_turn();
+  }
+}
+
+/** 只返回已验证的数据库拥有者，避免准备时再次扫描目录。 */
+async function inspect_storage(root_path: string, registered_ids?: readonly string[]): Promise<string[]> {
+  const existing: string[] = [];
   const marker_path = path.join(root_path, SESSION_STORAGE_MARKER);
   let migrated = false;
   if (await exists(marker_path)) {
@@ -38,7 +55,7 @@ export async function assert_session_storage_ready(root_path: string, registered
     migrated = true;
   }
   const agents_path = path.join(root_path, "agents");
-  if (!(await exists(agents_path))) return;
+  if (!(await exists(agents_path))) return existing;
   const session_ids = new Set<string>();
   const registered = registered_ids && new Set(registered_ids);
   for (const entry of await readdir(agents_path, { withFileTypes: true })) {
@@ -67,5 +84,7 @@ export async function assert_session_storage_ready(root_path: string, registered
         session_ids.add(session_id);
       }
     } finally { database.close(); }
+    existing.push(entry.name);
   }
+  return existing;
 }

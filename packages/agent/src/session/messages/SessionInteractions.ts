@@ -48,6 +48,8 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
   private readonly private_receipts = new Map<string, {
     /** 已提交私密响应所属的原 Turn 标识。 */
     turn_id: string;
+    /** 提交前的请求快照，用于校验重试，不包含答案。 */
+    request_snapshot: string;
     /** 不含私密明文的幂等回执。 */
     result: SessionInteractionResult;
   }>();
@@ -105,14 +107,16 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     const result = new Promise<SessionInteractionResult>((resolve) => {
       resolve_result = resolve;
     });
+    const presented = this.secrets.redact(request) as SessionInteractionRequest;
     const pending: SessionPendingInteractionRuntime = {
+      request_snapshot: JSON.stringify(presented),
       request: structuredClone(request),
       resolve: resolve_result,
     };
     this.pending_by_id.set(request.interaction_id, pending);
 
     try {
-      await this.messages.request_interaction(this.secrets.redact(request) as SessionInteractionRequest);
+      await this.messages.request_interaction(presented);
     } catch (error) {
       this.pending_by_id.delete(request.interaction_id);
       throw error;
@@ -141,14 +145,10 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     input: RespondSessionInteractionInput,
   ): Promise<SessionInteractionResult> {
     return this.serialize(async () => {
-      const pending = this.require_pending(input.interaction_id, input.expected_turn_id);
+      const pending = this.require_pending(input);
       this.validate_response(pending.request, input.response);
       if (interaction_questions(pending.request).some((question) => question.type === "secret")) {
         throw new Error("Private questions require the private submission endpoint");
-      }
-      // 展示快照在原 Session 的唯一串行提交点比较，跨入口竞争不能批准变化后的操作。
-      if (input.expected_request !== undefined && input.expected_request !== JSON.stringify(pending.request)) {
-        throw new Error("Session Interaction request changed after presentation");
       }
       return this.commit_response(input.interaction_id, this.secrets.redact(input.response) as SessionInteractionResponse);
     });
@@ -159,12 +159,10 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     return this.serialize(async () => {
       const previous = this.private_receipts.get(input.interaction_id);
       if (previous) {
-        if (input.expected_turn_id !== undefined && previous.turn_id !== input.expected_turn_id) {
-          throw new Error("Session Interaction turn reference mismatch");
-        }
+        this.check_snapshot(input, previous.turn_id, previous.request_snapshot);
         return structuredClone(previous.result);
       }
-      const pending = this.require_pending(input.interaction_id, input.expected_turn_id);
+      const pending = this.require_pending(input);
       this.validate_response(pending.request, input.response);
       const prepared = prepare_private_question_response(pending.request, input.response);
       const staged = this.secrets.with_values(prepared.secrets);
@@ -184,6 +182,7 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
       const result: SessionInteractionResult = { status: "resolved", interaction_id: input.interaction_id, response };
       this.private_receipts.set(input.interaction_id, {
         turn_id: pending.request.turn_id,
+        request_snapshot: pending.request_snapshot,
         result: structuredClone(result),
       });
       this.finish_pending(input.interaction_id, result);
@@ -293,18 +292,21 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
   }
 
   /** 读取当前 pending Interaction 运行态。 */
-  private require_pending(
-    interaction_id: string,
-    expected_turn_id?: string,
-  ): SessionPendingInteractionRuntime {
-    const pending = this.pending_by_id.get(interaction_id);
-    if (pending) {
-      if (expected_turn_id !== undefined && pending.request.turn_id !== expected_turn_id) {
-        throw new Error("Session Interaction turn reference mismatch");
-      }
-      return pending;
+  private require_pending(input: RespondSessionInteractionInput): SessionPendingInteractionRuntime {
+    const pending = this.pending_by_id.get(input.interaction_id);
+    if (!pending) throw new Error(`Pending Session Interaction not found: ${input.interaction_id}`);
+    this.check_snapshot(input, pending.request.turn_id, pending.request_snapshot);
+    return pending;
+  }
+
+  /** 普通响应、私密提交及私密重试都在串行队列内比对展示时的请求。 */
+  private check_snapshot(input: RespondSessionInteractionInput, turn_id: string, snapshot: string): void {
+    if (input.expected_turn_id !== undefined && input.expected_turn_id !== turn_id) {
+      throw new Error("Session Interaction turn reference mismatch");
     }
-    throw new Error(`Pending Session Interaction not found: ${interaction_id}`);
+    if (input.expected_request !== undefined && input.expected_request !== snapshot) {
+      throw new Error("Session Interaction request changed after presentation");
+    }
   }
 
   /** 清理运行态并兑现执行方等待 Promise。 */

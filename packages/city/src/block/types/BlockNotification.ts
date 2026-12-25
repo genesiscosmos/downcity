@@ -65,7 +65,7 @@ export interface BlockNotificationFact {
   /** 原群聊会话。 */
   session_id: string;
   /** 原始执行或交互事实。 */
-  event: import("@downcity/agent").GroupEvent;
+  event: import("@downcity/agent/contracts").GroupEvent;
 }
 
 /** 一条明确来源的只读解析结果；不持久化可达性或目录副本。 */

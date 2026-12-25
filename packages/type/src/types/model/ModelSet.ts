@@ -38,6 +38,16 @@ export interface PurposeModel<P extends ModelPurpose> {
 /** 按用途记录当前层的模型选择。缺省继承，null 明确关闭。 */
 export type ModelSetConfig = { [P in ModelPurpose]?: PurposeModel<P> | null };
 
+/** 单次只修改一个用途；必须显式给出 selection，避免缺字段被误解为重置。 */
+export type ModelChange = {
+  [P in ModelPurpose]: {
+    /** 本次修改的用途，同时限定可写入的参数。 */
+    purpose: P;
+    /** 具体选择覆盖本层，undefined 恢复继承，null 关闭该用途。 */
+    selection: ModelSetConfig[P];
+  }
+}[ModelPurpose];
+
 /** 校验模型目录公布的能力；不依据名称或展示分类推断。 */
 export function supports_model_purpose(purpose: ModelPurpose, modalities: readonly string[]): boolean {
   return purpose === 'chat' ? modalities.some(item => ['stream', 'text', 'openai'].includes(item)) : modalities.includes(purpose);
@@ -76,16 +86,81 @@ export function read_model_set(input: unknown): ModelSetConfig {
   return result;
 }
 
-/** 延迟读取父级，修改默认值无需改写子级。函数来源由宿主在配置变更时校验。 */
-export class ModelSet {
-  constructor(private readonly local: ModelSetConfig | (() => ModelSetConfig) = {}, private readonly parent?: ModelSet | (() => ModelSet | undefined)) {
+function assert_purpose(value: unknown): asserts value is ModelPurpose {
+  if (!model_purposes.some(purpose => purpose === value)) throw new Error('model_purpose_invalid');
+}
+
+/** City、Agent 和 Group 按用途保存选择。省略时读取上层，City 省略表示未配置。 */
+export type ModelOverrides = { [P in ModelPurpose]?: PurposeModel<P> };
+
+/** 读取已保存的模型配置，清除不再支持的关闭标记。 */
+export function read_model_overrides(input: unknown): ModelOverrides {
+  const models = read_model_set(input);
+  for (const purpose of model_purposes) if (models[purpose] === null) delete models[purpose];
+  return models as ModelOverrides;
+}
+
+/** City、Agent 和 Group 的单项写入只能指定模型或清除覆盖。 */
+export function change_model_override(current: ModelOverrides, change: ModelChange): ModelOverrides {
+  if (change.selection === null) throw new Error('model_selection_invalid');
+  return read_model_overrides(change_model(current, change));
+}
+
+/** 同步复制并验证单用途输入，异步写入时无需再依赖调用方持有的对象。 */
+function read_change(input: unknown): ModelChange {
+  if (!record(input) || !Object.hasOwn(input, 'purpose') || !Object.hasOwn(input, 'selection')
+    || Object.keys(input).some(key => key !== 'purpose' && key !== 'selection')) throw new Error('model_change_invalid');
+  const { purpose, selection } = input;
+  assert_purpose(purpose);
+  const checked = read_model_set({ [purpose]: selection });
+  return { purpose, selection: checked[purpose] } as ModelChange;
+}
+
+/** 只合并本层配置，不将上级的选择展开或写入本层。 */
+export function change_model(current: ModelSetConfig, change: ModelChange): ModelSetConfig {
+  const { purpose, selection } = read_change(change);
+  const next = read_model_set(current);
+  if (selection === undefined) delete next[purpose];
+  else Object.assign(next, { [purpose]: selection });
+  return next;
+}
+
+/** 动态读取父层。宿主提供单用途写入口；独立配置由实例自身维护。 */
+export class ModelSet<Writable extends ModelPurpose = ModelPurpose, Disablable extends Writable = Writable> {
+  constructor(
+    private local: ModelSetConfig | (() => ModelSetConfig) = {},
+    private readonly parent?: ModelSet | (() => ModelSet | undefined),
+    private readonly write?: (change: ModelChange) => void | Promise<void>,
+  ) {
     if (typeof local !== 'function') this.local = read_model_set(local);
   }
 
   /** 读取本层覆盖；用于区分继承与恰好选中了上级同款模型。 */
   own<P extends ModelPurpose>(purpose: P): ModelSetConfig[P] {
+    assert_purpose(purpose);
     const value = (typeof this.local === 'function' ? this.local() : this.local)[purpose];
     return value == null ? value : structuredClone(value);
+  }
+
+  /** 返回当前生效的选择，包含从上级继承的值。 */
+  get<P extends ModelPurpose>(purpose: P): ModelSetConfig[P] { return this.resolve(purpose); }
+
+  /** 指定完整选择；关闭与恢复继承必须显式调用对应方法。 */
+  async set<P extends Writable>(purpose: P, selection: PurposeModel<NoInfer<P>>): Promise<void> {
+    if (selection == null) throw new Error('model_selection_invalid');
+    await this.apply(read_change({ purpose, selection }));
+  }
+
+  /** 删除本层覆盖，恢复动态继承。 */
+  async reset(purpose: Writable): Promise<void> { await this.apply(read_change({ purpose, selection: undefined })); }
+
+  /** 明确阻止从父层继承。 */
+  async disable(purpose: Disablable): Promise<void> { await this.apply(read_change({ purpose, selection: null })); }
+
+  private async apply(change: ModelChange): Promise<void> {
+    if (this.write) return this.write(change);
+    if (typeof this.local === 'function') throw new Error('model_set_readonly');
+    this.local = change_model(this.local, change);
   }
 
   /** 只有省略时才查询上级，明确禁用立即停止解析。 */

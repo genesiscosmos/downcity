@@ -77,24 +77,8 @@ export type {
 } from "./types/tools/session/SessionTools.js";
 export { Group } from "./group/Group.js";
 export type {
-  GroupProgress,
-  HybridDecision,
-  SpeakingIntent,
-  GroupDecisionModel,
-  GroupDecisionInput,
-  GroupDecisionResult,
-  DispatchInput,
-  DispatchDecision,
-  DispatchGroupProfile,
-  DispatchMemberProfile,
-  DispatchMemberDecision,
-  DispatchBooleanDecision,
-  DispatchFactorDecision,
-  DispatchTrigger,
-  DispatchStrategy,
-  DecisionDispatchStrategyOptions,
   GroupContract,
-  GroupMessage,
+  GroupMessage, GroupMessageBody,
   GroupOptions,
 } from "./group/index.js";
 export type {
@@ -104,10 +88,6 @@ export type {
   GroupMessagePage,
   GroupMessagePageInput,
 } from "./types/group/GroupSessionStore.js";
-export type {
-  GroupDispatchTurnRecord,
-  GroupDispatchTurnStatus,
-} from "./types/group/GroupDispatch.js";
 export { GroupSession, GroupSessions } from "./group/index.js";
 export type {
   GroupMemberRuntime,
@@ -124,7 +104,6 @@ export type {
   GroupSessionSummary,
   GroupSessionsContract,
 } from "./group/index.js";
-export { DecisionDispatchStrategy } from "./group/index.js";
 export type { SessionStore } from "./types/store/SessionStore.js";
 export type { SessionStorage, SessionDerivedStore } from "./types/store/SessionStorage.js";
 export type { SessionAttachmentStore } from "./types/store/SessionAttachmentStore.js";

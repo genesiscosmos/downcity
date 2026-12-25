@@ -23,7 +23,14 @@ export type ModelFinishReason =
 /** 单次模型执行产生的标准流事件。 */
 export type ModelStreamEvent =
   | { type: "model_start"; request_id: string; model_id: string }
-  | { type: "text_start"; content_id: string }
+  | {
+      /** 开始一个独立的正文段。 */
+      type: "text_start";
+      /** 后续增量与结束事件必须引用同一段标识。 */
+      content_id: string;
+      /** 仅来自供应商明确标记的助手最终回答；缺省正文无公开语义。 */
+      phase?: "final_answer";
+    }
   | { type: "text_delta"; content_id: string; delta: string }
   | { type: "text_finish"; content_id: string }
   | { type: "reasoning_start"; content_id: string }

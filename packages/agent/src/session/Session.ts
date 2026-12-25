@@ -31,6 +31,7 @@ import type { SessionLocalState } from "@/types/session/SessionLocalState.js";
 import type { AgentSessionSettings, AgentSessionStateKey, AgentSessionStateValues } from "@/types/agent/SessionState.js";
 import type { SessionOptions } from "@/types/session/SessionOptions.js";
 import { SessionInteractions } from "@/session/messages/SessionInteractions.js";
+import { read_checkpoint_guard } from "./input/composer/AdaptiveContextCheckpoint.js";
 import { DefaultSessionComposer } from "@/session/input/composer/DefaultSessionComposer.js";
 import type { SessionComposer, SessionContextAdvanceTrigger } from "@/types/session/SessionComposer.js";
 import { generate_id } from "@/utils/Id.js";
@@ -85,8 +86,8 @@ export class Session implements AgentSession {
   /** 集合提供的短 ID 分配器，新建 fork 时检查碰撞。 */
   private readonly allocate_session_id: () => Promise<string>;
   private readonly session_model: SessionModel;
-  /** 只读解析各用途的当前选择；运行中的聊天仍使用 Turn 捕获的客户端。 */
-  get models(): import("@downcity/type").ModelSet { return this.session_model.models; }
+  /** 修改下一次调用的选择；运行中的聊天仍使用 Turn 捕获的客户端。 */
+  get models() { return this.session_model.models; }
   private readonly register_forked_session: SessionOptions["register_forked_session"];
   private readonly get_tools: SessionOptions["get_tools"];
   /** 可信配置撤销后同步封闭后续执行和能力变更。 */
@@ -153,7 +154,7 @@ export class Session implements AgentSession {
     };
     this.logger = options.logger;
     this.agent = options.agent;
-    this.session_model = new SessionModel(options.agent, this.store);
+    this.session_model = new SessionModel(options.agent, this.store, model_change => this.set({ model_change }));
     this.get_hooks = options.get_hooks;
     this.completions = options.completions;
     this.child_work = options.child_work;
@@ -351,10 +352,11 @@ export class Session implements AgentSession {
   async set(input: AgentSessionSettings): Promise<void> {
     if (this.assert_execution_profile) throw new Error("execution_profile_immutable");
     if (this.archive_state !== "active") throw new Error("session_archived");
-    if (!input || (input.model === undefined && input.models === undefined && input.context_window === undefined)
-      || Object.keys(input).some(key => key !== "model" && key !== "models" && key !== "context_window")) throw new Error("model_config_invalid");
+    if (!input || (input.model === undefined && input.models === undefined && input.context_window === undefined && input.model_change === undefined)
+      || (input.model_change !== undefined && (input.model !== undefined || input.models !== undefined))
+      || Object.keys(input).some(key => !["model", "models", "model_change", "context_window"].includes(key))) throw new Error("model_config_invalid");
     await this.initialize();
-    const affects_chat = input.model !== undefined || input.context_window !== undefined;
+    const affects_chat = input.model_change?.purpose === "chat" || input.model !== undefined || input.context_window !== undefined;
     await this.session_model.set(input);
     if (affects_chat) this.session_loop.model_retry.notify_input("configuration_changed");
   }
@@ -781,20 +783,28 @@ export class Session implements AgentSession {
     try {
       await this.step_input.assert_model(selected_model);
       const model = await resolve_model_client(selected_model);
+      const derived = this.store.derived_store(this.composer.name);
+      const adaptive = this.composer instanceof DefaultSessionComposer;
+      const request_snapshot = adaptive && model ? await this.step_input.request_snapshot(model, turn) : undefined;
+      const checkpoint_guard = adaptive ? await read_checkpoint_guard(derived, action_id) : undefined;
+      let started = false;
       const advanced = await this.composer.advance_context({
         session: this.step_input.identity(),
         model,
         context_window: read_model_context_window(model) ?? limit, abort_signal,
         history: await this.store.list_messages(),
-        derived: this.store.derived_store(this.composer.name),
+        derived, request_snapshot, checkpoint_guard,
         trigger,
-        on_advance_start: () => this.record_compaction_action({
-          action_id,
-          turn_id,
-          status: "running",
-          title: "Compacting session context",
-          description: "Older stable parts are being folded into the context summary.",
-        }),
+        on_advance_start: async () => {
+          started = true;
+          await this.record_compaction_action({
+            action_id,
+            turn_id,
+            status: "running",
+            title: "Compacting session context",
+            description: "Older stable parts are being folded into the context summary.",
+          });
+        },
         on_compaction_diagnostic: async (diagnostic) => {
           await this.logger.log(diagnostic.phase === "failed" ? "warn" : "info", "[agent] context.compaction_request", {
             session_id: this.id,
@@ -820,13 +830,13 @@ export class Session implements AgentSession {
           description: "Older stable parts were folded into the context summary.",
         });
       }
-      if (!advanced && trigger === "manual") {
+      if (!advanced && (started || trigger === "manual")) {
         await this.record_compaction_action({
           action_id,
           turn_id,
           status: "completed",
           title: "No session context to compact",
-          description: "There are no older stable parts available for compaction.",
+          description: "No stable prefix could free enough space for a new checkpoint.",
         });
       }
       return advanced;

@@ -23,6 +23,10 @@ export class RemoteAgentCore {
     this.interactions = this.interaction_collection;
   }
 
+  /** 已知会话地址时直接读取历史，不先查询摘要或创建事件泵。 */
+  readonly read_messages: RemoteAgentTransport['messages'] = (id, type, input) =>
+    this.transport.messages(id, type, input);
+
   /** 直接执行远程 runtime 已注册的 Block Action。 */
   async run_block_action(input: RemoteAgentBlockActionInput): Promise<RemoteAgentBlockActionResult> {
     const block = String(input.block || "").trim();

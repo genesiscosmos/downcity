@@ -107,6 +107,9 @@ export interface BlockActionInputSchema<TInput extends BlockJsonValue = BlockJso
   readonly json_schema?: BlockJsonObject;
 }
 
+/** 仅供类型检查，阻止 SDK 调用方手工构造执行参数；授权由 City 调度器完成。 */
+declare const action_invocation: unique symbol;
+
 /** 单个 BlockDefinition Action。 */
 export interface BlockAction<TInput extends BlockJsonValue = BlockJsonValue, TResult extends BlockJsonValue = BlockJsonValue> {
   /** Action 用途说明；进入模型侧动作索引。 */
@@ -146,8 +149,10 @@ export interface BlockAction<TInput extends BlockJsonValue = BlockJsonValue, TRe
   readonly command?: BlockActionCommand<TInput>;
   /** 可选 HTTP 适配。 */
   readonly api?: BlockActionApi<TInput>;
-  /** 执行 Action；调用身份与句柄都在 `context` 内。 */
+  /** City 内部回调。外部调用使用 context.city.blocks.run_action，内部包装只能转发当前调用。 */
   readonly execute: (input: {
+    /** 仅 City 在参数解析和审批通过后建立此调用类型。 */
+    readonly [action_invocation]: true;
     /** City 创建的动态 BlockDefinition 上下文。 */
     readonly context: BlockContext;
     /** 已校验的 Action payload。 */

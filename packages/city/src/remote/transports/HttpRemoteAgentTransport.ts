@@ -6,6 +6,7 @@
  * - 不处理 RemoteSession 的 turn lifecycle，避免 transport 与 actor 逻辑混在一起。
  */
 
+import { session_contract } from "../../city/transport/SessionContract.js";
 import { SESSION_TYPE_WORK } from "@downcity/type";
 import type { SessionModelRetryHttpPayload } from "@/types/remote/SessionModelRetry.js";
 import type { AgentInteraction, AgentInteractionChange, AgentListInteractionsInput, AgentRespondInteractionInput } from "@downcity/agent";
@@ -61,7 +62,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   private closed = false;
   private readonly resources = new Set<() => Promise<void>>();
 
-  constructor(url: string, token?: string) {
+  constructor(url: string, token?: string, private readonly send: (url: string | URL, init?: RequestInit) => Promise<Response> = fetch) {
     this.base_url = url.replace(/\/+$/, "");
     this.token = String(token || "").trim();
   }
@@ -82,35 +83,11 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async create_session(input?: AgentCreateSessionInput): Promise<AgentSessionInfo> {
-    const payload = await read_http_json<{
-      success?: boolean;
-      error?: string;
-      session?: AgentSessionInfo;
-    }>(`${this.base_url}/api/sdk/sessions`, {
-      method: "POST",
-      headers: this.headers({
-        "Content-Type": "application/json",
-      }),
-      body: JSON.stringify(input ?? {}),
-    });
-    if (!payload.success || !payload.session?.id) {
-      throw new Error(String(payload.error || "Remote session create failed"));
-    }
-    return payload.session;
+    return (await session_contract.create.call(this.base_url, { send: this.send, headers: this.headers() }, input ?? {})).session;
   }
 
   async get_info(session_id: string, type?: string): Promise<AgentSessionInfo> {
-    const payload = await read_http_json<{
-      success?: boolean;
-      error?: string;
-      session?: AgentSessionInfo;
-    }>(this.session_url(session_id, type), {
-      headers: this.headers(),
-    });
-    if (!payload.success || !payload.session?.id) {
-      throw new Error(String(payload.error || "Remote session info failed"));
-    }
-    return payload.session;
+    return (await session_contract.get.call(this.base_url, { send: this.send, headers: this.headers() }, { session_id, type })).session;
   }
 
   async prompt(
@@ -118,7 +95,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     type: string,
     input: RemotePromptInput,
   ): Promise<import("@/types/remote/RemoteTurn.js").RemotePromptTurn> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       turn?: import("@/types/remote/RemoteTurn.js").RemotePromptTurn;
@@ -137,7 +114,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async open_block_channel(input: OpenPromptBlockChannel): Promise<PromptBlockChannel> {
-    const channel = await open_http_block_channel(this.session_url(input.session_id, input.type, "/block-executions/events"), this.headers(), input);
+    const channel = await open_http_block_channel(this.session_url(input.session_id, input.type, "/block-executions/events"), this.headers(), input, this.send);
     const close = async () => { this.resources.delete(close); await channel.close(); };
     if (this.closed) { await channel.close(); throw new Error("Remote City connection closed"); }
     this.resources.add(close);
@@ -145,7 +122,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async stop(session_id: string, type: string, expected_turn_id?: string, expected_message?: import("@downcity/type").SessionMessageCheckpoint): Promise<AgentSessionStopResult> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       result?: AgentSessionStopResult;
@@ -176,8 +153,8 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
       resolve_ready = resolve;
       reject_ready = reject;
     });
-    const response = await fetch(
-      this.session_url(params.session_id, params.type, "/events"),
+    const response = await this.send(
+      session_contract.events.url(this.base_url, params.session_id, params.type),
       {
         headers: this.headers(),
         signal: abort_controller.signal,
@@ -229,28 +206,12 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     type: string,
     input?: ListSessionMessagesInput,
   ): Promise<SessionMessagePage> {
-    const query = new URLSearchParams(type ? { type } : undefined);
-    if (input?.before_sequence !== undefined) {
-      query.set("before_sequence", String(input.before_sequence));
-    }
-    const payload = await read_http_json<{
-      success?: boolean;
-      error?: string;
-      messages?: SessionMessagePage;
-    }>(
-      `${this.base_url}/api/sdk/sessions/${encodeURIComponent(session_id)}/messages?${query.toString()}`,
-      {
-        headers: this.headers(),
-      },
-    );
-    if (!payload.success || !payload.messages || !Array.isArray(payload.messages.items)) {
-      throw new Error(String(payload.error || "Remote session messages failed"));
-    }
-    return payload.messages;
+    const args = { ...input, session_id, type };
+    return (await session_contract.messages.call(this.base_url, { send: this.send, headers: this.headers() }, args)).messages;
   }
 
   async system(session_id: string, type: string): Promise<AgentSessionSystemSnapshot> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       system?: AgentSessionSystemSnapshot;
@@ -273,7 +234,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
         ? String(input || "").trim() || undefined
         : String(input?.message_id || "").trim() || undefined;
     const include_message = typeof input === "string" || input?.include_message !== false;
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       session?: AgentSessionInfo;
@@ -295,26 +256,8 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async list_sessions(input?: AgentListSessionsInput): Promise<AgentSessionSummaryPage> {
-    const query = new URLSearchParams();
-    query.set("type", input?.type || SESSION_TYPE_WORK);
-    if (input?.kind) query.set("kind", input.kind);
-    if (input?.limit !== undefined) query.set("limit", String(input.limit));
-    if (input?.cursor) query.set("cursor", input.cursor);
-    if (input?.query) query.set("query", input.query);
-    const payload = await read_http_json<{
-      success?: boolean;
-      error?: string;
-      page?: AgentSessionSummaryPage;
-    }>(
-      `${this.base_url}/api/sdk/sessions?${query.toString()}`,
-      {
-        headers: this.headers(),
-      },
-    );
-    if (!payload.success || !payload.page) {
-      throw new Error(String(payload.error || "Remote sessions list failed"));
-    }
-    return payload.page;
+    const { page } = await session_contract.list.call(this.base_url, { send: this.send, headers: this.headers() }, input ?? {});
+    return page;
   }
 
   async archive_session(
@@ -324,7 +267,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     if (!session_id) {
       throw new Error("archive_session requires a non-empty id");
     }
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       session_id?: string;
@@ -363,7 +306,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     if (input?.limit !== undefined) query.set("limit", String(input.limit));
     if (input?.cursor) query.set("cursor", input.cursor);
     if (input?.query) query.set("query", input.query);
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       page?: AgentArchiveSessionsResult;
@@ -411,7 +354,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   private async archived_read<T>(session_id: string, suffix: string, method = "GET"): Promise<T> {
     if (this.closed) throw new Error("session_storage_lease_released");
     if (!session_id.trim()) throw new Error("session_validation_error");
-    const payload = await read_http_json<{ success?: boolean; error?: string; data?: T }>(
+    const payload = await this.read_http_json<{ success?: boolean; error?: string; data?: T }>(
       `${this.base_url}/api/sdk/archived-sessions/${encodeURIComponent(session_id)}${suffix}`,
       { method, headers: this.headers() },
     );
@@ -420,7 +363,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async clean_archive(): Promise<AgentCleanArchiveResult> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       removed_session_ids?: string[];
@@ -466,7 +409,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     const query = new URLSearchParams();
     const { limit } = validate_interaction_list_input(input);
     if (limit !== undefined) query.set("limit", String(limit));
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       /** 请求成功标记。 */ success?: boolean;
       /** 静态或领域错误。 */ error?: string;
       /** canonical 交互快照。 */ interactions?: AgentInteraction[];
@@ -495,7 +438,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     // fetch 失败前也必须消费 ready 的拒绝，避免关闭期间的未处理 Promise。
     void ready.catch(() => undefined);
     try {
-      const response = await fetch(`${this.base_url}/api/sdk/interactions/events`, { headers, signal: abort_controller.signal });
+      const response = await this.send(`${this.base_url}/api/sdk/interactions/events`, { headers, signal: abort_controller.signal });
       if (!response.ok || !response.body) throw new Error(`Remote Agent interaction events failed (${response.status})`);
       void consume_http_event_stream<AgentInteractionChange>({
         body: response.body, abort_controller,
@@ -528,7 +471,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   private async send_interaction_response(action: "respond" | "submit-private", input: AgentRespondInteractionInput): Promise<SessionInteractionResult> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       /** 请求成功标记。 */ success?: boolean;
       /** 响应提交结果。 */ result?: SessionInteractionResult;
       /** 错误文本，不包含私密输入。 */ error?: string;
@@ -541,7 +484,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async interactions(session_id: string, type: string): Promise<SessionInteractionRequest[]> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       interactions?: SessionInteractionRequest[];
@@ -555,7 +498,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   }
 
   async status(session_id: string, type: string): Promise<AgentSessionStatus> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       error?: string;
       status?: AgentSessionStatus;
@@ -570,7 +513,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
 
   /** HTTP 只提交一次；结果未知交由调用方回读权威快照。 */
   async retry_model_step(session_id: string, type: string, input: import("@downcity/type").SessionModelRetryInput): Promise<import("@downcity/type").SessionModelRetryResult> {
-    const payload = await read_http_json<SessionModelRetryHttpPayload>(
+    const payload = await this.read_http_json<SessionModelRetryHttpPayload>(
       this.session_url(session_id, type, "/retry-model-step"), {
         method: "POST", headers: this.headers({ "Content-Type": "application/json" }), body: JSON.stringify(input),
       });
@@ -583,7 +526,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     type: string,
     input: RespondSessionInteractionInput,
   ): Promise<SessionInteractionResult> {
-    const payload = await read_http_json<{
+    const payload = await this.read_http_json<{
       success?: boolean;
       result?: SessionInteractionResult;
       error?: string;
@@ -599,21 +542,21 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     }
     return payload.result;
   }
-}
 
-async function read_http_json<T>(input: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(input, init);
-  const payload = (await response.json().catch(() => ({}))) as T;
-  if (!response.ok) {
-    const message = extract_error_message(payload);
-    const error = new Error(message || `HTTP ${response.status}`);
-    if (payload && typeof payload === "object" && "code" in payload && payload.code === "session_busy") {
-      const conflict = payload as { /** 目标 Session。 */ session_id?: string; /** 目标 Turn。 */ turn_id?: string; /** 占用对象。 */ occupied_by?: import("@downcity/type").SessionPromptActor };
-      Object.assign(error, { code: "session_busy", session_id: conflict.session_id, turn_id: conflict.turn_id, occupied_by: conflict.occupied_by });
+  private async read_http_json<T>(input: string, init?: RequestInit): Promise<T> {
+    const response = await this.send(input, init);
+    const payload = (await response.json().catch(() => ({}))) as T;
+    if (!response.ok) {
+      const message = extract_error_message(payload);
+      const error = new Error(message || `HTTP ${response.status}`);
+      if (payload && typeof payload === "object" && "code" in payload && payload.code === "session_busy") {
+        const conflict = payload as { /** 目标 Session。 */ session_id?: string; /** 目标 Turn。 */ turn_id?: string; /** 占用对象。 */ occupied_by?: import("@downcity/type").SessionPromptActor };
+        Object.assign(error, { code: "session_busy", session_id: conflict.session_id, turn_id: conflict.turn_id, occupied_by: conflict.occupied_by });
+      }
+      throw error;
     }
-    throw error;
+    return payload;
   }
-  return payload;
 }
 
 async function read_http_action_json<T extends { success?: boolean }>(

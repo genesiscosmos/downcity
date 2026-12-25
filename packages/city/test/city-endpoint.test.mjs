@@ -27,8 +27,9 @@ test('拒绝歧义来源、非法地址和本机凭据', () => {
 });
 
 test('HTTP 客户端读取自建实例的授权目录，断开后创建者仍可访问', async t => {
+  let allowed = true;
   const owner = new City({ name: 'demo', agents: [new Agent({ id: 'alice' })], runtime: {
-    http: { authorize_agent: ({ request }) => request.headers.get('authorization') === 'Bearer test' },
+    http: { authorize_agent: ({ request }) => allowed && request.headers.get('authorization') === 'Bearer test' },
   } });
   t.after(() => owner.close());
   assert.equal(owner.name, 'demo');
@@ -44,11 +45,58 @@ test('HTTP 客户端读取自建实例的授权目录，断开后创建者仍可
   assert.deepEqual(await reader.agents.list(), await owner.agents.list());
   assert.equal((await reader.agents.get('alice')).id, 'alice');
   assert.equal(await reader.agents.get('unknown'), null);
+  await assert.rejects(reader.workspaces.list(), { status: 404 });
+  allowed = false;
+  assert.deepEqual(await reader.agents.list(), []);
+  assert.equal(await reader.agents.get('alice'), null);
+  allowed = true;
+  assert.equal((await reader.agents.get('alice')).id, 'alice');
   assert.throws(() => reader.host, { code: 'capability_missing' });
   await assert.rejects(reader.stop(), { code: 'capability_missing' });
   await reader.close();
   await assert.rejects(reader.start(), /closed/);
   assert.equal((await owner.agents.list()).length, 1);
+});
+
+test('Session references defer resolution, read once and recheck access', async t => {
+  let allowed = true;
+  const owner = new City({ name: 'refs', agents: [new Agent({ id: 'alice' })], runtime: {
+    http: { authorize_agent: () => allowed },
+  } });
+  t.after(() => owner.close());
+  await owner.start();
+  const unknown = owner.agents.ref('missing').sessions.ref('unused');
+  await assert.rejects(unknown.messages(), { code: 'resource_not_found' });
+  const chat = await owner.agents.ref('alice').sessions.create();
+  const page = await owner.agents.ref('alice').sessions.ref(chat.id).messages({ limit: 1 });
+  const server = await owner.http({ port: await reserve_port() });
+  const reader = new City({ endpoint: server.binding().url });
+  t.after(() => reader.close());
+  await reader.start();
+  const requests = [];
+  const send = globalThis.fetch;
+  t.mock.method(globalThis, 'fetch', (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    assert.equal(url.pathname, '/rpc');
+    assert.equal(init.method, 'POST');
+    requests.push(JSON.parse(decodeURIComponent(init.headers.get('X-Downcity-Rpc'))));
+    return send(input, init);
+  });
+  const ref = reader.agents.ref('alice').sessions.ref(chat.id);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await ref.messages({ limit: 1 }), page);
+  assert.equal(requests.length, 1);
+  const { resource, id, method, args } = requests[0];
+  assert.deepEqual([resource, id, method, args.params.session_id], ['sessions', 'alice', 'messages', chat.id]);
+  assert.equal(new URLSearchParams(args.query).get('limit'), '1');
+  assert.equal(new URLSearchParams(args.query).get('type'), 'chat');
+  allowed = false;
+  await assert.rejects(ref.messages(), { status: 404 });
+  allowed = true;
+  assert.deepEqual(await ref.messages({ limit: 1 }), page);
+  await reader.close();
+  await assert.rejects(ref.messages(), /closed/);
+  assert.equal(requests.length, 3);
 });
 
 test('默认和显式路径并发启动只持有一个进程，断开、停止和重启相互独立', { timeout: 20000 }, async t => {
@@ -79,6 +127,8 @@ test('默认和显式路径并发启动只持有一个进程，断开、停止�
   const chat = await alice.sessions.create();
   const peer = await second.agents.get('alice');
   assert.equal((await peer.sessions.list()).items[0].id, chat.id);
+  const lazy = second.agents.ref('alice').sessions.ref(chat.id);
+  assert.deepEqual((await lazy.messages()).items, []);
   const copy = await peer.sessions.get(chat.id);
   assert.deepEqual((await copy.messages()).items, []);
   assert.equal((await copy.stop()).stopped, false);

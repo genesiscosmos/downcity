@@ -1,8 +1,8 @@
 /** 内置 AI 动作的选模边界。只把公开目录投影交给模型，授权绑定始终留在 Town 请求中。 */
 import { parse_model_source, same_model, type DowntownModelReference } from "@downcity/type";
-import type { BlockContext } from "@/block/types/BlockContext.js";
-import type { TownModelEntry } from "@/town/types/TownModels.js";
-import { CityActionError } from "./CityAction.js";
+import type { BlockContext } from "@/block/index.js";
+import type { TownModelEntry } from "@/index.js";
+import { CityActionError } from "./ActionResult.js";
 
 /** 先检查禁用，再应用显式选择。仅同一来源、同一模型可沿用原授权和默认参数。 */
 export function select_ai_model<P extends "image" | "asr" | "tts">(

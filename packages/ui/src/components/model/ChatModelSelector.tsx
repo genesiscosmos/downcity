@@ -16,8 +16,7 @@ import { model_popover_class_name, model_menu_item_class_name, model_menu_select
 import { ComposerButton } from "../chat-input/ComposerButton";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { cn } from "../../lib/utils";
-import type { ModelSummary, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelDetailsProps } from "../../types/model-controls";
-import { Switch } from "../switch";
+import type { ModelSummary, ModelSelectorProps, ChatModelSelectorProps, ModelOptionsProps, ReasoningOptionsProps, SelectorSubmenuProps, ModelDetailsProps } from "../../types/model-controls";
 import { Favorite } from "./ModelCatalog";
 import { LLMModelIcon, resolve_model_brand } from "./LLMModelIcon";
 import { ModelDetails } from "./ModelDetails";
@@ -29,59 +28,75 @@ const model_vendors: Record<string, string> = {
   grok: "xAI", zai: "Z.ai", kimi: "Moonshot AI", minimax: "MiniMax", bytedance: "ByteDance",
 };
 
-/** 跟随时只读；自定义时优先展示常用与最近使用。 */
+/** 默认值与具体模型可直接互选，跟随时仍按生效模型展示推理档位。 */
 function ChatModelSelectorContent(props: ChatModelSelectorProps) {
+  const models = useMemo(() => props.models.filter(is_text_model), [props.models]);
+  return <ModelPicker models={models} selected_model={props.configuration.model} loading={props.models_loading}
+    side="top" default_option={props.inherited_option} reasoning_effort={props.configuration.reasoning_effort}
+    favorite_models={props.favorite_models} recent_models={props.recent_models} on_toggle_favorite={props.on_toggle_favorite}
+    on_select_model={props.set_model} on_select_reasoning_effort={props.set_reasoning_effort} />;
+}
+
+/** 共享选模面板。调用方筛选可用模型，表单仅替换触发按钮。 */
+export function ModelPicker(props: ModelSelectorProps & {
+  /** 表单触发器使用面板开合状态绘制按压反馈。 */ render_trigger?(open: boolean): React.ReactElement;
+}) {
+  const { models, selected_model, default_option: inherited, loading = false } = props;
   const translate = use_translation("chat");
   const common_translate = use_translation("common");
-  const selected_model = props.configuration.model;
-  const inherited = props.inherited_option;
-  const text_models = useMemo(() => props.models.filter(is_text_model), [props.models]);
-  const shortcuts = useMemo(() => quick_models(text_models, { favorite_models: props.favorite_models, recent_models: props.recent_models }, inherited?.default_model, selected_model),
-    [text_models, props.favorite_models, props.recent_models, inherited?.default_model, selected_model]);
-  const current_model = text_models.find((model) => same_model(model.model, selected_model));
-  const selected_effort = props.set_reasoning_effort ? current_model?.reasoning?.efforts.find((effort) => effort.id === props.configuration.reasoning_effort) : undefined;
-  const trigger_label = props.models_loading && !selected_model ? translate("model.loading") : current_model?.name || selected_model?.id || translate("model.select");
+  const shortcuts = useMemo(() => quick_models(models, { favorite_models: props.favorite_models, recent_models: props.recent_models }, inherited?.default_model, selected_model),
+    [models, props.favorite_models, props.recent_models, inherited?.default_model, selected_model]);
+  const current_model = models.find((model) => same_model(model.model, selected_model));
+  const selected_effort = props.on_select_reasoning_effort ? current_model?.reasoning?.efforts.find((effort) => effort.id === props.reasoning_effort) : undefined;
+  const trigger_label = loading && !selected_model ? translate("model.loading") : current_model?.name || selected_model?.id || translate("model.select");
   const trigger_accessible_label = selected_effort?.name ? `${trigger_label}, ${translate("model.reasoning")}: ${selected_effort.name}` : trigger_label;
 
   const [open, set_open] = useState(false);
 
-  // 没有 Agent 默认模型时，等用户选中具体模型再写入，不能提交空引用。
-  const [choosing, set_choosing] = useState(false);
-  const following = Boolean(inherited?.selected && !(choosing && !selected_model));
+  const following = inherited?.selected;
+  const default_name = inherited?.default_name ?? models.find(item => same_model(item.model, inherited?.default_model))?.name
+    ?? inherited?.default_model?.id ?? translate("model.not_provided");
   const choose_model = (model: ModelReference) => {
     set_open(false);
-    set_choosing(false);
-    return props.set_model(model);
+    return props.on_select_model(model);
   };
   const model_icon = <LLMModelIcon model_id={current_model?.id || selected_model?.id || ""} model_name={current_model?.name} tags={current_model?.tags} size_class="size-4" />;
-  const accessible = inherited ? `${following ? inherited.label : inherited.custom_label}: ${trigger_accessible_label}` : trigger_accessible_label;
+  const accessible = following ? `${inherited.label}: ${trigger_accessible_label}` : trigger_accessible_label;
   const efforts = current_model?.reasoning?.efforts;
-  const effort_label = selected_effort?.name || props.configuration.reasoning_effort || common_translate("state.automatic");
-  return <Popover open={open} onOpenChange={next => { set_open(next); if (!next) set_choosing(false); }}>
-    <PopoverTrigger render={<ComposerButton data-popup-open={open || undefined} className="dc-chat-model-trigger max-w-64 justify-start font-normal"
-      title={accessible} aria-label={accessible} disabled={props.models_loading && !selected_model && !inherited}>
-      {following && inherited?.avatar ? inherited.avatar : props.models_loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : model_icon}
+  const effort_label = selected_effort?.name || props.reasoning_effort || common_translate("state.automatic");
+  return <Popover open={open} onOpenChange={set_open}>
+    <PopoverTrigger render={props.render_trigger?.(open) ?? <ComposerButton data-popup-open={open || undefined} className="dc-chat-model-trigger max-w-64 justify-start font-normal"
+      title={accessible} aria-label={accessible} disabled={loading && !selected_model && !inherited}>
+      {following && inherited?.avatar ? inherited.avatar : loading && !selected_model ? <TbLoader2 className="size-4 animate-spin" /> : model_icon}
       <span className="min-w-0 flex-1 truncate">{trigger_label}</span>
-      {!following && selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}
+      {selected_effort?.name ? <span className="dc-chat-model-tag max-w-20 shrink-0 truncate rounded-full px-1.5 py-0.5 text-3xs font-medium leading-none">{selected_effort.name}</span> : null}
     </ComposerButton>} />
-    <PopoverContent side="top" align="start" sideOffset={4} className={cn(model_popover_class_name, "dc-model-menu flex max-h-[min(80vh,var(--available-height,100vh))] w-72 max-w-[calc(100vw-1rem)] flex-col")}>
+    <PopoverContent side={props.side ?? "bottom"} align={props.align ?? "start"} sideOffset={4} className={cn(model_popover_class_name, "dc-model-menu flex max-h-[min(80vh,var(--available-height,100vh))] w-72 max-w-[calc(100vw-1rem)] flex-col")}>
       <Panel.Body scroll onKeyDown={navigate_models}>
         <div className="dc-model-group">
-          {selected_model && !following && props.set_reasoning_effort && efforts?.length ? (
+          {inherited ? <button type="button" data-model-option="" className="dc-menu-item dc-model-row"
+            title={inherited.hint} aria-pressed={following} disabled={inherited.disabled}
+            onClick={() => { set_open(false); inherited.on_select(); }}>
+            {inherited.avatar ?? <TbUser />}
+            <span className="shrink-0">{inherited.label}</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">{default_name}</span>
+            <Menu.RadioIndicator selected={inherited.selected} />
+          </button> : null}
+          {selected_model && props.on_select_reasoning_effort && efforts?.length ? (
             <SelectorSubmenu icon={model_icon} label={trigger_label} value={effort_label}
               current_hint={`${trigger_label} · ${translate("model.reasoning")}: ${effort_label}`}>
-              <ReasoningOptions efforts={efforts} selected_effort={props.configuration.reasoning_effort} on_select={props.set_reasoning_effort} />
+              <ReasoningOptions efforts={efforts} selected_effort={props.reasoning_effort} on_select={async effort => { await props.on_select_reasoning_effort?.(effort); }} />
             </SelectorSubmenu>
-          ) : selected_model || following ? (
+          ) : selected_model && !following ? (
             <div className="dc-model-summary dc-model-row" aria-current="true">
               {model_icon}
-              <span className="min-w-0 flex-1 truncate font-medium" title={trigger_label}>{selected_model ? trigger_label : translate("model.not_provided")}</span>
-              {efforts?.length || props.configuration.reasoning_effort ? <span className="truncate text-2xs text-muted-foreground" title={translate("model.reasoning")}>{effort_label}</span> : null}
-              {!following ? <Menu.RadioIndicator selected /> : null}
+              <span className="min-w-0 flex-1 truncate font-medium" title={trigger_label}>{trigger_label}</span>
+              {efforts?.length || props.reasoning_effort ? <span className="truncate text-2xs text-muted-foreground" title={translate("model.reasoning")}>{effort_label}</span> : null}
+              <Menu.RadioIndicator selected />
             </div>
           ) : null}
-          {!following && shortcuts.map(item => {
-            const duplicate = text_models.some(other => other.name === item.name && !same_model(other.model, item.model));
+          {shortcuts.map(item => {
+            const duplicate = models.some(other => other.name === item.name && !same_model(other.model, item.model));
             const source = item.source_name || ("downtown" in item.model ? item.model.downtown : item.model.client);
             return <button key={JSON.stringify(item.model)} type="button" data-model-option=""
               className="dc-menu-item dc-model-row"
@@ -91,28 +106,12 @@ function ChatModelSelectorContent(props: ChatModelSelectorProps) {
               {duplicate ? <span className="max-w-24 truncate text-3xs text-muted-foreground">{source}</span> : null}
             </button>;
           })}
-          {!following ? <SelectorSubmenu catalog label={translate("model.all_models")} value="">
-            <ModelOptionsContent catalog models={text_models} selected_model={selected_model} loading={props.models_loading}
+          <SelectorSubmenu catalog label={translate("model.all_models")} value="">
+            <ModelOptionsContent catalog empty_text={props.empty_text} models={models} selected_model={selected_model} inherited={following} loading={loading}
               favorite_models={props.favorite_models} on_toggle_favorite={props.on_toggle_favorite} on_select={choose_model} />
-          </SelectorSubmenu> : null}
+          </SelectorSubmenu>
         </div>
       </Panel.Body>
-      {inherited ? <Panel.Footer>
-        <div className="dc-model-group">
-          <label className="dc-menu-item dc-model-row" title={inherited.hint}>
-            {inherited.avatar ?? <TbUser />}
-            <span className="min-w-0 flex-1 truncate">{inherited.label}</span>
-            <Switch aria-label={inherited.label} checked={following} disabled={inherited.disabled}
-              onCheckedChange={next => {
-                if (next) {
-                  set_choosing(false);
-                  if (!inherited.selected) inherited.on_select();
-                } else if (inherited.on_customize) inherited.on_customize();
-                else set_choosing(true);
-              }} />
-          </label>
-        </div>
-      </Panel.Footer> : null}
     </PopoverContent>
   </Popover>;
 }
@@ -149,7 +148,7 @@ export function SelectorSubmenu({ label, value, children, icon, current_hint, ca
 }
 
 /** 带顶部搜索的模型目录列表。 */
-function ModelOptionsContent({ catalog = false, on_toggle_favorite, models, selected_model, loading, on_select, empty_text, variant = "menu", favorite_models = [], recent_models = [] }: ModelOptionsProps & Pick<ChatModelSelectorProps, "on_toggle_favorite"> & { catalog?: boolean }) {
+function ModelOptionsContent({ catalog = false, inherited, on_toggle_favorite, models, selected_model, loading, on_select, empty_text, variant = "menu", favorite_models = [], recent_models = [] }: ModelOptionsProps & Pick<ChatModelSelectorProps, "on_toggle_favorite"> & { catalog?: boolean }) {
   const translate = use_translation("chat");
   const [query, set_query] = useState("");
   const input_ref = useRef<HTMLInputElement>(null);
@@ -256,7 +255,7 @@ function ModelOptionsContent({ catalog = false, on_toggle_favorite, models, sele
         {label && filtered_models.length > 1 ? <div className="px-3 pt-2 pb-1 text-3xs text-muted-foreground">{label}</div> : null}
         <div className={catalog ? "dc-model-group" : variant === "field" ? "space-y-0.5" : undefined}>
           {items.map(model => {
-            const active = same_model(model.model, selected_model);
+            const active = !inherited && same_model(model.model, selected_model);
             const starred = favorite_models.some(ref => same_model(ref, model.model));
             return <div key={JSON.stringify(model.model)} className="group/model relative flex min-w-0 items-center">
               <Popover.Preview>

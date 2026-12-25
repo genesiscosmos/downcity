@@ -1,7 +1,6 @@
 /** Treat even JSON returned by the guest as untrusted. No component receives a props spread. */
 import { validate_drawing } from './drawing_rules';
-import { icon_names } from './rich_rules';
-import { accepts_text, check_button, check_child, check_stack, definition, item_limit } from './catalog';
+import { accepts_text, check_button, check_child, definition, item_limit } from './catalog';
 import type { Frame, Tree, ViewNode } from './types';
 
 function require_valid(value: unknown): asserts value {
@@ -31,11 +30,16 @@ function calendar_day(value: unknown): value is string {
   return Number.isFinite(day.getTime()) && day.toISOString().startsWith(value);
 }
 
-const icons = new Set<string>(icon_names);
 
 /** Check computed data before mapping it to the SDK. Structural bounds also limit DOM size. */
 function validate_props({ tag, props, children }: ViewNode) {
   require_valid(typeof tag === 'string' && Array.isArray(children));
+  // Normalize literals and computed layout values at the same boundary.
+  if (tag === 'Stack') {
+    if (props.direction !== 'row' && props.direction !== 'column') delete props.direction;
+    if (props.align !== 'center') delete props.align;
+    if (props.direction !== 'row' || props.distribute !== 'equal') delete props.distribute;
+  }
   const spec = definition(tag === 'Markdown' ? 'Text' : tag);
   if (spec.children === 'none') require_valid(!children.length);
   if (spec.children === 'text') require_valid(children.every(child => typeof child === 'string'));
@@ -47,16 +51,13 @@ function validate_props({ tag, props, children }: ViewNode) {
     else if (expected === 'object') require_valid(record(field));
     else require_valid(expected === typeof field);
   }
-  const { direction, label, min = 0, max = 100, step = 1, value, options, columns, rows, series } = props;
+  const { label, min = 0, max = 100, step = 1, value, options, columns, rows, series } = props;
   if ('label' in props) require_valid(nonempty(label));
   switch (tag) {
-    case 'Stack': check_stack(direction ?? 'column', props.align, props.distribute); break;
     case 'Slider':
       require_valid(typeof min === 'number' && typeof max === 'number' && typeof step === 'number' && typeof value === 'number');
       require_valid(min < max && value >= min && value <= max && step > 0 && (max - min) / step <= 1e6);
       break;
-    case 'Icon': require_valid(icons.has(String(props.name))); break;
-    case 'ListItem': require_valid(props.icon === undefined || icons.has(String(props.icon))); break;
     case 'Metric': require_valid(nonempty(value)); break;
     case 'DatePicker': {
       const start = props.min ?? '0001-01-01';

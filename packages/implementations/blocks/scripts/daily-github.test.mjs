@@ -1,4 +1,5 @@
 /** Offline GitHub patrol: exercise the default registration, REST projection and the published module in City's isolated engine. */
+import { run_action } from "./run-action.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,7 +19,6 @@ import { hook_rule } from "../../../city/bin/hooks/HookStore.js";
 
 const registration = create_builtin_block_registrations({ platform_root_path: process.cwd() })
   .find(entry => entry.block.name === "github");
-const action = registration.block.actions.list_open_prs;
 const repo = "genesiscosmos/downcity";
 const sha = "b".repeat(40);
 const next = { link: '<https://api.github.com/repositories/42/pulls?page=2>; rel="next"' };
@@ -38,7 +38,7 @@ function mock_http(t, ...responses) {
   return calls;
 }
 async function list(input = { repo }, abort_signal = new AbortController().signal) {
-  const result = await action.execute({ input, context: { abort_signal } });
+  const result = await run_action(registration.block, "list_open_prs", { input, context: { abort_signal } });
   assert.equal(result.success, true);
   return result.data;
 }
@@ -80,7 +80,11 @@ test("reject invalid repositories and extra options, propagate caller cancellati
     assert.equal(result.success, false);
     assert.match(JSON.stringify(result), /Invalid payload for github\.list_open_prs/);
   }
-  await assert.rejects(list({ repo }, AbortSignal.abort()), { name: "AbortError" });
+  const cancelled = await run_action(registration.block, "list_open_prs", {
+    input: { repo }, context: { abort_signal: AbortSignal.abort() },
+  });
+  assert.equal(cancelled.success, false);
+  assert.match(cancelled.error, /abort|cancel/i);
   assert.equal(calls.length, 0);
 });
 

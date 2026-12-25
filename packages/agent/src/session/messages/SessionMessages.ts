@@ -17,6 +17,7 @@ import { SessionAgentMessageState } from "@/session/messages/SessionAgentMessage
 import { has_assistant_result_content, normalize_session_user_parts } from "@/session/messages/SessionUserMessage.js";
 import { build_session_message_meta } from "@/session/messages/SessionMessageMeta.js";
 import { SessionMessageCache } from "@/session/messages/SessionMessageCache.js";
+import { resolve_stable_part_sequence } from "./SessionStablePrefix.js";
 import { resolve_session_message_state } from "@/session/messages/SessionMessageState.js";
 import { next_agent_part_sequence, resolve_changed_agent_parts } from "@/session/messages/SessionAgentParts.js";
 import type { SessionMessageStorageStats, SessionStorage } from "@/types/store/SessionStorage.js";
@@ -80,11 +81,19 @@ export class SessionMessages {
     }
   }
 
-  /** 只恢复非终态 Message，并由领域层统一收口进程中断状态。 */
+  /** 恢复中断消息；历史终态消息只补齐稳定水位，不重放收口逻辑。 */
   private async restore_messages(): Promise<void> {
     await this.store.initialize();
     const persisted_messages = await this.store.list_recoverable_agent_messages();
     for (const message of persisted_messages) {
+      if (message.state === "done") {
+        const stable_part_sequence = resolve_stable_part_sequence(message.parts, message.stable_part_sequence);
+        if (stable_part_sequence === message.stable_part_sequence) continue;
+        const sealed = { ...message, stable_part_sequence, revision: message.revision + 1 };
+        await this.store.update_message({ message: sealed, expected_revision: message.revision, changed_parts: [] });
+        this.cache.accept(sealed, false, message);
+        continue;
+      }
       const completion = message.turn_id ? await this.completions?.read(this.session_id, message.turn_id) : undefined;
       // 可恢复交接使用可撤销的当前错误，保留原始输入；普通中断仍追加不可撤销的错误 Part。
       const pending_handoff = this.completions && !completion && message.state === "streaming"
@@ -153,6 +162,7 @@ export class SessionMessages {
           recoverable: false,
         }] : [])],
       };
+      recovered.stable_part_sequence = resolve_stable_part_sequence(recovered.parts, message.stable_part_sequence);
       const changed_parts = resolve_changed_agent_parts(message.parts, recovered.parts);
       await this.store.update_message({
         message: recovered,
@@ -434,7 +444,7 @@ export class SessionMessages {
       updated_at: created_at,
       role: "agent",
       state: resolve_session_message_state(parts, false),
-      stable_part_sequence: 0,
+      stable_part_sequence: resolve_stable_part_sequence(parts, 0),
       parts,
     }), event.status === "running", publish_mutation);
   }
@@ -471,6 +481,8 @@ export class SessionMessages {
         next_parts,
         this.is_held_by_writer(message_id),
       ),
+      stable_part_sequence: this.is_held_by_writer(message_id) ? current_message.stable_part_sequence
+        : resolve_stable_part_sequence(next_parts, current_message.stable_part_sequence),
       parts: next_parts,
       revision: current_message.revision + 1,
       updated_at: Date.now(),
@@ -552,7 +564,7 @@ export class SessionMessages {
       updated_at: created_at,
       role: "agent",
       state: resolve_session_message_state([error_part], false),
-      stable_part_sequence: 0,
+      stable_part_sequence: error_part.sequence,
       parts: [error_part],
     }));
     if (message.role !== "agent") {

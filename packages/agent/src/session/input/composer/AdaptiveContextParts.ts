@@ -26,7 +26,7 @@ export function collect_stable_parts(
 
 /**
  * 读取写端保证不可变的连续单元前缀，并保留最后一个请求单元。
- * streaming 消息仅允许消费 stable_part_sequence 水位内的完整单元；到达它后
+ * 所有 Agent 消息只允许消费已提交水位内的完整单元；遇到 streaming 消息后
  * 始终停止，不越过它读取后续消息。任何未终态内容也构成不可跨越的屏障。
  */
 export function collect_stable_units(
@@ -39,14 +39,14 @@ export function collect_stable_units(
     const units = group_context_units(message);
     retained_tail = [...units].reverse().find(is_context_request_unit) ?? retained_tail;
     const streaming = message.role === "agent" && message.state !== "done";
-    const watermark = streaming ? message.stable_part_sequence : Infinity;
+    const watermark = message.role === "agent" ? message.stable_part_sequence : Infinity;
     let blocked = false;
     for (const unit of units) {
       if (checkpoint && compare_part_position(message.sequence, unit.part.sequence, checkpoint) <= 0) continue;
       if (checkpoint && compare_part_position(message.sequence, unit.parts[0]!.sequence, checkpoint) <= 0) {
         throw new Error("Context checkpoint splits a complete Step or input unit");
       }
-      if ((streaming && (!Number.isSafeInteger(watermark) || watermark < 0 || unit.part.sequence > watermark))
+      if ((message.role === "agent" && (!Number.isSafeInteger(watermark) || watermark < 0 || unit.part.sequence > watermark))
         || !is_context_unit_terminal(unit)) {
         blocked = true;
         break;
@@ -65,7 +65,7 @@ export function collect_stable_units(
 /** 删除 checkpoint 以前的 Part；边界可以位于单个 Message 内部。 */
 export function slice_messages_after_checkpoint(
   messages: readonly SessionMessage[],
-  checkpoint: ContextCheckpointRow,
+  checkpoint: Pick<ContextCheckpointRow, "through_message_sequence" | "through_part_sequence">,
 ): SessionMessage[] {
   return messages.flatMap((message): SessionMessage[] => {
     if (message.sequence < checkpoint.through_message_sequence) return [];
@@ -80,7 +80,7 @@ export function slice_messages_after_checkpoint(
 
 /** 比较 checkpoint 与候选边界，checkpoint 位于候选之前时返回负数。 */
 export function compare_position(
-  checkpoint: ContextCheckpointRow,
+  checkpoint: Pick<ContextCheckpointRow, "through_message_sequence" | "through_part_sequence">,
   candidate: StableContextPart,
 ): number {
   return -compare_part_position(
@@ -94,7 +94,7 @@ export function compare_position(
 function compare_part_position(
   message_sequence: number,
   part_sequence: number,
-  checkpoint: ContextCheckpointRow,
+  checkpoint: Pick<ContextCheckpointRow, "through_message_sequence" | "through_part_sequence">,
 ): number {
   if (message_sequence !== checkpoint.through_message_sequence) {
     return message_sequence - checkpoint.through_message_sequence;

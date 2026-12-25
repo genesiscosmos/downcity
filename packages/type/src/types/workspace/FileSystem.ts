@@ -46,10 +46,10 @@ export interface FileSystem {
   path_exists(file_path: string): Promise<boolean>;
 
   /** 读取 Workspace 内文件的完整字节内容。 */
-  read_file(file_path: string): Promise<Buffer>;
+  read_file(file_path: string): Promise<Uint8Array>;
 
   /** 在同一受控文件边界内读取普通文件；超出预算、取消或越界必须拒绝，不返回截断内容。 */
-  read_file_bounded?(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Buffer>;
+  read_file_bounded?(file_path: string, max_bytes: number, abort_signal?: AbortSignal): Promise<Uint8Array>;
 
   /** 固定文件视图分段读取，供大文件分页使用；操作返回或失败时释放底层资源。 */
   with_file_reader?<T>(file_path: string, action: (reader: FileRangeReader) => Promise<T>): Promise<T>;
@@ -70,10 +70,10 @@ export interface FileSystem {
   read_directory(directory_path: string): Promise<WorkspaceDirectoryEntry[]>;
 
   /** 原子创建或覆盖 Workspace 内的完整文件内容。 */
-  write_file_atomically(file_path: string, content: string | Buffer): Promise<void>;
+  write_file_atomically(file_path: string, content: string | Uint8Array): Promise<void>;
 
   /** 向 Workspace 文件末尾追加完整字节内容。 */
-  append_file(file_path: string, content: string | Buffer): Promise<void>;
+  append_file(file_path: string, content: string | Uint8Array): Promise<void>;
 
   /**
    * 使用 Workspace 内的独占锁串行执行文件事务。
@@ -95,4 +95,12 @@ export interface FileSystem {
 
   /** 执行一次受项目根目录限制的结构化搜索操作。 */
   run_search_action(request: SearchToolActionRequest): Promise<SearchToolActionResult>;
+}
+
+/** 读取完整文件时保留字节序标记，与既有 UTF-8 文件读取语义一致。 */
+const utf8_decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/** 将完整字节视图解码为文本；流式输出由接收端单独维护解码状态。 */
+export function decode_utf8(bytes: Uint8Array): string {
+  return utf8_decoder.decode(bytes);
 }

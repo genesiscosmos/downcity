@@ -80,3 +80,13 @@
     .dc-surface-row, .dc-accordion-trigger, .dc-accordion-chevron, .dc-accordion-content, .dc-list-panel-trigger { transition: none; }
   }
 }
+
+/* 标题操作隐藏时不占宽度；键盘聚焦、菜单打开和触屏均保留可操作入口。 */
+@media (hover: hover) {
+  .dc-list-panel-header:not(:hover):not(:focus-within) > .dc-list-panel-reveal:not(:has([aria-expanded="true"])) {
+    width: 0;
+    padding-right: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+}

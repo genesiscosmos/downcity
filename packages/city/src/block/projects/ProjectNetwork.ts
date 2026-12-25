@@ -4,7 +4,6 @@ import { get } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { WebSocket } from "ws";
 import { z } from "zod";
-import type { CityOptions } from "../../city/types/City.js";
 import type { BlockJsonValue } from "../index.js";
 
 const excluded = new BlockList();
@@ -42,9 +41,12 @@ interface ProjectSocket {
   terminate(): void;
 }
 
+/** 由宿主按已批准项目和固定目标解析请求凭据。 */
+export type ProjectBearer = (block: string, version: string, url: string, alias: string) => string | undefined;
+
 /** 仅宿主按工程、版本、目标和别名决定是否提供认证。Worker 不持有网络对象。 */
 export class ProjectNetwork {
-  constructor(private readonly bearer?: CityOptions["project_bearer"]) {}
+  constructor(private readonly bearer?: ProjectBearer) {}
 
   private async options(target: ProjectEndpoint, block: string, version: string, signal: AbortSignal) {
     signal.throwIfAborted();

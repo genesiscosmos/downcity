@@ -6,10 +6,11 @@
  */
 
 export { Event, event } from "./authoring/Event.js";
+export { hook, type HookInput } from "./authoring/Hook.js";
 export { Block, action } from "./authoring/Block.js";
 export { create_action } from "./runtime.js";
 export { builtin_block, block_origin } from "./BlockOrigin.js";
-export type { BlockActionRef } from "@downcity/agent";
+export type { BlockActionRef } from "@downcity/agent/contracts";
 export type * from "./types/BlockWatch.js";
 export { create_event } from "./BlockEvent.js";
 export { BlockResources } from "./BlockResources.js";

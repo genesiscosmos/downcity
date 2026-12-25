@@ -57,11 +57,12 @@ export { normalize_block_source } from "./blocks/BlockOrigin.js";
 export type { BlockOrigin, BlockSourceResult, BlockSourceConfigurationView, BlockSourceRecord, BlockSourceSnapshot, BlockSourceRuntime, BlockSourceManagerOptions } from "./types/BlockSource.js";
 export type { BlockSourceCatalog, BlockSourceHostOptions } from "./types/BlockSourceHost.js";
 export { RootLease, resolve_resource_root, get_root_identity, resource_root_exists } from "./resources/RootLease.js";
-export { assert_session_storage_ready, SESSION_STORAGE_MARKER } from "./resources/SessionStorageReadiness.js";
+export { prepare_session_storage, assert_session_storage_ready, SESSION_STORAGE_MARKER } from "./resources/SessionStorageReadiness.js";
 export { ResourceError, as_resource_error } from "./resources/ResourceError.js";
 export { ManagementChannel, request_management, MANAGEMENT_VERSION } from "./resources/ManagementChannel.js";
 export type { ResourceDispatcher } from "./resources/ManagementChannel.js";
 export { validate_resource_input } from "./resources/ResourceInput.js";
+export { ChatInbox, type ChatSubmission } from './resources/ChatInbox.js';
 export { ResourceService } from "./resources/ResourceService.js";
 export { ResourceStore } from "./resources/ResourceStore.js";
 export { resource_revision, ResourceCoordinator } from "./resources/ResourceCoordinator.js";
@@ -72,7 +73,7 @@ export type { ResourceDependencies, ResourceHost } from "./resources/types.js";
 export { TownServiceDispatcher, TOWN_SERVICE_CAPABILITIES } from "./resources/TownServiceDispatcher.js";
 export type { TownResponseOpen, TownResponseChunk } from "./resources/TownServiceDispatcher.js";
 
-export type { ResourceChange } from "./resources/types/ResourceChange.js";
+export type { ResourceChange, CityChange } from "./resources/types/ResourceChange.js";
 
 
 export type { AgentDeletionInspection, AgentDeletionOperation, AgentDeletionResult, AgentDeletionOperationResult } from "./resources/types/AgentDeletion.js";
@@ -82,8 +83,10 @@ export type { BlockManifest } from "./blocks/BlockManifest.js";
 
 export { local_agent_profiles } from './runtime/LocalResources.js';
 export { create_local_agent, resolve_local_agent_model } from './runtime/AgentAssembly.js';
-export { create_local_data, with_local_data } from './runtime/LocalData.js';
+export { create_local_data, open_local_host_data, with_local_data } from './runtime/LocalData.js';
 export { LocalTownHost } from './runtime/LocalTownHost.js';
 export type { LocalHostOptions, LocalCityData } from './types/LocalHost.js';
 
 export { agent_models } from './repositories/AgentModels.js';
+
+export { session_tool_summary } from "./resources/SessionTools.js";

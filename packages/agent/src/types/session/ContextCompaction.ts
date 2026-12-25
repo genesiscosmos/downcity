@@ -9,10 +9,26 @@ export interface ContextSummaryUnit extends StableContextUnit {
 
 /** 一次摘要请求的元信息；token 为保守字符估算而非 Provider 精确计数。 */
 export interface ContextCompactionDiagnostic {
+  /** 发起本次压缩时生效的 Checkpoint，未压缩时为 original。 */
+  prefix_generation?: string;
+  /** 从本轮压缩开始到记录事件的墙钟时间，包含重试。 */
+  compaction_latency_ms?: number;
+  /** 压缩前完整普通请求的估算输入。 */
+  pre_compaction_estimated_tokens?: number;
+  /** 允许发布的普通请求最大估算输入。 */
+  target_input_tokens?: number;
+  /** 用真实候选重装后的普通请求估算输入。 */
+  post_compaction_estimated_tokens?: number;
+  /** 固定 System 与工具等开销，不含历史与摘要。 */
+  fixed_request_tokens?: number;
+  /** 当前候选的批次序号，从 1 开始；同批缩选区重试不递增。 */
+  batch?: number;
+  /** 在同一代次连续被冷却策略拦下的主动请求数。 */
+  thrashing_count?: number;
   /** 当前摘要模型标识。 */
   model_id: string;
   /** 本次调用的结果阶段。 */
-  phase: "request" | "completed" | "failed";
+  phase: "request" | "skipped" | "staged" | "completed" | "failed";
   /** 实际提交的 system 与 user 文本字符总量。 */
   input_characters: number;
   /** 单次摘要请求的消息数量，包含 system、旧摘要、历史记录及最终要求。 */
@@ -37,4 +53,16 @@ export interface ContextCompactionDiagnostic {
   error_code?: string;
   /** Provider 提供的原始请求标识，用于服务端定位；缺失时不伪造。 */
   provider_request_id?: string;
+}
+
+/** 普通请求装配快照：历史与摘要必须由候选重新生成，不能复用旧请求消息。 */
+export interface ContextRequestSnapshot {
+  /** 本会话共享的主动压缩冷却，不能跨会话影响决策。 */
+  cooldown: import("@/session/input/composer/ContextPlan.js").ContextCooldown;
+  /** 冻结的基础系统消息、实际工具集合和生效窗口。 */
+  base: Pick<import("./SessionExecution.js").SessionStepExecutionInput, "system" | "tools" | "context_window" | "model">;
+  /** 当前请求附带的低权限参考内容，不写入派生历史。 */
+  fragments: readonly import("@downcity/type").SessionHookContextBlock[];
+  /** 当前 Session 允许读取的附件根目录。 */
+  attachment_root?: string;
 }

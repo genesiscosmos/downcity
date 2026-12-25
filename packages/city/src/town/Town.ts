@@ -4,45 +4,16 @@
  * Town 管理多条独立 Downtown 连接、模型与 Service 聚合；不存在全局当前连接。
  * 宿主负责客户端创建、凭据交互与持久化，Town 只保存非秘密来源事实并提供受控路由。
  */
-import type { Downtown, ServiceCatalogDetail, ServiceCatalogSummary, DowntownAccountProvider, FetchResponseLike, ServiceRequestOptions } from "@downcity/downtown";
+import type { Downtown, ServiceCatalogDetail, DowntownAccountProvider, FetchResponseLike } from "@downcity/downtown";
 import { TownConnections } from "./TownConnections.js";
 import { TownModels } from "./TownModels.js";
 import { TownError, lease_response } from "./ExecutionLease.js";
-import type { TownConnection, TownLoginInput, TownLoginResult, TownOptions, TownRegistration, TownSource } from "./types/Town.js";
+import type { TownConnection, TownLoginInput, TownLoginResult, TownOptions, TownRegistration } from "./types/Town.js";
 import type { TownModelList, TownModelRequest, TownDecisionInput, TownImageInput, TownTtsInput, TownAsrInput } from "./types/TownModels.js";
 import type { TownModelClient } from "./TownModels.js";
 
-/** Service 目录项保留所属连接与原始 Service ID。 */
-export interface TownServiceEntry extends ServiceCatalogSummary {
-  /** 目录来源连接。 */
-  downtown_id: string;
-  /** 该连接可读名称。 */
-  source_name: string;
-  /** 当前调用所需身份绑定。 */
-  binding_id: string;
-}
-
-/** Service 聚合结果；单个来源失败不会抹掉其他来源。 */
-export interface TownServiceList {
-  /** 成功读取的 Service 项，不合并同名 ID。 */
-  items: TownServiceEntry[];
-  /** 每个连接的成功/失败状态。 */
-  sources: Array<TownSource & { /** 本次目录读取结果。 */ status: "available" | "unavailable"; /** 有界错误码。 */ error_code?: string }>;
-}
-
-/** 由目标连接明确执行 Service Action；不会根据当前连接重路由。 */
-export interface TownServiceCallInput {
-  /** 目标连接。 */
-  downtown_id: string;
-  /** 目标连接内的原始 Service ID。 */
-  service_id: string;
-  /** Service 内原始 Action ID。 */
-  action_id: string;
-  /** JSON/raw 请求契约；method 与 body 由调用者按 Service 说明提供。 */
-  request?: ServiceRequestOptions;
-  /** 恢复后台工作时的身份绑定。 */
-  binding_id?: string;
-}
+import type { TownServiceEntry, TownServiceList, TownServiceCallInput } from "./types/TownResources.js";
+export type { TownServiceEntry, TownServiceList, TownServiceCallInput } from "./types/TownResources.js";
 
 /** Town 的连接与聚合资源门面。 */
 export class Town {

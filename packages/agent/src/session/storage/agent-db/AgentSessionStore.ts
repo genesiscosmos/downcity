@@ -185,7 +185,13 @@ export class AgentSessionStore implements SessionStore {
 
   async clean_archive(): Promise<AgentCleanArchiveResult> {
     const lease = await this.connection();
-    const records = await lease.read<AgentSessionRecord[]>({ command: "archived_records" });
+    // 尚未写过会话的 Agent 没有数据库，清理空归档无需创建它。
+    let records: AgentSessionRecord[];
+    try { records = await lease.read<AgentSessionRecord[]>({ command: "archived_records" }); }
+    catch (error) {
+      if (error instanceof Error && error.message === "session_storage_not_found") return { removed_session_ids: [] };
+      throw error;
+    }
     const removed_session_ids: string[] = [];
     for (const record of records) {
       await lease.write(record.session_id, { command: "remove", operation_id: random_uuid(), address: { archived: true, session_id: record.session_id } });

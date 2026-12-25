@@ -1,8 +1,9 @@
 /** 原生 IUI 的宿主适配：校验正文、接收真人操作；不向模型注册工具。 */
+import { hook, type HookInput } from "@downcity/city/block";
 import { compile_iui } from "@downcity/ui/iui/compiler";
 import { iui_catalog_id } from "./ViewProtocol.js";
 import type { BlockDefinition, BlockSessionHooks, BlockContext, BlockLifecycleContext } from "@downcity/city/block";
-import { SESSION_HOOK_POINTS, iui_fence_source, is_closed_iui_fence, validate_session_view_content } from "@downcity/type";
+import { iui_fence_source, is_closed_iui_fence, validate_session_view_content } from "@downcity/type";
 import { validate_iui_images } from "./IUIImages.js";
 import { activate_button } from "./ButtonAction.js";
 import { button_prompt, iui_prompt } from "./IUIPrompt.js";
@@ -32,28 +33,42 @@ export class UIBlock implements BlockDefinition {
     context.block.action({ id: "resource_feedback", run: async (input) => await this.resource_feedback!.report(input) });
   }
 
-  /** 发布只编译声明，不执行脚本。校验异常由 Session 隔离，保留原始 Markdown。 */
-  readonly session_hooks: BlockSessionHooks = {
-    pipeline: {
-      [SESSION_HOOK_POINTS.iui_view]: [async ({ context, value }) => {
-        if (typeof value !== "string" || !is_closed_iui_fence(value)) return value;
-        const content = iui_fence_source(value);
-        if (!content) return value;
-        const view = {
-          type: "view" as const, block_id: "ui", schema_version: 2,
-          data: { format: "iui", catalog_id: iui_catalog_id, content, markdown: value },
-          fallback_text: content.match(/<[A-Z]\w*\s+(?:title|label)=["']([^"'\n]{1,200})["']/)?.[1]?.trim() || "Interactional UI",
-        };
-        validate_session_view_content(view);
-        const { images, actions } = compile_iui(content);
-        for (const declaration of actions) {
-          if (!await this.view_actions?.available(context, declaration)) return value;
-        }
-        if (images.length && await validate_iui_images(context, images)) return value;
-        return view;
-      }],
-    },
-  };
+  /** 保留正式源码用于诊断。只检查静态声明，不执行脚本。 */
+  declare readonly session_hooks: BlockSessionHooks;
+
+  @hook("session.iui_view")
+  async resolve_view({ context, value }: HookInput<"session.iui_view">) {
+    if (typeof value !== "string" || !is_closed_iui_fence(value)) return value;
+    const content = iui_fence_source(value);
+    if (!content) return value;
+    const view = {
+      type: "view" as const, block_id: "ui", schema_version: 2,
+      data: { format: "iui", catalog_id: iui_catalog_id, content, markdown: value },
+      fallback_text: content.match(/<[A-Z]\w*\s+(?:title|label)=["']([^"'\n]{1,200})["']/)?.[1]?.trim() || "Interactional UI",
+    };
+    validate_session_view_content(view);
+    let manifest;
+    try {
+      manifest = compile_iui(content);
+    } catch {
+      // No capabilities for a rejected document. The renderer offers a user-initiated repair.
+      return { ...view, data: { ...view.data, invalid: true } };
+    }
+    const disabled: string[] = [];
+    for (const declaration of manifest.actions) {
+      try {
+        if (await this.view_actions?.available(context, declaration)) continue;
+      } catch { context.call.abort_signal.throwIfAborted(); }
+      disabled.push(declaration.label);
+    }
+    const blocked = manifest.images.length ? await validate_iui_images(context, manifest.images) : [];
+    if (disabled.length || blocked.length) {
+      const restricted = { ...view, data: { ...view.data, disabled, blocked } };
+      try { validate_session_view_content(restricted); return restricted; }
+      catch { return { ...view, data: { ...view.data, invalid: true } }; }
+    }
+    return view;
+  }
 
   /** 新界面仅使用 IUI；保留历史消息已记录的资源反馈。 */
   async system(context: BlockContext): Promise<string> {

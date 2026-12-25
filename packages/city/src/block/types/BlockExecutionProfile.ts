@@ -3,7 +3,7 @@
  * 注册入口仅出现在可信生命周期上下文，模型工具不能注册任意执行资源。
  */
 import type { SessionMessage } from "@downcity/type";
-import type { SessionExecutionProfile, SessionExecutionProfileReference } from "@downcity/agent";
+import type { SessionExecutionProfile, SessionExecutionProfileReference } from "@downcity/agent/contracts";
 import type { BlockSessionTurnResult } from "./BlockContext.js";
 
 /** 宿主注册的专用 Session 配置；resolve 闭包可绑定领域 Job 的受限工具。 */

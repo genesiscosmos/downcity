@@ -14,7 +14,7 @@ import type {
   AIImageCreateResult,
   AIImageResult,
   AIImageStatus,
-} from "../../types/AI.js";
+} from "../../types/AIContracts.js";
 import type {
   UserPaymentMethod,
   UserPaymentMethodReason,

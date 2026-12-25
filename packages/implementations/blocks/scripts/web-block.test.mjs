@@ -1,5 +1,6 @@
 /** WebBlock 配置与运行时上下文能力回归测试。 */
 
+import { run_action } from "./run-action.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { WebBlock } from "../bin/index.js";
@@ -7,6 +8,7 @@ import { WebBlock } from "../bin/index.js";
 /** 创建 WebBlock Action 测试所需的最小完整上下文。 */
 function create_context(workspace_id = "workspace-a", config = {}) {
   return {
+    abort_signal: new AbortController().signal,
     agent: { id: "agent-a" },
     workspace: { id: workspace_id, env: {} },
     storage: { path: "/tmp/downcity-web-block-test" },
@@ -180,15 +182,16 @@ test("search 与 open 由 WebBlock 自己拥有的 Provider 实现", async () =>
       },
     },
   });
-  const search_result = await block.actions.search.execute({
-    context: {},
+  const search_result = await run_action(block, "search", {
+    context: create_context(),
     input: { query: "official docs" },
   });
-  const open_result = await block.actions.open.execute({
-    context: {},
+  const open_result = await run_action(block, "open", {
+    context: create_context(),
     input: { url: "https://example.com" },
   });
   assert.equal(search_result.success, true);
+  assert.equal(search_result.message, "web search completed");
   assert.equal(search_result.data.provider, "mock-search");
   assert.equal(open_result.success, true);
   assert.equal(open_result.data.content, "Example content");
@@ -255,10 +258,10 @@ test("浏览器 Provider 按 Agent 与 Workspace 作用域隔离并惰性复用"
   const context_b = create_context("workspace-b");
 
   await Promise.all([
-    block.actions.browser_create_session.execute({ context: context_a, input: {} }),
-    block.actions.browser_create_session.execute({ context: context_a, input: {} }),
+    run_action(block, "browser_create_session", { context: context_a, input: {} }),
+    run_action(block, "browser_create_session", { context: context_a, input: {} }),
   ]);
-  await block.actions.browser_create_session.execute({ context: context_b, input: {} });
+  await run_action(block, "browser_create_session", { context: context_b, input: {} });
 
   assert.deepEqual(created_scopes, ["agent-a/workspace-a", "agent-a/workspace-b"]);
   await block.dispose();
@@ -307,11 +310,11 @@ test("保存配置后释放旧浏览器 Provider，并在下一次调用惰性�
   });
   const context = create_context();
 
-  await block.actions.browser_create_session.execute({ context, input: {} });
+  await run_action(block, "browser_create_session", { context, input: {} });
   await actions.get("web.config.save").run({ timeout_ms: 5_000 });
   assert.equal(disposed_count, 1);
 
-  await block.actions.browser_create_session.execute({ context, input: {} });
+  await run_action(block, "browser_create_session", { context, input: {} });
   assert.equal(created_count, 2);
   await block.dispose();
   assert.equal(disposed_count, 2);
@@ -323,11 +326,11 @@ test("显式关闭搜索和浏览器时只让对应 action 失败", async () => 
     search_provider: "disabled",
     browser_provider: "disabled",
   });
-  const search_result = await block.actions.search.execute({
+  const search_result = await run_action(block, "search", {
     context,
     input: { query: "test" },
   });
-  const browser_result = await block.actions.browser_create_session.execute({
+  const browser_result = await run_action(block, "browser_create_session", {
     context,
     input: { url: "https://example.com" },
   });

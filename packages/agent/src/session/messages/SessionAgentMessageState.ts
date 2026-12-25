@@ -305,7 +305,7 @@ export class SessionAgentMessageState {
       });
       const current_error = outcome === "completed" ? null : current.current_error
         ?? create_terminal_error_part(parts, outcome === "stopped" ? "turn_stopped" : "turn_execution_failed", error || "Turn failed");
-      await this.persist_snapshot(message_id, parts, { held_by_writer: false, current_error });
+      await this.persist_snapshot(message_id, parts, { held_by_writer: false, current_error, advance_stable_prefix: true });
     });
   }
 

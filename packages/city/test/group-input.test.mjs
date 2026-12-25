@@ -24,10 +24,19 @@ function wait_event(session, predicate) {
 }
 
 /** 统一注册测试群聊与成员。 */
-async function create_group_session(strategy, members) {
-  const city = new City({ name: "test" }).host;
+async function create_group_session(accept, members) {
+  const city = new City({ name: "test", models: { decision: { source: "judge@town" } },
+    decision_client(selection) {
+      assert.equal(selection.source, "judge@town");
+      return { async decision({ state, questions }, signal) {
+        const { self, incoming } = JSON.parse(state.text);
+        const value = await accept(self.id, incoming.map(message => message.text), signal);
+        return { answers: [{ question_id: questions[0].id, value }] };
+      } };
+    },
+  }).host;
   for (const member of members) city.agents.add(member);
-  const group = new Group({ id: "input-group", members, dispatch_strategy: strategy });
+  const group = new Group({ id: "input-group", members });
   city.groups.add(group);
   const session = await group.sessions.create();
   return { city, group, session };
@@ -45,20 +54,15 @@ test("New input aborts the old decision and prevents its selected members from e
       return { id: "reply", result: null, finished: Promise.resolve({ success: true, text: "updated result" }) };
     }
   }
-  const strategy = {
-    async decide_dispatch(input) {
-      batches.push(input.pending_messages.map((message) => message.text));
-      if (batches.length === 1) {
-        old_signal = input.abort_signal;
-        started.resolve();
-        // 模拟返回较晚且不主动响应取消的客户端，过期结果仍不得启动成员。
-        await stale_result.promise;
-        return { member_ids: ["old"] };
-      }
-      return { member_ids: batches.length === 2 ? ["updated"] : [] };
-    },
-  };
-  const { city, group, session } = await create_group_session(strategy, [
+  const { city, group, session } = await create_group_session(async (id, texts, signal) => {
+    if (id === "updated") return texts.includes("only discuss the plan");
+    batches.push(texts);
+    if (batches.length !== 1) return false;
+    old_signal = signal;
+    started.resolve();
+    await stale_result.promise;
+    return true;
+  }, [
     new Agent({ id: "old", session_class: ReplySession }),
     new Agent({ id: "updated", session_class: ReplySession }),
   ]);
@@ -75,7 +79,7 @@ test("New input aborts the old decision and prevents its selected members from e
   assert.deepEqual(executions.map((entry) => entry.agent_id), ["updated"]);
   assert.match(executions[0].query, /only discuss the plan/);
   const store = group.get_session_store().session(session.id);
-  assert.equal((await store.list_dispatch_turns())[0].status, "superseded");
+  assert.equal("models" in group, false);
   assert.deepEqual((await store.read_metadata()).pending_message_ids, []);
   assert.equal((await session.messages()).some((message) => message.sender_type === "system"), false);
 });
@@ -92,13 +96,10 @@ test("Input during member execution waits for every member and joins the next de
       return { id: this.agent_id, result: null, finished: gates[this.agent_id].promise };
     }
   }
-  const strategy = {
-    decide_dispatch(input) {
-      batches.push(input.pending_messages.map((message) => message.text));
-      return { member_ids: batches.length === 1 ? ["fast", "slow"] : [] };
-    },
-  };
-  const { city, group, session } = await create_group_session(strategy, [
+  const { city, group, session } = await create_group_session((id, texts) => {
+    batches.push([id, ...texts]);
+    return texts.includes("initial request");
+  }, [
     new Agent({ id: "fast", session_class: BlockingSession }),
     new Agent({ id: "slow", session_class: BlockingSession }),
   ]);
@@ -111,7 +112,7 @@ test("Input during member execution waits for every member and joins the next de
   await all_started.promise;
   await session.prompt({ query: "additional constraint" });
   await session.prompt({ query: "another constraint" });
-  assert.equal(batches.length, 1);
+  assert.equal(batches.length, 2);
   assert.equal(queries.length, 2);
   assert.equal(queries.some((query) => query.includes("additional constraint")), false);
   const store = group.get_session_store().session(session.id);
@@ -120,12 +121,14 @@ test("Input during member execution waits for every member and joins the next de
   const fast_reply = wait_event(session, (event) => event.type === "message" && event.message.text === "fast reply");
   gates.fast.resolve({ success: true, text: "fast reply" });
   await fast_reply;
-  assert.equal(batches.length, 1);
+  assert.equal(batches.length, 2);
   const idle = wait_event(session, (event) => event.type === "status" && event.phase === "idle");
   gates.slow.resolve({ success: true, text: "slow reply" });
   await idle;
-  assert.deepEqual(batches, [["initial request"], [
-    "additional constraint", "another constraint", "fast reply", "slow reply",
-  ]]);
+  assert.deepEqual(batches, [
+    ["fast", "initial request"], ["slow", "initial request"],
+    ["fast", "additional constraint", "another constraint", "slow reply"],
+    ["slow", "additional constraint", "another constraint", "fast reply"],
+  ]);
   assert.deepEqual((await store.read_metadata()).pending_message_ids, []);
 });

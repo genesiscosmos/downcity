@@ -33,9 +33,11 @@ export function resolve_usage_ratio(
 /** 判断实际用量或预检估算是否达到主动压缩阈值。 */
 export function is_context_pressured(
   usage_ratio: number | null,
+  cache_hit_ratio?: number,
 ): boolean {
   if (usage_ratio === null || !Number.isFinite(usage_ratio)) return false;
-  return usage_ratio >= CONTEXT_PRESSURE_RATIO;
+  // 能确认缓存覆盖不到一半时才提前维护；未知或高命中继续复用前缀。
+  return usage_ratio >= (cache_hit_ratio !== undefined && cache_hit_ratio < 0.5 ? 0.85 : CONTEXT_PRESSURE_RATIO);
 }
 
 /** 读取非负数字。 */

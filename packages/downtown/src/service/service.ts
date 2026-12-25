@@ -22,6 +22,8 @@ import type { DowntownRequestTransport } from "../downtown/types.js";
 import type { ServiceDatabaseContext } from "../types/database/Database.js";
 import type { ServiceDatabaseSchemas } from "./installable-service.js";
 import type { ApiDocumentation, ServiceDiscoveryOptions } from "../types/ServiceDiscovery.js";
+import type { EnvRequirement, RouteAuth, RouteIdentity, ServiceRouteMethod } from "../types/ServiceCatalog.js";
+export type { EnvRequirement, RouteAuth, RouteIdentity, ServiceRouteMethod } from "../types/ServiceCatalog.js";
 
 /**
  * 框架内部初始化入口。
@@ -34,15 +36,6 @@ const SERVICE_PREPARE_DATABASE = Symbol("downcity.service.prepare_database");
 const SERVICE_MAINTENANCE = Symbol("downcity.service.maintenance");
 const SERVICE_BEGIN_INITIALIZATION = Symbol("downcity.service.begin_initialization");
 const SERVICE_FINISH_INITIALIZATION = Symbol("downcity.service.finish_initialization");
-
-// ===========================================================================
-// 鉴权级别
-// ===========================================================================
-
-/** 当前请求最终解析出的身份。 */
-export type RouteIdentity = "guest" | "user" | "admin";
-/** Action 可声明的可访问身份。空数组表示免登录。 */
-export type RouteAuth = Array<Exclude<RouteIdentity, "guest">>;
 
 // ===========================================================================
 // Context — Action 的唯一上下文
@@ -115,16 +108,6 @@ export interface Context {
 }
 
 // ===========================================================================
-// EnvRequirement
-// ===========================================================================
-
-export interface EnvRequirement {
-  key: string;
-  description: string;
-  required: boolean;
-}
-
-// ===========================================================================
 // Action 注册选项
 // ===========================================================================
 
@@ -159,9 +142,6 @@ export interface ServiceActionDefinition {
   /** 注册时声明的公开 API 文档。 */
   documentation?: ApiDocumentation;
 }
-
-/** Service route 支持的 HTTP 方法。 */
-export type ServiceRouteMethod = "GET" | "POST" | "OPTIONS" | "ALL";
 
 /**
  * 原生 HTTP route 处理器。

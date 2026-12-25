@@ -1,19 +1,18 @@
 /**
- * GroupSession 的本地 metadata、消息 JSONL 与 dispatch 审计存储。
+ * GroupSession 的本地 metadata、消息 JSONL 与附件存储。
  *
  * 持久读取严格验证 metadata v2 和记录自身的归属；只有新建空目录可创建记录。
  * 初始化通过门禁后恢复消息摘要和崩溃尾行，读取本身不做版本转换或补造身份。
  * 活动/归档目录由集合层选择，数据视图不改变永久 Session 标识。
  */
 
+import { LocalSessionAttachmentStore } from "../../session/storage/LocalSessionAttachmentStore.js";
+import type { SessionFileContent } from "@downcity/type";
+import { public_group_message } from "../GroupPublicMessage.js";
 import { read_group_message_page } from "@/group/storage/GroupMessagePage.js";
 import { assert_group_session_metadata } from "@/group/storage/GroupSessionMetadata.js";
 import type { FileSystem } from "@downcity/type";
 import type { GroupMessage } from "@/types/group/Group.js";
-import type {
-  GroupDispatchTurnRecord,
-  GroupDispatchTurnStatus,
-} from "@/types/group/GroupDispatch.js";
 import type {
   GroupSessionDataStore,
   GroupSessionHistoryMeta,
@@ -24,15 +23,13 @@ import type {
 /** 单个 GroupSession 的本地文件存储。 */
 export class LocalGroupSessionDataStore implements GroupSessionDataStore {
   readonly session_id: string;
+  private readonly attachments: LocalSessionAttachmentStore;
   private readonly files: FileSystem;
   private readonly group_id: string;
   private readonly session_root_path: string;
   private readonly metadata_file_path: string;
   private readonly messages_file_path: string;
   private readonly transaction_lock_path: string;
-  private readonly dispatch_root_path: string;
-  private readonly dispatch_turns_file_path: string;
-  private readonly dispatch_lock_path: string;
 
   constructor(options: {
     /** 当前 Group StorageScope 文件能力。 */
@@ -64,12 +61,32 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
       options.area === "archived" ? "archived-sessions" : "sessions",
       encodeURIComponent(this.session_id),
     );
+    this.attachments = new LocalSessionAttachmentStore({ files: this.files,
+      attachments_dir_path: this.files.resolve_path(this.session_root_path, "attachments") });
     this.metadata_file_path = this.files.resolve_path(this.session_root_path, "meta.json");
     this.messages_file_path = this.files.resolve_path(this.session_root_path, "messages.jsonl");
     this.transaction_lock_path = this.files.resolve_path(this.session_root_path, ".lock");
-    this.dispatch_root_path = this.files.resolve_path(this.session_root_path, "dispatch");
-    this.dispatch_turns_file_path = this.files.resolve_path(this.dispatch_root_path, "turns.jsonl");
-    this.dispatch_lock_path = this.files.resolve_path(this.dispatch_root_path, ".lock");
+  }
+
+  /** 将原件存入随群会话一起归档的独立目录。 */
+  async save_attachment(file: SessionFileContent): Promise<string> {
+    return this.attachments.persist_data_url({ data_url: file.url, media_type: file.media_type, filename: file.filename });
+  }
+
+  /** 仅允许读取由本群会话创建的附件。 */
+  async read_attachment(file: SessionFileContent): Promise<string> {
+    if (!this.attachments.owns_local_file(file.url)) throw new Error("Invalid group attachment");
+    // 本机存储通过同一文件描述符分段读取，沿用文件系统的路径与符号链接检查。
+    const bytes = this.files.with_file_reader
+      ? await this.files.with_file_reader(file.url, async reader => {
+          const chunks: Uint8Array[] = [];
+          for (let offset = 0; offset < reader.size; offset += 65536) {
+            chunks.push(await reader.read(offset, Math.min(65536, reader.size - offset)));
+          }
+          return Buffer.concat(chunks);
+        })
+      : await this.files.read_file(file.url);
+    return `data:${file.media_type};base64,${bytes.toString("base64")}`;
   }
 
   /** 初始化当前 GroupSession 目录与 metadata。 */
@@ -91,7 +108,7 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     if (metadata.message_count > 0 && !(await this.files.path_exists(this.messages_file_path))) {
       throw new Error("group_session_messages_not_found");
     }
-    return await this.read_messages();
+    return (await this.read_messages()).map((record, index) => public_group_message(this.session_id, { ...record, sequence: index + 1 }, record.body?.revision));
   }
 
   /** 在同一提交快照内倒读消息与阅读状态；不触发全量修复或运行态恢复。 */
@@ -211,33 +228,6 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     });
   }
 
-  /** 读取每个 dispatch_id 最后一次成功提交的调度状态。 */
-  async list_dispatch_turns(): Promise<GroupDispatchTurnRecord[]> {
-    await this.read_metadata_unlocked();
-    if (!(await this.files.path_exists(this.dispatch_turns_file_path))) return [];
-    await this.files.ensure_directory(this.dispatch_root_path);
-    return await this.files.with_file_lock(this.dispatch_lock_path, async () => {
-      const records = await this.read_dispatch_records(true);
-      const turns_by_id = new Map<string, GroupDispatchTurnRecord>();
-      for (const record of records) {
-        turns_by_id.delete(record.dispatch_id);
-        turns_by_id.set(record.dispatch_id, record);
-      }
-      return [...turns_by_id.values()];
-    });
-  }
-
-  /** 向 GroupSession 私有调度日志追加一个完整状态快照。 */
-  async append_dispatch_turn(turn: GroupDispatchTurnRecord): Promise<void> {
-    assert_dispatch_turn(turn);
-    await this.read_metadata_unlocked();
-    await this.files.ensure_directory(this.dispatch_root_path);
-    await this.files.with_file_lock(this.dispatch_lock_path, async () => {
-      await this.read_metadata_unlocked();
-      await this.files.append_file(this.dispatch_turns_file_path, `${JSON.stringify(turn)}\n`);
-    });
-  }
-
   /** 校验消息日志并由真实消息重建可恢复的摘要字段。 */
   private async repair_metadata_unlocked(): Promise<void> {
     const metadata = await this.read_metadata_unlocked();
@@ -283,31 +273,6 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
     return messages;
   }
 
-  /** 读取调度状态日志；只允许修复进程中断产生的最后一条残缺记录。 */
-  private async read_dispatch_records(repair_tail: boolean): Promise<GroupDispatchTurnRecord[]> {
-    const content = (await this.files.read_file(this.dispatch_turns_file_path)).toString("utf8");
-    const lines = content.split("\n");
-    const records: GroupDispatchTurnRecord[] = [];
-    for (let line_index = 0; line_index < lines.length; line_index += 1) {
-      const line = lines[line_index];
-      if (!line.trim()) continue;
-      try {
-        const record = JSON.parse(line) as GroupDispatchTurnRecord;
-        assert_dispatch_turn(record);
-        records.push(record);
-      } catch (error) {
-        const is_tail = lines.slice(line_index + 1).every((item) => !item.trim());
-        if (!repair_tail || !is_tail) throw error;
-        const repaired = records.map((record) => JSON.stringify(record)).join("\n");
-        await this.files.write_file_atomically(
-          this.dispatch_turns_file_path,
-          repaired ? `${repaired}\n` : "",
-        );
-        break;
-      }
-    }
-    return records;
-  }
 
   private create_initial_metadata(): GroupSessionHistoryMeta {
     const created_at = Date.now();
@@ -319,47 +284,5 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
       updated_at: created_at,
       message_count: 0,
     };
-  }
-}
-
-const dispatch_turn_statuses = new Set<GroupDispatchTurnStatus>([
-  "queued",
-  "running",
-  "completed",
-  "failed",
-  "stopped",
-  "superseded",
-]);
-
-/** 防止损坏的持久化记录进入 GroupSession 调度恢复流程。 */
-function assert_dispatch_turn(value: GroupDispatchTurnRecord): void {
-  if (!value || typeof value !== "object") throw new Error("Invalid Group dispatch turn record");
-  if (typeof value.dispatch_id !== "string" || !value.dispatch_id.trim()) {
-    throw new Error("Invalid Group dispatch turn id");
-  }
-  if (value.trigger !== "user" && value.trigger !== "auto") {
-    throw new Error(`Invalid Group dispatch trigger: ${String(value.trigger)}`);
-  }
-  if (typeof value.message_id !== "string" || !value.message_id.trim()) {
-    throw new Error(`Invalid Group dispatch message id: ${value.dispatch_id}`);
-  }
-  if (
-    !Array.isArray(value.pending_message_ids)
-    || value.pending_message_ids.some((item) => typeof item !== "string" || !item.trim())
-  ) {
-    throw new Error(`Invalid Group dispatch pending messages: ${value.dispatch_id}`);
-  }
-  if (value.require_response !== undefined && (typeof value.require_response !== "boolean"
-    || (value.trigger === "auto" && value.require_response))) {
-    throw new Error(`Invalid Group dispatch response requirement: ${value.dispatch_id}`);
-  }
-  if (!dispatch_turn_statuses.has(value.status)) {
-    throw new Error(`Invalid Group dispatch status: ${String(value.status)}`);
-  }
-  if (!Number.isFinite(value.created_at) || !Number.isFinite(value.updated_at)) {
-    throw new Error(`Invalid Group dispatch timestamps: ${value.dispatch_id}`);
-  }
-  if (value.status === "completed" && !value.decision) {
-    throw new Error(`Completed Group dispatch is missing its decision: ${value.dispatch_id}`);
   }
 }

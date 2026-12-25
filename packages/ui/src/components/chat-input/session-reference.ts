@@ -7,7 +7,12 @@ export function read_session_reference(text: string): Record<string, unknown> & 
   try {
     const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object") return;
-    const { session_id, agent_id, type, session_kind, workspace_id, session_path, title, archived } = value as Record<string, unknown>;
+    const { session_id, group_id, agent_id, type, session_kind, workspace_id, session_path, title, archived } = value as Record<string, unknown>;
+    if (type === "group") {
+      if (typeof session_id !== "string" || !session_id || typeof group_id !== "string" || !group_id
+        || typeof workspace_id !== "string" || typeof title !== "string" || agent_id !== undefined || session_path !== undefined) return;
+      return { type, group_id, workspace_id, session_id, title };
+    }
     if (typeof session_id !== "string" || !session_id || typeof agent_id !== "string" || !agent_id
       || typeof type !== "string" || !type || typeof session_kind !== "string" || !session_kind
       || typeof workspace_id !== "string" || typeof title !== "string"

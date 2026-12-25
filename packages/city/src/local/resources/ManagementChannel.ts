@@ -4,14 +4,17 @@
  * 订阅直接转发已有 Session 的 Mutation，不在通道内维护业务状态。
  */
 
-import type { LocalSessionWatch } from "../types/LocalHostClient.js";
+import { session_contract } from '../../city/transport/SessionContract.js';
+import type { GroupChange } from './GroupSessionResources.js';
+import type { CityChange } from "./types/ResourceChange.js";
+import type { LocalWatch } from "../types/LocalHostClient.js";
 import type { SessionMutation, SessionMutationSubscriber } from "@downcity/agent";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { randomUUID } from "node:crypto";
-import type { CityHostState } from "../../city/host/CityHostRegistry.js";
+import { register_city_host, unregister_city_host, type CityHostState } from "../../city/host/CityHostRegistry.js";
 import { as_resource_error, ResourceError } from "./ResourceError.js";
 import { create_windows_management_key, read_windows_management_key, encode_management_frame, decode_management_frame } from "./WindowsManagementAuth.js";
 import { get_root_identity } from "./RootLease.js";
@@ -19,6 +22,47 @@ import { get_root_identity } from "./RootLease.js";
 /** 本机管理协议版本；不兼容的客户端拒绝执行。 */
 export const MANAGEMENT_VERSION = 1;
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+
+// 20 MiB 文件可能同时出现在草稿与执行输入，Windows 封装后还会增加约三分之一。
+const MAX_ATTACHMENT_REQUEST_BYTES = 96 * 1024 * 1024;
+/** Reassemble one response across multiple frames. */
+function single_record(method: string) { return method === 'session.record' || method === 'group.session.messages'; }
+
+const SEGMENT_CHARS = 4 * 1024 * 1024;
+
+/** 仅用户消息的附件可分帧；控制请求与普通文本仍受单帧限制。 */
+function has_attachment(method: string, input: Record<string, unknown>): boolean {
+  if (method !== "group.session.send" && method !== "session.send" && method !== "session.enqueue" && method !== "session.rewrite") return false;
+  const message = input.message;
+  return !!message && typeof message === "object" && "query" in message && Array.isArray(message.query)
+    && message.query.some(part => part?.type === "file" && typeof part.url === "string" && part.url.startsWith("data:"));
+}
+
+/** 切分已经完整编码的请求。接收端只在末帧后对原始整体执行解码、身份检查与调度。 */
+function write_request(socket: Socket, request: ManagementRequest, key?: Buffer): void {
+  const body = encode_management_frame(request, key);
+  const size = Buffer.byteLength(body);
+  if (size + 1 <= MAX_FRAME_BYTES) { socket.write(`${body}\n`); return; }
+  if (size > MAX_ATTACHMENT_REQUEST_BYTES || !has_attachment(request.method, request.input)) {
+    throw new ResourceError("frame_too_large", "Management request exceeds frame limit", 2);
+  }
+  let offset = 0;
+  const write_next = () => {
+    while (!socket.destroyed && offset < body.length) {
+      let end = Math.min(offset + SEGMENT_CHARS, body.length);
+      // 按 UTF-16 切片时不能把一个字符的代理对分到两次 UTF-8 编码中。
+      const last = body.charCodeAt(end - 1);
+      if (last >= 0xd800 && last <= 0xdbff) end--;
+      const frame = (end === body.length ? "." : "+") + body.slice(offset, end) + "\n";
+      offset = end;
+      if (!socket.write(frame)) {
+        if (offset < body.length) socket.once("drain", write_next);
+        return;
+      }
+    }
+  };
+  write_next();
+}
 
 /** 白名单用例调度，由宿主注入工厂和具体资源实现。 */
 export interface ResourceDispatcher {
@@ -28,6 +72,10 @@ export interface ResourceDispatcher {
   dispatch: (method: string, input: Record<string, unknown>) => Promise<unknown>;
   /** 只转发指定 Session 的未来事件，连接释放时取消。 */
   watch?: (input: Record<string, unknown>, subscriber: SessionMutationSubscriber) => Promise<() => void>;
+  /** 同一管理通道上的目录流，独立于单会话事件。 */
+  watch_group?: (input: Record<string, unknown>, receive: (change: GroupChange) => void) => () => void;
+  /** Subscribe to directory changes. */
+  watch_changes?: (subscriber: (change: CityChange) => void) => () => void;
   /** 宿主关闭时取消本 dispatcher 自有的响应句柄；不得关闭借用的 City 或数据库。 */
   dispose?: () => Promise<void>;
 }
@@ -67,6 +115,37 @@ export class ManagementChannel {
 
   private constructor(private readonly server: Server, endpoint: string, private readonly credential_path?: string) { this.endpoint = endpoint; }
 
+  /** 监听与登记成对取得；登记失败只回收本次监听，绝不撤销竞争者的记录。 */
+  static async publish(
+    root_path: string,
+    binding: Pick<CityHostState, "owner" | "instance_id" | "rpc_host" | "rpc_port" | "http_host" | "http_port">,
+    dispatcher: ResourceDispatcher,
+  ): Promise<ManagementChannel> {
+    const state: CityHostState = {
+      ...binding, pid: process.pid, started_at: new Date().toISOString(), state: "ready",
+      management_version: MANAGEMENT_VERSION, root_identity: get_root_identity(root_path),
+      capabilities: [...dispatcher.capabilities],
+    };
+    const channel = await ManagementChannel.listen(root_path, state, dispatcher);
+    try {
+      await register_city_host({ ...state, management_endpoint: channel.endpoint }, root_path);
+      channel.unregister = () => unregister_city_host(state.instance_id, root_path);
+      return channel;
+    } catch (error) {
+      try { await channel.close(); }
+      catch (failure) { throw new AggregateError([error, failure], "City host publication rollback failed"); }
+      throw error;
+    }
+  }
+
+  /** 先关闭入口、排空业务，再于释放根租约之前撤销登记。 */
+  private unregister?: () => Promise<void>;
+  async unpublish(): Promise<void> {
+    await this.close();
+    await this.unregister?.();
+    this.unregister = undefined;
+  }
+
   /** 只在宿主持有 root 独占租约后调用。 */
   static async listen(root_path: string, state: CityHostState, dispatcher: ResourceDispatcher): Promise<ManagementChannel> {
     const identity = get_root_identity(root_path);
@@ -94,23 +173,47 @@ export class ManagementChannel {
       socket.once("close", () => channel.sockets.delete(socket));
       socket.on("error", () => socket.destroy());
       let buffer = "";
+      let frame_bytes = 0;
+      let total_bytes = 0;
+      const segments: string[] = [];
       let received = false;
       socket.setTimeout(30_000, () => { if (!received) socket.destroy(); });
       socket.setEncoding("utf8");
       socket.on("data", (chunk) => {
         if (received) return;
         if (channel.closing) { socket.destroy(); return; }
-        buffer += chunk;
-        if (Buffer.byteLength(buffer) > MAX_FRAME_BYTES) { socket.destroy(); return; }
-        const newline = buffer.indexOf("\n");
-        if (newline < 0) return;
+        // 一个 TCP/pipe 读取可包含相邻帧；按新增字节计数，避免对大附件反复遍历。
+        let offset = 0;
+        let body: string | undefined;
+        while (offset < chunk.length) {
+          const newline = chunk.indexOf("\n", offset);
+          const piece = chunk.slice(offset, newline < 0 ? chunk.length : newline);
+          frame_bytes += Buffer.byteLength(piece);
+          if (frame_bytes + 1 > MAX_FRAME_BYTES) { socket.destroy(); return; }
+          buffer += piece;
+          if (newline < 0) return;
+          offset = newline + 1;
+          if (!segments.length && !buffer.startsWith("+")) { body = buffer; break; }
+          const marker = buffer[0];
+          total_bytes += frame_bytes - 1;
+          if ((marker !== "+" && marker !== ".") || frame_bytes <= 1 || segments.length >= 25
+            || total_bytes > MAX_ATTACHMENT_REQUEST_BYTES) { socket.destroy(); return; }
+          segments.push(buffer.slice(1));
+          buffer = "";
+          frame_bytes = 0;
+          if (marker === ".") { body = segments.join(""); break; }
+        }
+        if (body === undefined) return;
+        const multipart = segments.length > 0;
+        segments.length = 0;
+        buffer = "";
         received = true;
         socket.setTimeout(0);
         channel.active_sockets.add(socket);
         const pending = Promise.resolve().then(async () => {
           let id: unknown = null;
           try {
-            const request = decode_management_frame(buffer.slice(0, newline), auth_key) as ManagementRequest;
+            const request = decode_management_frame(body, auth_key) as ManagementRequest;
             id = request.id;
             if (auth_key) {
               const now = Date.now();
@@ -122,9 +225,12 @@ export class ManagementChannel {
             if (request.instance_id !== state.instance_id || request.root_identity !== identity) {
               throw new ResourceError("host_identity_mismatch", "City instance or root changed; discover the host again", 5);
             }
-            if (request.method === "session.watch" && dispatcher.watch && dispatcher.capabilities.includes(request.method)) {
+            if (multipart && !has_attachment(request.method, request.input)) throw new ResourceError("invalid_input", "Expected a message attachment", 2);
+            if (dispatcher.capabilities.includes(request.method) && (
+              (request.method === "group.session.watch" && dispatcher.watch_group) || (request.method === session_contract.events.ipc && dispatcher.watch) || (request.method === "city.watch" && dispatcher.watch_changes)
+            )) {
               let sequence = 0;
-              const send = (data?: SessionMutation) => {
+              const send = (data?: SessionMutation | CityChange | GroupChange) => {
                 if (socket.destroyed) return;
                 const frame = encode_management_frame({ id, success: true, sequence: sequence++, data }, auth_key);
                 // 慢读者必须重新同步，不能无限积压或静默丢事件。
@@ -132,10 +238,13 @@ export class ManagementChannel {
                 else socket.write(`${frame}\n`);
               };
               // 注册和 Promise 返回之间也可能收到事件，第一帧始终是就绪确认。
-              const unsubscribe = await dispatcher.watch(request.input, mutation => {
+              const publish = (event: CityChange | SessionMutation | GroupChange) => {
                 if (!sequence) send();
-                send(mutation);
-              });
+                send(event);
+              };
+              const unsubscribe = request.method === "group.session.watch" ? dispatcher.watch_group!(request.input, publish)
+                : request.method === "city.watch"
+                ? dispatcher.watch_changes!(publish) : await dispatcher.watch!(request.input, publish);
               if (socket.destroyed) unsubscribe();
               else {
                 socket.once("close", unsubscribe);
@@ -148,6 +257,22 @@ export class ManagementChannel {
               : dispatcher.capabilities.includes(request.method)
                 ? await dispatcher.dispatch(request.method, request.input)
                 : await Promise.reject(new ResourceError("capability_missing", `Unsupported resource method: ${request.method}`, 5));
+            // 草稿和历史页可能超过单帧。逐条分段并等待写出，每帧沿用本机认证与请求身份。
+            if (single_record(request.method) || request.method === 'session.pending') {
+              let sequence = 0;
+              for (const entry of single_record(request.method) ? [data] : data as unknown[]) {
+                const text = JSON.stringify(entry);
+                const step = 1024 * 1024;
+                for (let offset = 0; offset < text.length; offset += step) {
+                  if (socket.destroyed) return;
+                  const frame = encode_management_frame({ id, success: true, sequence: sequence++,
+                    data: text.slice(offset, offset + step), last: offset + step >= text.length }, auth_key);
+                  await new Promise<void>((resolve, reject) => socket.write(`${frame}\n`, error => error ? reject(error) : resolve()));
+                }
+              }
+              socket.end(`${encode_management_frame({ id, success: true, sequence, data: null }, auth_key)}\n`);
+              return;
+            }
             socket.end(`${encode_management_frame({ id, success: true, data }, auth_key)}\n`);
           } catch (error) {
             const failure = as_resource_error(error);
@@ -219,12 +344,13 @@ export async function request_management(
   input: Record<string, unknown> = {},
   timeout_ms = 30_000,
   abort_signal?: AbortSignal,
-  watch?: LocalSessionWatch,
+  watch?: LocalWatch,
 ): Promise<unknown> {
   if (!state.management_endpoint || state.management_version !== MANAGEMENT_VERSION || state.state !== "ready") {
     throw new ResourceError("capability_missing", "Current City host does not expose a ready management channel", 5);
   }
-  if (state.root_identity !== get_root_identity(root_path)) throw new ResourceError("host_identity_mismatch", "Discovered host belongs to another root", 5);
+  const root_identity = get_root_identity(root_path);
+  if (state.root_identity !== root_identity) throw new ResourceError("host_identity_mismatch", "Discovered host belongs to another root", 5);
   const auth_key = process.platform === "win32" ? await read_windows_management_key(root_path, state.instance_id) : undefined;
   return await new Promise((resolve, reject) => {
     const socket = createConnection(state.management_endpoint!);
@@ -249,24 +375,38 @@ export async function request_management(
     abort_signal?.addEventListener("abort", abort, { once: true });
     if (abort_signal?.aborted) { abort(); return; }
     socket.setTimeout(timeout_ms, () => finish(new ResourceError("operation_timeout", "Management request timed out; an accepted operation may continue", 7, false, { outcome: "unknown" })));
-    socket.once("connect", () => socket.write(`${encode_management_frame({ id, issued_at: Date.now(), version: MANAGEMENT_VERSION, instance_id: state.instance_id, root_identity: state.root_identity, method, input }, auth_key)}\n`));
+    socket.once("connect", () => {
+      try {
+        write_request(socket, { id, issued_at: Date.now(), version: MANAGEMENT_VERSION, instance_id: state.instance_id,
+          root_identity, method, input }, auth_key);
+      } catch (error) { finish(error instanceof ResourceError ? error : new ResourceError("invalid_input", "Cannot encode management request", 2)); }
+    });
     socket.setEncoding("utf8");
-    socket.on("data", (chunk) => {
+    // 同一批数据可能含多条变更。等待异步订阅者后再交付下一条，暂停读流限制积压。
+    socket.on("data", chunk => {
+      socket.pause();
       buffer += chunk;
+      void drain().then(() => { if (!settled) socket.resume(); }, finish);
+    });
+    const drain = async () => {
       while (!settled) {
         const newline = buffer.indexOf("\n");
         const line = newline < 0 ? buffer : buffer.slice(0, newline);
-        if (Buffer.byteLength(line) > MAX_FRAME_BYTES) { finish(new ResourceError("internal_error", "Management response exceeds frame limit", 1)); return; }
+        if (Buffer.byteLength(line) > MAX_FRAME_BYTES) throw new ResourceError("internal_error", "Management response exceeds frame limit", 1);
         if (newline < 0) return;
         buffer = buffer.slice(newline + 1);
-        receive(line);
+        await receive(line);
       }
-    });
-    const receive = (line: string) => {
+    };
+    const records: unknown[] = [];
+    let segment = "";
+    const receive = async (line: string) => {
       try {
         const frame = decode_management_frame(line, auth_key) as {
           /** 当前订阅中的连续帧编号。 */
           sequence?: number;
+          /** 当前分段是否结束一条草稿。 */
+          last?: boolean;
           /** 呼应随机请求 ID，拒绝伪造或交叉响应。 */
           id: string;
           /** 本次业务语义是否成功。 */
@@ -281,6 +421,19 @@ export async function request_management(
           const error = frame.error;
           throw new ResourceError(error?.code ?? "internal_error", error?.message ?? "Management operation failed", error?.exit_code ?? 1, error?.retryable === true, error?.details ?? {});
         }
+        if (single_record(method) || method === 'session.pending') {
+          if (frame.sequence !== sequence++) throw new Error('Session snapshot sequence mismatch');
+          if (frame.data === null && !segment) {
+            if (single_record(method) && records.length !== 1) throw new Error('Incomplete Session record');
+            return finish(undefined, single_record(method) ? records[0] : records);
+          }
+          if (typeof frame.data !== 'string' || segment.length + frame.data.length > MAX_ATTACHMENT_REQUEST_BYTES) {
+            throw new Error('Invalid Session snapshot segment');
+          }
+          segment += frame.data;
+          if (frame.last) { records.push(JSON.parse(segment)); segment = ""; }
+          return;
+        }
         if (!watch) return finish(undefined, frame.data);
         if (frame.sequence !== sequence++) throw new Error("Session stream sequence mismatch");
         if (!ready) {
@@ -289,7 +442,9 @@ export async function request_management(
           socket.setTimeout(0);
           resolve(undefined);
         } else {
-          void Promise.resolve(watch.subscriber(frame.data as SessionMutation)).catch(finish);
+          if ("group" in watch) await watch.group(frame.data as GroupChange);
+          else if ("changes" in watch) await watch.changes(frame.data as CityChange);
+          else await watch.subscriber(frame.data as SessionMutation);
         }
       } catch (error) { finish(error); }
     };

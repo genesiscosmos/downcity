@@ -123,11 +123,19 @@ test("Storage 只查询中断状态，不擅自解释领域恢复语义", async 
 test("Composer 只能写自己的派生 namespace，clear 触发 FK 清理", async () => {
   const directory_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-session-storage-"));
   const storage = await create_storage(directory_path);
-  await storage.create_message(create_user_message());
   const policy = storage.derived_store("sequence");
+  const stale = await policy.read_checkpoint_guard();
+  await storage.create_message(create_user_message());
   assert.equal(policy.transaction, undefined);
-  await policy.insert_checkpoint({ checkpoint_id: "checkpoint-1", through_message_id: "user-1",
-    through_message_sequence: 1, through_part_sequence: 1, summary: "summary", schema_version: 2, created_at: 1 });
+  const candidate = { checkpoint_id: "checkpoint-1", through_message_id: "user-1",
+    through_message_sequence: 1, through_part_sequence: 1, summary: "summary", schema_version: 2, created_at: 1 };
+  await assert.rejects(policy.insert_checkpoint(candidate, stale, null), /history_conflict/);
+  assert.equal(await policy.read_checkpoint(2), null);
+  await policy.insert_checkpoint(candidate, await policy.read_checkpoint_guard(), null);
+  const guard = await policy.read_checkpoint_guard();
+  const competing = { ...candidate, checkpoint_id: "checkpoint-2", summary: "stale" };
+  await assert.rejects(policy.insert_checkpoint(competing, guard, null), /predecessor_conflict/);
+  await assert.rejects(policy.insert_checkpoint(competing, guard, candidate.checkpoint_id), /boundary_not_advanced/);
   assert.equal((await policy.read_checkpoint(2)).summary, "summary");
   assert.equal(await storage.derived_store("other").read_checkpoint(2), null);
   await storage.clear_messages();

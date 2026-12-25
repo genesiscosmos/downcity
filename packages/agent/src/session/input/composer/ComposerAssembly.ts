@@ -53,22 +53,13 @@ export function render_block_context_fragments(
   ].join("\n")).join("\n\n");
 }
 
-/** 只修改模型消息副本，把动态参考信息前置到当前最后一条 User Message。 */
+/** 动态参考独立追加在当前请求末尾，不回填已经发送的用户消息或拆分 Tool Step。 */
 export function inject_block_context(
   messages: ModelMessage[],
   blocks: readonly SessionHookContextBlock[],
 ): ModelMessage[] {
-  if (blocks.length === 0) return messages;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (!message || message.role !== "user") continue;
-    messages[index] = {
-      ...message,
-      content: [{ type: "text", text: render_block_context_fragments(blocks) }, ...message.content],
-    };
-    break;
-  }
-  return messages;
+  if (!blocks.length || !messages.some(message => message.role === "user")) return messages;
+  return [...messages, { role: "user", content: [{ type: "text", text: render_block_context_fragments(blocks) }] }];
 }
 
 /** 转义模型上下文标签属性，避免 Block 名称破坏边界。 */

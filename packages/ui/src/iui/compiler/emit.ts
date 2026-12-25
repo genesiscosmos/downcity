@@ -3,7 +3,7 @@
  * 因此字符串、模板、注释和控制流不需要第二套语法或代码生成器。
  */
 import type { IUIButtonAction, IUIButtonValue } from "../types";
-import { accepts_text, check_button, check_child, check_stack, definition, item_limit } from "../catalog";
+import { accepts_text, check_button, check_child, catalog, definition, item_limit } from "../catalog";
 import { parse, type ParserOptions } from "@babel/parser";
 
 type Statement = ReturnType<typeof parse>["program"]["body"][number];
@@ -127,9 +127,26 @@ export class IuiEmitter {
   /** 只转换注册组件；属性表达式中的动态值由运行时按组件协议校验。 */
   element(source: string, node: JsxElement, depth: number, parent?: string, in_action = false): string {
     this.consume(depth);
+    // A rejected subtree must not leave executable declarations in the host manifest.
+    const actions = this.actions.length, submissions = this.submissions.length, images = this.images.size;
+    try {
+      return this.emit_element(source, node, depth, parent, in_action);
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      this.actions.length = actions;
+      this.submissions.length = submissions;
+      for (const image of [...this.images].slice(images)) this.images.delete(image);
+      return 'iui_node("Invalid",{})';
+    }
+  }
+
+  private emit_element(source: string, node: JsxElement, depth: number, parent?: string, in_action = false): string {
     const opening = node.openingElement;
     if (opening.name.type !== "JSXIdentifier") throw new SyntaxError("Expected a simple IUI component name");
-    const tag = opening.name.name;
+    // Unknown presentation wrappers may retain children, never arbitrary attributes or handlers.
+    const name_hint = opening.name.name;
+    const wrapper = !Object.hasOwn(catalog, name_hint) && /^[A-Z]/.test(name_hint) && node.children.length > 0;
+    const tag = wrapper ? "Stack" : name_hint;
     const spec = definition(tag);
     if (parent) check_child(parent, tag);
     if (in_action && tag === "SvgAction") throw new SyntaxError("SvgAction cannot be nested");
@@ -137,13 +154,15 @@ export class IuiEmitter {
     const props = new Map<string, string>();
     let accordion_initial: string | undefined;
     let empty_handler = false;
-    const stack: Record<string, string | undefined> | undefined = tag === "Stack" ? { direction: "column" } : undefined;
     for (const attr of opening.attributes) {
       if (attr.type !== "JSXAttribute" || attr.name.type !== "JSXIdentifier") {
         throw new SyntaxError("IUI requires named attributes");
       }
       const name = attr.name.name;
-      if (name !== "key" && !Object.hasOwn(allowed, name)) throw new SyntaxError(`Unknown ${tag} attribute: ${name}`);
+      if (name !== "key" && (wrapper || !Object.hasOwn(allowed, name))) {
+        if (/^(on|action|submit|src|href|ref|dangerously)/i.test(name)) throw new SyntaxError(`Unsupported interaction: ${name}`);
+        continue; // Never emit or evaluate discarded attributes.
+      }
       if (props.has(name)) throw new SyntaxError(`Duplicate ${tag} attribute: ${name}`);
       const value = attr.value?.type === "JSXExpressionContainer" ? attr.value.expression : attr.value;
       if (tag === "Button" && (name === "action" || name === "submit")) {
@@ -152,7 +171,8 @@ export class IuiEmitter {
         const label = jsx_text(child.value);
         if (!label.trim() || label.length > 512) throw new SyntaxError("Invalid button label");
         if (name === "action") {
-          if (value?.type !== "ObjectExpression" || this.actions.length >= 32) throw new SyntaxError("Invalid action button");
+          if (this.actions.length >= 32) throw new RangeError("Too many button actions");
+          if (value?.type !== "ObjectExpression") throw new SyntaxError("Invalid action button");
           const action = button_action(value);
           this.actions.push({ label, ...action });
           props.set(name, JSON.stringify(action));
@@ -180,9 +200,9 @@ export class IuiEmitter {
       }
       const kind = literal_type(value);
       if (kind && (name === "key" ? !["number", "string"].includes(kind) : kind !== allowed[name])) {
+        if (tag === "Stack" && name !== "key") continue;
         throw new SyntaxError(`Invalid value for ${tag}.${name}`);
       }
-      if (stack) stack[name] = value.type === "StringLiteral" ? value.value : undefined;
       if (value.type === "StringLiteral") {
         if ((name === "label" || name === "alt") && !value.value.trim()) throw new SyntaxError(`Empty ${tag} label`);
         props.set(name, JSON.stringify(value.value));
@@ -191,7 +211,6 @@ export class IuiEmitter {
       }
     }
     if (tag === "Button") check_button(name => props.has(name));
-    if (stack) check_stack(stack.direction, stack.align, stack.distribute);
     for (const name of Object.keys(spec.required)) {
       if (!props.has(name)) throw new SyntaxError(`Missing ${tag}.${name}`);
     }

@@ -9,7 +9,7 @@ import { z } from "zod";
 import { history_page, read_history_part } from "./SessionHistoryView.js";
 import type { SessionWorkContract } from "@downcity/agent";
 import { require_session_reader, session_work_caller, session_delegation_caller } from "./SessionCaller.js";
-import { type BlockDefinition, type BlockAction, type BlockActions, type BlockContext, type BlockJsonObject, type BlockJsonValue } from "@/block/index.js";
+import { type BlockDefinition, type BlockActions, type BlockContext, type BlockJsonValue } from "@/block/index.js";
 import {
   session_start_input, session_input_schema, session_check_input,
   session_messages_input, session_part_input, session_archive_input, session_reply_input, session_stop_input,
@@ -79,15 +79,20 @@ export class SessionBlock implements BlockDefinition {
       reasons: available ? [] : ["A trusted Agent Session is required"] };
   }
 
-  /** 动作统一校验来源和参数；身份限制也适用于 Block 的非模型调用入口。 */
+  /** City 在路由时解析参数；当前调用是否具备可信会话身份仍由 Session 校验。 */
   private action<TSchema extends z.ZodType>(schema: TSchema, description: string, access: "read" | "write",
-    run: (args: z.infer<TSchema>, context: BlockContext) => Promise<unknown>): BlockAction {
+    run: (args: z.infer<TSchema>, context: BlockContext) => Promise<unknown>): BlockActions[string] {
     return {
-      description, access, input_schema: { zod: schema, json_schema: z.toJSONSchema(schema) as BlockJsonObject },
-      execute: async ({ input, context }) => {
+      description, access, input_schema: { zod: schema },
+      execute: async ({ input, context }: {
+        /** City 按当前动作的 schema 解析后的值，回复内容仍须满足会话消息的 JSON 约束。 */
+        input: z.output<TSchema>;
+        /** 由宿主绑定的真实会话和调用者身份。 */
+        context: BlockContext;
+      }) => {
         require_session_reader(context);
         try {
-          const data = await run(schema.parse(input ?? {}), context);
+          const data = await run(input, context);
           return { success: true, data: data as BlockJsonValue };
         } catch (error) {
           if (!(error instanceof Error) || !("code" in error) || error.code !== "session_archive_incomplete") throw error;

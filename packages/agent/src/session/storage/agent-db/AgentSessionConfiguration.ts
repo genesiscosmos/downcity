@@ -5,14 +5,24 @@
  * 接收任意 SQL 回调，checkpoint 明确绑定 Session、namespace 和完整稳定单元边界。
  */
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
-import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert } from "@/types/store/AgentSessionConfiguration.js";
+import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert, CheckpointGuard } from "@/types/store/AgentSessionConfiguration.js";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "../../input/composer/ContextStableUnits.js";
 import { has_session_selection, read_session_selection } from "../SessionModelSelection.js";
 import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";
+import type { SessionSql } from "@/types/store/SessionSql.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
+
+/** 使用调用方的读或写事务，保证前驱判定和公开读取采用相同的排序。 */
+function latest_checkpoint(database: SessionSql, session_key: number, namespace: string, schema_version: number): ContextCheckpointRow | null {
+  return (database.prepare(`SELECT checkpoint_id, through_message_id, through_message_sequence, through_part_sequence,
+    summary, schema_version, created_at FROM composer_checkpoints
+    WHERE session_key = ? AND namespace = ? AND schema_version = ?
+    ORDER BY through_message_sequence DESC, through_part_sequence DESC LIMIT 1`)
+    .get(session_key, namespace, schema_version) as unknown as ContextCheckpointRow | undefined) ?? null;
+}
 
 /** Agent 配置和 Composer 状态的短事务实现。 */
 export class AgentSessionConfiguration {
@@ -53,16 +63,23 @@ export class AgentSessionConfiguration {
     }, input.session_id);
   }
 
+  /** 同一快照确认 Action 尚不存在，避免用旧的 running Action 掩盖其他写入。 */
+  checkpoint_guard(session_id: string, action_id?: string): CheckpointGuard {
+    return this.owner.read(database => {
+      const { session_key, revision } = this.catalog.by_session_id(session_id);
+      if (action_id === undefined) return { session_id, revision };
+      if (!action_id || database.prepare("SELECT 1 FROM message_parts WHERE session_key = ? AND part_id = ?")
+        .get(session_key, `action-part:${action_id}`)) throw new Error("session_checkpoint_action_conflict");
+      return { session_id, revision, action_id };
+    });
+  }
+
   /** 读取指定命名空间/版本的最近累计 checkpoint。 */
   checkpoint(session_id: string, namespace: string, schema_version: number): ContextCheckpointRow | null {
     this.assert_namespace(namespace);
     return this.owner.read((database) => {
       const record = this.catalog.by_session_id(session_id);
-      return (database.prepare(`SELECT checkpoint_id, through_message_id, through_message_sequence, through_part_sequence,
-        summary, schema_version, created_at FROM composer_checkpoints
-        WHERE session_key = ? AND namespace = ? AND schema_version = ?
-        ORDER BY through_message_sequence DESC, through_part_sequence DESC LIMIT 1`)
-        .get(record.session_key, namespace, schema_version) as unknown as ContextCheckpointRow | undefined) ?? null;
+      return latest_checkpoint(database, record.session_key, namespace, schema_version);
     });
   }
 
@@ -72,6 +89,25 @@ export class AgentSessionConfiguration {
     return this.owner.write(input.operation_id, { command: "checkpoint_insert", ...input }, (database) => {
       const record = this.catalog.by_session_id(input.session_id);
       if (record.archived) throw new Error("session_archived");
+      // 消息追加、更新、截断均推进一次目录版本。压缩自身只新增一个内联或独立的 Action。
+      const { guard } = input;
+      if (guard.session_id !== record.session_id || (record.revision !== guard.revision && !(
+        guard.action_id && record.revision === guard.revision + 1 &&
+        database.prepare(`SELECT 1 FROM message_parts WHERE session_key = ? AND part_id = ? AND type = 'action'
+          AND json_extract(content, '$.action_id') = ? AND json_extract(content, '$.action_type') = 'context-compaction'
+          AND json_extract(content, '$.state') = 'running'`)
+          .get(record.session_key, `action-part:${guard.action_id}`, guard.action_id)
+      ))) throw new Error("session_checkpoint_history_conflict");
+
+      const previous = latest_checkpoint(database, record.session_key, input.namespace, input.schema_version);
+      if ((previous?.checkpoint_id ?? null) !== input.previous_checkpoint_id) {
+        throw new Error("session_checkpoint_predecessor_conflict");
+      }
+      if (previous && (input.through_message_sequence < previous.through_message_sequence ||
+        (input.through_message_sequence === previous.through_message_sequence &&
+          input.through_part_sequence <= previous.through_part_sequence))) {
+        throw new Error("session_checkpoint_boundary_not_advanced");
+      }
       const row = database.prepare("SELECT * FROM messages WHERE session_key = ? AND message_id = ?")
         .get(record.session_key, input.through_message_id) as unknown as SessionMessageRow | undefined;
       if (!row || row.sequence !== input.through_message_sequence) throw new Error("session_checkpoint_message_invalid");

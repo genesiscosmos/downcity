@@ -5,6 +5,7 @@
  * Agent HTTP router，避免路由层理解本地 Store 的实现。
  */
 
+import type { RecordMethod } from "../../rpc/Resources.js";
 import type { Agent } from "@downcity/agent";
 import type { AgentBlockRuntime } from "@/block/types/BlockExecutionRuntime.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
@@ -35,6 +36,20 @@ export interface CityHttpRuntimeOptions {
    * 预检只允许 GET、POST、OPTIONS 及 Authorization、Content-Type，不替代 Agent 授权。
    */
   allowed_origins?: readonly string[];
+  /** 每次读取应用记录时检查调用者对整个集合的权限。未提供时禁止 HTTP 读取。 */
+  authorize_records?: (input: {
+    /** 由宿主认证的当前 HTTP 请求。 */ readonly request: Request;
+    /** SDK 应用作用域，不是文件路径。 */ readonly scope: string;
+    /** 需要读取的集合。 */ readonly table: string;
+    /** 只读操作名。 */ readonly method: RecordMethod;
+  }) => boolean | Promise<boolean>;
+
+  /** 逐项授权 Workspace 目录摘要，不授予进入项目或访问文件的权限。未配置时目录关闭。 */
+  authorize_workspace_summary?: (input: {
+    /** 当前候选项目的稳定标识。 */ readonly workspace_id: string;
+    /** 由宿主验证身份的本次请求。 */ readonly request: Request;
+  }) => boolean | Promise<boolean>;
+
   /** 为 Agent 发现及无 Workspace SDK 路由校验凭据；宿主提供时未授权 Agent 不可见。 */
   authorize_agent?: (input: {
     /** 待访问的 Agent。 */ readonly agent: Agent;

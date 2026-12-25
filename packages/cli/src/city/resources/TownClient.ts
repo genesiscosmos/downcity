@@ -17,6 +17,7 @@ export async function with_cli_town<T>(root: string | undefined, operation: (cal
   try {
     if (await read_city_host_state(root_path)) throw new ResourceError("host_unreachable", "City became active; retry through its owner", 5);
     data = create_local_data(root_path);
+    data.town_connections.migrate();
     host = new LocalTownHost(data);
     town = new Town("cli_management", host.options);
     host.attach(town);

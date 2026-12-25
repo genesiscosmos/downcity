@@ -22,6 +22,16 @@ import type {
 /** Group 的群聊上下文集合。 */
 export class GroupSessions implements GroupSessionsContract {
   private readonly group: Group;
+  /** 审批、停止与失败重试只面向存活的实例，不因过期操作重新装配群聊。 */
+  peek(session_id: string): GroupSessionContract | undefined {
+    return this.sessions_by_id.get(session_id);
+  }
+
+  /** 历史分页不启动会话，重启后失去运行时绑定的错误只供查看。 */
+  can_retry_member(session_id: string, message_id: string): boolean {
+    return this.sessions_by_id.get(session_id)?.can_retry_member(message_id) ?? false;
+  }
+
   private readonly sessions_by_id = new Map<string, GroupSession>();
   /** 仅串行化目录与定义变更，防止加载中的会话在名单切换时被遗漏。 */
   private directory_tail = Promise.resolve();
@@ -86,7 +96,7 @@ export class GroupSessions implements GroupSessionsContract {
 
   /** 原位同步全部会话；在新名单对后续打开操作可见前写好历史边界。 */
   async update_definition(
-    next: Pick<Group, "name" | "instruction" | "members" | "dispatch_strategy">,
+    next: Pick<Group, "name" | "instruction" | "members">,
     publish: () => void,
   ): Promise<void> {
     await this.mutate_directory(async () => {
@@ -258,7 +268,6 @@ export class GroupSessions implements GroupSessionsContract {
       group_name: this.group.name,
       instruction: this.group.instruction,
       members: this.group.members,
-      dispatch_strategy: this.group.dispatch_strategy,
       ...(workspace ? { workspace } : {}),
     });
   }

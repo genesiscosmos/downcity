@@ -1,9 +1,14 @@
 /** 在 SDK 编译后打包本地进程，SDK 本身不依赖 CLI 和官方 Block 包。 */
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { build } from 'esbuild';
 import { cp, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+// silk-wasm 的 CJS 入口依赖 __filename。使用同一安装版本的 ESM 入口并保留相邻 WASM。
+const resolve_block = createRequire(new URL('../../implementations/blocks/package.json', import.meta.url));
+const silk_dir = path.dirname(resolve_block.resolve('silk-wasm'));
 const result = await build({
   metafile: true,
   absWorkingDir: root,
@@ -12,6 +17,7 @@ const result = await build({
   platform: 'node', format: 'esm', target: 'node24', bundle: true,
   // 直接构建实现源码，避免首次构建依赖尚未生成的 Blocks/Sandbox bin。
   alias: {
+    'silk-wasm': path.join(silk_dir, 'index.mjs'),
     '@downcity/blocks': '../implementations/blocks/src',
     '@downcity/sandbox-native': '../implementations/sandboxes/native/src/index.ts',
   },
@@ -23,3 +29,5 @@ if (Object.keys(result.metafile.inputs).some(file => /(?:^|\/)cli\/src\//.test(f
   throw new Error('City host must build independently of CLI sources');
 }
 await cp(new URL('../../implementations/blocks/readmes/', import.meta.url), new URL('../bin/readmes/', import.meta.url), { recursive: true });
+
+await cp(path.join(silk_dir, 'silk.wasm'), new URL('../bin/local/process/silk.wasm', import.meta.url));

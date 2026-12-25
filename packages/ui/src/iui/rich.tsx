@@ -61,6 +61,8 @@ export function IUIRich({ node, disabled, activate, render }: RichProps) {
       {typeof description === 'string' && <dd className="dc-surface-muted m-0 text-xs leading-5">{description}</dd>}
     </dl>;
   }
+  // Reuse the list row and its original event identity outside collections.
+  if (tag === 'ListItem') return <IUIRich node={{ ...node, tag: 'List', props: {}, children: [node] }} disabled={disabled} activate={activate} render={render} />;
   if (tag !== 'List' && tag !== 'Steps') return null;
   return <List role="group" aria-label={label || undefined}>
     {label && <div className="dc-surface-muted px-3.5 text-xs wrap-anywhere">{label}</div>}

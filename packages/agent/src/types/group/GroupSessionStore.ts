@@ -1,15 +1,11 @@
 /** GroupSession 持久化协议：只描述 GroupSession 所需的底层数据能力。 */
 
-import type { GroupProgress } from "@/types/group/GroupProgress.js";
 import type { GroupMessage } from "@/types/group/Group.js";
-import type { GroupDispatchTurnRecord } from "@/types/group/GroupDispatch.js";
 import type { GroupSessionArchiveResult, GroupSessionCleanArchiveResult } from "@/types/group/GroupSession.js";
 import type { FileSystem } from "@downcity/type";
 
 /** GroupSession 的持久化元数据。 */
 export interface GroupSessionHistoryMeta {
-  /** 仍未收口的请求进度，和待处理消息一起恢复。 */
-  readonly progress?: GroupProgress;
   /** 正在交付的批次。恢复时仅核对已保存的结果，不盲目重做可能有副作用的任务。 */
   readonly delivery?: {
     /** 对应决策记录的唯一标识。 */
@@ -45,8 +41,6 @@ export interface GroupSessionHistoryMeta {
   readonly pending_message_ids?: readonly string[];
   /** pending 集合中已交给成员的触发消息，整轮结束后移除；用于恢复执行中的阅读状态。 */
   readonly dispatched_pending_message_ids?: readonly string[];
-  /** pending_message_ids 的用户消息子集：消息到达时无成员执行或等待交互，消费前保留至少一位回应的兜底资格。 */
-  readonly idle_response_message_ids?: readonly string[];
 }
 
 /** 群消息分页请求。 */
@@ -71,6 +65,10 @@ export interface GroupMessagePage {
 
 /** 单个 GroupSession 的持久化数据视图。 */
 export interface GroupSessionDataStore {
+  /** 接收内联上传，返回群会话持有的文件地址。 */
+  save_attachment?(file: import("@downcity/type").SessionFileContent): Promise<string>;
+  /** 为已选成员读取当前会话持有的附件，返回可投递的 Data URL。 */
+  read_attachment?(file: import("@downcity/type").SessionFileContent): Promise<string>;
   /** 当前 GroupSession 标识。 */
   readonly session_id: string;
   /** 初始化当前 GroupSession 的存储布局。 */
@@ -87,10 +85,6 @@ export interface GroupSessionDataStore {
   write_metadata(metadata: GroupSessionHistoryMeta): Promise<void>;
   /** 在文件锁内合并更新当前 GroupSession metadata。 */
   update_metadata(patch: Partial<GroupSessionHistoryMeta>): Promise<GroupSessionHistoryMeta>;
-  /** 读取当前 GroupSession 中每个 dispatch_id 的最新调度 Turn 快照。 */
-  list_dispatch_turns(): Promise<GroupDispatchTurnRecord[]>;
-  /** 向当前 GroupSession 的调度审计日志追加一个 Turn 状态快照。 */
-  append_dispatch_turn(turn: GroupDispatchTurnRecord): Promise<void>;
 }
 
 /** 精确查询来源的只读结果，生命周期状态不在消费方持久化。 */

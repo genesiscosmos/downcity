@@ -207,9 +207,16 @@ export class AgentSessionStorage implements SessionStorage {
     if (!/^[a-z][a-z0-9_]{0,63}$/u.test(namespace)) throw new Error("session_composer_namespace_invalid");
     return {
       read_checkpoint: async (schema_version) => { await this.initialize(); return await this.options.lease.read({ command: "checkpoint", session_id: this.session_id, namespace, schema_version }); },
-      insert_checkpoint: async (checkpoint) => { await this.initialize(); await this.options.lease.write(this.session_id, { command: "checkpoint_insert", input: {
-        ...checkpoint, operation_id: random_uuid(), session_id: this.session_id, namespace,
-      } }); },
+      read_checkpoint_guard: async (action_id) => {
+        await this.initialize();
+        return await this.options.lease.read({ command: "checkpoint_guard", session_id: this.session_id, action_id });
+      },
+      insert_checkpoint: async (checkpoint, guard, previous_checkpoint_id) => {
+        await this.initialize();
+        await this.options.lease.write(this.session_id, { command: "checkpoint_insert", input: {
+          ...checkpoint, guard, previous_checkpoint_id, operation_id: random_uuid(), session_id: this.session_id, namespace,
+        } });
+      },
     };
   }
   async dispose(): Promise<void> { this.disposed = true; }

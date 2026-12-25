@@ -7,7 +7,8 @@ import path from "node:path";
 import { Town, City, Workspace, LocalStorageProvider } from "@downcity/city";
 import { Agent } from "@downcity/agent";
 import { MockModelClient } from "../../../agent/scripts/ModelClientMock.mjs";
-import { authorize_task_session, task_execution_hooks, TASK_EXECUTION_PROFILE } from "../bin/task/runtime/TaskSessionAuthorization.js";
+import { TaskBlock } from "../bin/task/TaskBlock.js";
+import { authorize_task_session, TASK_EXECUTION_PROFILE } from "../bin/task/runtime/TaskSessionAuthorization.js";
 import { SESSION_HOOK_POINTS } from "@downcity/type";
 import { MemoryJobStore } from "../bin/memory/storage/MemoryJobStore.js";
 import { require_memory_model } from "../bin/memory/application/MemoryModelBinding.js";
@@ -77,10 +78,8 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
   const city = new City({ name: "test", storage, workspaces: [workspace] }).host;
   let host;
   let unauthorized_calls = 0;
-  class AuthorizationBlock {
-    name = "task";
-    session_hooks = task_execution_hooks(() => host);
-    async initialize(context) { host = context; context.system.register_execution_profile({ ...TASK_EXECUTION_PROFILE, resolve: () => ({}) }); }
+  class AuthorizationBlock extends TaskBlock {
+    async initialize(context) { this.lifecycle_context = host = context; context.system.register_execution_profile({ ...TASK_EXECUTION_PROFILE, resolve: () => ({}) }); }
   }
   try {
     const client = new MockModelClient({ id: "shared", generate: async () => ({ text: "authorized" }) });

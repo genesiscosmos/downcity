@@ -7,6 +7,7 @@ export async function open_http_block_channel(
   url: string,
   headers: Headers,
   input: OpenPromptBlockChannel,
+  send: (url: string | URL, init: RequestInit) => Promise<Response> = fetch,
 ): Promise<PromptBlockChannel> {
   const controller = new AbortController();
   const handshake_timer = setTimeout(() => controller.abort(new Error("Block channel ready timeout")), 15000);
@@ -15,7 +16,7 @@ export async function open_http_block_channel(
   let reject_ready!: (error: unknown) => void;
   const ready = new Promise<PromptBlockChannel>((resolve, reject) => { resolve_ready = resolve; reject_ready = reject; });
   void (async () => {
-    const response = await fetch(url, { headers, signal: controller.signal });
+    const response = await send(url, { headers, signal: controller.signal });
     if (!response.ok || !response.body) throw new Error(`Block channel HTTP ${response.status}`);
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -24,7 +25,7 @@ export async function open_http_block_channel(
     const post = async (suffix: string, body?: unknown) => {
       const target = new URL(url);
       target.pathname = target.pathname.replace(/\/events$/, `/${encodeURIComponent(channel_id!)}/${suffix}`);
-      const result = await fetch(target, { method: "POST", headers: new Headers([...headers, ["Content-Type", "application/json"]]), body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
+      const result = await send(target, { method: "POST", headers: new Headers([...headers, ["Content-Type", "application/json"]]), body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) });
       if (!result.ok) throw new Error(`Block channel result HTTP ${result.status}`);
       const payload = await result.json() as { success?: boolean; error?: string };
       if (!payload.success) throw new Error(payload.error || "Block channel request failed");

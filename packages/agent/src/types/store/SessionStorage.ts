@@ -49,8 +49,14 @@ export interface SessionMessageStorageStats {
 export interface SessionDerivedStore {
   /** 读取当前 namespace 和指定格式的最近累计摘要，不加载其他 Session。 */
   read_checkpoint(schema_version: number): Promise<import("../session/ContextCheckpoint.js").ContextCheckpointRow | null>;
-  /** 原子提交累计摘要，存储端验证消息与完整稳定单元边界。 */
-  insert_checkpoint(checkpoint: import("../session/ContextCheckpoint.js").ContextCheckpointRow): Promise<void>;
+  /** 在读取历史前捕获版本，可绑定尚未写入的压缩 Action。 */
+  read_checkpoint_guard(action_id?: string): Promise<import("./AgentSessionConfiguration.js").CheckpointGuard>;
+  /** 原子校验历史版本、前驱和完整稳定单元边界后提交累计摘要。 */
+  insert_checkpoint(
+    checkpoint: import("../session/ContextCheckpoint.js").ContextCheckpointRow,
+    guard: import("./AgentSessionConfiguration.js").CheckpointGuard,
+    previous_checkpoint_id: string | null,
+  ): Promise<void>;
 }
 
 /** 单个 Session 的结构化持久化能力。 */

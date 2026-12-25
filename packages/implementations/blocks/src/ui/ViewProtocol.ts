@@ -32,3 +32,6 @@ export function read_ui_content(part: unknown): string | undefined {
 export function view_renderer_id(part: SessionViewContent): string {
   return read_ui_content(part) === undefined ? part.block_id : "ui";
 }
+
+/** Fixed host recovery intents; no guest values or executable parameters. */
+export const repair_labels = { zh: "请 Agent 重新生成", en: "Ask Agent to regenerate" };

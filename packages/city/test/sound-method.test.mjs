@@ -5,94 +5,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 
-import { Agent } from "@downcity/agent";
-import { City, LocalStorageProvider, Workspace } from "../bin/index.js";
 import {
   add_test_block,
   create_test_block,
 } from "./helpers/CityBlockTestBinding.mjs";
 
-/** 当前测试注入的语音 AI 服务实现。 */
-let current_sound_ai;
-
-/** 创建绑定测试语音服务的 City，并返回其 Agent、Workspace 与调用入口。 */
-async function create_fixture(options = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-sound-method-"));
-  const workspace_path = path.join(root, "workspace");
-  await fs.mkdir(workspace_path, { recursive: true });
-  current_sound_ai = {
-    catalog: async () => ({ all: () => (options.list_models ? options.list_models() : []) }),
-    asr: options.asr,
-    tts: options.tts,
-  };
-  const workspace = new Workspace({ id: "sound_workspace", path: workspace_path });
-  const agent = new Agent({ id: "sound_agent" });
-  const city = new City({
-    name: "test",
-    storage: new LocalStorageProvider(root),
-    workspaces: [workspace],
-    downtown: { user: { ai: current_sound_ai } },
-  }).host;
-  city.agents.add(agent);
-  // block 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
-  await city.blocks.settled();
-  // 动作执行时会用调用环境里的 session_id 解析真实 Session 句柄，
-  // 因此夹具必须创建真实 Session，并把它的标识回填到调用环境。
-  const session = await agent.sessions.create({ workspace });
-  const tools = city.block_tools;
-  return {
-    root,
-    workspace_path,
-    workspace,
-    agent,
-    session,
-    city,
-    tools,
-    /**
-     * 调用一次 ai 工具。
-     *
-     * 关键点（中文）
-     * - 只接受 `{ action: "sound.asr", args }` 形式；工具返回 ActionResult，
-     *   这里只暴露模型侧 output。
-     */
-    call: async ({ action, args } = {}) => {
-      const result = await tools.ai.execute(
-        args === undefined ? { action } : { action, args },
-        {
-          agent_id: agent.id,
-          agent_name: agent.id,
-          agent_description: "",
-          agent_instructions: [],
-          session_id: session.id,
-          session_origin: session.origin,
-          workspace,
-          turn_id: "turn_test",
-          tool_call_id: "call_1",
-          messages: [],
-          // 测试关注声音行为本身，因此提供一个直接放行的审批入口；
-          // 无审批入口时声明 approval 的动作会被拒绝，属于另一条用例。
-          interactions: {
-            request: async () => {
-              throw new Error("sound tests do not expect a pending interaction");
-            },
-            approval: {
-              request: async () => ({ approved: true, auto_approved: true }),
-            },
-          },
-        },
-      );
-      return result.output;
-    },
-    close: async () => {
-      await city.close();
-      await workspace.dispose();
-      await fs.rm(root, { recursive: true, force: true });
-    },
-  };
-}
+import { ai_fixture, model_ref } from "./helpers/AiFixture.mjs";
+const create_fixture = options => ai_fixture("sound", options);
 
 test("ai block 同时承载 image 与 sound 两个动作组", async () => {
   const fixture = await create_fixture({ asr: () => ({ text: "hi" }), tts: () => ({}) });
@@ -152,12 +73,12 @@ test("sound asr 把本地音频转成 data URL", async () => {
   try {
     await fs.writeFile(path.join(fixture.workspace_path, "input.mp3"), "audio-bytes");
     const result = await fixture.call({ action: "sound.asr",
-      args: { model: "asr-1", audio_path: "./input.mp3", language: "en" },
+      args: { model: model_ref("asr-1"), audio_path: "./input.mp3", language: "en" },
     });
     assert.equal(result.data.text, "hello world");
-    assert.match(received.data_url, /^data:audio\/mpeg;base64,/u);
-    assert.equal(received.filename, "input.mp3");
-    assert.equal("audio_path" in received, false);
+    assert.match(received.input.data_url, /^data:audio\/mpeg;base64,/u);
+    assert.equal(received.input.filename, "input.mp3");
+    assert.equal("audio_path" in received.input, false);
   } finally {
     await fixture.close();
   }
@@ -179,7 +100,7 @@ test("sound asr 要求且只接受一个音频来源", async () => {
   }
 });
 
-test("sound asr 未指定模型时取第一个可用 ASR 模型", async () => {
+test("sound asr 未指定模型时选择完整目录中唯一可用 ASR 模型", async () => {
   let received;
   const fixture = await create_fixture({
     list_models: () => [
@@ -196,7 +117,7 @@ test("sound asr 未指定模型时取第一个可用 ASR 模型", async () => {
     await fixture.call({ action: "sound.asr",
       args: { url: "https://example.com/a.mp3" },
     });
-    assert.equal(received.model, "asr-1");
+    assert.equal(received.model.id, "asr-1");
   } finally {
     await fixture.close();
   }
@@ -223,34 +144,39 @@ test("sound tts 要求音频已落盘并只返回本地路径", async () => {
   const fixture = await create_fixture({
     asr: () => ({ text: "hi" }),
     tts: () => ({
-      role: "agent",
-      parts: [{ type: "file", media_type: "audio/mpeg", url: "/tmp/out.mp3" }],
+      role: "assistant",
+      parts: [{ type: "file", media_type: "audio/mpeg", url: "data:audio/mpeg;base64,Zml4dHVyZQ==" }],
     }),
   });
   try {
     const result = await fixture.call({ action: "sound.tts",
-      args: { model: "tts-1", text: "hello", voice: "alloy" },
+      args: { model: model_ref("tts-1"), text: "hello", voice: "alloy" },
     });
-    assert.deepEqual(result.data, { files: ["/tmp/out.mp3"] });
+    assert.equal(result.success, true, result.error);
+    const [file] = result.data.files;
+    assert.deepEqual(result.data, { files: [file] });
+    assert.equal(path.dirname(file), path.join(fixture.root, "blocks", "ai", "data", "agents", "sound_agent", "sound", "results"));
+    assert.match(path.basename(file), /^[a-f0-9]{64}\.mp3$/u);
+    assert.equal(await fs.readFile(file, "utf8"), "fixture");
   } finally {
     await fixture.close();
   }
 });
 
-test("sound tts 拒绝远程或 data URL 音频", async () => {
+test("sound tts 拒绝服务端指定的本地音频路径", async () => {
   const fixture = await create_fixture({
     asr: () => ({ text: "hi" }),
     tts: () => ({
-      role: "agent",
-      parts: [{ type: "file", media_type: "audio/mpeg", url: "https://example.com/out.mp3" }],
+      role: "assistant",
+      parts: [{ type: "file", media_type: "audio/mpeg", url: "/tmp/out.mp3" }],
     }),
   });
   try {
     const result = await fixture.call({ action: "sound.tts",
-      args: { model: "tts-1", text: "hello" },
+      args: { model: model_ref("tts-1"), text: "hello" },
     });
     assert.equal(result.success, false);
-    assert.match(result.error, /must be saved locally/u);
+    assert.match(result.error, /must provide an HTTP\(S\) or data URL/u);
   } finally {
     await fixture.close();
   }
@@ -259,11 +185,11 @@ test("sound tts 拒绝远程或 data URL 音频", async () => {
 test("sound tts 缺少音频 part 时失败", async () => {
   const fixture = await create_fixture({
     asr: () => ({ text: "hi" }),
-    tts: () => ({ role: "agent", parts: [{ type: "text", text: "no audio" }] }),
+    tts: () => ({ role: "assistant", parts: [{ type: "text", text: "no audio" }] }),
   });
   try {
     const result = await fixture.call({ action: "sound.tts",
-      args: { model: "tts-1", text: "hello" },
+      args: { model: model_ref("tts-1"), text: "hello" },
     });
     assert.equal(result.success, false);
     assert.match(result.error, /must contain an audio file part/u);
@@ -310,7 +236,7 @@ test("无 Session 的程序化调用被拒绝式审批端口拦下", async () =>
     // 因此审批不可用，调用被拦下，而不是默默消耗额度。
     const denied = await run({ url: "https://example.com/a.mp3" });
     assert.equal(denied.success, false);
-    assert.match(String(denied.error), /no Session to ask/u);
+    assert.match(String(denied.error), /no approval port|no Turn\/Tool Call identity/u);
   } finally {
     await fixture.close();
   }

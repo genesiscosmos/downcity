@@ -5,6 +5,10 @@
  * SDK 路由复用既有 Agent 与 Session，不提供内部进程状态或本机管理端点。
  */
 
+import type { RecordStore } from '../../rpc/Resources.js';
+import { bind_resources } from '../../rpc/Registry.js';
+import { register_sdk_rpc } from '../../rpc/SdkTransport.js';
+import { attach_rpc } from '../../rpc/Socket.js';
 import { Hono, type Context } from "hono";
 import { authorized_response } from "./AuthorizedResponse.js";
 import { create_city_cors } from "./CityCors.js";
@@ -27,7 +31,7 @@ import type { WorkspaceRuntime } from "@/workspace/index.js";
 /** CityHTTP 实际使用的 City 内部访问能力。 */
 type CityHttpAccess = Pick<
   CityRuntimeAccess,
-  "get_agent" | "list_agents" | "enter_workspace" | "block_scope"
+  "get_agent" | "list_agents" | "list_workspaces" | "enter_workspace" | "block_scope"
 >;
 
 /** 在单一 HTTP 端口暴露 City 的多 Agent transport。 */
@@ -42,7 +46,7 @@ export class CityHTTP {
   private cached_router: Hono | null = null;
   private cached_server: AgentHttpServerHandle | null = null;
 
-  constructor(runtime_access: CityHttpAccess, runtime_options: CityHttpRuntimeOptions = {}) {
+  constructor(runtime_access: CityHttpAccess, runtime_options: CityHttpRuntimeOptions = {}, private readonly open_records?: (scope: string) => RecordStore) {
     this.runtime_access = runtime_access;
     if (runtime_options.public_url !== undefined && !runtime_options.authorize_agent) {
       throw new Error("City HTTP public_url requires an authorize_agent callback");
@@ -60,18 +64,10 @@ export class CityHTTP {
     if (this.cached_router) return this.cached_router;
     const root = new Hono();
     if (this.runtime_options.allowed_origins) root.use("*", create_city_cors(this.runtime_options.allowed_origins));
-    const describe_agent = (agent: import("@downcity/agent").Agent) => ({ id: agent.id, name: agent.name, ...(agent.role ? { role: agent.role } : {}), description: agent.description });
-    root.get("/api/sdk/agents", async (context) => {
-      const agents = this.runtime_access.list_agents();
-      const visible = await Promise.all(agents.map(async (agent) => await this.authorize_agent(agent, context.req.raw) ? describe_agent(agent) : null));
-      return context.json({ success: true, agents: visible.filter((agent) => agent !== null) });
-    });
-    root.get("/api/sdk/agents/:agent_id", async (context) => {
-      const agent = this.runtime_access.get_agent(context.req.param("agent_id"));
-      if (!agent || !await this.authorize_agent(agent, context.req.raw)) return context.json({ success: false, error: "Agent unavailable" }, 404);
-      return context.json({ success: true, agent: describe_agent(agent) });
-    });
-    root.all("/agents/:agent_id/api/sdk/*", async (context) => await this.dispatch_agent(context));
+    // SDK 内部路由只处理已验证的调用，不在 City 的公网路由表重复注册。
+    const sdk = new Hono();
+    register_sdk_rpc(root, sdk);
+    sdk.all("/agents/:agent_id/api/sdk/*", async (context) => await this.dispatch_agent(context));
     root.all("/agents/:agent_id/workspaces/:workspace_id", async (context) => await this.dispatch_workspace(context));
     root.all("/agents/:agent_id/workspaces/:workspace_id/*", async (context) => await this.dispatch_workspace(context));
     if (this.runtime_options.city_router) root.route("/", this.runtime_options.city_router);
@@ -82,7 +78,30 @@ export class CityHTTP {
   /** 返回 City 级 HTTP Server 句柄。 */
   server(): AgentHttpServerHandle {
     if (this.cached_server) return this.cached_server;
-    const handle = create_agent_http_server_handle(this.router());
+    const open = this.open_records ?? (() => { throw Error('Records unavailable'); });
+    const handle = create_agent_http_server_handle(this.router(), server => attach_rpc(server, (request, input) => {
+      const authorize = this.runtime_options.authorize_records;
+      return bind_resources({
+        agents: async () => {
+          const agents = this.runtime_access.list_agents();
+          const visible = await Promise.all(agents.map(async agent => await this.authorize_agent(agent, request) ? agent : null));
+          return visible.filter(agent => agent !== null);
+        },
+        agent: async id => {
+          const agent = this.runtime_access.get_agent(id);
+          return agent && await this.authorize_agent(agent, request) ? agent : null;
+        },
+        workspaces: async () => {
+          const allow = this.runtime_options.authorize_workspace_summary;
+          if (!allow) return null;
+          const projects = this.runtime_access.list_workspaces().filter(item => !item.id.startsWith('agent-main:'));
+          const visible = await Promise.all(projects.map(async ({ id, name }) =>
+            await allow({ workspace_id: id, request }) === true ? { id, name } : null));
+          return visible.filter(item => item !== null);
+        },
+      }, open, async (scope, table, method) =>
+        !!authorize && await authorize({ request, scope, table, method }) === true)(input);
+    }));
     this.cached_server = {
       listen: async options => {
         const host = (options.host || "127.0.0.1").trim().toLowerCase() || "127.0.0.1";

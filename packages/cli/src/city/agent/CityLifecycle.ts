@@ -1,5 +1,4 @@
 /** CLI 与 SDK 通过同一个本机管理通道核实正在运行的实例。 */
-import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build_city_run_args } from "@/city/process/daemon/CliArgs.js";
 import { start_daemon_process } from "@/city/process/daemon/Manager.js";
@@ -10,42 +9,40 @@ import { City } from "@downcity/city";
 
 /** 启动 City；foreground=true 时由当前进程直接持有。 */
 export async function city_on(options: CityDaemonOptions): Promise<void> {
-  const existing_host = await new City().status();
-  if (existing_host.state === "ready") {
-    emitCliBlock({ tone: "info", title: "City is already running", facts: [{ label: "PID", value: String(existing_host.pid) }] });
-    return;
-  }
-  if (existing_host.state !== "offline") throw new CliError({ title: "City is starting" });
-  if (options.foreground) {
-    // 只有前台宿主进程需要装配 City、Block 和监听器。
-    const { run_city_foreground } = await import("./Run.js");
-    await run_city_foreground(options);
-    return;
-  }
-  const host = String(options.host || "127.0.0.1").trim() || "127.0.0.1";
-  const http_port = options.http_port ?? 5314;
-  const rpc_port = options.rpc_port ?? 15314;
-  // daemon meta 不作为资源索引；装配后的实时列表由宿主管理通道读取。
-  const agent_ids: string[] = [];
-  const args = build_city_run_args({ host, http_port, rpc_port });
-  const current_file = fileURLToPath(import.meta.url);
-  const cli_path = path.resolve(path.dirname(current_file), "../../index.js");
+  const city = new City();
   try {
-    const result = await start_daemon_process({
-      cli_path,
-      args,
-      host,
-      http_port,
-      rpc_port,
-      agent_ids,
+    if (options.foreground) {
+      const status = await city.status();
+      if (status.state === 'offline') {
+        const { run_city_foreground } = await import('./Run.js');
+        return await run_city_foreground(options);
+      }
+    }
+    const host = options.host?.trim() || '127.0.0.1';
+    const http_port = options.http_port ?? 5314;
+    const rpc_port = options.rpc_port ?? 15314;
+    let launched_pid: number | undefined;
+    // SDK 决定是否需要启动；CLI 仅为新进程提供现有网关参数。
+    await city.start(async root_path => {
+      if (options.foreground) throw new Error('City exited during startup');
+      const result = await start_daemon_process({
+        root_path, host, http_port, rpc_port, agent_ids: [],
+        cli_path: fileURLToPath(new URL('../../index.js', import.meta.url)),
+        args: build_city_run_args({ host, http_port, rpc_port }),
+      });
+      launched_pid = result.pid;
     });
+    const status = await city.status();
+    if (status.state !== 'ready' || !status.pid) throw new Error('City is not ready');
+    const started = status.pid === launched_pid;
     emitCliBlock({
-      tone: "success",
-      title: "City started",
+      tone: started ? 'success' : 'info', title: started ? 'City started' : 'City is already running',
       facts: [
-        { label: "PID", value: String(result.pid) },
-        { label: "HTTP", value: `http://${host}:${http_port}` },
-        { label: "RPC", value: `rpc://127.0.0.1:${rpc_port}/<agent_id>` },
+        { label: 'PID', value: String(status.pid) },
+        ...(started ? [
+          { label: 'HTTP', value: `http://${host}:${http_port}` },
+          { label: 'RPC', value: `rpc://127.0.0.1:${rpc_port}/<agent_id>` },
+        ] : []),
       ],
     });
   } catch (error) {
@@ -53,7 +50,7 @@ export async function city_on(options: CityDaemonOptions): Promise<void> {
       title: "Failed to start City",
       note: error instanceof Error ? error.message : String(error),
     });
-  }
+  } finally { await city.close(); }
 }
 
 /** 停止握手确认的实例。未开启停止权限的宿主会明确拒绝。 */

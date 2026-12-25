@@ -11,6 +11,7 @@
  * - 不依赖 Workspace FileSystem；具体文件布局仍封装在 Provider/Adapter 内。
  * - Provider 生命周期跟随 City 持有的 MemoryBlock 唯一实例。
  */
+import { hook, type HookInput } from "@downcity/city/block";
 import type { AgentResourceOwner } from "@downcity/city";
 import { MemoryAgentLifecycle } from "./storage/MemoryAgentLifecycle.js";
 import { read_memory_agent_references } from "./storage/MemoryAgentReferences.js";
@@ -23,19 +24,14 @@ import { register_block_model_config_actions } from "../shared/host/BlockModelCo
 import { is_model_reference } from "@downcity/type";
 import type { Command } from "commander";
 import path from "node:path";
-import { type BlockDefinition, create_action } from "@downcity/city/block";
 import type {
+  BlockDefinition,
   BlockJsonValue,
   BlockSessionHooks,
   BlockActions,
   BlockContext,
   BlockLifecycleContext,
 } from "@downcity/city/block";
-import type {
-  SessionSystemContextHookValue,
-  SessionTurnContextHookValue,
-} from "@downcity/agent";
-import { SESSION_HOOK_POINTS } from "@downcity/type";
 import { z } from "zod";
 import { build_memory_block_system_text } from "@/memory/runtime/SystemProvider.js";
 import { MemoryProfile } from "@/memory/runtime/MemoryAgreementProjection.js";
@@ -183,36 +179,35 @@ export class MemoryBlock implements BlockDefinition {
   }
 
   /** 每轮完整加载 Profile，同轮在下一 Step 请求前检查并替换已更正的内容。 */
-  readonly session_hooks: BlockSessionHooks = {
-    pipeline: {
-      [SESSION_HOOK_POINTS.system_context]: [async ({ context, value }) => {
+  declare readonly session_hooks: BlockSessionHooks;
+
+  @hook("session.system_context")
+  async inject_profile({ context, value }: HookInput<"session.system_context">) {
+    try {
+      if (context.session?.kind === MEMORY_SESSION_KIND) return value;
+      await this.provider.assert_ready(resolve_memory_access(context));
+      const blocks = [...value.blocks];
+      const scopes: ProfileScope[] = [{ scope: "user" }, { scope: "agent", agent_id: context.agent.id }];
+      for (const scope of scopes) {
         try {
-        const input = value as unknown as SessionSystemContextHookValue;
-        if (context.session?.kind === MEMORY_SESSION_KIND) return value;
-        await this.provider.assert_ready(resolve_memory_access(context));
-        const blocks = [...input.blocks];
-        const scopes: ProfileScope[] = [{ scope: "user" }, { scope: "agent", agent_id: context.agent.id }];
-        for (const scope of scopes) {
-          try {
-            const core = await this.profile_runtime?.context_block(scope);
-            if (core) blocks.push({ source: "block", name: `memory/${core.name}`, content: mark_profile_snapshot(core),
-              position: scope.scope === "agent" ? "after_instruction" : "before_session" });
-          } catch (error) { throw Object.assign(new Error(String(error)), { code: "SESSION_CONTEXT_REQUIRED" }); }
-        }
-        return { ...input, blocks } as unknown as BlockJsonValue;
-        } catch (cause) { throw Object.assign(new Error(`Memory context unavailable: ${String(cause)}`, { cause }), { code: "SESSION_CONTEXT_REQUIRED" }); }
-      }],
-      [SESSION_HOOK_POINTS.turn_context]: [async ({ context, value }) => {
-        if (!this.profile_runtime || context.session?.kind === MEMORY_SESSION_KIND) return value;
-        try {
-        await this.provider.assert_ready(resolve_memory_access(context));
-        const input = value as unknown as SessionTurnContextHookValue;
-        const updates = await build_profile_updates(this.profile_runtime, context.agent.id, input.system_blocks ?? []);
-        return { ...input, blocks: [...input.blocks, ...updates] } as unknown as BlockJsonValue;
-        } catch (cause) { throw Object.assign(new Error(`Memory context unavailable: ${String(cause)}`, { cause }), { code: "SESSION_CONTEXT_REQUIRED" }); }
-      }],
-    },
-  };
+          const core = await this.profile_runtime?.context_block(scope);
+          if (core) blocks.push({ source: "block", name: `memory/${core.name}`, content: mark_profile_snapshot(core),
+            position: scope.scope === "agent" ? "after_instruction" : "before_session" });
+        } catch (error) { throw Object.assign(new Error(String(error)), { code: "SESSION_CONTEXT_REQUIRED" }); }
+      }
+      return { ...value, blocks };
+    } catch (cause) { throw Object.assign(new Error(`Memory context unavailable: ${String(cause)}`, { cause }), { code: "SESSION_CONTEXT_REQUIRED" }); }
+  }
+
+  @hook("session.turn_context")
+  async update_profile({ context, value }: HookInput<"session.turn_context">) {
+    if (!this.profile_runtime || context.session?.kind === MEMORY_SESSION_KIND) return value;
+    try {
+      await this.provider.assert_ready(resolve_memory_access(context));
+      const updates = await build_profile_updates(this.profile_runtime, context.agent.id, value.system_blocks ?? []);
+      return { ...value, blocks: [...value.blocks, ...updates] };
+    } catch (cause) { throw Object.assign(new Error(`Memory context unavailable: ${String(cause)}`, { cause }), { code: "SESSION_CONTEXT_REQUIRED" }); }
+  }
 
   /** 启动当前 City 唯一的 Memory Provider，并注册界面管理 actions。 */
   async initialize(context: BlockLifecycleContext): Promise<void> {

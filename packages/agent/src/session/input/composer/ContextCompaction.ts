@@ -1,20 +1,21 @@
 /**
  * 单次 Session 摘要执行器。
- * 固定旧摘要与稳定历史，按摘要请求的实际容量选取最长完整前缀。仅成功尝试的完整边界
+ * 固定旧摘要与稳定历史，按普通请求水位规划最短完整前缀。仅成功尝试的完整边界
  * 和非空摘要一起提交，失败、取消、未完成输出都不推进 checkpoint。
  * 窗口未知时只响应手动压缩或 Provider 超限恢复，不进行窗口预算裁剪。
  */
 import { ModelStreamFailure } from "@/model/ModelStreamFailure.js";
 import { project_summary_part } from "@/model/messages/SessionModelMessages.js";
 import { generate_model_once } from "@/model/ModelGenerate.js";
-import { execute_model_request } from "@/model/ModelRequestRunner.js";
+import { execute_model_request, MODEL_RECOVERY_TIMEOUT_MS } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
 import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
-import { collect_retained_inputs } from "./ContextRetention.js";
+import { provider_cache_diagnostic } from "@/session/runner/RequestCache.js";
+import { plan_context } from "./ContextPlan.js";
 import { render_summary_text } from "./ContextSummaryText.js";
 import { collect_stable_units } from "./AdaptiveContextParts.js";
 import { insert_checkpoint, read_latest_checkpoint } from "./AdaptiveContextCheckpoint.js";
-import { build_session_summary_messages, CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS } from "./ContextSummaryPrompts.js";
+import { build_session_summary_messages, MAX_SUMMARY_OUTPUT_TOKENS } from "./ContextSummaryPrompts.js";
 
 import { estimate_context_tokens } from "./ContextTokenBudget.js";
 
@@ -24,20 +25,56 @@ const CONTEXT_SAFETY_TOKENS = 2_048;
 /** 受模型请求的共同恢复时限约束，首轮也计入次数。 */
 const MAX_SUMMARY_ATTEMPTS = 3;
 
+/** 为缩批保留时间，所有尝试仍共享模型执行器的总时限。 */
+const SUMMARY_ATTEMPT_MS = 300_000;
+
+/** 已达到输出上限的部分摘要不能落库；允许缩小输入后重新生成。 */
+class SummaryLengthFailure extends ModelStreamFailure {
+  constructor() {
+    super({ code: "provider_error", message: "Context summary reached its output limit", retryable: true }, true);
+  }
+}
+
 /** 活动尾部由稳定单元选择器保护，已覆盖的原文由独立保留策略选择。 */
 export async function compact_context(input: SessionContextAdvanceInput, composer_name: string): Promise<boolean> {
+  const started = performance.now();
+  const elapsed = () => Math.ceil(performance.now() - started);
   const model = input.model;
   if (!model) return false;
   input.abort_signal?.throwIfAborted();
   const window = input.context_window ?? model.context_window;
+  const output_limit = window && window > 0
+    ? Math.min(MAX_SUMMARY_OUTPUT_TOKENS, Math.max(1, Math.floor(window / 4)))
+    : MAX_SUMMARY_OUTPUT_TOKENS;
   const budget = window && window > 0
-    ? window - CONTEXT_SUMMARY_OUTPUT_RESERVE_TOKENS - Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(window * 0.05))
+    ? window - output_limit - Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(window * 0.05))
     : null;
   // 无窗口时缺少主动压缩依据；手动请求与上游明确超限仍可选择稳定历史生成摘要。
   if (budget === null && (input.trigger === "request_budget" || input.trigger === "usage_pressure")) return false;
   const checkpoint = await read_latest_checkpoint(input.derived);
+  const guard = input.checkpoint_guard;
+  if (!guard) throw new Error("Missing context checkpoint guard");
+  const stable = collect_stable_units(input.history, checkpoint);
+  if (!stable.length) return false;
+  const plan = await plan_context(input, checkpoint, stable, output_limit);
+  if (!plan) return false;
+  const generation = checkpoint?.checkpoint_id ?? "original";
+  const snapshot = input.request_snapshot!;
+  const thrashing_count = input.trigger === "usage_pressure"
+    ? snapshot.cooldown.observe(generation, model.id, snapshot.base.context_window, plan.before) : 0;
+  if (thrashing_count) {
+    const boundary = stable[plan.count - 1]!;
+    await report(input, {
+      phase: "skipped", model_id: model.id, prefix_generation: generation, thrashing_count,
+      pre_compaction_estimated_tokens: plan.before, target_input_tokens: plan.target,
+      attempt: 0, unit_count: 0, input_characters: 0, input_message_count: 0, estimated_input_tokens: 0,
+      input_budget: budget, from_message_sequence: stable[0]!.message.sequence,
+      through_message_sequence: boundary.message.sequence, through_part_sequence: boundary.part.sequence,
+    });
+    return false;
+  }
   const units: ContextSummaryUnit[] = [];
-  for (const candidate of collect_stable_units(input.history, checkpoint)) {
+  for (const candidate of stable.slice(0, plan.count)) {
     input.abort_signal?.throwIfAborted();
     const records: string[] = [];
     for (const part of candidate.parts) {
@@ -45,79 +82,126 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
       const text = render_summary_text(projected);
       if (text.trim()) records.push(text);
     }
-    // 同一 Step 的多个 Tool 结果保持为一个单元，任何选取和预算裁剪都不能拆开。
-    if (records.length) units.push({ ...candidate, text: records.join("\n\n") });
+    units.push({ ...candidate, text: records.join("\n\n") });
   }
-  if (units.length === 0) return false;
-  const summary = checkpoint?.summary ?? "";
-  let target = units.length;
+  if (!units.some(unit => unit.text)) return false;
+  let summary = checkpoint?.summary ?? "";
+  let attempts = 0;
+  let offset = 0;
+  let batch = 0;
   input.abort_signal?.throwIfAborted();
   await input.on_advance_start?.();
-  const { boundary, diagnostic, text } = await execute_model_request({
-    request_kind: "history_compaction",
-    abort_signal: input.abort_signal,
-    on_failure: input.on_model_request_failure,
-    max_attempts: MAX_SUMMARY_ATTEMPTS,
-    should_retry: error => {
-      // 只有明确超限才缩小已测量的选区；瞬时错误重试原请求，不无故丢掉历史。
-      if (error.code === "context_length_exceeded") {
-        if (target <= 1) return false;
-        target = Math.floor(target / 2);
-        return true;
+  // 分批结果仅存在于内存。不同批次、缩批和瞬时错误共用次数与截止时间。
+  while (offset < units.length && attempts < MAX_SUMMARY_ATTEMPTS) {
+    const remaining_ms = MODEL_RECOVERY_TIMEOUT_MS - elapsed();
+    if (remaining_ms <= 0) throw new Error("Compact recovery budget exhausted");
+    batch++;
+    let target = units.length - offset;
+    const { diagnostic, text } = await execute_model_request({
+      request_kind: "history_compaction",
+      abort_signal: input.abort_signal,
+      on_failure: input.on_model_request_failure,
+      max_attempts: MAX_SUMMARY_ATTEMPTS - attempts,
+      recovery_timeout_ms: remaining_ms,
+      should_retry: error => {
+        // 只缩小本次完整前缀；剩余原文仍交给下一轮预检。
+        if (error.code === "context_length_exceeded" || error.code === "provider_timeout" || error instanceof SummaryLengthFailure) {
+          if (target <= 1) return false;
+          target = Math.floor(target / 2);
+          return true;
+        }
+        return error.status_code === undefined
+          ? !/\b(?:HTTP|status)\s*:?\s*(?:400|401|403|404|422)\b/i.test(error.message)
+          : ![400, 401, 403, 404, 422].includes(error.status_code);
+      },
+      execute_attempt: async signal => {
+        attempts++;
+        const { messages, boundary, estimated_input_tokens, unit_count } = fit_summary(summary, units.slice(offset), target, budget, output_limit);
+        target = unit_count;
+        const diagnostic: ContextCompactionDiagnostic = {
+          model_id: model.id, phase: "request", attempt: attempts, unit_count, batch,
+          compaction_latency_ms: elapsed(), prefix_generation: generation,
+          pre_compaction_estimated_tokens: plan.before, fixed_request_tokens: plan.fixed, target_input_tokens: plan.target,
+          input_characters: messages.flatMap(message => message.content)
+            .reduce((count, part) => count + (part.type === "text" ? part.text.length : 0), 0),
+          estimated_input_tokens, input_message_count: messages.length, input_budget: budget,
+          from_message_sequence: units[offset]!.message.sequence,
+          through_message_sequence: boundary.message.sequence,
+          through_part_sequence: boundary.part.sequence,
+        };
+        await report(input, diagnostic);
+        const timeout = AbortSignal.timeout(SUMMARY_ATTEMPT_MS);
+        const attempt_signal = AbortSignal.any([signal, timeout]);
+        try {
+          attempt_signal.throwIfAborted();
+          const result = await generate_model_once(model, { messages, max_output_tokens: output_limit }, attempt_signal);
+          attempt_signal.throwIfAborted();
+          Object.assign(diagnostic, provider_cache_diagnostic(result.usage));
+          if (result.tool_calls.length) throw new Error("Context summary cannot contain tool calls");
+          if (result.finish_reason === "length") throw new SummaryLengthFailure();
+          if (result.finish_reason !== "stop") throw new Error(`Context summary was not completed (finish_reason=${result.finish_reason})`);
+          const text = result.text.trim();
+          if (!text) throw new Error("Context summary model returned an empty result");
+          validate_summary(text);
+          return { diagnostic, text };
+        } catch (cause) {
+          const error = timeout.aborted && !signal.aborted
+            ? new ModelStreamFailure({ code: "provider_timeout", timeout_phase: "total", retryable: true,
+                message: `Context summary attempt timed out after ${SUMMARY_ATTEMPT_MS} ms` }, false)
+            : cause;
+          await report(input, {
+            ...diagnostic, phase: "failed", compaction_latency_ms: elapsed(), error: String(error),
+            ...(error instanceof ModelStreamFailure ? { error_code: error.code, provider_request_id: error.provider_request_id } : {}),
+          });
+          throw error;
+        }
+      },
+    });
+    offset += diagnostic.unit_count;
+    summary = text;
+    const candidate = await plan.candidate(offset, text);
+    const after = (await plan.measure(candidate)).estimated_input_tokens;
+    Object.assign(diagnostic, { post_compaction_estimated_tokens: after, compaction_latency_ms: elapsed() });
+    input.abort_signal?.throwIfAborted();
+    if (after > plan.target) {
+      if (offset < units.length && attempts < MAX_SUMMARY_ATTEMPTS) {
+        await report(input, { ...diagnostic, phase: "staged" });
+        continue;
       }
-      return error.status_code === undefined
-        ? !/\b(?:HTTP|status)\s*:?\s*(?:400|401|403|404|422)\b/i.test(error.message)
-        : ![400, 401, 403, 404, 422].includes(error.status_code);
-    },
-    execute_attempt: async (signal, attempt) => {
-      const { messages, boundary, estimated_input_tokens, unit_count } = fit_summary(summary, units, target, budget);
-      target = unit_count;
-      const diagnostic: ContextCompactionDiagnostic = {
-        model_id: model.id, phase: "request", attempt, unit_count,
-        input_characters: messages.flatMap(message => message.content)
-          .reduce((count, part) => count + (part.type === "text" ? part.text.length : 0), 0),
-        estimated_input_tokens, input_message_count: messages.length, input_budget: budget,
-        from_message_sequence: units[0]!.message.sequence,
-        through_message_sequence: boundary.message.sequence,
-        through_part_sequence: boundary.part.sequence,
-      };
-      await report(input, diagnostic);
-      try {
-        signal.throwIfAborted();
-        const result = await generate_model_once(model, { messages }, signal);
-        signal.throwIfAborted();
-        if (result.finish_reason !== "stop") throw new Error(`Context summary was not completed (finish_reason=${result.finish_reason})`);
-        const text = result.text.trim();
-        if (!text) throw new Error("Context summary model returned an empty result");
-        return { boundary, diagnostic, text };
-      } catch (error) {
-        await report(input, {
-          ...diagnostic, phase: "failed", error: String(error),
-          ...(error instanceof ModelStreamFailure ? { error_code: error.code, provider_request_id: error.provider_request_id } : {}),
-        });
-        throw error;
-      }
-    },
-  });
-  // 写入不在模型重试范围内，存储失败不能触发重新生成。
-  input.abort_signal?.throwIfAborted();
-  const retained = await collect_retained_inputs(checkpoint?.retained ?? [], units, boundary);
-  input.abort_signal?.throwIfAborted();
-  await insert_checkpoint(input.derived, {
-    retained,
-    through_message_id: boundary.message.message_id,
-    through_message_sequence: boundary.message.sequence,
-    through_part_sequence: boundary.part.sequence,
-    summary: text,
-  });
-  await report(input, { ...diagnostic, phase: "completed" });
-  return true;
+      await report(input, { ...diagnostic, phase: "failed", error_code: "insufficient_savings",
+        error: `Candidate input ${after} exceeds target ${plan.target}` });
+      return false;
+    }
+    // 存储失败绝不触发摘要模型重试。
+    const boundary = units[offset - 1]!;
+    try {
+      await insert_checkpoint(input.derived, candidate, guard, checkpoint?.checkpoint_id ?? null);
+    } catch (cause) {
+      input.abort_signal?.throwIfAborted();
+      const error = `Failed to save context summary at message ${boundary.message.sequence}, part ${boundary.part.sequence}: ${String(cause)}`;
+      await report(input, { ...diagnostic, phase: "failed", error, error_code: "checkpoint_write_failed" });
+      throw new Error(error, { cause });
+    }
+    await report(input, { ...diagnostic, phase: "completed" });
+    return true;
+  }
+  return false;
 }
 
+/** 约束摘要结构与边界，拒绝省略章节、嵌入伪造的摘要结束标签或无内容的输出。 */
+function validate_summary(text: string): void {
+  const sections = text.split(/^#{2} /m);
+  const headings = ["Goal", "Constraints", "Progress", "Key Decisions", "Next Steps", "Critical Context"];
+  if (sections.length !== headings.length + 1 || sections[0]!.trim() || /<\/?session-context-summary>/i.test(text)
+    || headings.some((name, index) => {
+      const [heading, ...body] = sections[index + 1]!.split("\n");
+      return heading?.trim() !== name || !body.join("\n").trim();
+    })) throw new Error("Invalid structured context summary");
+}
 /** 先尝试完整目标；确实超预算才二分查找可容纳的最长前缀，避免逐条裁剪并重复序列化。 */
-function fit_summary(summary: string, units: readonly ContextSummaryUnit[], target: number, budget: number | null) {
+function fit_summary(summary: string, units: readonly ContextSummaryUnit[], target: number, budget: number | null, output_limit: number) {
   const build = (count: number) => {
-    const messages = build_session_summary_messages(summary, units.slice(0, count).map(unit => unit.text));
+    const messages = build_session_summary_messages(summary, units.slice(0, count).map(unit => unit.text), output_limit);
     const estimated_input_tokens = estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16;
     return { messages, estimated_input_tokens, unit_count: count, boundary: units[count - 1]! };
   };

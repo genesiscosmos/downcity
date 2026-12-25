@@ -13,12 +13,8 @@ import { action_id, activity_tone, failure_text, input_args, is_chinese, output_
 /** 允许有专用正文的动作；列表与停止动作保持单行。 */
 const detail_actions = new Set(["exec", "session_start", "session_send", "session_read"]);
 
-/** 原始输入可能经私密替换；无法确定回显可公开时隐藏 send 输出。 */
-function private_send(props: BlockActivityProps): boolean {
-  if (action_id(props) !== "session_send") return false;
-  const input = text_value(input_args(props).input);
-  return !input || input.length > 4096 || /\$\{secrets\.|\[redacted\]|\[private\]|<redacted>|\*{3,}/i.test(input);
-}
+import { private_send, safe_terminal_text } from "./ShellDisplay.js";
+export { shell_send_display } from "./ShellDisplay.js";
 
 /** 只接受实际数值退出码；null 表示进程尚未结束。 */
 function exit_code(props: BlockActivityProps): number | undefined {
@@ -35,33 +31,6 @@ function shell_tone(props: BlockActivityProps): BlockActivityDescription["tone"]
   if (data.success === false || ["denied", "rejected"].includes(text_value(data.approval_status))) return "failed";
   if (command_action && (exit_code(props) !== undefined && exit_code(props) !== 0 || ["failed", "killed"].includes(text_value(data.status)))) return "failed";
   return "complete";
-}
-
-/** 清除终端控制序列与已知 send 回显；私密占位输入无法与实际值比对时隐藏全部原文。 */
-function safe_terminal_text(props: BlockActivityProps, text: string): string {
-  if (private_send(props)) return "";
-  // 多取一个最大输入长度的余量，先清除完整回显再截断，避免截断处漏出半段输入。
-  let output = text.slice(0, 28_096).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
-  if (action_id(props) === "session_send") {
-    const input = text_value(input_args(props).input).trim();
-    // 逐行处理 PTY 的 CRLF 回显；同时移除不带换行的整段已知输入。
-    for (const fragment of [input, ...input.split(/\r?\n/)].filter(Boolean)) {
-      output = output.split(fragment).join(is_chinese(props.locale) ? "[输入已隐藏]" : "[input hidden]");
-    }
-  }
-  return output.slice(0, 24_000);
-}
-
-/** 宿主在跨进程前复用相同的回显保护；不向展示端发送真实 stdin。 */
-export function shell_send_display(tool: BlockActivityProps["tool"]) {
-  const props = { tool, locale: "en" };
-  const output = safe_terminal_text(props, text_value(output_data(props).output));
-  const error = safe_terminal_text(props, failure_text(props));
-  return {
-    input: { action: "session_send", args: { input: "[input hidden]" } },
-    ...(output ? { output: { data: { output } } } : {}),
-    ...(error ? { error } : {}),
-  };
 }
 
 /** 轻量描述只选择命令或列表数量，绝不读取 stdin 作为摘要。 */

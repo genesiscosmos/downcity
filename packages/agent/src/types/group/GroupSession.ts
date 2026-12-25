@@ -1,28 +1,12 @@
 /** GroupSession 的公开领域类型：一次 Group 的独立群聊上下文。 */
 
 import type { AgentSession } from "@/types/agent/SessionActor.js";
-import type { GroupMessage } from "@/types/group/Group.js";
+import type { GroupEvent, GroupMessage } from "./GroupEvent.js";
 import type { Agent } from "@/agent/Agent.js";
 import type { WorkspaceRuntime } from "@downcity/type";
-import type { RespondSessionInteractionInput, SessionInteractionRequest } from "@downcity/type";
+import type { RespondSessionInteractionInput } from "@downcity/type";
 
-/** Group 成员运行态。 */
-export interface GroupMemberRuntime {
-  /** 成员 Agent 标识。 */
-  readonly agent_id: string;
-  /** 当前是否正在执行。 */
-  readonly running: boolean;
-}
-
-/** Group 运行阶段。 */
-export type GroupStatusPhase = "idle" | "dispatching" | "dispatched" | "executing" | "stopped" | "failed";
-
-/** GroupSession 的统一实时事件。 */
-export type GroupEvent =
-  | { /** 事件类型。 */ readonly type: "message"; /** 新增的共享消息。 */ readonly message: GroupMessage }
-  | { /** 事件类型。 */ readonly type: "title"; /** 当前 GroupSession 最新的 canonical 标题。 */ readonly title: string }
-  | { /** 事件类型。 */ readonly type: "interaction"; /** 发起交互的成员 Agent。 */ readonly agent_id: string; /** 成员 Session 的交互请求。 */ readonly request: SessionInteractionRequest }
-  | { /** 事件类型。 */ readonly type: "status"; /** 当前群聊轮次。 */ readonly turn_id?: string; /** 当前轮次对应的消息标识。 */ readonly message_id?: string; /** 当前运行阶段。 */ readonly phase: GroupStatusPhase; /** Dispatch 完成后实际接受消息的成员标识。 */ readonly dispatched_member_ids?: readonly string[]; /** 成员运行态快照。 */ readonly members: readonly GroupMemberRuntime[] };
+export type { GroupMemberRuntime, GroupStatusPhase, GroupEvent } from "./GroupEvent.js";
 
 /** Group 事件订阅回调。 */
 export type GroupEventSubscriber = (event: GroupEvent) => void | Promise<void>;
@@ -43,7 +27,7 @@ export interface GroupPromptResult {
 /** 向 GroupSession 发言的输入。 */
 export interface GroupPromptInput {
   /** 用户消息正文。 */
-  readonly query: string;
+  readonly query: string | readonly import("@downcity/type").SessionModelUserContent[];
   /** 结构化点名；重试必须沿用同一份身份快照。 */
   readonly mentions?: GroupMessage["mentions"];
   /** 可选的业务请求身份；同一会话重试相同正文时复用，避免重复写入或调度。 */
@@ -125,6 +109,8 @@ export interface GroupSessionContract {
   rename(title: string): Promise<string>;
   /** 立即追加用户消息并开始异步群聊调度。 */
   prompt(input: GroupPromptInput): Promise<GroupPromptResult>;
+  /** 以公开失败 ID 恢复单个成员；不能由客户端指定成员、正文或私人执行身份。 */
+  retry_member(message_id: string): Promise<void>;
   /** 读取共享消息事实快照。 */
   messages(): Promise<readonly GroupMessage[]>;
   /** 订阅共享消息。 */
@@ -144,6 +130,10 @@ export interface GroupSession extends GroupSessionContract {}
 
 /** GroupSession 集合公开能力。 */
 export interface GroupSessions {
+  /** 返回当前已加载的群聊，不创建、不恢复历史。 */
+  peek(session_id: string): GroupSession | undefined;
+  /** 只查内存中的恢复绑定，不因读取历史创建或恢复群会话。 */
+  can_retry_member(session_id: string, message_id: string): boolean;
   /** 打开 Group 固定自身会话；标识等于 group_id，不存在时创建。Workspace 由宿主提供。 */
   self(input?: GroupSessionCreateInput): Promise<GroupSession>;
   /** 创建一个新的群聊上下文，标识由集合内部生成。 */
@@ -180,8 +170,6 @@ export interface GroupSessionRuntimeContext {
   readonly members: readonly Agent[];
   /** 当前 Group 的协作说明。 */
   readonly instruction?: string;
-  /** 当前 Group 的消息调度策略。 */
-  readonly dispatch_strategy: import("@/types/group/DispatchStrategy.js").DispatchStrategy;
   /** 当前 Group 的稳定标识。 */
   readonly group_id: string;
   /** 当前 Group 的展示名称。 */

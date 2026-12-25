@@ -1,4 +1,4 @@
-/** Group 成员选择、整轮执行、持久化、恢复与取消回归测试。 */
+/** Group 成员自主响应、整轮执行、持久化、恢复与取消回归测试。 */
 import test from "node:test";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -42,18 +42,18 @@ async function wait_for_group_title(group_session, timeout_ms = 1000) {
   });
 }
 
-// 测试专用策略：生产代码不再提供隐式规则调度，行为测试显式注入最小策略。
-const test_dispatch_strategy = {
-  decide_dispatch({ trigger, current_message, members }) {
-    if (trigger === "auto") return create_test_decision();
-    const collective = /你们|大家|各自|分别|同时|一起|所有人/.test(current_message.text);
-    const selected_members = collective ? members : members.slice(0, 1);
-    return create_test_decision(selected_members.map((member) => member.agent_id));
-  },
-};
+// 默认只回应用户输入；针对成员间的协作，各自按可见消息决定是否发言。
+class TestAgent extends Agent {
+  accepts = ({ incoming }) => incoming.some(message => message.sender_type === "user");
 
-function create_test_decision(member_ids = []) {
-  return { member_ids };
+  get decision_model() {
+    return {
+      decision: async ({ state, questions }, signal) => {
+        const value = await this.accepts(JSON.parse(state.text), signal);
+        return { answers: [{ question_id: questions[0].id, value }] };
+      },
+    };
+  }
 }
 
 class RecordingSession extends Session {
@@ -72,20 +72,20 @@ class RecordingSession extends Session {
 test("Group broadcasts user messages and collects member replies", async () => {
   RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const architect = new Agent({ id: "architect", session_class: RecordingSession });
-  const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
+  const architect = new TestAgent({ id: "architect", session_class: RecordingSession });
+  const reviewer = new TestAgent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
   city.agents.add(reviewer);
-  const group = new Group({ id: "delivery", members: [architect, reviewer], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "delivery", members: [architect, reviewer] });
   city.groups.add(group);
   const group_session = await group.sessions.create();
   const prompt_result = await group_session.prompt({ query: "大家分别 analyze payment" });
   assert.equal(prompt_result.success, true);
   assert.match(prompt_result.turn_id, /^group-turn-/);
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), ["architect", "reviewer"]);
-  assert.deepEqual((await group_session.messages()).map((message) => [message.sender_type, message.sender_id, message.text]), [
-    ["user", "user", "大家分别 analyze payment"],
+  const [user, ...replies] = await wait_for_group_idle(group_session);
+  assert.deepEqual(RecordingSession.created.map(entry => entry.agent_id).sort(), ["architect", "reviewer"]);
+  assert.deepEqual([user.sender_type, user.sender_id, user.text], ["user", "user", "大家分别 analyze payment"]);
+  assert.deepEqual(replies.map(message => [message.sender_type, message.sender_id, message.text]).sort(), [
     ["agent", "architect", "reply:architect"],
     ["agent", "reviewer", "reply:reviewer"],
   ]);
@@ -95,116 +95,85 @@ test("Group broadcasts user messages and collects member replies", async () => {
   await city.close();
 });
 
-test("Group decision selects responders and receives the whole completed round", async () => {
+test("成员分别判断用户输入和同轮其他成员的公开回复", async () => {
   RecordingSession.created = [];
-  const calls = [];
-  const model = {
-    async decision(input) {
-      calls.push(input);
-      return { answers: input.questions.map((question) => ({
-        question_id: question.id,
-        value: JSON.parse(question.id)[0] === (calls.length === 1 ? "parallel" : "complete"),
-        probability: 0.9,
-      })) };
-    },
-  };
   const city = new City({ name: "test" }).host;
-  const architect = new Agent({ id: "architect", name: "架构师", description: "系统设计", session_class: RecordingSession });
-  const reviewer = new Agent({ id: "reviewer", name: "审查员", description: "代码审查", session_class: RecordingSession });
-  city.agents.add(architect);
-  city.agents.add(reviewer);
-  const group = new Group({ id: "decision-group", instruction: "交付可靠的软件变更", model, members: [architect, reviewer] });
+  const members = ["architect", "reviewer"].map(id => new TestAgent({ id, session_class: RecordingSession }));
+  const calls = [];
+  for (const member of members) {
+    city.agents.add(member);
+    member.accepts = state => {
+      calls.push(state);
+      return state.incoming[0].sender_type === "user";
+    };
+  }
+  const group = new Group({ id: "decision-group", instruction: "交付可靠的软件变更", members });
   city.groups.add(group);
   const session = await group.sessions.create();
   await session.prompt({ query: "大家评审方案" });
   await wait_for_group_idle(session);
-  assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), ["architect", "reviewer"]);
-  assert.equal(calls.length, 2);
-  assert.ok(calls[0].questions.some(item => JSON.parse(item.id)[0] === "parallel"));
-  assert.ok(calls[1].questions.some(item => JSON.parse(item.id)[0] === "complete"));
-  const first_state = JSON.parse(calls[0].state.text);
-  assert.equal(first_state.group.instruction, "交付可靠的软件变更");
-  assert.equal(first_state.pending_messages.length, 1);
-  const second_state = JSON.parse(calls[1].state.text);
-  assert.deepEqual(second_state.pending_messages.map((message) => message.sender_id), ["architect", "reviewer"]);
+  assert.deepEqual(RecordingSession.created.map(entry => entry.agent_id).sort(), ["architect", "reviewer"]);
+  for (const member of members) {
+    const decisions = calls.filter(state => state.self.id === member.id);
+    const peer = members.find(other => other !== member);
+    assert.deepEqual(decisions.map(state => state.incoming.map(message => message.text)), [
+      ["大家评审方案"], [`reply:${peer.id}`],
+    ]);
+    assert.equal(decisions[0].instruction, "交付可靠的软件变更");
+    assert.equal(decisions[1].history[0].text, "大家评审方案");
+  }
   assert.doesNotMatch(RecordingSession.created[0].query, /Assignment:/);
   await city.close();
 });
 
-test("Idle user input selects one fallback member and empty auto selection ends", async () => {
+test("成员拒绝或缺少判断模型时保留用户输入，不指定兜底成员", async () => {
   RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "empty-agent", session_class: RecordingSession });
-  city.agents.add(agent);
-  const group = new Group({ id: "empty-group", members: [agent], model: {
-    decision: async (input) => ({ answers: input.questions.map(({ id }) => ({ question_id: id, value: false, probability: 0.9 })) }),
-  } });
+  const silent = new TestAgent({ id: "silent", session_class: RecordingSession });
+  silent.accepts = () => false;
+  const offline = new Agent({ id: "offline", session_class: RecordingSession });
+  city.agents.add(silent);
+  city.agents.add(offline);
+  const group = new Group({ id: "quiet", members: [silent, offline] });
   city.groups.add(group);
   const session = await group.sessions.create();
-  await session.prompt({ query: "已经完成" });
-  await wait_for_group_idle(session);
-  assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), ["empty-agent"]);
-  assert.deepEqual((await session.messages()).map((message) => message.sender_type), ["user", "agent"]);
+  await session.prompt({ query: "hello" });
+  assert.deepEqual((await wait_for_group_idle(session)).map(message => message.text), ["hello"]);
+  assert.deepEqual(RecordingSession.created, []);
   await city.close();
 });
 
-test("Custom dispatch rejects unknown and duplicate members", async () => {
-  for (const member_ids of [["unknown"], ["known", "known"]]) {
-    RecordingSession.created = [];
-    const city = new City({ name: "test" }).host;
-    const agent = new Agent({ id: "known", session_class: RecordingSession });
-    city.agents.add(agent);
-    const group = new Group({ id: "invalid-group", members: [agent], dispatch_strategy: {
-      decide_dispatch: () => ({ member_ids }),
-    } });
-    city.groups.add(group);
-    const session = await group.sessions.create();
-    await session.prompt({ query: "请回答" });
-    await wait_for_group_idle(session);
-    assert.deepEqual(RecordingSession.created, []);
-    assert.match((await session.messages()).at(-1).text, /unknown or duplicate member/);
-    await city.close();
-  }
-});
-
-test("Group 没有 model 且未注入策略时记录调度失败", async () => {
+test("重复点名只触发一次，未点名的成员仍可独立判断", async () => {
+  RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "model-required-agent", session_class: RecordingSession });
-  city.agents.add(agent);
-  const group = new Group({ id: "model-required-group", members: [agent] });
+  const named = new Agent({ id: "named", session_class: RecordingSession });
+  const peer = new TestAgent({ id: "peer", session_class: RecordingSession });
+  city.agents.add(named);
+  city.agents.add(peer);
+  const group = new Group({ id: "mentions", members: [named, peer] });
   city.groups.add(group);
-  const group_session = await group.sessions.create();
-
-  await group_session.prompt({ query: "请回答" });
-  await wait_for_group_idle(group_session);
-
-  assert.deepEqual((await group_session.messages()).map((message) => message.text), [
-    "请回答",
-    "Group requires a configured decision model for dispatch",
-  ]);
+  const session = await group.sessions.create();
+  const mention = { agent_id: named.id, name: named.id };
+  await session.prompt({ query: "@named @named", mentions: [mention, mention] });
+  await wait_for_group_idle(session);
+  assert.deepEqual(RecordingSession.created.map(entry => entry.agent_id).sort(), ["named", "peer"]);
   await city.close();
 });
 
-test("Decision failures and incomplete answers stop dispatch without implicit fallback", async () => {
-  const models = [
-    { decision: async () => { throw new Error("decision unavailable"); } },
-    { decision: async () => ({ answers: [] }) },
-    { decision: async (input) => ({ answers: input.questions.map(({ id }) => ({ question_id: id, value: "true", probability: 0.9 })) }) },
-  ];
-  for (const model of models) {
-    RecordingSession.created = [];
-    const city = new City({ name: "test" }).host;
-    const agent = new Agent({ id: "known", session_class: RecordingSession });
-    city.agents.add(agent);
-    const group = new Group({ id: "failure-group", model, members: [agent] });
-    city.groups.add(group);
-    const session = await group.sessions.create();
-    await session.prompt({ query: "请回答" });
-    await wait_for_group_idle(session);
-    assert.deepEqual(RecordingSession.created, []);
-    assert.equal((await session.messages()).at(-1).sender_type, "system");
-    await city.close();
-  }
+test("判断异常和不完整回答只影响对应成员", async () => {
+  RecordingSession.created = [];
+  const city = new City({ name: "test" }).host;
+  const members = ["error", "incomplete", "healthy"].map(id => new TestAgent({ id, session_class: RecordingSession }));
+  members[0].accepts = () => { throw new Error("unavailable"); };
+  members[1].accepts = () => undefined;
+  for (const member of members) city.agents.add(member);
+  const group = new Group({ id: "isolated", members });
+  city.groups.add(group);
+  const session = await group.sessions.create();
+  await session.prompt({ query: "help" });
+  assert.deepEqual((await wait_for_group_idle(session)).map(message => message.text), ["help", "reply:healthy"]);
+  assert.deepEqual(RecordingSession.created.map(entry => entry.agent_id), ["healthy"]);
+  await city.close();
 });
 
 test("GroupSession publishes messages and member runtime through one event stream", async () => {
@@ -226,9 +195,9 @@ test("GroupSession publishes messages and member runtime through one event strea
       })) };
     }
   }
-  const agent = new Agent({ id: "status-agent", session_class: RuntimeSession });
+  const agent = new TestAgent({ id: "status-agent", session_class: RuntimeSession });
   city.agents.add(agent);
-  const group = new Group({ id: "status-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "status-group", members: [agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create();
   const unsubscribe = group_session.subscribe((event) => events.push(event));
@@ -260,12 +229,11 @@ test("GroupSession 不请求模型生成标题，显式改名仍可持久化", a
     doGenerate: async () => { title_calls += 1; return { text: "不应生成" }; },
   });
   const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const agent = new Agent({ id: "title-agent", model: title_model, session_class: RecordingSession });
+  const agent = new TestAgent({ id: "title-agent", model: title_model, session_class: RecordingSession });
   city.agents.add(agent);
   const group = new Group({
     id: "title-group",
     members: [agent],
-    dispatch_strategy: test_dispatch_strategy,
   });
   city.groups.add(group);
   const group_session = await group.sessions.create();
@@ -286,9 +254,9 @@ test("GroupSession 不请求模型生成标题，显式改名仍可持久化", a
   await city.close();
 
   const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const restored_agent = new Agent({ id: "title-agent", session_class: RecordingSession });
+  const restored_agent = new TestAgent({ id: "title-agent", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
-  const restored_group = new Group({ id: "title-group", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
+  const restored_group = new Group({ id: "title-group", members: [restored_agent] });
   restored_city.groups.add(restored_group);
   assert.equal((await restored_group.sessions.list())[0].title, "登录上线检查");
   await restored_city.close();
@@ -311,9 +279,9 @@ test("Group 成员执行失败时把失败事实写入共享消息", async () =>
     }
   }
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "failing-agent", session_class: FailingSession });
+  const agent = new TestAgent({ id: "failing-agent", session_class: FailingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "failure-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "failure-group", members: [agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create();
 
@@ -322,12 +290,12 @@ test("Group 成员执行失败时把失败事实写入共享消息", async () =>
 
   assert.deepEqual((await group_session.messages()).map((message) => [message.sender_type, message.text]), [
     ["user", "请回答"],
-    ["system", "failing-agent 执行失败：模型请求被拒绝"],
+    ["system", "成员回复失败。"],
   ]);
   await city.close();
 });
 
-test("Group 普通消息只投递一个成员", async () => {
+test("只有主动接受的成员收到普通消息", async () => {
   class RejectingSession extends Session {
     async prompt() {
       throw new Error("成员 Session 不可用");
@@ -335,11 +303,12 @@ test("Group 普通消息只投递一个成员", async () => {
   }
   RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const failing_agent = new Agent({ id: "failing-agent", session_class: RejectingSession });
-  const healthy_agent = new Agent({ id: "healthy-agent", session_class: RecordingSession });
+  const failing_agent = new TestAgent({ id: "failing-agent", session_class: RejectingSession });
+  const healthy_agent = new TestAgent({ id: "healthy-agent", session_class: RecordingSession });
+  healthy_agent.accepts = () => false;
   city.agents.add(failing_agent);
   city.agents.add(healthy_agent);
-  const group = new Group({ id: "partial-failure-group", members: [failing_agent, healthy_agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "partial-failure-group", members: [failing_agent, healthy_agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create();
 
@@ -350,16 +319,16 @@ test("Group 普通消息只投递一个成员", async () => {
   assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), []);
   assert.deepEqual((await group_session.messages()).map((message) => [message.sender_type, message.text]), [
     ["user", "请共同回答"],
-    ["system", "failing-agent 执行失败：成员 Session 不可用"],
+    ["system", "成员回复失败。"],
   ]);
   await city.close();
 });
 
 test("Group 本身不绑定 Workspace，GroupSession 才绑定 Workspace", async () => {
   const city = new City({ name: "test", workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
-  const agent = new Agent({ id: "builder", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "valid", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "valid", members: [agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create({ workspace: city.workspaces.get("project") });
   assert.equal(group_session.workspace_id, "project");
@@ -370,9 +339,9 @@ test("Group 成员 Session 使用 Group 的共享 Workspace", async () => {
   RecordingSession.created = [];
   const workspace = new Workspace({ id: "shared-project", path: process.cwd() });
   const city = new City({ name: "test", workspaces: [workspace] }).host;
-  const agent = new Agent({ id: "builder", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "build-team", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "build-team", members: [agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create({ workspace });
   await group_session.prompt({ query: "build" });
@@ -387,7 +356,7 @@ test("Group 成员 Session 使用 Group 的共享 Workspace", async () => {
 });
 
 test("Group 从 City 释放后可以在同一 City 重新装配", async () => {
-  const group = new Group({ id: "reattachable-group", members: [new Agent({ id: "reattachable-agent", session_class: RecordingSession })], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "reattachable-group", members: [new TestAgent({ id: "reattachable-agent", session_class: RecordingSession })] });
   const first_city = new City({ name: "test" }).host;
   first_city.agents.add(group.members[0]);
   first_city.groups.add(group);
@@ -403,9 +372,9 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-session-"));
   const storage = new LocalStorageProvider(root_path);
   const city = new City({ name: "test", storage }).host;
-  const agent = new Agent({ id: "builder", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "builder", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "persistent-team", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "persistent-team", members: [agent] });
   city.groups.add(group);
   const created = await group.sessions.create();
   await created.prompt({ query: "persist this message" });
@@ -413,9 +382,9 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
   await city.close();
 
   const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const restored_agent = new Agent({ id: "builder", session_class: RecordingSession });
+  const restored_agent = new TestAgent({ id: "builder", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
-  const restored_group = new Group({ id: "persistent-team", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
+  const restored_group = new Group({ id: "persistent-team", members: [restored_agent] });
   restored_city.groups.add(restored_group);
   const restored = await restored_group.sessions.get(created.id);
   assert.ok(restored);
@@ -435,99 +404,69 @@ test("GroupSession 使用 City Storage 持久化并可恢复", async () => {
   await fs.rm(root_path, { recursive: true, force: true });
 });
 
-test("GroupSession 持久化自己的调度 Turn", async () => {
+test("GroupSession 持久化成员回复的投递标识", async () => {
   RecordingSession.created = [];
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-dispatch-session-"));
   const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const agent = new Agent({ id: "dispatch-member", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "dispatch-member", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "dispatch-session-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "dispatch-session-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
 
   await session.prompt({ query: "persist dispatch" });
   await wait_for_group_idle(session);
 
-  const turns_path = path.join(
-    root_path,
-    "groups",
-    "dispatch-session-group",
-    "sessions",
-    encodeURIComponent(session.id),
-    "dispatch",
-    "turns.jsonl",
-  );
-  const records = (await fs.readFile(turns_path, "utf8"))
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  const user_records = records.filter((record) => record.trigger === "user");
-  assert.deepEqual(user_records.map((record) => record.status), ["queued", "running", "completed"]);
-  assert.deepEqual(user_records.at(-1).decision.member_ids, ["dispatch-member"]);
-  assert.equal(
-    (await session.messages()).find((message) => message.sender_type === "agent").dispatch_id,
-    user_records.at(-1).dispatch_id,
-  );
+  const reply = (await session.messages()).find(message => message.sender_type === "agent");
+  assert.ok(reply.dispatch_id);
+  const session_id = session.id;
   await city.close();
+  const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
+  const restored_agent = new TestAgent({ id: agent.id, session_class: RecordingSession });
+  restored_city.agents.add(restored_agent);
+  const restored_group = new Group({ id: "dispatch-session-group", members: [restored_agent] });
+  restored_city.groups.add(restored_group);
+  const restored = await restored_group.sessions.get(session_id);
+  assert.equal((await restored.messages()).find(message => message.id === reply.id).dispatch_id, reply.dispatch_id);
+  await restored_city.close();
   await fs.rm(root_path, { recursive: true, force: true });
 });
 
 test("GroupSession stop 会中断当前调度且不记录失败消息", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-dispatch-stop-"));
-  let dispatch_started = false;
-  let dispatch_aborted = false;
-  let dispatch_invocations = 0;
-  const strategy = {
-    async decide_dispatch({ abort_signal }) {
-      dispatch_invocations += 1;
-      dispatch_started = true;
-      await new Promise((resolve, reject) => {
-        const abort = () => {
-          dispatch_aborted = true;
-          reject(abort_signal.reason);
-        };
-        if (abort_signal.aborted) abort();
-        else abort_signal.addEventListener("abort", abort, { once: true });
-      });
-      return create_test_decision();
-    },
-  };
+  const decisions = [];
   const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const agent = new Agent({ id: "unused-member", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "unused-member", session_class: RecordingSession });
+  agent.accepts = async ({ incoming }, signal) => {
+    decisions.push({ signal, texts: incoming.map(message => message.text) });
+    await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    return false;
+  };
   city.agents.add(agent);
-  const group = new Group({ id: "dispatch-stop-group", members: [agent], dispatch_strategy: strategy });
+  const group = new Group({ id: "dispatch-stop-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
-  await session.prompt({ query: "stop dispatch" });
-  await session.prompt({ query: "cancel queued dispatch" });
-  for (let attempt = 0; attempt < 200 && !dispatch_started; attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
+  const inputs = ["stop dispatch", "cancel queued dispatch"];
+  for (const [index, query] of inputs.entries()) {
+    await session.prompt({ query });
+    for (let attempt = 0; attempt < 200 && !decisions[index]; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.deepEqual(decisions[index].texts, inputs.slice(0, index + 1));
   }
-
+  assert.equal(decisions[0].signal.aborted, true);
+  assert.equal(decisions[1].signal.aborted, false);
   await session.stop();
-
-  assert.equal(dispatch_aborted, true);
-  assert.equal(dispatch_invocations, 1);
+  assert.equal(decisions[1].signal.aborted, true);
+  assert.equal(decisions.length, 2);
   assert.deepEqual((await session.messages()).map((message) => message.text), [
     "stop dispatch",
     "cancel queued dispatch",
   ]);
-  const turns_path = path.join(
-    root_path,
-    "groups",
-    "dispatch-stop-group",
-    "sessions",
-    encodeURIComponent(session.id),
-    "dispatch",
-    "turns.jsonl",
-  );
-  const records = (await fs.readFile(turns_path, "utf8"))
-    .trim()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-  const latest_records = new Map(records.map((record) => [record.dispatch_id, record]));
-  assert.equal(latest_records.size, 2);
-  assert.deepEqual([...latest_records.values()].map((record) => record.status), ["superseded", "stopped"]);
+  const meta_path = path.join(root_path, "groups", "dispatch-stop-group", "sessions", encodeURIComponent(session.id), "meta.json");
+  const metadata = JSON.parse(await fs.readFile(meta_path, "utf8"));
+  assert.deepEqual(metadata.pending_message_ids, []);
+  assert.equal(metadata.delivery, undefined);
   await city.close();
   await fs.rm(root_path, { recursive: true, force: true });
 });
@@ -538,22 +477,18 @@ test("GroupSession 恢复时重新执行中断的用户调度", async () => {
   let original_abort_signal;
   let original_dispatch_started = false;
   const original_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const original_agent = new Agent({ id: "recovery-member", session_class: RecordingSession });
+  const original_agent = new TestAgent({ id: "recovery-member", session_class: RecordingSession });
   original_city.agents.add(original_agent);
   const original_group = new Group({
     id: "dispatch-recovery-group",
     members: [original_agent],
-    dispatch_strategy: {
-      async decide_dispatch({ abort_signal }) {
-        original_abort_signal = abort_signal;
-        original_dispatch_started = true;
-        await new Promise((resolve, reject) => {
-          abort_signal.addEventListener("abort", () => reject(abort_signal.reason), { once: true });
-        });
-        return create_test_decision();
-      },
-    },
   });
+  original_agent.accepts = async (_, signal) => {
+    original_abort_signal = signal;
+    original_dispatch_started = true;
+    await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+    return false;
+  };
   original_city.groups.add(original_group);
   const original_session = await original_group.sessions.create();
   await original_session.prompt({ query: "recover dispatch" });
@@ -562,12 +497,11 @@ test("GroupSession 恢复时重新执行中断的用户调度", async () => {
   }
 
   const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const restored_agent = new Agent({ id: "recovery-member", session_class: RecordingSession });
+  const restored_agent = new TestAgent({ id: "recovery-member", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
   const restored_group = new Group({
     id: "dispatch-recovery-group",
     members: [restored_agent],
-    dispatch_strategy: test_dispatch_strategy,
   });
   restored_city.groups.add(restored_group);
   const restored_session = await restored_group.sessions.get(original_session.id);
@@ -600,14 +534,9 @@ for (const confirmed of [true, false]) {
     }
     function open() {
       const city = new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
-      const agent = new Agent({ id: "member", session_class: Member });
+      const agent = new TestAgent({ id: "member", session_class: Member });
       city.agents.add(agent);
-      const model = {
-        async decision({ questions }) {
-          return { answers: questions.map(({ id }) => ({ question_id: id, value: JSON.parse(id)[0] === "complete" })) };
-        },
-      };
-      const group = new Group({ id: "delivery", members: [agent], model });
+      const group = new Group({ id: "delivery", members: [agent] });
       city.groups.add(group);
       return { city, group };
     }
@@ -656,9 +585,9 @@ test("GroupSession 持久化调度检查点并在收口后清理", async () => {
     }
   }
   const city = new City({ name: "test", storage }).host;
-  const agent = new Agent({ id: "checkpoint-agent", session_class: BlockingSession });
+  const agent = new TestAgent({ id: "checkpoint-agent", session_class: BlockingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "checkpoint-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "checkpoint-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
   await session.prompt({ query: "checkpoint" });
@@ -696,9 +625,9 @@ test("GroupSession 列表与恢复拒绝 v1 metadata 并保留原始字节", asy
   }, null, 2)}\n`);
 
   const city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const agent = new Agent({ id: "metadata-agent", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "metadata-agent", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: group_id, members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: group_id, members: [agent] });
   city.groups.add(group);
 
   const original_bytes = await fs.readFile(meta_path);
@@ -714,9 +643,9 @@ test("GroupSession 恢复时修复尾部损坏的消息记录", async () => {
   const root_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-group-tail-"));
   const storage = new LocalStorageProvider(root_path);
   const city = new City({ name: "test", storage }).host;
-  const agent = new Agent({ id: "tail-agent", session_class: RecordingSession });
+  const agent = new TestAgent({ id: "tail-agent", session_class: RecordingSession });
   city.agents.add(agent);
-  const group = new Group({ id: "tail-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "tail-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
   await session.prompt({ query: "keep this" });
@@ -726,9 +655,9 @@ test("GroupSession 恢复时修复尾部损坏的消息记录", async () => {
   await fs.appendFile(messages_path, "{\"id\":\"incomplete");
 
   const restored_city = new City({ name: "test", storage: new LocalStorageProvider(root_path) }).host;
-  const restored_agent = new Agent({ id: "tail-agent", session_class: RecordingSession });
+  const restored_agent = new TestAgent({ id: "tail-agent", session_class: RecordingSession });
   restored_city.agents.add(restored_agent);
-  const restored_group = new Group({ id: "tail-group", members: [restored_agent], dispatch_strategy: test_dispatch_strategy });
+  const restored_group = new Group({ id: "tail-group", members: [restored_agent] });
   restored_city.groups.add(restored_group);
   const restored = await restored_group.sessions.get(session.id);
   assert.deepEqual((await restored.messages()).map((message) => message.text), ["keep this", "reply:tail-agent"]);
@@ -750,9 +679,9 @@ test("GroupSession prompt 立即返回并合并未执行的用户输入",  async
     }
   }
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "ordered", session_class: OrderedSession });
+  const agent = new TestAgent({ id: "ordered", session_class: OrderedSession });
   city.agents.add(agent);
-  const group = new Group({ id: "ordered-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "ordered-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
   const first = await session.prompt({ query: "first" });
@@ -769,19 +698,15 @@ test("GroupSession prompt 立即返回并合并未执行的用户输入",  async
 test("下一轮成员收到上一轮成员的完整回复",  async () => {
   RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const architect = new Agent({ id: "architect", session_class: RecordingSession });
-  const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
+  const architect = new TestAgent({ id: "architect", session_class: RecordingSession });
+  const reviewer = new TestAgent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
   city.agents.add(reviewer);
   const group = new Group({
     id: "dependency-group",
     members: [architect, reviewer],
-    dispatch_strategy: {
-      decide_dispatch: ({ trigger, pending_messages }) => trigger === "user"
-        ? create_test_decision(["architect"])
-        : create_test_decision(pending_messages[0]?.sender_id === "architect" ? ["reviewer"] : []),
-    },
   });
+  reviewer.accepts = ({ incoming }) => incoming.some(message => message.sender_id === "architect");
   city.groups.add(group);
   const group_session = await group.sessions.create();
   await group_session.prompt({ query: "请分析并审查" });
@@ -793,20 +718,17 @@ test("下一轮成员收到上一轮成员的完整回复",  async () => {
   await city.close();
 });
 
-test("Dispatch 允许同一成员在不同轮次重复参与",  async () => {
+test("允许同一成员在不同轮次重复参与",  async () => {
   RecordingSession.created = [];
   const city = new City({ name: "test" }).host;
-  const members = ["a", "d", "e", "f"].map((id) => new Agent({ id, session_class: RecordingSession }));
+  const members = ["a", "d", "e", "f"].map((id) => new TestAgent({ id, session_class: RecordingSession }));
   for (const member of members) city.agents.add(member);
-  let round_index = 0;
-  const sequence = ["a", "d", "a", "e", "f"];
-  const group = new Group({
-    id: "repeated-member-group",
-    members,
-    dispatch_strategy: {
-      decide_dispatch: () => create_test_decision(round_index < sequence.length ? [sequence[round_index++]] : []),
-    },
-  });
+  const [a, d, e, f] = members;
+  a.accepts = ({ incoming }) => ["user", "d"].includes(incoming[0].sender_id);
+  d.accepts = ({ incoming, history }) => incoming[0].sender_id === "a" && !history.some(item => item.sender_id === "d");
+  e.accepts = ({ incoming, history }) => incoming[0].sender_id === "a" && history.some(item => item.sender_id === "d");
+  f.accepts = ({ incoming }) => incoming[0].sender_id === "e";
+  const group = new Group({ id: "repeated-member-group", members });
   city.groups.add(group);
   const group_session = await group.sessions.create();
   await group_session.prompt({ query: "执行多阶段流程" });
@@ -817,9 +739,9 @@ test("Dispatch 允许同一成员在不同轮次重复参与",  async () => {
   await city.close();
 });
 
-test("唯一 auto dispatch 等待并合并并发输入批次", async () => {
+test("成员合并并发用户输入且自身回复不触发判断", async () => {
   const calls = [];
-  const auto_batches = [];
+  const batches = [];
   class DelayedSession extends Session {
     async prompt(input) {
       calls.push(input.query);
@@ -837,21 +759,13 @@ test("唯一 auto dispatch 等待并合并并发输入批次", async () => {
     }
   }
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "batch-agent", session_class: DelayedSession });
+  const agent = new TestAgent({ id: "batch-agent", session_class: DelayedSession });
   city.agents.add(agent);
-  const group = new Group({
-    id: "batch-group",
-    members: [agent],
-    dispatch_strategy: {
-      decide_dispatch: ({ trigger, pending_messages }) => {
-        if (trigger === "auto") {
-          auto_batches.push(pending_messages.map((message) => message.text));
-          return create_test_decision();
-        }
-        return create_test_decision(["batch-agent"]);
-      },
-    },
-  });
+  agent.accepts = ({ incoming }) => {
+    batches.push(incoming.map(message => message.text));
+    return true;
+  };
+  const group = new Group({ id: "batch-group", members: [agent] });
   city.groups.add(group);
   const group_session = await group.sessions.create();
   await Promise.all([
@@ -860,7 +774,7 @@ test("唯一 auto dispatch 等待并合并并发输入批次", async () => {
   ]);
   await wait_for_group_idle(group_session, 1500);
   assert.equal(calls.length, 1);
-  assert.deepEqual(auto_batches, [["reply:first"]]);
+  assert.deepEqual(batches, [["first", "second"]]);
   await city.close();
 });
 
@@ -877,17 +791,15 @@ test("成员返回空内容时记录失败且不继续投递下游节点", async
     }
   }
   const city = new City({ name: "test" }).host;
-  const architect = new Agent({ id: "architect", session_class: EmptySession });
-  const reviewer = new Agent({ id: "reviewer", session_class: RecordingSession });
+  const architect = new TestAgent({ id: "architect", session_class: EmptySession });
+  const reviewer = new TestAgent({ id: "reviewer", session_class: RecordingSession });
   city.agents.add(architect);
   city.agents.add(reviewer);
   const group = new Group({
     id: "dependency-empty-group",
     members: [architect, reviewer],
-    dispatch_strategy: {
-      decide_dispatch: ({ trigger }) => create_test_decision(trigger === "user" ? ["architect"] : ["reviewer"]),
-    },
   });
+  reviewer.accepts = ({ incoming }) => incoming.some(message => message.sender_id === "architect");
   city.groups.add(group);
   const group_session = await group.sessions.create();
   await group_session.prompt({ query: "请分析并审查" });
@@ -895,34 +807,26 @@ test("成员返回空内容时记录失败且不继续投递下游节点", async
   assert.deepEqual(RecordingSession.created.map((entry) => entry.agent_id), ["architect"]);
   assert.deepEqual((await group_session.messages()).map((message) => [message.sender_type, message.text]), [
     ["user", "请分析并审查"],
-    ["system", "architect 执行失败：未生成有效回复"],
+    ["system", "成员回复失败。"],
   ]);
   await city.close();
 });
 
-test("auto dispatch 检测重复路由并停止传播", async () => {
+test("成员反复相互回应时遇到重复路径静默停止", async () => {
   RecordingSession.created = [];
-  let auto_calls = 0;
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "loop-agent", session_class: RecordingSession });
-  city.agents.add(agent);
-  const group = new Group({
-    id: "loop-group",
-    members: [agent],
-    dispatch_strategy: {
-      decide_dispatch: () => create_test_decision(["loop-agent"]),
-    },
-  });
+  const a = new TestAgent({ id: "a", session_class: RecordingSession });
+  const b = new TestAgent({ id: "b", session_class: RecordingSession });
+  a.accepts = () => true;
+  b.accepts = ({ incoming }) => incoming[0].sender_id === "a";
+  city.agents.add(a);
+  city.agents.add(b);
+  const group = new Group({ id: "loop", members: [a, b] });
   city.groups.add(group);
   const session = await group.sessions.create();
-  const original_messages = await session.messages();
   await session.prompt({ query: "loop" });
-  await wait_for_group_idle(session);
-  const messages = await session.messages();
-  auto_calls = messages.filter((message) => message.sender_type === "agent").length;
-  assert.equal(auto_calls, 2);
-  assert.match(messages.at(-1).text, /repeated path/);
-  assert.equal(original_messages.length, 0);
+  const messages = await wait_for_group_idle(session);
+  assert.deepEqual(messages.map(message => message.text), ["loop", "reply:a", "reply:b", "reply:a"]);
   await city.close();
 });
 
@@ -947,9 +851,9 @@ test("GroupSession stop 会停止正在执行的成员，但已写入的 prompt 
     }
   }
   const city = new City({ name: "test" }).host;
-  const agent = new Agent({ id: "stoppable", session_class: StoppableSession });
+  const agent = new TestAgent({ id: "stoppable", session_class: StoppableSession });
   city.agents.add(agent);
-  const group = new Group({ id: "stoppable-group", members: [agent], dispatch_strategy: test_dispatch_strategy });
+  const group = new Group({ id: "stoppable-group", members: [agent] });
   city.groups.add(group);
   const session = await group.sessions.create();
   const first = session.prompt({ query: "first" });
@@ -960,4 +864,55 @@ test("GroupSession stop 会停止正在执行的成员，但已写入的 prompt 
   assert.deepEqual(finished.map((query) => query.includes("Current message:\nUser: first")), [true]);
   assert.deepEqual((await session.messages()).filter((message) => message.sender_type === "user").map((message) => message.text), ["first", "second"]);
   await city.close();
+});
+
+test("Group isolates parallel public previews and retries only the failed member once", async (t) => {
+  const prompts = [], events = [], retries = [];
+  const binding = { message_id: "private-message", error_part_id: "private-error" };
+  class MemberSession extends Session {
+    async prompt({ on_public_text }) {
+      prompts.push(this.agent_id);
+      on_public_text(this.agent_id);
+      const success = this.agent_id === "writer";
+      return { id: "private-turn", finished: Promise.resolve({ turn_id: "private-turn", success,
+        text: "private-commentary", error: "private-diagnostic" }) };
+    }
+    async status() { return { model_retry: { ...binding, status: "ready" } }; }
+    async messages() { return { items: [{ role: "agent", turn_id: "private-turn", message_id: binding.message_id,
+      current_error: { part_id: binding.error_part_id } }] }; }
+    async retry_model_step(input) {
+      retries.push([this.agent_id, input]);
+      return { accepted: true, result: { turn_id: "private-turn", success: true, text: "fixed" } };
+    }
+  }
+  const city = new City({ name: "test" }).host;
+  t.after(() => city.close());
+  const members = ["writer", "reviewer"].map(id => new TestAgent({ id, session_class: MemberSession }));
+  for (const member of members) city.agents.add(member);
+  const group = new Group({ id: "public-replies", members });
+  city.groups.add(group);
+  const session = await group.sessions.create();
+  session.subscribe(event => { events.push(event); });
+  await session.prompt({ query: "大家一起回答" });
+  const records = await wait_for_group_idle(session);
+  const previews = events.filter(event => event.type === "preview" && event.body);
+  assert.equal(new Set(previews.map(event => event.message_id)).size, 2);
+  for (const event of previews) {
+    const final = records.find(record => record.id === event.message_id);
+    assert.ok(final.body.revision > event.body.revision);
+    assert.equal(final.body.message_id, final.id);
+    assert.equal(final.body.state, "done");
+  }
+  assert.equal(records.find(record => record.sender_id === "writer").text, "writer");
+  const failure = records.find(record => record.failure);
+  assert.equal(group.sessions.can_retry_member(session.id, failure.id), true);
+  const attempts = await Promise.allSettled([session.retry_member(failure.id), session.retry_member(failure.id)]);
+  assert.equal(attempts.filter(item => item.status === "fulfilled").length, 1);
+  assert.deepEqual(retries, [["reviewer", binding]]);
+  assert.deepEqual(prompts.sort(), ["reviewer", "writer"]);
+  assert.equal(group.sessions.can_retry_member(session.id, failure.id), false);
+  const page = await group.get_session_store().session(session.id).list_messages_page({ limit: 4 });
+  assert.equal(page.messages.length, 4);
+  assert.equal(page.messages.at(-1).retry_of, failure.id);
+  assert.doesNotMatch(JSON.stringify([events, page]), /private-/);
 });

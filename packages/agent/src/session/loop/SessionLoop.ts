@@ -10,6 +10,7 @@
 import { create_deferred, create_active_session_turn_state, create_turn_handle, assert_session_turn_stop, resolve_prompt_request_identity } from "./SessionTurnHandles.js";
 import { isDeepStrictEqual } from "node:util";
 import { nanoid } from "nanoid";
+import { open_public_answer, revoke_public_answer } from "../SessionPublicAnswer.js";
 import { accept_prompt_timing, type SessionPromptTiming } from "../SessionPromptTiming.js";
 import { ModelResponseCommitFailure } from "@/model/ModelResponseCommitFailure.js";
 import { ResultSaveFailure } from "@/model/results/ResultSaveFailure.js";
@@ -230,9 +231,16 @@ export class SessionLoop {
   async prompt_input(input: AgentSessionPromptInput): Promise<AgentSessionTurnHandle> {
     return await this.receive_prompt(input, true);
   }
+  /** 以本次提交的对象身份关联预览，回调不进入输入事实和重放数据。 */
+  private readonly public_observers = new WeakMap<NormalizedAgentSessionPromptInput, (text: string) => void>();
+
   /** 所有接收入口共享取消、Blocks 快照及 callback 校验。 */
   private async receive_prompt(input: AgentSessionPromptInput, force_input = false, options?: import("@/types/sdk/SessionPromptOptions.js").SessionPromptOptions, timing?: SessionPromptTiming): Promise<AgentSessionTurnHandle> {
-    const normalized = normalize_prompt(input, force_input, this.completions);
+    const { on_public_text, ...prompt } = input;
+    const normalized = normalize_prompt(prompt, force_input, this.completions);
+    if (!force_input && on_public_text && normalized.actor.kind === "runtime" && normalized.actor.namespace === "group") {
+      this.public_observers.set(normalized, on_public_text);
+    }
     timing?.bind(normalized);
     return await this.submit_normalized_prompt(normalized, options);
   }
@@ -703,6 +711,7 @@ export class SessionLoop {
     });
     if (!input.program) this.pending_prompt_count = Math.max(0, this.pending_prompt_count - 1);
     if (active_turn.prompt_started) {
+      revoke_public_answer(turn_context);
       try { await receive(true); } catch (error) {
         if (accepted) throw error;
         deferred_handle.reject(error);
@@ -719,6 +728,10 @@ export class SessionLoop {
         throw new Error("Caller Block execution was interrupted; automatic replay is unavailable");
       }
       if (!input.program) await this.require_model(turn_context);
+      const observer = this.public_observers.get(input);
+      if (observer && !persisted_message && !this.recovered_turn_id && !input.program) {
+        open_public_answer(turn_context, observer, active_turn.deferred_finished.promise);
+      }
       await receive(false);
       const result = await this.execute_turn({ active_turn, program: input.program });
       const final_result = await complete_session_turn(
@@ -731,6 +744,7 @@ export class SessionLoop {
     } catch (error) {
       this.closing = true;
       this.cancel_queued_prompts();
+      revoke_public_answer(turn_context);
       // 幂等输入尚未入库时拒绝提交，调用方可以保留原请求重试。
       if (!accepted) deferred_handle.reject(error);
       await this.fail_active_turn(active_turn, error);

@@ -71,11 +71,12 @@ async function run_scenario(name, history_count, checkpoint, cold) {
     }
     if (checkpoint) {
       assert.ok(boundary);
-      await store.derived_store("adaptive_part").insert_checkpoint({
+      const derived = store.derived_store("adaptive_part");
+      await derived.insert_checkpoint({
         checkpoint_id: "benchmark-checkpoint", through_message_id: boundary.message_id,
         through_message_sequence: boundary.sequence, through_part_sequence: 1,
         summary: JSON.stringify({ summary: "Earlier benchmark context.", retained: [] }), schema_version: 3, created_at: Date.now(),
-      });
+      }, await derived.read_checkpoint_guard(), null);
     }
     // 首轮是预热，不计入重复样本。
     assert.equal((await (await session.prompt({ query: "warmup", request_id: "warmup" })).finished).success, true);

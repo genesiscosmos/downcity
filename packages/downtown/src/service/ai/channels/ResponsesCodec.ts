@@ -77,7 +77,10 @@ export function responses_state(emit: EmitModelEvent, api_key: string, request_i
       const id = `item_${event.output_index}`;
       if (type === "response.content_part.added") {
         if (item.raw.type !== "message" || event.part?.type !== "output_text" || item.parts.has(event.content_index) || item.parts.size >= 256 || !Number.isSafeInteger(event.content_index) || event.content_index < 0) throw new Error("Unsupported Responses content part");
-        item.parts.set(event.content_index, ""); emit({ type: "text_start", content_id: `${id}_${event.content_index}` });
+        item.parts.set(event.content_index, "");
+        // 只信任输出消息开始时的显式阶段；不从正文、工具列表或结束原因推断。
+        const final_answer = item.raw.role === "assistant" && Object.hasOwn(item.raw, "phase") && item.raw.phase === "final_answer";
+        emit({ type: "text_start", content_id: `${id}_${event.content_index}`, ...(final_answer ? { phase: "final_answer" as const } : {}) });
       } else if (type === "response.output_text.delta") {
         if (!item.parts.has(event.content_index) || typeof event.delta !== "string") throw new Error("Text delta without content start");
         item.parts.set(event.content_index, item.parts.get(event.content_index)! + event.delta); emit({ type: "text_delta", content_id: `${id}_${event.content_index}`, delta: event.delta });

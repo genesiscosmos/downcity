@@ -232,7 +232,7 @@ test("context block env.get 返回当前 Agent、Session 与 Workspace 事实", 
       args: { keys: ["agent_id"] },
     });
     assert.equal(unknown_args.success, false);
-    assert.match(unknown_args.error, /does not accept/u);
+    assert.match(unknown_args.error, /^Invalid payload for context\.env\.get: .*unrecognized_keys/su);
   } finally {
     await fixture.close();
   }

@@ -74,6 +74,8 @@ export interface AgentSessionCollection {
 
   /** 监听缓存实例释放（含卸载、归档和 Agent 关闭）；仅用于宿主清理附属资源，不改变领域状态。 */
   on_released(listener: (session: AgentSession) => void): () => void;
+  /** 按持久身份观察现有和随后恢复的实例；不创建执行器。回调返回该实例的释放函数。 */
+  on_attached(id: string, type: string, attach: (session: AgentSession) => () => void): () => void;
 
   /** 在指定 Workspace 中恢复一个已经属于当前 Agent 的 Session。 */
   get(

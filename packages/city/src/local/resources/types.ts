@@ -12,6 +12,8 @@ import type { ResourceChange } from "./types/ResourceChange.js";
 export interface ResourceHost {
   /** 唯一运行资源容器。 */
   city: City;
+  /** 当前宿主持有的全局上下文设置，保存后立即更新运行中的 City。 */
+  settings: Pick<import('../types/LocalHost.js').LocalCityData['settings'], 'context_window'>;
   /** 用宿主自己的产品配置装配 Agent，不恢复 Session。 */
   create_agent: (config: LocalAgentConfig) => Promise<Agent>;
   /** 在保存前解析模型；无模型返回 undefined。 */
@@ -20,8 +22,14 @@ export interface ResourceHost {
   resolve_workspace: (config: LocalWorkspaceConfig) => Promise<import("@downcity/type").WorkspaceRuntime>;
   /** 按 Agent 装配私有日常对话 Workspace，不登记到项目 Repository。 */
   resolve_chat_workspace?: (agent_id: string) => Promise<import("@downcity/type").WorkspaceRuntime>;
+  /** 可选的官方工具展示摘要，不能向客户端传递完整参数或输出。 */
+  summarize_tool?: (part: Readonly<import('@downcity/type').SessionAgentToolPart>) => import('@downcity/type').JsonObject;
   /** 保留宿主已有明确 Session 模型覆盖；只在在线执行准备时应用。 */
   prepare_session?: (agent_id: string, session: import("@downcity/agent").AgentSession) => Promise<void>;
+  /** 首次恢复队列前等待宿主的初始 Block 完成装配。 */
+  chat_ready?: Promise<void>;
+  /** 已入队的消息投递失败，向本机编辑器报告不含执行载荷的草稿。 */
+  delivery_failed?: (entry: import('./ChatInbox.js').ChatEntry) => void;
   /** 活跃 Shell 等不在 Session actor 中的工作预检。 */
   assert_workspace_idle: (workspace_id: string) => Promise<void>;
   /** Workspace 预检成功后、释放之前注销宿主订阅，保留所有持久化快照/覆盖。 */

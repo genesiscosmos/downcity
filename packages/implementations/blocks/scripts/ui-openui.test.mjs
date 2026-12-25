@@ -1,4 +1,5 @@
 /** IUI 的发布、流式解码、提交来源与历史 OpenUI 读取边界。 */
+import { compile_iui } from "@downcity/ui/iui/compiler";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parse_ui_content } from "../bin/ui/OpenUICatalog.js";
@@ -39,14 +40,19 @@ test("禁止远程调用、未知组件、未完成描述；字符串中的同�
   assert.doesNotThrow(() => parse_ui_content('root = Stack([text])\ntext = TextContent("Query() is text")'));
 });
 
-test('未闭合、空内容、无效提交和不可用本地图片不得发布', async () => {
+test('未闭合和空内容不发布；局部错误保留视图且不授予操作或图片权限', async () => {
   for (const value of ['```iui\n<Text>Draft</Text>', '```iui\n \n```']) {
     assert.equal(await publish(value), value);
   }
-  await assert.rejects(publish('```iui\n<Button submit={{}}>' + 'a'.repeat(513) + '</Button>\n```'), /Invalid button label/);
-  await assert.rejects(publish('```iui\n<Missing />\n```'));
+  const invalid = await publish('```iui\n<Button submit={{}}>' + 'a'.repeat(513) + '</Button>\n```');
+  assert.deepEqual(compile_iui(read_iui_content(invalid)).submissions, []);
+  const missing = await publish('```iui\n<Missing />\n```');
+  assert.equal(missing.type, 'view');
+  const broken = await publish('```iui\n<Card>\n```');
+  assert.equal(broken.data.invalid, true);
   const image = '```iui\n<Image src="/no-workspace/image.png" alt="test" />\n```';
-  assert.equal(await hook({ value: image, context: { call: { abort_signal: new AbortController().signal } } }), image);
+  const restricted = await hook({ value: image, context: { call: { abort_signal: new AbortController().signal } } });
+  assert.deepEqual(restricted.data.blocked, ['/no-workspace/image.png']);
 });
 
 test('IUI 只接收正式视图声明的意图与显式 JSON 对象，历史提交仍可带表单', async () => {

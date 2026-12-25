@@ -178,11 +178,15 @@ export class AgentSessionMessages {
     });
   }
 
-  /** 执行恢复只查该 Session 的非终态 envelope，随后加载匹配 Parts。 */
+  /** 恢复中断消息及尚未提交完整稳定前缀的历史终态消息。 */
   recoverable(session_id: string): SessionMessage[] {
     return this.owner.read((database) => {
       const record = this.catalog.by_session_id(session_id);
-      const rows = database.prepare("SELECT * FROM messages WHERE session_key = ? AND role = 'agent' AND state = 'streaming' ORDER BY sequence")
+      const rows = database.prepare(`SELECT m.* FROM messages m
+        WHERE m.session_key = ? AND m.role = 'agent' AND (m.state = 'streaming' OR EXISTS (
+          SELECT 1 FROM message_parts p WHERE p.session_key = m.session_key
+            AND p.message_id = m.message_id AND p.sequence > m.stable_part_sequence
+        )) ORDER BY m.sequence`)
         .all(record.session_key) as unknown as SessionMessageRow[];
       return this.aggregates(database, record, rows);
     });

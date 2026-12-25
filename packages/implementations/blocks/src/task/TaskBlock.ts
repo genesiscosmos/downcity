@@ -1,5 +1,6 @@
 /** Task 过渡期只提供历史查询和人工处理。自动化唯一入口是 City Hook。 */
-import { task_execution_hooks } from "./runtime/TaskSessionAuthorization.js";
+import { hook, type HookInput, type BlockSessionHooks } from "@downcity/city/block";
+import { assert_task_execution } from "./runtime/TaskSessionAuthorization.js";
 import { create_task_archive_actions } from "./runtime/TaskBlockActionRegistry.js";
 import { type BlockDefinition, create_action } from "@downcity/city/block";
 import { SESSION_KIND_TASK } from "@downcity/type";
@@ -38,7 +39,12 @@ export class TaskBlock implements BlockDefinition {
 
   readonly description = "Read legacy tasks and results. Stored schedules are inactive.";
   /** Task 运行时的授权限制，独立于任务管理工具是否可用。 */
-  readonly session_hooks = task_execution_hooks(() => this.require_lifecycle_context());
+  declare readonly session_hooks: BlockSessionHooks;
+
+  @hook("session.model_execution")
+  async guard_model(input: HookInput<"session.model_execution">) {
+    await assert_task_execution(() => this.require_lifecycle_context(), input);
+  }
 
   /** Task 执行器与模拟评审器只完成本次执行，不获得任务管理能力。 */
   readonly availability = (context: BlockContext): BlockAvailability => ({

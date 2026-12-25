@@ -9,9 +9,7 @@
 import { downtown_model_schema } from "../../model-reference.js";
 import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
-import type { BlockJsonValue } from "@/block/index.js";
-import type { BlockTown } from "@/block/types/BlockTown.js";
-import type { BlockContext } from "@/block/types/BlockContext.js";
+import { create_action, type BlockContext, type BlockJsonValue, type BlockTown } from "@/block/index.js";
 import type {
   ImageCreateInput,
   ImageJobCreateResult,
@@ -30,8 +28,7 @@ import {
   normalize_image_payload,
 } from "@/city/block/builtin/groups/image/runtime/ImageInput.js";
 import { localize_image_result } from "@/city/block/builtin/groups/image/runtime/ImageResultStorage.js";
-import { CityAction, CityActionError } from "@/city/block/builtin/CityAction.js";
-import { CityActionGroup } from "@/city/block/builtin/CityActionGroup.js";
+import { action_result, CityActionError } from "../../ActionResult.js";
 
 /** `result` 阻塞等待时的默认与上限参数。 */
 const DEFAULT_WAIT_MS = 60_000;
@@ -117,19 +114,9 @@ async function read_job_result(
 }
 
 /** 列出当前可用的图片模型。 */
-class ImageModelsAction extends CityAction {
-  readonly action = "models";
-  readonly description = "List models that can generate images.";
-  readonly returns = "items(model, id, name, description, modalities, tags, source_id, source_name)";
-  readonly access = "read";
-
-  protected async run(
-    _args: Record<string, never>,
-    context: BlockContext,
-  ): Promise<ReturnType<typeof public_ai_models>> {
-    const catalog = await require_image_models(context).list({ modality: "image", signal: context.abort_signal });
-    return public_ai_models(catalog.items.filter(entry => entry.modalities.includes("image")));
-  }
+async function image_models(context: BlockContext): Promise<ReturnType<typeof public_ai_models>> {
+  const catalog = await require_image_models(context).list({ modality: "image", signal: context.abort_signal });
+  return public_ai_models(catalog.items.filter(entry => entry.modalities.includes("image")));
 }
 
 /** `image.create` 的输入。 */
@@ -140,7 +127,7 @@ const image_create_input = z.strictObject({
   prompt: z.string().optional().describe("Text-only generation prompt."),
   /** Multimodal content for edits or reference images. */
   content: z
-    .array(z.record(z.string(), z.unknown()))
+    .array(z.record(z.string(), z.unknown().pipe(z.json())))
     .optional()
     .describe(
       "Multimodal content for edits or reference images, as JSON parts "
@@ -157,40 +144,26 @@ const image_create_input = z.strictObject({
 });
 
 /** 创建一个异步图片生成任务。 */
-class ImageCreateAction extends CityAction<z.infer<typeof image_create_input>> {
-  readonly action = "create";
-  readonly description =
-    "Create an async image job. Consumes quota, so confirm with the user first. "
-    + "Use prompt for text-only generation, or content for reference images and edits.";
-  readonly returns = "job_id, status, poll_after_ms";
-  readonly access = "write";
-  readonly approval = true;
-  readonly args_schema = image_create_input;
-
-  protected async run(
-    args: z.infer<typeof image_create_input>,
-    context: BlockContext,
-  ): Promise<ImageJobCreateResult> {
-    const { model, config } = select_ai_model(context, "image", args.model);
-    if (!model) {
-      throw new CityActionError({ code: "invalid_args", message: "No image model configured. Select a model from image.models." });
-    }
-    const models = require_image_models(context);
-    // 本地文件解析可能异步；先核验并固定授权，发送时由 Town 再次核验。
-    const binding_id = config?.binding_id ?? models.client(model).binding_id;
-    const payload = normalize_image_payload({ ...config?.params, ...args, model: model.id } as BlockJsonValue);
-    const resolved = await normalize_image_create_input({
-      workspace_path: context.workspace?.path ?? null,
-      payload: payload as ImageCreateInput,
-    });
-    const { model: _model, ...input } = resolved;
-    const created = await models.image_create({
-      model, binding_id, input, signal: context.abort_signal,
-    }) as ImageJobCreateResult;
-    validate_created_job(created);
-    const { job_id, status, poll_after_ms } = created;
-    return { job_id, status, ...(poll_after_ms !== undefined ? { poll_after_ms } : {}) };
+async function image_create(context: BlockContext, args: z.infer<typeof image_create_input>): Promise<ImageJobCreateResult> {
+  const { model, config } = select_ai_model(context, "image", args.model);
+  if (!model) {
+    throw new CityActionError({ code: "invalid_args", message: "No image model configured. Select a model from image.models." });
   }
+  const models = require_image_models(context);
+  // 本地文件解析可能异步；先核验并固定授权，发送时由 Town 再次核验。
+  const binding_id = config?.binding_id ?? models.client(model).binding_id;
+  const payload = normalize_image_payload({ ...config?.params, ...args, model: model.id } as BlockJsonValue);
+  const resolved = await normalize_image_create_input({
+    workspace_path: context.workspace?.path ?? null,
+    payload: payload as ImageCreateInput,
+  });
+  const { model: _model, ...input } = resolved;
+  const created = await models.image_create({
+    model, binding_id, input, signal: context.abort_signal,
+  }) as ImageJobCreateResult;
+  validate_created_job(created);
+  const { job_id, status, poll_after_ms } = created;
+  return { job_id, status, ...(poll_after_ms !== undefined ? { poll_after_ms } : {}) };
 }
 
 /** `image.result` 的输入。 */
@@ -215,92 +188,95 @@ const image_result_input = z.strictObject({
 });
 
 /** 读取图片任务，并把成功结果本地化。 */
-class ImageResultAction extends CityAction<z.infer<typeof image_result_input>> {
-  readonly action = "result";
-  readonly description =
-    "Read an async image job. Reads once by default; pass until_done=true to wait for the terminal state.";
-  readonly returns =
-    "job_id, status, files(local absolute paths), warning(files that could not be localized)";
-  readonly access = "write";
-  readonly approval = true;
-  readonly args_schema = image_result_input;
-
-  protected async run(
-    args: z.infer<typeof image_result_input>,
-    context: BlockContext,
-  ): Promise<ImageResultOutput> {
-    const normalized = normalize_image_result_input(args as BlockJsonValue);
-    const current = await read_job_result(context, normalized);
-    if (current.status === "failed") {
-      throw new CityActionError({
-        code: "internal",
-        message: describe_error(current.error ?? current.message ?? normalized.job_id),
-      });
-    }
-    if (current.status !== "succeeded" || !current.result) {
-      return { job_id: current.job_id, status: current.status, files: [] };
-    }
-    const localized = await localize_image_result({
-      context,
-      job_id: current.job_id,
-      result: current.result,
+async function image_result(context: BlockContext, args: z.infer<typeof image_result_input>): Promise<ImageResultOutput> {
+  const normalized = normalize_image_result_input(args as BlockJsonValue);
+  const current = await read_job_result(context, normalized);
+  if (current.status === "failed") {
+    throw new CityActionError({
+      code: "internal",
+      message: describe_error(current.error ?? current.message ?? normalized.job_id),
     });
-    const files = localized.result.parts.flatMap((part) =>
-      part.type === "file" && part.url.trim() ? [part.url.trim()] : []);
-    return {
-      job_id: current.job_id,
-      status: "succeeded",
-      files,
-      ...(localized.errors.length > 0
-        ? {
-            warning:
-              `${localized.errors.length} image file(s) could not be stored locally: `
-              + localized.errors.join("; "),
-          }
-        : {}),
-    };
   }
+  if (current.status !== "succeeded" || !current.result) {
+    return { job_id: current.job_id, status: current.status, files: [] };
+  }
+  const localized = await localize_image_result({
+    context,
+    job_id: current.job_id,
+    result: current.result,
+  });
+  const files = localized.result.parts.flatMap((part) =>
+    part.type === "file" && part.url.trim() ? [part.url.trim()] : []);
+  return {
+    job_id: current.job_id,
+    status: "succeeded",
+    files,
+    ...(localized.errors.length > 0
+      ? {
+          warning:
+            `${localized.errors.length} image file(s) could not be stored locally: `
+            + localized.errors.join("; "),
+        }
+      : {}),
+  };
 }
 
-/** `image` 动作组。 */
-export class ImageGroup extends CityActionGroup {
-  readonly group = "image";
-  protected readonly actions = [
-    new ImageModelsAction(),
-    new ImageCreateAction(),
-    new ImageResultAction(),
-  ];
-
-  system(): string {
-    return [
-      "# Image actions",
-      "",
-      "Use `image.create` only when the user asks to create, edit, or otherwise produce an image.",
-      "Do not call it for ordinary text answers, even if the message mentions visual ideas.",
-      "Image creation consumes provider quota. Before calling `create`, you must ask the user to",
-      "explicitly confirm the exact image creation/edit request.",
-      "",
-      "## Actions",
-      "",
-      "- `image.models`: list available image models. Omit `model` in `image.create` to use the configured model.",
-      "  If none is configured, ask the user to choose. For an explicit choice, pass the item's `model` object.",
-      "  Do not switch models automatically if a request is disabled or fails.",
-      "- `image.create`: create an async image job, returning `{ job_id, status }`.",
-      "  - Text-only generation: pass `prompt`.",
-      "  - Edits or reference images: pass `content` as",
-      "    `[{ type: \"text\", text }, { type: \"image\", url }]`. Multiple parts may appear in any order,",
-      "    and `content` takes effect instead of `prompt`.",
-      "  - `url` accepts an online URL, an absolute local path, or a path relative to the Workspace root.",
-      "    Do not pass base64/data URLs.",
-      "  - Optional parameters: `aspect_ratio` such as `16:9`, `size` such as `1024x1024`, `quality`, `seed`.",
-      "- `image.result`: read job status by `job_id`.",
-      "  - By default it reads once. If the status is `queued` or `running`, save the `job_id` and check",
-      "    again in a later turn; do not repeatedly poll in the same turn.",
-      "  - To wait for the image directly, pass `until_done: true` with optional `max_wait_ms`",
-      "    (default 60000, max 600000) and `poll_interval_ms` (default 1500).",
-      "  - On success it returns `files` with the local absolute paths of the generated images.",
-      "    Render them in your reply with Markdown image syntax: `![](path)`.",
-      "  - On failure it reports the provider error. Never invent image results.",
-    ].join("\n");
-  }
+/** 每个 AI Block 持有独立的动作声明，顺序即工具目录顺序。 */
+export function image_actions() {
+  return {
+    "image.models": create_action({
+      description: "List models that can generate images.",
+      returns: "items(model, id, name, description, modalities, tags, source_id, source_name)",
+      access: "read",
+      input_schema: z.strictObject({}),
+      execute: ({ context, action_name }) => action_result(action_name, () => image_models(context)),
+    }),
+    "image.create": create_action({
+      description: "Create an async image job. Consumes quota, so confirm with the user first. "
+        + "Use prompt for text-only generation, or content for reference images and edits.",
+      returns: "job_id, status, poll_after_ms",
+      access: "write", approval: true,
+      input_schema: image_create_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => image_create(context, input)),
+    }),
+    "image.result": create_action({
+      description: "Read an async image job. Reads once by default; pass until_done=true to wait for the terminal state.",
+      returns: "job_id, status, files(local absolute paths), warning(files that could not be localized)",
+      access: "write", approval: true,
+      input_schema: image_result_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => image_result(context, input)),
+    }),
+  };
 }
+
+/** 会话中使用这些动作的说明。 */
+export const image_system = [
+  "# Image actions",
+  "",
+  "Use `image.create` only when the user asks to create, edit, or otherwise produce an image.",
+  "Do not call it for ordinary text answers, even if the message mentions visual ideas.",
+  "Image creation consumes provider quota. Before calling `create`, you must ask the user to",
+  "explicitly confirm the exact image creation/edit request.",
+  "",
+  "## Actions",
+  "",
+  "- `image.models`: list available image models. Omit `model` in `image.create` to use the configured model.",
+  "  If none is configured, ask the user to choose. For an explicit choice, pass the item's `model` object.",
+  "  Do not switch models automatically if a request is disabled or fails.",
+  "- `image.create`: create an async image job, returning `{ job_id, status }`.",
+  "  - Text-only generation: pass `prompt`.",
+  "  - Edits or reference images: pass `content` as",
+  "    `[{ type: \"text\", text }, { type: \"image\", url }]`. Multiple parts may appear in any order,",
+  "    and `content` takes effect instead of `prompt`.",
+  "  - `url` accepts an online URL, an absolute local path, or a path relative to the Workspace root.",
+  "    Do not pass base64/data URLs.",
+  "  - Optional parameters: `aspect_ratio` such as `16:9`, `size` such as `1024x1024`, `quality`, `seed`.",
+  "- `image.result`: read job status by `job_id`.",
+  "  - By default it reads once. If the status is `queued` or `running`, save the `job_id` and check",
+  "    again in a later turn; do not repeatedly poll in the same turn.",
+  "  - To wait for the image directly, pass `until_done: true` with optional `max_wait_ms`",
+  "    (default 60000, max 600000) and `poll_interval_ms` (default 1500).",
+  "  - On success it returns `files` with the local absolute paths of the generated images.",
+  "    Render them in your reply with Markdown image syntax: `![](path)`.",
+  "  - On failure it reports the provider error. Never invent image results.",
+].join("\n");

@@ -1,4 +1,5 @@
 /** 共享技能按需发现、项目隔离、MCP 独立授权。 */
+import { run_action } from "./run-action.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -85,14 +86,14 @@ test("默认共享三种来源，另一个项目和旧私有技能不可见", as
   const block = await start_block(f.base);
   for (const id of ["agent-a", "agent-b"]) {
     const context = create_skill_context(f.workspace_path, f.base, id);
-    const result = await block.actions.list.execute({ context, input: {} });
+    const result = await run_action(block, "list", { context, input: {} });
     assert.equal(result.data.scope, "all");
     assert.deepEqual(result.data.skills.map(skill => skill.id).sort(), ["home-skill", "own", "proj"]);
-    const search = await block.actions.list.execute({ context, input: { query: "project only" } });
+    const search = await run_action(block, "list", { context, input: { query: "project only" } });
     assert.deepEqual(search.data.skills.map(skill => skill.id), ["proj"]);
   }
   const context = create_skill_context(path.join(f.base, "other"), f.base);
-  assert.equal((await block.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
+  assert.equal((await run_action(block, "lookup", { context, input: { name: "proj" } })).success, false);
 });
 
 test("list 的 project / home / all 返回对应来源", async () => {
@@ -102,13 +103,13 @@ test("list 的 project / home / all 返回对应来源", async () => {
   const previous_home = process.env.HOME;
   process.env.HOME = fixture.home_path;
   try {
-    const project = await block.actions.list.execute({ context, input: { scope: "project" } });
+    const project = await run_action(block, "list", { context, input: { scope: "project" } });
     assert.deepEqual(project.data.skills.map((skill) => skill.id), ["proj"]);
 
-    const home = await block.actions.list.execute({ context, input: { scope: "home" } });
+    const home = await run_action(block, "list", { context, input: { scope: "home" } });
     assert.deepEqual(home.data.skills.map((skill) => skill.id), ["home-skill"]);
 
-    const all = await block.actions.list.execute({ context, input: { scope: "all" } });
+    const all = await run_action(block, "list", { context, input: { scope: "all" } });
     assert.deepEqual(
       all.data.skills.map((skill) => skill.id).sort(),
       ["home-skill", "own", "proj"],
@@ -123,7 +124,7 @@ test("lookup 通过标准 messages 注入 skill 正文", async () => {
   const fixture = create_fixture();
   const block = await start_block(fixture.base);
 
-  const result = await block.actions.lookup.execute({
+  const result = await run_action(block, "lookup", {
     context: create_skill_context(fixture.workspace_path, fixture.base),
     input: { name: "own" },
   });
@@ -142,7 +143,7 @@ test("lookup 找不到 skill 时返回失败", async () => {
   const fixture = create_fixture();
   const block = await start_block(fixture.base);
 
-  const result = await block.actions.lookup.execute({
+  const result = await run_action(block, "lookup", {
     context: create_skill_context(fixture.workspace_path, fixture.base),
     input: { name: "missing" },
   });
@@ -167,7 +168,7 @@ test("拒绝指向来源根之外的技能软链接", async () => {
   fs.symlinkSync(external, path.join(fixture.city_skill_dir, "linked"), "junction");
 
   const block = await start_block(fixture.base);
-  const result = await block.actions.list.execute({
+  const result = await run_action(block, "list", {
     context: create_skill_context(fixture.workspace_path, fixture.base),
     input: {},
   });
@@ -178,7 +179,7 @@ test("拒绝指向来源根之外的技能软链接", async () => {
   const file = path.join(fixture.workspace_path, ".agents", "skills", "proj", "SKILL.md");
   fs.unlinkSync(file);
   fs.symlinkSync(path.join(external, "SKILL.md"), file);
-  assert.equal((await block.actions.lookup.execute({ context, input: { name: "proj" } })).success, false);
+  assert.equal((await run_action(block, "lookup", { context, input: { name: "proj" } })).success, false);
 });
 
 test("ignore 规则同时过滤 id 与 name", async () => {
@@ -198,7 +199,7 @@ test("ignore 规则同时过滤 id 与 name", async () => {
     },
   });
 
-  const result = await block.actions.list.execute({
+  const result = await run_action(block, "list", {
     context: create_skill_context(fixture.workspace_path, fixture.base),
     input: {},
   });

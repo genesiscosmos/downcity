@@ -7,10 +7,10 @@
  * - `get` 与 `list` 共用同一个摘要构造，避免两处口径漂移。
  */
 
-import type { BlockContext, BlockWorkspaceHandle } from "@/block/types/BlockContext.js";
+import { create_action } from "@/block/index.js";
+import type { BlockContext, BlockWorkspaceHandle } from "@/block/index.js";
 import type { CityToolWorkspaceSummary } from "@/city/types/CityBlockData.js";
-import { CityAction, CityActionError } from "@/city/block/builtin/CityAction.js";
-import { CityActionGroup } from "@/city/block/builtin/CityActionGroup.js";
+import { action_result, CityActionError } from "../ActionResult.js";
 import { z } from "zod";
 
 /** 把 Workspace 投影为模型可读摘要。 */
@@ -27,19 +27,10 @@ function describe_workspace(
 }
 
 /** 列出当前 City 可见的全部 Workspace。 */
-class ListWorkspacesAction extends CityAction {
-  readonly action = "list";
-  readonly description = "List every workspace visible in this City.";
-  readonly returns = "workspaces(workspace_id, name, path, is_current)";
-
-  protected async run(
-    _args: Record<string, never>,
-    context: BlockContext,
-  ): Promise<{ workspaces: CityToolWorkspaceSummary[] }> {
-    return {
-      workspaces: context.city.workspaces.list().map((workspace) => describe_workspace(context, workspace)),
-    };
-  }
+async function workspaces_list(context: BlockContext): Promise<{ workspaces: CityToolWorkspaceSummary[] }> {
+  return {
+    workspaces: context.city.workspaces.list().map((workspace) => describe_workspace(context, workspace)),
+  };
 }
 
 /** `workspaces.get` 的输入。 */
@@ -53,30 +44,34 @@ const get_workspace_input = z.strictObject({
 });
 
 /** 按标识读取单个 Workspace。 */
-class GetWorkspaceAction extends CityAction<z.infer<typeof get_workspace_input>> {
-  readonly action = "get";
-  readonly description = "Read one workspace by id.";
-  readonly returns = "workspace(workspace_id, name, path, is_current)";
-  readonly args_schema = get_workspace_input;
-
-  protected async run(
-    args: z.infer<typeof get_workspace_input>,
-    context: BlockContext,
-  ): Promise<{ workspace: CityToolWorkspaceSummary }> {
-    const workspace = context.city.workspaces.get(args.workspace_id);
-    if (!workspace) {
-      throw new CityActionError({
-        code: "not_found",
-        message: `Workspace not visible in this City: ${args.workspace_id}.`,
-        detail: { current_workspace_id: (context.workspace?.id ?? null) },
-      });
-    }
-    return { workspace: describe_workspace(context, workspace) };
+async function workspaces_get(context: BlockContext, args: z.infer<typeof get_workspace_input>): Promise<{ workspace: CityToolWorkspaceSummary }> {
+  const workspace = context.city.workspaces.get(args.workspace_id);
+  if (!workspace) {
+    throw new CityActionError({
+      code: "not_found",
+      message: `Workspace not visible in this City: ${args.workspace_id}.`,
+      detail: { current_workspace_id: (context.workspace?.id ?? null) },
+    });
   }
+  return { workspace: describe_workspace(context, workspace) };
 }
 
-/** `workspaces` 动作组。 */
-export class WorkspacesGroup extends CityActionGroup {
-  readonly group = "workspaces";
-  protected readonly actions = [new ListWorkspacesAction(), new GetWorkspaceAction()];
+/** 为当前 Block 实例声明 workspaces 动作，使用完整名称作为目录键。 */
+export function workspaces_actions() {
+  return {
+    "workspaces.list": create_action({
+      description: "List every workspace visible in this City.",
+      returns: "workspaces(workspace_id, name, path, is_current)",
+      access: "read",
+      input_schema: z.strictObject({}),
+      execute: ({ context, action_name }) => action_result(action_name, () => workspaces_list(context)),
+    }),
+    "workspaces.get": create_action({
+      description: "Read one workspace by id.",
+      returns: "workspace(workspace_id, name, path, is_current)",
+      access: "read",
+      input_schema: get_workspace_input,
+      execute: ({ context, input, action_name }) => action_result(action_name, () => workspaces_get(context, input)),
+    }),
+  };
 }

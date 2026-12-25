@@ -33,6 +33,9 @@ export class ModelStreamValidator {
     if (!event || typeof event !== "object") {
       throw protocol_error("event must be an object");
     }
+    if ("phase" in event && (event.type !== "text_start" || event.phase !== "final_answer" || !Object.hasOwn(event, "phase"))) {
+      throw protocol_error("Only text_start may declare phase final_answer");
+    }
     if (this.terminal) throw protocol_error("event received after terminal event");
     if (event.type === "model_start") {
       if (this.started) throw protocol_error("model_start must appear exactly once");

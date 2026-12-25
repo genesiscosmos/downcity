@@ -14,7 +14,7 @@ import { cn } from "../lib/utils";
 import { ControlMessagesProvider, default_control_translate, use_control_translation } from "../lib/control-messages";
 import { render_message_parts } from "./chat-parts";
 import { SessionErrorRecovery } from "./session-error-recovery";
-import { AgentChatMessage, UserMessage } from "./chat-messages";
+import { AgentChatMessage, AgentWorkMessage, UserMessage } from "./chat-messages";
 import { WorkInput } from "./chat-input/WorkInput";
 import { ActivityProvider } from "./agent-activity";
 import { ChatComposerStatus, message_pending_interactions } from "./chat-status";
@@ -34,11 +34,11 @@ function format_thread_time(value: DowncityChatThread["updated_at"]): string {
 
 /** 单条消息与列表沿用面板的正文、身份及操作插槽。 */
 type MessageOptions = Pick<DowncityChatPanelProps,
-  "agent" | "show_agent_identity" | "render_message" | "render_part" | "render_message_actions" |
+  "agent" | "variant" | "show_agent_identity" | "render_message" | "render_part" | "render_message_actions" |
   "on_respond_interaction" | "render_interaction" | "on_retry_message" | "retry_message_id" | "model_retry">;
 
 /** 整段正文优先；逐 Part 覆盖仍使用同一活动分组及错误恢复路径。 */
-export function ChatMessage({ message, agent, show_agent_identity, render_message, render_part, render_message_actions,
+export function ChatMessage({ message, agent, variant = "chat", show_agent_identity, render_message, render_part, render_message_actions,
   on_respond_interaction, render_interaction, on_retry_message, retry_message_id, model_retry,
 }: MessageOptions & { /** 当前正式消息。 */ message: DowncityChatMessage }) {
   const translate = use_control_translation();
@@ -52,12 +52,13 @@ export function ChatMessage({ message, agent, show_agent_identity, render_messag
     : undefined);
   const actions = render_message_actions?.({ message });
   if (message.role === "user") return <UserMessage message={message} meta={actions}>{content}</UserMessage>;
-  return <AgentChatMessage message={message} agent={agent} actions={actions}
+  const AgentMessage = variant === "work" ? AgentWorkMessage : AgentChatMessage;
+  return <AgentMessage message={message} agent={agent} actions={actions}
     show_identity={show_agent_identity} show_avatar={show_agent_identity}
     retry_message={can_retry && !message.parts?.some(part => part.type === "error") ? on_retry_message : undefined}
     can_retry={can_retry} on_respond_interaction={on_respond_interaction} render_interaction={render_interaction}>
     {content}
-  </AgentChatMessage>;
+  </AgentMessage>;
 }
 
 /** 直接组合消息列表；宿主可在自己的 Chat 页面中使用，不需要 ChatPanel 封装。 */
@@ -162,7 +163,7 @@ export function ChatHistory({ threads, current_thread_id, show_header = true, lo
 
 /** 组合顶部栏、对话滚动区、消息和输入区的通用 Chat Panel。 */
 export function ChatPanel({
-  className, runtime, translate, agent, thread, threads = [], messages: provided_messages = [],
+  className, runtime, translate, agent, variant, thread, threads = [], messages: provided_messages = [],
   status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true,
   on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…",
   earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder,
@@ -249,7 +250,7 @@ export function ChatPanel({
                 {earlier_error ? <p role="alert">{earlier_error}</p> : null}
               </div> : null}
               {visible_messages.length ? visible_messages.map(message => <ChatMessage key={message.id} message={message}
-                agent={agent} show_agent_identity={show_agent_identity} render_message={render_message} render_part={render_part}
+                agent={agent} variant={variant} show_agent_identity={show_agent_identity} render_message={render_message} render_part={render_part}
                 render_message_actions={render_message_actions} render_interaction={render_interaction} on_respond_interaction={respond}
                 retry_message_id={runtime_snapshot?.retry_message_id ?? retry_message_id}
                 on_retry_message={runtime ? id => runtime.retry(id) : on_retry_message}

@@ -18,7 +18,7 @@ export const MAX_MODEL_REQUEST_ATTEMPTS = MAX_MODEL_REQUEST_RETRIES + 1;
 const MODEL_REQUEST_RETRY_DELAYS_MS = [300, 1_000, 2_000, 4_000, 8_000] as const;
 
 /** 所有尝试和重试等待共享的墙钟预算；不为每次重试重新授予。 */
-const MODEL_RECOVERY_TIMEOUT_MS = 900_000;
+export const MODEL_RECOVERY_TIMEOUT_MS = 900_000;
 
 /** 执行一次有限模型恢复；模型信号与工具信号由调用方明确分开。 */
 export async function execute_model_request<TResult>(input: ExecuteModelRequestInput<TResult>): Promise<TResult> {

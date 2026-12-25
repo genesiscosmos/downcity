@@ -37,7 +37,14 @@ export async function read_latest_checkpoint(
   return row ? { ...row, ...checkpoint_body.parse(JSON.parse(row.summary)) } : null;
 }
 
-/** 追加一条累计 checkpoint。 */
+export type CheckpointGuard = import("@/types/store/AgentSessionConfiguration.js").CheckpointGuard;
+
+/** 在读取 canonical history 前调用；传入本次压缩将新增的 running Action ID。 */
+export async function read_checkpoint_guard(derived: SessionDerivedStore, action_id?: string): Promise<CheckpointGuard> {
+  return derived.read_checkpoint_guard(action_id);
+}
+
+/** 仅在历史与前驱均未过期时追加，冲突由存储层抛出。 */
 export async function insert_checkpoint(
   derived: SessionDerivedStore,
   input: {
@@ -52,10 +59,12 @@ export async function insert_checkpoint(
     /** 从本次成功选区的实际边界之前选出的输入原文。 */
     retained: RetainedContextInput[];
   },
+  guard: CheckpointGuard,
+  previous_checkpoint_id: string | null,
 ): Promise<void> {
   const { summary, retained, ...boundary } = input;
   await derived.insert_checkpoint({
     ...boundary, summary: JSON.stringify({ summary, retained }), checkpoint_id: `checkpoint:${generate_id()}`,
     schema_version: CHECKPOINT_SCHEMA_VERSION, created_at: Date.now(),
-  });
+  }, guard, previous_checkpoint_id);
 }

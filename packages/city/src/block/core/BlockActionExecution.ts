@@ -190,12 +190,13 @@ export async function execute_block_action(
       abort_signal: abort_scope.signal,
     });
     // 仅在同一动作的 schema 校验与审批通过后恢复调用签名，不向目录暴露任意 JSON 调用能力。
-    const result = await (input.action.execute as BlockAction["execute"])({
+    const invocation = {
       context,
       input: parsed_payload.input,
       block_name: input.block_name,
       action_name: input.action_name,
-    });
+    } as Parameters<BlockAction["execute"]>[0];
+    const result = await (input.action.execute as BlockAction["execute"])(invocation);
     // 动作已经返回结构化取消结果时保留其执行 ID 与回执；不能伪装为成功。
     if (abort_scope.signal.aborted && result.success) {
       return failure_result(

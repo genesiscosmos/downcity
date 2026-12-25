@@ -3,8 +3,9 @@
  * 观察到宿主后任何身份/能力/连接失败都抛错，绝不取得根租约或装配另一 City。
  * 关闭只撤销客户端等待，不关闭、重启或释放被借用宿主。
  */
+import { session_contract } from '../../city/transport/SessionContract.js';
 import { read_city_host_state, type CityHostState } from "../../city/host/CityHostRegistry.js";
-import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport, LocalSessionWatch } from "../types/LocalHostClient.js";
+import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport, LocalWatch } from "../types/LocalHostClient.js";
 import { request_management, MANAGEMENT_VERSION } from "./ManagementChannel.js";
 import { get_root_identity, resolve_resource_root } from "./RootLease.js";
 import { ResourceError } from "./ResourceError.js";
@@ -53,13 +54,13 @@ export class LocalHostClient {
   }
 
   /** 订阅和普通调用遵守相同的实例、权限及关闭规则。 */
-  async watch(input: Record<string, unknown>, watch: LocalSessionWatch): Promise<() => void> {
+  async watch(input: Record<string, unknown>, watch: LocalWatch): Promise<() => void> {
     const controller = new AbortController();
-    await this.request("session.watch", input, { abort_signal: controller.signal }, watch);
+    await this.request("group" in watch ? "group.session.watch" : "changes" in watch ? "city.watch" : session_contract.events.ipc, input, { abort_signal: controller.signal }, watch);
     return () => controller.abort();
   }
 
-  private async request(method: string, input: Record<string, unknown>, options: LocalHostCallOptions, watch?: LocalSessionWatch): Promise<unknown> {
+  private async request(method: string, input: Record<string, unknown>, options: LocalHostCallOptions, watch?: LocalWatch): Promise<unknown> {
     if (this.controller.signal.aborted) throw new ResourceError("client_closed", "City client connection is closed", 5);
     this.require_capabilities([method]);
     const signals = [this.controller.signal, this.caller_signal, options.abort_signal].filter((signal): signal is AbortSignal => Boolean(signal));

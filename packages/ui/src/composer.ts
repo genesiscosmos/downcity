@@ -11,7 +11,7 @@ export { is_plain_enter, is_single_plain_text_paragraph, resolve_chat_composer_e
 export { read_reference_payload, reference_payload, copy_chat_reference } from "./components/chat-input/chatReferenceClipboard";
 export { local_file_reference_tag, read_local_file_reference, local_file_reference_node } from "./components/chat-input/local_file_reference";
 export type { LocalFileReference } from "./components/chat-input/local_file_reference";
-export { is_chat_reference_tag } from "./components/chat-input/session-reference";
+export { is_chat_reference_tag, session_reference_tag, chat_reference_plain_text, read_session_reference } from "./components/chat-input/session-reference";
 export type { PromptInputProps, PromptInputSurfaceSlots, ChatInputProps, WorkInputProps, ChatInputHost, ChatAttachmentResource, ChatReferenceResource, ChatInputMember, ChatInputFile, ChatInputWorkspaceFile, ChatInputSubmitMode, ChatInputSubmitHandoff, ComposerAttachments, ComposerEditMode, ChatReferenceInput, ChatReferenceNodeAttributes, ChatAttachmentNodeAttributes, ChatDataNodeAttributes, ChatSlashCommand } from "./types/chat-input";
 
 export type { EditorAsyncTarget } from "./components/chat-input/editor_async_target";

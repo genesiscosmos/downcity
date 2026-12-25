@@ -13,7 +13,8 @@ import { resolve_prompt_request_identity } from "@/session/loop/SessionTurnHandl
 import { create_session_prompt_actor } from "@/types/sdk/SessionPromptActor.js";
 import { SESSION_KIND_TASK, SESSION_TYPE_WORK, read_session_delegation_depth } from "@downcity/type";
 import { create_work_descriptor, require_direct_work_child, require_work_creator } from "./SessionWorkPolicy.js";
-import type { SessionDelegationCaller, SessionDelegationFailureContext, SessionDelegationInput, SessionDelegationMessage, SessionDelegationOptions, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
+import type { SessionDelegationOptions } from "@/types/agent/SessionDelegationOptions.js";
+import type { SessionDelegationCaller, SessionDelegationFailureContext, SessionDelegationInput, SessionDelegationMessage, SessionDelegationPort, SessionDelegationReceipt, SessionDelegationRecord } from "@/types/agent/SessionDelegation.js";
 import type { SessionWorkCaller, SessionWorkTarget } from "@/types/agent/SessionWork.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { SessionChildWorkInput, SessionChildWorkTarget } from "@/types/session/SessionChildWork.js";

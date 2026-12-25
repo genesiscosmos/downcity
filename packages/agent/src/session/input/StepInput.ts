@@ -28,7 +28,9 @@ import { max_request_media_bytes } from "@downcity/type/workspace";
 import { measure_request } from "@/session/runner/RequestBudget.js";
 import { run_guard_point, run_pipeline_point } from "@/session/input/SessionHookRunner.js";
 import { normalize_block_system_fragments, resolve_session_block_system_fragments } from "@/session/input/SessionSystem.js";
-import { to_system_messages } from "./composer/ComposerAssembly.js";
+import { ContextCooldown } from "./composer/ContextPlan.js";
+import type { ContextRequestSnapshot } from "@/types/session/ContextCompaction.js";
+import { build_composer_system_blocks, to_system_messages } from "./composer/ComposerAssembly.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 
 /** 当前 Session 的每步模型输入装配者。 */
@@ -36,6 +38,9 @@ export class StepInput {
   /** 当前 Session 的瞬时文件观察状态；随输入组件释放，恢复时为空。 */
   private readonly observed_file_versions = new Map<string, string>();
   private readonly options: StepInputOptions;
+  /** 复用本步已捕获的工具和动态状态；候选测量不再次执行 Block Hook。 */
+  private readonly cooldown = new ContextCooldown();
+  private readonly request_snapshots = new WeakMap<SessionTurnContext, ContextRequestSnapshot>();
   /** 基线随 Turn 释放；Session 恢复重新生成，请求重试从原输入副本恢复。 */
   private readonly turn_systems = new WeakMap<SessionTurnContext, Promise<TurnSystemBaseline>>();
   /** 当前目录对应的环境变量快照；由目录实例提供。 */
@@ -102,12 +107,19 @@ export class StepInput {
     const request: SessionStepExecutionInput = {
       model,
       system: frozen.system,
+      context_diagnostics: frozen.context_diagnostics,
       messages: frozen.messages,
       tools: { ...tools, lookup } as unknown as Record<string, BoundAgentTool>,
       ...(compose_input.state.model_context_window !== undefined
         ? { context_window: compose_input.state.model_context_window }
         : {}),
     };
+    this.request_snapshots.set(turn_context, {
+      cooldown: this.cooldown,
+      base: { model, system: to_system_messages(baseline.blocks), tools: request.tools, context_window: request.context_window },
+      fragments: compose_input.state.block_context_fragments,
+      attachment_root: compose_input.attachment_root,
+    });
     const configured_model = turn_context.model;
     const configured_window = turn_context.context_window;
     const configured_tools = Object.entries(this.options.get_tools()).map(([name, tool]) => ({ name, execute: tool.execute, is_available: tool.is_available }));
@@ -162,6 +174,22 @@ export class StepInput {
       return { ...request, rebind_retry, tools: bind_tools(context), resolve_iui: this.bind_iui(context) };
     };
     return { ...request, rebind_retry, tools: bind_tools(turn_context), resolve_iui: this.bind_iui(turn_context) };
+  }
+
+  /** 手动压缩没有已装配的普通请求时，按当前配置预览基础输入。 */
+  async request_snapshot(model: ModelClient, turn?: SessionTurnContext): Promise<ContextRequestSnapshot> {
+    const existing = turn && this.request_snapshots.get(turn);
+    if (existing) return existing;
+    const input = await this.gather(model, turn, 0, "system");
+    const system = to_system_messages(await build_composer_system_blocks(input));
+    const lookup = create_lookup_tool(args => lookup_result(args, this.options.store, this.options.read_result_session));
+    const tools = { ...input.state.tools, lookup } as unknown as Record<string, BoundAgentTool>;
+    return {
+      cooldown: this.cooldown,
+      base: { model, system, tools, context_window: input.state.model_context_window },
+      fragments: input.state.block_context_fragments,
+      attachment_root: input.attachment_root,
+    };
   }
 
   /** 在使用已捕获的模型前校验执行授权；守卫只能拒绝，不能选择或替换模型。 */

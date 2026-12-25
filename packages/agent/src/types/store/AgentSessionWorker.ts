@@ -45,6 +45,13 @@ export type AgentSessionReadCommand = {
   /** 返回跨分类的非终态活动记录，或全部归档记录用于维护；不加载正文。 */
   command: "pending_records" | "archived_records";
 } | {
+  /** 在同一读事务中采样版本并检查本次压缩的 Action 身份。 */
+  command: "checkpoint_guard";
+  /** 目标会话永久 UUID。 */
+  session_id: string;
+  /** 可选的本次压缩 Action ID。 */
+  action_id?: string;
+} | {
   /** 读取单个 Composer 命名空间的最近累计摘要。 */
   command: "checkpoint";
   /** 会话永久 UUID，不随归档变化。 */

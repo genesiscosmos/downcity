@@ -1,6 +1,7 @@
 /** Session 独立模型选择的持久化与 Fork 回归。 */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { compact_summary } from "./helpers/CompactSummary.mjs";
 import { Agent, local_user_prompt_actor as user } from "../bin/index.js";
 
 /** 返回稳定模型身份与可读取的本地流。 */
@@ -115,13 +116,16 @@ test("没有可压缩历史且请求超出预算时，拒绝发送普通请求",
 /** 同一批稳定历史能否一次压缩取决于摘要模型的容量；普通请求始终受 272K 限制。 */
 for (const [count, length, capacity, summaries] of [
   [1, 600_000, 1_000_000, 1], [6, 100_000, 1_000_000, 1],
-  [8, 95_000, 1_000_000, 1], [8, 95_000, 400_000, 2],
+  [8, 95_000, 1_000_000, 1], [8, 95_000, 400_000, 3],
 ]) {
   test(`${count} × ${length} 历史切换到 272K 后先压缩 ${summaries} 次，再发送普通请求`, async () => {
     const calls = [];
     const base = model_client("default");
     const model = { ...base, context_window: 1_000_000, stream(call) {
       calls.push(call);
+      if (call.messages[0]?.content[0]?.text?.includes("context summarization assistant")) {
+        return model_client(compact_summary).stream(call);
+      }
       return base.stream(call);
     } };
     const agent = new Agent({ id: `compact-${crypto.randomUUID()}`, model,
@@ -152,7 +156,17 @@ for (const [count, length, capacity, summaries] of [
       assert.match(messages.at(-1), /session-context-summary/);
       assert.match(messages.at(-1), /继续/);
       assert.match(messages.at(-1), /Earlier text omitted/);
-      if (summaries === 1) assert.ok(messages[0].length >= count * length);
+      if (count > 1) {
+        // 近期原文完整留在普通请求，不能仅在引用区出现，也不应被发送给摘要模型。
+        for (let index = 0; index < count - 1; index++) {
+          const original = `${index}${"文".repeat(length)}`;
+          const occurrences = messages.slice(0, -1).filter(text => text.includes(original));
+          assert.equal(occurrences.length, 1, `batch coverage: ${index}`);
+        }
+        const recent = `${count - 1}${"文".repeat(length)}`;
+        assert.equal(messages.some(text => text.includes(recent)), true);
+        // 在更低目标水位下，最新稳定用户消息可能参与摘要；只要求它仍然出现在最终请求中。
+      }
       assert.ok(messages.at(-1).length < 250_208);
       for (const call of calls) assert.equal(call.context_window, undefined);
     } finally { await agent.dispose(); }

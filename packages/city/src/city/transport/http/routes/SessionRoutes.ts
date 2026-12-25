@@ -6,12 +6,11 @@
  * - 当前公开输入收口到 `prompt()`，公开输出收口到 `events` 长连接。
  * - 不复用 control API 的控制台语义，避免 transport 面混入非 SDK 约束。
  */
+import { session_contract } from "../../SessionContract.js";
 import { is_model_reference } from "@downcity/type";
 import { SESSION_TYPE_WORK } from "@downcity/type";
 import type { Hono } from "hono";
 import type {
-  AgentListSessionsInput,
-  AgentCreateSessionInput,
   AgentArchiveSessionInput,
   AgentArchiveSessionsInput,
 } from "@downcity/agent";
@@ -43,77 +42,21 @@ export function register_sdk_session_routes(
     workspace ? { workspace } : undefined,
   );
   const prompt_with_blocks = register_prompt_block_routes(app, get_session);
-  app.get("/api/sdk/sessions", async (c) => {
-    try {
-      const input: AgentListSessionsInput = {
-        type: get_type(c.req.query("type")),
-        ...(c.req.query("kind") ? { kind: c.req.query("kind") } : {}),
-        ...(c.req.query("limit") ? { limit: Number(c.req.query("limit")) } : {}),
-        ...(c.req.query("cursor") ? { cursor: c.req.query("cursor") } : {}),
-        ...(c.req.query("query") ? { query: c.req.query("query") } : {}),
-        ...(workspace ? { workspace_id: workspace.id } : {}),
-      };
-      const page = await sessions.list(input);
-      return c.json({
-        success: true,
-        page,
-        sessions: page.items,
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        },
-        500,
-      );
-    }
+  session_contract.list.bind(app, async input => {
+    const page = await sessions.list({ ...input, ...(workspace ? { workspace_id: workspace.id } : {}) });
+    return { page, sessions: page.items };
   });
 
-  app.post("/api/sdk/sessions", async (c) => {
-    try {
-      const body = await c.req.json().catch(() => ({})) as AgentCreateSessionInput;
-      const session = await sessions.create({
-        ...body,
-        ...(workspace ? { workspace } : {}),
-      });
-      return c.json({
-        success: true,
-        session: await session.get_info(),
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        },
-        500,
-      );
-    }
+  session_contract.create.bind(app, async input => {
+    const session = await sessions.create({ ...input, ...(workspace ? { workspace } : {}) });
+    return { session: await session.get_info() };
+  });
+  session_contract.get.bind(app, async ({ session_id, type }) => {
+    const session = await get_session(session_id, type);
+    return { session: await session.get_info() };
   });
 
-  app.get("/api/sdk/sessions/:session_id", async (c) => {
-    try {
-      const session_id = String(c.req.param("session_id") || "").trim();
-      if (!session_id) {
-        return c.json({ success: false, error: "Missing session_id" }, 400);
-      }
-      const session = await get_session(session_id, c.req.query("type"));
-      return c.json({
-        success: true,
-        session: await session.get_info(),
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        },
-        500,
-      );
-    }
-  });
-
+  /** @rpc sessions.prompt */
   app.post("/api/sdk/sessions/:session_id/prompt", async (c) => {
     try {
       const session_id = String(c.req.param("session_id") || "").trim();
@@ -146,6 +89,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.stop */
   app.post("/api/sdk/sessions/:session_id/stop", async (c) => {
     try {
       const session_id = String(c.req.param("session_id") || "").trim();
@@ -170,14 +114,14 @@ export function register_sdk_session_routes(
     }
   });
 
-  app.get("/api/sdk/sessions/:session_id/events", async (c) => {
-    const session_id = String(c.req.param("session_id") || "").trim();
-    if (!session_id) {
-      return c.json({ success: false, error: "Missing session_id" }, 400);
-    }
-
+  app.get(session_contract.events.path, async (c) => {
+    const target = session_contract.events.address.safeParse({
+      session_id: c.req.param("session_id"), type: c.req.query("type"),
+    });
+    if (!target.success) return c.json({ success: false, error: "Invalid Session address" }, 400);
+    const { session_id, type } = target.data;
     try {
-      const session = await get_session(session_id, c.req.query("type"));
+      const session = await get_session(session_id, type);
       const encoder = new TextEncoder();
       const requestSignal = c.req.raw.signal;
 
@@ -240,33 +184,12 @@ export function register_sdk_session_routes(
     }
   });
 
-  app.get("/api/sdk/sessions/:session_id/messages", async (c) => {
-    try {
-      const session_id = String(c.req.param("session_id") || "").trim();
-      if (!session_id) {
-        return c.json({ success: false, error: "Missing session_id" }, 400);
-      }
-      const session = await get_session(session_id, c.req.query("type"));
-      const messages = await session.messages({
-        ...(c.req.query("before_sequence")
-          ? { before_sequence: Number(c.req.query("before_sequence")) }
-          : {}),
-      });
-      return c.json({
-        success: true,
-        messages,
-      });
-    } catch (error) {
-      return c.json(
-        {
-          success: false,
-          error: error instanceof Error ? error.message : String(error),
-        },
-        500,
-      );
-    }
+  session_contract.messages.bind(app, async ({ session_id, type, ...paging }) => {
+    const session = await get_session(session_id, type);
+    return { messages: await session.messages(paging) };
   });
 
+  /** @rpc sessions.system */
   app.get("/api/sdk/sessions/:session_id/system", async (c) => {
     try {
       const session_id = String(c.req.param("session_id") || "").trim();
@@ -289,6 +212,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.fork */
   app.post("/api/sdk/sessions/:session_id/fork", async (c) => {
     try {
       const session_id = String(c.req.param("session_id") || "").trim();
@@ -323,6 +247,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.archive */
   app.post("/api/sdk/sessions/:session_id/archive", async (c) => {
     try {
       const session_id = String(c.req.param("session_id") || "").trim();
@@ -348,6 +273,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.interactions */
   app.get("/api/sdk/sessions/:session_id/interactions", async (c) => {
     try {
       const session = await get_session(
@@ -360,6 +286,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.status */
   app.get("/api/sdk/sessions/:session_id/status", async (c) => {
     try {
       const session = await get_session(
@@ -372,6 +299,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.retry_model_step */
   app.post("/api/sdk/sessions/:session_id/retry-model-step", async (c) => {
     try {
       const body: unknown = await c.req.json().catch(() => null);
@@ -388,6 +316,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc sessions.respond */
   app.post("/api/sdk/sessions/:session_id/respond", async (c) => {
     try {
       const session = await get_session(
@@ -412,6 +341,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc archives.list */
   app.get("/api/sdk/archived-sessions", async (c) => {
     try {
       const input: AgentArchiveSessionsInput = {
@@ -441,6 +371,7 @@ export function register_sdk_session_routes(
     }
   });
 
+  /** @rpc archives.clear */
   app.delete("/api/sdk/archived-sessions", async (c) => {
     try {
       const result = await sessions.clean_archive();

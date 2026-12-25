@@ -1,6 +1,6 @@
 /** 宿主 Block SDK。普通 Package 使用显式输入契约，单文件使用编译产物的签名。 */
 import { z } from "zod";
-import type { BlockAction, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
+import type { BlockAction, BlockActionResult, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
 
 import { bind_package_events, bind_service } from "./Event.js";
 import { method_input, method_output, type BlockGet, type BlockMethod } from "./Signature.js";
@@ -24,17 +24,29 @@ interface PackageAction<S extends z.ZodType<BlockJsonValue>> {
   input_schema: S;
   /** 业务操作的读写性质，必须显式声明。 */
   access: "read" | "write";
+  /** City 目录中展示的输入示例。 */
+  examples?: BlockAction["examples"];
   /** 交给 City 执行的审批策略，always 表示始终审批。 */
   approval?: boolean | "always";
 }
 
-type Handler<S extends z.ZodType<BlockJsonValue>> =
-  (input: z.output<S>, context: BlockContext) => BlockJsonValue | Promise<BlockJsonValue>;
+/** 返回模式由声明决定，不能用业务数据中的 success 字段猜测。 */
+type Handler<S extends z.ZodType<BlockJsonValue>, R> =
+  (input: z.output<S>, context: BlockContext) => R | Promise<R>;
 
 /** 只有显式标记的方法对 City 可见；每个实例独立绑定。 */
-export function action<S extends z.ZodType<BlockJsonValue>>(options: PackageAction<S>):
-  (method: Handler<S>, context: ClassMethodDecoratorContext<Block>) => void;
-export function action(options?: PackageAction<z.ZodType<BlockJsonValue>>) {
+export function action<S extends z.ZodType<BlockJsonValue>>(options: PackageAction<S> & {
+  /** 直接返回完整执行结果，保留错误、摘要及附带消息。 */
+  result: "full";
+}): (method: Handler<S, BlockActionResult>, context: ClassMethodDecoratorContext<Block>) => void;
+export function action<S extends z.ZodType<BlockJsonValue>>(options: PackageAction<S> & {
+  /** 省略时自动包装业务 JSON 为成功结果。 */
+  result?: never;
+}): (method: Handler<S, BlockJsonValue>, context: ClassMethodDecoratorContext<Block>) => void;
+export function action(options?: PackageAction<z.ZodType<BlockJsonValue>> & {
+  /** 仅可信 Package 可以选择完整结果。 */
+  result?: "full";
+}) {
   return (method: Function, context: ClassMethodDecoratorContext<Block>): void => {
     const name = context.name;
     if (context.private || context.static || typeof name !== "string") throw new Error("block_instance_method_required");
@@ -45,18 +57,19 @@ export function action(options?: PackageAction<z.ZodType<BlockJsonValue>>) {
       });
       return;
     }
-    const { access, approval, description, returns, input_schema } = options;
+    const { access, approval, description, returns, input_schema, examples, result } = options;
     context.addInitializer(function () {
       const identity = packages.get(this);
       if (!identity || Object.hasOwn(this.actions, name) || context.access.get(this) !== method)
         throw new Error(`block_method_conflict: ${name}`);
       const { public_error } = identity;
       this.actions[name] = {
-        access, approval, description, returns, input_schema: { zod: input_schema },
+        access, approval, description, returns, examples, input_schema: { zod: input_schema },
         execute: async ({ input, context }: Parameters<BlockAction["execute"]>[0]) => {
           try {
             context.abort_signal.throwIfAborted();
-            return { success: true, data: await method.call(this, input, context) };
+            const value = await method.call(this, input, context);
+            return result === "full" ? value : { success: true, data: value };
           } catch (error) {
             if (!public_error) throw error;
             const message = public_error(error);

@@ -8,13 +8,14 @@
  * - Telegram 保留真实路径预检与 FormData，飞书以平台上传桩验证错误传播。
  */
 
+import { run_action } from "./run-action.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { TelegramApiClient } from "../bin/messenger/channels/telegram/ApiClient.js";
-import { create_messenger_agent_actions } from "../bin/messenger/runtime/MessengerAgentActions.js";
+import { MessengerBlock } from "../bin/messenger/MessengerBlock.js";
 import { FeishuBot } from "../bin/messenger/channels/feishu/Feishu.js";
 
 /** 记录日志调用的最小 BlockLogger 桩。 */
@@ -203,14 +204,13 @@ test("飞书结构化附件失败返回明确错误，不得降级为聊天文�
 });
 
 test("messenger.send 返回平台确认结果和消息 ID", async () => {
-  const actions = create_messenger_agent_actions(() =>
-    create_runtime_stub({ delivery_id: "delivery_test_1", status: "delivered", outcome: "confirmed", external_message_id: "501" }),
-  );
-  const result = await actions.send.execute({
+  const block = new MessengerBlock();
+  block.runtime = create_runtime_stub({ delivery_id: "delivery_test_1", status: "delivered", outcome: "confirmed", external_message_id: "501" });
+  const result = await run_action(block, "send", {
     context: {
       agent: { id: "agent-1" },
       snapshot: { session_id: "session-1" },
-      call: { abort_signal: new AbortController().signal },
+      abort_signal: new AbortController().signal,
     },
     input: { account_id: "bot", chat_id: "123", content: [{ type: "text", text: "hello" }] },
   });
@@ -227,14 +227,13 @@ test("messenger.send 返回平台确认结果和消息 ID", async () => {
 });
 
 test("messenger.react 返回受理回执", async () => {
-  const actions = create_messenger_agent_actions(() =>
-    create_runtime_stub({ delivery_id: "delivery_test_2", status: "retry_wait" }),
-  );
-  const result = await actions.react.execute({
+  const block = new MessengerBlock();
+  block.runtime = create_runtime_stub({ delivery_id: "delivery_test_2", status: "retry_wait" });
+  const result = await run_action(block, "react", {
     context: {
       agent: { id: "agent-1" },
       snapshot: { session_id: "session-1" },
-      call: { abort_signal: new AbortController().signal },
+      abort_signal: new AbortController().signal,
     },
     input: { account_id: "bot", chat_id: "123", message_id: "9", emoji: "👍" },
   });

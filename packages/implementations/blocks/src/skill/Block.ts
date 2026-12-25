@@ -2,11 +2,12 @@
 import { type BlockDefinition, create_action } from "@downcity/city/block";
 import type {
   BlockActions,
+  BlockActionResult,
   BlockContext,
   BlockJsonObject,
   BlockLifecycleContext,
 } from "@downcity/city/block";
-import type { BlockActionResult } from "@downcity/city/block";
+import type { SkillSummary } from "./types/SkillCommand.js";
 import { z } from "zod";
 import type {
   SkillBlockListPayload,
@@ -37,12 +38,39 @@ const scope_json_schema = {
     "Default all: City skills, current project, then home. First matching id wins.",
 };
 
-/** 构造 Skill Block 的完整动作集合。 */
-function create_skill_block_actions(input: {
-  options: ResolvedSkillBlockOptions;
-}): BlockActions {
-  const options = input.options;
+/** 每次调用都从 City 当前上下文取得根目录，不接受业务参数指定路径。 */
+function skill_roots(context: BlockContext) {
+  return create_skill_root_context({
+    data_root_path: context.data_root_path,
+    workspace_path: context.workspace?.path,
+  });
+}
 
+/** 正文只进入本轮上下文。显式构造 data，避免将读取结果整体透传给调用者。 */
+function skill_session_result(skill: SkillSummary, content: string): BlockActionResult<BlockJsonObject> {
+  return {
+    success: true,
+    message: `Loaded skill "${skill.name}". Its content is injected as a context message for this turn.`,
+    data: { success: true, skill },
+    messages: [{
+      role: "user",
+      parts: [{
+        type: "context",
+        tag: "skill",
+        context: [
+          `name: ${skill.name}`,
+          `id: ${skill.id}`,
+          `path: ${skill.skill_md_path}`,
+          "",
+          content,
+        ].join("\n"),
+      }],
+    }],
+  };
+}
+
+/** 保留现有命令和 HTTP 输入映射，业务读取不依赖入口协议。 */
+function create_skill_block_actions(options: ResolvedSkillBlockOptions): BlockActions {
   return {
     [SKILL_BLOCK_ACTIONS.list]: create_action({
       description: "Search shared skill metadata by optional query.",
@@ -73,12 +101,9 @@ function create_skill_block_actions(input: {
           data: listSkills({
             query: payload.query,
             scope: read_scope(payload.scope),
-            context: create_skill_root_context({
-              data_root_path: params.context.data_root_path,
-              workspace_path: params.context.workspace?.path,
-            }),
+            context: skill_roots(params.context),
             options,
-          }) as unknown as BlockJsonObject,
+          }),
         };
       },
     }),
@@ -129,47 +154,12 @@ function create_skill_block_actions(input: {
         const payload = params.input as SkillBlockLookupPayload;
         const result = await lookupSkill({
           scope: read_scope(payload.scope),
-          context: create_skill_root_context({
-            data_root_path: params.context.data_root_path,
-            workspace_path: params.context.workspace?.path,
-          }),
+          context: skill_roots(params.context),
           options,
           request: { name: payload.name },
         });
-        if (!result.success || !result.skill || !result.content) {
-          return {
-            success: false,
-            error: result.error || "skill lookup failed",
-          };
-        }
-
-        const skill = result.skill;
-        return {
-          success: true,
-          message: `Loaded skill "${skill.name}". Its content is injected as a context message for this turn.`,
-          data: {
-            success: true,
-            skill,
-          } as unknown as BlockJsonObject,
-          messages: [
-            {
-              role: "user",
-              parts: [
-                {
-                  type: "context",
-                  tag: "skill",
-                  context: [
-                    `name: ${skill.name}`,
-                    `id: ${skill.id}`,
-                    `path: ${skill.skill_md_path}`,
-                    "",
-                    result.content,
-                  ].join("\n"),
-                },
-              ],
-            },
-          ],
-        };
+        if (!result.success) return { success: false, error: result.error };
+        return skill_session_result(result.skill, result.content);
       },
     }),
   };
@@ -202,9 +192,7 @@ export class SkillsBlock implements BlockDefinition {
   constructor(options: SkillBlockOptions = {}) {
     this.defaults = resolveSkillBlockOptions(options);
     this.options = resolveSkillBlockOptions(options);
-    this.actions = create_skill_block_actions({
-      options: this.options,
-    });
+    this.actions = create_skill_block_actions(this.options);
   }
 
   /** 静态引导不得扫描磁盘或注入技能清单。 */

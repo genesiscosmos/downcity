@@ -4,7 +4,6 @@
  */
 import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../index.js";
 import { ResourceError } from '../resources/ResourceError.js';
-import { UserSessionRepository } from '../repositories/UserSessionRepository.js';
 import { TownImageJobRepository } from '../repositories/TownImageJobRepository.js';
 import { normalize_town_url } from './TownConnectionMigration.js';
 import { TownServiceDispatcher, TOWN_SERVICE_CAPABILITIES } from '../resources/TownServiceDispatcher.js';
@@ -14,7 +13,7 @@ import type { LocalCityData } from "../types/LocalHost.js";
 /** 本机管理通道明确允许的 Town 操作。 */
 export const LOCAL_TOWN_CAPABILITIES = [
   "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.rename",
-  "town.connection.remove", "town.connection.restore", "town.connection.accounts", "town.connection.login", "town.connection.logout",
+  "town.connection.remove", "town.connection.restore", "town.connection.delete_disabled", "town.connection.accounts", "town.connection.login", "town.connection.logout",
   "town.connection.whoami", "town.models", "town.services", ...TOWN_SERVICE_CAPABILITIES,
 ] as const;
 
@@ -34,15 +33,11 @@ export class LocalTownHost {
   private service_bridge?: TownServiceDispatcher;
   private readonly clients = new Map<string, Downtown>();
   private readonly owned = new Set<Downtown>();
-  private readonly sessions: UserSessionRepository;
   private readonly changes = new Set<string>();
   /** 历史任务查询客户端按精确授权来源缓存，不影响当前身份。 */
   private readonly image_clients = new Map<string, Downtown>();
 
   constructor(private readonly data: Pick<LocalCityData, "database" | "town_connections">) {
-    // 仅从持有 root 写租约的组合入口构造；通用配置读取不得触发连接迁移。
-    data.town_connections.migrate();
-    this.sessions = new UserSessionRepository(data.database);
     const environment = read_local_town_environment();
     const connections: Record<string, TownRegistration> = {};
     for (const connection of data.town_connections.list()) {
@@ -102,7 +97,11 @@ export class LocalTownHost {
         sources: town.list().map(({ user: _user, ...source }) => source) };
     }
     if (method === "town.connection.get") return this.require_connection(downtown_id);
-    if (method === "town.connection.accounts") return repository.accounts(downtown_id);
+    if (method === "town.connection.accounts") {
+      const connection = this.require_connection(downtown_id);
+      if (connection.status !== "active") throw new ResourceError("resource_not_found", "Active service connection not found", 3);
+      return repository.accounts(connection.downtown_id);
+    }
     if (method === "town.connection.whoami") {
       const connection = town.get(downtown_id);
       const current = await connection.user.current();
@@ -128,19 +127,24 @@ export class LocalTownHost {
         return await town.login(downtown_id, { provider: "cli-exchange", input: { credentials: input.credentials, revision: connection.revision } });
       }
       if (method === "town.connection.logout") { await town.logout(downtown_id); return this.require_connection(downtown_id); }
+      if (method === "town.connection.delete_disabled") {
+        repository.delete_disabled(downtown_id, input.revision as number);
+        return null;
+      }
       if (method === "town.connection.rename") {
         const result = repository.rename(downtown_id, String(input.name ?? ""), connection.revision);
-        town.rename(downtown_id, result.name);
+        if (connection.status === "active") town.rename(downtown_id, result.name);
         return result;
       }
       if (method === "town.connection.remove") {
-        const registration = this.registration(downtown_id);
         if (connection.status === "removed") return connection;
+        const registration = this.registration(downtown_id);
         await town.remove(downtown_id); // Busy 发生在任何持久修改之前。
         try { return repository.remove(downtown_id, connection.revision); }
         catch (error) { town.add(downtown_id, registration.client, registration); throw error; }
       }
       if (method === "town.connection.restore") {
+        if (connection.status === "active") return connection;
         const result = repository.restore(downtown_id, connection.revision);
         try { this.register(downtown_id); return result; }
         catch (error) { repository.remove(downtown_id, result.revision); throw error; }
@@ -176,11 +180,8 @@ export class LocalTownHost {
           const auth_scope_id = this.data.town_connections.prepare_account_scope(connection.downtown_id, user_id, connection.revision);
           const renewable = this.create_client(connection.url, credentials.user_token, credentials.session_id);
           try { await context.commit({ client: renewable, name: connection.name, auth_scope_id, durable: true }, async () => {
-            this.data.database.transaction(() => {
-              this.sessions.save(connection.url, credentials);
-              this.data.town_connections.save_account(connection.downtown_id, { user_id, user_token: credentials.user_token,
-                session_id: credentials.session_id, auth_scope_id, display_name: verified.profile?.display_name, email: verified.profile?.email }, connection.revision);
-            });
+            this.data.town_connections.commit_account(connection, { user_id, user_token: credentials.user_token,
+              session_id: credentials.session_id, auth_scope_id, display_name: verified.profile?.display_name, email: verified.profile?.email }, credentials);
           }); } catch (error) { await renewable.dispose(); this.owned.delete(renewable); throw error; }
           // 保存后客户端续期始终只读取这一个 session，不跟随新选择的账户。
           const previous = this.clients.get(connection.downtown_id);
@@ -194,16 +195,13 @@ export class LocalTownHost {
         const connection = this.require_connection(context.connection.downtown_id);
         const previous = this.clients.get(connection.downtown_id);
         const credentials = this.data.town_connections.credentials(connection.downtown_id);
-        const row = credentials?.session_id ? this.sessions.read(connection.url, credentials.session_id) : null;
+        const row = this.data.town_connections.logout_session(connection.downtown_id);
         const guest = this.create_client(connection.url);
         // 远端撤销使用原身份的静态快照；已失效的续期 resolver 不得阻止 logout 请求发出。
         const revoker = credentials ? this.create_client(connection.url, row?.user_token || credentials.user_token) : undefined;
         try {
           await context.commit({ client: guest, name: connection.name, auth_scope_id: `guest:${connection.downtown_id}`, durable: true }, async () => {
-            this.data.database.transaction(() => {
-              if (credentials?.session_id) this.sessions.invalidate(connection.url, credentials.session_id);
-              this.data.town_connections.logout(connection.downtown_id, connection.revision);
-            });
+            this.data.town_connections.logout(connection.downtown_id, connection.revision);
           });
         } catch (error) {
           await guest.dispose(); this.owned.delete(guest);
@@ -221,7 +219,7 @@ export class LocalTownHost {
   }
 
   private create_client(url: string, user_token?: string, session_id?: string): Downtown {
-    const client = new Downtown({ url, user_token, resolve_user_token: session_id ? (fetcher) => this.sessions.token(url, session_id, fetcher) : undefined });
+    const client = new Downtown({ url, user_token, resolve_user_token: session_id ? (fetcher) => this.data.town_connections.session_token(url, session_id, fetcher) : undefined });
     this.owned.add(client);
     return client;
   }

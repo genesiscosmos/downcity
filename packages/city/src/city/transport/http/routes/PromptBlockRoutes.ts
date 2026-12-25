@@ -16,6 +16,7 @@ export function register_prompt_block_routes(app: Hono, get_session: (id: string
   const session_key = (c: Context) => JSON.stringify([owner_key(c), c.req.param("session_id"), c.req.query("type") || "work"]);
   const channel_key = (c: Context, id: string) => `${session_key(c)}:${id}`;
 
+  /** @rpc channels.events */
   app.get("/api/sdk/sessions/:session_id/block-executions/events", async (c) => {
     await get_session(c.req.param("session_id"), c.req.query("type"));
     const encoder = new TextEncoder();
@@ -44,6 +45,7 @@ export function register_prompt_block_routes(app: Hono, get_session: (id: string
     return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" } });
   });
 
+  /** @rpc channels.results */
   app.post("/api/sdk/sessions/:session_id/block-executions/:channel_id/results", async (c) => {
     const channel = channels.get(channel_key(c, c.req.param("channel_id")));
     if (!channel) return c.json({ success: false, error: "Block channel unavailable" }, 404);
@@ -55,6 +57,7 @@ export function register_prompt_block_routes(app: Hono, get_session: (id: string
     } catch (error) { return c.json({ success: false, error: String(error) }, 400); }
   });
 
+  /** @rpc channels.close */
   app.post("/api/sdk/sessions/:session_id/block-executions/:channel_id/close", (c) => {
     const key = channel_key(c, c.req.param("channel_id"));
     channels.get(key)?.close();

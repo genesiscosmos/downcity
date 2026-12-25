@@ -25,7 +25,9 @@ export type InteractionalUIProps = {
   initial_state?: Record<string, unknown>;
   /** Receives local snapshots after a complete, validated frame; never submits them. */
   on_state_change?: (values: Record<string, unknown>) => void;
-  /** 用户点击时接收已发布的静态 Block Action 声明。 */
+  /** 宿主在发布时拒绝的静态操作标签，重名时全部禁用。 */
+  disabled_action_labels?: readonly string[];
+  /** Execute a published static declaration after a trusted click. */
   on_button_action?: (action: IUIButtonAction) => unknown;
   /** Called from a user-activated submit button, never from sandbox code. */
   on_action?: (action: IUIAction) => unknown;
@@ -55,7 +57,7 @@ function Document(props: InteractionalUIProps & { /** Scope of the mounted docum
   return session ? <Surface {...props} session={session} /> : null;
 }
 
-function Surface({ session, source, streaming = false, on_button_action, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error, on_render_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
+function Surface({ session, source, streaming = false, disabled_action_labels, on_button_action, on_action, on_state_change, initial_state, fallback, resolve_image, on_image_error, on_render_error }: InteractionalUIProps & { /** Shared runtime for the current document. */ session: IUISession }) {
   const { frame, failed, failure, busy, submitting, rejected, published_source } = useSyncExternalStore(session.subscribe, session.read, session.read);
   // Wait for the formal frame, including during a React preview → publication handoff.
   const published = !streaming && published_source === source;
@@ -71,21 +73,22 @@ function Surface({ session, source, streaming = false, on_button_action, on_acti
   useEffect(() => {
     if (published && frame && !frame.incomplete && !busy && session.read().frame === frame && !session.read().busy) save.current?.(frame.values);
   }, [frame, session, published, busy]);
-  const host = useMemo(() => ({ session, submitting, published, resolve_image, on_image_error,
+  const host = useMemo(() => ({ session, submitting, published, disabled_action_labels, resolve_image, on_image_error,
     on_button_action: frame?.incomplete ? undefined : on_button_action,
     on_action: frame?.incomplete ? undefined : on_action }),
-    [session, submitting, published, resolve_image, on_image_error, frame?.incomplete, on_button_action, on_action]);
+    [session, submitting, published, disabled_action_labels, resolve_image, on_image_error, frame?.incomplete, on_button_action, on_action]);
   if (failed) return streaming ? null : <div role="status">{fallback ?? 'IUI unavailable'}</div>;
   if (!frame) return null;
 
   return <div data-slot="interactional-ui" className="dc-iui-flow" aria-busy={busy || submitting}>
     {render_tree(frame.tree, host)}
+    {published && frame.incomplete && fallback}
     {rejected === 'button' && <span role="alert">{navigator.language.startsWith('zh') ? '操作未完成。' : 'Action not completed.'}</span>}
     {rejected === 'submit' && <span role="alert">{typeof navigator !== 'undefined' && navigator.language.startsWith('zh') ? '未确认接收，请重试。' : 'Submission not confirmed. Please retry.'}</span>}
   </div>;
 }
 
-type RenderHost = Pick<InteractionalUIProps, 'on_action' | 'on_button_action' | 'resolve_image' | 'on_image_error'> & {
+type RenderHost = Pick<InteractionalUIProps, 'disabled_action_labels' | 'on_action' | 'on_button_action' | 'resolve_image' | 'on_image_error'> & {
   /** Shared logical document, the only destination for local events. */
   session: IUISession;
   /** True only for the exact settled formal source. */
@@ -138,7 +141,7 @@ function Control({ item, host }: NodeProps): ReactNode {
   switch (tag) {
     case 'Invalid': return <Unavailable />;
     case 'EditableTable': return <IUIEditableTable node={item} disabled={submitting} session={session} />;
-    case 'Icon': case 'List': case 'Steps': case 'Metric':
+    case 'Icon': case 'ListItem': case 'List': case 'Steps': case 'Metric':
       return <IUIRich key={id} node={item} disabled={submitting} render={render} activate={target => session.change(target)} />;
     case 'Carousel': case 'ImageGallery':
       return <IUIPager key={id} node={item} disabled={submitting} render={render}
@@ -152,7 +155,7 @@ function Control({ item, host }: NodeProps): ReactNode {
       return <IUIImage key={id} source={String(props.src)} alt={String(props.alt)}
         resolve_image={published ? resolve_image : undefined} on_image_error={on_image_error} />;
     // Validated descendants are consumed by their owning panel or drawing, never as roots.
-    case 'Slide': case 'ListItem': case 'TabItem': case 'AccordionItem': case 'G': case 'SvgAction': case 'Circle': case 'Rect':
+    case 'Slide': case 'TabItem': case 'AccordionItem': case 'G': case 'SvgAction': case 'Circle': case 'Rect':
     case 'Line': case 'Path': case 'Polyline': case 'Polygon': case 'SvgText': return null;
     case 'Stack': {
       const row = props.direction === 'row';
@@ -200,7 +203,7 @@ function Control({ item, host }: NodeProps): ReactNode {
           }}>{request.label}</Button>;
       }
       if (props.action) {
-        const execute = host.on_button_action;
+        const execute = host.disabled_action_labels?.includes(children.join('')) ? undefined : host.on_button_action;
         const action = { label: children.join(''), ...props.action as Omit<IUIButtonAction, 'label'> };
         return <Button key={id} className="dc-iui-action" type="button" variant="default" disabled={!published || !execute || busy || submitting}
           onClick={event => {

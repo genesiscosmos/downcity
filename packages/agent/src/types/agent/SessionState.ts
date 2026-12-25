@@ -16,6 +16,8 @@ import type { ModelClient, WorkspaceRuntime } from "@downcity/type";
 
 /** Session 的局部更新，省略的字段保持不变。 */
 export interface AgentSessionSettings {
+  /** 只修改一个用途，与 model / models 整体设置互斥；聊天支持指定绑定和恢复继承。 */
+  model_change?: import("@downcity/type").ModelChange;
   /** 整体替换非聊天用途的覆盖；缺省用途继承 Agent，null 关闭，空对象全部恢复继承。 */
   models?: Omit<import("@downcity/type").ModelSetConfig, "chat"> & { /** 聊天只通过 model 选择并绑定。 */ chat?: never };
   /** 独立选择聊天模型或通过 @agent 跟随默认模型。 */

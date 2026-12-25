@@ -6,6 +6,7 @@
  * 单条消息可能跨块，必须先拼齐原始字节再解码 UTF-8。调用方持有消息事务锁，
  * 因此不会观察到追加和 metadata 更新之间的中间状态。
  */
+import { public_group_message } from "../GroupPublicMessage.js";
 import type { FileSystem } from "@downcity/type";
 import type { GroupMessage } from "@/types/group/Group.js";
 import type { GroupMessagePageInput } from "@/types/group/GroupSessionStore.js";
@@ -57,7 +58,7 @@ export async function read_group_message_page(files: FileSystem, file_path: stri
     const has_more = rows.length > limit;
     const page_rows = rows.slice(0, limit).reverse();
     return {
-      messages: page_rows.map((row) => row.message),
+      messages: page_rows.map(({ message }) => public_group_message(session_id, message, message.body?.revision)),
       has_more,
       next_before: has_more ? Buffer.from(JSON.stringify({ v: 1, group_id, session_id, before: page_rows[0].start, before_sequence: page_rows[0].message.sequence })).toString("base64url") : undefined,
     };

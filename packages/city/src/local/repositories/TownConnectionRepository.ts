@@ -4,6 +4,7 @@
  * 公开资料不包含凭据，历史 scope 只允许宿主查询原任务时显式读取。
  */
 import { randomUUID } from "node:crypto";
+import type { FetchLike, UserSessionCredentials } from "@downcity/downtown";
 import type { LocalDatabase } from "../database/LocalDatabase.js";
 import { create_downtown_id } from "../../town/DowntownId.js";
 import { LocalSettingRepository } from "./LocalSettingRepository.js";
@@ -19,9 +20,11 @@ export class TownConnectionConflictError extends Error {
 
 /** 在宿主数据库事务中维护版本化连接、独立身份及历史授权来源。 */
 export class TownConnectionRepository {
+  private readonly sessions: UserSessionRepository;
   private readonly settings: LocalSettingRepository;
 
   constructor(private readonly database: LocalDatabase) {
+    this.sessions = new UserSessionRepository(database);
     this.settings = new LocalSettingRepository(database);
   }
 
@@ -74,7 +77,7 @@ export class TownConnectionRepository {
       const deleted_accounts = Object.values(state.accounts).filter((account) => account.downtown_id === downtown_id);
       for (const account of deleted_accounts) delete state.accounts[account.account_id];
       const remaining_accounts = Object.values(state.accounts);
-      const sessions = new UserSessionRepository(this.database);
+      const sessions = this.sessions;
       for (const { url, session_id } of deleted_accounts) {
         if (session_id && !remaining_accounts.some((account) => account.url === url && account.session_id === session_id)) {
           sessions.invalidate(url, session_id);
@@ -115,6 +118,30 @@ export class TownConnectionRepository {
         && account.url === connection.url && account.user_id === user_id);
       return previous?.auth_scope_id ?? randomUUID();
     });
+  }
+
+  /** 账户与续期会话共同提交；连接变更或会话身份不一致时两者均不写入。 */
+  commit_account(connection: TownConnection, account: TownAccountInput, credentials: UserSessionCredentials): void {
+    if (credentials.session_id !== account.session_id || credentials.user_token !== account.user_token) {
+      throw new Error("Login credentials do not match the verified account session");
+    }
+    this.database.transaction(() => {
+      const current = this.get(connection.downtown_id);
+      if (!current || current.url !== connection.url || current.revision !== connection.revision) throw new TownConnectionConflictError();
+      this.sessions.save(current.url, credentials);
+      this.save_account(current.downtown_id, account, current.revision);
+    });
+  }
+
+  /** 固定已绑定的来源和会话，避免换号后旧请求跟随新账户。 */
+  session_token(url: string, session_id: string, fetcher: FetchLike): Promise<string> {
+    return this.sessions.token(url, session_id, fetcher);
+  }
+
+  /** 在本地退出提交前获取远端撤销所需的当前会话快照。 */
+  logout_session(downtown_id: string) {
+    const credentials = this.credentials(downtown_id);
+    return credentials?.session_id ? this.sessions.read(credentials.url, credentials.session_id) : null;
   }
 
   /** 仅接受远端 current() 核验后的资料；会话刷新信息另由 UserSessionRepository 保存。 */
@@ -176,6 +203,7 @@ export class TownConnectionRepository {
   logout(downtown_id: string, expected_revision?: number): TownConnection {
     return this.update(downtown_id, expected_revision, (connection, state) => {
       const account = state.accounts[connection.account_id ?? ""];
+      if (account?.session_id && account.url === connection.url) this.sessions.invalidate(connection.url, account.session_id);
       if (account) { account.user_token = undefined; account.session_id = undefined; }
       connection.account_id = undefined;
       connection.auth_scope_id = undefined;

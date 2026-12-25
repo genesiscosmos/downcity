@@ -143,7 +143,7 @@ export interface ImageResultOutput {
 /** 图片结果本地化输入。 */
 export interface ImageResultStorageInput {
   /** 当前 Block 调用上下文，私有文件端口与取消信号沿调用传递。 */
-  context: import("@/block/types/BlockContext.js").BlockContext;
+  context: import("@/block/index.js").BlockContext;
   /** 当前图片任务 ID，用于划分稳定的本地结果目录。 */
   job_id: string;
   /** Downtown 返回的原始 AI Action 消息。 */

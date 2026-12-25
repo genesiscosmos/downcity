@@ -65,7 +65,6 @@ The standalone `run_sandbox_command` SDK path has no Session privacy context and
 - `block/core/BlockPrivateValues.ts` (new)
 - `block/core/BlockRegistry.ts`
 - `block/types/BlockCall.ts`
-- `city/block/builtin/CityAction.ts`
 - `city/block/builtin/shell/ShellBlock.ts`
 - `shell/Shell.ts`
 - `shell/approval/HostApprovalRuntime.ts`

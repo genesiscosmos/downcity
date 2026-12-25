@@ -2,9 +2,8 @@
 import type { ChatInputProps } from "../../types/chat-input";
 import { PromptInput } from "./PromptInput";
 
-/** Chat 统一提交到 Session，不提供 Work 的前端队列或 steer 入口。 */
+/** 宿主可提供运行态与停止操作；输入非空时仍连续发送，不进入 Work 队列。 */
 export function ChatInput(props: ChatInputProps) {
-  return <PromptInput {...props} submission_mode="continuous" clear_on_submit busy={false} stopping={false}
-    stop_session={undefined} can_queue={false}
+  return <PromptInput {...props} submission_mode="continuous" clear_on_submit busy={props.busy ?? false} can_queue={false}
     has_pending_queue={false} edit_mode={undefined} send_message={input => props.send_message(input)} />;
 }

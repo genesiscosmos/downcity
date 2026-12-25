@@ -26,7 +26,11 @@ function AgentInteractionContent({ part, respond, read_only = false, answer_plac
     if (responding_ref.current || disabled) return;
     responding_ref.current = true;
     try {
-      await respond(input, private_question);
+      // 只对 canonical 请求附加原始快照，展示摘要没有真实 Turn。
+      const request = part.request;
+      await respond(request.turn_id ? {
+        ...input, expected_turn_id: request.turn_id, expected_request: JSON.stringify(request),
+      } : input, private_question);
       // 回执仅用于当前 UI，私密回答始终只保留占位值，不进入普通消息或共享状态。
       const response = private_question ? { ...input.response, payload: { answers: interaction_questions(part.request).map(question => ({ question_id: question.question_id, value: "••••" })) } } : input.response;
       set_submitted({ ...part, status: response.outcome, response });
@@ -289,7 +293,7 @@ function interaction_questions(request: SessionAgentInteraction["request"]): Ses
 
 /** 公共交互边界，交互切换时按完整身份卸载临时表单。 */
 export function AgentInteraction(props: AgentInteractionProps) {
-  return <ControlMessagesProvider translate={props.translate}><AgentInteractionContent key={props.part.interaction_id} {...props} /></ControlMessagesProvider>;
+  return <ControlMessagesProvider translate={props.translate}><AgentInteractionContent key={JSON.stringify(props.part.request)} {...props} /></ControlMessagesProvider>;
 }
 
 /** 独立审批卡片，沿用完整交互的生命周期与提交去重。 */

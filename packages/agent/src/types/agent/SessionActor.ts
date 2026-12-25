@@ -7,7 +7,7 @@
  */
 
 import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSummaryPage, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
-import type { SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSessionInteractionInput, SessionInteractionResult, SessionInteractionRequest, ListSessionMessagesInput, SessionMessagePage, WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
+import type { ModelPurpose, ModelSet, SessionMutationSubscriber, SessionMutationUnsubscribe, RespondSessionInteractionInput, SessionInteractionResult, SessionInteractionRequest, ListSessionMessagesInput, SessionMessagePage, WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { AgentSessionPromptInput } from "@/types/sdk/AgentSessionPrompt.js";
 import type { AgentSessionStopResult } from "@/types/sdk/AgentSessionStop.js";
 import type { AgentSessionTurnHandle } from "@/types/sdk/AgentSessionTurn.js";
@@ -89,7 +89,7 @@ export interface AgentSessionActor extends SessionDescriptor {
  */
 export interface AgentSession extends AgentSessionActor {
   /** 本地按用途解析下一次调用的模型，未覆盖的用途动态继承所属 Agent。 */
-  readonly models: import("@downcity/type").ModelSet;
+  readonly models: ModelSet<ModelPurpose, Exclude<ModelPurpose, "chat">>;
   /** 执行已授权的程序版本；只在本地工作会话开放，接受后返回统一 Turn 句柄。 */
   execute(input: import("@downcity/type").SessionProgramInput): Promise<AgentSessionTurnHandle>;
   /** 本地可信宿主接收；选项不进入远程输入协议。 */

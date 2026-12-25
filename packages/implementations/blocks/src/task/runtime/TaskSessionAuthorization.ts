@@ -1,7 +1,7 @@
 /** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Town 授权。 */
 import { z } from "zod";
-import { is_model_reference, SESSION_HOOK_POINTS, SESSION_KIND_TASK } from "@downcity/type";
-import type { BlockSessionHooks, BlockLifecycleContext, BlockStorage } from "@downcity/city/block";
+import { is_model_reference, SESSION_KIND_TASK } from "@downcity/type";
+import type { HookInput, BlockLifecycleContext, BlockStorage } from "@downcity/city/block";
 import type { TaskDefinitionV1 } from "../types/Task.js";
 import { require_task_model } from "./TaskModelBinding.js";
 import { assert_execution_model } from "../../builtin/ExecutionModelAuthorization.js";
@@ -51,12 +51,13 @@ export async function authorize_task_session(storage: BlockStorage, task: TaskDe
 }
 
 /** 守卫使用模型请求捕获的身份，不读取 Agent 当前模型来代替本轮实际模型。 */
-export function task_execution_hooks(host: () => BlockLifecycleContext): BlockSessionHooks {
-  return { guard: { [SESSION_HOOK_POINTS.model_execution]: [async ({ context, value }) => {
-    if (context.session?.kind !== SESSION_KIND_TASK) return;
-    const current = host();
-    const record = authorization_schema.parse(JSON.parse((await current.storage.files.read_file(authorization_path(context.session.id))).toString("utf8")));
-    if (record.agent_id !== context.agent.id || record.workspace_id !== context.workspace?.id) throw new Error("Task execution authorization is outside its Agent or Workspace");
-    assert_execution_model(record, value, current.town);
-  }] } };
+export async function assert_task_execution(
+  host: () => BlockLifecycleContext,
+  { context, value }: HookInput<"session.model_execution">,
+): Promise<void> {
+  if (context.session?.kind !== SESSION_KIND_TASK) return;
+  const current = host();
+  const record = authorization_schema.parse(JSON.parse((await current.storage.files.read_file(authorization_path(context.session.id))).toString("utf8")));
+  if (record.agent_id !== context.agent.id || record.workspace_id !== context.workspace?.id) throw new Error("Task execution authorization is outside its Agent or Workspace");
+  assert_execution_model(record, value, current.town);
 }

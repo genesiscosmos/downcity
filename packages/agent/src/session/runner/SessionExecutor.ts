@@ -10,6 +10,7 @@
 
 import type { SessionStepCheckpoint } from "@/types/session/SessionModelInput.js";
 import type { BoundAgentTool } from "@/types/tool/BoundAgentTool.js";
+import { RequestPrefixTracker, provider_cache_ratio } from "./RequestCache.js";
 import { execute_session_provider_step } from "./SessionProviderStep.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
@@ -130,6 +131,7 @@ export interface SessionExecutorPort {
 /** 核心模型请求与 tool-loop 执行器。 */
 export class SessionExecutor implements SessionExecutorPort {
   private readonly advance_context: SessionExecutorOptions["advance_context"];
+  private readonly prefix_tracker = new RequestPrefixTracker();
   private readonly session_id: string;
   private readonly logger: Logger;
   private readonly is_context_limit: SessionExecutorOptions["is_context_limit"];
@@ -569,6 +571,7 @@ export class SessionExecutor implements SessionExecutorPort {
     const turn_context = input.turn_context;
     const step_input = input.tools_override ? { ...input.step_input, finalization: true, tools: input.tools_override } : input.step_input;
     const result = await execute_session_provider_step({
+      prefix_tracker: this.prefix_tracker,
       allow_empty_response: input.tools_override !== undefined || input.step_input.finalization,
       turn_context, checkpoint: input.checkpoint, step_input,
       retry_control: this.retry_control, is_context_limit: this.is_context_limit, logger: this.logger,
@@ -582,7 +585,8 @@ export class SessionExecutor implements SessionExecutorPort {
     const context_window = step_input.context_window ?? step_input.model.context_window;
     const usage_ratio = resolve_usage_ratio(result.step_result.usage, context_window);
     const estimated_ratio = step_input.estimated_window_ratio ?? null;
-    if (is_context_pressured(usage_ratio) || is_context_pressured(estimated_ratio)) {
+    const hit_ratio = provider_cache_ratio(result.step_result.usage);
+    if (is_context_pressured(usage_ratio, hit_ratio) || is_context_pressured(estimated_ratio, hit_ratio)) {
       if (input.checkpoint.pressure !== "handled") input.checkpoint.pressure = "pending";
     } else if (usage_ratio !== null || estimated_ratio !== null || input.checkpoint.pressure === "initial") {
       input.checkpoint.pressure = "normal";

@@ -23,7 +23,7 @@ export function SessionErrorRecovery({ message_id, part, model_retry, can_retry 
     <div className="flex min-w-0 items-start gap-2">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive-surface-foreground" aria-hidden />
       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-[1.55] dc-chat-muted-text [overflow-wrap:anywhere]">{part.message}</p>
-      <Button type="button" variant="ghost" size="xs" className="focus-visible:ring-2 focus-visible:ring-ring-focus [&_svg]:size-3.5" disabled={!enabled} onClick={() => void retry()}><RefreshCw aria-hidden />{retry_label}</Button>
+      {(binding || part.code !== "group_member_failed") && <Button type="button" variant="ghost" size="xs" className="[&_svg]:size-3.5" disabled={!enabled} onClick={() => void retry()}><RefreshCw aria-hidden />{retry_label}</Button>}
     </div>
     {error ? <p role="alert" className="mt-1 whitespace-pre-wrap break-words text-xs dc-chat-error-text">{error}</p> : null}
   </div>;

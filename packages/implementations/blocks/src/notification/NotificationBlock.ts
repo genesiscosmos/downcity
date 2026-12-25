@@ -2,9 +2,9 @@
  * Notification Block：用户Inbox。聚合原Interaction并保存普通更新，不拥有执行或审批状态。
  * Desktop 默认装配唯一实例；用户动作只注册宿主入口，不编译为模型工具。
  */
+import { hook, type HookInput } from "@downcity/city/block";
 import type { BlockDefinition } from "@downcity/city/block";
 import type { BlockLifecycleContext, BlockSessionHooks, BlockJsonValue, BlockInteractionResponse, BlockNotificationTarget, BlockNotificationFact, BlockNotificationInput, BlockNotificationSource } from "@downcity/city/block";
-import type { SessionTurnCommittedHookValue } from "@downcity/type";
 import { z } from "zod";
 import { NotificationStore } from "./NotificationStore.js";
 import type { NotificationBlockOptions } from "./types/NotificationOptions.js";
@@ -52,11 +52,13 @@ export class NotificationBlock implements BlockDefinition {
     });
   }
 
-  readonly session_hooks: BlockSessionHooks = { effect: { "session.turn_committed": [Object.assign(async ({ context, value }) => {
-    const event = value as unknown as SessionTurnCommittedHookValue;
-    const input = session_notification(context.agent.id, context.session, event);
+  declare readonly session_hooks: BlockSessionHooks;
+
+  @hook("session.turn_committed", { handler_id: "work_update" })
+  async notify({ context, value }: HookInput<"session.turn_committed">) {
+    const input = session_notification(context.agent.id, context.session, value);
     if (input) await this.publish({ source_kind: "session", block_id: this.name, agent_id: context.agent.id }, input);
-  }, { handler_id: "work_update" })] } };
+  }
 
   async initialize(context: BlockLifecycleContext): Promise<void> {
     this.context = context;

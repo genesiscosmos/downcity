@@ -12,7 +12,7 @@ import { resolve_notification_targets } from '../../../city/bin/city/block/CityN
 
 const old_id = '00000000-0000-4000-8000-000000000001';
 const new_id = '00000000-0000-4000-8000-000000000002';
-const target = { kind: 'agent_session', agent_id: 'a0', category: 'work', origin_type: 'work', session_id: 's', storage_id: old_id };
+const target = { kind: 'agent_session', agent_id: 'a0', type: 'work', session_kind: 'work', session_id: old_id };
 
 /** 只给被引用的 Agent 返回精确元数据；所有列表入口一旦访问即失败。 */
 function fixture(context, agent_count = 10) {
@@ -37,9 +37,9 @@ function fixture(context, agent_count = 10) {
       read_metadata: async addresses => {
         counts.metadata++; calls.push({ agent_id: `a${index}`, addresses });
         if (offline) throw new Error('offline');
-        return addresses.map(address => removed ? null : { storage_id: address.storage_id ?? new_id,
-          archived: address.storage_id === old_id && archived,
-          metadata: { title: address.storage_id === old_id ? title : '新会话', session_id: address.session_id, origin: { category: address.category, type: 'work' } } });
+        return addresses.map(address => removed ? null : {
+          archived: address.session_id === old_id && archived,
+          metadata: { title: address.session_id === old_id ? title : '新会话', session_id: address.session_id, type: address.type, kind: 'work' } });
       },
     },
   }));
@@ -58,8 +58,8 @@ function fixture(context, agent_count = 10) {
   };
   context.after(() => block.dispose());
   const commit = async event_id => block.session_hooks.effect['session.turn_committed'][0]({
-    context: { agent: { id: 'a0' }, snapshot: { session_origin: { category: 'work', type: 'work', delegation_depth: 1 } } },
-    value: { storage_id: old_id, completion_id: event_id, session_id: 's', status: 'completed', result: { text: '结果' } },
+    context: { agent: { id: 'a0' }, session: { id: old_id, type: 'work', kind: 'work', delegation_depth: 1 } },
+    value: { completion_id: event_id, session_id: old_id, status: 'completed', result: { text: '结果' } },
   });
   return { block, actions, counts, calls, listeners, runtime_context, commit,
     saved_path: path.join(scope.root_path, 'notifications.json'),
@@ -90,9 +90,9 @@ test('通知只查引用的原记录；改名/归档/断连/恢复不写文件�
   await f.commit('turn-1');
   const persisted = JSON.parse(fs.readFileSync(f.saved_path, 'utf8'));
   assert(!('availability' in persisted[0]));
-  assert.equal(persisted[0].target.storage_id, old_id);
+  assert.equal(persisted[0].target.session_id, old_id);
   const first = await f.actions.get('notification.list').run();
-  assert(f.calls.every(call => call.agent_id === 'a0' && call.addresses.every(address => address.storage_id === old_id)));
+  assert(f.calls.every(call => call.agent_id === 'a0' && call.addresses.every(address => address.session_id === old_id)));
   assert.equal(f.counts.list, 0);
   await f.block.observe_view('window', target);
   const read = await f.actions.get('notification.list').run();
@@ -108,7 +108,7 @@ test('通知只查引用的原记录；改名/归档/断连/恢复不写文件�
   await f.commit('turn-1');
   assert.equal(fs.readFileSync(f.saved_path, 'utf8'), saved);
   f.set_archived(true);
-  await f.block.observe_view('window', { ...target, storage_id: new_id });
+  await f.block.observe_view('window', { ...target, session_id: new_id });
   assert.equal((await f.actions.get('notification.list').run()).items[0].availability, 'archived');
   f.set_offline(true);
   const offline = await f.actions.get('notification.list').run();
@@ -121,17 +121,17 @@ test('通知只查引用的原记录；改名/归档/断连/恢复不写文件�
   assert.equal(fs.readFileSync(f.saved_path, 'utf8'), saved);
 });
 
-test('相同逻辑地址的新会话不会读取或标已读旧记录通知', async context => {
+test('同一 Agent 的新会话不会读取或标已读旧记录通知', async context => {
   const f = fixture(context, 1);
   await f.block.initialize(f.runtime_context);
   await f.commit('turn-1');
   f.set_archived(true);
-  await f.block.observe_view('window', { ...target, storage_id: new_id });
+  await f.block.observe_view('window', { ...target, session_id: new_id });
   const old = await f.actions.get('notification.list').run();
   assert.equal(old.items[0].read, false);
   assert.equal(old.items[0].availability, 'archived');
-  assert.equal(old.items[0].target.storage_id, old_id);
-  const new_source = await f.runtime_context.system.resolve_notification_targets([{ ...target, storage_id: new_id }]);
+  assert.equal(old.items[0].target.session_id, old_id);
+  const new_source = await f.runtime_context.system.resolve_notification_targets([{ ...target, session_id: new_id }]);
   assert.equal(new_source[0].availability, 'available');
   assert.equal(new_source[0].title, '新会话');
 });
@@ -144,7 +144,7 @@ test('只读解析批量分块、有界并发；一个主体失败不阻断其�
     try {
       await new Promise(resolve => setImmediate(resolve));
       if (id === 'offline') throw new Error('offline');
-      return addresses.map(address => ({ storage_id: old_id, archived: false, metadata: { title: address.session_id } }));
+      return addresses.map(address => ({ archived: false, metadata: { title: address.session_id } }));
     } finally { active--; }
   } } }));
   const targets = Array.from({ length: 205 }, (_, index) => ({ ...target, agent_id: 'a', session_id: `${index}` }));
@@ -161,8 +161,8 @@ test('多个通知和原 Interaction 引用同一记录时只解析一次', asyn
   const f = fixture(context, 1);
   await f.block.initialize(f.runtime_context);
   await f.commit('turn-1');
-  f.runtime_context.system.list_agent_interactions = async () => [{ storage_id: old_id, origin: { category: 'work', type: 'work' },
-    reference: { session_category: 'work', session_id: 's', turn_id: 't', interaction_id: 'i' }, can_respond: true,
+  f.runtime_context.system.list_agent_interactions = async () => [{ type: 'work', kind: 'work',
+    reference: { session_type: 'work', session_id: old_id, turn_id: 't', interaction_id: 'i' }, can_respond: true,
     interaction: { status: 'pending', request: { title: '问题', created_at: 1 } } }];
   f.counts.resolve = 0; f.counts.metadata = 0; f.calls.length = 0;
   const snapshot = await f.actions.get('notification.list').run();
@@ -201,17 +201,16 @@ test('Group 来源精确只读：归档可识别，缺失/损坏不会创建锁�
   assert(!fs.existsSync(active));
 });
 
-test('普通通知缺失原记录身份时保留摘要，不能猜测重建后的活动来源', async context => {
+test('普通通知缺失会话 UUID 时拒绝损坏记录，不猜测来源或覆盖原摘要', async context => {
   const f = fixture(context, 1);
   await f.block.initialize(f.runtime_context);
   await f.commit('turn-1');
   const records = JSON.parse(fs.readFileSync(f.saved_path, 'utf8'));
-  delete records[0].target.storage_id;
+  delete records[0].target.session_id;
   fs.writeFileSync(f.saved_path, JSON.stringify(records));
   f.calls.length = 0; f.counts.resolve = 0;
-  const snapshot = await f.actions.get('notification.list').run();
-  assert.equal(snapshot.items[0].availability, 'unknown');
-  assert.equal(snapshot.items[0].title, '原会话');
-  assert.equal(snapshot.items[0].target.storage_id, undefined);
+  await assert.rejects(f.actions.get('notification.list').run(), error =>
+    error.issues?.some(issue => issue.path.join('.') === '0.target.session_id'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(f.saved_path, 'utf8')), records);
   assert.equal(f.counts.resolve, 0);
 });

@@ -1,8 +1,5 @@
 /** Group 群聊主体的本地实现。 */
 
-import { ModelSet } from '@downcity/type';
-import { DecisionDispatchStrategy } from "@/types/group/DispatchStrategy.js";
-import type { DispatchStrategy, GroupDecisionModel } from "@/types/group/DispatchStrategy.js";
 import type { StorageProvider, CityRuntime } from "@downcity/type";
 import type { GroupContract, GroupOptions } from "@/types/group/Group.js";
 import type { Agent } from "@/agent/Agent.js";
@@ -11,32 +8,18 @@ import { AgentMemoryStorageProvider } from "@/agent/AgentMemoryStorage.js";
 import { LocalGroupSessionStore } from "@/group/storage/LocalGroupSessionStore.js";
 
 /** 构造和热更新共用同一套输入校验；发布前复制成员列表，避免外部原地修改。 */
-function resolve_definition(id: string, options: Omit<GroupOptions, "id">, host: () => CityRuntime | undefined) {
-  const models = new ModelSet(options.models, () => host()?.models);
-  const injected = options.models?.decision === undefined ? options.model : undefined;
-  const decision = () => {
-    if (injected) return injected;
-    const selection = models.resolve('decision');
-    return selection ? host()?.decision_client?.(selection) : undefined;
-  };
-  const agents = new Map<string, Agent>();
+function resolve_definition(id: string, options: Omit<GroupOptions, "id">) {
+  const member_ids = new Set<string>();
   const members = Object.freeze(options.members.map((member) => {
     if (!member?.id) throw new Error("Group member requires an Agent");
-    if (agents.has(member.id)) throw new Error(`Group member already exists: ${member.id}`);
-    agents.set(member.id, member);
+    if (member_ids.has(member.id)) throw new Error(`Group member already exists: ${member.id}`);
+    member_ids.add(member.id);
     return member;
   }));
   return {
     name: options.name?.trim() || id,
     instruction: options.instruction?.trim() || undefined,
-    models,
-    get model() { return decision(); },
     members,
-    dispatch_strategy: options.dispatch_strategy ?? new DecisionDispatchStrategy({
-      get model() { return decision(); },
-      // 只在意愿阶段读取当前 Agent 的客户端，成员画像和持久化快照始终只含数据。
-      member_model: agent_id => agents.get(agent_id)?.decision_model,
-    }),
   };
 }
 
@@ -48,10 +31,7 @@ export class Group implements GroupContract {
 
   get name(): string { return this.definition.name; }
   get instruction(): string | undefined { return this.definition.instruction; }
-  get models(): ModelSet { return this.definition.models; }
-  get model(): GroupDecisionModel | undefined { return this.definition.model; }
   get members(): readonly Agent[] { return this.definition.members; }
-  get dispatch_strategy(): DispatchStrategy { return this.definition.dispatch_strategy; }
 
   /** 未加入容器时使用的隔离进程内存储。 */
   private storage_provider: StorageProvider = new AgentMemoryStorageProvider();
@@ -63,13 +43,13 @@ export class Group implements GroupContract {
   constructor(options: GroupOptions) {
     this.id = String(options.id || "").trim();
     if (!this.id) throw new Error("Group requires a non-empty id");
-    this.definition = resolve_definition(this.id, options, () => this.host);
+    this.definition = resolve_definition(this.id, options);
     this.sessions = new GroupSessions(this);
   }
 
-  /** 替换群的完整定义，保留群身份、会话实例和所有订阅。 */
+  /** 排队前复制成员快照；所有会话同步成功后才发布定义。 */
   async update_definition(options: Omit<GroupOptions, "id">): Promise<void> {
-    const next = resolve_definition(this.id, options, () => this.host);
+    const next = resolve_definition(this.id, options);
     await this.sessions.update_definition(next, () => { this.definition = next; });
   }
 

@@ -137,12 +137,13 @@ test("GroupRepository 持久化并更新 Group 定义", async () => {
     const agents = new AgentRepository(root_path, database);
     for (const agent_id of ["architect", "reviewer"]) agents.create({ agent_id });
     const groups = new GroupRepository(database);
-    const created = groups.create({ group_id: "delivery-team", name: "Delivery", model: { downtown: "test", id: "gpt-5" }, member_agent_ids: ["architect", "reviewer"] });
-    assert.deepEqual(created.model, { downtown: "test", id: "gpt-5" });
+    const created = groups.create({ group_id: "delivery-team", name: "Delivery", instruction: "Plan delivery", member_agent_ids: ["architect", "reviewer"] });
+    assert.deepEqual(groups.get(created.group_id), created);
     assert.equal(groups.get("delivery-team")?.name, "Delivery");
-    const updated = groups.update("delivery-team", { name: "Release", model: { downtown: "test", id: "gpt-5-mini" }, instruction: "Review releases", member_agent_ids: ["reviewer"] });
+    const updated = groups.update("delivery-team", { name: "Release", instruction: "Review releases", member_agent_ids: ["reviewer"] });
     assert.deepEqual(updated.member_agent_ids, ["reviewer"]);
-    assert.deepEqual(updated.model, { downtown: "test", id: "gpt-5-mini" });
+    assert.deepEqual(groups.get(created.group_id), updated);
+    assert.equal(updated.instruction, "Review releases");
     assert.equal(groups.list().length, 1);
     assert.equal(groups.remove(created.group_id), true);
     assert.equal(groups.get(created.group_id), null);
