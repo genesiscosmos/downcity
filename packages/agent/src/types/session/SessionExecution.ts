@@ -111,8 +111,11 @@ export interface SessionStepExecutionInput {
   /** 校验当前配置仍与该步骤绑定一致；只校验静态语义，不重装动态上下文。 */
   validate_retry?: () => Promise<void>;
 
-  /** 最终通过预检的估算输入占有效上下文窗口的比例；窗口未知时省略，不发送给模型。 */
+  /** 最终通过预检的估算输入占模型原始上下文窗口的比例；窗口未知时省略，不发送给模型。 */
   estimated_window_ratio?: number;
+
+  /** 最终通过预检的估算输入占有效输入预算的比例；预算未知时省略。 */
+  estimated_input_budget_ratio?: number;
 
   /** 本次普通请求的有效上下文窗口，包含会话设置的限制。 */
   context_window?: number;

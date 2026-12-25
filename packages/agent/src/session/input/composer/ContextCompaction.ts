@@ -10,6 +10,8 @@ import { generate_model_once } from "@/model/ModelGenerate.js";
 import { execute_model_request, MODEL_RECOVERY_TIMEOUT_MS } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
 import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
+import type { SessionMessage } from "@downcity/type";
+import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { provider_cache_diagnostic } from "@/session/runner/RequestCache.js";
 import { plan_context } from "./ContextPlan.js";
 import { render_summary_text } from "./ContextSummaryText.js";
@@ -35,6 +37,17 @@ class SummaryLengthFailure extends ModelStreamFailure {
   }
 }
 
+/** Compact 无法推进时携带稳定原因，避免预检把所有失败都归为同一类。 */
+export class ContextCompactionUnavailableError extends Error {
+  /** 供请求预检识别的稳定错误码。 */
+  readonly code = "context_compaction_unavailable";
+
+  constructor(reason: string) {
+    super(`Context compaction unavailable: ${reason}`);
+    this.name = "ContextCompactionUnavailableError";
+  }
+}
+
 /** 活动尾部由稳定单元选择器保护，已覆盖的原文由独立保留策略选择。 */
 export async function compact_context(input: SessionContextAdvanceInput, composer_name: string): Promise<boolean> {
   const started = performance.now();
@@ -55,9 +68,9 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   const guard = input.checkpoint_guard;
   if (!guard) throw new Error("Missing context checkpoint guard");
   const stable = collect_stable_units(input.history, checkpoint);
-  if (!stable.length) return false;
+  if (!stable.length) return unavailable_or_false(input, describe_stability_blocker(input.history, checkpoint));
   const plan = await plan_context(input, checkpoint, stable, output_limit);
-  if (!plan) return false;
+  if (!plan) return unavailable_or_false(input, "stable history cannot produce a request that fits the current budget");
   const generation = checkpoint?.checkpoint_id ?? "original";
   const snapshot = input.request_snapshot!;
   const thrashing_count = input.trigger === "usage_pressure"
@@ -84,7 +97,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     }
     units.push({ ...candidate, text: records.join("\n\n") });
   }
-  if (!units.some(unit => unit.text)) return false;
+  if (!units.some(unit => unit.text)) return unavailable_or_false(input, "stable history has no projectable text");
   let summary = checkpoint?.summary ?? "";
   let attempts = 0;
   let offset = 0;
@@ -225,6 +238,28 @@ function fit_summary(summary: string, units: readonly ContextSummaryUnit[], targ
 /** 预算不足时报告完整单元位置，不降级为截断 Tool 结果或半个 Step。 */
 function complete_unit_budget_error(unit: ContextSummaryUnit): Error {
   return new Error(`Summary request cannot fit one complete Step/input history unit with the existing summary and output reserve (message_sequence=${unit.message.sequence}, from_part_sequence=${unit.parts[0]!.sequence}, through_part_sequence=${unit.part.sequence})`);
+}
+
+/** request_budget 失败必须保留具体阻塞原因；主动维护仍允许安静跳过。 */
+function unavailable_or_false(input: SessionContextAdvanceInput, reason: string): false {
+  if (input.trigger === "request_budget") throw new ContextCompactionUnavailableError(reason);
+  return false;
+}
+
+/** 解释稳定历史为空的最常见边界，避免把 streaming 和当前尾部混为一谈。 */
+function describe_stability_blocker(
+  history: readonly SessionMessage[],
+  checkpoint: ContextCheckpointRow | null,
+): string {
+  if (!history.length) return "canonical history is empty";
+  const latest_message = history.at(-1);
+  if (latest_message?.role === "agent" && latest_message.state !== "done") {
+    return "the latest agent message is still streaming";
+  }
+  if (checkpoint && history.every(message => message.sequence <= checkpoint.through_message_sequence)) {
+    return "the checkpoint already covers all available history";
+  }
+  return "all available history is protected as the current request tail or is not a complete stable unit";
 }
 
 /** 诊断不参与领域提交，观测失败不能改变压缩结果。 */

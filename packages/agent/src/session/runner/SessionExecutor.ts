@@ -594,7 +594,9 @@ export class SessionExecutor implements SessionExecutorPort {
     if (usage_ratio !== null || estimated_ratio !== null) {
       await this.logger.log("info", "[agent] context.usage", {
         session_id: this.session_id, step_index: input.checkpoint.step_count,
-        usageRatio: usage_ratio, estimated_window_ratio: estimated_ratio, contextWindow: context_window,
+        usageRatio: usage_ratio, estimated_window_ratio: estimated_ratio,
+        estimated_input_budget_ratio: step_input.estimated_input_budget_ratio ?? null,
+        contextWindow: context_window,
         compactPending: input.checkpoint.pressure === "pending",
       });
     }

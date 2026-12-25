@@ -70,6 +70,8 @@ export function measure_request(input: SessionStepExecutionInput) {
     }
   }
   return { estimated_input_tokens, fixed_tokens, input_budget, output_tokens, safety_tokens,
+    input_budget_ratio: input_budget && input_budget > 0 ? estimated_input_tokens / input_budget : null,
+    context_window_ratio: window && window > 0 ? estimated_input_tokens / window : null,
     context_window: window ?? null, request_bytes, largest_tool_result_bytes,
     ...token_estimate, largest_item };
 }
@@ -80,7 +82,8 @@ function request_budget_error(reason: string, diagnostic: ReturnType<typeof meas
   const available_tokens = input_budget === null ? null : input_budget - fixed_tokens;
   const category = available_tokens !== null && available_tokens <= 0 ? "fixed_system_tools"
     : largest_item && available_tokens !== null && largest_item.estimated_tokens > available_tokens ? "single_input" : "total_request";
-  return new Error(`Model request exceeds input budget: ${reason} (category=${category}, estimated_input_tokens=${estimated_input_tokens}, input_budget=${input_budget}, fixed_tokens=${fixed_tokens}, available_tokens=${available_tokens}, largest_item=${JSON.stringify(largest_item)})`);
+  const budget_ratio = input_budget && input_budget > 0 ? estimated_input_tokens / input_budget : null;
+  return new Error(`Model request exceeds input budget: ${reason} (category=${category}, estimated_input_tokens=${estimated_input_tokens}, input_budget=${input_budget}, input_budget_ratio=${budget_ratio}, fixed_tokens=${fixed_tokens}, available_tokens=${available_tokens}, largest_item=${JSON.stringify(largest_item)})`);
 }
 
 /** 已知窗口时在发送前推进稳定历史并重新测量；窗口未知时保留诊断并直接发送。 */
@@ -116,15 +119,28 @@ export async function fit_request(input: {
     if (fixed_tokens >= input_budget) throw request_budget_error("fixed system/tools exhaust the input budget", diagnostic);
     // 只携带最终可发送的占比，避免强制压缩前的超限估算再触发轮末维护。
     if (estimated_input_tokens <= input_budget && diagnostic.context_window !== null) {
-      return { ...step, estimated_window_ratio: estimated_input_tokens / diagnostic.context_window };
+      return {
+        ...step,
+        estimated_window_ratio: diagnostic.context_window_ratio ?? undefined,
+        estimated_input_budget_ratio: diagnostic.input_budget_ratio ?? undefined,
+      };
     }
     if (estimated_input_tokens >= previous_tokens) throw request_budget_error("context compaction made no request-budget progress", diagnostic);
     if (advance_count === MAX_PREFLIGHT_ADVANCES) throw request_budget_error("request-budget compaction limit reached", diagnostic);
     previous_tokens = estimated_input_tokens;
     input.signal.throwIfAborted();
-    const advanced = await input.advance();
+    let advanced: boolean;
+    try {
+      advanced = await input.advance();
+    } catch (error) {
+      input.signal.throwIfAborted();
+      if (error instanceof Error && "code" in error && error.code === "context_compaction_unavailable") {
+        throw request_budget_error(error.message, diagnostic);
+      }
+      throw error;
+    }
     input.signal.throwIfAborted();
-    if (!advanced) throw request_budget_error("no stable history to compact", diagnostic);
+    if (!advanced) throw request_budget_error("context compaction made no progress", diagnostic);
   }
   throw new Error("Request budgeting did not reach a terminal state");
 }
