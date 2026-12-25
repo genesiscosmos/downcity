@@ -136,6 +136,8 @@ export interface SessionContextDiagnostics {
   derived: boolean;
   /** 当前使用的可选派生记录标识。 */
   derivation_id?: string;
+  /** 最后一条 user 消息是本步追加的临时 Block 参考，下一步允许移到新增历史之后。 */
+  trailing_block_context?: boolean;
 }
 
 /** Composer 为一次模型 Step 生成的完整输入。 */

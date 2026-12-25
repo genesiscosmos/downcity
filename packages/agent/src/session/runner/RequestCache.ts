@@ -1,10 +1,11 @@
 /**
- * 普通请求的缓存诊断。只保留上一请求的逐消息摘要与字节数，不保留正文。
+ * 普通请求的前缀诊断与输入计量基线。只保留上一请求的指纹、规模和模型身份，不保留正文。
  * 代次连续不保证模型、工具或实际字节前缀一致；命中情况仅取自 Provider。
  */
 import { createHash } from "node:crypto";
 import type { ModelUsage, ModelCall } from "@downcity/type";
-import type { SessionContextDiagnostics } from "@/types/session/SessionComposer.js";
+import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
+import type { RequestTokenMeasurement } from "./RequestTokenEstimate.js";
 
 /** 每个会话执行器独占一个计数器；每次请求尝试（含重试）开始时推进一次。 */
 export class RequestPrefixTracker {
@@ -13,8 +14,12 @@ export class RequestPrefixTracker {
 
   private previous?: ReturnType<typeof prefix_snapshot>;
 
-  observe(context: SessionContextDiagnostics | undefined, call: ModelCall, model: string) {
-    const current = prefix_snapshot(call, model);
+  private input_tokens?: number;
+
+  /** 每个尝试先取消上一基线，失败、取消和缺失 usage 均不能沿用旧值。 */
+  observe(step: SessionStepExecutionInput, call: ModelCall) {
+    this.input_tokens = undefined;
+    const current = prefix_snapshot(step, call);
     const previous_call = this.previous;
     this.previous = current;
     let bytes = 0;
@@ -25,7 +30,7 @@ export class RequestPrefixTracker {
       }
     }
     // 未派生的原始历史也可计数。诊断缺失时中断连续性，避免跨未知区间推断切换。
-    const generation = context?.derivation_id || (context?.derived === false ? "original" : undefined);
+    const generation = prefix_generation(step);
     const previous = this.generation;
     const previous_count = this.count;
     this.generation = generation;
@@ -42,6 +47,30 @@ export class RequestPrefixTracker {
       ...(previous ? { prefix_generation_changed: changed } : {}),
       ...(previous && changed ? { previous_prefix_request_count: previous_count } : {}),
     };
+  }
+
+  /** 串行执行器仅在响应提交后绑定本次 Provider 总输入；缓存读取已经包含在其中。 */
+  commit(usage?: ModelUsage) {
+    const tokens = usage?.input_tokens;
+    this.input_tokens = tokens && Number.isSafeInteger(tokens) && tokens > 0 ? tokens : undefined;
+  }
+
+  /** 只读预检。完整匹配上次稳定消息后，只为新增输入和变化的临时参考计费。 */
+  estimate(step: SessionStepExecutionInput, call: ModelCall, measurement: RequestTokenMeasurement) {
+    const previous = this.previous;
+    if (!previous || !this.input_tokens || !this.generation || this.generation !== prefix_generation(step)
+      || previous.model !== step.model || previous.config !== request_config(step, call)) return;
+    const start = previous.messages.length - Number(previous.trailing);
+    const trailing = has_block_tail(step, call);
+    if (start < 1 || call.messages.length - Number(trailing) < start) return;
+    const matches = (index: number, prior: number) =>
+      digest(measurement.message_json(call.messages[index])) === previous.messages[prior].digest;
+    for (let i = 0; i < start; i++) if (!matches(i, i)) return;
+    // 同一参考移动到新历史之后只算一次。变化或移除时不从实测基线猜扣旧参考。
+    const same_tail = previous.trailing && trailing && matches(call.messages.length - 1, start);
+    const added = call.messages.slice(start, same_tail ? -1 : undefined);
+    if (added.some(message => message.role === "system")) return;
+    return { baseline_input_tokens: this.input_tokens, incremental_input_tokens: measurement.estimate_append(added) };
   }
 }
 
@@ -65,11 +94,33 @@ export function provider_cache_diagnostic(usage?: ModelUsage) {
   };
 }
 
+function digest(value: string) {
+  return createHash("sha256").update(value).digest("base64");
+}
+
+function prefix_generation(step: SessionStepExecutionInput) {
+  const context = step.context_diagnostics;
+  return context?.derivation_id || (context?.derived === false ? "original" : undefined);
+}
+
+/** 非消息参数全部参与比较，包括工具、响应格式和显式输出上限。 */
+function request_config(step: SessionStepExecutionInput, call: ModelCall) {
+  const { messages, ...options } = call;
+  const { model, context_window, context_diagnostics } = step;
+  return digest(JSON.stringify([model.id, model.binding_id, context_window ?? model.context_window,
+    context_diagnostics?.composer_name, options]));
+}
+
+function has_block_tail(step: SessionStepExecutionInput, call: ModelCall) {
+  return step.context_diagnostics?.trailing_block_context === true && call.messages.at(-1)?.role === "user";
+}
+
 /** 仅比较相同模型与工具下的完整消息 JSON；Provider 编码和账号缓存范围可能不同。 */
-function prefix_snapshot(call: ModelCall, model: string) {
-  const digest = (value: string) => createHash("sha256").update(value).digest("base64");
+function prefix_snapshot(step: SessionStepExecutionInput, call: ModelCall) {
   return {
-    config: digest(JSON.stringify([model, call.tools, call.response_format])),
+    model: step.model,
+    config: request_config(step, call),
+    trailing: has_block_tail(step, call),
     messages: call.messages.map(message => {
       const value = JSON.stringify(message);
       return { digest: digest(value), bytes: Buffer.byteLength(value) };

@@ -49,14 +49,14 @@ export class DefaultSessionComposer implements SessionComposer {
     const checkpoint = await read_latest_checkpoint(input.derived);
     // 包含 checkpoint 所在 Message，随后按 Part 精确截取，保留同 Message 后续内容。
     const history = await input.read_history(checkpoint?.through_message_sequence);
-    const context = await project_context(history, checkpoint, input.session.project_root,
+    const { trailing_block_context, ...context } = await project_context(history, checkpoint, input.session.project_root,
       input.attachment_root, input.state.block_context_fragments);
     return {
       system: to_system_messages(system_blocks),
       system_blocks,
       ...context,
       tools: { ...input.state.tools },
-      context_diagnostics: build_diagnostics(this.name, history, checkpoint),
+      context_diagnostics: { ...build_diagnostics(this.name, history, checkpoint), trailing_block_context },
     };
   }
 

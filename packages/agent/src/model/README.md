@@ -112,6 +112,6 @@ session/runner/
   ToolLoopDecision.ts              是否继续下一轮的纯决策
   AssistantParts.ts                Assistant 产出读取与诊断
   ModelFailure.ts                  模型调用错误归一化
-  ContextPressure.ts               usage 压力阈值判断
+  ContextPolicy.ts                 输入预算压力、历史选区目标与候选发布规则
   ContextRetry.ts                  推进上下文后重试整轮
 ```

@@ -26,8 +26,10 @@ export async function project_context(
     source: "session", name: "context-summary",
     content: `<session-context-summary>\n${checkpoint.summary}\n</session-context-summary>`,
   }] : [];
+  const projected = inject_block_context(messages, fragments);
   return {
     context_system_blocks,
-    messages: [...retained_context_messages(checkpoint?.retained ?? []), ...inject_block_context(messages, fragments)],
+    trailing_block_context: projected.length > messages.length,
+    messages: [...retained_context_messages(checkpoint?.retained ?? []), ...projected],
   };
 }

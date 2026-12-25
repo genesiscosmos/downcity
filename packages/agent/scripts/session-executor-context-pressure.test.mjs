@@ -9,8 +9,8 @@ import { MockModelClient } from "./ModelClientMock.mjs";
 import {
   resolve_usage_ratio,
   resolve_usage_tokens,
-  is_context_pressured,
-} from "../bin/session/runner/ContextPressure.js";
+  input_pressure, preflight_decision, response_pressure,
+} from "../bin/session/runner/ContextPolicy.js";
 import { SessionExecutor } from "../bin/session/runner/SessionExecutor.js";
 import { create_session_turn_context } from "../bin/session/loop/SessionTurnContext.js";
 
@@ -89,16 +89,31 @@ test("usage 优先读取 totalTokens，并在缺失时回退 input + output", ()
   assert.equal(resolve_usage_tokens({}), null);
 });
 
-test("占比达到 90% 时标记上下文压力", () => {
+test("输入预算 90% 主动、超过 100% 强制，缓存和输出不改变阈值", () => {
   assert.equal(resolve_usage_ratio({ totalTokens: 84 }, 100), 0.84);
-  assert.equal(is_context_pressured(0.8999), false);
-  assert.equal(is_context_pressured(0.90), true);
+  assert.equal(input_pressure(null), "unknown");
+  assert.equal(input_pressure(0.8999), "normal");
+  assert.equal(input_pressure(0.90), "usage_pressure");
+  assert.equal(input_pressure(1), "usage_pressure");
+  assert.equal(input_pressure(1.0001), "request_budget");
+  assert.equal(preflight_decision("usage_pressure", "initial", true), "usage_pressure");
+  assert.equal(preflight_decision("usage_pressure", "handled", true), "send");
+  assert.equal(preflight_decision("request_budget", "handled", false), "request_budget");
+  for (const cached_input_tokens of [undefined, 0, 215000]) {
+    const usage = { input_tokens: 225187, output_tokens: 8192, cached_input_tokens };
+    assert.equal(response_pressure(usage, 250208, 0.95).pending, false);
+    assert.equal(response_pressure({ ...usage, input_tokens: 225188 }, 250208, 0.5).pending, true);
+  }
+  assert.equal(response_pressure({ total_tokens: 95, output_tokens: 10 }, 100, 0.94).pending, false);
+  assert.equal(response_pressure({ total_tokens: 95 }, 100, 0.80).pending, false);
+  assert.equal(response_pressure(undefined, 100, 0.91).pending, true);
+  assert.equal(response_pressure({ input_tokens: 99 }, null).pending, false);
 });
 
-test("实际用量达到 90% 时通过 Turn 结果请求轮末压缩", async () => {
+test("实际输入达到可用输入预算 90% 时通过 Turn 结果请求轮末压缩", async () => {
   const model = new MockModelClient({
     modelId: "usage-trigger-model",
-    doStream: async () => create_stream_text_result("done", 108_800, 6_400),
+    doStream: async () => create_stream_text_result("done", 102_068, 600),
   });
   const result = await create_runner().execute(create_turn_input(model, [{
     role: "user",
@@ -106,6 +121,32 @@ test("实际用量达到 90% 时通过 Turn 结果请求轮末压缩", async () 
   }]));
   assert.equal(result.success, true, result.error);
   assert.equal(result.compact_required, true);
+});
+
+test("272K 窗口：实测约 64% 覆盖 92% 的本地高估，下一轮按增量通过预算预检", async () => {
+  const logs = [];
+  const runner = new SessionExecutor({ session_id: "compact-runner-session", is_context_limit: () => false,
+    logger: { log: async (_, name, data) => { if (name === "[agent] context.request_budget") logs.push(data); } },
+    advance_context: async () => assert.fail("不应触发压缩"),
+  });
+  const model = new MockModelClient({ modelId: "incremental", doStream: async () => create_stream_text_result("done", 173000, 840) });
+  const messages = [];
+  for (const size of [249950, 1000]) {
+    messages.push({ role: "user", content: [{ type: "text", text: "文".repeat(size) }] });
+    const turn = create_turn_input(model, messages, 272000);
+    const resolve = turn.resolve_step_input;
+    turn.resolve_step_input = async () => ({ ...await resolve(), context_diagnostics: { derived: false } });
+    const result = await runner.execute(turn);
+    assert.equal(result.success, true, result.error);
+    assert.equal(result.compact_required, undefined);
+  }
+  assert.equal(logs[0].decision, "await_usage");
+  assert.equal(logs[1].decision, "send");
+  assert.equal(logs[0].estimate_source, "local_full");
+  assert.ok(logs[0].context_window_ratio > 0.91);
+  assert.ok(logs[1].local_input_tokens > logs[1].input_budget);
+  assert.equal(logs[1].baseline_input_tokens, 173000);
+  assert.ok(logs[1].estimated_input_tokens >= 174000 && logs[1].estimated_input_tokens < 174100);
 });
 
 test("Provider 在输出前发生可重试流错误时自动重试", async () => {

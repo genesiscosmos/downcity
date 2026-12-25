@@ -7,28 +7,48 @@ export interface ContextSummaryUnit extends StableContextUnit {
   text: string;
 }
 
-/** 一次摘要请求的元信息；token 为保守字符估算而非 Provider 精确计数。 */
-export interface ContextCompactionDiagnostic {
+/** 同一份普通请求预算随选区、候选和终态传递，区别于摘要请求的独立窗口。 */
+export interface CompactionPlanMetrics {
   /** 发起本次压缩时生效的 Checkpoint，未压缩时为 original。 */
   prefix_generation?: string;
   /** 从本轮压缩开始到记录事件的墙钟时间，包含重试。 */
   compaction_latency_ms?: number;
   /** 压缩前完整普通请求的估算输入。 */
   pre_compaction_estimated_tokens?: number;
-  /** 允许发布的普通请求最大估算输入。 */
+  /** 普通请求可用输入预算；模型容量未知时为 null。 */
+  regular_input_budget?: number | null;
+  /** 当前触发方式允许发布的最大普通请求输入，包含最低收益限制。 */
+  publish_limit_tokens?: number;
+  /** 仅用于选取历史前缀的普通请求目标。 */
   target_input_tokens?: number;
   /** 用真实候选重装后的普通请求估算输入。 */
   post_compaction_estimated_tokens?: number;
   /** 固定 System 与工具等开销，不含历史与摘要。 */
   fixed_request_tokens?: number;
-  /** 当前候选的批次序号，从 1 开始；同批缩选区重试不递增。 */
-  batch?: number;
+}
+
+/** 未进入模型请求的决策不伪造调用次数、预算或历史位置。 */
+export interface CompactionSkipped extends CompactionPlanMetrics {
+  /** 本次规划未调用摘要模型。 */
+  phase: "skipped";
+  /** 可聚合的跳过原因，详细数据见 detail。 */
+  reason: string;
+  /** 可用于 Action 和超限错误的具体阻塞信息。 */
+  detail: string;
+  /** 当前模型未绑定时省略。 */
+  model_id?: string;
   /** 在同一代次连续被冷却策略拦下的主动请求数。 */
   thrashing_count?: number;
+}
+
+/** 摘要请求的元信息；token 为保守字符估算而非 Provider 精确计数。 */
+export interface CompactionAttempt extends CompactionPlanMetrics {
+  /** 当前候选的批次序号，从 1 开始；同批缩选区重试不递增。 */
+  batch?: number;
   /** 当前摘要模型标识。 */
   model_id: string;
   /** 本次调用的结果阶段。 */
-  phase: "request" | "skipped" | "staged" | "completed" | "failed";
+  phase: "request" | "staged" | "completed" | "failed";
   /** 实际提交的 system 与 user 文本字符总量。 */
   input_characters: number;
   /** 单次摘要请求的消息数量，包含 system、旧摘要、历史记录及最终要求。 */
@@ -54,6 +74,9 @@ export interface ContextCompactionDiagnostic {
   /** Provider 提供的原始请求标识，用于服务端定位；缺失时不伪造。 */
   provider_request_id?: string;
 }
+
+/** 按阶段区分规划跳过与真实的模型调用。 */
+export type ContextCompactionDiagnostic = CompactionSkipped | CompactionAttempt;
 
 /** 普通请求装配快照：历史与摘要必须由候选重新生成，不能复用旧请求消息。 */
 export interface ContextRequestSnapshot {

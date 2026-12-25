@@ -9,7 +9,7 @@ import { project_summary_part } from "@/model/messages/SessionModelMessages.js";
 import { generate_model_once } from "@/model/ModelGenerate.js";
 import { execute_model_request, MODEL_RECOVERY_TIMEOUT_MS } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
-import type { ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
+import type { CompactionSkipped, ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
 import type { SessionMessage } from "@downcity/type";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { provider_cache_diagnostic } from "@/session/runner/RequestCache.js";
@@ -20,9 +20,8 @@ import { insert_checkpoint, read_latest_checkpoint } from "./AdaptiveContextChec
 import { build_session_summary_messages, MAX_SUMMARY_OUTPUT_TOKENS } from "./ContextSummaryPrompts.js";
 
 import { estimate_context_tokens } from "./ContextTokenBudget.js";
-
-/** 单次输入在实际模型窗口之外预留的协议余量。 */
-const CONTEXT_SAFETY_TOKENS = 2_048;
+import { context_budget } from "@/session/runner/RequestBudget.js";
+import { evaluate_candidate, is_hard_recovery } from "@/session/runner/ContextPolicy.js";
 
 /** 受模型请求的共同恢复时限约束，首轮也计入次数。 */
 const MAX_SUMMARY_ATTEMPTS = 3;
@@ -53,39 +52,34 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
   const started = performance.now();
   const elapsed = () => Math.ceil(performance.now() - started);
   const model = input.model;
-  if (!model) return false;
+  const skip = async (reason: string, detail: string, metrics: Partial<CompactionSkipped> = {}) => {
+    await report(input, { ...metrics, phase: "skipped", model_id: model?.id, reason, detail, compaction_latency_ms: elapsed() });
+    return unavailable_or_false(input, reason, detail);
+  };
+  if (!model) return skip("model_unavailable", "No model is configured for compaction");
   input.abort_signal?.throwIfAborted();
   const window = input.context_window ?? model.context_window;
   const output_limit = window && window > 0
     ? Math.min(MAX_SUMMARY_OUTPUT_TOKENS, Math.max(1, Math.floor(window / 4)))
     : MAX_SUMMARY_OUTPUT_TOKENS;
-  const budget = window && window > 0
-    ? window - output_limit - Math.max(CONTEXT_SAFETY_TOKENS, Math.ceil(window * 0.05))
-    : null;
+  const { input_budget: budget } = context_budget(window, output_limit);
   // 无窗口时缺少主动压缩依据；手动请求与上游明确超限仍可选择稳定历史生成摘要。
-  if (budget === null && (input.trigger === "request_budget" || input.trigger === "usage_pressure")) return false;
+  if (budget === null && (input.trigger === "request_budget" || input.trigger === "usage_pressure")) {
+    return skip("unknown_budget", "The model context window is unknown");
+  }
   const checkpoint = await read_latest_checkpoint(input.derived);
   const guard = input.checkpoint_guard;
   if (!guard) throw new Error("Missing context checkpoint guard");
   const stable = collect_stable_units(input.history, checkpoint);
-  if (!stable.length) return unavailable_or_false(input, describe_stability_blocker(input.history, checkpoint));
-  const plan = await plan_context(input, checkpoint, stable, output_limit);
-  if (!plan) return unavailable_or_false(input, "stable history cannot produce a request that fits the current budget");
   const generation = checkpoint?.checkpoint_id ?? "original";
-  const snapshot = input.request_snapshot!;
-  const thrashing_count = input.trigger === "usage_pressure"
-    ? snapshot.cooldown.observe(generation, model.id, snapshot.base.context_window, plan.before) : 0;
-  if (thrashing_count) {
-    const boundary = stable[plan.count - 1]!;
-    await report(input, {
-      phase: "skipped", model_id: model.id, prefix_generation: generation, thrashing_count,
-      pre_compaction_estimated_tokens: plan.before, target_input_tokens: plan.target,
-      attempt: 0, unit_count: 0, input_characters: 0, input_message_count: 0, estimated_input_tokens: 0,
-      input_budget: budget, from_message_sequence: stable[0]!.message.sequence,
-      through_message_sequence: boundary.message.sequence, through_part_sequence: boundary.part.sequence,
-    });
-    return false;
-  }
+  if (!stable.length) return skip("no_stable_units", describe_stability_blocker(input.history, checkpoint), { prefix_generation: generation });
+  const plan = await plan_context(input, checkpoint, stable, output_limit, generation);
+  const { limits } = plan;
+  const metrics = {
+    prefix_generation: generation, regular_input_budget: limits.input_budget, fixed_request_tokens: plan.fixed,
+    pre_compaction_estimated_tokens: limits.before, target_input_tokens: limits.target, publish_limit_tokens: limits.publish_limit,
+  };
+  if (plan.status === "skipped") return skip(plan.reason, plan.detail, { ...metrics, thrashing_count: plan.thrashing_count });
   const units: ContextSummaryUnit[] = [];
   for (const candidate of stable.slice(0, plan.count)) {
     input.abort_signal?.throwIfAborted();
@@ -97,7 +91,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     }
     units.push({ ...candidate, text: records.join("\n\n") });
   }
-  if (!units.some(unit => unit.text)) return unavailable_or_false(input, "stable history has no projectable text");
+  if (!units.some(unit => unit.text)) return skip("no_projectable_text", "Stable history has no projectable text", metrics);
   let summary = checkpoint?.summary ?? "";
   let attempts = 0;
   let offset = 0;
@@ -133,8 +127,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
         target = unit_count;
         const diagnostic: ContextCompactionDiagnostic = {
           model_id: model.id, phase: "request", attempt: attempts, unit_count, batch,
-          compaction_latency_ms: elapsed(), prefix_generation: generation,
-          pre_compaction_estimated_tokens: plan.before, fixed_request_tokens: plan.fixed, target_input_tokens: plan.target,
+          ...metrics, compaction_latency_ms: elapsed(),
           input_characters: messages.flatMap(message => message.content)
             .reduce((count, part) => count + (part.type === "text" ? part.text.length : 0), 0),
           estimated_input_tokens, input_message_count: messages.length, input_budget: budget,
@@ -176,14 +169,15 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     const after = (await plan.measure(candidate)).estimated_input_tokens;
     Object.assign(diagnostic, { post_compaction_estimated_tokens: after, compaction_latency_ms: elapsed() });
     input.abort_signal?.throwIfAborted();
-    if (after > plan.target) {
-      if (offset < units.length && attempts < MAX_SUMMARY_ATTEMPTS) {
-        await report(input, { ...diagnostic, phase: "staged" });
-        continue;
-      }
-      await report(input, { ...diagnostic, phase: "failed", error_code: "insufficient_savings",
-        error: `Candidate input ${after} exceeds target ${plan.target}` });
-      return false;
+    const decision = evaluate_candidate(limits, after, offset < units.length && attempts < MAX_SUMMARY_ATTEMPTS);
+    if (decision === "stage") {
+      await report(input, { ...diagnostic, phase: "staged" });
+      continue;
+    }
+    if (decision !== "publish") {
+      const detail = `Candidate input ${after} exceeds publish limit ${limits.publish_limit} (target ${limits.target})`;
+      await report(input, { ...diagnostic, phase: "failed", error_code: decision, error: detail });
+      return unavailable_or_false(input, decision, detail);
     }
     // 存储失败绝不触发摘要模型重试。
     const boundary = units[offset - 1]!;
@@ -198,7 +192,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     await report(input, { ...diagnostic, phase: "completed" });
     return true;
   }
-  return false;
+  throw new Error("Compact exhausted the summary attempts without a candidate");
 }
 
 /** 约束摘要结构与边界，拒绝省略章节、嵌入伪造的摘要结束标签或无内容的输出。 */
@@ -240,9 +234,9 @@ function complete_unit_budget_error(unit: ContextSummaryUnit): Error {
   return new Error(`Summary request cannot fit one complete Step/input history unit with the existing summary and output reserve (message_sequence=${unit.message.sequence}, from_part_sequence=${unit.parts[0]!.sequence}, through_part_sequence=${unit.part.sequence})`);
 }
 
-/** request_budget 失败必须保留具体阻塞原因；主动维护仍允许安静跳过。 */
-function unavailable_or_false(input: SessionContextAdvanceInput, reason: string): false {
-  if (input.trigger === "request_budget") throw new ContextCompactionUnavailableError(reason);
+/** 硬恢复必须保留阻塞阶段与原因；主动维护和手动操作将详情交给 Action。 */
+function unavailable_or_false(input: SessionContextAdvanceInput, reason: string, detail: string): false {
+  if (is_hard_recovery(input.trigger)) throw new ContextCompactionUnavailableError(`[${reason}] ${detail}`);
   return false;
 }
 

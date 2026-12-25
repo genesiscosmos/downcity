@@ -15,7 +15,7 @@ import { execute_session_provider_step } from "./SessionProviderStep.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { SessionModelRetryControl } from "./SessionModelReplay.js";
-import { fit_request } from "./RequestBudget.js";
+import { context_budget, fit_request } from "./RequestBudget.js";
 import { log_assistant_message_now } from "@/model/messages/SessionMessageLog.js";
 import {
   MAX_TOOL_LOOP_STEPS,
@@ -41,10 +41,7 @@ import {
 import {
   type ModelStepResult,
 } from "@/model/ModelStepRunner.js";
-import {
-  resolve_usage_ratio,
-  is_context_pressured,
-} from "@/session/runner/ContextPressure.js";
+import { response_pressure, resolve_usage_ratio } from "./ContextPolicy.js";
 import type {
   SessionContextAdvanceTrigger,
 } from "@/types/session/SessionComposer.js";
@@ -225,16 +222,14 @@ export class SessionExecutor implements SessionExecutorPort {
   ): Promise<SessionStepExecutionInput> {
     const signal = turn.lifecycle.abort_signal;
     const fit = () => fit_request({
-      resolve, signal,
+      resolve, signal, prefix_tracker: this.prefix_tracker, pressure_state: checkpoint.pressure,
       advance: () => this.advance_for_request("request_budget", turn, checkpoint),
       report: diagnostic => this.logger.log("info", "[agent] context.request_budget", {
         session_id: this.session_id, ...diagnostic,
       }),
     });
-    const step = await fit();
-    const pressured = checkpoint.pressure === "pending" || (checkpoint.pressure === "normal"
-      && is_context_pressured(step.estimated_window_ratio ?? null));
-    if (!pressured) return step;
+    const { step, decision } = await fit();
+    if (decision !== "usage_pressure") return step;
 
     signal.throwIfAborted();
     checkpoint.pressure = "handled";
@@ -250,7 +245,7 @@ export class SessionExecutor implements SessionExecutorPort {
       }).catch(() => {});
     }
     signal.throwIfAborted();
-    return advanced || turn.input.has_pending() ? await fit() : step;
+    return advanced || turn.input.has_pending() ? (await fit()).step : step;
   }
 
   /** 运行模型与 tool-loop 主循环。 */
@@ -583,10 +578,12 @@ export class SessionExecutor implements SessionExecutorPort {
     await input.on_step_finish(result.step_result);
     // 正常步骤与无工具收尾共用压力判断。估算只用于安排维护，不替代 Provider usage。
     const context_window = step_input.context_window ?? step_input.model.context_window;
-    const usage_ratio = resolve_usage_ratio(result.step_result.usage, context_window);
+    const usage = result.step_result.usage;
+    const usage_ratio = resolve_usage_ratio(usage, context_window);
     const estimated_ratio = step_input.estimated_window_ratio ?? null;
-    const hit_ratio = provider_cache_ratio(result.step_result.usage);
-    if (is_context_pressured(usage_ratio, hit_ratio) || is_context_pressured(estimated_ratio, hit_ratio)) {
+    const input_budget = step_input.input_budget ?? context_budget(context_window, step_input.call?.max_output_tokens).input_budget;
+    const pressure = response_pressure(usage, input_budget, step_input.estimated_input_budget_ratio);
+    if (pressure.pending) {
       if (input.checkpoint.pressure !== "handled") input.checkpoint.pressure = "pending";
     } else if (usage_ratio !== null || estimated_ratio !== null || input.checkpoint.pressure === "initial") {
       input.checkpoint.pressure = "normal";
@@ -595,6 +592,8 @@ export class SessionExecutor implements SessionExecutorPort {
       await this.logger.log("info", "[agent] context.usage", {
         session_id: this.session_id, step_index: input.checkpoint.step_count,
         usageRatio: usage_ratio, estimated_window_ratio: estimated_ratio,
+        input_budget, pressure_ratio: pressure.pressure_ratio, pressure_source: pressure.pressure_source,
+        cache_hit_ratio: provider_cache_ratio(usage),
         estimated_input_budget_ratio: step_input.estimated_input_budget_ratio ?? null,
         contextWindow: context_window,
         compactPending: input.checkpoint.pressure === "pending",

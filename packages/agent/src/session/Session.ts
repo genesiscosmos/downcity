@@ -788,6 +788,8 @@ export class Session implements AgentSession {
       const request_snapshot = adaptive && model ? await this.step_input.request_snapshot(model, turn) : undefined;
       const checkpoint_guard = adaptive ? await read_checkpoint_guard(derived, action_id) : undefined;
       let started = false;
+      let skipped_reason: string | undefined;
+      let rejection: string | undefined;
       const advanced = await this.composer.advance_context({
         session: this.step_input.identity(),
         model,
@@ -806,6 +808,9 @@ export class Session implements AgentSession {
           });
         },
         on_compaction_diagnostic: async (diagnostic) => {
+          if (diagnostic.phase === "skipped") skipped_reason = diagnostic.detail;
+          // 只使用最后一次尝试的终态；已恢复的中间错误不能污染后续 Action。
+          rejection = diagnostic.phase === "failed" ? diagnostic.error : undefined;
           await this.logger.log(diagnostic.phase === "failed" ? "warn" : "info", "[agent] context.compaction_request", {
             session_id: this.id,
             action_id,
@@ -834,9 +839,9 @@ export class Session implements AgentSession {
         await this.record_compaction_action({
           action_id,
           turn_id,
-          status: "completed",
-          title: "No session context to compact",
-          description: "No stable prefix could free enough space for a new checkpoint.",
+          status: rejection ? "failed" : "completed",
+          title: rejection ? "Session context compaction failed" : "No session context to compact",
+          description: rejection ?? skipped_reason ?? "The composer declined to advance this session.",
         });
       }
       return advanced;

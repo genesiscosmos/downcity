@@ -81,12 +81,33 @@ class JsonTokenCounter {
   }
 }
 
+/** 全量与增量输入共同使用的每条协议消息预留。 */
+const MESSAGE_OVERHEAD = 16;
+
 /**
  * 单次同步请求计量器。复用请求、最大消息及固定开销使用的消息 JSON，
  * 保留完整 call 的属性顺序和可选参数；实例不得跨输入修改或 await 复用。
  */
 export class RequestTokenMeasurement {
   private messages = new WeakMap<ModelMessage, MessageMeasurement>();
+
+  /** 前缀校验必须使用原始协议 JSON，不能用图片投影后的文本代替。 */
+  message_json(message: ModelMessage): string {
+    return this.read_message(message).raw_json;
+  }
+
+  /** 已验证前缀之后的完整消息，含分隔符、逐消息开销与原生图片。 */
+  estimate_append(messages: readonly ModelMessage[]): number {
+    const counter = new JsonTokenCounter();
+    let images = 0;
+    for (const message of messages) {
+      const measured = this.read_message(message);
+      counter.add(",");
+      counter.add(measured.projected_json);
+      images += measured.totals.image_estimated_tokens;
+    }
+    return counter.tokens() + messages.length * MESSAGE_OVERHEAD + images;
+  }
 
   /** 一条消息只序列化一次；没有原生图片时直接复用原始 JSON。 */
   private read_message(message: ModelMessage): MessageMeasurement {
@@ -152,8 +173,8 @@ export class RequestTokenMeasurement {
       fixed_counter.add(tools_json);
     }
     fixed_counter.add("}");
-    return { token_estimate: { ...totals, text_estimated_tokens: counter.tokens() + call.messages.length * 16 },
-      request_bytes, fixed_tokens: fixed_counter.tokens() + system_count * 16 };
+    return { token_estimate: { ...totals, text_estimated_tokens: counter.tokens() + call.messages.length * MESSAGE_OVERHEAD },
+      request_bytes, fixed_tokens: fixed_counter.tokens() + system_count * MESSAGE_OVERHEAD };
   }
 
   /**
@@ -201,7 +222,7 @@ export class RequestTokenMeasurement {
       system: counters.system.tokens(), tool_definitions: counters.tool_definitions.tokens(),
       conversation: counters.conversation.tokens(), tool_calls: counters.tool_calls.tokens(),
       tool_results: counters.tool_results.tokens(), attachments: counters.attachments.tokens() + media.image_estimated_tokens,
-      other: counters.other.tokens() + call.messages.length * 16,
+      other: counters.other.tokens() + call.messages.length * MESSAGE_OVERHEAD,
     };
     return { method: "request_token_estimate", ...values,
       total_tokens: Object.values(values).reduce((total, value) => total + value, 0) };

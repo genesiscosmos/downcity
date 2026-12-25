@@ -92,7 +92,7 @@ export async function execute_session_provider_step(input: {
             on_diagnostic: diagnostic => {
               if (diagnostic.phase === "request_start") {
                 report_prompt_model_boundary(turn_context, "request_start");
-                prefix = input.prefix_tracker?.observe(step_input.context_diagnostics, call, model_id);
+                prefix = input.prefix_tracker?.observe(step_input, call);
               }
               const terminal = diagnostic.phase === "stream_end" || diagnostic.phase === "request_failed";
               return input.logger?.log("info", `[agent] model_request.${diagnostic.phase}`, {
@@ -121,6 +121,7 @@ export async function execute_session_provider_step(input: {
             },
             on_response_committed: async () => {
               response_committed = true;
+              if (prefix) input.prefix_tracker?.commit(actual_usage);
               await input.record_context_usage?.();
             },
           });
