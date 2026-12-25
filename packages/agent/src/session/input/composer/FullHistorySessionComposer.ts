@@ -11,11 +11,8 @@ import type {
   SessionComposeInput,
   SessionStepInput,
 } from "@/types/session/SessionComposer.js";
-import {
-  build_composer_system_blocks,
-  inject_block_context,
-  to_system_messages,
-} from "@/session/input/composer/ComposerAssembly.js";
+import { build_composer_system_blocks } from "@/session/input/composer/ComposerAssembly.js";
+import { inject_block_context, to_system_messages } from "@/session/context/projection/ModelProjection.js";
 
 /** 直接投影全部 canonical history 的 Composer。 */
 export class FullHistorySessionComposer implements SessionComposer {

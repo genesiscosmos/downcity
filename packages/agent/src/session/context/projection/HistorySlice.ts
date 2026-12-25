@@ -13,7 +13,7 @@ import type {
   StableContextPart,
   StableContextUnit,
 } from "@/types/session/ContextCheckpoint.js";
-import { group_context_units, is_context_request_unit, is_context_unit_terminal } from "./ContextStableUnits.js";
+import { group_context_units, is_context_request_unit, is_context_unit_terminal } from "./StableUnits.js";
 
 /** 收集可摘要的稳定 Parts；边界选择统一由完整单元算法负责。 */
 export function collect_stable_parts(

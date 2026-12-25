@@ -10,12 +10,13 @@
 
 import type { SessionStepCheckpoint } from "@/types/session/SessionModelInput.js";
 import type { BoundAgentTool } from "@/types/tool/BoundAgentTool.js";
-import { RequestPrefixTracker, provider_cache_ratio } from "./RequestCache.js";
+import { provider_cache_ratio } from "@/session/context/measurement/CacheMetrics.js";
+import { RequestPrefixTracker } from "@/session/context/measurement/RequestPrefix.js";
 import { execute_session_provider_step } from "./SessionProviderStep.js";
 import { SessionFailure } from "@/session/SessionFailure.js";
 import { safe_error_diagnostic } from "@/utils/logger/SafeErrorDiagnostic.js";
 import type { SessionModelRetryControl } from "./SessionModelReplay.js";
-import { context_budget, fit_request } from "./RequestBudget.js";
+import { context_budget, fit_request } from "@/session/context/ContextBudget.js";
 import { log_assistant_message_now } from "@/model/messages/SessionMessageLog.js";
 import {
   MAX_TOOL_LOOP_STEPS,
@@ -41,7 +42,7 @@ import {
 import {
   type ModelStepResult,
 } from "@/model/ModelStepRunner.js";
-import { response_pressure, resolve_usage_ratio } from "./ContextPolicy.js";
+import { response_pressure, resolve_usage_ratio } from "@/session/context/ContextPolicy.js";
 import type {
   SessionContextAdvanceTrigger,
 } from "@/types/session/SessionComposer.js";

@@ -6,9 +6,9 @@ import type { SessionMessage, SessionHookContextBlock } from "@downcity/type";
 import type { AdaptiveContextCheckpoint } from "@/types/session/ContextCheckpoint.js";
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
 import { session_messages_to_model_messages } from "@/model/messages/SessionModelMessages.js";
-import { slice_messages_after_checkpoint } from "./AdaptiveContextParts.js";
+import { slice_messages_after_checkpoint } from "./HistorySlice.js";
 import { retained_context_messages } from "./ContextRetention.js";
-import { inject_block_context } from "./ComposerAssembly.js";
+import { inject_block_context } from "@/session/context/projection/ModelProjection.js";
 
 /** 候选尚未取得存储 ID；只用边界及实际持久化的正文参与投影。 */
 export type ContextProjection = Pick<AdaptiveContextCheckpoint,

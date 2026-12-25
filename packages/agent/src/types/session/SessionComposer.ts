@@ -6,7 +6,7 @@
  *
  * 关键点（中文）
  * - canonical history 与派生存储都由调用方传入，Composer 不主动访问 Session 存储。
- * - 「压缩」不是独立概念，只是 `advance_context()` 的一种实现；不做任何推进也是合法实现。
+ * - ContextManager 准备推进所需的快照与版本，Composer 可以委托摘要执行器或自行处理。
  * - Composer 不拥有 Message、Turn 或数据库连接生命周期，也不修改 canonical history。
  */
 
@@ -16,7 +16,7 @@ import type { SessionSystemMessage } from "@downcity/type";
 import type { AgentSessionSystemBlock } from "@/types/agent/SessionTypes.js";
 import type { SessionHookContextBlock, SessionMessage } from "@downcity/type";
 import type { ModelRequestFailureReporter } from "@/types/model/ModelRequest.js";
-import type { ContextCompactionDiagnostic } from "./ContextCompaction.js";
+import type { CompactResult, ContextCompactionDiagnostic } from "./ContextCompaction.js";
 import type { SessionDerivedStore } from "@/types/store/SessionStorage.js";
 
 /** Composer 可读取的 Session 身份快照。 */
@@ -100,8 +100,10 @@ export type SessionContextAdvanceTrigger =
 export interface SessionContextAdvanceInput {
   /** 普通请求的固定开销及动态参考快照；与摘要模型的输入窗口独立。 */
   request_snapshot?: import("./ContextCompaction.js").ContextRequestSnapshot;
+  /** 同一代、模型和窗口内观察输入增长，返回连续被冷却阻止的次数；零表示可尝试。 */
+  observe_cooldown?: (generation: string, model_id: string, window: number | undefined, tokens: number) => number;
   /** 读取本次历史之前捕获的存储版本，发布时必须仍有效。 */
-  checkpoint_guard?: import("@/session/input/composer/AdaptiveContextCheckpoint.js").CheckpointGuard;
+  checkpoint_guard?: import("@/types/store/AgentSessionConfiguration.js").CheckpointGuard;
   /** 当前 Session 身份快照。 */
   session: SessionComposeIdentity;
   /** 调用方读取的 canonical history 只读快照，按 sequence 升序。 */
@@ -166,10 +168,12 @@ export interface SessionComposer {
    * 关键点（中文）：该值同时作为派生表命名空间，派生表前缀固定为 `composer_<name>_`。
    */
   readonly name: string;
+  /** 启用 Checkpoint 推进时，调用方会在读取历史前准备普通请求快照和写入版本。 */
+  readonly uses_checkpoint?: boolean;
   /** 初始化当前 Composer 的派生 schema；没有派生状态时可以是空实现。 */
   initialize(input: SessionComposerInitializeInput): Promise<void>;
   /** 组装一次模型 Step 使用的最终输入。 */
   compose(input: SessionComposeInput): Promise<SessionStepInput>;
-  /** 尝试推进派生上下文状态；发生有效推进时返回 true。 */
-  advance_context(input: SessionContextAdvanceInput): Promise<boolean>;
+  /** 返回推进终态。无需 Checkpoint 的实现可直接用布尔值表示是否推进。 */
+  advance_context(input: SessionContextAdvanceInput): Promise<CompactResult | boolean>;
 }

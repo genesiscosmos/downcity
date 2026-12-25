@@ -8,7 +8,7 @@ import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert, CheckpointGuard } from "@/types/store/AgentSessionConfiguration.js";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
-import { group_context_units } from "../../input/composer/ContextStableUnits.js";
+import { group_context_units } from "@/session/context/projection/StableUnits.js";
 import { has_session_selection, read_session_selection } from "../SessionModelSelection.js";
 import { SESSION_MODEL_PREFIX } from "./AgentVariables.js";
 import { AgentSessionCatalog } from "./AgentSessionCatalog.js";

@@ -25,7 +25,7 @@ import { create_session_storage } from "../../../agent/scripts/helpers/SessionSt
 import { MEMORY_SESSION_KIND } from "../bin/memory/types/MemorySession.js";
 import { resolve_session_block_system_fragments } from "../../../agent/bin/session/input/SessionSystem.js";
 import { StepInput } from "../../../agent/bin/session/input/StepInput.js";
-import { fit_request } from "../../../agent/bin/session/runner/RequestBudget.js";
+import { fit_request } from "../../../agent/bin/session/context/ContextBudget.js";
 
 async function start(context, use_builtin_routing = false) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-memory-integration-"));

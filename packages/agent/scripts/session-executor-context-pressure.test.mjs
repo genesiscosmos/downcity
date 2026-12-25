@@ -10,7 +10,7 @@ import {
   resolve_usage_ratio,
   resolve_usage_tokens,
   input_pressure, preflight_decision, response_pressure,
-} from "../bin/session/runner/ContextPolicy.js";
+} from "../bin/session/context/ContextPolicy.js";
 import { SessionExecutor } from "../bin/session/runner/SessionExecutor.js";
 import { create_session_turn_context } from "../bin/session/loop/SessionTurnContext.js";
 

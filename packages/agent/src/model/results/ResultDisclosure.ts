@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import type { ModelJsonValue } from "@downcity/type";
-import { estimate_context_tokens } from "../../session/input/composer/ContextTokenBudget.js";
+import { estimate_context_tokens } from "@/session/context/measurement/TokenEstimator.js";
 
 /** v3 固定当前文本估算规则；改变计量方式必须升级披露版本。 */
 export const DISCLOSURE_VERSION = 3;

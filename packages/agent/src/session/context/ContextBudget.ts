@@ -4,8 +4,8 @@
  */
 import { omit_oldest_automatic_image } from "@/model/messages/AutomaticImageBudget.js";
 import { build_model_step_call } from "@/model/ModelStepCall.js";
-import { RequestTokenMeasurement, estimate_content_tokens } from "./RequestTokenEstimate.js";
-import type { RequestPrefixTracker } from "./RequestCache.js";
+import { RequestTokenMeasurement, estimate_content_tokens } from "@/session/context/measurement/RequestMeasurement.js";
+import type { RequestPrefixTracker } from "@/session/context/measurement/RequestPrefix.js";
 import { input_pressure, preflight_decision } from "./ContextPolicy.js";
 import type { SessionStepCheckpoint } from "@/types/session/SessionModelInput.js";
 import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
@@ -51,7 +51,11 @@ export function measure_request(input: SessionStepExecutionInput, tracker?: Requ
   const measurement = new RequestTokenMeasurement();
   const { token_estimate, request_bytes, fixed_tokens } = measurement.measure_call(call);
   const local_input_tokens = token_estimate.text_estimated_tokens + token_estimate.image_estimated_tokens;
-  const incremental = tracker?.estimate(input, call, measurement);
+  const match = tracker?.match(input, call, measurement);
+  const incremental = match && {
+    baseline_input_tokens: match.baseline_input_tokens,
+    incremental_input_tokens: measurement.estimate_append(match.added),
+  };
   const estimated_input_tokens = incremental
     ? incremental.baseline_input_tokens + incremental.incremental_input_tokens : local_input_tokens;
   const budget = context_budget(window, call.max_output_tokens);

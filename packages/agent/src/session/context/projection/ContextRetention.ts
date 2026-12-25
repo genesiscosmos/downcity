@@ -6,7 +6,7 @@
 import type { ModelMessage } from "@downcity/type";
 import type { RetainedContextInput, StableContextUnit } from "@/types/session/ContextCheckpoint.js";
 import { project_session_input } from "@/model/messages/SessionInputProjection.js";
-import { estimate_context_tokens } from "./ContextTokenBudget.js";
+import { estimate_context_tokens } from "@/session/context/measurement/TokenEstimator.js";
 
 /** 用户文本和显式事件的独立估算上限。请求装配时还需满足当前模型的实际剩余预算。 */
 const retention_limits = { user: 20_000, runtime: 2_048 };

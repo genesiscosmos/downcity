@@ -80,8 +80,6 @@ export type ContextCompactionDiagnostic = CompactionSkipped | CompactionAttempt;
 
 /** 普通请求装配快照：历史与摘要必须由候选重新生成，不能复用旧请求消息。 */
 export interface ContextRequestSnapshot {
-  /** 本会话共享的主动压缩冷却，不能跨会话影响决策。 */
-  cooldown: import("@/session/input/composer/ContextPlan.js").ContextCooldown;
   /** 冻结的基础系统消息、实际工具集合和生效窗口。 */
   base: Pick<import("./SessionExecution.js").SessionStepExecutionInput, "system" | "tools" | "context_window" | "model">;
   /** 当前请求附带的低权限参考内容，不写入派生历史。 */
@@ -89,3 +87,33 @@ export interface ContextRequestSnapshot {
   /** 当前 Session 允许读取的附件根目录。 */
   attachment_root?: string;
 }
+
+/** 每次推进的唯一终态。模型异常、取消与存储异常仍由调用栈传播，禁止伪装成跳过。 */
+export type CompactResult =
+  | {
+      /** 已经提交派生边界，后续普通请求需要重新装配。 */
+      status: "completed";
+      /** 事务实际写入的 Checkpoint 身份。 */
+      checkpoint_id: string;
+      /** 压缩前完整普通请求的估算输入量。 */
+      before: number;
+      /** 按新 Checkpoint 重新装配后的估算输入量。 */
+      after: number;
+    }
+  | {
+      /** 规划阶段未找到可执行的压缩区间。 */
+      status: "skipped";
+      /** 未进入摘要阶段的稳定原因，供调用方处理而无需解析日志。 */
+      reason: "model_unavailable" | "unknown_budget" | "no_stable_units" | "no_projectable_text"
+        | "cooldown" | "fixed_over_limit" | "protected_tail_over_limit";
+      /** 具体阻塞位置或预算信息，供用户可见的 Action 展示。 */
+      detail: string;
+    }
+  | {
+      /** 摘要已经生成，但完整请求没有通过发布校验。 */
+      status: "failed";
+      /** 区分无法发送、收益不足和超出正常压缩水位。 */
+      reason: "candidate_over_budget" | "insufficient_savings" | "above_normal_limit";
+      /** 候选的实际输入量、选区目标与发布上限。 */
+      error: Error;
+    };

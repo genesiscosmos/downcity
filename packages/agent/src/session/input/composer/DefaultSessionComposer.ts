@@ -10,8 +10,8 @@
  * - 自定义压缩算法可以继承本类并只覆盖 `advance_context()`。
  */
 
-import { project_context } from "./ContextProjection.js";
-import { compact_context } from "./ContextCompaction.js";
+import { project_context } from "@/session/context/projection/ContextProjection.js";
+import { compact_context } from "@/session/context/compact/CompactExecutor.js";
 import type {
   SessionComposer,
   SessionComposeInput,
@@ -20,19 +20,20 @@ import type {
   SessionStepInput,
 } from "@/types/session/SessionComposer.js";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
-import {
-  build_composer_system_blocks,
-  to_system_messages,
-} from "@/session/input/composer/ComposerAssembly.js";
+import { build_composer_system_blocks } from "@/session/input/composer/ComposerAssembly.js";
+import { to_system_messages } from "@/session/context/projection/ModelProjection.js";
 import {
   initialize_checkpoint_schema,
   read_latest_checkpoint,
-} from "@/session/input/composer/AdaptiveContextCheckpoint.js";
+} from "@/session/context/compact/CompactCheckpoint.js";
 
 /** 基于 Part 级 checkpoint 的默认 Composer。 */
 export class DefaultSessionComposer implements SessionComposer {
   /** Composer 名称，同时作为派生表命名空间。 */
   readonly name = "adaptive_part";
+
+  /** 在上下文管理器中准备发布 Checkpoint 所需的请求快照与写入版本。 */
+  readonly uses_checkpoint: boolean = true;
 
   /** 创建累计摘要 checkpoint 派生表。 */
   async initialize(
@@ -61,8 +62,8 @@ export class DefaultSessionComposer implements SessionComposer {
   }
 
   /** 按模型可见语义选择历史，一次生成摘要并提交完整单元边界。 */
-  async advance_context(input: SessionContextAdvanceInput): Promise<boolean> {
-    return await compact_context(input, this.name);
+  advance_context(input: SessionContextAdvanceInput): ReturnType<SessionComposer["advance_context"]> {
+    return compact_context(input);
   }
 }
 

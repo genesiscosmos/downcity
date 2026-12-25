@@ -7,8 +7,9 @@
 import { start_public_answer, revoke_public_answer } from "../SessionPublicAnswer.js";
 import { report_prompt_model_boundary } from "../SessionPromptTiming.js";
 import { model_input_digest } from "./SessionModelInput.js";
-import { provider_cache_diagnostic, type RequestPrefixTracker } from "./RequestCache.js";
-import { estimate_request_sources } from "./RequestTokenEstimate.js";
+import { provider_cache_diagnostic } from "@/session/context/measurement/CacheMetrics.js";
+import type { RequestPrefixTracker } from "@/session/context/measurement/RequestPrefix.js";
+import { estimate_request_sources } from "@/session/context/measurement/RequestMeasurement.js";
 import { ModelContextAdvanced } from "./ContextRetry.js";
 import type { Logger } from "@/utils/logger/Logger.js";
 import { read_model_error, type ModelUsage } from "@downcity/type";

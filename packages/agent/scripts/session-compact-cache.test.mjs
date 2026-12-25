@@ -4,16 +4,17 @@ import assert from "node:assert/strict";
 import { compact_summary } from "./helpers/CompactSummary.mjs";
 import { create_result_ref } from "../bin/model/results/ResultReference.js";
 import { MockModelClient } from "./ModelClientMock.mjs";
-import { compact_context } from "../bin/session/input/composer/ContextCompaction.js";
-import { ContextCooldown } from "../bin/session/input/composer/ContextPlan.js";
-import { project_context } from "../bin/session/input/composer/ContextProjection.js";
-import { measure_request, fit_request } from "../bin/session/runner/RequestBudget.js";
-import { compaction_limits, evaluate_candidate } from "../bin/session/runner/ContextPolicy.js";
-import { provider_cache_diagnostic, RequestPrefixTracker } from "../bin/session/runner/RequestCache.js";
+import { ContextManager } from "../bin/session/context/ContextManager.js";
+import { DefaultSessionComposer } from "../bin/session/input/composer/DefaultSessionComposer.js";
+import { project_context } from "../bin/session/context/projection/ContextProjection.js";
+import { measure_request, fit_request } from "../bin/session/context/ContextBudget.js";
+import { compaction_limits, evaluate_candidate } from "../bin/session/context/ContextPolicy.js";
+import { provider_cache_diagnostic } from "../bin/session/context/measurement/CacheMetrics.js";
+import { RequestPrefixTracker } from "../bin/session/context/measurement/RequestPrefix.js";
 
 function fixture(generate) {
   const writes = [], events = [], calls = [];
-  const model = new MockModelClient({ id: "local", generate: call => {
+  const model = new MockModelClient({ id: "local", context_window: 100_000, generate: call => {
     calls.push(call);
     return generate(calls.length);
   } });
@@ -21,12 +22,18 @@ function fixture(generate) {
     message_id: `m${index}`, parts: [{ type: "text", sequence: 1, part_id: `p${index}`, text: `${index}:` + "文".repeat(2000) }],
   }));
   const input = {
-    history, model, context_window: 100_000, trigger: "usage_pressure", session: {}, checkpoint_guard: {},
-    derived: { read_checkpoint: async () => null, insert_checkpoint: async row => writes.push(row) },
-    request_snapshot: { base: { system: [], messages: [], tools: {}, model, context_window: 30_000 }, fragments: [], cooldown: new ContextCooldown() },
+    history, model, trigger: "usage_pressure", session: {},
+    derived: { read_checkpoint_guard: async () => ({}), read_checkpoint: async () => null, insert_checkpoint: async row => writes.push(row) },
+    request_snapshot: { base: { system: [], messages: [], tools: {}, model, context_window: 30_000 }, fragments: [] },
     on_compaction_diagnostic: event => events.push({ ...event }),
   };
-  return { input, writes, events, calls, run: () => compact_context(input, "adaptive_part") };
+  const manager = new ContextManager(new DefaultSessionComposer(), {}, {
+    identity: () => input.session, assert_model: async () => {}, request_snapshot: async () => input.request_snapshot,
+  }, { derived_store: () => input.derived, list_messages: async () => input.history });
+  const run = () => manager.compact("action", {
+    model, context_window: input.request_snapshot.base.context_window, lifecycle: { abort_signal: input.abort_signal },
+  }, { trigger: input.trigger, on_compaction_diagnostic: input.on_compaction_diagnostic });
+  return { input, writes, events, calls, run };
 }
 
 test("动态参考变化和追加消息不改写摘要引用或已有原文；缓存计量区分缺失和零", async () => {
@@ -81,7 +88,9 @@ test("35% 仅选区，正常发布含 40% 边界；强制恢复同时检查收�
 test("保护尾部过大时直接返回规划原因，硬恢复保留阻塞详情", async () => {
   const f = fixture(() => assert.fail("不应调用模型"));
   f.input.history.at(-1).parts[0].text = "新".repeat(21000);
-  assert.equal(await f.run(), false);
+  const skipped = await f.run();
+  assert.equal(skipped.status, "skipped");
+  assert.equal(skipped.reason, "protected_tail_over_limit");
   assert.equal(f.events.at(-1).reason, "protected_tail_over_limit");
   f.input.trigger = "request_budget";
   await assert.rejects(f.run(), /protected_tail_over_limit/);
@@ -125,7 +134,9 @@ test("基线只覆盖同代稳定输入；工具、系统、历史变化和未�
 
 test("缩批后暂存，达标才写一次；中途失败、取消和无收益均不写入", async () => {
   const success = fixture(n => ({ text: compact_summary, finishReason: n === 1 ? "length" : "stop" }));
-  assert.equal(await success.run(), true);
+  const completed = await success.run();
+  assert.equal(completed.status, "completed");
+  assert.equal(completed.checkpoint_id, success.writes[0].checkpoint_id);
   assert.equal(success.writes.length, 1);
   assert.ok(success.events.some(event => event.phase === "staged"));
   const final = success.events.at(-1);
@@ -140,8 +151,10 @@ test("缩批后暂存，达标才写一次；中途失败、取消和无收益�
   await assert.rejects(cancelled.run());
   assert.equal(cancelled.writes.length, 0);
   const oversized = fixture(() => ({ text: compact_summary + "文".repeat(7000) }));
-  assert.equal(await oversized.run(), false);
-  assert.equal(await oversized.run(), false);
+  const failed = await oversized.run();
+  assert.equal(failed.status, "failed");
+  assert.equal(failed.reason, "above_normal_limit");
+  assert.equal((await oversized.run()).reason, "cooldown");
   assert.equal(oversized.events.at(-1).thrashing_count, 1);
   assert.equal(oversized.writes.length, 0);
   assert.equal(oversized.calls.length, 1);
@@ -156,7 +169,7 @@ for (const trigger of ["request_budget", "provider_context_limit", "usage_pressu
 async function check_publish(trigger) {
   const f = fixture(() => ({ text: compact_summary + "文".repeat(6000) }));
   f.input.trigger = trigger;
-  f.input.context_window = 1_000_000;
+  f.input.model.context_window = 1_000_000;
   f.input.request_snapshot.base.context_window = 272_000;
   f.input.history = Array.from({ length: 252 }, (_, i) => ({ role: "user", sequence: i + 1,
     message_id: `history-${i}`, parts: [{ type: "text", sequence: 1, part_id: `text-${i}`, text: `${i}:` + "文".repeat(1000) }],
@@ -167,7 +180,10 @@ async function check_publish(trigger) {
   assert.equal(result.target_input_tokens, 87_572);
   assert.ok(result.post_compaction_estimated_tokens > result.target_input_tokens);
   assert.ok(result.post_compaction_estimated_tokens <= 250_208 * 0.4);
-  assert.equal(advanced, true);
+  assert.deepEqual(advanced, {
+    status: "completed", checkpoint_id: f.writes[0].checkpoint_id,
+    before: result.pre_compaction_estimated_tokens, after: result.post_compaction_estimated_tokens,
+  });
   assert.equal(f.calls.length, 1);
   assert.equal(f.writes.length, 1);
   const projected = await project_context(f.input.history, f.writes[0], undefined, undefined, []);

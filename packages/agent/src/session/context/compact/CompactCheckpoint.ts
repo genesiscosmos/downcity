@@ -7,6 +7,7 @@
  */
 
 import { generate_id } from "@/utils/Id.js";
+import type { CheckpointGuard } from "@/types/store/AgentSessionConfiguration.js";
 import { z } from "zod";
 import type { AdaptiveContextCheckpoint, RetainedContextInput } from "@/types/session/ContextCheckpoint.js";
 import type { SessionDerivedStore } from "@/types/store/SessionStorage.js";
@@ -37,13 +38,6 @@ export async function read_latest_checkpoint(
   return row ? { ...row, ...checkpoint_body.parse(JSON.parse(row.summary)) } : null;
 }
 
-export type CheckpointGuard = import("@/types/store/AgentSessionConfiguration.js").CheckpointGuard;
-
-/** 在读取 canonical history 前调用；传入本次压缩将新增的 running Action ID。 */
-export async function read_checkpoint_guard(derived: SessionDerivedStore, action_id?: string): Promise<CheckpointGuard> {
-  return derived.read_checkpoint_guard(action_id);
-}
-
 /** 仅在历史与前驱均未过期时追加，冲突由存储层抛出。 */
 export async function insert_checkpoint(
   derived: SessionDerivedStore,
@@ -61,10 +55,12 @@ export async function insert_checkpoint(
   },
   guard: CheckpointGuard,
   previous_checkpoint_id: string | null,
-): Promise<void> {
+): Promise<string> {
+  const checkpoint_id = `checkpoint:${generate_id()}`;
   const { summary, retained, ...boundary } = input;
   await derived.insert_checkpoint({
-    ...boundary, summary: JSON.stringify({ summary, retained }), checkpoint_id: `checkpoint:${generate_id()}`,
+    ...boundary, summary: JSON.stringify({ summary, retained }), checkpoint_id,
     schema_version: CHECKPOINT_SCHEMA_VERSION, created_at: Date.now(),
   }, guard, previous_checkpoint_id);
+  return checkpoint_id;
 }

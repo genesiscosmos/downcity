@@ -275,6 +275,7 @@ export {
 
 // Session 与即时执行集成
 export { SessionExecutor } from "./session/runner/SessionExecutor.js";
+export type { CompactResult } from "./types/session/ContextCompaction.js";
 export { DefaultSessionComposer } from "./session/input/composer/DefaultSessionComposer.js";
 export { FullHistorySessionComposer } from "./session/input/composer/FullHistorySessionComposer.js";
 export { SessionMessages } from "./session/messages/SessionMessages.js";

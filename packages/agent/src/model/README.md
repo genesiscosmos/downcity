@@ -58,27 +58,24 @@ Session.prompt()
 | `HistoryComposer` | `SessionComposer.compose()` + `SessionModelMessages` |
 | `ContextComposer` 的 tools | `Session` 装配 + `SessionComposer.compose()` |
 | `ContextComposer` 的 Step Callback | `SessionLoop` + `StepInput` |
-| `ContextComposer` 的 fallback Assistant | `SessionExecutor` + `ContextAdvanceRetry` |
-| `CompactionComposer` | `SessionComposer.advance_context()` + `session/input/composer/` 内的算法与派生表 |
+| `ContextComposer` 的 fallback Assistant | `SessionExecutor` + `ContextRetry` |
+| `CompactionComposer` | `ContextManager.compact()` + `session/context/compact/` 内的规划、执行与 Checkpoint |
 
-统一 Composer 只回答一个策略问题：
-
-1. 当前 Step 的 system、messages 和 tools 是什么？上下文超限时能否推进派生上下文？
-
-Queue 消费、Turn 控制、Message 写入和 Mutation 发布都不是 Composer 职责。
+Composer 使用只读快照组装当前 Step 的 system、messages 和 tools，Session 负责 Turn、Message 和 Action 生命周期。
 
 ## Context advance
 
-```text
-SessionLoop / ContextAdvanceRetry
-  -> Session.advance_context(trigger)
-  -> SessionComposer.advance_context()
-  -> 默认实现在自己的 checkpoint 派生表推进边界
-  -> 下一次 compose() 读取最新派生上下文
+```mermaid
+flowchart TD
+    A[Session] --> B[ContextManager.compact]
+    B --> C[SessionComposer.advance_context]
+    C -->|默认实现| D[CompactExecutor]
+    D --> E[CompactPlanner]
+    D --> F[CompactCheckpoint]
+    F --> G[SessionStorage 事务提交]
 ```
 
-Composer 只接收调用方读好的 canonical history 快照与命名空间派生存储；它可以调用模型生成摘要，
-但不能修改 canonical Message、Metadata 或发布事件。持久化提交始终由 `SessionStorage` 事务完成。
+默认实现返回 `CompactResult`，Session 根据终态更新 Action，诊断回调只记录指标。自定义 Composer 可以用布尔值报告是否推进。所有实现都应保留 canonical history。
 
 ## 目录
 
@@ -104,7 +101,15 @@ session/input/
   SessionSystem.ts         默认 system block 组装
   SessionHooks.ts          Hook 运行类
   SessionHookPoints.ts     Hook 检查点目录
-  composer/                Composer 实现与压缩算法
+  composer/                Composer 实现与基础指令组装
+
+session/context/
+  ContextManager.ts        每个 Session 的上下文推进和冷却
+  ContextBudget.ts         输入计量、输出预留及请求预检
+  ContextPolicy.ts         压力、选区目标与候选验收
+  measurement/             文本和图片估算、前缀匹配、缓存观测
+  projection/              普通请求与候选共用的历史和消息投影
+  compact/                 选区、分批生成与 Checkpoint 提交
 
 session/runner/
   SessionExecutor.ts               模型请求、Tool Loop 与上下文推进重试
@@ -112,6 +117,5 @@ session/runner/
   ToolLoopDecision.ts              是否继续下一轮的纯决策
   AssistantParts.ts                Assistant 产出读取与诊断
   ModelFailure.ts                  模型调用错误归一化
-  ContextPolicy.ts                 输入预算压力、历史选区目标与候选发布规则
   ContextRetry.ts                  推进上下文后重试整轮
 ```

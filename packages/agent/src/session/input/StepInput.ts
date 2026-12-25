@@ -25,12 +25,12 @@ import type { SessionTurnContext } from "@/types/turn/SessionTurnContext.js";
 import type { SessionDerivedStore } from "@/types/store/SessionStorage.js";
 import { is_action_result, validate_session_view_content, SESSION_HOOK_POINTS, session_call_context, read_session_call_context } from "@downcity/type";
 import { max_request_media_bytes } from "@downcity/type/workspace";
-import { measure_request } from "@/session/runner/RequestBudget.js";
+import { measure_request } from "@/session/context/ContextBudget.js";
 import { run_guard_point, run_pipeline_point } from "@/session/input/SessionHookRunner.js";
 import { normalize_block_system_fragments, resolve_session_block_system_fragments } from "@/session/input/SessionSystem.js";
-import { ContextCooldown } from "./composer/ContextPlan.js";
 import type { ContextRequestSnapshot } from "@/types/session/ContextCompaction.js";
-import { build_composer_system_blocks, to_system_messages } from "./composer/ComposerAssembly.js";
+import { build_composer_system_blocks } from "@/session/input/composer/ComposerAssembly.js";
+import { to_system_messages } from "@/session/context/projection/ModelProjection.js";
 import { resolve_model_client } from "@/model/DeferredModelClient.js";
 
 /** 当前 Session 的每步模型输入装配者。 */
@@ -39,7 +39,6 @@ export class StepInput {
   private readonly observed_file_versions = new Map<string, string>();
   private readonly options: StepInputOptions;
   /** 复用本步已捕获的工具和动态状态；候选测量不再次执行 Block Hook。 */
-  private readonly cooldown = new ContextCooldown();
   private readonly request_snapshots = new WeakMap<SessionTurnContext, ContextRequestSnapshot>();
   /** 基线随 Turn 释放；Session 恢复重新生成，请求重试从原输入副本恢复。 */
   private readonly turn_systems = new WeakMap<SessionTurnContext, Promise<TurnSystemBaseline>>();
@@ -115,7 +114,6 @@ export class StepInput {
         : {}),
     };
     this.request_snapshots.set(turn_context, {
-      cooldown: this.cooldown,
       base: { model, system: to_system_messages(baseline.blocks), tools: request.tools, context_window: request.context_window },
       fragments: compose_input.state.block_context_fragments,
       attachment_root: compose_input.attachment_root,
@@ -185,7 +183,6 @@ export class StepInput {
     const lookup = create_lookup_tool(args => lookup_result(args, this.options.store, this.options.read_result_session));
     const tools = { ...input.state.tools, lookup } as unknown as Record<string, BoundAgentTool>;
     return {
-      cooldown: this.cooldown,
       base: { model, system, tools, context_window: input.state.model_context_window },
       fragments: input.state.block_context_fragments,
       attachment_root: input.attachment_root,

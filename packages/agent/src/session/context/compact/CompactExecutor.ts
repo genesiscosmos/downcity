@@ -9,19 +9,19 @@ import { project_summary_part } from "@/model/messages/SessionModelMessages.js";
 import { generate_model_once } from "@/model/ModelGenerate.js";
 import { execute_model_request, MODEL_RECOVERY_TIMEOUT_MS } from "@/model/ModelRequestRunner.js";
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
-import type { CompactionSkipped, ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
+import type { CompactResult, CompactionSkipped, ContextCompactionDiagnostic, ContextSummaryUnit } from "@/types/session/ContextCompaction.js";
 import type { SessionMessage } from "@downcity/type";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
-import { provider_cache_diagnostic } from "@/session/runner/RequestCache.js";
-import { plan_context } from "./ContextPlan.js";
-import { render_summary_text } from "./ContextSummaryText.js";
-import { collect_stable_units } from "./AdaptiveContextParts.js";
-import { insert_checkpoint, read_latest_checkpoint } from "./AdaptiveContextCheckpoint.js";
-import { build_session_summary_messages, MAX_SUMMARY_OUTPUT_TOKENS } from "./ContextSummaryPrompts.js";
+import { provider_cache_diagnostic } from "@/session/context/measurement/CacheMetrics.js";
+import { plan_context } from "./CompactPlanner.js";
+import { render_summary_text } from "./SummaryText.js";
+import { collect_stable_units } from "@/session/context/projection/HistorySlice.js";
+import { insert_checkpoint, read_latest_checkpoint } from "./CompactCheckpoint.js";
+import { build_session_summary_messages, MAX_SUMMARY_OUTPUT_TOKENS } from "./CompactPrompt.js";
 
-import { estimate_context_tokens } from "./ContextTokenBudget.js";
-import { context_budget } from "@/session/runner/RequestBudget.js";
-import { evaluate_candidate, is_hard_recovery } from "@/session/runner/ContextPolicy.js";
+import { estimate_context_tokens, MESSAGE_OVERHEAD } from "@/session/context/measurement/TokenEstimator.js";
+import { context_budget } from "@/session/context/ContextBudget.js";
+import { evaluate_candidate } from "@/session/context/ContextPolicy.js";
 
 /** 受模型请求的共同恢复时限约束，首轮也计入次数。 */
 const MAX_SUMMARY_ATTEMPTS = 3;
@@ -36,25 +36,14 @@ class SummaryLengthFailure extends ModelStreamFailure {
   }
 }
 
-/** Compact 无法推进时携带稳定原因，避免预检把所有失败都归为同一类。 */
-export class ContextCompactionUnavailableError extends Error {
-  /** 供请求预检识别的稳定错误码。 */
-  readonly code = "context_compaction_unavailable";
-
-  constructor(reason: string) {
-    super(`Context compaction unavailable: ${reason}`);
-    this.name = "ContextCompactionUnavailableError";
-  }
-}
-
 /** 活动尾部由稳定单元选择器保护，已覆盖的原文由独立保留策略选择。 */
-export async function compact_context(input: SessionContextAdvanceInput, composer_name: string): Promise<boolean> {
+export async function compact_context(input: SessionContextAdvanceInput): Promise<CompactResult> {
   const started = performance.now();
   const elapsed = () => Math.ceil(performance.now() - started);
   const model = input.model;
-  const skip = async (reason: string, detail: string, metrics: Partial<CompactionSkipped> = {}) => {
+  const skip = async (reason: Extract<CompactResult, { status: "skipped" }>["reason"], detail: string, metrics: Partial<CompactionSkipped> = {}) => {
     await report(input, { ...metrics, phase: "skipped", model_id: model?.id, reason, detail, compaction_latency_ms: elapsed() });
-    return unavailable_or_false(input, reason, detail);
+    return { status: "skipped" as const, reason, detail };
   };
   if (!model) return skip("model_unavailable", "No model is configured for compaction");
   input.abort_signal?.throwIfAborted();
@@ -177,12 +166,13 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
     if (decision !== "publish") {
       const detail = `Candidate input ${after} exceeds publish limit ${limits.publish_limit} (target ${limits.target})`;
       await report(input, { ...diagnostic, phase: "failed", error_code: decision, error: detail });
-      return unavailable_or_false(input, decision, detail);
+      return { status: "failed", reason: decision, error: new Error(detail) };
     }
     // 存储失败绝不触发摘要模型重试。
     const boundary = units[offset - 1]!;
+    let checkpoint_id: string;
     try {
-      await insert_checkpoint(input.derived, candidate, guard, checkpoint?.checkpoint_id ?? null);
+      checkpoint_id = await insert_checkpoint(input.derived, candidate, guard, checkpoint?.checkpoint_id ?? null);
     } catch (cause) {
       input.abort_signal?.throwIfAborted();
       const error = `Failed to save context summary at message ${boundary.message.sequence}, part ${boundary.part.sequence}: ${String(cause)}`;
@@ -190,7 +180,7 @@ export async function compact_context(input: SessionContextAdvanceInput, compose
       throw new Error(error, { cause });
     }
     await report(input, { ...diagnostic, phase: "completed" });
-    return true;
+    return { status: "completed", checkpoint_id, before: limits.before, after };
   }
   throw new Error("Compact exhausted the summary attempts without a candidate");
 }
@@ -209,7 +199,7 @@ function validate_summary(text: string): void {
 function fit_summary(summary: string, units: readonly ContextSummaryUnit[], target: number, budget: number | null, output_limit: number) {
   const build = (count: number) => {
     const messages = build_session_summary_messages(summary, units.slice(0, count).map(unit => unit.text), output_limit);
-    const estimated_input_tokens = estimate_context_tokens(JSON.stringify({ messages })) + messages.length * 16;
+    const estimated_input_tokens = estimate_context_tokens(JSON.stringify({ messages })) + messages.length * MESSAGE_OVERHEAD;
     return { messages, estimated_input_tokens, unit_count: count, boundary: units[count - 1]! };
   };
   const preferred = build(target);
@@ -232,12 +222,6 @@ function fit_summary(summary: string, units: readonly ContextSummaryUnit[], targ
 /** 预算不足时报告完整单元位置，不降级为截断 Tool 结果或半个 Step。 */
 function complete_unit_budget_error(unit: ContextSummaryUnit): Error {
   return new Error(`Summary request cannot fit one complete Step/input history unit with the existing summary and output reserve (message_sequence=${unit.message.sequence}, from_part_sequence=${unit.parts[0]!.sequence}, through_part_sequence=${unit.part.sequence})`);
-}
-
-/** 硬恢复必须保留阻塞阶段与原因；主动维护和手动操作将详情交给 Action。 */
-function unavailable_or_false(input: SessionContextAdvanceInput, reason: string, detail: string): false {
-  if (is_hard_recovery(input.trigger)) throw new ContextCompactionUnavailableError(`[${reason}] ${detail}`);
-  return false;
 }
 
 /** 解释稳定历史为空的最常见边界，避免把 streaming 和当前尾部混为一谈。 */

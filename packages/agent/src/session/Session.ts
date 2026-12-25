@@ -13,7 +13,7 @@ import { SessionPromptTiming } from "./SessionPromptTiming.js";
 import { SessionMessages } from "@/session/messages/SessionMessages.js";
 import { SessionModel } from "./SessionModel.js";
 import type { SessionTurnContext } from "@/types/turn/SessionTurnContext.js";
-import { resolve_model_client } from "@/model/DeferredModelClient.js";
+import { ContextManager } from "./context/ContextManager.js";
 import type { AgentSessionForkInput, AgentSessionInfo, AgentSessionStatus, AgentSessionSystemSnapshot } from "@/types/agent/SessionTypes.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import { create_runtime_session_port } from "@/session/storage/RuntimeSessionPort.js";
@@ -31,7 +31,6 @@ import type { SessionLocalState } from "@/types/session/SessionLocalState.js";
 import type { AgentSessionSettings, AgentSessionStateKey, AgentSessionStateValues } from "@/types/agent/SessionState.js";
 import type { SessionOptions } from "@/types/session/SessionOptions.js";
 import { SessionInteractions } from "@/session/messages/SessionInteractions.js";
-import { read_checkpoint_guard } from "./input/composer/AdaptiveContextCheckpoint.js";
 import { DefaultSessionComposer } from "@/session/input/composer/DefaultSessionComposer.js";
 import type { SessionComposer, SessionContextAdvanceTrigger } from "@/types/session/SessionComposer.js";
 import { generate_id } from "@/utils/Id.js";
@@ -113,6 +112,7 @@ export class Session implements AgentSession {
   private initialize_promise: Promise<void> | null = null;
   /** 当前 Session 的 system snapshot 与 Step 组装边界。 */
   private readonly step_input: StepInput;
+  private readonly context: ContextManager;
   private readonly state: SessionState;
   /** 当前 Session 独享的 Command FIFO。 */
   private readonly session_queue = new SessionQueue();
@@ -212,6 +212,7 @@ export class Session implements AgentSession {
       get_timezone: () => this.local_state.timezone,
       logger: this.logger,
     });
+    this.context = new ContextManager(this.composer, this.session_model, this.step_input, this.store);
     this.state = new SessionState({
       workspace_id: this.workspace_id,
       agent_id: this.agent_id,
@@ -775,27 +776,11 @@ export class Session implements AgentSession {
    * Composer 判定没有可推进区间时返回 false；手动请求记录反馈，自动推进不产生空 Action。
    */
   private async advance_context(trigger: SessionContextAdvanceTrigger, turn?: SessionTurnContext): Promise<boolean> {
-    const selected_model = turn ? turn.model : this.session_model.model;
-    const limit = turn ? turn.context_window : this.session_model.window_limit;
-    const abort_signal = turn?.lifecycle.abort_signal;
     const turn_id = this.session_loop.current_turn_id();
     const action_id = `context-compaction:${this.id}:${generate_id()}`;
     try {
-      await this.step_input.assert_model(selected_model);
-      const model = await resolve_model_client(selected_model);
-      const derived = this.store.derived_store(this.composer.name);
-      const adaptive = this.composer instanceof DefaultSessionComposer;
-      const request_snapshot = adaptive && model ? await this.step_input.request_snapshot(model, turn) : undefined;
-      const checkpoint_guard = adaptive ? await read_checkpoint_guard(derived, action_id) : undefined;
       let started = false;
-      let skipped_reason: string | undefined;
-      let rejection: string | undefined;
-      const advanced = await this.composer.advance_context({
-        session: this.step_input.identity(),
-        model,
-        context_window: read_model_context_window(model) ?? limit, abort_signal,
-        history: await this.store.list_messages(),
-        derived, request_snapshot, checkpoint_guard,
+      const result = await this.context.compact(action_id, turn, {
         trigger,
         on_advance_start: async () => {
           started = true;
@@ -808,9 +793,6 @@ export class Session implements AgentSession {
           });
         },
         on_compaction_diagnostic: async (diagnostic) => {
-          if (diagnostic.phase === "skipped") skipped_reason = diagnostic.detail;
-          // 只使用最后一次尝试的终态；已恢复的中间错误不能污染后续 Action。
-          rejection = diagnostic.phase === "failed" ? diagnostic.error : undefined;
           await this.logger.log(diagnostic.phase === "failed" ? "warn" : "info", "[agent] context.compaction_request", {
             session_id: this.id,
             action_id,
@@ -826,25 +808,22 @@ export class Session implements AgentSession {
           }));
         },
       });
-      if (advanced) {
+      if (result.status === "completed") {
         await this.record_compaction_action({
-          action_id,
-          turn_id,
-          status: "completed",
-          title: "Session context compacted",
+          action_id, turn_id, status: "completed", title: "Session context compacted",
           description: "Older stable parts were folded into the context summary.",
         });
+        return true;
       }
-      if (!advanced && (started || trigger === "manual")) {
+      if (started || trigger === "manual") {
         await this.record_compaction_action({
-          action_id,
-          turn_id,
-          status: rejection ? "failed" : "completed",
-          title: rejection ? "Session context compaction failed" : "No session context to compact",
-          description: rejection ?? skipped_reason ?? "The composer declined to advance this session.",
+          action_id, turn_id,
+          status: result.status === "failed" ? "failed" : "completed",
+          title: result.status === "failed" ? "Session context compaction failed" : "No session context to compact",
+          description: result.status === "failed" ? result.error.message : result.detail,
         });
       }
-      return advanced;
+      return false;
     } catch (error) {
       await this.record_compaction_action({
         action_id,

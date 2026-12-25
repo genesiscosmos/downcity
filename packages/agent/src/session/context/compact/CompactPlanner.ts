@@ -4,11 +4,11 @@
  */
 import type { SessionContextAdvanceInput } from "@/types/session/SessionComposer.js";
 import type { StableContextUnit } from "@/types/session/ContextCheckpoint.js";
-import { measure_request } from "@/session/runner/RequestBudget.js";
-import { compaction_limits } from "@/session/runner/ContextPolicy.js";
-import { to_system_messages } from "./ComposerAssembly.js";
-import { collect_retained_inputs } from "./ContextRetention.js";
-import { project_context, type ContextProjection } from "./ContextProjection.js";
+import { measure_request } from "@/session/context/ContextBudget.js";
+import { compaction_limits } from "@/session/context/ContextPolicy.js";
+import { to_system_messages } from "@/session/context/projection/ModelProjection.js";
+import { collect_retained_inputs } from "@/session/context/projection/ContextRetention.js";
+import { project_context, type ContextProjection } from "@/session/context/projection/ContextProjection.js";
 
 /** 对原请求和候选都执行全量投影。未达发布条件时返回具体阻塞原因。 */
 export async function plan_context(input: SessionContextAdvanceInput, previous: ContextProjection | null,
@@ -27,11 +27,11 @@ export async function plan_context(input: SessionContextAdvanceInput, previous: 
   const fixed = measure_request({ ...base, messages: [] }).estimated_input_tokens;
   const ceiling = input_budget ?? before;
   const thrashing_count = input.trigger === "usage_pressure"
-    ? snapshot.cooldown.observe(generation, base.model.id, base.context_window ?? base.model.context_window, before) : 0;
+    ? input.observe_cooldown?.(generation, base.model.id, base.context_window ?? base.model.context_window, before) ?? 0 : 0;
   if (thrashing_count) return { status: "skipped" as const, limits, fixed, thrashing_count,
-    reason: "cooldown", detail: "Waiting for 5% input growth after the previous compaction attempt" };
+    reason: "cooldown" as const, detail: "Waiting for 5% input growth after the previous compaction attempt" };
   if (fixed >= limits.publish_limit) return { status: "skipped" as const, limits, fixed,
-    reason: "fixed_over_limit", detail: `Fixed input ${fixed} leaves no room under publish limit ${limits.publish_limit}` };
+    reason: "fixed_over_limit" as const, detail: `Fixed input ${fixed} leaves no room under publish limit ${limits.publish_limit}` };
   const allowance = Math.floor(Math.max(0, ceiling - fixed) * 0.15);
   const candidate = async (count: number, summary: string) => {
     const boundary = units[count - 1]!;
@@ -49,7 +49,7 @@ export async function plan_context(input: SessionContextAdvanceInput, previous: 
   const floor = await estimate(units.length);
   // 即便保护尾部已超过选区目标，只要仍有发布空间，就用最大完整前缀尝试。
   if (floor > limits.publish_limit) return { status: "skipped" as const, limits, fixed,
-    reason: "protected_tail_over_limit", detail: `Protected input ${floor} exceeds publish limit ${limits.publish_limit}` };
+    reason: "protected_tail_over_limit" as const, detail: `Protected input ${floor} exceeds publish limit ${limits.publish_limit}` };
   let low = 1;
   let high = units.length;
   while (low < high) {
@@ -58,23 +58,4 @@ export async function plan_context(input: SessionContextAdvanceInput, previous: 
     else low = mid + 1;
   }
   return { status: "ready" as const, count: low, candidate, measure, limits, fixed };
-}
-
-/**
- * 每个 Session 独有的主动维护冷却。失败和无收益后等待至少 5% 的输入增长；
- * 模型、窗口或派生代次变化时重新评估。手动和硬恢复始终有各自的尝试机会。
- */
-export class ContextCooldown {
-  private key = "";
-  private threshold = 0;
-  private skipped = 0;
-
-  observe(generation: string, model_id: string, window: number | undefined, tokens: number): number {
-    const key = JSON.stringify([generation, model_id, window]);
-    if (this.key === key && tokens < this.threshold) return ++this.skipped;
-    this.key = key;
-    this.threshold = tokens + Math.ceil(tokens * 0.05);
-    this.skipped = 0;
-    return 0;
-  }
 }

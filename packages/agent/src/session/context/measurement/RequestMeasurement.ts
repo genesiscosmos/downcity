@@ -1,23 +1,14 @@
 /**
  * 最终请求的文本与原生图片分别估算，不修改实际发送载荷。
  * 按独立 JSON 值累计字符及编码串统计，避免拼接、扫描完整上下文；JSON 标点隔开编码串，
- * 最后统一取整，并按原顺序累加编码串余量，保持 ContextTokenBudget 的估算结果。
+ * 最后统一取整，并按原顺序累加编码串余量，保持 TokenEstimator 的估算结果。
  * 跨请求只缓存不可变的序列化字符串，采用有界 LRU；对象缓存仅存在于一次同步计量中，
  * 因而消息、工具 schema 原地修改和重试 call 都会重新读取，不依赖对象不可变约定。
  */
 import type { ModelCall, ModelContent, ModelMessage, ModelToolResultPart, SessionContextSourceEstimate } from "@downcity/type";
 import { estimate_image_tokens, read_image_dimensions, image_header_bytes, type ImageDimensions } from "@downcity/type/workspace";
 import type { RequestTokenEstimate } from "@/types/model/RequestTokenEstimate.js";
-
-/** 独立 JSON 值的统计；保留编码串顺序，避免浮点累加和逐片段取整改变预算。 */
-type JsonTokenSummary = {
-  /** ASCII UTF-16 码元数，最终按每三个码元一个 token 计费。 */
-  ascii_count: number;
-  /** 非 ASCII UTF-16 码元数，包含代理对的两个码元。 */
-  other_count: number;
-  /** 按原文本顺序记录连续编码串长度，匹配原估算器的 256 字符阈值。 */
-  encoded_lengths: number[];
-};
+import { JsonTokenCounter, MESSAGE_OVERHEAD } from "./TokenEstimator.js";
 
 /** 一次同步测量中复用的消息投影，不跨越可能修改输入的异步边界。 */
 type MessageMeasurement = {
@@ -28,61 +19,6 @@ type MessageMeasurement = {
   /** 当前消息中原生图片的启发式预算和媒体编码字节数。 */
   totals: Omit<RequestTokenEstimate, "text_estimated_tokens">;
 };
-
-/** 缓存上限同时约束条目数与 UTF-16 码元数，避免长期保留完整会话。 */
-const MAX_CACHED_CHARACTERS = 2 * 1024 * 1024;
-const MAX_CACHED_VALUES = 256;
-const json_summaries = new Map<string, JsonTokenSummary>();
-let cached_characters = 0;
-
-/** 字符串值不可变；以实际 JSON 为键，自然检测消息及 schema 的原地变化。 */
-function summarize_json(serialized: string): JsonTokenSummary {
-  const cached = json_summaries.get(serialized);
-  if (cached) {
-    json_summaries.delete(serialized);
-    json_summaries.set(serialized, cached);
-    return cached;
-  }
-  let ascii_count = 0;
-  for (let index = 0; index < serialized.length; index++) {
-    if (serialized.charCodeAt(index) <= 0x7f) ascii_count++;
-  }
-  const summary: JsonTokenSummary = { ascii_count, other_count: serialized.length - ascii_count,
-    encoded_lengths: Array.from(serialized.matchAll(/[A-Za-z0-9+/_=\-]{256,}/g), match => match[0].length) };
-  if (serialized.length <= MAX_CACHED_CHARACTERS) {
-    while (json_summaries.size >= MAX_CACHED_VALUES || cached_characters + serialized.length > MAX_CACHED_CHARACTERS) {
-      const oldest = json_summaries.keys().next().value!;
-      cached_characters -= oldest.length;
-      json_summaries.delete(oldest);
-    }
-    json_summaries.set(serialized, summary);
-    cached_characters += serialized.length;
-  }
-  return summary;
-}
-
-/** JSON 片段之间均有标点边界；仅在完整逻辑值累计完后取整一次。 */
-class JsonTokenCounter {
-  private ascii_count = 0;
-  private other_count = 0;
-  private encoded_extra = 0;
-
-  /** 按序累计独立 JSON 值或标点；编码串不可跨越这些边界。 */
-  add(serialized: string): void {
-    const summary = summarize_json(serialized);
-    this.ascii_count += summary.ascii_count;
-    this.other_count += summary.other_count;
-    for (const length of summary.encoded_lengths) this.encoded_extra += length * 2 / 3;
-  }
-
-  /** 完整值的保守 token 估算，与原同步字符估算器保持一致。 */
-  tokens(): number {
-    return Math.ceil(this.ascii_count / 3 + this.other_count + this.encoded_extra);
-  }
-}
-
-/** 全量与增量输入共同使用的每条协议消息预留。 */
-const MESSAGE_OVERHEAD = 16;
 
 /**
  * 单次同步请求计量器。复用请求、最大消息及固定开销使用的消息 JSON，

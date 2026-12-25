@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import type { ModelUsage, ModelCall } from "@downcity/type";
 import type { SessionStepExecutionInput } from "@/types/session/SessionExecution.js";
-import type { RequestTokenMeasurement } from "./RequestTokenEstimate.js";
+import type { RequestTokenMeasurement } from "./RequestMeasurement.js";
 
 /** 每个会话执行器独占一个计数器；每次请求尝试（含重试）开始时推进一次。 */
 export class RequestPrefixTracker {
@@ -56,7 +56,7 @@ export class RequestPrefixTracker {
   }
 
   /** 只读预检。完整匹配上次稳定消息后，只为新增输入和变化的临时参考计费。 */
-  estimate(step: SessionStepExecutionInput, call: ModelCall, measurement: RequestTokenMeasurement) {
+  match(step: SessionStepExecutionInput, call: ModelCall, measurement: Pick<RequestTokenMeasurement, "message_json">) {
     const previous = this.previous;
     if (!previous || !this.input_tokens || !this.generation || this.generation !== prefix_generation(step)
       || previous.model !== step.model || previous.config !== request_config(step, call)) return;
@@ -70,28 +70,8 @@ export class RequestPrefixTracker {
     const same_tail = previous.trailing && trailing && matches(call.messages.length - 1, start);
     const added = call.messages.slice(start, same_tail ? -1 : undefined);
     if (added.some(message => message.role === "system")) return;
-    return { baseline_input_tokens: this.input_tokens, incremental_input_tokens: measurement.estimate_append(added) };
+    return { baseline_input_tokens: this.input_tokens, added };
   }
-}
-
-/** 未报告读取量时返回 undefined，只有显式零读取才代表零命中。 */
-export function provider_cache_ratio(usage?: ModelUsage): number | undefined {
-  return usage?.cached_input_tokens !== undefined && usage.input_tokens !== undefined && usage.input_tokens > 0
-    ? usage.cached_input_tokens / usage.input_tokens : undefined;
-}
-
-/** 输入来自协议校验后的累计用量；总输入包含缓存，缺失或零分母不能算命中率。 */
-export function provider_cache_diagnostic(usage?: ModelUsage) {
-  if (!usage) return {};
-  const { input_tokens, cached_input_tokens, cache_write_tokens } = usage;
-  const ratio = provider_cache_ratio(usage);
-  return {
-    cache_usage_source: "provider_usage",
-    ...(input_tokens !== undefined ? { provider_input_tokens: input_tokens } : {}),
-    ...(cached_input_tokens !== undefined ? { cache_read_tokens: cached_input_tokens } : {}),
-    ...(cache_write_tokens !== undefined ? { cache_write_tokens } : {}),
-    ...(ratio !== undefined ? { cache_hit_ratio: ratio } : {}),
-  };
 }
 
 function digest(value: string) {
