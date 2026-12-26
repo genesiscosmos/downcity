@@ -1,9 +1,61 @@
 /** 宿主 Block SDK。显式契约由实例提供，简写契约由构建器生成。 */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import type { BlockAction, BlockActionResult, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
+import type { CityBlockActions, BlockAction, BlockActionResult, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
 
 import { bind_package_events, bind_service } from "./Event.js";
 import { method_input, method_output, type BlockGet, type BlockMethod } from "./Signature.js";
+
+/** 城市句柄只借给正在执行的实例；回调不能把上次调用的身份带入下次调用。 */
+interface ActionScope {
+  /** 当前 Action 的接收实例，常驻 Block 在多条并发调用之间共享实例。 */
+  readonly receiver: Block;
+  /** 仅方法运行期间保留宿主上下文，返回或异常后立即释放。 */
+  context?: BlockContext;
+  /** 每次下游调用前重新检查工程是否仍然生效。 */
+  readonly check?: () => void;
+}
+const action_scope = new AsyncLocalStorage<ActionScope>();
+
+async function invoke<T>(receiver: Block, context: BlockContext, run: () => T, check?: () => void) {
+  const scope: ActionScope = { receiver, context, check };
+  try { return await action_scope.run(scope, run); }
+  finally { scope.context = undefined; }
+}
+
+/** 点调用不缓存实例或方法。由统一入口为每次调用解析目标、校验参数并处理审批。 */
+function action_directory(run_action: BlockContext["city"]["blocks"]["run_action"]) {
+  const methods = Object.assign(Object.create(null), { run_action });
+  return new Proxy(methods, {
+    get(target, block) {
+      if (block === "run_action") return target.run_action;
+      if (typeof block !== "string" || block === "then") return undefined;
+      return new Proxy(Object.create(null), {
+        get(_, action) {
+          if (typeof action !== "string" || action === "then") return undefined;
+          return async (payload: BlockJsonValue = {}) => {
+            const result = await run_action({ block, action, payload });
+            if (!result.success) throw new Error(result.error || result.message || `Block action failed: ${block}.${action}`);
+            return result.data;
+          };
+        },
+      });
+    },
+  }) as CityBlockActions & Pick<BlockContext["city"]["blocks"], "run_action">;
+}
+
+function current_city(receiver: Block) {
+  const scope = action_scope.getStore();
+  function current() {
+    if (!scope?.context || scope.receiver !== receiver || action_scope.getStore() !== scope)
+      throw new Error("block_action_context_required");
+    scope.check?.();
+    scope.context.call.abort_signal.throwIfAborted();
+    return scope.context.city;
+  }
+  const run_action: BlockContext["city"]["blocks"]["run_action"] = input => current().blocks.run_action(input);
+  return Object.freeze({ id: current().id, blocks: Object.freeze(action_directory(run_action)) });
+}
 
 const exposed = new WeakSet<object>();
 
@@ -86,7 +138,7 @@ export function action(options?: SourceAction | PackageAction<z.ZodType<BlockJso
         execute: async ({ input, context }: Parameters<BlockAction["execute"]>[0]) => {
           try {
             context.abort_signal.throwIfAborted();
-            const value = await method.call(this, input, context);
+            const value = await invoke(this, context, () => method.call(this, input, context));
             return result === "full" ? value : { success: true, data: value };
           } catch (error) {
             if (!public_error) throw error;
@@ -107,6 +159,9 @@ export abstract class Block implements BlockDefinition {
   /** 字段装饰器或单文件编译器生成的只读事件目录。 */
   declare readonly events?: BlockDefinition["events"];
   readonly actions: BlockActions = Object.create(null);
+
+  /** 仅 Action 内可用；嵌套调用沿用当前身份、取消信号和审批端口。 */
+  protected get city() { return current_city(this); }
 
   /** 请求端口只在当前动作执行期间绑定，不跨并发调用共享。 */
   protected declare readonly request: { /** 获取本次调用对应的原始 JSON。 */ get(): Promise<unknown> };
@@ -167,7 +222,7 @@ export abstract class Block implements BlockDefinition {
             return pending ??= get(method.http, payload, context.call.abort_signal);
           } };
           const receiver = metadata.persistent ? this : Object.create(this, { request: { value: http } });
-          const data = method_output(method, await Reflect.apply(fn, receiver, args));
+          const data = method_output(method, await invoke(receiver, context, () => Reflect.apply(fn, receiver, args), check_active));
           check_active?.();
           return { success: true, data };
         },

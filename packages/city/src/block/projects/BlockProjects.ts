@@ -11,7 +11,7 @@ import type { BlockDefinition, BlockJsonValue } from "../index.js";
 import { method_input } from "../authoring/Signature.js";
 import { compile_worker_module } from "../WorkerModule.js";
 import { declared_reads, project_name, project_version, project_schema, run_input, schema,
-  type BindRead, type BlockProject, type ProjectCatalog, type Revision } from "./BlockProject.js";
+  type BindRead, type ProjectSubmission, type BlockProject, type ProjectCatalog, type Revision } from "./BlockProject.js";
 import { project_events } from "./ProjectEvents.js";
 import { page_runtime, page_request, type PageHost } from "./ProjectPageRuntime.js";
 import { view_contract, validate_view_result } from "./ProjectViews.js";
@@ -25,7 +25,7 @@ import { ProjectRecords } from "./ProjectRecords.js";
 import { ProjectNetwork, type NetworkPort } from "./ProjectNetwork.js";
 import { stream_events, run_stream } from "./ProjectStreams.js";
 import { ServiceInstances } from "./ServiceInstance.js";
-import { load_native, preview_native } from "./NativeProject.js";
+import { editable_project, load_native, preview_native, submitted_project } from "./NativeProject.js";
 import { WorkerRuntime } from "./WorkerRuntime.js";
 
 /** 已安装的只读 Block 可被 Subscription 读取；危险操作仍由 Action 审批策略拦截。 */
@@ -328,21 +328,27 @@ export class BlockProjects {
         return { id, ...(runtime ? { service_state: runtime.state } : {}), version: item.version, active_version: this.catalog.active[id] ?? null,
           disabled_version: this.catalog.disabled[id] ?? null, available: this.available(id, item.version),
           ...("project" in item && item.project.execution ? { execution: item.project.execution } : {}),
-          ...(manage && version ? ("project" in item ? { project: item.project, author: item.author } : item) : {}) };
+          ...(manage && version ? ("project" in item ? { project: editable_project(item.project), author: item.author } : item) : {}) };
       });
       return structuredClone({ entries, next_offset: offset + 10 < rows.length ? offset + 10 : null });
     });
   }
 
-  /** 每个导出的 Action 都必须提供一个样例；预览只能使用替身。 */
-  async preview(input: BlockProject, inputs: Record<string, BlockJsonValue>, samples: Record<string, BlockJsonValue>,
+  /** 原生类仅静态编译；隔离工程使用样例和替身执行。 */
+  async preview(input: ProjectSubmission, inputs: Record<string, BlockJsonValue>, samples: Record<string, BlockJsonValue>,
     author: string, signal: AbortSignal, check: () => void, fixtures: Fixtures = {}) {
-    const project = project_schema.parse(input);
+    const project = submitted_project(project_schema.parse(input));
     if (project.execution === "native") {
       check();
       signal.throwIfAborted();
       if (Object.keys(inputs).length || Object.keys(samples).length || Object.keys(fixtures).length) throw new Error("native_static_preview_only");
-      const { esm, imports, plan, packages } = await preview_native(project, AbortSignal.any([signal, this.shutdown.signal]), () => this.store.npm_cache());
+      const targets = this.blocks.snapshots().flatMap(({ name, status }) => {
+        if (status !== "ready" || name === project.name) return [];
+        const block = this.blocks.get(name);
+        return block ? [block] : [];
+      });
+      const { esm, imports, plan, packages } = await preview_native(project,
+        AbortSignal.any([signal, this.shutdown.signal]), () => this.store.npm_cache(), targets);
       const version = project_version(project, esm, packages?.snapshot);
       return this.serial(async () => {
         check();
@@ -507,11 +513,13 @@ export class BlockProjects {
     return expected;
   }
 
-  install(project: BlockProject, check: () => void, version?: string) {
+  install(input: ProjectSubmission, check: () => void, version?: string) {
+    const project = submitted_project(input);
     return this.publish(project.name, this.approved(project, version), null, false, check, project);
   }
 
-  update(project: BlockProject, expected: string, check: () => void, version?: string) {
+  update(input: ProjectSubmission, expected: string, check: () => void, version?: string) {
+    const project = submitted_project(input);
     return this.publish(project.name, this.approved(project, version), expected, false, check, project);
   }
 

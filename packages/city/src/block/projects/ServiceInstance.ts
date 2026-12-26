@@ -8,7 +8,7 @@ import { event_channels } from "../authoring/Event.js";
 import { method_input, method_output, type BlockMethod } from "../authoring/Signature.js";
 import { set_block_origin } from "../BlockOrigin.js";
 import type { BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
-import { project_schema, project_version, schema } from "./BlockProject.js";
+import { project_version, schema } from "./BlockProject.js";
 import { service_program } from "./ServiceWorker.js";
 
 const frame_schema = z.strictObject({
@@ -35,7 +35,7 @@ export class ServiceInstances {
   private readonly previews = new Set<ServiceRuntime>();
 
   prepare(name: string, source: string) {
-    const version = project_version(project_schema.parse({ name, files: { "index.ts": source } }));
+    const version = project_version({ name, files: { "index.ts": source } });
     return this.create(name, version, compile_worker_module({ "index.ts": source }));
   }
 

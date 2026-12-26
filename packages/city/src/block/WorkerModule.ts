@@ -8,6 +8,7 @@ import { parse_streams, type Streams } from "./projects/ProjectStreams.js";
 import { event_declarations } from "./projects/ProjectEvents.js";
 import { literal as static_object, parse_views, type ProjectViews } from "./projects/ProjectViews.js";
 import type { BlockMethod } from "./authoring/Signature.js";
+import { has_default_class } from "./authoring/InspectBlock.js";
 import { compile_worker_class } from "./authoring/CompileBlock.js";
 import ts from "typescript";
 import { field_map, type FieldMap } from "./projects/ProjectResources.js";
@@ -121,7 +122,7 @@ function action_manifest(property: ts.ObjectLiteralElementLike): WorkerActionMan
 export function compile_worker_module(files: Readonly<Record<string, string>>, mode: "new" | "approved" = "new"): WorkerModuleManifest {
   const entry = worker_entry(files);
   const main = ts.createSourceFile(entry, files[entry]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
-  if (main.statements.some(node => ts.isClassDeclaration(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword))) {
+  if (has_default_class(main)) {
     if (entry !== "index.ts" || Object.keys(files).length !== 1) throw new Error("block_single_file_required");
     return compile_worker_class(main.text, mode);
   }

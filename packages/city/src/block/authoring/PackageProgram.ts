@@ -17,10 +17,12 @@ export interface BlockPackageInput {
   readonly entry: string;
   /** 附加环境声明包，如使用 Node 内置模块时传入 ["node"]。默认不注入环境包。 */
   readonly types?: readonly string[];
+  /** block_declarations 生成的声明文件路径；相对路径按当前工作目录解析。 */
+  readonly declarations?: string;
 }
 
 /** 与编辑器使用同一份公开 SDK 声明；只在隔离单文件环境中使用虚拟声明。 */
-function package_program(entry: string, types: readonly string[], sdk?: string) {
+function package_program(entry: string, types: readonly string[], sdk?: string, declarations?: string) {
   const options: ts.CompilerOptions = {
     ...(sdk ? { paths: { "@downcity/city/block": [sdk] } } : {}),
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -51,7 +53,8 @@ function package_program(entry: string, types: readonly string[], sdk?: string) 
     host.readFile = file => accepts(file) ? read(file) : undefined;
     host.fileExists = file => accepts(file) && ts.sys.fileExists(file);
   }
-  const program = ts.createProgram([entry], options, host);
+  const roots = declarations ? [entry, path.resolve(declarations)] : [entry];
+  const program = ts.createProgram(roots, options, host);
   const error = ts.getPreEmitDiagnostics(program)[0];
   if (error) throw new Error(`block_typecheck: ${ts.formatDiagnostic(error, host).trim()}`);
   return program;
@@ -96,7 +99,7 @@ export async function compile_package(input: BlockPackageInput, sdk?: string) {
   // 先统一真实路径，让 TypeScript 与 esbuild 对临时目录符号链接使用同一文件身份。
   const entry = await realpath(path.resolve(input.entry));
   if (!/\.m?ts$/u.test(entry) || /\.d\.m?ts$/u.test(entry)) throw new Error("block_entry_invalid");
-  const program = package_program(entry, input.types ?? [], sdk);
+  const program = package_program(entry, input.types ?? [], sdk, input.declarations);
   const file = program.getSourceFile(entry)!;
   const cls = entry_class(file);
   const sources = new Set(program.getSourceFiles().filter(source => !program.isSourceFileDefaultLibrary(source)));

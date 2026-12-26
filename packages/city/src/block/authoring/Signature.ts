@@ -52,7 +52,7 @@ export interface BlockMethod {
 }
 
 /** 每一层对象都拒绝额外键，数组递归检查每一项。 */
-function value_schema(shape: BlockShape): z.ZodType {
+export function value_schema(shape: BlockShape): z.ZodType {
   if (typeof shape === "string") return scalars[shape];
   if ("nullable" in shape) return value_schema(shape.nullable).nullable();
   if ("choices" in shape) return z.enum(shape.choices);

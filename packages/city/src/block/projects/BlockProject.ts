@@ -45,13 +45,16 @@ const stored_project = z.strictObject({
   reads: z.array(dependency).max(8).optional(),
   instructions: z.record(action_id, z.string().trim().min(1).max(4096)).optional(),
 });
-function valid_files(project: z.infer<typeof stored_project>) {
+function valid_files(project: Pick<z.infer<typeof stored_project>, "files">) {
   return (Object.hasOwn(project.files, "index.ts") !== Object.hasOwn(project.files, "src/block.ts")) && Object.keys(project.files).length <= 24
   && Buffer.byteLength(JSON.stringify(project.files)) <= 65536;
 }
 const entry_error = "Expected one entry: index.ts or legacy src/block.ts; maximum 24 files and 64 KiB";
 const snapshot_schema = stored_project.refine(valid_files, entry_error);
-export const project_schema = stored_project.omit({ reads: true }).refine(valid_files, entry_error);
+export const project_schema = stored_project.omit({ reads: true }).extend({
+  execution: z.enum(["native", "isolated"]).optional().describe("Default-exported Block classes run natively with full Node.js host access. Use isolated for Worker execution."),
+}).refine(valid_files, entry_error);
+export type ProjectSubmission = z.infer<typeof project_schema>;
 
 /** 按第一个点拆分，保留动作名中的点。合集只供目录与可用性检查，不授予单个动作。 */
 export function declared_reads(actions: readonly WorkerActionManifest[]) {

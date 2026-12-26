@@ -141,9 +141,12 @@ test('原生更新失败回滚、停用、恢复与重启只加载已批准快�
       @action({access:'read'}) value(){return 9}
     }` } });
   const project = make('');
-  const old = await city.blocks.preview({ project: { name: 'count', files: project.files }, inputs: {value:{}} });
+  const old = await city.blocks.preview({ project: { name: 'count', execution: 'isolated', files: project.files }, inputs: {value:{}} });
   const { version } = await city.blocks.preview({ project });
   assert.notEqual(old.version, version);
+  const saved = (await city.blocks.inspect({ id: 'count', version: old.version })).entries[0].project;
+  assert.equal(saved.execution, 'isolated');
+  assert.equal((await city.blocks.preview({ project: saved, inputs: {value:{}} })).version, old.version);
   await assert.rejects(city.blocks.install({ project, approved_version: old.version }), /approval_mismatch/);
   await city.blocks.install({ project, approved_version: version });
   const bad = make(`throw new Error('failed_start')`);
@@ -230,4 +233,87 @@ test('原生 npm：依赖锁、延迟资源读取、重启与缺少缓存时拒�
   await restored.blocks.disable({ id: 'labels', expected_version: draft.version, affected_rules: 0 });
   await rm(cache, { recursive: true });
   await assert.rejects(restored.blocks.enable({ id: 'labels', approved_version: draft.version }), /native_dependency_cache_unavailable/);
+});
+
+
+/** 同一常驻实例同时服务两个调用者，每次借用的 City 句柄只在本次 Action 生效。 */
+test('默认原生类：this.city 传递身份、拒绝过期调用并保留只读边界', async t => {
+  const city = await fixture(t);
+  const project = { name: 'relay', files: { 'index.ts': `
+    import { Block, action } from '@downcity/city/block'
+    export default class Relay extends Block {
+      initialize() {}
+      @action({access:'read'}) async ask(target:string, operation:string):Promise<string> {
+        const blocks = this.city.blocks
+        await Promise.resolve()
+        const result = await blocks.run_action({block:target, action:operation})
+        if (!result.success) return String(result.error)
+        return String(result.data)
+      }
+      @action({access:'read'}) save():boolean {
+        Reflect.set(globalThis,Symbol.for('relay.saved'),this.city.blocks.run_action)
+        return true
+      }
+    }` } };
+  const draft = await city.blocks.preview({ project });
+  assert.equal(draft.execution, 'native');
+  await city.blocks.install({ project, approved_version: draft.version });
+  const entered = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  let available = true;
+  let writes = 0;
+  await city.host.blocks.add({ name: 'target', title: 'Target', description: 'Target',
+    availability: () => ({ enabled: true, available, reasons: available ? [] : ['offline'] }),
+    actions: {
+      identity: { access: 'read', description: 'Identity', async execute({context}) {
+        if (context.agent.id === 'ada') { entered.resolve(); await resume.promise; }
+        return { success: true, data: context.agent.id };
+      } },
+      write: { access: 'write', description: 'Change', async execute() { writes++; return {success:true}; } },
+    },
+  });
+  const call = (agent_id, operation, target = 'target') => city.host.block_runtime.run_action({
+    block: 'relay', action: 'ask', payload: { target, operation }, site: { agent_id },
+  });
+  const first = call('ada', 'identity');
+  try {
+    await Promise.race([entered.promise, first.then(result => assert.fail(JSON.stringify(result)))]);
+    assert.equal((await call('ben','identity')).data, 'ben');
+  } finally { resume.resolve(); }
+  assert.equal((await first).data, 'ada');
+  assert.equal((await call('ada','write')).data, 'block_read_only');
+  assert.equal(writes, 0);
+  assert.equal((await call('ada','ask','relay')).data, 'block_action_cycle');
+  available = false;
+  assert.equal((await call('ben','identity')).data, 'offline');
+  const key = Symbol.for('relay.saved');
+  t.after(() => { delete globalThis[key]; });
+  const saved = await city.host.block_runtime.run_action({ block:'relay', action:'save', payload:{}, site:{agent_id:'ada'} });
+  assert.equal(saved.data, true);
+  assert.throws(() => globalThis[key]({block:'target',action:'identity'}), /block_action_context_required/);
+});
+
+/** 调用方不声明目标的输入输出类型。预览从实际目录推断，运行时重新解析目标。 */
+test('原生点调用：推断参数与结果，拒绝拼写错误，移除目标后不继续调用旧实例', async t => {
+  const city = await fixture(t);
+  const make = (name, body) => ({ name, files: { 'index.ts': `import {Block,action} from '@downcity/city/block'
+    export default class Service extends Block { @action() ${body} }` } });
+  const install = async project => {
+    const { version } = await city.blocks.preview({ project });
+    await city.blocks.install({ project, approved_version: version });
+    return version;
+  };
+  const version = await install(make('calculator', 'add(a:number,b:number){return a+b}'));
+  const billing = expression => make('billing', `async total(price:number,tax:number){ return this.city.blocks.${expression} }`);
+  await assert.rejects(city.blocks.preview({ project: billing('calculator.add({a:price,b:"tax"})') }), /block_typecheck.*string.*number/s);
+  await assert.rejects(city.blocks.preview({ project: billing('calculator.missing({})') }), /block_typecheck.*missing/s);
+  await install(billing('calculator.add({a:price,b:tax})'));
+  const total = () => city.host.blocks.scope({agent_id:'ada',workspace_id:'demo'}).run_action({
+    block:'billing',action:'total',payload:{price:100,tax:8},
+  });
+  assert.equal((await total()).data,108);
+  await city.blocks.remove({id:'calculator',expected_version:version,affected_rules:0});
+  const failure = await total();
+  assert.equal(failure.success,false);
+  assert.match(failure.error,/calculator/);
 });

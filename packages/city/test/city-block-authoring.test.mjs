@@ -11,7 +11,7 @@ import { Agent, City, LocalStorageProvider, Workspace } from '../bin/index.js';
 import { MockModelClient } from '../../agent/scripts/ModelClientMock.mjs';
 
 const source = await readFile(new URL('../examples/calculator/index.ts', import.meta.url), 'utf8');
-const project = { name: 'calculator', files: { 'index.ts': source } };
+const project = { name: 'calculator', execution: 'isolated', files: { 'index.ts': source } };
 
 test('Block：产品注册和隔离安装共享签名、结果和校验', async t => {
   const root = await mkdtemp(join(tmpdir(), 'city-block-'));
@@ -107,7 +107,7 @@ test('Stock Block：预览仅使用样本，安装后按版本查询，宿主与
   await city.start();
   const session = await agent.sessions.create({ workspace });
   const site = { agent_id: agent.id, workspace, session_id: session.id, ...session_call_context(session), turn_id: 'turn' };
-  const project = { name: 'stock', files: { 'index.ts': stock } };
+  const project = { name: 'stock', execution: 'isolated', files: { 'index.ts': stock } };
   const inputs = { quote: { symbol: 'AAPL' } };
   await assert.rejects(city.blocks.preview({ project, inputs }), /sample_missing/);
   const preview = await city.blocks.preview({ project, inputs, samples: { 'http.quote': sample } });
@@ -140,7 +140,7 @@ test('Block：嵌套对象、数组与可选字段在输入输出两侧都严格
       }
     }`;
   const preview = (items, text = source) => city.blocks.preview({
-    project: { name: 'lookup', files: { 'index.ts': text } }, inputs: { select: { filter: { items } } },
+    project: { name: 'lookup', execution: 'isolated', files: { 'index.ts': text } }, inputs: { select: { filter: { items } } },
   });
   const items = [{ symbol: 'AAPL' }, { symbol: 'MSFT', market: 'US' }];
   assert.deepEqual((await preview(items)).outputs.select.data, items);

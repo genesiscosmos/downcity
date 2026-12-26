@@ -12,8 +12,13 @@ import type { BlockMethod } from "./Signature.js";
 import type { BlockJsonObject } from "../index.js";
 import type { BlockDefinition } from "../types/BlockRuntime.js";
 
+/** 新提交的类与隔离编译器使用同一入口判断，注释及字符串不改变执行模式。 */
+export function has_default_class(main: ts.SourceFile) {
+  return main.statements.some(node => ts.isClassDeclaration(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword));
+}
+
 /** 防止普通方法被宿主当成生命周期或能力入口；协议新增成员时要求重新核对。 */
-const reserved = new Set<string>(["connect", "request", "then", "prototype", "constructor", ...Object.keys({
+const reserved = new Set<string>(["city", "connect", "request", "then", "prototype", "constructor", ...Object.keys({
   name: true, title: true, description: true, title_locales: true, version: true,
   actions: true, events: true, initialize: true, dispose: true, availability: true,
   http: true, session_hooks: true, blocked_session_kinds: true, resolves: true,

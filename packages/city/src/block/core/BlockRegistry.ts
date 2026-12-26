@@ -106,6 +106,8 @@ export class BlockRegistry {
     key: string;
     /** 同一审批回调内可能接收另一条独立工具请求。 */
     tool_call_id?: string;
+    /** 无审批只读入口的下游也只能调用无审批的读操作。 */
+    read_only: boolean;
     /** 仅仍在执行的节点参与回环检查。 */
     active: boolean;
   }[]>();
@@ -505,15 +507,22 @@ export class BlockRegistry {
     // 下游调用没有新工具身份时继承原调用链；独立工具请求从新的根节点开始。
     const tool_call_id = site.tool_call_id ?? parent_id;
     const path = parent_id && parent_id !== tool_call_id ? [] : parents;
-    const current = { key: JSON.stringify([key, action_name]), tool_call_id, active: true };
+    const current = { key: JSON.stringify([key, action_name]), tool_call_id, active: true,
+      read_only: action.access === "read" && !action.approval };
     if (path.some(item => item.key === current.key)) return { success: false, error: "block_action_cycle" };
-    return await this.calls.run([...path, current], () => record.use(() => execute_block_action({
-      host: params.host,
-      block_name: record.block.name,
-      action_name,
-      action,
-      payload: params.payload === undefined ? {} : params.payload,
-      site,
-    }))).finally(() => { current.active = false; });
+    if (path.some(item => item.read_only) && !current.read_only) return { success: false, error: "block_read_only" };
+    return await this.calls.run([...path, current], async () => {
+      try {
+        if (path.length && record.block.availability) {
+          const state = await this.availability(params.host, site, key);
+          if (!state.available) return { success: false, error: state.reasons.join("; ") || "Block unavailable" };
+          if (this.records.get(key) !== record) return { success: false, error: "block_instance_changed" };
+        }
+        return await record.use(() => execute_block_action({
+          host: params.host, block_name: record.block.name, action_name, action,
+          payload: params.payload === undefined ? {} : params.payload, site,
+        }));
+      } finally { current.active = false; }
+    });
   }
 }

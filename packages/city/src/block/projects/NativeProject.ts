@@ -2,23 +2,44 @@
  * 原生工程在预览时静态编译，安装、恢复和回滚加载已批准的同一份 ESM。
  * 每次使用独立的临时目录，持久化由 ProjectStore 管理，按批准的 npm 快照离线恢复依赖。
  */
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { realpath, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { isBuiltin, createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
+import { block_declarations } from "../authoring/BlockDeclarations.js";
 import { compile_package } from "../authoring/PackageProgram.js";
 import { Block } from "../authoring/Block.js";
 import type { BlockGet } from "../authoring/Signature.js";
 import type { BlockDefinition, BlockJsonObject } from "../index.js";
+import { has_default_class } from "../authoring/InspectBlock.js";
 import { native_manifest, prepare_native } from "./NativeDependencies.js";
-import { project_version, type BlockProject, type NativeSnapshot } from "./BlockProject.js";
+import { project_version, type BlockProject, type ProjectSubmission, type NativeSnapshot } from "./BlockProject.js";
 import type { NetworkPort } from "./ProjectNetwork.js";
 import { listen_socket } from "./ProjectSocket.js";
 
 const sdk = "@downcity/city/block";
 const local_file = /^(?:index|src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+)\.ts$/u;
+
+/** 识别简写入口，不执行或导入源码。 */
+function shorthand(files: BlockProject["files"]) {
+  const entry = files["index.ts"];
+  return !!entry && has_default_class(ts.createSourceFile("index.ts", entry, ts.ScriptTarget.ES2022));
+}
+
+/** 重新编辑时显式保留隔离类的原权限，不修改历史快照及摘要。 */
+export function editable_project(project: BlockProject) {
+  return !project.execution && shorthand(project.files) ? { ...project, execution: "isolated" as const } : project;
+}
+
+/** 只对新提交推断执行方式。历史目录中缺少 execution 始终表示隔离版本。 */
+export function submitted_project({ execution, ...project }: ProjectSubmission): BlockProject {
+  if (execution === "isolated") return project;
+  if (execution === "native" || shorthand(project.files))
+    return { ...project, execution: "native" };
+  return project;
+}
 
 /** 预览期只解析提交的相对模块、固定 SDK、Node 内置模块和声明的 npm 包，不执行作者代码。 */
 function dependencies(files: BlockProject["files"], declared: Record<string, string>) {
@@ -53,7 +74,7 @@ function dependencies(files: BlockProject["files"], declared: Record<string, str
 }
 
 /** 只返回静态接口。原生模块在批准前不能通过样本预览求值。 */
-export async function preview_native(project: BlockProject, signal: AbortSignal, cache: () => string) {
+export async function preview_native(project: BlockProject, signal: AbortSignal, cache: () => string, blocks: readonly BlockDefinition[]) {
   if (!project.files["index.ts"] || project.resources || project.instructions || project.reads) throw new Error("native_class_project_required");
   const declared = native_manifest(project.files["package.json"]);
   const imports = dependencies(project.files, declared);
@@ -68,7 +89,9 @@ export async function preview_native(project: BlockProject, signal: AbortSignal,
     }
     const types = packages || imports.some(name => name.startsWith("node:"))
       ? [createRequire(import.meta.url).resolve("@types/node/package.json").replace(/package\.json$/u, "index.d.ts")] : [];
-    const { esm, plan } = await compile_package({ name: project.name, entry: path.join(dir, "index.ts"), types },
+    const declarations = path.join(await realpath(dir), "city.d.ts");
+    await writeFile(declarations, block_declarations(blocks), { flag: "wx" });
+    const { esm, plan } = await compile_package({ name: project.name, entry: path.join(dir, "index.ts"), types, declarations },
       fileURLToPath(new URL("../index.d.ts", import.meta.url)));
     if (esm.length > 524288) throw new Error("native_artifact_limit");
     return { esm, imports, plan, packages };

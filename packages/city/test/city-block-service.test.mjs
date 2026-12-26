@@ -127,7 +127,7 @@ test('常驻实例：预览隔离、初始化失败、事件校验、挂起时�
   await city.start();
   const directory = city.host.blocks;
   const pool = ServiceInstances.for_city(directory);
-  const project = { name: 'stock', files: { 'index.ts': stock } };
+  const project = { name: 'stock', execution: 'isolated', files: { 'index.ts': stock } };
   const preview = await city.blocks.preview({ project, inputs: { quote: {} } });
   assert.equal(preview.persistent, true);
   assert.equal(directory.get('stock'), null);
@@ -138,7 +138,7 @@ test('常驻实例：预览隔离、初始化失败、事件校验、挂起时�
   await assert.rejects(directory.add(failed.block), /init_failed/);
   await assert.rejects(failed.receive(1), /stopped/);
   const events_only = stock.replace('Block, action, Event', 'Block, Event').replace('@action({ access: "read" }) quote() { return this.latest }', '');
-  const pure = { name: 'ticks', files: { 'index.ts': events_only } };
+  const pure = { name: 'ticks', execution: 'isolated', files: { 'index.ts': events_only } };
   const draft = await city.blocks.preview({ project: pure });
   assert.deepEqual(draft.actions, []);
   await city.blocks.install({ project: pure, approved_version: draft.version });
@@ -179,7 +179,7 @@ test('批准服务：调用身份、异常退出、保存失败回滚、更新�
   await open();
   const request = { block: 'stock', action: 'quote', payload: {} };
   const run = () => city.host.block_runtime.run_action({ ...request, site });
-  const make = initial => ({ name: 'stock', files: { 'index.ts': stock.replace('this.latest = 0', `this.latest = ${initial}`).replace('return this.latest', 'return ++this.latest') } });
+  const make = initial => ({ name: 'stock', execution: 'isolated', files: { 'index.ts': stock.replace('this.latest = 0', `this.latest = ${initial}`).replace('return this.latest', 'return ++this.latest') } });
   const preview = project => city.blocks.preview({ project, inputs: { quote: {} } });
   const project = make(0);
   const { version, outputs } = await preview(project);
@@ -213,7 +213,7 @@ test('批准服务：调用身份、异常退出、保存失败回滚、更新�
   assert.equal(city.host.blocks.get('stock'), null);
   await city.blocks.enable({ id: 'stock', approved_version: revised.version });
   assert.equal((await run()).data, 11);
-  const once = { name: 'stock', files: { 'index.ts': `import { Block, action } from '@downcity/city/block'
+  const once = { name: 'stock', execution: 'isolated', files: { 'index.ts': `import { Block, action } from '@downcity/city/block'
     export default class Fixed extends Block { @action() quote() { return 30 } }` } };
   const fixed = await preview(once);
   await city.blocks.update({ project: once, approved_version: fixed.version, expected_version: revised.version, affected_rules: 0 });
@@ -262,7 +262,7 @@ test('常驻 Stock：离线样本、批准后连接、退订不停止、重连�
   const url = 'wss://market.example.com/quotes';
   assert.throws(() => build_block('stock', source.replace(url, 'ws://example.com/path')));
   assert.throws(() => build_block('stock', source.replace('"' + url + '"', 'String("' + url + '")')), /literal_required/);
-  const project = { name: 'stock', files: { 'index.ts': source } };
+  const project = { name: 'stock', execution: 'isolated', files: { 'index.ts': source } };
   const tick = seq => ({ seq, symbol: 'AAPL', currency: 'USD', cents: 100 + seq });
   const inputs = { quote: {} };
   await assert.rejects(city.blocks.preview({ project, inputs }));

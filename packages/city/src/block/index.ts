@@ -7,6 +7,9 @@
 
 export { Event, event } from "./authoring/Event.js";
 export { hook, type HookInput } from "./authoring/Hook.js";
+/** 当前 City 可调用的 Block 目录，由构建期生成的模块声明扩充。 */
+export interface CityBlockActions {}
+
 export { Block, action } from "./authoring/Block.js";
 export { create_action } from "./runtime.js";
 export { builtin_block, block_origin } from "./BlockOrigin.js";
