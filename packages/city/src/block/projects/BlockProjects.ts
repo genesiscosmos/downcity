@@ -1,11 +1,11 @@
 /**
- * 每个 City 一份隔离 Block 目录。草稿与生效版本分离，管理变更串行，执行不持有管理锁。
- * 工程编译为标准 BlockDefinition。只在隔离执行器内执行源码，调用身份由真实 Work Session 或本机页面宿主绑定。
+ * 每个 City 一份 Block 目录。草稿与生效版本分离，管理变更串行，执行不持有管理锁。
+ * 工程编译为标准 BlockDefinition。原生工程加载已批准的构建产物，调用身份由真实 Work Session 或本机页面宿主绑定。
  */
 import { z } from "zod";
 import type { SessionProgramRef, SessionProgramResult, StorageProvider } from "@downcity/type";
 import type { CityBlocks } from "../../city/types/CityBlock.js";
-import { block_origin, set_block_origin } from "../BlockOrigin.js";
+import { set_block_origin } from "../BlockOrigin.js";
 import { bind_session_adapter } from "../BlockTarget.js";
 import type { BlockDefinition, BlockJsonValue } from "../index.js";
 import { method_input } from "../authoring/Signature.js";
@@ -25,12 +25,13 @@ import { ProjectRecords } from "./ProjectRecords.js";
 import { ProjectNetwork, type NetworkPort } from "./ProjectNetwork.js";
 import { stream_events, run_stream } from "./ProjectStreams.js";
 import { ServiceInstances } from "./ServiceInstance.js";
+import { load_native, preview_native } from "./NativeProject.js";
 import { WorkerRuntime } from "./WorkerRuntime.js";
 
-/** 只允许显式声明为只读且无需审批的 Action；生成程序永远不能递归调用生成程序。 */
+/** 已安装的只读 Block 可被 Subscription 读取；危险操作仍由 Action 审批策略拦截。 */
 export function assert_readable(block: BlockDefinition | null, action: string): void {
   const item = block?.actions && Object.hasOwn(block.actions, action) ? block.actions[action] : undefined;
-  if (!item || item.access !== "read" || item.approval || !block || block_origin(block).execution !== "host") {
+  if (!item || item.access !== "read" || item.approval || !block) {
     throw new Error(`generated_read_denied: ${block?.name ?? "missing"}.${action}`);
   }
 }
@@ -51,6 +52,7 @@ export class BlockProjects {
     }
   }
   private readonly pages = new WeakMap<BlockDefinition, ReturnType<typeof page_runtime>>();
+  private readonly native = new WeakMap<BlockDefinition, () => void>();
   private readonly services = new WeakMap<BlockDefinition, ReturnType<ServiceInstances["create"]>>();
   private readonly shutdown = new AbortController();
   private readonly installed = new Map<string, BlockDefinition>();
@@ -78,6 +80,7 @@ export class BlockProjects {
   private activate(id: string, block: BlockDefinition) {
     this.installed.set(id, block);
     if (this.closed) return;
+    this.native.get(block)?.();
     this.services.get(block)?.activate(this.network, this.lifetimes.get(block)!.signal, () => {
       if (this.installed.get(id) !== block) throw new Error("block_instance_changed");
       this.check_active(id, block.version!);
@@ -90,7 +93,7 @@ export class BlockProjects {
       if (this.closed) return;
       // 与宿主同名时不接管该名称；目录保留不可用状态供管理者查看和停用。
       try {
-        const block = this.definition(this.revision(id, this.catalog.active[id]!), "approved");
+        const block = await this.definition(this.revision(id, this.catalog.active[id]!), "approved");
         await this.blocks.add(block);
         this.activate(id, block);
       } catch { continue; }
@@ -111,6 +114,7 @@ export class BlockProjects {
 
   private check_reads(source: BlockProject | Required<Pick<BlockProject, "reads">>) {
     let reads = source.reads;
+    if ("files" in source && source.execution === "native") return;
     if ("files" in source && !reads) {
       reads = this.dependencies.get(source) ?? declared_reads(compile_worker_module(source.files, "approved").actions);
       this.dependencies.set(source, reads);
@@ -142,10 +146,24 @@ export class BlockProjects {
   }
 
   /** 所有 Action 都经同一 Registry，声明由静态编译器读取，真实调用才绑定读取端口。 */
-  private definition(entry: Revision, mode: "new" | "approved"): BlockDefinition {
+  private async definition(entry: Revision, mode: "new" | "approved"): Promise<BlockDefinition> {
     const id = project_name(entry);
     const { version } = entry;
     const project = "project" in entry ? entry.project : undefined;
+    if ("project" in entry && entry.project.execution === "native") {
+      if (!entry.artifact) throw new Error("native_artifact_required");
+      const lifetime = new AbortController();
+      const signal = AbortSignal.any([lifetime.signal, this.shutdown.signal]);
+      const instance = await load_native(entry.project, entry.artifact, version, this.network, () => {
+        signal.throwIfAborted();
+        this.check_active(id, version);
+      }, signal, entry.npm, () => this.store.npm_cache());
+      const { block } = instance;
+      set_block_origin(block, { source: "project", execution: "host", version });
+      this.lifetimes.set(block, lifetime);
+      this.native.set(block, instance.activate);
+      return block;
+    }
     const module = project && compile_worker_module(project.files, mode);
     const actions: NonNullable<BlockDefinition["actions"]> = Object.create(null);
     const service = module?.service && ServiceInstances.for_city(this.blocks).create(id, version, module, false, actions);
@@ -309,7 +327,8 @@ export class BlockProjects {
         const runtime = installed && this.catalog.active[id] === item.version && this.services.get(installed)?.runtime;
         return { id, ...(runtime ? { service_state: runtime.state } : {}), version: item.version, active_version: this.catalog.active[id] ?? null,
           disabled_version: this.catalog.disabled[id] ?? null, available: this.available(id, item.version),
-          ...(manage && version ? item : {}) };
+          ...("project" in item && item.project.execution ? { execution: item.project.execution } : {}),
+          ...(manage && version ? ("project" in item ? { project: item.project, author: item.author } : item) : {}) };
       });
       return structuredClone({ entries, next_offset: offset + 10 < rows.length ? offset + 10 : null });
     });
@@ -319,6 +338,28 @@ export class BlockProjects {
   async preview(input: BlockProject, inputs: Record<string, BlockJsonValue>, samples: Record<string, BlockJsonValue>,
     author: string, signal: AbortSignal, check: () => void, fixtures: Fixtures = {}) {
     const project = project_schema.parse(input);
+    if (project.execution === "native") {
+      check();
+      signal.throwIfAborted();
+      if (Object.keys(inputs).length || Object.keys(samples).length || Object.keys(fixtures).length) throw new Error("native_static_preview_only");
+      const { esm, imports, plan, packages } = await preview_native(project, AbortSignal.any([signal, this.shutdown.signal]), () => this.store.npm_cache());
+      const version = project_version(project, esm, packages?.snapshot);
+      return this.serial(async () => {
+        check();
+        signal.throwIfAborted();
+        if (!this.catalog.versions.some(item => item.version === version)) {
+          const next = { ...this.catalog, versions: [...this.catalog.versions, { version, project, author, artifact: esm, ...(packages && { npm: packages.snapshot }) }] };
+          await this.store.save(next);
+          this.catalog = next;
+        }
+        return { block: project.name, version, execution: "native" as const, static_only: true, imports, ...(packages && { dependencies: packages.versions }),
+          permissions: "Full Node.js host permissions, including files, network and processes. Code runs at import and startup.",
+          active_version: this.catalog.active[project.name] ?? null, actions: plan.methods.map(method => method.name),
+          methods: plan.methods, outputs: {}, persistent: plan.persistent,
+          events: Object.fromEntries(plan.events.map(event => [event.name, event])),
+          ...(plan.socket ? { websocket: plan.socket } : {}) };
+      });
+    }
     const module = compile_worker_module(project.files);
     const { body, actions } = module;
     validate_actions(project, actions, !!module.service);
@@ -402,7 +443,7 @@ export class BlockProjects {
       }
       const active_version = this.catalog.active[project.name] ?? null;
       const previous = active_version && this.revision(project.name, active_version);
-      const before = previous && "project" in previous ? compile_worker_module(previous.project.files, "approved").actions : [];
+      const before = previous && "project" in previous && !previous.project.execution ? compile_worker_module(previous.project.files, "approved").actions : [];
       return { block: project.name, version, actions: names, outputs, active_version,
         ...(websocket ? { websocket } : {}),
         ...(module.service ? { persistent: true, events: Object.fromEntries(module.service.events.map(event => [event.name, event])) } : {}),
@@ -457,12 +498,21 @@ export class BlockProjects {
   }
 
   /** 安装与更新必须重交完整源码；启用仅接受原先停用的同一版本。 */
-  install(project: BlockProject, check: () => void) {
-    return this.publish(project.name, project_version(project), null, false, check);
+  /** 原生审批必须引用已预览的精确产物，不能仅用提交的源码计算批准版本。 */
+  private approved(project: BlockProject, version?: string) {
+    if (project.execution === "native" && !version) throw new Error("native_approved_version_required");
+    if (project.execution === "native") return version!;
+    const expected = project_version(project);
+    if (version && expected !== version) throw new Error("project_approval_mismatch");
+    return expected;
   }
 
-  update(project: BlockProject, expected: string, check: () => void) {
-    return this.publish(project.name, project_version(project), expected, false, check);
+  install(project: BlockProject, check: () => void, version?: string) {
+    return this.publish(project.name, this.approved(project, version), null, false, check, project);
+  }
+
+  update(project: BlockProject, expected: string, check: () => void, version?: string) {
+    return this.publish(project.name, this.approved(project, version), expected, false, check, project);
   }
 
   enable(id: string, version: string, check: () => void) {
@@ -470,13 +520,15 @@ export class BlockProjects {
   }
 
   /** 新实例先进入注册表，只有版本指针持久化后才允许执行。写入失败恢复原实例。 */
-  private publish(id: string, version: string, expected: string | null, resume: boolean, check: () => void) {
+  private publish(id: string, version: string, expected: string | null, resume: boolean, check: () => void, submitted?: BlockProject) {
     return this.serial(async () => {
       check();
       if ((this.catalog.active[id] ?? null) !== expected || this.catalog.disabled[id] !== (resume ? version : undefined)) {
         throw new Error("project_version_conflict");
       }
       const entry = this.revision(id, version);
+      if (submitted?.execution === "native" && (!("project" in entry) || !entry.artifact || project_version(submitted, entry.artifact, entry.npm) !== version))
+        throw new Error("project_approval_mismatch");
       const source = "project" in entry ? entry.project : entry.source;
       this.check_reads(source);
       const bindings = { ...this.catalog.bindings };
@@ -492,8 +544,9 @@ export class BlockProjects {
       }
       const previous = this.installed.get(id);
       if (this.blocks.get(id) !== (previous ?? null)) throw new Error("project_name_conflict");
-      const block = this.definition(entry, resume ? "approved" : "new");
-      const replace = previous && (this.services.has(previous) || this.services.has(block));
+      const block = await this.definition(entry, resume ? "approved" : "new");
+      check();
+      const replace = previous && (this.services.has(previous) || this.services.has(block) || this.native.has(previous) || this.native.has(block));
       if (previous) {
         this.lifetimes.get(previous)?.abort();
         if (replace) {
@@ -525,7 +578,7 @@ export class BlockProjects {
             if (this.blocks.get(id) === block) await this.blocks.remove(id, block);
             // 旧实例已经销毁，必须从仍然生效的批准快照重新创建。
             if (replace && prior && !this.closed) {
-              const restored = this.definition(prior, "approved");
+              const restored = await this.definition(prior, "approved");
               await this.blocks.add(restored);
               this.activate(id, restored);
             }

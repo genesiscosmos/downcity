@@ -80,6 +80,9 @@ importers:
       '@larksuiteoapi/node-sdk':
         specifier: ^1.73.3
         version: 1.74.0
+      '@types/node':
+        specifier: ^25.9.1
+        version: 25.9.1
       commander:
         specifier: ^15.0.0
         version: 15.0.0
@@ -141,9 +144,6 @@ importers:
       '@types/fs-extra':
         specifier: ^11.0.4
         version: 11.0.4
-      '@types/node':
-        specifier: ^25.9.1
-        version: 25.9.1
       '@types/picomatch':
         specifier: ^4.0.3
         version: 4.0.3

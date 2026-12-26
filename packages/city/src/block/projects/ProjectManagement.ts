@@ -1,7 +1,7 @@
 /** 自建 City 与本机管理通道共享工程契约。Agent 经 ProjectActions 核对 Session 和审批。 */
 import { z } from "zod";
 import type { BlockProjects } from "./BlockProjects.js";
-import { project_id, project_schema, project_version, version } from "./BlockProject.js";
+import { project_id, project_schema, version } from "./BlockProject.js";
 
 import { fixtures } from "./ProjectResources.js";
 const preview = z.strictObject({ fixtures, project: project_schema, inputs: z.record(z.string(), z.json()).default({}), samples: z.record(z.string(), z.json()).default({}) });
@@ -43,14 +43,12 @@ function project_management(projects: BlockProjects, check: () => void) {
     },
     async install(input: z.input<typeof install>) {
       const { project, approved_version } = install.parse(input);
-      if (project_version(project) !== approved_version) throw new Error("project_approval_mismatch");
-      return projects.install(project, check);
+      return projects.install(project, check, approved_version);
     },
     async update(input: z.input<typeof update>) {
       const { project, approved_version, expected_version, affected_rules } = update.parse(input);
-      if (project_version(project) !== approved_version) throw new Error("project_approval_mismatch");
       await confirm(project.name, expected_version, affected_rules);
-      return projects.update(project, expected_version, check);
+      return projects.update(project, expected_version, check, approved_version);
     },
     async enable(input: z.input<typeof enable>) {
       const { id, approved_version } = enable.parse(input);

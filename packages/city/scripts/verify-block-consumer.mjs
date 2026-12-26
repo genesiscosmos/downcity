@@ -32,7 +32,7 @@ try {
   link_dependency('zod');
   const entry = join(root, 'index.mts');
   writeFileSync(entry, `
-    import { Block, action, type BlockContext } from '@downcity/city/block';
+    import { Block, action, Event, event, type BlockContext } from '@downcity/city/block';
     import { z } from 'zod';
     const input = z.strictObject({ code: z.string() });
     export class Parcel extends Block {
@@ -41,6 +41,16 @@ try {
       status({ code }: z.infer<typeof input>, context: BlockContext) {
         return { code, agent: context.agent.id };
       }
+    }
+    export default class Quotes extends Block {
+      @event() readonly changed = new Event<{ cents: number }>();
+      @action({ access: 'read' }) quote(symbol: string, count?: number) { return { symbol, count: count ?? 1 }; }
+      async receive(cents: number) { await this.changed.emit({ cents }); }
+    }
+    class InvalidParcel extends Block {
+      // @ts-expect-error 显式 Zod 输入不能回退到简写装饰器。
+      @action({ access: 'read', description: 'Check arrival', input_schema: input })
+      status(value: { code: number }) { return value.code; }
     }
   `);
   const program = ts.createProgram([entry], {

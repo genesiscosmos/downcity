@@ -105,7 +105,7 @@ for (const mode of ['host', 'worker']) test(`Stock ${mode}: City 持有服务，
   await receive(100);
   assert.equal(await quote(), 100);
   const filter = block.version ? `{version:'${block.version}'}` : '{}';
-  const source = `export default subscribe({name:'watch',description:'quote',on:stock.events.changed(${filter}), async execute({event}) { return event.cents }})`;
+  const source = `export default subscribe({name:'watch',description:'quote',on:stock.events.changed(${filter}), async execute({event,city}) { const quote = await city.blocks.stock.quote({}); if (quote !== event.cents) throw Error('stale quote'); return event.cents }})`;
   const [, ben] = await Promise.all(agents.map(agent => agent.subscriptions.add(source, 'demo')));
   await receive(101);
   await Promise.all(agents.map(agent => delivered(agent, 'q101')));

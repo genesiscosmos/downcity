@@ -13,7 +13,10 @@ export interface EventSignature {
   readonly fields: readonly BlockField[];
 }
 
-export function service_signature(cls: ts.ClassDeclaration, checker: ts.TypeChecker, reserved: ReadonlySet<string>) {
+/** 事件和动作遵循相同的字段来源限制，不能通过事件引入额外类型。 */
+export function service_signature(
+  cls: ts.ClassDeclaration, checker: ts.TypeChecker, reserved: ReadonlySet<string>, sources: ReadonlySet<ts.SourceFile>,
+) {
   const events: EventSignature[] = [];
   let lifecycle = false;
   let fields = false;
@@ -43,7 +46,7 @@ export function service_signature(cls: ts.ClassDeclaration, checker: ts.TypeChec
       || !has(ts.SyntaxKind.ReadonlyKeyword) || has(ts.SyntaxKind.PrivateKeyword) || has(ts.SyntaxKind.ProtectedKeyword)
       || !/^[a-z][a-z0-9_]{0,47}$/u.test(name) || !init || !ts.isNewExpression(init) || init.expression.getText(file) !== "Event"
       || init.arguments?.length || init.typeArguments?.length !== 1) throw new Error(`block_event_invalid: ${name}`);
-    const shape = shape_reader(checker, file)(checker.getTypeFromTypeNode(init.typeArguments[0]!), name);
+    const shape = shape_reader(checker, sources)(checker.getTypeFromTypeNode(init.typeArguments[0]!), name);
     if (typeof shape === "string" || !("fields" in shape)) throw new Error(`block_event_object_required: ${name}`);
     const doc = ts.getJSDocCommentsAndTags(node).find(ts.isJSDoc);
     const description = (typeof doc?.comment === "string" && doc.comment.trim()) || name;

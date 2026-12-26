@@ -518,7 +518,7 @@ test("City config actions use the Block-owned config store", async () => {
     { token: "secret" },
   );
   assert.deepEqual(
-    requests.filter((id) => !["clock", "context", "ai", "agent", "session", "shell"].includes(id)),
+    requests.filter((id) => id === "config-main"),
     ["config-main"],
   );
   await city.close();

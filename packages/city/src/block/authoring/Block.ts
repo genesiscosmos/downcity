@@ -1,4 +1,4 @@
-/** 宿主 Block SDK。普通 Package 使用显式输入契约，单文件使用编译产物的签名。 */
+/** 宿主 Block SDK。显式契约由实例提供，简写契约由构建器生成。 */
 import { z } from "zod";
 import type { BlockAction, BlockActionResult, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
 
@@ -34,6 +34,24 @@ interface PackageAction<S extends z.ZodType<BlockJsonValue>> {
 type Handler<S extends z.ZodType<BlockJsonValue>, R> =
   (input: z.output<S>, context: BlockContext) => R | Promise<R>;
 
+/** 编译型 Action 只声明静态选项；输入和返回值由编译器读取方法签名。 */
+interface SourceAction {
+  /** 省略时使用方法的 JSDoc 或方法名。 */
+  description?: string;
+  /** 常驻服务必须声明读写性质；无状态方法默认为只读。 */
+  access?: "read" | "write";
+  /** 无状态动作可使用的固定 HTTPS 请求地址。 */
+  http?: string;
+  /** 显式 Schema 只能匹配下方 Zod 重载，禁止绕过输入类型检查。 */
+  input_schema?: never;
+  /** 完整回执只适用于显式契约。 */
+  result?: never;
+}
+
+/** 简写方法允许多个具名参数；运行前使用 compile_block 或 build_block 生成元数据。 */
+export function action(options?: SourceAction): <Args extends unknown[], Result>(
+  method: (...args: Args) => Result, context: ClassMethodDecoratorContext<Block>,
+) => void;
 /** 只有显式标记的方法对 City 可见；每个实例独立绑定。 */
 export function action<S extends z.ZodType<BlockJsonValue>>(options: PackageAction<S> & {
   /** 直接返回完整执行结果，保留错误、摘要及附带消息。 */
@@ -43,17 +61,17 @@ export function action<S extends z.ZodType<BlockJsonValue>>(options: PackageActi
   /** 省略时自动包装业务 JSON 为成功结果。 */
   result?: never;
 }): (method: Handler<S, BlockJsonValue>, context: ClassMethodDecoratorContext<Block>) => void;
-export function action(options?: PackageAction<z.ZodType<BlockJsonValue>> & {
+export function action(options?: SourceAction | PackageAction<z.ZodType<BlockJsonValue>> & {
   /** 仅可信 Package 可以选择完整结果。 */
   result?: "full";
 }) {
   return (method: Function, context: ClassMethodDecoratorContext<Block>): void => {
     const name = context.name;
     if (context.private || context.static || typeof name !== "string") throw new Error("block_instance_method_required");
-    if (!options || !("input_schema" in options)) {
+    if (!options || !options.input_schema) {
       exposed.add(method);
       context.addInitializer(function () {
-        if (packages.has(this)) throw new Error(`block_input_required: ${name} needs input_schema and access in a package; use build_block for single-file source`);
+        if (packages.has(this)) throw new Error(`block_input_required: ${name} needs input_schema and access in a package; use compile_block or build_block for shorthand source`);
       });
       return;
     }
@@ -97,10 +115,10 @@ export abstract class Block implements BlockDefinition {
   protected declare readonly connect: (url: string, frame: Record<string, unknown> | null,
     message: (raw: unknown) => void | Promise<void>) => void;
 
-  /** npm 包必须提供身份；单文件的构造器与装饰器签名由 build_block 的虚拟 SDK 提供。 */
+  /** 显式包自行提供身份。简写类从生成的 ESM 导入后实例化，不直接构造未编译的源码类。 */
   constructor(identity: PackageIdentity);
   constructor(get?: BlockGet | PackageIdentity, open?: (url: string, frame: BlockJsonObject | null,
-    message: (raw: unknown) => void | Promise<void>, signal: AbortSignal) => void) {
+    message: (raw: unknown) => void | Promise<void>, signal: AbortSignal) => void, version?: string, check_active?: () => void, release?: () => Promise<void>) {
     const metadata = Object.getOwnPropertyDescriptor(new.target, "metadata")?.value;
     if (!metadata && get && typeof get === "object") {
       packages.set(this, get);
@@ -111,7 +129,7 @@ export abstract class Block implements BlockDefinition {
       return;
     }
     if (typeof get === "object") throw new Error("block_build_conflict");
-    if (!metadata) throw new Error("block_build_required: use build_block(name, source) for single-file classes or super({ name, title, description }) for packages");
+    if (!metadata) throw new Error("block_build_required: use compile_block or build_block for shorthand classes or super({ name, title, description }) for packages");
     if (metadata.persistent) {
       let receive: ((raw: unknown) => void | Promise<void>) | undefined;
       Object.defineProperty(this, "connect", { value: (_url: string, _frame: unknown, handler: typeof receive) => {
@@ -126,8 +144,8 @@ export abstract class Block implements BlockDefinition {
           signal.throwIfAborted();
           return handler(raw);
         }, signal);
-      });
-    }
+      }, version, release);
+    } else if (release) Object.defineProperty(this, "dispose", { value: release });
     this.name = metadata.name;
     this.title = metadata.title;
     this.description = metadata.description;
@@ -140,6 +158,7 @@ export abstract class Block implements BlockDefinition {
         ...(method.access === "write" ? { approval: "always" as const } : {}),
         input_schema: { zod, json_schema: z.toJSONSchema(zod, { io: "input" }) as BlockJsonObject },
         execute: async ({ input, context }: { input: BlockJsonValue; context: BlockContext }) => {
+          check_active?.();
           const payload = input as BlockJsonObject;
           const args = method.parameters.map(({ name }) => payload[name]);
           let pending: Promise<unknown> | undefined;
@@ -148,7 +167,9 @@ export abstract class Block implements BlockDefinition {
             return pending ??= get(method.http, payload, context.call.abort_signal);
           } };
           const receiver = metadata.persistent ? this : Object.create(this, { request: { value: http } });
-          return { success: true, data: method_output(method, await Reflect.apply(fn, receiver, args)) };
+          const data = method_output(method, await Reflect.apply(fn, receiver, args));
+          check_active?.();
+          return { success: true, data };
         },
       };
     }

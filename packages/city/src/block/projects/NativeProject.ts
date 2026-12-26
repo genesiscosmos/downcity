@@ -1,0 +1,120 @@
+/**
+ * 原生工程在预览时静态编译，安装、恢复和回滚加载已批准的同一份 ESM。
+ * 每次使用独立的临时目录，持久化由 ProjectStore 管理，按批准的 npm 快照离线恢复依赖。
+ */
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { isBuiltin, createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import ts from "typescript";
+import { compile_package } from "../authoring/PackageProgram.js";
+import { Block } from "../authoring/Block.js";
+import type { BlockGet } from "../authoring/Signature.js";
+import type { BlockDefinition, BlockJsonObject } from "../index.js";
+import { native_manifest, prepare_native } from "./NativeDependencies.js";
+import { project_version, type BlockProject, type NativeSnapshot } from "./BlockProject.js";
+import type { NetworkPort } from "./ProjectNetwork.js";
+import { listen_socket } from "./ProjectSocket.js";
+
+const sdk = "@downcity/city/block";
+const local_file = /^(?:index|src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+)\.ts$/u;
+
+/** 预览期只解析提交的相对模块、固定 SDK、Node 内置模块和声明的 npm 包，不执行作者代码。 */
+function dependencies(files: BlockProject["files"], declared: Record<string, string>) {
+  const imports = new Set<string>();
+  for (const [name, text] of Object.entries(files)) {
+    if (name === "package.json") continue;
+    if (!local_file.test(name)) throw new Error(`native_path_invalid: ${name}`);
+    const file = ts.createSourceFile(name, text, ts.ScriptTarget.ES2022, true);
+    if (file.referencedFiles.length || file.typeReferenceDirectives.length || file.libReferenceDirectives.length || file.hasNoDefaultLib)
+      throw new Error("native_reference_unsupported");
+    function visit(node: ts.Node) {
+      if (ts.isImportEqualsDeclaration(node) || ts.isImportTypeNode(node) || node.kind === ts.SyntaxKind.ImportKeyword)
+        throw new Error("native_static_import_required");
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
+        const target = node.moduleSpecifier;
+        if (!ts.isStringLiteral(target)) throw new Error("native_static_import_required");
+        const spec = target.text;
+        const pkg = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
+        if (Object.hasOwn(declared, pkg) && !spec.includes("..") && /^[a-zA-Z0-9@_./-]+$/u.test(spec)) imports.add(spec);
+        else if (spec === sdk || (spec.startsWith("node:") && isBuiltin(spec))) imports.add(spec);
+        else {
+          const relative = path.posix.join(path.posix.dirname(name), spec).replace(/\.js$/u, ".ts");
+          if (!/^\.{1,2}\/[a-zA-Z0-9_./-]+$/u.test(spec) || !Object.hasOwn(files, relative))
+            throw new Error(`native_dependency_unavailable: ${spec}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(file);
+  }
+  return [...imports].sort();
+}
+
+/** 只返回静态接口。原生模块在批准前不能通过样本预览求值。 */
+export async function preview_native(project: BlockProject, signal: AbortSignal, cache: () => string) {
+  if (!project.files["index.ts"] || project.resources || project.instructions || project.reads) throw new Error("native_class_project_required");
+  const declared = native_manifest(project.files["package.json"]);
+  const imports = dependencies(project.files, declared);
+  const dir = await mkdtemp(path.join(tmpdir(), "city-build-"));
+  try {
+    const packages = Object.keys(declared).length ? await prepare_native(dir, cache(), declared, signal) : undefined;
+    for (const [name, text] of Object.entries(project.files)) {
+      if (name === "package.json") continue;
+      const file = path.join(dir, name);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, text, { flag: "wx" });
+    }
+    const types = packages || imports.some(name => name.startsWith("node:"))
+      ? [createRequire(import.meta.url).resolve("@types/node/package.json").replace(/package\.json$/u, "index.d.ts")] : [];
+    const { esm, plan } = await compile_package({ name: project.name, entry: path.join(dir, "index.ts"), types },
+      fileURLToPath(new URL("../index.d.ts", import.meta.url)));
+    if (esm.length > 524288) throw new Error("native_artifact_limit");
+    return { esm, imports, plan, packages };
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+
+/** 以包自引用绑定当前宿主 SDK，避免重复加载装饰器和事件注册表。 */
+async function load_class(artifact: string, project: BlockProject, npm: NativeSnapshot | undefined, cache: () => string, signal: AbortSignal) {
+  const dir = await mkdtemp(path.join(tmpdir(), "city-native-"));
+  const release = () => rm(dir, { recursive: true, force: true });
+  try {
+    if (npm) await prepare_native(dir, cache(), native_manifest(project.files["package.json"]), signal, npm);
+    signal.throwIfAborted();
+    await writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "@downcity/city", type: "module", exports: { "./block": "./sdk.mjs" } }));
+    const url = new URL("../index.js", import.meta.url);
+    await writeFile(path.join(dir, "sdk.mjs"), `export * from ${JSON.stringify(url.href)};`);
+    const entry = path.join(dir, "index.mjs");
+    await writeFile(entry, artifact, { flag: "wx", mode: 0o400 });
+    const loaded = await import(pathToFileURL(entry).href);
+    if (!(loaded.default?.prototype instanceof Block)) throw new Error("native_block_required");
+    if (!npm) await release();
+    return { Definition: loaded.default, release: npm ? release : undefined };
+  } catch (error) { await release(); throw error; }
+}
+
+/** 连接和外部调用等到生效指针持久化后才开放；已批准模块自身的初始化归业务负责。 */
+export async function load_native(project: BlockProject, artifact: string, version: string, network: NetworkPort,
+  check: () => void, lifetime: AbortSignal, npm: NativeSnapshot | undefined, cache: () => string) {
+  if (project.execution !== "native" || project_version(project, artifact, npm) !== version) throw new Error("native_approval_mismatch");
+
+  const get: BlockGet = (url, query, signal) => network.get({ url }, project.name, version, query, AbortSignal.any([signal, lifetime]));
+  let activate = () => {};
+  function open(url: string, frame: BlockJsonObject | null, receive: (raw: unknown) => Promise<void> | void, signal: AbortSignal) {
+    const abort = AbortSignal.any([signal, lifetime]);
+    activate = () => {
+      void listen_socket(abort, () => network.connect({ url }, project.name, version, abort), async () => ({
+        frame, capture: () => async message => { check(); await receive(message); },
+      }));
+    };
+  }
+  const { Definition, release } = await load_class(artifact, project, npm, cache, lifetime);
+  try {
+    lifetime.throwIfAborted();
+    const block: BlockDefinition = new Definition(get, open, version, check, release);
+    if (block.name !== project.name) throw new Error("native_name_mismatch");
+    Object.defineProperty(block, "version", { value: version, enumerable: true });
+    return { block, activate: () => activate(), release };
+  } catch (error) { await release?.(); throw error; }
+}

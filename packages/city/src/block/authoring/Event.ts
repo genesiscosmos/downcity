@@ -32,9 +32,9 @@ export function bind_package_events(instance: BlockDefinition) {
   package_events.set(instance, Object.create(null));
 }
 
-/** 单文件标记编译器声明的发布字段；普通 Package 按字段名注册自有事件源。 */
+/** 简写类标记编译器声明的发布字段；普通 Package 按字段名注册自有事件源。 */
 export function event() {
-  return <T extends object, V extends PackageSource>(
+  return <T extends object, V extends PackageSource | Event<object>>(
     _: undefined, context: ClassFieldDecoratorContext<T, V>,
   ) => {
     if (context.static || context.private || typeof context.name !== "string") throw new Error("block_event_field_required");
@@ -48,7 +48,7 @@ export function event() {
         return;
       }
       const source = value instanceof Event ? undefined : value?.event;
-      if (typeof source?.start !== "function") throw new Error(`block_event_source_required: ${name} needs create_event(...) or a source with .event; Event<T> requires build_block`);
+      if (typeof source?.start !== "function") throw new Error(`block_event_source_required: ${name} needs create_event(...) or a source with .event; Event<T> requires compile_block or build_block`);
       if (Object.hasOwn(events, name) || (Object.hasOwn(this, "events") && Reflect.get(this, "events") !== events))
         throw new Error(`block_event_conflict: ${name}`);
       if (!Object.hasOwn(this, "events")) Object.defineProperty(this, "events", { value: events, enumerable: true });
@@ -83,9 +83,9 @@ export function event_channels(signatures: readonly EventSignature[], version?: 
 }
 
 /** 在派生字段初始化完成后绑定事件，停用时先撤销发布，再交给业务清理。 */
-export function bind_service(instance: BlockDefinition, signatures: readonly EventSignature[], activate: (signal: AbortSignal) => void) {
+export function bind_service(instance: BlockDefinition, signatures: readonly EventSignature[], activate: (signal: AbortSignal) => void, version?: string, release?: () => Promise<void>) {
   const lifetime = new AbortController();
-  const channels = event_channels(signatures);
+  const channels = event_channels(signatures, version);
   const initialize = instance.initialize;
   const dispose = instance.dispose;
   let started = false;
@@ -108,7 +108,8 @@ export function bind_service(instance: BlockDefinition, signatures: readonly Eve
     dispose: { value: async () => {
       channels.stop();
       lifetime.abort();
-      if (dispose) await Reflect.apply(dispose, instance, []);
+      try { if (dispose) await Reflect.apply(dispose, instance, []); }
+      finally { await release?.(); }
     } },
   });
 }

@@ -7,6 +7,12 @@ export type BlockScalar = keyof typeof scalars;
 
 /** 可由 JSON 无损表达的标量、同质数组与封闭对象。 */
 export type BlockShape = BlockScalar | {
+  /** 值可以显式为 null；是否允许省略键由 BlockField.optional 独立决定。 */
+  readonly nullable: BlockShape;
+} | {
+  /** 字符串字面量的非空候选集合，按编译器读取顺序保存。 */
+  readonly choices: readonly string[];
+} | {
   /** 每个数组元素的契约。 */
   readonly items: BlockShape;
 } | {
@@ -48,6 +54,8 @@ export interface BlockMethod {
 /** 每一层对象都拒绝额外键，数组递归检查每一项。 */
 function value_schema(shape: BlockShape): z.ZodType {
   if (typeof shape === "string") return scalars[shape];
+  if ("nullable" in shape) return value_schema(shape.nullable).nullable();
+  if ("choices" in shape) return z.enum(shape.choices);
   if ("items" in shape) return z.array(value_schema(shape.items));
   return fields_schema(shape.fields);
 }

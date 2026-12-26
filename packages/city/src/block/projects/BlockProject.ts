@@ -28,8 +28,17 @@ export const run_input = z.strictObject({ version, data: z.json() });
 export const read_input = dependency.extend({ payload: z.json().optional() });
 /** 工程只包含可移植文件与审批声明，不接受调用者指定宿主、权限或已编译代码。 */
 const action_id = dependency.shape.action;
+const native_snapshot = z.strictObject({
+  /** npm 生成的完整锁，含所有传递依赖的来源和完整性校验值。 */
+  lock: z.string().min(1).max(524288),
+  /** 实际安装树的内容摘要。 */
+  tree: z.string().regex(/^[a-f0-9]{64}$/u),
+});
+export type NativeSnapshot = z.infer<typeof native_snapshot>;
 const stored_project = z.strictObject({
   name: project_id,
+  // 缺省始终是隔离工程，旧审批不能隐式变更为原生授权。
+  execution: z.literal("native").optional(),
   resources: resources.optional(),
   files: z.record(z.string().min(1).max(192), z.string().max(65536)),
   // 仅历史快照存有工程级授权。新版本的依赖已包含在参与版本计算的源码中。
@@ -70,7 +79,7 @@ export const catalog = z.strictObject({
   bindings: z.record(project_id, binding).optional(),
   versions: z.array(z.union([
     z.strictObject({ source: legacy_definition, version, author: z.string().min(1) }),
-    z.strictObject({ project: snapshot_schema, version, author: z.string().min(1) }),
+    z.strictObject({ project: snapshot_schema, npm: native_snapshot.optional(), artifact: z.string().min(1).max(524288).optional(), version, author: z.string().min(1) }),
   ])),
   disabled: z.record(project_id, version).default({}),
   active: z.record(project_id, version),
@@ -107,11 +116,13 @@ export function ordered_resources(value: z.infer<typeof resources>) {
 }
 
 /** 使用固定字段顺序，避免不同存储后端的键排序改变版本。 */
-export function project_version(input: BlockProject): string {
+export function project_version(input: BlockProject, artifact?: string, npm?: NativeSnapshot): string {
   const project = snapshot_schema.parse(input);
+  if ((project.execution === "native") !== (artifact !== undefined)) throw new Error("project_artifact_mismatch");
+  if ((project.execution === "native" && Object.hasOwn(project.files, "package.json")) !== !!npm) throw new Error("project_dependency_mismatch");
   const normalized = project.resources && ordered_resources(project.resources);
   const content = { ...project, resources: normalized, files: sorted(project.files), instructions: sorted(project.instructions ?? {}) };
-  return createHash("sha256").update(JSON.stringify(content)).digest("hex");
+  return createHash("sha256").update(JSON.stringify(npm ? ["native-npm-v1", content, artifact, npm.lock, npm.tree] : artifact === undefined ? content : ["native-node-v1", content, artifact])).digest("hex");
 }
 
 /** 旧记录保持原有序列化顺序和摘要。 */

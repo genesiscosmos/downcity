@@ -8,7 +8,7 @@ import { parse_streams, type Streams } from "./projects/ProjectStreams.js";
 import { event_declarations } from "./projects/ProjectEvents.js";
 import { literal as static_object, parse_views, type ProjectViews } from "./projects/ProjectViews.js";
 import type { BlockMethod } from "./authoring/Signature.js";
-import { compile_block } from "./authoring/CompileBlock.js";
+import { compile_worker_class } from "./authoring/CompileBlock.js";
 import ts from "typescript";
 import { field_map, type FieldMap } from "./projects/ProjectResources.js";
 
@@ -35,7 +35,7 @@ export interface WorkerActionManifest {
 /** Worker 能够执行的模块快照。 */
 export interface WorkerModuleManifest {
   /** 常驻类的静态接口；此时 body 只包含已检查的类声明。 */
-  readonly service?: Pick<ReturnType<typeof import("./authoring/CompileBlock.js").inspect_block>, "title" | "methods" | "events" | "socket">;
+  readonly service?: Pick<ReturnType<typeof import("./authoring/InspectBlock.js").inspect_block>, "title" | "methods" | "events" | "socket">;
   /** Block 的可见标题。 */
   readonly title?: string;
   /** Block 的用途说明。 */
@@ -123,7 +123,7 @@ export function compile_worker_module(files: Readonly<Record<string, string>>, m
   const main = ts.createSourceFile(entry, files[entry]!, ts.ScriptTarget.ES2022, true, ts.ScriptKind.TS);
   if (main.statements.some(node => ts.isClassDeclaration(node) && node.modifiers?.some(m => m.kind === ts.SyntaxKind.DefaultKeyword))) {
     if (entry !== "index.ts" || Object.keys(files).length !== 1) throw new Error("block_single_file_required");
-    return compile_block(main.text, mode);
+    return compile_worker_class(main.text, mode);
   }
   const modules = new Map<string, string>();
   const visiting = new Set<string>();

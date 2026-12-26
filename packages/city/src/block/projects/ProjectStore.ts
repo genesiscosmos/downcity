@@ -33,6 +33,12 @@ export class ProjectStore {
     return { storage: this.records, binding: id ? this.bindings?.[id] : undefined, fence: { table: "generated", key: "catalog", expected: this.snapshot } };
   }
 
+  /** 仅本地 City 能为 npm 提供私有、可跨重启复用的下载缓存。 */
+  npm_cache() {
+    if (!(this.storage instanceof LocalStorageProvider)) throw new Error("native_local_storage_required");
+    return this.storage.open_scope(["city", "generated", "npm-cache"]).root_path!;
+  }
+
   private async read_file(): Promise<JsonValue | undefined> {
     const files = this.files!;
     const entry = (await files.read_directory(this.directory!)).find(file => file.name === "catalog.json");
@@ -64,7 +70,7 @@ export class ProjectStore {
     if (raw === undefined) return { versions: [], active: {}, disabled: {} };
     const value = catalog.parse(raw);
     for (const entry of value.versions) {
-      if (("project" in entry ? project_version(entry.project) : source_version(entry.source)) !== entry.version) throw new Error("generated_version_invalid");
+      if (("project" in entry ? project_version(entry.project, entry.artifact, entry.npm) : source_version(entry.source)) !== entry.version) throw new Error("generated_version_invalid");
     }
     for (const [id, version] of [...Object.entries(value.active), ...Object.entries(value.disabled)]) {
       if (value.active[id] && value.disabled[id]) throw new Error("project_state_conflict");

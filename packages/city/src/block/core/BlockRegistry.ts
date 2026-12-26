@@ -8,6 +8,7 @@
  *   容器运行时端口参与，不再回到 Registry 做二次查找。
  */
 
+import { AsyncLocalStorage } from "node:async_hooks";
 import { block_manifest, to_block_view } from "@/block/core/BlockCatalog.js";
 import { block_origin } from "../BlockOrigin.js";
 import type {
@@ -99,6 +100,15 @@ function to_block_snapshot(record: BlockRuntimeRecord): BlockSnapshot {
  * BlockRegistry：City 唯一 Block 注册与调用实现。
  */
 export class BlockRegistry {
+  /** 每个 Registry 独立跟踪当前异步调用路径，已返回的祖先不约束后续定时任务。 */
+  private readonly calls = new AsyncLocalStorage<readonly {
+    /** 规范化的 Block 名称与 Action 名称组成的唯一键。 */
+    key: string;
+    /** 同一审批回调内可能接收另一条独立工具请求。 */
+    tool_call_id?: string;
+    /** 仅仍在执行的节点参与回环检查。 */
+    active: boolean;
+  }[]>();
   private readonly records = new Map<string, BlockRuntimeRecord>();
 
   /** Block 配置变化订阅器。 */
@@ -490,13 +500,20 @@ export class BlockRegistry {
       };
     }
 
-    return await record.use(() => execute_block_action({
+    const parents = this.calls.getStore()?.filter(item => item.active) ?? [];
+    const parent_id = parents.at(-1)?.tool_call_id;
+    // 下游调用没有新工具身份时继承原调用链；独立工具请求从新的根节点开始。
+    const tool_call_id = site.tool_call_id ?? parent_id;
+    const path = parent_id && parent_id !== tool_call_id ? [] : parents;
+    const current = { key: JSON.stringify([key, action_name]), tool_call_id, active: true };
+    if (path.some(item => item.key === current.key)) return { success: false, error: "block_action_cycle" };
+    return await this.calls.run([...path, current], () => record.use(() => execute_block_action({
       host: params.host,
       block_name: record.block.name,
       action_name,
       action,
       payload: params.payload === undefined ? {} : params.payload,
       site,
-    }));
+    }))).finally(() => { current.active = false; });
   }
 }
