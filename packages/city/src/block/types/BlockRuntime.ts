@@ -141,6 +141,8 @@ export interface BlockAction<TInput extends BlockJsonValue = BlockJsonValue, TRe
   readonly approval?: boolean | "always";
   /** Action 输入 schema。 */
   readonly input_schema?: BlockActionInputSchema<TInput>;
+  /** 成功回执 data 的 JSON Schema，供调用方生成类型；执行器负责保证结果符合声明。 */
+  readonly output_schema?: BlockJsonObject;
   /** Action 示例。 */
   readonly examples?: BlockActionExample<TInput>[];
   /** Action 协作式超时上限。 */

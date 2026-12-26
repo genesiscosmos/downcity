@@ -7,11 +7,17 @@
  * - `get` 与 `list` 共用同一个摘要构造，避免两处口径漂移。
  */
 
+import { result_schema, workspace_summary_schema } from "@/city/types/CityBlockData.js";
 import { create_action } from "@/block/index.js";
 import type { BlockContext, BlockWorkspaceHandle } from "@/block/index.js";
 import type { CityToolWorkspaceSummary } from "@/city/types/CityBlockData.js";
 import { action_result, CityActionError } from "../ActionResult.js";
 import { z } from "zod";
+
+/** 成功回执中的 workspace 字段及其摘要。 */
+const workspace_result = z.strictObject({ workspace: workspace_summary_schema });
+/** 成功回执中的 workspaces 字段及其摘要。 */
+const workspaces_result = z.strictObject({ workspaces: z.array(workspace_summary_schema) });
 
 /** 把 Workspace 投影为模型可读摘要。 */
 function describe_workspace(
@@ -27,7 +33,7 @@ function describe_workspace(
 }
 
 /** 列出当前 City 可见的全部 Workspace。 */
-async function workspaces_list(context: BlockContext): Promise<{ workspaces: CityToolWorkspaceSummary[] }> {
+async function workspaces_list(context: BlockContext): Promise<z.infer<typeof workspaces_result>> {
   return {
     workspaces: context.city.workspaces.list().map((workspace) => describe_workspace(context, workspace)),
   };
@@ -44,7 +50,7 @@ const get_workspace_input = z.strictObject({
 });
 
 /** 按标识读取单个 Workspace。 */
-async function workspaces_get(context: BlockContext, args: z.infer<typeof get_workspace_input>): Promise<{ workspace: CityToolWorkspaceSummary }> {
+async function workspaces_get(context: BlockContext, args: z.infer<typeof get_workspace_input>): Promise<z.infer<typeof workspace_result>> {
   const workspace = context.city.workspaces.get(args.workspace_id);
   if (!workspace) {
     throw new CityActionError({
@@ -64,6 +70,7 @@ export function workspaces_actions() {
       returns: "workspaces(workspace_id, name, path, is_current)",
       access: "read",
       input_schema: z.strictObject({}),
+      output_schema: result_schema(workspaces_result),
       execute: ({ context, action_name }) => action_result(action_name, () => workspaces_list(context)),
     }),
     "workspaces.get": create_action({
@@ -71,6 +78,7 @@ export function workspaces_actions() {
       returns: "workspace(workspace_id, name, path, is_current)",
       access: "read",
       input_schema: get_workspace_input,
+      output_schema: result_schema(workspace_result),
       execute: ({ context, input, action_name }) => action_result(action_name, () => workspaces_get(context, input)),
     }),
   };

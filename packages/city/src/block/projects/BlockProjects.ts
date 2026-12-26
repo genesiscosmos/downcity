@@ -8,7 +8,7 @@ import type { CityBlocks } from "../../city/types/CityBlock.js";
 import { set_block_origin } from "../BlockOrigin.js";
 import { bind_session_adapter } from "../BlockTarget.js";
 import type { BlockDefinition, BlockJsonValue } from "../index.js";
-import { method_input } from "../authoring/Signature.js";
+import { method_schemas } from "../authoring/Signature.js";
 import { compile_worker_module } from "../WorkerModule.js";
 import { declared_reads, project_name, project_version, project_schema, run_input, schema,
   type BindRead, type ProjectSubmission, type BlockProject, type ProjectCatalog, type Revision } from "./BlockProject.js";
@@ -195,7 +195,7 @@ export class BlockProjects {
         access, description, timeout_ms: write ? 180000 : 20000,
         ...(write ? { approval: "always" as const } : {}),
         ...(!project ? { input_schema: schema(run_input) }
-          : manifest.signature ? { input_schema: schema(method_input(manifest.signature)) }
+          : manifest.signature ? method_schemas(manifest.signature)
           : manifest.input ? { input_schema: schema(object_schema(manifest.input)) } : {}),
         execute: async ({ context, input }) => {
           const signal = AbortSignal.any([context.call.abort_signal, this.lifetimes.get(block)!.signal]);

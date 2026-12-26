@@ -36,10 +36,15 @@ test('管理入口：静态预览、五种变更要求确认、工作区隔离',
     for (const op of ['add', 'update', 'pause', 'resume', 'remove']) {
         assert.equal(actions[`subscriptions.${op}`].approval, 'always');
     }
+    const context = { city: { blocks: { get: () => ({ actions: { quote: {}, 'feed.market.quote': {} } }) } } };
     const input = { workspace_id: 'test', source };
-    const { data } = await actions['subscriptions.preview'].execute({ input });
+    const { data } = await actions['subscriptions.preview'].execute({ context, input });
     assert.deepEqual(data.on, { watch: 'feed.changed', symbol: 'AAPL' });
     assert.deepEqual(data.reads, [{ block: 'feed', action: 'quote' }]);
+    const grouped = source.replace('feed.quote', 'feed.market.quote');
+    const preview = await actions['subscriptions.preview'].execute({ context, input: { ...input, source: grouped } });
+    assert.deepEqual(preview.data.reads, [{ block: 'feed', action: 'feed.market.quote' }]);
+    assert.throws(() => subscription_module(grouped.replace('if (event.price', 'await city.blocks.feed.market(); if (event.price')), /read_path_conflict/);
     assert.equal(data.instruction, 'Analyze price');
     await assert.rejects(actions['subscriptions.get'].execute({ input: { workspace_id: 'test', name: 'alert' } }), /subscription_not_found/);
 });
@@ -59,6 +64,8 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
             sell: { access: 'write', description: 'no', execute: async () => { throw Error('unreachable'); } }
         }
     };
+    block.actions['feed.market.quote'] = block.actions.quote;
+    block.actions['feed.market.sell'] = block.actions.sell;
     let city, ada, bob;
     async function open() {
         [ada, bob] = ['ada', 'bob'].map(id => new Agent({ id, model: new MockModelClient({ id: 'local', generate: async () => { calls.push(id); return { text: 'ok' }; } }) }));
@@ -88,7 +95,8 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
         await assert.rejects(sub.add(source.replace('event.price>95', 'bad_symbol'), 'test'), /compile_error/);
         await assert.rejects(sub.add(source.replace("symbol:'AAPL'", ''), 'test'));
         const a = await sub.add(source, 'test');
-        const b = await bob.subscriptions.add(source, 'test');
+        await assert.rejects(bob.subscriptions.add(source.replace('feed.quote', 'feed.market.sell'), 'test'), /read_denied/);
+        const b = await bob.subscriptions.add(source.replace('feed.quote', 'feed.market.quote'), 'test');
         assert.equal(sources.size, 2);
         await emit('normal', 100);
         await Promise.all([done(ada, 'normal'), done(bob, 'normal')]);
@@ -104,6 +112,10 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
         assert.deepEqual(calls, ['bob']);
         assert.deepEqual(reads, ['bob']);
         await city.close();
+        // 新增同名精确动作，已经批准的短名仍须指向原来的 feed.market.quote。
+        block.actions['market.quote'] = { access:'read', description:'new', execute: async () => {
+            reads.push('replacement'); return { success:true, data:{price:1} };
+        } };
         await open();
         assert.equal(sources.size, 1);
         assert.equal((await ada.subscriptions.get(a.name)).paused, true);
@@ -118,7 +130,16 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
         assert.deepEqual(calls.sort(), ['ada', 'bob', 'bob']);
         assert.deepEqual(reads.sort(), ['ada', 'bob', 'bob']);
         await ada.subscriptions.remove(a.name, active.version);
-        await bob.subscriptions.remove(b.name, b.version);
+        const waiting = await bob.subscriptions.pause(b.name, b.version);
+        const resumed = await bob.subscriptions.resume(b.name, waiting.version);
+        await emit('resumed', 89);
+        await done(bob, 'resumed');
+        assert.equal(reads.at(-1), 'bob');
+        const updated = await bob.subscriptions.update(b.name, b.source, resumed.version);
+        await emit('updated', 89);
+        await done(bob, 'updated');
+        assert.equal(reads.at(-1), 'replacement');
+        await bob.subscriptions.remove(b.name, updated.version);
         assert.equal(sources.size, 0);
         const clock = await ada.subscriptions.add(`export default subscribe({
           name: 'daily', description: 'Weekdays', on: clock.events.daily({time:'09:00', timezone:'Asia/Shanghai'}),

@@ -3,9 +3,9 @@
  * 只输出形状，不序列化实例、示例、上下文或实现。没有返回契约时要求调用方收窄 unknown。
  */
 import { z } from "zod";
+import { action_directory, type ActionDirectory } from "./ActionDirectory.js";
 import { schema_type } from "../../application/SchemaType.js";
 import type { BlockAction, BlockDefinition } from "../index.js";
-import { value_schema, type BlockMethod } from "./Signature.js";
 
 /** 优先使用公开的输入声明。无法转换的自定义校验仍由 City 在执行时完成。 */
 function parameters(action: Pick<BlockAction, "input_schema">): string {
@@ -26,16 +26,23 @@ export function block_declarations(blocks: readonly BlockDefinition[]): string {
   const entries: string[] = [];
   for (const block of blocks) {
     if (block.name === "then" || block.name === "run_action") continue;
-    const metadata = block.constructor && Object.getOwnPropertyDescriptor(block.constructor, "metadata")?.value;
-    const methods: readonly BlockMethod[] = Array.isArray(metadata?.methods) ? metadata.methods : [];
-    const fields: string[] = [];
-    for (const [name, action] of Object.entries(block.actions ?? {})) {
-      if (name === "then") continue;
-      const method = methods.find(item => item.name === name);
-      const output = method ? schema_type(z.toJSONSchema(value_schema(method.result))) : "unknown";
-      fields.push(`      readonly ${JSON.stringify(name)}: (${parameters(action)}) => Promise<${output}>;`);
+    const actions = block.actions ?? {};
+    const directory = action_directory(block.name, Object.keys(actions));
+    function render(node: ActionDirectory, indent: string): string {
+      const fields: string[] = [];
+      for (const [key, child] of node) {
+        const field = `${indent}  readonly ${JSON.stringify(key)}: `;
+        if (typeof child !== "string") {
+          fields.push(`${field}${render(child, indent + "  ")};`);
+          continue;
+        }
+        const action = actions[child]!;
+        const output = action.output_schema ? schema_type(action.output_schema) : "unknown";
+        fields.push(`${field}(${parameters(action)}) => Promise<${output}>;`);
+      }
+      return `{\n${fields.join("\n")}\n${indent}}`;
     }
-    if (fields.length) entries.push(`    readonly ${JSON.stringify(block.name)}: {\n${fields.sort().join("\n")}\n    };`);
+    if (directory.size) entries.push(`    readonly ${JSON.stringify(block.name)}: ${render(directory, "    ")};`);
   }
   return `import "@downcity/city/block";\ndeclare module "@downcity/city/block" {\n  interface CityBlockActions {\n${entries.sort().join("\n")}\n  }\n}\n`;
 }

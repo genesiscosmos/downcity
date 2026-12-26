@@ -3,8 +3,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
 import type { CityBlockActions, BlockAction, BlockActionResult, BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
 
+import { action_directory, type ActionDirectory } from "./ActionDirectory.js";
 import { bind_package_events, bind_service } from "./Event.js";
-import { method_input, method_output, type BlockGet, type BlockMethod } from "./Signature.js";
+import { method_schemas, method_output, type BlockGet, type BlockMethod } from "./Signature.js";
 
 /** 城市句柄只借给正在执行的实例；回调不能把上次调用的身份带入下次调用。 */
 interface ActionScope {
@@ -23,23 +24,27 @@ async function invoke<T>(receiver: Block, context: BlockContext, run: () => T, c
   finally { scope.context = undefined; }
 }
 
-/** 点调用不缓存实例或方法。由统一入口为每次调用解析目标、校验参数并处理审批。 */
-function action_directory(run_action: BlockContext["city"]["blocks"]["run_action"]) {
-  const methods = Object.assign(Object.create(null), { run_action });
-  return new Proxy(methods, {
+/** 目录只负责选中原始 ID。实际调用重新检查作用域和注册状态，并经过统一审批。 */
+function block_methods(current: () => BlockContext["city"]) {
+  const run_action: BlockContext["city"]["blocks"]["run_action"] = input => current().blocks.run_action(input);
+  function bind(block: string, directory: ActionDirectory): object {
+    const methods = Object.create(null);
+    for (const [key, action] of directory) {
+      methods[key] = typeof action === "string" ? async (payload: BlockJsonValue = {}) => {
+        const result = await run_action({ block, action, payload });
+        if (!result.success) throw new Error(result.error || result.message || `Block action failed: ${block}.${action}`);
+        return result.data;
+      } : bind(block, action);
+    }
+    return Object.freeze(methods);
+  }
+  return new Proxy(Object.assign(Object.create(null), { run_action }), {
     get(target, block) {
       if (block === "run_action") return target.run_action;
       if (typeof block !== "string" || block === "then") return undefined;
-      return new Proxy(Object.create(null), {
-        get(_, action) {
-          if (typeof action !== "string" || action === "then") return undefined;
-          return async (payload: BlockJsonValue = {}) => {
-            const result = await run_action({ block, action, payload });
-            if (!result.success) throw new Error(result.error || result.message || `Block action failed: ${block}.${action}`);
-            return result.data;
-          };
-        },
-      });
+      const definition = current().blocks.get(block) as BlockDefinition | null;
+      if (!definition) throw new Error(`Block unavailable: ${block}`);
+      return bind(block, action_directory(block, Object.keys(definition.actions ?? {})));
     },
   }) as CityBlockActions & Pick<BlockContext["city"]["blocks"], "run_action">;
 }
@@ -53,8 +58,7 @@ function current_city(receiver: Block) {
     scope.context.call.abort_signal.throwIfAborted();
     return scope.context.city;
   }
-  const run_action: BlockContext["city"]["blocks"]["run_action"] = input => current().blocks.run_action(input);
-  return Object.freeze({ id: current().id, blocks: Object.freeze(action_directory(run_action)) });
+  return Object.freeze({ id: current().id, blocks: Object.freeze(block_methods(current)) });
 }
 
 const exposed = new WeakSet<object>();
@@ -207,11 +211,10 @@ export abstract class Block implements BlockDefinition {
     for (const method of metadata.methods as readonly BlockMethod[]) {
       const fn = Object.getOwnPropertyDescriptor(new.target.prototype, method.name)?.value;
       if (!exposed.has(fn)) throw new Error(`block_method_unavailable: ${method.name}`);
-      const zod = method_input(method);
       this.actions[method.name] = {
         description: method.description, access: method.access,
         ...(method.access === "write" ? { approval: "always" as const } : {}),
-        input_schema: { zod, json_schema: z.toJSONSchema(zod, { io: "input" }) as BlockJsonObject },
+        ...method_schemas(method),
         execute: async ({ input, context }: { input: BlockJsonValue; context: BlockContext }) => {
           check_active?.();
           const payload = input as BlockJsonObject;

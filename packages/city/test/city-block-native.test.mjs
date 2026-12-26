@@ -1,4 +1,5 @@
 /** 原生工程：通过公开管理入口验证版本审批、生命周期、嵌套调用及隔离的模拟网络。 */
+import { session_call_context } from '@downcity/type';
 import { ProjectStore } from '../bin/block/projects/ProjectStore.js';
 import { ProjectNetwork } from '../bin/block/projects/ProjectNetwork.js';
 import assert from 'node:assert/strict';
@@ -316,4 +317,21 @@ test('原生点调用：推断参数与结果，拒绝拼写错误，移除目�
   const failure = await total();
   assert.equal(failure.success,false);
   assert.match(failure.error,/calculator/);
+
+  // 同一份源码换成隔离执行，调用方重新预览仍能推断数字，且已安装实例按名称解析新目标。
+  const project = { ...make('calculator', 'add(a:number,b:number){return a+b}'), execution:'isolated' };
+  const inputs = { add: { a:1,b:2 } };
+  const preview = await city.blocks.preview({ project, inputs });
+  await city.blocks.install({ project, approved_version:preview.version });
+  await city.blocks.preview({ project:billing('calculator.add({a:price,b:tax})') });
+  assert.match((await total()).error, /generated_work_session_required/);
+  const agent = city.host.require_agent('ada');
+  const workspace = city.host.require_workspace(agent.id, 'demo');
+  const session = await agent.sessions.create({ workspace });
+  const restored = await city.host.block_runtime.run_action({
+    block:'billing', action:'total', payload:{price:100,tax:8},
+    site:{agent_id:agent.id, workspace, session_id:session.id, ...session_call_context(session), turn_id:'turn'},
+  });
+  assert.equal(restored.success,true,restored.error);
+  assert.equal(restored.data,108);
 });

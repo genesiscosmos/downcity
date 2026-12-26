@@ -24,6 +24,8 @@ export interface HookHost {
   can_deliver(): boolean;
   /** 投递前由 City 装配已有或按需创建的 Workspace。 */
   enter(workspace_id: string): Promise<WorkspaceRuntime>;
+  /** 保存订阅时从当前注册实例读取完整动作名，审批和可用性仍由目标校验处理。 */
+  action_names(block: string): string[];
   /** 检查规则指向的版本及其依赖，不读取事件内容。 */
   has_target(target: HookTarget): boolean;
   /** 只使用已持久化规则中的目标和当前 Session 的调用端口。 */

@@ -83,7 +83,10 @@ export function hook_actions(resolve: ResolveChatHooks): BlockActions {
       async execute({ context, input }) {
         const args = add.parse(input);
         resolve(context, args.workspace_id);
-        const { name, description, on, reads, instruction, code } = subscription_module(args.source);
+        const { name, description, on, reads, instruction, code } = subscription_module(args.source, block => {
+          const definition = context.city.blocks.get(block) as import("../block/index.js").BlockDefinition | null;
+          return Object.keys(definition?.actions ?? {});
+        });
         hook_rule.shape.on.parse(on);
         WorkerRuntime.validate(code);
         return { success: true, data: { name, description, on, reads, instruction: instruction ?? null } };

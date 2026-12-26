@@ -8,10 +8,10 @@
  * - 读与写的真实边界由 SandboxBoundaryJudgement 回答，本模块只负责动作编排与参数校验。
  */
 
+import { result_schema, path_explanation_schema, sandbox_schema } from "@/city/types/CityBlockData.js";
 import { create_action } from "@/block/index.js";
 import { action_result } from "../ActionResult.js";
 import { z } from "zod";
-import type { WorkspaceSandboxMount } from "@downcity/type/shell";
 import { judge_workspace_path_access } from "@/workspace/file/PathAccessRule.js";
 import { translate_sandbox_path } from "@/workspace/file/SandboxPathTranslation.js";
 import type { BlockContext } from "@/block/index.js";
@@ -58,8 +58,11 @@ async function sandbox_get(context: BlockContext): Promise<CityToolSandbox> {
   };
 }
 
+/** 挂载列表只返回快照中的 mounts 字段。 */
+const mounts_result = sandbox_schema.pick({ mounts: true });
+
 /** 列出显式授权进隔离环境的宿主目录。 */
-async function sandbox_list_mounts(context: BlockContext): Promise<{ mounts: readonly WorkspaceSandboxMount[] }> {
+async function sandbox_list_mounts(context: BlockContext): Promise<z.infer<typeof mounts_result>> {
   return { mounts: context.workspace?.shell?.describe_sandbox()?.mounts ?? [] };
 }
 
@@ -131,6 +134,7 @@ export function sandbox_actions() {
       returns: "available, backend, sandbox_id, workdir, mounts(host_path, sandbox_path, mode), network, read_scope, writable_roots, allowed_read_paths, denied_read_paths, denied_write_paths, policy_digest, persistent",
       access: "read",
       input_schema: z.strictObject({}),
+      output_schema: result_schema(sandbox_schema),
       execute: ({ context, action_name }) => action_result(action_name, () => sandbox_get(context)),
     }),
     "sandbox.list_mounts": create_action({
@@ -138,6 +142,7 @@ export function sandbox_actions() {
       returns: "mounts(host_path, sandbox_path, mode)",
       access: "read",
       input_schema: z.strictObject({}),
+      output_schema: result_schema(mounts_result),
       execute: ({ context, action_name }) => action_result(action_name, () => sandbox_list_mounts(context)),
     }),
     "sandbox.explain_path": create_action({
@@ -145,6 +150,7 @@ export function sandbox_actions() {
       returns: "allowed, resolved_path, intent, matched_mount, reason_code(allowed|outside_workspace|read_denied|write_denied|invalid_path), reason",
       access: "read",
       input_schema: explain_path_input,
+      output_schema: result_schema(path_explanation_schema),
       execute: ({ context, input, action_name }) => action_result(action_name, () => sandbox_explain_path(context, input)),
     }),
   };

@@ -5,6 +5,7 @@
 import ts from "typescript";
 import { z } from "zod";
 import { dependency, project_id } from "../block/projects/BlockProject.js";
+import { action_directory, type ActionDirectory } from "../block/authoring/ActionDirectory.js";
 import type { BlockJsonValue } from "../block/index.js";
 
 export const subscription_source = z.string().min(1).max(16384);
@@ -61,7 +62,22 @@ function event_source(node: ts.Expression) {
   return { ...input, watch: `${block}.${action}` };
 }
 
-export function subscription_module(source: string) {
+/** 每个源码路径与其实际读取目标一并保存，不持久化实例或可执行代码。 */
+export const subscription_bindings = z.array(dependency.extend({ path: dependency.shape.action })).max(8);
+
+/** 安装和预览使用当前目录。优先保留完整 ID，包括显式写出的重复前缀。 */
+function resolve_path(block: string, path: string, names: string[]): string {
+  if (names.includes(path)) return path;
+  let node: ActionDirectory | string | undefined = action_directory(block, names);
+  for (const part of path.split(".")) {
+    if (!node || typeof node === "string") return path;
+    node = node.get(part);
+  }
+  return typeof node === "string" ? node : path;
+}
+
+/** 无目录时只按源码解析，兼容未保存绑定的订阅，也供纯静态检查使用。 */
+export function subscription_module(source: string, targets?: ((block: string) => string[]) | z.infer<typeof subscription_bindings>) {
   const file = ts.createSourceFile("subscription.ts", subscription_source.parse(source), ts.ScriptTarget.ES2022, true);
   const statement = file.statements[0];
   if (file.statements.length !== 1 || !statement || !ts.isExportAssignment(statement) || statement.isExportEquals
@@ -85,8 +101,8 @@ export function subscription_module(source: string) {
     if (ts.isCallExpression(node)) {
       const path = path_of(node.expression);
       if (path[0] === "city" && path[1] === "blocks") {
-        if (path.length !== 4) throw new Error("subscription_static_read_required");
-        const item = dependency.parse({ block: path[2], action: path[3] });
+        if (path.length < 4) throw new Error("subscription_static_read_required");
+        const item = dependency.parse({ block: path[2], action: path.slice(3).join(".") });
         reads.set(`${item.block}.${item.action}`, item);
       }
       if (path.join(".") === "agent.run") {
@@ -101,9 +117,37 @@ export function subscription_module(source: string) {
   }
   inspect(execute);
   if (reads.size > 8 || instructions.size > 1) throw new Error("subscription_scope_exceeded");
+  // 同一属性不能同时是函数和分组。预览即报错，不受两次读取的先后顺序影响。
+  for (const key of reads.keys()) {
+    if ([...reads.keys()].some(other => other.startsWith(`${key}.`))) throw new Error("subscription_read_path_conflict");
+  }
   const instruction = [...instructions][0];
-  const ports = [...reads.values()].map(({ block, action }) =>
-    `blocks[${JSON.stringify(block)}] ??= Object.create(null); blocks[${JSON.stringify(block)}][${JSON.stringify(action)}] = (payload: any = {}) => read({block:${JSON.stringify(block)}, action:${JSON.stringify(action)}, payload});`);
+  // 旧绑定按源码路径匹配，缺失、重复或跨目标替换均拒绝，不能退回新目录猜测。
+  if (Array.isArray(targets) && targets.length !== reads.size) throw new Error("subscription_binding_mismatch");
+  const bindings = [...reads.values()].map(({ block, action: path }) => {
+    let action = path;
+    if (typeof targets === "function") action = resolve_path(block, path, targets(block));
+    else if (targets) {
+      const saved = targets.find(item => item.block === block && item.path === path);
+      if (!saved || (saved.action !== path && saved.action !== `${block}.${path}`)) throw new Error("subscription_binding_mismatch");
+      action = saved.action;
+    }
+    return { block, path, action: dependency.shape.action.parse(action) };
+  });
+  const ports: string[] = [];
+  const groups = new Set<string>();
+  for (const { block, action, path } of bindings) {
+    let target = "blocks";
+    const parts = [block, ...path.split(".")];
+    for (const part of parts.slice(0, -1)) {
+      target += `[${JSON.stringify(part)}]`;
+      if (groups.has(target)) continue;
+      groups.add(target);
+      ports.push(`${target} = Object.create(null);`);
+    }
+    const leaf = `${target}[${JSON.stringify(parts.at(-1))}]`;
+    ports.push(`${leaf} = (payload: any = {}) => read({block:${JSON.stringify(block)}, action:${JSON.stringify(action)}, payload});`);
+  }
   // Worker 只返回 done/ask。最终交给模型的指令由宿主从模块取回，绝不信任脚本返回的指令。
   const code = `
     const blocks: any = Object.create(null);
@@ -120,5 +164,5 @@ export function subscription_module(source: string) {
     const context = { event: data.fields, agent, city: { blocks } };
     const value = await subscriber.execute(context);
     return requested ? { kind: "ask", data: payload } : { kind: "done", value: value ?? null };`;
-  return { name, description, on, reads: [...reads.values()], code, instruction };
+  return { name, description, on, bindings, reads: bindings.map(({ block, action }) => ({ block, action })), code, instruction };
 }

@@ -6,6 +6,7 @@
  * - 身份读取统一上下文，时间在查询时生成，不读取文件系统、不访问网络。
  */
 
+import { result_schema, env_schema } from "@/city/types/CityBlockData.js";
 import { create_action } from "@/block/index.js";
 import { action_result } from "../ActionResult.js";
 import { z } from "zod";
@@ -41,6 +42,7 @@ export function env_actions() {
     + "workspace_path, model_id, timezone, now, current_date",
       access: "read",
       input_schema: z.strictObject({}),
+      output_schema: result_schema(env_schema),
       execute: ({ context, action_name }) => action_result(action_name, () => env_get(context)),
     }),
   };

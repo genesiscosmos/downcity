@@ -52,7 +52,7 @@ export interface BlockMethod {
 }
 
 /** 每一层对象都拒绝额外键，数组递归检查每一项。 */
-export function value_schema(shape: BlockShape): z.ZodType {
+function value_schema(shape: BlockShape): z.ZodType {
   if (typeof shape === "string") return scalars[shape];
   if ("nullable" in shape) return value_schema(shape.nullable).nullable();
   if ("choices" in shape) return z.enum(shape.choices);
@@ -71,6 +71,15 @@ export function fields_schema(fields: readonly BlockField[]) {
 /** 两种执行方式必须使用同一个严格对象契约。 */
 export function method_input(method: BlockMethod) {
   return fields_schema(method.parameters);
+}
+
+/** 注册时从同一份方法签名导出两端契约，使调用方无需识别目标的运行环境。 */
+export function method_schemas(method: BlockMethod) {
+  const zod = method_input(method);
+  return {
+    input_schema: { zod, json_schema: z.toJSONSchema(zod, { io: "input" }) as BlockJsonObject },
+    output_schema: z.toJSONSchema(value_schema(method.result)) as BlockJsonObject,
+  };
 }
 
 /** 校验解开 Promise 后的业务数据。 */

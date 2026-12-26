@@ -90,15 +90,19 @@ export class SubscriptionRuntime {
           }
           if (previous && previous.rule.workspace_id !== rule.workspace_id) throw new Error("hook_workspace_mismatch");
           // 暂停旧版本不依赖事件源是否仍在线；暂停期间提交的新源码仍须通过完整校验。
-          const changed_source = source !== undefined && source !== old_source;
-          if (source !== undefined) {
-            const module = subscription_module(source);
+          const toggle = previous && old_source === source && !!previous.rule.paused !== !!rule.paused;
+          const rebind = source !== undefined && !toggle;
+          if (typeof rule.action === "object" && "subscription" in rule.action) {
+            // 调用方提供的绑定不能作为授权依据。只有暂停和恢复可继承已存目标。
+            const saved = typeof old_action === "object" && "subscription" in old_action ? old_action.bindings : undefined;
+            const module = subscription_module(rule.action.subscription, toggle ? saved : this.host.action_names);
+            rule.action.bindings = module.bindings;
             if (module.name !== rule.id || !isDeepStrictEqual(module.on, rule.on) || rule.filter || rule.deadline) {
               throw new Error("subscription_binding_mismatch");
             }
-            if (changed_source) WorkerRuntime.validate(module.code);
+            if (rebind) WorkerRuntime.validate(module.code);
           }
-          if (!rule.paused || changed_source) {
+          if (!rule.paused || rebind) {
             this.check(rule);
             if (is_clock(rule.on) && rule.on.watch === "clock.at" && Date.parse(rule.on.at) <= Date.now()) throw new Error("hook_time_passed");
           }

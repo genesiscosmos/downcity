@@ -7,6 +7,7 @@
  * - create 由宿主持久化并注册，跨 Agent 协作由 Session Block 管理。
  */
 
+import { result_schema, agent_summary_schema } from "@/city/types/CityBlockData.js";
 import { create_action } from "@/block/index.js";
 import { normalize_agent_role } from "@downcity/type";
 import type { BlockContext, BlockAgentHandle } from "@/block/index.js";
@@ -15,6 +16,11 @@ import { action_result, CityActionError } from "../ActionResult.js";
 import { z } from "zod";
 import { model_reference_schema } from "../model-reference.js";
 import type { CityCreateAgent } from "@/city/types/CityCreateAgent.js";
+
+/** 成功回执中的 agent 字段及其摘要。 */
+const agent_result = z.strictObject({ agent: agent_summary_schema });
+/** 成功回执中的 agents 字段及其摘要。 */
+const agents_result = z.strictObject({ agents: z.array(agent_summary_schema) });
 
 /** 把 Agent 投影为模型可读摘要。 */
 function describe_agent(
@@ -32,7 +38,7 @@ function describe_agent(
 }
 
 /** 列出当前 City 可见的全部 Agent。 */
-async function agent_list(context: BlockContext): Promise<{ agents: CityToolAgentSummary[] }> {
+async function agent_list(context: BlockContext): Promise<z.infer<typeof agents_result>> {
   return { agents: context.city.agents.list().map((agent) => describe_agent(context, agent)) };
 }
 
@@ -46,7 +52,7 @@ const create_agent_input = z.strictObject({
 });
 
 /** 创建前请求用户审批；宿主拥有持久化、模型装配和注册生命周期。 */
-async function agent_create(context: BlockContext, args: z.infer<typeof create_agent_input>, create_agent?: CityCreateAgent): Promise<{ agent: CityToolAgentSummary }> {
+async function agent_create(context: BlockContext, args: z.infer<typeof create_agent_input>, create_agent?: CityCreateAgent): Promise<z.infer<typeof agent_result>> {
   if (!create_agent) {
     throw new CityActionError({
       code: "unsupported_action",
@@ -72,6 +78,7 @@ export function agent_actions(create_agent?: CityCreateAgent) {
       returns: "agents(agent_id, name, role?, description, model, is_current)",
       access: "read",
       input_schema: z.strictObject({}),
+      output_schema: result_schema(agents_result),
       execute: ({ context, action_name }) => action_result(action_name, () => agent_list(context)),
     }),
     "agent.create": create_action({
@@ -79,6 +86,7 @@ export function agent_actions(create_agent?: CityCreateAgent) {
       returns: "agent(agent_id, name, role?, description, model, is_current)",
       access: "write", approval: true,
       input_schema: create_agent_input,
+      output_schema: result_schema(agent_result),
       execute: ({ context, input, action_name }) => action_result(action_name, () => agent_create(context, input, create_agent)),
     }),
   };

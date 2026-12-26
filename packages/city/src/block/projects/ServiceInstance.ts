@@ -5,10 +5,10 @@ import { listen_socket } from "./ProjectSocket.js";
 import type { NetworkPort } from "./ProjectNetwork.js";
 import { ServiceRuntime } from "./ServiceRuntime.js";
 import { event_channels } from "../authoring/Event.js";
-import { method_input, method_output, type BlockMethod } from "../authoring/Signature.js";
+import { method_input, method_output, method_schemas, type BlockMethod } from "../authoring/Signature.js";
 import { set_block_origin } from "../BlockOrigin.js";
 import type { BlockActions, BlockContext, BlockDefinition, BlockJsonObject, BlockJsonValue } from "../index.js";
-import { project_version, schema } from "./BlockProject.js";
+import { project_version } from "./BlockProject.js";
 import { service_program } from "./ServiceWorker.js";
 
 const frame_schema = z.strictObject({
@@ -75,7 +75,7 @@ export class ServiceInstances {
     // 工程的公开入口由 BlockProjects 统一绑定 Work Session 和版本检查。
     if (!project_actions && !preview) for (const signature of plan.methods) {
       actions[signature.name] = {
-        access: signature.access, description: signature.description, input_schema: schema(method_input(signature)),
+        access: signature.access, description: signature.description, ...method_schemas(signature),
         execute: async ({ input, context }: { input: BlockJsonValue; context: BlockContext }) => {
           const payload = input as BlockJsonObject;
           const data = await call(signature.name, [payload], signature, context.call.abort_signal);

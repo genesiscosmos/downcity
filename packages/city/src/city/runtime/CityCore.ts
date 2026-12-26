@@ -733,9 +733,10 @@ export class CityCore implements CityRuntime {
     }
     const open_sessions = this.open_sessions;
     const hooks = new SubscriptionRuntime(agent, this.storage, this.clock, {
+      action_names: block => Object.keys(this.blocks.get(block)?.actions ?? {}),
       execute: async (target, input, context) => {
         if ("subscription" in target) {
-          const program = subscription_module(target.subscription);
+          const program = subscription_module(target.subscription, target.bindings);
           const check = () => {
             this.assert_active();
             context.abort_signal.throwIfAborted();
@@ -764,7 +765,7 @@ export class CityCore implements CityRuntime {
       ready: Promise.all([this.clock_ready, this.projects.ready]).then(() => undefined),
       has_target: target => {
         if ("subscription" in target) {
-          for (const read of subscription_module(target.subscription).reads) assert_readable(this.blocks.get(read.block), read.action);
+          for (const read of subscription_module(target.subscription, target.bindings).reads) assert_readable(this.blocks.get(read.block), read.action);
           return true;
         }
         return "block" in target ? !!resolve_target(this.blocks, target) : !!this.host_executor;
