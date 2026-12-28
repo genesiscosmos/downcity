@@ -1,6 +1,6 @@
 /** v17→v18 显式离线入口；只在全部写者已停止并获用户授权时发布或恢复。 */
 import { parse_arguments } from "./migrate-session-sqlite-v12.mjs";
-import { load_runtime } from "./lib/session-runtime.mjs";
+import { load_runtime } from "./lib/session-v18-runtime.mjs";
 import { load_runtime as load_historical } from "./lib/session-v17-runtime.mjs";
 import * as migration from "./lib/session-v18-migration.mjs";
 import { diagnostic } from "./lib/session-v8-files.mjs";
@@ -18,7 +18,7 @@ try {
   const input = parse_arguments(process.argv.slice(2));
   if (input.help) console.log(help);
   else {
-    const runtime = await load_runtime(true);
+    const runtime = await load_runtime();
     const historical = await load_historical();
     const { mode, root_path, batch_path } = input;
     const result = mode === "preflight" ? (batch_path ? migration.plan_batch(root_path, batch_path, runtime, historical) : migration.preflight(root_path, runtime, historical))

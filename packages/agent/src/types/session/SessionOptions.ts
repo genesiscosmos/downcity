@@ -64,6 +64,8 @@ export interface AgentManagedSession extends AgentSession {
  * 本地 Session 构造参数。
  */
 export interface SessionOptions extends SessionDescriptor {
+  /** 宿主端口工厂与模型配置分离，执行画像不能替换审批来源。 */
+  open_interactions?: import("../agent/AgentWorkHost.js").AgentWorkHost["open_interactions"];
   /** 在程序真正开始时读取当前宿主端口，避免持有已卸载 City 的执行权限。 */
   get_program_executor?: () => import("@downcity/type").SessionProgramExecutor | undefined;
   /** 在任何输入初始化 await 前同步取得租约，完整 Turn 结算后释放；读取不调用。 */

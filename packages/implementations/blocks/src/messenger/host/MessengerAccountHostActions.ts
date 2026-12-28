@@ -1,6 +1,6 @@
 /** Messenger Desktop Bot Account、Conversation 与 Runtime 管理 Actions。 */
 
-import { is_messenger_access_mode, type GroupDecisionOption } from "@/messenger/types/MessengerAccess.js";
+import { is_messenger_access_mode, type GroupDecisionOption } from "../types/MessengerAccess.js";
 import type {
   BlockJsonObject,
   BlockJsonValue,
@@ -13,16 +13,16 @@ import {
   serialize_messenger_accounts_config,
   to_messenger_account_view,
   update_messenger_account,
-} from "@/messenger/accounts/MessengerAccountConfig.js";
-import { is_model_reference, same_model, SESSION_KIND_CHANNEL, SESSION_TYPE_CHAT } from "@downcity/type";
-import type { MessengerRuntime } from "@/messenger/runtime/MessengerRuntime.js";
+} from "../accounts/MessengerAccountConfig.js";
+import { is_model_reference, same_model } from "@downcity/type";
+import type { MessengerRuntime } from "../runtime/MessengerRuntime.js";
 import type {
   MessengerAccountDetailSnapshot,
   MessengerDesktopSnapshot,
-} from "@/messenger/types/MessengerDesktop.js";
-import { MessengerAccessService } from "@/messenger/access/MessengerAccessService.js";
+} from "../types/MessengerDesktop.js";
+import { MessengerAccessService } from "../access/MessengerAccessService.js";
 import type { MessengerAccountMutations } from "./MessengerAccountMutations.js";
-import type { FeishuAppRegistrationService } from "@/messenger/accounts/FeishuAppRegistration.js";
+import type { FeishuAppRegistrationService } from "../accounts/FeishuAppRegistration.js";
 
 /** 注册 Messenger Block 的 Desktop 业务 Actions。 */
 export function register_messenger_account_host_actions(
@@ -204,15 +204,12 @@ export function register_messenger_account_host_actions(
       if (!account) throw new Error(`Messenger Account not found: ${current.account_id}`);
       return await resolve_runtime().agent_resources.with_agent(agent_id, async () => {
       const next_session = route_changed
-        ? await context.system.create_agent_session({
-            agent_id,
-            type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
-          })
+        ? await resolve_runtime().create_channel(agent_id)
         : undefined;
       return as_json(resolve_runtime().update_conversation({
         conversation_id,
         agent_id,
-        ...(next_session ? { session_id: next_session.session_id } : {}),
+        ...(next_session ? { session_id: next_session.id } : {}),
       }));
       });
     },
@@ -228,13 +225,10 @@ export function register_messenger_account_host_actions(
       );
       if (!account) throw new Error(`Messenger Account not found: ${current.account_id}`);
       return await resolve_runtime().agent_resources.with_agent(current.agent_id, async () => {
-      const session = await context.system.create_agent_session({
-        agent_id: current.agent_id,
-        type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
-      });
+      const session = await resolve_runtime().create_channel(current.agent_id);
       return as_json(resolve_runtime().update_conversation({
         conversation_id,
-        session_id: session.session_id,
+        session_id: session.id,
       }));
       });
     },
@@ -290,7 +284,7 @@ async function create_snapshot(
   return {
     accounts: config.accounts.map((account) =>
       to_messenger_account_view(account, runtime.get_account_state(account.account_id))),
-    agents: await context.system.list_agents(),
+    agents: await runtime.agent_resources.list_agents(),
   };
 }
 
@@ -303,7 +297,7 @@ async function create_detail(
   const config = read_messenger_accounts_config(context.config.get());
   const account = config.accounts.find((item) => item.account_id === account_id);
   if (!account) throw new Error(`Messenger Account not found: ${account_id}`);
-  const management = await context.system.interaction_management_snapshot();
+  const management = await runtime.interaction.management_snapshot();
   const access = new MessengerAccessService({ data_path: context.storage.path }).snapshot(account);
   return {
     interaction_management: {

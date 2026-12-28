@@ -7,6 +7,8 @@ import path from "node:path";
 import { build } from "esbuild";
 import ts from "typescript";
 import { host_source, validate_block_name } from "./CompileBlock.js";
+import { explicit_contract } from "./ExplicitContract.js";
+import { native_modules } from "./NativeModules.js";
 import { inspect_block } from "./InspectBlock.js";
 
 /** 可信源码编译参数。 */
@@ -23,8 +25,13 @@ export interface BlockPackageInput {
 
 /** 与编辑器使用同一份公开 SDK 声明；只在隔离单文件环境中使用虚拟声明。 */
 function package_program(entry: string, types: readonly string[], sdk?: string, declarations?: string) {
+  const paths = sdk ? Object.fromEntries(Object.entries(native_modules).map(([name, target]) =>
+    [name, [path.resolve(path.dirname(sdk), "..", `${target}.d.ts`)]],
+  )) : {};
   const options: ts.CompilerOptions = {
-    ...(sdk ? { paths: { "@downcity/city/block": [sdk] } } : {}),
+    // 依赖声明中的三斜线 node 引用与宿主共享一份全局定义。
+    ...(sdk && types[0] ? { typeRoots: [path.dirname(path.dirname(types[0]))] } : {}),
+    ...(sdk ? { lib: ["lib.es2022.d.ts", "lib.decorators.d.ts"], paths } : {}),
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
     strict: true, noEmit: true, noUncheckedSideEffectImports: true, types: [...types], allowImportingTsExtensions: true,
   };
@@ -47,7 +54,7 @@ function package_program(entry: string, types: readonly string[], sdk?: string, 
       if (text !== undefined) allowed.add(path.resolve(filename));
       return text;
     };
-    ts.createProgram([sdk], options, trusted);
+    ts.createProgram(Object.values(paths).flat(), options, trusted);
     const root = path.dirname(entry) + path.sep;
     const accepts = (file: string) => path.resolve(file).startsWith(root) || allowed.has(path.resolve(file));
     host.readFile = file => accepts(file) ? read(file) : undefined;
@@ -61,7 +68,23 @@ function package_program(entry: string, types: readonly string[], sdk?: string, 
 }
 
 /** 要求直接导入 SDK 符号，避免把同名业务函数误判为公开接口。 */
-function entry_class(file: ts.SourceFile) {
+function entry_class(entry: ts.SourceFile, checker: ts.TypeChecker) {
+  // 允许入口直接转出工程内的业务类。只接受静态命名导出，不解析工厂或依赖中的实现。
+  let file = entry;
+  let selected: ts.ClassDeclaration | undefined;
+  for (const statement of entry.statements) {
+    if (!ts.isExportDeclaration(statement) || !statement.moduleSpecifier || !ts.isStringLiteral(statement.moduleSpecifier)
+      || !statement.moduleSpecifier.text.startsWith("./src/") || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue;
+    const item = statement.exportClause.elements.find(element => element.name.text === "default");
+    if (!item || item.isTypeOnly || statement.isTypeOnly) continue;
+    const symbol = checker.getSymbolAtLocation(item.name);
+    const target = symbol && checker.getAliasedSymbol(symbol).valueDeclaration;
+    if (!target || !ts.isClassDeclaration(target) || target.getSourceFile().isDeclarationFile
+      || !target.getSourceFile().fileName.startsWith(path.join(path.dirname(entry.fileName), "src") + path.sep))
+      throw new Error("block_entry_required");
+    selected = target;
+    file = target.getSourceFile();
+  }
   const bindings = new Set<string>();
   for (const node of file.statements) {
     if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier)
@@ -71,7 +94,7 @@ function entry_class(file: ts.SourceFile) {
       for (const item of imports.elements) if (!item.propertyName && !item.isTypeOnly) bindings.add(item.name.text);
     }
   }
-  const cls = file.statements.find(node => ts.isClassDeclaration(node)
+  const cls = selected ?? file.statements.find(node => ts.isClassDeclaration(node)
     && node.modifiers?.some(mod => mod.kind === ts.SyntaxKind.DefaultKeyword));
   if (!cls || !ts.isClassDeclaration(cls) || !cls.name || cls.name.text === "Object" || !bindings.has("Block")
     || cls.modifiers?.some(mod => mod.kind === ts.SyntaxKind.AbstractKeyword)
@@ -81,7 +104,9 @@ function entry_class(file: ts.SourceFile) {
   }
   for (const member of cls.members) {
     if (!ts.canHaveDecorators(member) || !ts.getDecorators(member)?.length) continue;
-    const required = ts.isPropertyDeclaration(member) ? ["Event", "event"] : ["action"];
+    const call = ts.getDecorators(member)![0]!.expression;
+    const required = ts.isPropertyDeclaration(member) ? (cls.members.some(ts.isConstructorDeclaration) ? ["event"] : ["Event", "event"])
+      : ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === "hook" ? ["hook"] : ["action"];
     if (required.some(name => !bindings.has(name))) throw new Error(`block_sdk_import_required: ${required.join(", ")}`);
   }
   return cls;
@@ -101,9 +126,11 @@ export async function compile_package(input: BlockPackageInput, sdk?: string) {
   if (!/\.m?ts$/u.test(entry) || /\.d\.m?ts$/u.test(entry)) throw new Error("block_entry_invalid");
   const program = package_program(entry, input.types ?? [], sdk, input.declarations);
   const file = program.getSourceFile(entry)!;
-  const cls = entry_class(file);
+  const cls = entry_class(file, program.getTypeChecker());
   const sources = new Set(program.getSourceFiles().filter(source => !program.isSourceFileDefaultLibrary(source)));
-  const plan = inspect_block(cls, program.getTypeChecker(), "new", sources);
+  const explicit = explicit_contract(cls, name);
+  const inferred = explicit ? undefined : inspect_block(cls, program.getTypeChecker(), "native", sources);
+  const plan = explicit ?? inferred!;
   const result = await build({
     absWorkingDir: path.dirname(entry), entryPoints: [entry],
     // 包含入口在内的本地模块必须来自同一份检查快照，避免再次读盘或混入同名旧 JS。
@@ -113,7 +140,7 @@ export async function compile_package(input: BlockPackageInput, sdk?: string) {
         builder.onLoad({ filter: /.*/, namespace: "file" }, ({ path: filename }) => {
           const source = program.getSourceFile(filename);
           if (!source || source.isDeclarationFile) throw new Error(`block_source_unchecked: ${filename}`);
-          const contents = source === file ? host_source(name, source.text, plan) : source.text;
+          const contents = source === cls.getSourceFile() && inferred ? host_source(name, source.text, inferred) : source.text;
           return { contents, loader: "ts", resolveDir: path.dirname(filename) };
         });
       },

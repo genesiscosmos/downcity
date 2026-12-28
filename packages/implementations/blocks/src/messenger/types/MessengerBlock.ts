@@ -7,7 +7,7 @@
  * - 字段全部保持 Json 兼容，避免把函数或运行时私有对象塞进 block 点。
  */
 
-import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
+import type { MessengerDispatchChannel } from "./MessengerDispatcher.js";
 
 /**
  * messenger 入站附件类型。

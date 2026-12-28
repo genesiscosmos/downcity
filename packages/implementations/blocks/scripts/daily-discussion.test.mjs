@@ -91,7 +91,8 @@ async function discussion(t, late, cross_day = false) {
       final.resolve(value);
     }
   }, { handler_id: "issue_ready" });
-  const city = new City({ name: "test", agents, workspaces: [workspace], storage: new LocalStorageProvider(root),
+  const messenger = new MessengerBlock();
+  const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents, workspaces: [workspace], storage: new LocalStorageProvider(root),
     blocks: [{ name: "discussion", title: "Discussion", description: "Report fixture", actions: {},
       session_hooks: { effect: { [SESSION_HOOK_POINTS.turn_committed]: [completed] } } }],
   }).host;
@@ -102,7 +103,6 @@ async function discussion(t, late, cross_day = false) {
   });
   await city.blocks.settled();
   const issue = "release:Asia/Shanghai:2026-12-18";
-  const messenger = new MessengerBlock();
   await city.blocks.add(messenger);
   await city.blocks.settled();
   const runtime = messenger.runtime;

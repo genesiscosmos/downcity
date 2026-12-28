@@ -112,20 +112,5 @@ export interface FeishuSenderIdentity {
   idType?: "open_id" | "user_id" | "union_id";
 }
 
-/**
- * 飞书下载后的本地附件结构。
- */
-export interface FeishuDownloadedAttachment {
-  /**
-   * 统一附件类型。
-   */
-  type: "document" | "photo" | "voice" | "audio" | "video";
-  /**
-   * 本地绝对路径。
-   */
-  path: string;
-  /**
-   * 可选说明文本。
-   */
-  desc?: string;
-}
+/** 飞书附件与其他渠道共享同一账号级暂存结构。 */
+export type FeishuDownloadedAttachment = import("../../../runtime/InboundFiles.js").InboundFile;

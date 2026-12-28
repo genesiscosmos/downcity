@@ -1,4 +1,6 @@
 /** 本机共享宿主客户端的身份、传输与启动选择协议，不包含 City/DB 的所有权。 */
+import type { NativeView } from '../resources/NativeView.js';
+import type { PageConfirmation } from '../resources/PageConfirmation.js';
 import type { CityHostState } from "../../city/host/CityHostRegistry.js";
 
 /** 本机事件连接，握手完成后持续接收同一会话的变更。 */
@@ -27,7 +29,7 @@ export interface LocalHostTransport {
   /** 只读发现当前根的宿主，不创建租约或业务存储。 */
   discover(root_path: string): Promise<CityHostState | null>;
   /** 按已发现实例和根身份请求；取消等待不等于取消已接受业务。 */
-  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal, watch?: LocalWatch): Promise<unknown>;
+  request(state: CityHostState, root_path: string, method: string, input: Record<string, unknown>, timeout_ms: number, signal?: AbortSignal, watch?: LocalWatch, confirm?: PageConfirmation, view?: NativeView): Promise<unknown>;
 }
 
 /** 连接策略明确区分离线和宿主不可达，后者禁止本地 fallback。 */
@@ -46,6 +48,10 @@ export interface LocalHostClientOptions {
 
 /** 单次业务请求的等待策略。 */
 export interface LocalHostCallOptions {
+  /** Native confirmation bound to the current page operation. */
+  confirm?: PageConfirmation;
+  /** 只接收当前内置页面调用产生的原生交互。 */
+  view?: NativeView;
   /** 本次调用时限，默认 30 秒。 */
   timeout_ms?: number;
   /** 取消本次等待，不关闭同客户端其他请求。 */

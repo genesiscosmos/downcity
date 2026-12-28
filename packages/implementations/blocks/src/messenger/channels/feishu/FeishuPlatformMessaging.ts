@@ -7,12 +7,12 @@
  */
 
 import fs from "fs-extra";
-import path from "path";
+import path from "node:path";
 import { outbound_http_fetch } from "@downcity/city/http";
 import type {
   FeishuMessagePayloadType,
-} from "@/messenger/channels/feishu/types/FeishuChannel.js";
-import type { MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
+} from "./types/FeishuChannel.js";
+import type { MessengerAttachmentBlock } from "../../types/MessengerContent.js";
 import type { FeishuSdkClient } from "./types/FeishuSdk.js";
 
 /**

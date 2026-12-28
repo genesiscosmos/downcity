@@ -1,6 +1,6 @@
 {
   "name": "@downcity/city",
-  "version": "1.5.64",
+  "version": "1.5.65",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/genesiscosmos/downcity.git",
@@ -88,6 +88,10 @@
       "types": "./bin/shell/index.d.ts",
       "import": "./bin/shell/index.js"
     },
+    "./sqlite": {
+      "types": "./bin/local/database/LocalDatabase.d.ts",
+      "import": "./bin/local/database/LocalDatabase.js"
+    },
     "./http": {
       "types": "./bin/http/OutboundHttp.d.ts",
       "import": "./bin/http/OutboundHttp.js"
@@ -107,11 +111,13 @@
   "license": "MIT",
   "dependencies": {
     "@downcity/agent": "workspace:^",
+    "@downcity/database-sqlite": "workspace:^",
     "@downcity/downtown": "workspace:^",
     "@downcity/icons": "workspace:^",
     "@downcity/type": "workspace:*",
     "@downcity/workspace-ssh": "workspace:*",
     "@larksuiteoapi/node-sdk": "^1.73.3",
+    "@napi-rs/keyring": "2.1.3",
     "@types/node": "^25.9.1",
     "commander": "^15.0.0",
     "dotenv": "^17.4.2",

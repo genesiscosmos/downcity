@@ -33,16 +33,29 @@ export interface BlockInteractionResponse {
 }
 
 /** 受信Block可使用的交互集合能力。 */
-export interface BlockInteractionHost extends BlockInteractionManagementHost {
+export interface BlockInteractionHost {
   /** 读取指定主体全部当前可处理请求，只读不启动模型。 */
   list_agent_interactions(input: { /** 原请求所属Agent。 */ agent_id: string }): Promise<JsonValue>;
-  /** 订阅原主体已提交的交互变化；不补发历史，调用方负责撤销订阅。 */
-  subscribe_agent_interactions(input: {
-    /** 原请求所属主体。 */
-    agent_id: string;
-    /** 只读变化快照，不提供执行或审批权限。 */
-    listener: (change: JsonValue) => void;
-  }): () => void;
-  /** 在原Session回应公开问题或审批，不能提交私密输入；Messenger 需要认证对象能力及当前授权。 */
+  /** 在原Session回应公开问题或审批，不能提交私密输入；仅 Inbox 宿主入口使用。 */
   respond_agent_interaction(input: BlockInteractionResponse): Promise<JsonValue>;
+}
+
+/** 受信渠道观察到的会话请求，原始引用用于区分不同轮次的同名请求。 */
+export interface ChannelInteractionItem {
+  /** 原始会话和轮次。 */ readonly reference: BlockInteractionReference;
+  /** 提交时需重新核对的请求快照。 */ readonly interaction: import('@downcity/type').SessionAgentInteraction;
+  /** 原会话是否仍有等待者。 */ readonly can_respond: boolean;
+}
+
+/** 仅绑定给拥有平台身份验证职责的渠道实例；不经模型 Action 目录。 */
+export interface ChannelInteraction extends BlockInteractionManagementHost {
+  /** 仅读取指定 Agent 的待处理 Session 请求，不含 Block 私密表单。 */
+  list(input: { /** 所属 Agent。 */ agent_id: string }): Promise<ChannelInteractionItem[]>;
+  /** 按 Agent 订阅变更，未带快照时重新读取待办。 */
+  subscribe(input: {
+    /** 所属 Agent。 */ agent_id: string;
+    /** 单项更新附带原始请求，其余事件使当前列表失效。 */ listener(item?: ChannelInteractionItem): void;
+  }): () => void;
+  /** 以平台用户身份提交已展示的原请求。 */
+  respond(input: BlockInteractionResponse & Required<Pick<BlockInteractionResponse, 'actor' | 'request_snapshot'>>): Promise<void>;
 }

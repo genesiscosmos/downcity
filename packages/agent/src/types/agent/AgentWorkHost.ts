@@ -7,6 +7,11 @@ import type { Agent } from "@/agent/Agent.js";
 
 /** 随容器绑定建立、解绑时释放的工作协作能力。 */
 export interface AgentWorkHost {
+  /** 只给宿主交互服务提供当前主体的历史查询，不暴露其余 Session 存储能力。 */
+  bind_interaction_reader?: (read: (query?: import("../store/SessionStore.js").SessionInteractionQuery) =>
+    Promise<import("./AgentInteractions.js").AgentInteraction[]>) => void;
+  /** City 为实际执行对象绑定独立的交互分区；脱离 City 的 Agent 使用本地分区。 */
+  open_interactions?: (owner: object, options: ConstructorParameters<typeof import("../../session/messages/SessionInteractions.js").SessionInteractions>[0]) => import("../../session/messages/SessionInteractions.js").SessionInteractions;
   /** 仅绑定给当前 Agent 的规则集合；不提供跨主体管理入口。 */
   readonly hooks?: import("./AgentHook.js").AgentHooks;
   /** 绑定当前 Agent 的持久 TypeScript 订阅集合，独立运行时可不提供。 */

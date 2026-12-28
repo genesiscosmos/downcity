@@ -6,7 +6,7 @@
  * - 把“平台原始 message_type”和“Agent 侧附件语义类型”拆开，避免后续多模态扩展时耦合。
  */
 
-import type { FeishuAttachmentType } from "@/messenger/types/FeishuAttachment.js";
+import type { FeishuAttachmentType } from "./FeishuAttachment.js";
 
 /**
  * 飞书入站消息类型。

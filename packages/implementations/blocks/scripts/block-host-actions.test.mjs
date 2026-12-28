@@ -8,7 +8,7 @@ import test from "node:test";
 import { MessengerBlock } from "@downcity/blocks/messenger";
 import { SkillsBlock } from "@downcity/blocks/skills";
 import { TaskBlock } from "@downcity/blocks/task";
-import { NotificationBlock } from "../bin/notification.js";
+import { InteractionBlock } from "../../../city/bin/city/block/builtin/interaction/InteractionBlock.js";
 import { InboxResponse, InboxStore } from "../bin/notification/renderer/InboxStore.js";
 import { open_inbox_entry } from "../bin/notification/renderer/InboxContext.js";
 import { inbox_entries } from "../bin/notification/renderer/InboxEntries.js";
@@ -162,9 +162,10 @@ async function start_task_block(options = {}) {
 async function start_messenger_block(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'downcity-messenger-'));
   const configs = new Map();
+  const messenger = new MessengerBlock();
   const city = new City({
-    name: 'test', storage: new LocalStorageProvider(root), blocks: [new MessengerBlock()],
-    block_host: { config: id => ({
+    name: 'test', storage: new LocalStorageProvider(root), blocks: [messenger],
+    block_host: { channel_instances: new WeakSet([messenger]), config: id => ({
       path: root,
       get: () => structuredClone(configs.get(id) ?? {}),
       set: async value => { configs.set(id, structuredClone(value)); },
@@ -349,7 +350,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-notification-"));
   const scope = new LocalStorageProvider(root).open_scope(["notification"]);
   const actions = new Map();
-  const block = new NotificationBlock();
+  const block = new InteractionBlock(new Map()).definition;
   let receiver;
   const session_id = "00000000-0000-4000-8000-000000000001";
   let pending = [{ type: "work", kind: "task", reference: { session_type: "work", session_id, turn_id: "t", interaction_id: "i" },
@@ -383,7 +384,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     const source = { source_kind: "block", block_id: "task", agent_id: "a" };
     const input = { topic_key: "task:one", kind: "update", scope: "inbox", outcome: "success", title: "Done", body: "result" };
     await receiver.publish(source, input);
-    const first = await actions.get("notification.list").run({});
+    const first = await actions.get("interaction.list").run({});
     assert.equal(first.items.length, 1);
     assert.equal(first.interactions.length, 1);
     assert.equal(first.badge_count, 1);
@@ -400,21 +401,21 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     const saved_path = path.join(scope.root_path, "notifications.json");
     const before_query = fs.readFileSync(saved_path, "utf8");
     const query_mtime = fs.statSync(saved_path).mtimeMs;
-    await actions.get("notification.list").run({});
+    await actions.get("interaction.list").run({});
     assert.equal(fs.readFileSync(saved_path, "utf8"), before_query);
     assert.equal(fs.statSync(saved_path).mtimeMs, query_mtime);
     pending = [{ ...pending[0], kind: undefined }];
     receiver.interactions_changed();
-    const unidentified = await actions.get("notification.list").run({});
+    const unidentified = await actions.get("interaction.list").run({});
     assert.equal(unidentified.interactions.length, 1);
     assert.equal(unidentified.interactions[0].availability, "unknown");
     assert.equal(unidentified.interactions[0].target, undefined);
     assert.equal(unidentified.badge_count, 1);
-    await actions.get("notification.view").run({ view_id: "window", target, visible: true });
-    assert.equal((await actions.get("notification.list").run({})).interactions.length, 1);
-    await actions.get("notification.read").run({ notification_id: first.items[0].notification_id, created_at: first.items[0].created_at });
+    await actions.get("interaction.view").run({ view_id: "window", target, visible: true });
+    assert.equal((await actions.get("interaction.list").run({})).interactions.length, 1);
+    await actions.get("interaction.read").run({ notification_id: first.items[0].notification_id, created_at: first.items[0].created_at });
     await receiver.publish(source, input);
-    const read = await actions.get("notification.list").run({});
+    const read = await actions.get("interaction.list").run({});
     assert.equal(read.items.length, 1);
     assert.equal(read.items[0].read, true);
     assert.equal(read.interactions.length, 1);
@@ -422,51 +423,51 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     assert.equal(read.unread_update_count, 0);
     offline = true;
     receiver.sources_changed();
-    const unknown = await actions.get("notification.list").run({});
+    const unknown = await actions.get("interaction.list").run({});
     assert.deepEqual(unknown.unavailable_agents, ["a"]);
     assert.equal(unknown.badge_count, 0);
     assert.equal(unknown.interactions.length, 1);
     offline = false;
-    await actions.get("notification.refresh").run({});
-    const recovered = await actions.get("notification.list").run({});
+    await actions.get("interaction.refresh").run({});
+    const recovered = await actions.get("interaction.list").run({});
     assert.deepEqual(recovered.unavailable_agents, []);
     assert.ok(recovered.revision > unknown.revision);
     const request = { agent_id: "a", reference: pending[0].reference, response: { type: "question", outcome: "resolved", payload: { answers: [] } } };
-    await actions.get("notification.respond").run(request);
+    await actions.get("interaction.respond").run(request);
     assert.deepEqual(responded, request);
-    const resolved = await actions.get("notification.list").run({});
+    const resolved = await actions.get("interaction.list").run({});
     assert.equal(resolved.interactions.length, 0);
     assert.equal(resolved.agent_names.a, "Agent");
     assert.equal(inbox_entries(resolved, "updates")[0].source, "Agent");
     block.dispose();
     await block.initialize(context);
-    assert.equal((await actions.get("notification.list").run({})).items[0].read, true);
+    assert.equal((await actions.get("interaction.list").run({})).items[0].read, true);
     await receiver.publish(source, { ...input, body: "changed", outcome: "failure", event_id: "run-2" });
-    const changed = await actions.get("notification.list").run({});
+    const changed = await actions.get("interaction.list").run({});
     assert.equal(changed.badge_count, 1);
     assert.equal(changed.unread_failure_count, 1);
     assert.equal(changed.items[0].notification_id, first.items[0].notification_id);
     assert.equal(changed.items[0].outcome, "failure");
     assert.equal(changed.items[0].title, "Done");
-    await actions.get("notification.read").run({ notification_id: first.items[0].notification_id, created_at: first.items[0].created_at });
-    assert.equal((await actions.get("notification.list").run({})).badge_count, 1);
+    await actions.get("interaction.read").run({ notification_id: first.items[0].notification_id, created_at: first.items[0].created_at });
+    assert.equal((await actions.get("interaction.list").run({})).badge_count, 1);
     await receiver.dismiss(source, { topic_key: input.topic_key });
-    assert.equal((await actions.get("notification.list").run({})).items.length, 0);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 0);
     const commit = async (origin, id = "done") => await block.session_hooks.effect["session.turn_committed"][0]({
       context: { agent: { id: "a" }, session: origin },
       value: { completion_id: id, session_id: origin.type === "chat" ? chat_target.session_id : session_id, status: "completed", result: { text: "Result" } },
     });
     for (const kind of ["task", "memory", "channel", "group"]) await commit({ type: "work", kind });
     await commit({ type: "work", kind: "work", delegation_depth: 2 });
-    assert.equal((await actions.get("notification.list").run({})).items.length, 0);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 0);
     await commit({ type: "work", kind: "work", delegation_depth: 1 });
     await commit({ type: "work", kind: "work", delegation_depth: 1 });
-    assert.equal((await actions.get("notification.list").run({})).unread_update_count, 1);
+    assert.equal((await actions.get("interaction.list").run({})).unread_update_count, 1);
     await block.observe_view("window", target);
-    assert.equal((await actions.get("notification.list").run({})).unread_update_count, 0);
+    assert.equal((await actions.get("interaction.list").run({})).unread_update_count, 0);
     await block.observe_view("window");
     await commit({ type: "work", kind: "work", delegation_depth: 1 }, "another-turn-same-result");
-    const renewed = await actions.get("notification.list").run({});
+    const renewed = await actions.get("interaction.list").run({});
     assert.equal(renewed.items.length, 1);
     assert.equal(renewed.unread_update_count, 1);
     assert.equal(renewed.badge_count, 0);
@@ -475,48 +476,48 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     const before_rename = fs.readFileSync(saved_path, "utf8");
     session_title = "重命名后的会话";
     receiver.sources_changed();
-    const renamed = await actions.get("notification.list").run({});
+    const renamed = await actions.get("interaction.list").run({});
     assert.equal(renamed.items[0].title, session_title);
     assert.equal(renamed.items[0].created_at, renewed.items[0].created_at);
     assert.equal(renamed.items[0].read, renewed.items[0].read);
     assert.equal(fs.readFileSync(saved_path, "utf8"), before_rename);
     session_title = " ";
     receiver.sources_changed();
-    assert.equal((await actions.get("notification.list").run({})).items[0].title, "未命名会话");
+    assert.equal((await actions.get("interaction.list").run({})).items[0].title, "未命名会话");
     session_title = "重命名后的会话";
     receiver.sources_changed();
     await block.observe_view("window", target);
     const chat_target = { ...target, type: "chat", session_kind: "desktop", session_id: "00000000-0000-4000-8000-000000000002" };
     receiver.sources_changed();
     await commit({ type: "chat", kind: "desktop" }, "agent-complete");
-    const chat_reply = await actions.get("notification.list").run({});
+    const chat_reply = await actions.get("interaction.list").run({});
     assert.equal(chat_reply.items.length, 2);
     assert.equal(chat_reply.badge_count, 0);
     assert.equal(chat_reply.unread_update_count, 0);
     assert.equal(inbox_entries(chat_reply, "updates").length, 1);
     assert.equal(chat_reply.notifications[0].scope, "session");
     await commit({ type: "chat", kind: "desktop" }, "next-turn");
-    assert.equal((await actions.get("notification.list").run({})).items.length, 2);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 2);
     await block.observe_view("window", chat_target);
     const failure = { type: "group_event", group_id: "g", session_id: "gs", event: { type: "status", phase: "failed", turn_id: "gt", members: [] } };
     await receiver.fact_changed(failure);
     await receiver.fact_changed(failure);
-    assert.equal((await actions.get("notification.list").run({})).items.find((item) => item.source_kind === "group").title, "群聊标题检查");
-    assert.equal((await actions.get("notification.list").run({})).badge_count, 1);
+    assert.equal((await actions.get("interaction.list").run({})).items.find((item) => item.source_kind === "group").title, "群聊标题检查");
+    assert.equal((await actions.get("interaction.list").run({})).badge_count, 1);
     await receiver.fact_changed({ ...failure, event: { ...failure.event, phase: "idle" } });
-    assert.equal((await actions.get("notification.list").run({})).badge_count, 1);
+    assert.equal((await actions.get("interaction.list").run({})).badge_count, 1);
     group_removed = true; receiver.sources_changed();
-    const removed_group = await actions.get("notification.list").run({});
+    const removed_group = await actions.get("interaction.list").run({});
     assert.equal(removed_group.badge_count, 1);
     assert.equal(removed_group.items.find((item) => item.source_kind === "group").availability, "removed");
     session_archived = true; receiver.sources_changed();
-    const archived = await actions.get("notification.list").run({});
+    const archived = await actions.get("interaction.list").run({});
     assert.equal(archived.items.find((item) => item.target.kind === "agent_session" && item.target.type === "work").availability, "archived");
     const archived_bytes = fs.readFileSync(saved_path, "utf8");
-    await actions.get("notification.list").run({});
+    await actions.get("interaction.list").run({});
     assert.equal(fs.readFileSync(saved_path, "utf8"), archived_bytes);
     receiver.sources_changed();
-    assert.equal((await actions.get("notification.list").run({})).items.length, 3);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 3);
 
     // 用户操作只针对点击时的普通 Inbox 更新版本；恶意传入 Interaction 或 session 也无效。
     session_archived = false;
@@ -530,7 +531,7 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     await commit({ type: "chat", kind: "desktop" }, "unread-session-reply");
     await receiver.publish(source, { ...input, event_id: "run-3" });
     await receiver.publish(source, { ...input, topic_key: "info", outcome: "info", event_id: "info-1" });
-    const visible = await actions.get("notification.list").run({});
+    const visible = await actions.get("interaction.list").run({});
     assert.equal(visible.pending_request_count, 3);
     assert.equal(visible.unread_update_count, 3);
     assert.equal(visible.unread_failure_count, 1);
@@ -541,46 +542,46 @@ test("Inbox仅管理通知阅读状态，响应回到原Interaction且通知重�
     const task_version = visible.items.find((item) => item.topic_key === input.topic_key);
     await receiver.publish(source, { ...input, outcome: "failure", event_id: "run-4" });
     await receiver.publish(source, { ...input, topic_key: "late", event_id: "late-1" });
-    const read_result = await actions.get("notification.read_updates").run({ updates: [...references, ...request_references] });
+    const read_result = await actions.get("interaction.read_updates").run({ updates: [...references, ...request_references] });
     assert.equal(read_result.snapshot.unread_update_count, 2);
     assert.equal(read_result.snapshot.unread_failure_count, 1);
     assert.equal(read_result.snapshot.badge_count, 4);
     assert.equal(read_result.snapshot.items.find((item) => item.scope === "session").read, false);
-    await actions.get("notification.clear_update").run({ notification_id: task_version.notification_id, created_at: task_version.created_at });
-    await actions.get("notification.clear_read_updates").run({ updates: [...references, ...request_references] });
-    const remaining = await actions.get("notification.list").run({});
+    await actions.get("interaction.clear_update").run({ notification_id: task_version.notification_id, created_at: task_version.created_at });
+    await actions.get("interaction.clear_read_updates").run({ updates: [...references, ...request_references] });
+    const remaining = await actions.get("interaction.list").run({});
     assert.equal(remaining.items.length, 3); // session 回复、新 Task 版本、点击后出现的事项。
     assert.equal(remaining.interactions.length, 3);
     assert.deepEqual(pending.map((item) => item.interaction.status), ["pending", "pending", "pending"]);
     assert.deepEqual(responded, request);
     const current_task = remaining.items.find((item) => item.topic_key === input.topic_key);
     const current_reference = { notification_id: current_task.notification_id, created_at: current_task.created_at };
-    await actions.get("notification.clear_read_updates").run({ updates: [current_reference] });
-    assert.equal((await actions.get("notification.list").run({})).items.length, 3); // 仍未读，不能被清除已读吞掉。
-    await actions.get("notification.read_updates").run({ updates: [current_reference] });
+    await actions.get("interaction.clear_read_updates").run({ updates: [current_reference] });
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 3); // 仍未读，不能被清除已读吞掉。
+    await actions.get("interaction.read_updates").run({ updates: [current_reference] });
     await receiver.publish(source, { ...input, outcome: "failure", event_id: "run-5" });
-    await actions.get("notification.clear_read_updates").run({ updates: [current_reference] });
-    const next_task = (await actions.get("notification.list").run({})).items.find((item) => item.topic_key === input.topic_key);
+    await actions.get("interaction.clear_read_updates").run({ updates: [current_reference] });
+    const next_task = (await actions.get("interaction.list").run({})).items.find((item) => item.topic_key === input.topic_key);
     assert.equal(next_task.read, false);
     const next_reference = { notification_id: next_task.notification_id, created_at: next_task.created_at };
-    await actions.get("notification.clear_update").run(next_reference);
-    assert.equal((await actions.get("notification.list").run({})).items.length, 2);
+    await actions.get("interaction.clear_update").run(next_reference);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 2);
     const original_now = Date.now;
     try {
       Date.now = () => next_task.created_at; // 清除后同一毫秒重发仍不能复用旧版本。
       await receiver.publish(source, { ...input, outcome: "failure", event_id: "run-6" });
     } finally { Date.now = original_now; }
-    await actions.get("notification.clear_update").run(next_reference);
-    const reappeared = await actions.get("notification.list").run({});
+    await actions.get("interaction.clear_update").run(next_reference);
+    const reappeared = await actions.get("interaction.list").run({});
     assert.equal(reappeared.items.length, 3);
     assert.ok(reappeared.items.find((item) => item.topic_key === input.topic_key).created_at > next_task.created_at);
     assert.equal(reappeared.pending_request_count, 3);
     assert.equal(reappeared.unread_failure_count, 1);
     // 单条清除 session 和原 Interaction 引用同样无效。
     for (const update of [references.find((item) => item.notification_id === chat_reply.items.find((item) => item.scope === "session").notification_id), ...request_references]) {
-      await actions.get("notification.clear_update").run(update);
+      await actions.get("interaction.clear_update").run(update);
     }
-    assert.equal((await actions.get("notification.list").run({})).items.length, 3);
+    assert.equal((await actions.get("interaction.list").run({})).items.length, 3);
   } finally { block.dispose(); await scope.files.dispose?.(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -602,7 +603,7 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
   const invoked = [];
   const gateway = { invoke: async (action, input) => {
     invoked.push({ action, input });
-    if (action !== "notification.list") {
+    if (action !== "interaction.list") {
       if (fail_action) throw new Error("write failed");
       return await new Promise((accept) => { resolve_action = accept; });
     }
@@ -656,7 +657,7 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
     const action_count = invoked.length;
     await store.update_notifications("clear_read");
     assert.equal(invoked.length, action_count);
-    assert.deepEqual(invoked.at(-1), { action: "notification.clear_read_updates", input: { updates: [{ notification_id: "update", created_at: 2 }] } });
+    assert.deepEqual(invoked.at(-1), { action: "interaction.clear_read_updates", input: { updates: [{ notification_id: "update", created_at: 2 }] } });
     const cleared_snapshot = { ...read_snapshot, revision: 3, items: [] };
     resolve_action({ snapshot: cleared_snapshot });
     await clearing;
@@ -681,9 +682,8 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
 
 test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-notification-lifecycle-"));
-  const notification = new NotificationBlock();
   let calls = 0;
-  const city = new City({ name: "test", storage: new LocalStorageProvider(root), blocks: [notification], workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
+  const city = new City({ name: "test", storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const agent = city.agents.add(new Agent({ id: "inbox-agent", tools: { ask_question: AskQuestionsTool }, model: new MockModelClient({ id: "inbox-model", generate: async (call) => {
     if (!call.tools?.length) return { text: "Inbox work" };
     if (++calls === 1) return { content: [{ type: "tool_call", tool_name: "ask_question", tool_call_id: "ask", input: { title: "Audience", questions: [{ question: "Who is the audience?", type: "text" }] } }] };
@@ -699,20 +699,20 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     await session.rename("工程师报告");
     const turn = await session.prompt({ query: "Write a report" });
     await requested;
-    const pending = await city.blocks.invoke("notification", "notification.list", {});
+    const pending = await city.blocks.invoke("interaction", "interaction.list", {});
     assert.equal(pending.interactions.length, 1);
     const item = pending.interactions[0];
     assert.equal(item.interaction.kind, "work");
     assert.equal(item.target.session_kind, "work");
     assert.equal(item.session_title, "工程师报告");
     assert.equal(inbox_entries(pending, "pending")[0].title, "工程师报告");
-    await city.blocks.invoke("notification", "notification.respond", {
+    await city.blocks.invoke("interaction", "interaction.respond", {
       agent_id: item.agent_id, reference: item.interaction.reference,
       response: { type: "question", outcome: "resolved", payload: { answers: [{ question_id: item.interaction.interaction.request.payload.questions[0].question_id, value: "engineers" }] } },
     });
     assert.equal((await turn.finished).success, true);
     await agent.resolve_completions().settle();
-    const completed = await city.blocks.invoke("notification", "notification.list", {});
+    const completed = await city.blocks.invoke("interaction", "interaction.list", {});
     assert.equal(completed.interactions.length, 0);
     assert.equal(completed.items.length, 1);
     assert.equal(completed.items[0].body, "Report for engineers");
@@ -722,16 +722,16 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     await session.rename("报告审核");
     // 目录变化异步交给 Notification；等待该版本而非启动新执行。
     for (let attempt = 0; attempt < 100; attempt++) {
-      const snapshot = await city.blocks.invoke("notification", "notification.list", {});
+      const snapshot = await city.blocks.invoke("interaction", "interaction.list", {});
       if (snapshot.items[0]?.title === "报告审核") break;
       await new Promise((resolve) => setImmediate(resolve));
     }
-    const renamed = await city.blocks.invoke("notification", "notification.list", {});
+    const renamed = await city.blocks.invoke("interaction", "interaction.list", {});
     assert.equal(renamed.items[0].title, "报告审核");
     assert.equal(renamed.items[0].created_at, completed.items[0].created_at);
     assert.equal(renamed.items[0].read, false);
     await agent.sessions.archive({ id: session.id, type: "work" });
-    const archived = await city.blocks.invoke("notification", "notification.list", {});
+    const archived = await city.blocks.invoke("interaction", "interaction.list", {});
     assert.equal(archived.items.length, 1);
     assert.equal(archived.items[0].availability, "archived");
     assert.equal(archived.items[0].body, "Report for engineers");
@@ -739,7 +739,7 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     assert.equal(archived.badge_count, 0);
     unsubscribe();
     await city.close();
-    const saved = JSON.parse(fs.readFileSync(path.join(root, "blocks", "notification", "data", "shared", "notifications.json"), "utf8"));
+    const saved = JSON.parse(fs.readFileSync(path.join(root, "blocks", "interaction", "data", "shared", "notifications.json"), "utf8"));
     assert.equal(saved.length, 1);
     assert.equal(saved[0].read, false);
   } finally { await city.close(); fs.rmSync(root, { recursive: true, force: true }); }

@@ -339,10 +339,25 @@ export class SessionAgentMessageState {
     );
   }
 
+  /** 只有本轮确实等待用户、且没有其他运行中的工具时才显示等待输入。 */
+  blocked_on_user(turn_id?: string): boolean {
+    if (!turn_id) return false;
+    let waiting = false;
+    for (const message of this.options.cache.all()) {
+      if (message.role !== "agent" || message.turn_id !== turn_id) continue;
+      for (const part of message.parts) {
+        if (part.type !== "tool") continue;
+        if (part.state === "running") return false;
+        if (part.state === "waiting-user" && part.interactions?.some(item => item.status === "pending")) waiting = true;
+      }
+    }
+    return waiting;
+  }
+
   /**
    * 原子创建 Interaction，并把所属 Tool 转为 waiting-user。
    *
-   * Interaction 是 Tool Part 的从属数据：Tool 在等待响应时阻塞，因此两者的转换
+   * 交互分区和工具引用共用事务。工具在等待响应时阻塞，因此两者的转换
    * 必须在同一次快照提交内完成，否则会出现“Interaction pending 但 Tool 未等待”的中间态。
    */
   async request_interaction(
@@ -400,16 +415,19 @@ export class SessionAgentMessageState {
         );
       }
       const denied = response.outcome === "denied";
+      const remaining = owner.interactions?.some(item => item.interaction_id !== interaction_id && item.status === "pending");
       await this.persist_snapshot(
         current.message_id,
         replace_tool_part(current.parts, {
-          ...(denied ? this.fail_tool_part(current, owner, "Interaction denied") : { ...owner, state: "running" as const }),
+          ...(denied ? this.fail_tool_part(current, owner, "Interaction denied") : { ...owner, state: remaining ? "waiting-user" as const : "running" as const }),
           interactions: update_tool_interaction(owner, interaction_id, (item) => ({
             ...item,
             status: denied ? "denied" : "resolved",
             response: structuredClone(response),
             resolved_at: Date.now(),
-          })),
+          })).map(item => denied && item.status === "pending" ? {
+            ...item, status: "cancelled" as const, cancel_reason: "turn_stopped" as const, resolved_at: Date.now(),
+          } : item),
         }),
       );
     });

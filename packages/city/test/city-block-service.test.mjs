@@ -284,7 +284,8 @@ test('常驻 Stock：离线样本、批准后连接、退订不停止、重连�
   assert.equal((await quote()).success, false);
   first.push(tick(1));
   await until(async () => (await quote()).data?.cents === 101);
-  const sub = await agent.subscriptions.add(`export default subscribe({name:'watch',description:'quote',on:stock.events.changed({version:'${draft.version}'}), async execute({event}) { return event.cents }})`, 'demo');
+  const sub = await agent.subscriptions.add(`export default subscribe({name:'watch',description:'quote',on:stock.events.changed(), async execute({event}) { return event.cents }})`, 'demo');
+  assert.equal((await agent.hooks.list()).find(row => row.id === sub.name).on.version, draft.version);
   first.push(tick(2));
   await delivered(agent, 'aapl:2');
   await agent.subscriptions.pause(sub.name, sub.version);

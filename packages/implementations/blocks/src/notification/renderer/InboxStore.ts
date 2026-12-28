@@ -8,6 +8,9 @@ import type { NotificationListResult, NotificationUpdateResult } from "../types/
 
 /** 只缓存公开快照和界面状态，不拥有业务状态与执行生命周期。 */
 export class InboxStore {
+  /** 宿主已有全局订阅时，由宿主驱动快照读取，标签仅提供操作网关。 */
+  constructor(private readonly read_snapshot?: () => Promise<NotificationListResult>) {}
+
   private state: InboxState = { loading: true, error: "" };
   private readonly listeners = new Set<() => void>();
   private readonly gateways = new Map<symbol, BlockActionGateway>();
@@ -28,7 +31,7 @@ export class InboxStore {
     this.gateways.set(key, gateway);
     return () => {
       this.gateways.delete(key);
-      if (!this.gateways.size) {
+      if (!this.read_snapshot && !this.gateways.size) {
         this.refresh_pending = false;
         this.generation += 1;
         this.ui_revision = undefined;
@@ -38,7 +41,7 @@ export class InboxStore {
 
   /** 同一次宿主刷新会通知每个已挂载的标签，只由第一个消费者触发重读。 */
   invalidate(revision: number): void {
-    if (revision === this.ui_revision) return;
+    if (this.read_snapshot || revision === this.ui_revision) return;
     this.ui_revision = revision;
     void this.refresh();
   }
@@ -47,21 +50,21 @@ export class InboxStore {
   refresh = async (): Promise<void> => {
     if (this.in_flight) { this.refresh_pending = true; return await this.in_flight; }
     const gateway = this.gateways.values().next().value;
-    if (!gateway) return;
+    if (!gateway && !this.read_snapshot) return;
     const generation = this.generation;
     const operation = (async () => {
       try {
-        const received = await gateway.invoke<NotificationListResult>("notification.list", {});
-        if (generation !== this.generation) return;
+        const received = this.read_snapshot ? await this.read_snapshot() : await gateway!.invoke<NotificationListResult>("interaction.list", {});
+        if (generation !== this.generation || this.refresh_pending) return;
         this.receive(received);
       } catch (error) {
-        if (generation === this.generation) this.patch({ loading: false, error: error instanceof Error ? error.message : String(error) });
+        if (generation === this.generation && !this.refresh_pending) this.patch({ loading: false, error: error instanceof Error ? error.message : String(error) });
       }
     })();
     this.in_flight = operation;
     try { await operation; } finally {
       if (this.in_flight === operation) this.in_flight = undefined;
-      if (this.refresh_pending && this.gateways.size) { this.refresh_pending = false; void this.refresh(); }
+      if (this.refresh_pending && (this.read_snapshot || this.gateways.size)) { this.refresh_pending = false; void this.refresh(); }
     }
   };
 
@@ -69,7 +72,7 @@ export class InboxStore {
   async mark_read(notification_id: string, created_at: number): Promise<void> {
     const gateway = this.gateways.values().next().value;
     if (!gateway) return;
-    const result = await gateway.invoke<NotificationUpdateResult>("notification.read", { notification_id, created_at });
+    const result = await gateway.invoke<NotificationUpdateResult>("interaction.read", { notification_id, created_at });
     this.receive(result.snapshot);
   }
 
@@ -82,7 +85,7 @@ export class InboxStore {
     const updates = items.filter((item) => item.scope === "inbox" && (operation !== "clear_read" || item.read))
       .map(({ notification_id, created_at }) => ({ notification_id, created_at }));
     if (!updates.length || (operation === "clear" && !entry?.update)) return;
-    const action = operation === "read" ? "notification.read_updates" : operation === "clear" ? "notification.clear_update" : "notification.clear_read_updates";
+    const action = operation === "read" ? "interaction.read_updates" : operation === "clear" ? "interaction.clear_update" : "interaction.clear_read_updates";
     this.patch({ update_action: entry?.key ?? operation, update_error: "" });
     try {
       const result = await gateway.invoke<NotificationUpdateResult>(action, operation === "clear" ? updates[0] : { updates });

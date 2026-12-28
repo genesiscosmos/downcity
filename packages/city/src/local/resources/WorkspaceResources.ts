@@ -1,4 +1,8 @@
 /** Workspace 登记与生命周期用例；项目文件与 Session 历史始终保留。 */
+import { WorkspaceSshAuthorization } from '../runtime/WorkspaceSshAuthorization.js';
+import type { LocalWorkspaceSshInput } from '../types/WorkspaceSsh.js';
+import { WorkspaceFiles } from './WorkspaceFiles.js';
+import { Workspace } from "../../workspace/index.js";
 import fs from "node:fs/promises";
 import { SshWorkspace, SshHostKeyError, normalize_ssh_host, type SshRequestOptions } from "@downcity/workspace-ssh";
 import path from "node:path";
@@ -20,17 +24,143 @@ interface WorkspaceRegistrationOptions {
 export class WorkspaceResources {
   private readonly initializing_hosts = new Set<string>();
 
-  constructor(private readonly dependencies: ResourceDependencies) {}
+  readonly files: WorkspaceFiles;
 
-  /** 只返回登记目录的展示字段，保持仓库顺序；不探测项目目录或传输 SSH 授权。 */
-  async catalog() {
-    return (this.dependencies.workspaces?.list() ?? []).map(config => ({
+  constructor(private readonly dependencies: ResourceDependencies) { this.files = new WorkspaceFiles(dependencies); }
+
+  private readonly changing_ssh = new Set<string>();
+
+  private ssh_authorization(id: string) {
+    require_workspace_id(id);
+    const { root_path, workspaces } = this.dependencies;
+    if (!workspaces) throw new ResourceError('capability_missing', 'Local Workspace repository required', 5);
+    return new WorkspaceSshAuthorization(root_path, workspaces);
+  }
+
+  /** 只检查已登记的本机授权，不启动 Shell。 */
+  async ssh_status(id: string) {
+    return this.ssh_authorization(id).status(id);
+  }
+
+  /** 独占切换由 City 持有。只在短事务内预留项目，停止会话时不占用全局写队列。 */
+  async change_ssh(id: string, authorization: LocalWorkspaceSshInput | null) {
+    const service = this.ssh_authorization(id);
+    const { coordinator, host } = this.dependencies;
+    const create = host?.create_workspace;
+    if (!host || !create) throw new ResourceError('capability_missing', 'Workspace replacement unavailable', 5);
+    require_resource_value(authorization === null || (authorization && typeof authorization.socket_path === 'string'
+      && !!authorization.socket_path && typeof authorization.known_hosts === 'string' && !!authorization.known_hosts
+      && authorization.known_hosts.length <= 1024 * 1024), 'Invalid SSH authorization');
+    const requested = authorization === null ? null : { socket_path: authorization.socket_path, known_hosts: authorization.known_hosts };
+    await coordinator.mutate(() => {
+      coordinator.assert_available(undefined, id);
+      this.files.assert_idle(id);
+      coordinator.blocked_workspaces.add(id);
+      this.changing_ssh.add(id);
+    });
+    let committed = false;
+    try {
+      await service.change(id, requested, host.city.workspaces, async config => {
+        committed = true;
+        await host.release_workspace?.(id);
+        return create(config);
+      });
+      return await service.status(id);
+    } finally {
+      this.changing_ssh.delete(id);
+      coordinator.blocked_workspaces.delete(id);
+      // 配置提交之后即使新实例装配失败，也必须让客户端重新读取授权状态。
+      if (committed) host.invalidate({ kind: 'workspace', id, operation: 'updated' });
+    }
+  }
+
+  /** 本机默认项目由宿主创建；重复请求复用同一登记和运行实例。 */
+  async ensure_default() {
+    const { root_path, host, workspaces, coordinator } = this.dependencies;
+    if (!host || !workspaces) throw new ResourceError('capability_missing', 'Local Workspace host required', 5);
+    const workspace_path = path.join(root_path, 'workspaces', 'app');
+    await fs.mkdir(workspace_path, { recursive: true });
+    return coordinator.mutate(async () => {
+      const existing = workspaces.get_by_path(workspace_path);
+      const config = existing ?? workspaces.ensure({ workspace_path, name: 'app' });
+      if (!existing) host.invalidate({ kind: 'workspace', id: config.workspace_id, operation: 'created', revision: resource_revision(config) });
+      await host.resolve_workspace(config);
+      return this.describe(config);
+    });
+  }
+
+  /** 单项与列表共用本机投影，不传递 SSH 凭据或其他私有配置。 */
+  private describe(config: LocalWorkspaceConfig) {
+    return {
       workspace_id: config.workspace_id, workspace_path: config.workspace_path,
       name: config.name, manager_agent_id: config.manager_agent_id,
       created_at: config.created_at, updated_at: config.updated_at,
       revision: resource_revision(config),
       ...(config.source && { source: { kind: config.source.kind, host: config.source.host } }),
-    }));
+    };
+  }
+
+  /** 只读持久登记，不探测目录或装配运行实例。 */
+  async registration(id: string) {
+    const config = this.dependencies.workspaces?.get(id);
+    return config ? this.describe(config) : null;
+  }
+
+  /** 只为已加载且仍登记的 Agent 打开项目，不创建 Session 或恢复失效 Agent。 */
+  async connect_agent(id: string, agent_id: string) {
+    require_workspace_id(id);
+    require_agent_id(agent_id);
+    const { coordinator, agents, host } = this.dependencies;
+    coordinator.assert_available(agent_id, id);
+    const agent = host?.city.agents.get(agent_id);
+    if (!host || !agent || !agents.get(agent_id)) throw new ResourceError('resource_not_found', 'Agent unavailable', 3);
+    const config = this.require_registered(id);
+    const workspace = await host.resolve_workspace(config);
+    coordinator.assert_available(agent_id, id);
+    if (host.city.agents.get(agent_id) !== agent || host.city.workspaces.get(id) !== workspace) {
+      throw new ResourceError('dependency_conflict', 'Agent or Workspace changed during connection', 4);
+    }
+    return this.describe(this.require_registered(id));
+  }
+
+  /** 客户端保存本机图标后通知所有连接；配置版本只由登记记录决定。 */
+  async icon_changed(id: string) {
+    require_workspace_id(id);
+    this.dependencies.coordinator.assert_available(undefined, id);
+    const record = this.describe(this.require_registered(id));
+    this.dependencies.host?.invalidate({ kind: 'workspace', id, operation: 'updated', revision: record.revision });
+    return record;
+  }
+
+  /** 本机客户端查询文件位置。仅接受有效登记，或由本机 Workspace 持有的 Agent 私有目录。 */
+  async location(id: string) {
+    require_workspace_id(id, true);
+    const { coordinator, host, workspaces } = this.dependencies;
+    if (!id.startsWith("agent-main:")) {
+      const item = workspaces?.get(id);
+      if (!item) return null;
+      coordinator.assert_available(undefined, id);
+      return this.describe(item);
+    }
+    const agent_id = id.slice("agent-main:".length);
+    require_agent_id(agent_id);
+    coordinator.assert_available(agent_id, id);
+    const workspace = host?.city.workspaces.get(id);
+    if (!(workspace instanceof Workspace)) return null;
+    return {
+      workspace_id: id, workspace_path: workspace.path, name: workspace.name ?? id,
+      source: undefined, revision: null, created_at: null, updated_at: null,
+    };
+  }
+
+  /** 只允许登记在本机的目录参与本地文件匹配。 */
+  async local_roots() {
+    return (this.dependencies.workspaces?.list() ?? []).filter(item => !item.source).map(item => item.workspace_path);
+  }
+
+  /** 按仓库顺序返回登记目录。 */
+  async catalog() {
+    return (this.dependencies.workspaces?.list() ?? []).map(config => this.describe(config));
   }
 
   /** 登记和运行索引并集，内部 main 目录默认隐藏。 */
@@ -158,6 +288,7 @@ export class WorkspaceResources {
   async remove(workspace_id: string, if_revision?: string) {
     require_workspace_id(workspace_id);
     return await this.dependencies.coordinator.mutate(async () => {
+      if (this.changing_ssh.has(workspace_id)) throw new ResourceError('resource_busy', 'Workspace authorization is changing', 4);
       const current = this.require_registered(workspace_id);
       assert_resource_revision(current, if_revision);
       const agent_ids = this.dependencies.agents.list().map((agent) => agent.agent_id);
@@ -178,6 +309,7 @@ export class WorkspaceResources {
       coordinator.blocked_workspaces.add(workspace_id);
       let releasing = false;
       try {
+        this.files.assert_idle(workspace_id);
         await host?.assert_workspace_idle(workspace_id);
         releasing = true;
         await host?.release_workspace?.(workspace_id);

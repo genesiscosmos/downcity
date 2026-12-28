@@ -1,15 +1,15 @@
 /** Telegram Bot API 传输：规范化请求、附件和短生命周期聊天动作。 */
-import path from "path";
+import { save_inbound_file, guess_media_type, type InboundFile } from "../../runtime/InboundFiles.js";
+import path from "node:path";
 import fs from "fs-extra";
 import type { BlockLogger } from "@downcity/city/block";
 import { outbound_http_fetch } from "@downcity/city/http";
 import {
-  guessMimeType,
   splitTelegramMessage,
   type TelegramApiResponse,
   type TelegramAttachmentType,
 } from "./Shared.js";
-import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
+import type { MessengerChannelContentParams } from "../../types/MessengerContent.js";
 import { preflight_messenger_content } from "../ContentPreflight.js";
 import { parseTelegramMessageId } from "./TelegramInbound.js";
 
@@ -122,17 +122,8 @@ export class TelegramApiClient {
     return payload.result as T;
   }
 
-  /**
-   * 下载 Telegram 文件并保存到当前 Agent private runtime directory 数据目录的 `.cache/telegram`。
-   *
-   * 说明（中文）
-   * - 文件名会做安全化处理，避免路径注入
-   * - 返回本地绝对路径，供后续工具链消费
-   */
-  async downloadTelegramFile(
-    fileId: string,
-    suggestedName?: string,
-  ): Promise<string> {
+  /** 文件直接暂存到当前账号，队列只传递附件标识。 */
+  async downloadTelegramFile(fileId: string, suggestedName?: string, mime?: string): Promise<InboundFile> {
     const file = await this.requestJson<{ file_path?: string }>("getFile", {
       file_id: fileId,
     });
@@ -147,22 +138,8 @@ export class TelegramApiClient {
       throw new Error(`Telegram file download failed: HTTP ${res.status}`);
     }
 
-    const buf = Buffer.from(await res.arrayBuffer());
-    const baseFromTelegram = path.basename(filePath);
-    const base =
-      (suggestedName && path.basename(suggestedName)) ||
-      baseFromTelegram ||
-      `tg-${fileId}`;
-    const safeBase =
-      base.replace(/[^\w.\-()@\u4e00-\u9fff]+/g, "_").slice(0, 160) ||
-      `tg-${fileId}`;
-
-    const dir = path.join(this.dataPath, ".cache", "telegram");
-    await fs.ensureDir(dir);
-    const uniq = `${Date.now()}-${fileId.slice(0, 8)}`;
-    const outPath = path.join(dir, `${uniq}-${safeBase}`);
-    await fs.writeFile(outPath, buf);
-    return outPath;
+    const filename = path.basename(suggestedName || filePath) || "attachment";
+    return save_inbound_file(this.dataPath, filename, mime || "", Buffer.from(await res.arrayBuffer()));
   }
 
   /** 只发送纯文本；自动拆分长消息，正文中的附件标签不具有特殊含义。 */
@@ -353,7 +330,7 @@ export class TelegramApiClient {
     }
 
     const buf = await fs.readFile(resolved);
-    const mime = guessMimeType(resolved);
+    const mime = guess_media_type(resolved);
     const blob = new Blob([buf], mime ? { type: mime } : undefined);
     const form = new FormData();
     form.set("chat_id", chatId);

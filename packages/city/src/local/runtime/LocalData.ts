@@ -4,6 +4,7 @@
  * Agent、Group 与 Workspace 登记共享 SQLite；Agent 私有文件与 Block 各由其仓储管理。
  */
 
+import { DESKTOP_RENDERER_PROTOCOLS } from '../../block/RendererBindings.js';
 import { existsSync as exists_sync } from 'node:fs';
 import path from 'node:path';
 import { prepare_session_storage } from '../resources/SessionStorageReadiness.js';
@@ -27,7 +28,7 @@ export function create_local_data(root_path_input?: string): LocalCityData {
 
 /** 运行时先校验整个 Session 存储，再恢复未完成的登记。失败时不发布宿主。 */
 export async function open_runtime_data(root: string) {
-  const data = acquire_data(root, []);
+  const data = acquire_data(root, DESKTOP_RENDERER_PROTOCOLS);
   try {
     await data.prepare_sessions();
     data.recover();

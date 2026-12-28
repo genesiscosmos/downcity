@@ -22,6 +22,14 @@ export interface LocalCityData {
 export interface LocalHostOptions {
   /** 创建官方 Block，构造时不得访问尚未完成装配的 City。 */
   create_builtin_block_registrations(input: {
+    /** 仅供受信发行入口在装配时指定本 City 的渠道实例。 */
+    grant_channel(block: LocalBlockRegistration['block']): void;
+    /** 只接受来自实际 Block 调用的身份和命令。 */
+    media_channel(command: import('../resources/MediaCommand.js').MediaCommand, context: import('../../block/index.js').BlockContext): Promise<unknown>;
+    /** 已提交事件的系统展示出口。 */
+    task_notification_channel: { /** 没有客户端时仅保留应用内通知。 */ send(notice: import('../resources/DesktopEvents.js').TaskNotice): void };
+    /** 每批记忆变更后让客户端重读。 */ on_memory_changed: () => void;
+    /** 任务执行进度或内容已变化。 */ on_task_changed: () => void;
     /** 当前数据目录。 */ platform_root_path: string;
     /** 运行时访问当前 City。 */ get_city: () => CityHost;
   }): LocalBlockRegistration[];

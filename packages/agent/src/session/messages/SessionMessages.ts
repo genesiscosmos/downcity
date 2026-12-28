@@ -692,7 +692,12 @@ export class SessionMessages {
     return message;
   }
 
-  /** 返回当前 Session 中全部等待用户响应的 canonical Interaction。 */
+  /** 根据本轮工具执行状态判断是否已阻塞在用户输入。 */
+  blocked_on_user(turn_id?: string): boolean {
+    return this.agent_state.blocked_on_user(turn_id);
+  }
+
+  /** 读取等待中交互的消息投影。 */
   list_pending_interactions(): SessionAgentInteraction[] {
     return this.agent_state.list_pending_interactions();
   }

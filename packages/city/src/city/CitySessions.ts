@@ -2,6 +2,7 @@
 import { session_contract } from './transport/SessionContract.js';
 import { randomUUID } from 'node:crypto';
 import type { Agent, AgentSession, RemoteAgentSession } from '@downcity/agent';
+import { project } from './rpc/Registry.js';
 import { RemoteAgentCore } from '../remote/RemoteAgentCore.js';
 import type { LocalHostClient } from '../local/resources/LocalHostClient.js';
 import type { SessionResources } from '../local/resources/SessionResources.js';
@@ -18,7 +19,8 @@ function message_paging(input: Parameters<CitySession['messages']>[0]) {
 /** Resolve the address on each read, without retaining a domain instance or permission. */
 export function session_refs(agent_id: string, signal: AbortSignal,
   resolve: () => LocalHostClient | RemoteAgentCore | Agent): CityAgent['sessions']['ref'] {
-  return (session_id, requested_type = 'chat') => {
+  return (session_id, requested_type = 'chat', { archived = false } = {}) => {
+    if (typeof archived !== 'boolean') throw new TypeError('archived must be a boolean');
     signal.throwIfAborted();
     const { session_id: id, type = requested_type } = session_contract.get.input.parse({ session_id, type: requested_type });
     return {
@@ -28,7 +30,16 @@ export function session_refs(agent_id: string, signal: AbortSignal,
         const paging = message_paging(input);
         const source = resolve();
         if ('call' in source) {
-          return await source.call(session_contract.messages.ipc, { agent: agent_id, session_id: id, type, ...paging }) as Awaited<ReturnType<SessionResources['history']>>;
+          return await source.call(session_contract.messages.ipc, { agent: agent_id, session_id: id, type, archived, ...paging }) as Awaited<ReturnType<SessionResources['history']>>;
+        }
+        if (archived) {
+          // 归档按 UUID 寻址；读取消息前核对调用方指定的分类。
+          const view = await source.sessions.read_archived(id);
+          if (!view.archived || view.session_id !== id || view.metadata.type !== type) {
+            throw new ResourceError('resource_not_found', 'Archived Session unavailable', 3);
+          }
+          signal.throwIfAborted();
+          return view.messages(paging);
         }
         if (source instanceof RemoteAgentCore) return source.read_messages(id, type, paging);
         return (await source.sessions.read(id, type)).messages(paging);
@@ -39,7 +50,7 @@ export function session_refs(agent_id: string, signal: AbortSignal,
 
 /** 只捕获所属连接，关闭时释放订阅，绝不停止远端任务。 */
 export function city_sessions(agent_id: string, source: LocalHostClient | RemoteAgentCore | Agent,
-  signal: AbortSignal, ref: CityAgent['sessions']['ref'], host?: CityCore): CityAgent['sessions'] {
+  signal: AbortSignal, ref: CityAgent['sessions']['ref'], rpc: import('./rpc/Kernel.js').Call, host?: CityCore): CityAgent['sessions'] {
   const local = 'call' in source ? source : undefined;
 
   function read_session<K extends 'catalog' | 'workspace_activity' | 'record' | 'tool_detail'>(method: K, input: object) {
@@ -142,10 +153,12 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       },
       async retry_model_step(input) {
         signal.throwIfAborted();
-        if (actor && 'retry_model_step' in actor) return actor.retry_model_step(input);
+        const { message_id, error_part_id } = input;
+        if (!message_id?.trim() || !error_part_id?.trim()) throw new TypeError('message_id and error_part_id are required');
+        if (actor) return actor.retry_model_step({ message_id, error_part_id });
         if (!local) throw new ResourceError('capability_missing', 'Model retry is unavailable', 5);
         return await local.call('session.retry_model_step', {
-          ...address, message_id: input.message_id, error_part_id: input.error_part_id,
+          ...address, message_id, error_part_id,
         }, { timeout_ms: 300000 }) as Awaited<ReturnType<SessionResources['retry_model_step']>>;
       },
       async stop(turn_id, expected_message) {
@@ -187,12 +200,18 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
     async create({ type = 'chat', kind = type, workspace_id } = {}) {
       signal.throwIfAborted();
       if (type === 'chat' && workspace_id !== undefined) throw new TypeError('Chat uses the Agent private Workspace');
+      if (!host && workspace_id !== undefined && !(local && workspace_id === `agent-main:${agent_id}`)) {
+        if (type !== 'work') throw new TypeError('Projects require Work Sessions');
+        const info = await project.proxy(workspace_id, rpc).create_work(agent_id, kind);
+        if (info.workspace_id !== workspace_id || info.kind !== kind) throw Error('Session address conflict');
+        const actor = source instanceof RemoteAgentCore ? await source.sessions.get(info.id, info.type) : undefined;
+        return reference(info, actor);
+      }
       if ('call' in source) {
         const result = await source.call(session_contract.create.ipc, { ...session_contract.create.input.parse({ type, kind }), agent: agent_id, workspace: workspace_id }) as Awaited<ReturnType<SessionResources['create']>>;
         return reference(result.session);
       }
-      if (workspace_id !== undefined) {
-        if (!host) throw new ResourceError('capability_missing', 'HTTP Workspace selection is unavailable', 5);
+      if (workspace_id !== undefined && host) {
         const workspace = host.workspaces.get(workspace_id);
         if (!workspace) throw new ResourceError('workspace_missing', 'Workspace not found', 4);
         const session = await (source as Agent).sessions.create({ type, kind, workspace });
@@ -204,14 +223,15 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
     async archive({ id, type = 'chat', operation_id, root_session_id }) {
       signal.throwIfAborted();
       if (type !== 'chat' && type !== 'work') throw new TypeError('Invalid Session type');
-      if (local) {
-        const result = await local.call('session.archive', {
+      session_contract.get.input.parse({ session_id: id, type });
+      if (id !== id.trim()) throw new TypeError('Invalid Session ID');
+      if ('call' in source) {
+        const result = await source.call('session.archive', {
           agent: agent_id, session_id: id, type, operation_id, root_session_id,
         }, { timeout_ms: 130000 }) as Awaited<ReturnType<SessionResources['archive']>>;
         return result.root_result;
       }
-      if (!host) throw new ResourceError('capability_missing', 'HTTP Session archive is unavailable', 5);
-      return (source as Agent).sessions.archive({ id, type, operation_id, root_session_id });
+      return source.sessions.archive({ id, type, operation_id, root_session_id });
     },
     async get(id, type = 'chat') {
       signal.throwIfAborted();
@@ -222,12 +242,13 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       const session = await source.sessions.get(id, type);
       return reference(session, session);
     },
-    async list({ type = 'chat', kind, query, limit = 50, cursor } = {}) {
+    async list({ type = 'chat', kind, query, limit = 50, cursor, archived = false } = {}) {
       signal.throwIfAborted();
+      if (typeof archived !== 'boolean') throw new TypeError('archived must be a boolean');
       const input = session_contract.list.input.parse({ type, kind, query, limit, cursor });
       const page = 'call' in source
-        ? await source.call(session_contract.list.ipc, { ...input, agent: agent_id }) as Awaited<ReturnType<SessionResources['list']>>
-        : await source.sessions.list(input);
+        ? await source.call(session_contract.list.ipc, { ...input, agent: agent_id, archived }) as Awaited<ReturnType<SessionResources['list']>>
+        : archived ? await source.sessions.archived(input) : await source.sessions.list(input);
       return { total: page.total, next_cursor: page.next_cursor ?? null,
         items: page.items.map(item => ({ id: item.id, type: item.type, kind: item.kind, title: item.title ?? null, message_count: item.message_count ?? 0 })) };
     },

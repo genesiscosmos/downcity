@@ -86,7 +86,7 @@ export function InboxEntryDetail({ entry, current, store, options, props, next, 
         if (!options.submit_private) throw new Error("当前宿主没有私密提交入口");
         await options.submit_private(item, input);
       } else {
-        await props.block.invoke("notification.respond", { agent_id: item.agent_id,
+        await props.block.invoke("interaction.respond", { agent_id: item.agent_id,
           reference: { ...item.interaction.reference }, response: { ...input.response } });
       }
     });

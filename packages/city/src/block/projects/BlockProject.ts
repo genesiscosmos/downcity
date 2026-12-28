@@ -35,21 +35,27 @@ const native_snapshot = z.strictObject({
   tree: z.string().regex(/^[a-f0-9]{64}$/u),
 });
 export type NativeSnapshot = z.infer<typeof native_snapshot>;
+/** 仅显式原生提交及原生快照享有大工程额度；文件映射按 UTF-8 JSON 计费。 */
+export const native_file = /^(?:index|src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*)\.ts$/u;
+export const native_source_bytes = 2 * 1024 * 1024;
+export const native_artifact_bytes = 4 * 1024 * 1024;
 const stored_project = z.strictObject({
   name: project_id,
   // 缺省始终是隔离工程，旧审批不能隐式变更为原生授权。
   execution: z.literal("native").optional(),
   resources: resources.optional(),
-  files: z.record(z.string().min(1).max(192), z.string().max(65536)),
+  files: z.record(z.string().min(1).max(192), z.string().max(native_source_bytes)),
   // 仅历史快照存有工程级授权。新版本的依赖已包含在参与版本计算的源码中。
   reads: z.array(dependency).max(8).optional(),
   instructions: z.record(action_id, z.string().trim().min(1).max(4096)).optional(),
 });
-function valid_files(project: Pick<z.infer<typeof stored_project>, "files">) {
-  return (Object.hasOwn(project.files, "index.ts") !== Object.hasOwn(project.files, "src/block.ts")) && Object.keys(project.files).length <= 24
-  && Buffer.byteLength(JSON.stringify(project.files)) <= 65536;
+function valid_files({ files, execution }: Pick<z.infer<typeof stored_project>, "files"> & { execution?: "native" | "isolated" | undefined }) {
+  const native = execution === "native";
+  return Object.hasOwn(files, "index.ts") !== Object.hasOwn(files, "src/block.ts")
+    && Object.keys(files).length <= (native ? 256 : 24)
+    && Buffer.byteLength(JSON.stringify(files)) <= (native ? native_source_bytes : 65536);
 }
-const entry_error = "Expected one entry: index.ts or legacy src/block.ts; maximum 24 files and 64 KiB";
+const entry_error = "Expected one entry: index.ts or legacy src/block.ts; maximum 24 files / 64 KiB, explicit native 256 files / 2 MiB";
 const snapshot_schema = stored_project.refine(valid_files, entry_error);
 export const project_schema = stored_project.omit({ reads: true }).extend({
   execution: z.enum(["native", "isolated"]).optional().describe("Default-exported Block classes run natively with full Node.js host access. Use isolated for Worker execution."),
@@ -79,10 +85,12 @@ export const action_result = z.strictObject({
 
 /** 旧记录只在恢复已经审批的版本时使用，管理 API 只接受工程。 */
 export const catalog = z.strictObject({
+  // 原生实例按安装持有数据，不参与 Records 工程的工作区授权。
+  installations: z.record(project_id, z.uuid()).optional(),
   bindings: z.record(project_id, binding).optional(),
   versions: z.array(z.union([
     z.strictObject({ source: legacy_definition, version, author: z.string().min(1) }),
-    z.strictObject({ project: snapshot_schema, npm: native_snapshot.optional(), artifact: z.string().min(1).max(524288).optional(), version, author: z.string().min(1) }),
+    z.strictObject({ project: snapshot_schema, npm: native_snapshot.optional(), artifact: z.string().min(1).max(native_artifact_bytes).refine(text => Buffer.byteLength(text) <= native_artifact_bytes).optional(), version, author: z.string().min(1) }),
   ])),
   disabled: z.record(project_id, version).default({}),
   active: z.record(project_id, version),

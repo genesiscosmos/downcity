@@ -7,24 +7,20 @@
  * - 解析失败/执行失败通过渠道门面提供的发送函数回写错误消息。
  */
 
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import { extract_feishu_interaction_reply } from "./FeishuInbound.js";
 import type { BlockLogger } from "@downcity/city/block";
 import type {
   IncomingMessengerAccessParams,
   IncomingMessengerAccessResult,
-} from "@/messenger/channels/BaseMessengerChannel.js";
+} from "../BaseMessengerChannel.js";
 import type { BlockJsonObject } from "@downcity/city/block";
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
+import type { InboundReplyContext } from "../../types/ReplyContext.js";
 import {
   buildReplyContextExtra,
   buildReplyContextInstruction,
-} from "@/messenger/runtime/ReplyContextFormatter.js";
-import {
-  buildMessengerInboundText,
-  normalize_messenger_inbound_input,
-} from "@/messenger/runtime/InboundAugment.js";
-import { render_chat_message_file_tag } from "@downcity/agent";
+} from "../../runtime/ReplyContextFormatter.js";
+import type { InboundFile } from "../../runtime/InboundFiles.js";
 import { parseFeishuInboundMessage } from "./InboundAttachment.js";
 import {
   extractFeishuSenderIdentity,
@@ -147,6 +143,8 @@ export interface FeishuMessageHandlerOptions {
     chatType: string;
     message_id: string;
     instructions: string;
+    /** 当前账号已暂存的附件，随正文一并入队。 */
+    files: InboundFile[];
     actorId?: string;
     actorName?: string;
     chatTitle?: string;
@@ -224,7 +222,7 @@ export async function handleFeishuMessage(
     try {
       let parsedInput: {
         userMessage: string;
-        incomingAttachments: FeishuDownloadedAttachment[];
+        incomingAttachments: ReturnType<typeof parseFeishuInboundMessage>["attachments"];
         replyContext?: InboundReplyContext;
         alreadyHandled?: boolean;
       };
@@ -293,7 +291,7 @@ async function parseIncomingMessage(params: {
   parentMessageId?: string;
 }): Promise<{
   userMessage: string;
-  incomingAttachments: FeishuDownloadedAttachment[];
+  incomingAttachments: ReturnType<typeof parseFeishuInboundMessage>["attachments"];
   replyContext?: InboundReplyContext;
   alreadyHandled?: boolean;
 }> {
@@ -317,10 +315,7 @@ async function parseIncomingMessage(params: {
 
   return {
     userMessage: parsed.text,
-    incomingAttachments: await params.options.downloadIncomingAttachments({
-      message_id: params.message_id,
-      attachments: parsed.attachments,
-    }),
+    incomingAttachments: parsed.attachments,
     replyContext: await params.options.resolveReplyContext({
       parentMessageId: params.parentMessageId,
     }),
@@ -340,7 +335,7 @@ async function handleAuthorizedMessage(params: {
   chatType: string;
   message_id: string;
   userMessage: string;
-  incomingAttachments: FeishuDownloadedAttachment[];
+  incomingAttachments: ReturnType<typeof parseFeishuInboundMessage>["attachments"];
   replyContext?: InboundReplyContext;
 }): Promise<boolean> {
   const {
@@ -365,7 +360,7 @@ async function handleAuthorizedMessage(params: {
   const chatTitle = resolvedMessengerTitle || (chatType === "p2p" ? actorName : undefined);
 
   const access_result = await options.evaluateIncomingAccess({
-    pairing: userMessage.trim() === "/pair",
+    pairing: !incomingAttachments.length && userMessage.trim() === "/pair",
     chatId,
     chatType,
     chatTitle,
@@ -408,44 +403,14 @@ async function handleAuthorizedMessage(params: {
       return;
     }
 
-    // 关键点（中文）：附件落在 Channel 自有存储中，不在任何 Workspace 内。
-    // 这里必须给出文件的真实绝对路径；用 Workspace 作基准算相对路径会产出逃逸路径，
-    // 既无法被读取，也无法在回传时还原。文件对 Agent 是否可见由 Agent 侧的访问能力决定。
-    const attachmentLines = incomingAttachments.map((attachment) =>
-      render_chat_message_file_tag({
-        type: attachment.type,
-        path: attachment.path,
-        ...(attachment.desc ? { caption: attachment.desc } : {}),
-      }),
-    );
-
-    if (isFeishuGroupChat(chatType)) {
-      userMessage = stripFeishuAtMentions(userMessage);
-    }
-
+    if (isFeishuGroupChat(chatType)) userMessage = stripFeishuAtMentions(userMessage);
+    const files = incomingAttachments.length
+      ? await options.downloadIncomingAttachments({ message_id, attachments: incomingAttachments })
+      : [];
+    const failed = files.length < incomingAttachments.length;
     const instructions = buildReplyContextInstruction({
-      text:
-        buildMessengerInboundText(
-          normalize_messenger_inbound_input({
-              channel: "feishu",
-              chatId,
-              chatType,
-              chat_key: threadId,
-              message_id,
-              attachmentText:
-                attachmentLines.length > 0 ? attachmentLines.join("\n") : undefined,
-              body_text: userMessage ? userMessage.trim() : undefined,
-              attachments: incomingAttachments.map((attachment) => ({
-                channel: "feishu" as const,
-                kind: attachment.type,
-                path: attachment.path,
-                desc: attachment.desc,
-              })),
-          }),
-        ) ||
-        (attachmentLines.length > 0
-          ? `${attachmentLines.join("\n")}\n\n请查看以上附件。`
-          : ""),
+      text: [userMessage.trim(), failed ? "[Attachment download failed]" : ""].filter(Boolean).join("\n")
+        || (files.length ? "[attachment]" : ""),
       replyContext,
     });
 
@@ -456,6 +421,7 @@ async function handleAuthorizedMessage(params: {
       chatType,
       message_id,
       instructions,
+      files,
       actorId,
       actorName,
       chatTitle,

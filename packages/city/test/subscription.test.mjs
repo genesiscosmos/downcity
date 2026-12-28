@@ -36,7 +36,10 @@ test('管理入口：静态预览、五种变更要求确认、工作区隔离',
     for (const op of ['add', 'update', 'pause', 'resume', 'remove']) {
         assert.equal(actions[`subscriptions.${op}`].approval, 'always');
     }
-    const context = { city: { blocks: { get: () => ({ actions: { quote: {}, 'feed.market.quote': {} } }) } } };
+    const price = { type: 'object', properties: { price: { type: 'number' } }, required: ['price'] };
+    const read = { input_schema: { json_schema:price }, output_schema:price };
+    const feed = { events:{ changed:{ input:{}, output:price } }, actions:{ quote:read, 'feed.market.quote':read } };
+    const context = { city: { blocks: { get: () => feed } } };
     const input = { workspace_id: 'test', source };
     const { data } = await actions['subscriptions.preview'].execute({ context, input });
     assert.deepEqual(data.on, { watch: 'feed.changed', symbol: 'AAPL' });
@@ -45,6 +48,10 @@ test('管理入口：静态预览、五种变更要求确认、工作区隔离',
     const preview = await actions['subscriptions.preview'].execute({ context, input: { ...input, source: grouped } });
     assert.deepEqual(preview.data.reads, [{ block: 'feed', action: 'feed.market.quote' }]);
     assert.throws(() => subscription_module(grouped.replace('if (event.price', 'await city.blocks.feed.market(); if (event.price')), /read_path_conflict/);
+    for (const invalid of [source.replace('event.price>','event.missing>'),
+        source.replace('price: event.price', 'price: "bad"'), source.replace('data: quote','data: quote.missing')]) {
+        await assert.rejects(actions['subscriptions.preview'].execute({ context, input:{...input,source:invalid} }), /compile_error/);
+    }
     assert.equal(data.instruction, 'Analyze price');
     await assert.rejects(actions['subscriptions.get'].execute({ input: { workspace_id: 'test', name: 'alert' } }), /subscription_not_found/);
 });
@@ -54,7 +61,7 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
     const sources = new Set(), calls = [], reads = [];
     const block = {
         name: 'feed', title: 'Feed', description: 'demo', events: { changed: {
-                description: 'price', input: { type: 'object', properties: { symbol: { type: 'string' } }, required: ['symbol'] }, output: { type: 'object', properties: { price: { type: 'number' } } }, start(listener) {
+                description: 'price', input: { type: 'object', properties: { symbol: { type: 'string' } }, required: ['symbol'] }, output: { type: 'object', properties: { price: { type: 'number' } }, required: ['price'] }, start(listener) {
                     sources.add(listener);
                     return () => sources.delete(listener);
                 }
@@ -141,6 +148,27 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
         assert.equal(reads.at(-1), 'replacement');
         await bob.subscriptions.remove(b.name, updated.version);
         assert.equal(sources.size, 0);
+        // 暂停期间事件源升级：重启和恢复不能静默接受新版本，显式更新才重新绑定。
+        const change_version = version => {
+            const event = block.events.changed;
+            block.events.changed = { ...event, input: { ...event.input,
+                properties: { ...event.input.properties, version: { type: 'string', const: version } },
+                required: ['symbol', 'version'] } };
+        };
+        await city.close();
+        change_version('v1');
+        await open();
+        const pinned = await ada.subscriptions.add(source, 'test');
+        const stopped = await ada.subscriptions.pause(pinned.name, pinned.version);
+        await city.close();
+        change_version('v2');
+        await open();
+        const binding = async () => (await ada.hooks.list()).find(row => row.id === pinned.name).on;
+        assert.equal((await binding()).version, 'v1');
+        await assert.rejects(ada.subscriptions.resume(pinned.name, stopped.version), /hook_watch_input_invalid/);
+        const rebound = await ada.subscriptions.update(pinned.name, source, stopped.version);
+        assert.equal((await binding()).version, 'v2');
+        await ada.subscriptions.resume(pinned.name, rebound.version);
         const clock = await ada.subscriptions.add(`export default subscribe({
           name: 'daily', description: 'Weekdays', on: clock.events.daily({time:'09:00', timezone:'Asia/Shanghai'}),
           async execute({event, agent}) { if (event.weekday <= 5) await agent.run({instruction:'Summarize', data:event}); }

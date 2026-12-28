@@ -1,9 +1,9 @@
-import path from "path";
+import path from "node:path";
 import type {
   FeishuInboundAttachmentPayload,
   FeishuInboundMessageType,
   FeishuIncomingAttachmentDescriptor,
-} from "@/messenger/types/FeishuInboundAttachment.js";
+} from "../../types/FeishuInboundAttachment.js";
 import { parseFeishuPostMessageContent } from "./PostMessage.js";
 
 /**
@@ -230,16 +230,11 @@ export function parseFeishuInboundMessage(params: {
   };
 }
 
-/**
- * 生成飞书入站附件的本地缓存文件名。
- *
- * 关键点（中文）
- * - 优先使用服务端返回的 `Content-Disposition` 文件名。
- * - 若无文件名，则回退到附件原始文件名，再根据 MIME 或类型补扩展名。
- */
-export function buildFeishuInboundCacheFileName(params: {
+/** 仅生成会话展示名，磁盘存储使用独立随机标识。 */
+export function feishu_attachment_name(params: {
+  /** 原始消息提供的附件描述。 */
   attachment: FeishuIncomingAttachmentDescriptor;
-  message_id: string;
+  /** 下载响应提供的文件名及类型。 */
   headers?: Record<string, unknown>;
 }): string {
   const headers = params.headers || {};
@@ -256,6 +251,5 @@ export function buildFeishuInboundCacheFileName(params: {
     extFromMimeType(contentType) ||
     defaultExtByAttachmentType(params.attachment);
   const baseWithoutExt = currentExt ? safeBase.slice(0, -currentExt.length) : safeBase;
-  const uniq = `${Date.now()}-${String(params.message_id || "").slice(0, 12) || "feishu"}`;
-  return `${uniq}-${baseWithoutExt}${ext}`;
+  return `${baseWithoutExt}${ext}`;
 }

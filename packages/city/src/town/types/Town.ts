@@ -74,6 +74,8 @@ export interface TownAuthAdapter {
 
 /** Town 实例配置；所有宿主能力都是显式注入。 */
 export interface TownOptions {
+  /** 模型流正常读完且报告成功后通知宿主，绑定身份取自本次执行。 */
+  on_model_success?: (model: import("@downcity/type").ModelReference, binding_id: string) => void;
   /** 初始连接集合，键为宿主持久化的 downtown_id。 */
   connections?: Readonly<Record<string, TownRegistration>>;
   /** 交互登录与凭据持久化适配器；无适配器时拒绝交互登录和退出。 */

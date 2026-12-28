@@ -2,7 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { read_interaction_management } from "./MessengerInteractionManagementStore.js";
-import { LocalDatabase } from "@downcity/city/local";
+import { LocalDatabase } from "@downcity/city/sqlite";
 import { get_messenger_store_path } from "./MessengerStore.js";
 import { read_messenger_accounts_config } from "../accounts/MessengerAccountConfig.js";
 import type { BlockJsonObject } from "@downcity/city/block";

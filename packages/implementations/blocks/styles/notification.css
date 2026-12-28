@@ -71,3 +71,8 @@
   .inbox-detail-byline { flex-wrap: wrap; }
   .inbox-detail-status { max-width: 100%; overflow-wrap: anywhere; }
 }
+
+/* 独立确认使用同一列表滚动区，完整展示待核对内容。 */
+.inbox-confirmation { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .5rem 1rem; }
+.inbox-confirmation-body { flex: 1 1 12rem; min-width: 0; font-size: .875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.inbox-confirmation-body small { color: var(--muted-foreground); }

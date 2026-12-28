@@ -9,7 +9,7 @@
 
 export { read_block_agent_references, create_builtin_agent_reference_owners, read_block_configuration_agent_ids } from "./builtin/ResourceReferences.js";
 export * from "./messenger.js";
-export * from "./notification.js";
+export type { NotificationItem } from "@downcity/city";
 export * from "./memory.js";
 export * from "./skills.js";
 export * from "./mcp.js";

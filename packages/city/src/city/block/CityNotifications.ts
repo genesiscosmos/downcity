@@ -41,7 +41,7 @@ export class CityNotifications {
     if (!this.closing) this.receiver?.interactions_changed?.();
   }
 
-  /** Group 集合观察覆盖页面打开之外的执行，策略由 Notification Block 解释。 */
+  /** Group 集合观察覆盖页面打开之外的执行，策略由 Interaction Block 解释。 */
   attach_group(group: Group): void {
     if (!this.receiver || this.observers.has(group)) return;
     const release_events = group.sessions.on_event(async (session_id, event) => {
@@ -93,11 +93,11 @@ export class CityNotifications {
     return {
       publish: async (input) => {
         if (this.receiver) return await this.receiver.publish(source, input);
-        throw new Error("Notification Block is unavailable");
+        throw new Error("Interaction Block is unavailable");
       },
       dismiss: async (input) => {
         if (this.receiver) return await this.receiver.dismiss(source, input);
-        throw new Error("Notification Block is unavailable");
+        throw new Error("Interaction Block is unavailable");
       },
     };
   }

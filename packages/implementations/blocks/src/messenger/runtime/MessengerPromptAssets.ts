@@ -8,9 +8,9 @@
 
 import qq_prompt_text from "../channels/qq/PROMPT.direct.js";
 import wechat_prompt_text from "../channels/wechat/PROMPT.direct.js";
-import messengerBlockPromptText from "@/messenger/PROMPT.direct.js";
-import feishuMessengerPromptText from "@/messenger/channels/feishu/PROMPT.direct.js";
-import telegramMessengerPromptText from "@/messenger/channels/telegram/PROMPT.direct.js";
+import messengerBlockPromptText from "../PROMPT.direct.js";
+import feishuMessengerPromptText from "../channels/feishu/PROMPT.direct.js";
+import telegramMessengerPromptText from "../channels/telegram/PROMPT.direct.js";
 
 /**
  * messenger block runtime 基础 prompt。

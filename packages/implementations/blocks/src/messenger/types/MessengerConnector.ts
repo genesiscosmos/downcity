@@ -6,7 +6,7 @@ import type {
   IncomingMessengerAccessParams,
   IncomingMessengerAccessResult,
   IncomingMessengerMessage,
-} from "@/messenger/channels/BaseMessengerChannel.js";
+} from "../channels/BaseMessengerChannel.js";
 import type { MessengerChannelTestResult } from "./ChannelStatus.js";
 
 /** Connector 可以附加到审计事件的跨平台 JSON 元数据。 */

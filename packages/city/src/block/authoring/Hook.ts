@@ -67,7 +67,7 @@ type BoundHook = (input: never) => unknown;
 /** 使用实例自有的映射，避免继承、多个实例或同名方法共享回调。 */
 const bindings = new WeakMap<BlockDefinition, Partial<Record<keyof BlockSessionHooks, Record<string, BoundHook[]>>>>();
 
-/** 仅对普通 Package 导出；专用单文件编译器不提供 Session 扩展能力。 */
+/** 原生工程与直接注册的实例共用 Session 检查点；隔离 Worker 不提供此装饰器。 */
 export function hook<P extends Point>(point: P, ...options: P extends typeof points.turn_committed ? [Completion] : []) {
   if (!Object.hasOwn(kinds, point)) throw new Error(`Unknown Session hook: ${point}`);
   const handler_id = options[0]?.handler_id?.trim();

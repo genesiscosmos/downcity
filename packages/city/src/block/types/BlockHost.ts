@@ -25,13 +25,23 @@ export interface BlockViewAction {
   /** 从已发布源码恢复的完整静态参数。 */ readonly input: BlockJsonObject;
 }
 
+/** 宿主设置表单提交的私密值，按当前实例作用域暂存和清理。 */
+export interface HostCredentials {
+  /** 在新键写入并检查凭据库可读，调用者在成功后才提交引用。 */
+  stage(key: string, value: string): Promise<void>;
+  /** 清理未提交或已被替代的表单凭据。 */
+  remove(key: string): Promise<void>;
+}
+
 /** Block 注册的一个页面业务动作。 */
 export interface BlockHostAction {
   /** Block 内稳定且唯一的动作 ID。 */
   readonly id: string;
   /** 执行动作；输入和输出必须可以序列化为 JSON。 */
-  readonly run: (input: BlockJsonValue | undefined) =>
-    BlockJsonValue | Promise<BlockJsonValue>;
+  readonly run: (input: BlockJsonValue | undefined, host: {
+    /** 仅宿主表单提交期间有效，普通 Agent Action 无此写入端口。 */
+    readonly credentials: HostCredentials;
+  }) => BlockJsonValue | Promise<BlockJsonValue>;
 }
 
 /** Block 注册的一个配置动作。 */
@@ -118,7 +128,7 @@ export interface BlockHostSystem extends BlockInteractionHost {
   read_local_user(): Promise<import("../../local/types/LocalUser.js").LocalUser>;
   /** 由 Memory 的宿主资料设置入口更新显示名，不能替换身份。 */
   update_local_user(input: { /** 新的显示名称。 */ display_name: string }): Promise<import("../../local/types/LocalUser.js").LocalUser>;
-  /** Notification Block注册持久通知接收器；释放时撤销，避免双重存储。 */
+  /** Interaction Block注册持久通知接收器；释放时撤销，避免双重存储。 */
   register_notification_receiver(receiver: import("./BlockNotification.js").BlockNotificationReceiver): () => void;
   /** 只解析明确引用的来源；结果与输入同序，不枚举 Session 集合或恢复执行器。 */
   resolve_notification_targets(targets: readonly import("./BlockNotification.js").BlockNotificationTarget[]): Promise<import("./BlockNotification.js").BlockNotificationResolution[]>;
@@ -320,6 +330,8 @@ export interface BlockSelf {
 
 /** Block 加入 City 后在完整 City 生命周期内持有的稳定上下文。 */
 export interface BlockLifecycleContext {
+  /** 注册完成后用于发起独立确认；移除来源时取消，不能借此回答其他请求。 */
+  readonly request_confirmation?: (title: string) => Promise<boolean>;
   /** 本次初始化的取消信号；移除与关闭即时触发，扩展应传播到 I/O 并等待实际清理结算。 */
   readonly abort_signal: AbortSignal;
   /** 受限 Town 资源路由；后台恢复必须显式传回持久化模型 binding_id。 */

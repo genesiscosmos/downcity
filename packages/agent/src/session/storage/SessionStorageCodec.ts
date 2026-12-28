@@ -484,7 +484,7 @@ function read_json_object(
 }
 
 /** 校验并读取 Tool Part 内持久化的 Interaction 列表。 */
-function decode_tool_interactions(
+export function decode_tool_interactions(
   value: unknown,
   row: SessionMessagePartRow,
 ): SessionAgentInteraction[] {

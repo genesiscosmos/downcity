@@ -23,7 +23,7 @@ const model = new MockModelClient({ id: "ada", generate: async ({ prompt, tools 
 const agent = new Agent({ id: "ada", model });
 const messenger = new MessengerBlock();
 const delayed = mode === "recover" && process.argv[4] === "after-confirm";
-const city = new City({ name: "test", agents: [agent], workspaces: [workspace],
+const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents: [agent], workspaces: [workspace],
   storage: new LocalStorageProvider(root), blocks: delayed ? [] : [messenger] }).host;
 await city.blocks.settled();
 const hooks = agent.hooks;

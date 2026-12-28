@@ -21,6 +21,12 @@ function parameters(action: Pick<BlockAction, "input_schema">): string {
   return "payload?: unknown";
 }
 
+/** 订阅预览和原生调用共享同一套参数可选性及业务返回值。 */
+export function action_type(action: Pick<BlockAction, "input_schema" | "output_schema">): string {
+  const output = action.output_schema ? schema_type(action.output_schema) : "unknown";
+  return `(${parameters(action)}) => Promise<${output}>`;
+}
+
 /** 将返回文本作为 .d.ts 纳入 TypeScript 工程；目录应与目标 City 实际注册的实例一致。 */
 export function block_declarations(blocks: readonly BlockDefinition[]): string {
   const entries: string[] = [];
@@ -36,9 +42,7 @@ export function block_declarations(blocks: readonly BlockDefinition[]): string {
           fields.push(`${field}${render(child, indent + "  ")};`);
           continue;
         }
-        const action = actions[child]!;
-        const output = action.output_schema ? schema_type(action.output_schema) : "unknown";
-        fields.push(`${field}(${parameters(action)}) => Promise<${output}>;`);
+        fields.push(`${field}${action_type(actions[child]!)};`);
       }
       return `{\n${fields.join("\n")}\n${indent}}`;
     }

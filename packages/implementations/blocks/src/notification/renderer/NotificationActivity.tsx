@@ -1,4 +1,4 @@
-/** Notification 的业务动作展示；宿主页面同步本身不产生新的聊天输入。 */
+/** Interaction 的业务动作展示；宿主页面同步本身不产生新的聊天输入。 */
 import { action_sentences, preparing_sentence } from "./NotificationCopy.js";
 import { with_activity_error } from "@downcity/city/block/react";
 import type { BlockActivityProps, BlockActivityRenderer } from "@downcity/city/block/react";
@@ -6,7 +6,7 @@ import { action_of, call_tone, chinese, data_of, record } from "@/builtin/render
 
 /** 普通同步保持单行，只有需要处理的错误才提供正文。 */
 function describe(props: BlockActivityProps) {
-  const action = action_of(props).replace(/^notification\./, "");
+  const action = action_of(props).replace(/^interaction\./, "");
   const tone = call_tone(props);
   let sentence = (action_sentences[action] ?? action_sentences.unknown)![tone];
   if (tone === "complete" && action === "respond") {
@@ -23,5 +23,5 @@ function describe(props: BlockActivityProps) {
   if (props.tool.state === "input-streaming") sentence = preparing_sentence;
   return { title: sentence[chinese(props.locale) ? 0 : 1]!, tone, has_detail: false };
 }
-/** Notification 自有活动插槽。 */
-export const NOTIFICATION_ACTIVITY_RENDERER: BlockActivityRenderer = with_activity_error({ describe });
+/** Interaction 自有活动插槽。 */
+export const INTERACTION_ACTIVITY_RENDERER: BlockActivityRenderer = with_activity_error({ describe });

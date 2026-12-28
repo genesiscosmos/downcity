@@ -1,14 +1,15 @@
 /** Desktop 邮箱管理入口。配置、写信请求在此独立校验，普通邮件操作交由 Agent 执行。 */
-import type { BlockJsonObject, BlockJsonValue, BlockLifecycleContext } from "@downcity/city/block";
+import type { BlockJsonObject, BlockJsonValue, BlockLifecycleContext, InstanceSecrets } from "@downcity/city/block";
 import { z } from "zod";
 import { EmailComposeRequests } from "./Compose.js";
-import { public_accounts, resolve_account, save_accounts } from "./Config.js";
+import { find_account, public_accounts, resolve_account, save_accounts } from "./Config.js";
 import { account_input, public_error, reply_input, send_input } from "./EmailContract.js";
 import { with_imap } from "./MailClient.js";
 import { verify_smtp } from "./Smtp.js";
 
 /** 只有账号配置成功落盘后才通知当前 City 的收件监听器重连。 */
-export function register_email_desktop(context: BlockLifecycleContext, refresh: () => void): void {
+export function register_email_desktop(context: BlockLifecycleContext, secrets: InstanceSecrets, refresh: () => void): void {
+  let saving = false;
   const compose_requests = new EmailComposeRequests(context);
   context.block.action({
     id: "email.config.read",
@@ -17,20 +18,21 @@ export function register_email_desktop(context: BlockLifecycleContext, refresh: 
   });
   context.block.action({
     id: "email.config.save",
-    run: async (input) => {
-      const next = save_accounts(input, context.config.get());
-      await context.config.set(
-        next as unknown as BlockJsonObject,
-      );
-      refresh();
-      return public_accounts(next) as unknown as BlockJsonValue;
+    run: async (input, { credentials }) => {
+      if (saving) throw new Error("Email settings are being saved");
+      saving = true;
+      try {
+        const { snapshot, cleanup_failed } = await save_accounts(input, context.config, credentials);
+        refresh();
+        return { ...snapshot, cleanup_failed } as unknown as BlockJsonValue;
+      } finally { saving = false; }
     },
   });
   context.block.action({
     id: "email.config.test",
     run: async (input) => {
       const { account_id } = account_input.parse(input);
-      const account = resolve_account(context.config.get(), account_id);
+      const account = await resolve_account(context.config.get(), account_id, secrets, "both");
       try {
         await with_imap(account, context.abort_signal, async () => undefined);
         await verify_smtp(account, context.abort_signal);
@@ -86,7 +88,7 @@ export function register_email_desktop(context: BlockLifecycleContext, refresh: 
         request.action === "send"
           ? send_input.parse(request.input)
           : reply_input.parse(request.input);
-      resolve_account(context.config.get(), input.account_id);
+      find_account(context.config.get(), input.account_id);
       const permitted = await context.system.invoke_agent_block({
         agent_id: request.agent_id,
         block_id: context.block.id,

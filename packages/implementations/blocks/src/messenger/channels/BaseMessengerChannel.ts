@@ -7,19 +7,19 @@
  * - 不持有 Agent BlockContext，也不访问 Agent Session 或 Messenger Store。
  */
 
-import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerChannelContentParams } from "../types/MessengerContent.js";
+import type { MessengerInteractionMessage } from "../types/MessengerInteraction.js";
 import type {
   MessengerDispatchAction,
   MessengerDispatchChannel,
   MessengerDispatchSendActionParams,
-} from "@/messenger/types/MessengerDispatcher.js";
+} from "../types/MessengerDispatcher.js";
 import type { BlockLogger } from "@downcity/city/block";
-import type { MessengerAccessDecision } from "@/messenger/types/MessengerAccess.js";
+import type { MessengerAccessDecision } from "../types/MessengerAccess.js";
 import type {
   ChannelUserMessageMeta,
   MessengerConnectorContext,
-} from "@/messenger/types/MessengerConnector.js";
+} from "../types/MessengerConnector.js";
 
 /**
  * Channel chat_key 计算入参。

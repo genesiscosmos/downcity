@@ -15,7 +15,7 @@ export interface ResourceChange {
 }
 
 /** 本机目录流只携带变更身份，展示内容由订阅者从当前记录读取。 */
-export type CityChange = {
+export type CityChange = import('../DesktopEvents.js').DesktopEvent | {
   /** 普通资源有已提交的变更。 */
   event: "resource";
   /** 仅含资源标识和可选版本。 */

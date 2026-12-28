@@ -69,6 +69,8 @@ export interface CityRuntimeOptions {
   assert_resource_access?: (agent_id: string, workspace_id: string) => void;
   /** 创建持久 Agent 并注册到当前 City；宿主负责配置落盘、模型装配与失败回滚。 */
   create_agent?: CityCreateAgent;
+  /** SDK 传入基本身份时使用的登记事务。仅在宿主批准创建后执行，返回已加入当前 City 的实例。 */
+  register_agent?: (identity: import('../rpc/Resources.js').AgentIdentity) => Promise<Agent>;
   /** 按需为 Agent 创建指定 Workspace；City 不读取任何持久化配置。 */
   resolve_workspace?: (
     agent: Agent,

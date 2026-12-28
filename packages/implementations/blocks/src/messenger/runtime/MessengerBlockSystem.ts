@@ -8,14 +8,14 @@
  *   不在这里注入，避免同一事实出现两份来源。
  * - 该模块只负责 prompt 解析与拼装，不承担运行态控制职责。
  */
-import type { MessengerProvider } from "@/messenger/types/MessengerAccount.js";
+import type { MessengerProvider } from "../types/MessengerAccount.js";
 import {
   MESSENGER_BLOCK_PROMPT,
   QQ_MESSENGER_CHANNEL_PROMPT,
   WECHAT_MESSENGER_CHANNEL_PROMPT,
   FEISHU_MESSENGER_CHANNEL_PROMPT,
   TELEGRAM_MESSENGER_CHANNEL_PROMPT,
-} from "@/messenger/runtime/MessengerPromptAssets.js";
+} from "./MessengerPromptAssets.js";
 
 const MESSENGER_CHANNEL_PROMPTS: Record<MessengerProvider, string> = {
   telegram: TELEGRAM_MESSENGER_CHANNEL_PROMPT,

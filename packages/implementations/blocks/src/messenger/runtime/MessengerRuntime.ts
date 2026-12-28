@@ -21,28 +21,28 @@ import type {
   BlockLifecycleContext,
   BlockWorkspaceHandle,
 } from "@downcity/city/block";
-import type { BaseMessengerChannel, IncomingMessengerMessage } from "@/messenger/channels/BaseMessengerChannel.js";
-import { createTelegramBot } from "@/messenger/channels/telegram/Bot.js";
-import { createFeishuBot } from "@/messenger/channels/feishu/Feishu.js";
+import type { BaseMessengerChannel, IncomingMessengerMessage } from "../channels/BaseMessengerChannel.js";
+import { createTelegramBot } from "../channels/telegram/Bot.js";
+import { createFeishuBot } from "../channels/feishu/Feishu.js";
 import type { MessengerAccessSnapshot } from "../types/MessengerAccess.js";
-import { MessengerAccessService } from "@/messenger/access/MessengerAccessService.js";
+import { MessengerAccessService } from "../access/MessengerAccessService.js";
 import { MessengerReceived } from "./MessengerReceived.js";
 import { build_inbound_prompt_parts } from "./InboundPromptParts.js";
 import { build_messenger_environment_input } from "./MessengerEnvironment.js";
-import { MessengerStore } from "@/messenger/storage/MessengerStore.js";
-import { read_messenger_accounts_config } from "@/messenger/accounts/MessengerAccountConfig.js";
+import { MessengerStore } from "../storage/MessengerStore.js";
+import { read_messenger_accounts_config } from "../accounts/MessengerAccountConfig.js";
 import type {
   MessengerAccountConfig,
   MessengerAccountConnectionState,
-} from "@/messenger/types/MessengerAccount.js";
+} from "../types/MessengerAccount.js";
 import { MessengerSendReceipts } from "./MessengerSendReceipts.js";
-import type { MessengerConnector, MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnector, MessengerConnectorContext } from "../types/MessengerConnector.js";
 import type {
   MessengerConversationRecord,
   MessengerDeliveryAcceptance,
   MessengerInboxRecord,
   MessengerOutboxRecord,
-} from "@/messenger/types/MessengerReliability.js";
+} from "../types/MessengerReliability.js";
 
 /** 只使用宿主绑定的 Agent、Workspace 和规范化目标；正文不参与首次交付身份。 */
 function once_delivery_id(agent_id: string, workspace_id: string | undefined,
@@ -114,7 +114,21 @@ export class MessengerRuntime {
   private readonly interactions: MessengerInteractionBridge;
 
   /** 创建 Runtime 并打开生命周期 Store。 */
-  constructor(private readonly context: BlockLifecycleContext) {
+  /** 以当前 City 的活动 Agent 为准，不缓存旧会话运行时。 */
+  private async sessions(agent_id: string) {
+    const agent = await this.agents.get(agent_id);
+    if (!agent) throw new Error("messenger_agent_unavailable");
+    return agent.sessions;
+  }
+
+  /** 首次路由、重新绑定和渠道升级统一创建 Channel。 */
+  async create_channel(agent_id: string) {
+    const sessions = await this.sessions(agent_id);
+    return sessions.create({ type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL });
+  }
+
+  constructor(private readonly context: BlockLifecycleContext, private readonly agents: import("@downcity/city/block").InstanceCity["agents"],
+    readonly interaction: import("@downcity/city/block").ChannelInteraction) {
     this.store = new MessengerStore(context.storage.path);
     this.received = new MessengerReceived(this.store);
     this.typing = new MessengerTyping(async (route) => {
@@ -133,10 +147,11 @@ export class MessengerRuntime {
       create_connector: (account) => this.create_connector(account),
       stop_typing: (account_id) => this.typing.stop_account(account_id),
     });
-    this.agent_resources = new MessengerAgentResources(context, () => [...this.accounts.values()].map(runtime => runtime.account),
+    this.agent_resources = new MessengerAgentResources(context, agents, () => [...this.accounts.values()].map(runtime => runtime.account),
       () => this.worker_tasks.size > 0 || this.active_inbox_tasks.size > 0 || this.active_turns.size > 0 || this.conversation_resolutions.size > 0);
     this.access = new MessengerAccessService({ data_path: context.storage.path });
     this.interactions = new MessengerInteractionBridge({
+      agents, interaction,
       context, store: this.store,
       connector: (account_id) => this.get_account_state(account_id)?.state === "connected"
         ? this.accounts.get(account_id)?.connector || undefined : undefined,
@@ -181,12 +196,9 @@ export class MessengerRuntime {
     // 每条路由独立提交，启动中断后仅重试尚未完成的升级。
     for (const conversation of this.store.list_pending_channel_conversations()) {
       this.context.abort_signal.throwIfAborted();
-      const session = await this.context.system.create_agent_session({
-        agent_id: conversation.agent_id,
-        type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
-      });
+      const session = await this.create_channel(conversation.agent_id);
       this.context.abort_signal.throwIfAborted();
-      this.store.complete_channel_session_upgrade(conversation.conversation_id, session.session_id);
+      this.store.complete_channel_session_upgrade(conversation.conversation_id, session.id);
     }
     this.context.abort_signal.throwIfAborted();
     if (this.disposed) return;
@@ -376,13 +388,18 @@ export class MessengerRuntime {
     return this.dispose_promise;
   }
 
+  /** City 先释放交互订阅，执行回执、Connector 和 Store 保留到 Block 最终关闭。 */
+  drain_interactions(): Promise<void> {
+    return this.interactions.dispose();
+  }
+
   /** 先禁止新增工作并停止连接，再等待所有回调和投递落盘后关闭 Store。 */
   private async run_dispose(): Promise<void> {
     this.disposed = true;
     this.send_receipts.close();
     this.received.close();
     this.typing.dispose();
-    await this.interactions.dispose();
+    await this.drain_interactions();
     if (this.inbox_timer) clearInterval(this.inbox_timer);
     if (this.outbox_timer) clearInterval(this.outbox_timer);
     if (this.health_timer) clearInterval(this.health_timer);
@@ -451,7 +468,7 @@ export class MessengerRuntime {
         bot_name: account.name,
         agent: async chat_id => {
           const conversation = this.store.find_conversation({ account_id: account.account_id, external_chat_id: chat_id, chat_type: "group" });
-          const agents = await this.context.system.list_agents();
+          const agents = await this.agent_resources.list_agents();
           const target = conversation?.agent_id ?? (account.agent_id || (agents.length === 1 ? agents[0].agent_id : undefined));
           return agents.find(agent => agent.agent_id === target);
         },
@@ -484,7 +501,7 @@ export class MessengerRuntime {
           chat_title: String(input.chatTitle || "").trim() || undefined }, account, input.pairing);
         // 认证私聊可作为宿主设置的候选接收位置；观测不授予管理权限。
         if ((decision.is_owner || decision.pairing_code) && decision.principal_id && account.provider === "telegram" && input.chatType === "private") {
-          await this.context.system.create_interaction_actor({ principal_id: decision.principal_id,
+          await this.interaction.create_actor({ principal_id: decision.principal_id,
             identity: { channel: account.provider, issuer: account.account_id, subject_id: String(input.user_id),
               chat_id: String(input.chatId), chat_type: input.chatType } });
         }
@@ -514,13 +531,10 @@ export class MessengerRuntime {
             thread_id: input.thread_id,
           });
           if (!current) return;
-          const session = await this.context.system.create_agent_session({
-            agent_id: current.agent_id,
-            type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
-          });
+          const session = await this.create_channel(current.agent_id);
           this.store.update_conversation({
             conversation_id: current.conversation_id,
-            session_id: session.session_id,
+            session_id: session.id,
           });
         })());
       },
@@ -609,10 +623,7 @@ export class MessengerRuntime {
     const resolution = (async () => {
       const target = await this.resolve_account_target(account);
       return await this.agent_resources.with_agent(target, async () => {
-      const session = await this.context.system.create_agent_session({
-        agent_id: target,
-        type: SESSION_TYPE_CHAT, kind: SESSION_KIND_CHANNEL,
-      });
+      const session = await this.create_channel(target);
       return this.store.resolve_conversation({
         account_id: account.account_id,
         external_chat_id: input.chatId,
@@ -620,7 +631,7 @@ export class MessengerRuntime {
         thread_id,
         title: input.chatTitle,
         agent_id: target,
-        session_id: session.session_id,
+        session_id: session.id,
         last_message_at: received_at,
       });
       });
@@ -644,7 +655,7 @@ export class MessengerRuntime {
    * - 已有 Conversation 不会走到这里，它始终沿用自身记录的绑定。
    */
   private async resolve_account_target(account: MessengerAccountConfig): Promise<string> {
-    const agents = await this.context.system.list_agents();
+    const agents = await this.agent_resources.list_agents();
     const agent_id = normalize_text(account.agent_id) || pick_unique_target(
       agents.map((item) => item.agent_id),
       `Messenger Account "${account.account_id}" has no agent_id`,
@@ -736,12 +747,11 @@ export class MessengerRuntime {
           channel: inbound.message.provider,
         }),
       });
-      const turn = await this.context.system.prompt_agent_session({
+      const sessions = await this.sessions(conversation.agent_id);
+      const session = await sessions.get(conversation.session_id, SESSION_TYPE_CHAT);
+      const turn = await session.prompt({
         // 平台 sender 与账号共同标识输入对象，群路由不作为用户身份。
         actor: { kind: "user", user_id: JSON.stringify([conversation.account_id, inbound.message.provider, inbound.message.sender_id]) },
-        agent_id: conversation.agent_id,
-        session_id: conversation.session_id,
-        type: SESSION_TYPE_CHAT,
         request_id: inbound.inbound_id,
         query: [
           { type: "context", tag: "messenger_request", context: JSON.stringify({ inbound_id: inbound.inbound_id }) },

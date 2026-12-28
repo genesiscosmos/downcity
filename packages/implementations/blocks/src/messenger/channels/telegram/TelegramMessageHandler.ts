@@ -7,24 +7,20 @@
  * - `TelegramBot` 只保留平台生命周期与命令/callback 分发入口。
  */
 
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import { extract_telegram_interaction_reply } from "./TelegramInteraction.js";
 import type { BlockLogger } from "@downcity/city/block";
 import type { BlockJsonObject } from "@downcity/city/block";
 import type {
   IncomingMessengerAccessParams,
   IncomingMessengerAccessResult,
-} from "@/messenger/channels/BaseMessengerChannel.js";
-import type { ChannelUserMessageMeta } from "@/messenger/types/MessengerConnector.js";
+} from "../BaseMessengerChannel.js";
+import type { ChannelUserMessageMeta } from "../../types/MessengerConnector.js";
 import {
   buildReplyContextExtra,
   buildReplyContextInstruction,
-} from "@/messenger/runtime/ReplyContextFormatter.js";
-import {
-  buildMessengerInboundText,
-  normalize_messenger_inbound_input,
-} from "@/messenger/runtime/InboundAugment.js";
-import { render_chat_message_file_tag } from "@downcity/agent";
+} from "../../runtime/ReplyContextFormatter.js";
+import type { InboundFile } from "../../runtime/InboundFiles.js";
 import { extractTelegramReplyContext } from "./ReplyContext.js";
 import {
   getActorName,
@@ -64,7 +60,7 @@ export interface TelegramMessagePlatform {
   /**
    * 下载 Telegram 文件到本地缓存。
    */
-  downloadTelegramFile(fileId: string, suggestedName?: string): Promise<string>;
+  downloadTelegramFile: import("./ApiClient.js").TelegramApiClient["downloadTelegramFile"];
 }
 
 /**
@@ -84,6 +80,8 @@ export type TelegramMessageAuditWriter = (params: {
 export type TelegramMessageExecutor = (params: {
   chatId: string;
   instructions: string;
+  /** 当前账号已暂存的附件，随正文一并入队。 */
+  files: InboundFile[];
   from?: TelegramUser;
   chatTitle?: string;
   message_id?: string;
@@ -218,7 +216,7 @@ export async function handleTelegramMessage(
   }
 
   const access_result = await options.evaluateIncomingAccess({
-    pairing: rawText.trim() === "/pair",
+    pairing: !hasIncomingAttachment && rawText.trim() === "/pair",
     chatId,
     chatType: message.chat.type,
     chatTitle,
@@ -309,7 +307,7 @@ export async function handleTelegramMessage(
       emoji: options.inboundAckEmoji,
     });
 
-    if (rawText.startsWith("/")) {
+    if (!hasIncomingAttachment && rawText.startsWith("/")) {
       await options.enqueueAuditMessage({
         chatId,
         message_id,
@@ -341,38 +339,15 @@ export async function handleTelegramMessage(
       return;
     }
 
-    const { attachmentLines, incomingAttachments } = await collectIncomingAttachments({
-      options,
-      message,
-      chatId,
-      message_id,
-      chat_key,
-    });
     const replyContext = extractTelegramReplyContext(message);
-
+    const files = await saveTelegramIncomingAttachments({ downloader: options.platform, message })
+      .catch((error) => {
+        options.logger.warn("Telegram attachment download failed", { chatId, message_id, error: String(error) });
+        return [];
+      });
+    const failed = hasIncomingAttachment && !files.length;
     const instructions = buildReplyContextInstruction({
-      text:
-        buildMessengerInboundText(
-          normalize_messenger_inbound_input({
-              channel: "telegram",
-              chatId,
-              chatType: message.chat.type,
-              chat_key,
-              message_id,
-              attachmentText:
-                attachmentLines.length > 0 ? attachmentLines.join("\n") : undefined,
-              body_text: cleaned ? cleaned.trim() : undefined,
-              attachments: incomingAttachments.map((attachment) => ({
-                channel: "telegram" as const,
-                kind: attachment.type,
-                path: attachment.path,
-                desc: attachment.desc,
-              })),
-          }),
-        ) ||
-        (attachmentLines.length > 0
-          ? `${attachmentLines.join("\n")}\n\n请查看以上附件。`
-          : ""),
+      text: [cleaned.trim(), failed ? "[Attachment download failed]" : ""].filter(Boolean).join("\n") || (files.length ? "[attachment]" : ""),
       replyContext,
     });
 
@@ -381,6 +356,7 @@ export async function handleTelegramMessage(
     await options.executeAndReply({
       chatId,
       instructions,
+      files,
       from,
       chatTitle,
       message_id,
@@ -425,57 +401,4 @@ function isTelegramBotSender(params: {
       typeof params.from?.username === "string" &&
       params.from.username.toLowerCase() === params.botUsername.toLowerCase())
   );
-}
-
-/**
- * 保存附件并转换为入站 `<file>` 标记。
- */
-async function collectIncomingAttachments(params: {
-  options: TelegramMessageHandlerOptions;
-  message: TelegramUpdate["message"];
-  chatId: string;
-  message_id?: string;
-  chat_key: string;
-}): Promise<{
-  attachmentLines: string[];
-  incomingAttachments: Array<{
-    type: "photo" | "document" | "voice" | "audio" | "video";
-    path: string;
-    desc?: string;
-  }>;
-}> {
-  const attachmentLines: string[] = [];
-  let incomingAttachments: Array<{
-    type: "photo" | "document" | "voice" | "audio" | "video";
-    path: string;
-    desc?: string;
-  }> = [];
-
-  try {
-    incomingAttachments = await saveTelegramIncomingAttachments({
-      downloader: params.options.platform,
-      message: params.message,
-    });
-    for (const attachment of incomingAttachments) {
-      // 关键点（中文）：附件落在 Channel 自有存储中，不在任何 Workspace 内。
-      // 这里必须给出文件的真实绝对路径；用 Workspace 作基准算相对路径会产出逃逸路径，
-      // 既无法被读取，也无法在回传时还原。文件对 Agent 是否可见由 Agent 侧的访问能力决定。
-      attachmentLines.push(
-        render_chat_message_file_tag({
-          type: attachment.type,
-          path: attachment.path,
-          ...(attachment.desc ? { caption: attachment.desc } : {}),
-        }),
-      );
-    }
-  } catch (error) {
-    params.options.logger.warn("Failed to save incoming Telegram attachment(s)", {
-      error: String(error),
-      chatId: params.chatId,
-      message_id: params.message_id,
-      chat_key: params.chat_key,
-    });
-  }
-
-  return { attachmentLines, incomingAttachments };
 }

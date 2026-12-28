@@ -9,6 +9,7 @@
  * - Action 普通失败只返回业务结果，不修改 Block 生命周期状态。
  */
 
+import { service_handlers, type ServiceCall } from "../authoring/ServiceCall.js";
 import type { BlockAction, BlockActions, BlockActionResult } from "@/block/index.js";
 import type { BlockCallSite, BlockRuntimeHost } from "@/block/index.js";
 import { validate_session_view_content, type JsonValue } from "@downcity/type";
@@ -48,7 +49,7 @@ export interface ExecuteBlockActionInput {
   /** 未校验的调用 payload。 */
   payload: JsonValue;
   /** 本次调用的来源身份。 */
-  site: BlockCallSite;
+  site: BlockCallSite | ServiceCall;
 }
 
 /** 读取异常的稳定可读文本。 */
@@ -143,6 +144,11 @@ export async function execute_block_action(
       "Private input is not supported by City Block execution yet; the call was blocked before execution.",
     );
   }
+  const site = input.site;
+  if ('caller_block' in site && (input.action.access !== 'read' || input.action.approval ||
+    requires_plan_approval(input.action.execute) || !service_handlers.has(input.action.execute))) {
+    return failure_result('block_agent_context_required');
+  }
   const parsed_payload = parse_action_payload(input);
   if (!("input" in parsed_payload)) return redact_public_value(parsed_payload, input.site.interactions);
 
@@ -156,7 +162,7 @@ export async function execute_block_action(
   }
 
   // 审批在参数校验之后：用户看到的是已经通过 schema 的真实输入，而不是原始入参。
-  if (input.action.approval && !requires_plan_approval(input.action.execute)) {
+  if (!('caller_block' in site) && input.action.approval && !requires_plan_approval(input.action.execute)) {
     const denied = await request_block_action_approval({
       block_name: input.block_name,
       action_name: input.action_name,
@@ -164,7 +170,7 @@ export async function execute_block_action(
       // 审批展示使用独立快照，异步交互不能修改随后真正执行的输入。
       payload: structuredClone(parsed_payload.input),
       require_user: input.action.approval === "always",
-      site: input.site,
+      site,
     });
     if (denied) return denied;
   }
@@ -182,21 +188,28 @@ export async function execute_block_action(
         error_message(abort_scope.signal.reason || "Block action cancelled"),
       );
     }
-    await input.host.check_action?.(input.block_name, input.action_name, input.site);
-    abort_scope.signal.throwIfAborted();
-    // 超时信号必须传给动作，因此以覆盖后的来源身份交给容器组装环境。
-    const context = input.host.context_for(input.block_name, {
-      ...input.site,
-      abort_signal: abort_scope.signal,
-    });
-    // 仅在同一动作的 schema 校验与审批通过后恢复调用签名，不向目录暴露任意 JSON 调用能力。
-    const invocation = {
-      context,
-      input: parsed_payload.input,
-      block_name: input.block_name,
-      action_name: input.action_name,
-    } as Parameters<BlockAction["execute"]>[0];
-    const result = await (input.action.execute as BlockAction["execute"])(invocation);
+    let result: BlockActionResult;
+    if ('caller_block' in site) {
+      const handler = service_handlers.get(input.action.execute);
+      if (!handler) return failure_result('block_agent_context_required');
+      result = await handler(parsed_payload.input, { caller_block: site.caller_block, abort_signal: abort_scope.signal });
+    } else {
+      await input.host.check_action?.(input.block_name, input.action_name, site);
+      abort_scope.signal.throwIfAborted();
+      // 超时信号必须传给动作，因此以覆盖后的来源身份交给容器组装环境。
+      const context = input.host.context_for(input.block_name, {
+        ...site,
+        abort_signal: abort_scope.signal,
+      });
+      // 仅在同一动作的 schema 校验与审批通过后恢复调用签名，不向目录暴露任意 JSON 调用能力。
+      const invocation = {
+        context,
+        input: parsed_payload.input,
+        block_name: input.block_name,
+        action_name: input.action_name,
+      } as Parameters<BlockAction["execute"]>[0];
+      result = await (input.action.execute as BlockAction["execute"])(invocation);
+    }
     // 动作已经返回结构化取消结果时保留其执行 ID 与回执；不能伪装为成功。
     if (abort_scope.signal.aborted && result.success) {
       return failure_result(

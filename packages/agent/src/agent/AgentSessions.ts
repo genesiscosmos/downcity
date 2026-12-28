@@ -100,6 +100,8 @@ type AgentSessionsOptions = {
   session_composer?: SessionComposer;
 
   /** 所属 Agent 的模型定义；集合只把同一只读引用传给 Session。 */
+  /** 创建时才读取当前 City 的交互工厂，以支持绑定后的会话。 */
+  get_interaction_factory?: () => import("../types/agent/AgentWorkHost.js").AgentWorkHost["open_interactions"];
   agent: Pick<Agent, "model" | "approval_mode" | "resolve_model" | "context_windows">;
 
   /** 缓存实例时立即装配 Agent 级观察；返回的订阅在释放实例时一并解除。 */
@@ -123,6 +125,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   private behavior_revision = 0;
   private readonly acquire_execution?: () => () => void;
   private session_composer: SessionComposer;
+  private readonly get_interaction_factory: AgentSessionsOptions["get_interaction_factory"];
   private readonly agent: AgentSessionsOptions["agent"];
   private readonly sessions_by_id = new Map<string, AgentManagedSession>();
   /** Session 实例观察器的生命周期跟随缓存，不另存交互状态。 */
@@ -196,6 +199,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     this.get_instruction_blocks = options.get_instruction_blocks;
     this.session_class = options.session_class || Session;
     this.session_composer = options.session_composer ?? new DefaultSessionComposer();
+    this.get_interaction_factory = options.get_interaction_factory;
     this.agent = options.agent;
     this.acquire_execution = options.acquire_execution;
     this.observe_session = options.observe_session;
@@ -851,6 +855,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
       logger: context.logger,
       get_instruction_system_blocks: instruction_blocks,
       get_workspace: () => context.get_workspace(),
+      open_interactions: this.get_interaction_factory?.(),
       agent: execution_model ? Object.freeze({
         model: execution_model,
         // 可信执行配置只冻结模型；审批策略始终属于实际执行 Agent。

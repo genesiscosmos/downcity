@@ -1,4 +1,4 @@
-/** Email Block 的账号、消息身份与收发协议；凭据只存在 Block 配置中。 */
+/** Email Block 的账号、消息身份与收发协议；凭据只在使用连接时解析。 */
 import type { BlockJsonObject } from "@downcity/city/block";
 
 /** 用户从 Desktop 明确提交的写信请求，不向模型开放此宿主协议。 */
@@ -33,7 +33,7 @@ export interface EmailServer {
   secure: boolean;
   /** 独立的服务认证用户名。 */
   user: string;
-  /** 服务密码或邮箱授权码，仅配置层可见。 */
+  /** 服务密码或邮箱授权码，只在连接时使用。 */
   password: string;
 }
 export interface EmailAccount {

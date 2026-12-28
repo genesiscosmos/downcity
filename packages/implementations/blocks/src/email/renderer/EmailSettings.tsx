@@ -102,7 +102,9 @@ export function EmailSettings({
       if (!account) throw new Error("保存后的账号不可用，请重新读取配置");
       reset(account_draft(account));
       ui.invalidate();
-      ui.toast({ type: "success", message: "邮箱账号已保存" });
+      ui.toast(saved.cleanup_failed
+        ? { type: "info", message: "账号已保存，系统凭据库中的旧密码未能清除" }
+        : { type: "success", message: "邮箱账号已保存" });
       release_guard();
       await on_saved(account.id);
     } catch (reason) {
@@ -127,12 +129,13 @@ export function EmailSettings({
     try {
       const latest =
         await block.invoke<EmailConfigSnapshot>("email.config.read");
-      await block.invoke("email.config.save", {
+      const saved = await block.invoke<EmailConfigSnapshot>("email.config.save", {
         accounts: latest.accounts
           .filter((item) => item.id !== account_id)
           .map(account_patch),
       });
       ui.invalidate();
+      if (saved.cleanup_failed) ui.toast({ type: "info", message: "账号已移除，系统凭据库中的旧密码未能清除" });
       set_removed(true);
       reset();
       release_guard();

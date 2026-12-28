@@ -9,7 +9,7 @@ import path from "node:path";
 import type {
   MessengerChannelContentParams,
   MessengerContentBlock,
-} from "@/messenger/types/MessengerContent.js";
+} from "../types/MessengerContent.js";
 import { is_remote_attachment_url, resolve_messenger_attachment_target } from "./AttachmentPath.js";
 
 /** 校验有序内容，返回附件 source 已解析为真实绝对路径的副本，不修改原始输入。 */

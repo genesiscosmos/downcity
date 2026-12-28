@@ -12,7 +12,7 @@ import type { BlockContext } from "@downcity/city/block";
 import type {
   MessengerInboundAugmentInput,
   MessengerBlockAttachment,
-} from "@/messenger/types/MessengerBlock.js";
+} from "../types/MessengerBlock.js";
 
 /**
  * 自动转写使用的 block 与动作 id。

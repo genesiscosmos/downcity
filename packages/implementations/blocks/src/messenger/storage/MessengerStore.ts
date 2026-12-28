@@ -3,11 +3,11 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import fs from "fs-extra";
-import { generate_id } from "@downcity/agent";
+import { generate_id } from "@downcity/city/block";
 import { MessengerInteractions } from "./MessengerInteractions.js";
 import { MessengerCompletionRoutes } from "./MessengerCompletionRoutes.js";
 import { ensure_messenger_schema } from "./MessengerSchema.js";
-import type { MessengerInboundInsertResult, SqlRow } from "@/messenger/types/MessengerStorage.js";
+import type { MessengerInboundInsertResult, SqlRow } from "../types/MessengerStorage.js";
 import type {
   MessengerActivityRecord,
   MessengerActivityType,
@@ -15,7 +15,7 @@ import type {
   MessengerInboundMessage,
   MessengerInboxRecord,
   MessengerOutboxRecord,
-} from "@/messenger/types/MessengerReliability.js";
+} from "../types/MessengerReliability.js";
 
 /** 返回 Messenger Block 生命周期数据库的绝对路径。 */
 export function get_messenger_store_path(storage_path: string): string {

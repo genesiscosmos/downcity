@@ -5,12 +5,13 @@
 import { z } from "zod";
 import type { SessionProgramRef, SessionProgramResult, StorageProvider } from "@downcity/type";
 import type { CityBlocks } from "../../city/types/CityBlock.js";
+import { installations as instance_ids } from "../authoring/InstanceStorage.js";
 import { set_block_origin } from "../BlockOrigin.js";
 import { bind_session_adapter } from "../BlockTarget.js";
 import type { BlockDefinition, BlockJsonValue } from "../index.js";
 import { method_schemas } from "../authoring/Signature.js";
 import { compile_worker_module } from "../WorkerModule.js";
-import { declared_reads, project_name, project_version, project_schema, run_input, schema,
+import { declared_reads, project_name, project_version, run_input, schema,
   type BindRead, type ProjectSubmission, type BlockProject, type ProjectCatalog, type Revision } from "./BlockProject.js";
 import { project_events } from "./ProjectEvents.js";
 import { page_runtime, page_request, type PageHost } from "./ProjectPageRuntime.js";
@@ -89,6 +90,20 @@ export class BlockProjects {
 
   private async restore(): Promise<void> {
     this.catalog = await this.store.load();
+    // 初次为已批准的原生工程建立身份。先落盘再执行，绝不从同名目录推断所有权。
+    const ids = { ...this.catalog.installations };
+    let changed = false;
+    for (const [id, version] of Object.entries(this.catalog.active)) {
+      const entry = this.revision(id, version);
+      if ("project" in entry && entry.project.execution === "native" && !Object.hasOwn(ids, id)) {
+        ids[id] = randomUUID();
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.catalog = { ...this.catalog, installations: ids };
+      await this.store.save(this.catalog);
+    }
     for (const id of Object.keys(this.catalog.active)) {
       if (this.closed) return;
       // 与宿主同名时不接管该名称；目录保留不可用状态供管理者查看和停用。
@@ -146,12 +161,14 @@ export class BlockProjects {
   }
 
   /** 所有 Action 都经同一 Registry，声明由静态编译器读取，真实调用才绑定读取端口。 */
-  private async definition(entry: Revision, mode: "new" | "approved"): Promise<BlockDefinition> {
+  private async definition(entry: Revision, mode: "new" | "approved", ids = this.catalog.installations): Promise<BlockDefinition> {
     const id = project_name(entry);
     const { version } = entry;
     const project = "project" in entry ? entry.project : undefined;
     if ("project" in entry && entry.project.execution === "native") {
       if (!entry.artifact) throw new Error("native_artifact_required");
+      const installation = ids?.[id];
+      if (!installation) throw new Error("native_installation_required");
       const lifetime = new AbortController();
       const signal = AbortSignal.any([lifetime.signal, this.shutdown.signal]);
       const instance = await load_native(entry.project, entry.artifact, version, this.network, () => {
@@ -159,6 +176,7 @@ export class BlockProjects {
         this.check_active(id, version);
       }, signal, entry.npm, () => this.store.npm_cache());
       const { block } = instance;
+      instance_ids.set(block, installation);
       set_block_origin(block, { source: "project", execution: "host", version });
       this.lifetimes.set(block, lifetime);
       this.native.set(block, instance.activate);
@@ -263,7 +281,7 @@ export class BlockProjects {
     }).filter(value => value !== undefined);
   }
 
-  /** 仅供本机宿主，未挂载到管理 RPC、Agent 工具或 Work SDK。确认期间不持有目录锁。 */
+  /** 仅供受信本机页面管理调用，不向 Agent 工具或 Work SDK 开放。确认期间不持有目录锁。 */
   async page_call(id: string, request: unknown, host: PageHost): Promise<BlockJsonValue> {
     const args = page_request.parse(request);
     const { workspace_id } = args;
@@ -337,7 +355,7 @@ export class BlockProjects {
   /** 原生类仅静态编译；隔离工程使用样例和替身执行。 */
   async preview(input: ProjectSubmission, inputs: Record<string, BlockJsonValue>, samples: Record<string, BlockJsonValue>,
     author: string, signal: AbortSignal, check: () => void, fixtures: Fixtures = {}) {
-    const project = submitted_project(project_schema.parse(input));
+    const project = submitted_project(input);
     if (project.execution === "native") {
       check();
       signal.throwIfAborted();
@@ -361,7 +379,7 @@ export class BlockProjects {
         return { block: project.name, version, execution: "native" as const, static_only: true, imports, ...(packages && { dependencies: packages.versions }),
           permissions: "Full Node.js host permissions, including files, network and processes. Code runs at import and startup.",
           active_version: this.catalog.active[project.name] ?? null, actions: plan.methods.map(method => method.name),
-          methods: plan.methods, outputs: {}, persistent: plan.persistent,
+          methods: plan.methods, hooks: plan.hooks, outputs: {}, persistent: plan.persistent,
           events: Object.fromEntries(plan.events.map(event => [event.name, event])),
           ...(plan.socket ? { websocket: plan.socket } : {}) };
       });
@@ -552,7 +570,11 @@ export class BlockProjects {
       }
       const previous = this.installed.get(id);
       if (this.blocks.get(id) !== (previous ?? null)) throw new Error("project_name_conflict");
-      const block = await this.definition(entry, resume ? "approved" : "new");
+      const installations = { ...this.catalog.installations };
+      if ("project" in entry && entry.project.execution === "native") {
+        if (!Object.hasOwn(installations, id)) installations[id] = randomUUID();
+      } else delete installations[id];
+      const block = await this.definition(entry, resume ? "approved" : "new", installations);
       check();
       const replace = previous && (this.services.has(previous) || this.services.has(block) || this.native.has(previous) || this.native.has(block));
       if (previous) {
@@ -572,7 +594,7 @@ export class BlockProjects {
         this.check_reads(source);
         const disabled = { ...this.catalog.disabled };
         delete disabled[id];
-        const next = { ...this.catalog, active: { ...this.catalog.active, [id]: version }, disabled, bindings };
+        const next = { ...this.catalog, active: { ...this.catalog.active, [id]: version }, disabled, bindings, installations };
         await this.store.save(next);
         this.catalog = next;
         this.activate(id, block);
@@ -613,7 +635,9 @@ export class BlockProjects {
       const bindings = { ...this.catalog.bindings };
       if (remove) delete bindings[id];
       else if (bindings[id]) bindings[id] = next_binding(bindings[id], true);
-      const next = { ...this.catalog, active, disabled, bindings };
+      const installations = { ...this.catalog.installations };
+      if (remove) delete installations[id];
+      const next = { ...this.catalog, active, disabled, bindings, installations };
       await this.store.save(next);
       this.catalog = next;
       const block = this.installed.get(id);

@@ -23,7 +23,7 @@ export function host_source(name: string, source: string, plan: ReturnType<typeo
 export function build_block(name: string, source: string): string {
   validate_block_name(name);
   const { cls, checker, options } = single_file_program(source);
-  const body = host_source(name, source, inspect_block(cls, checker, "new"));
+  const body = host_source(name, source, inspect_block(cls, checker, "native"));
   return ts.transpileModule(body, { compilerOptions: options }).outputText;
 }
 
@@ -38,7 +38,7 @@ function guest_declaration({ cls, types }: ReturnType<typeof single_file_program
 /** 仅将校验过的类声明放入隔离程序，基类只接收当前动作的请求端口，不提供宿主引用。 */
 export function compile_worker_class(source: string, mode: "new" | "approved" = "new"): WorkerModuleManifest {
   const program = single_file_program(source);
-  const plan = inspect_block(program.cls, program.checker, mode);
+  const plan = inspect_block(program.cls, program.checker, { worker: mode });
   const write = plan.methods.find(method => method.access === "write");
   if (write) throw new Error(`block_service_write_unsupported: ${write.name} requires a trusted host; Worker memory writes have no approval plan`);
   const { title, methods } = plan;

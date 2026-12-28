@@ -21,6 +21,12 @@ export const action_sentences: Readonly<Record<string, Record<BlockActivityDescr
     failed: ["未能更新收件箱", "Could not update inbox"],
     waiting: ["等待你允许更新收件箱", "Waiting for permission to update the inbox"],
   },
+  "decide_confirmation": {
+    running: ["正在提交决定", "Submitting decision"],
+    complete: ["已提交决定", "Decision submitted"],
+    failed: ["未能提交决定", "Could not submit decision"],
+    waiting: ["等待确认", "Waiting for confirmation"],
+  },
   "respond": {
     running: ["正在回应", "Responding"],
     complete: ["已回应", "Responded"],

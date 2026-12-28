@@ -5,6 +5,7 @@
  * 完成。消息页只加载当前页 Parts；无目录扫描、无第二份摘要库。此同步引擎只在
  * Worker 或内存库唯一拥有者线程运行，不给 Electron main 暴露同步数据库工作。
  */
+import { hydrate_interactions, store_interactions } from "./AgentSessionInteractions.js";
 import type { SessionSql } from "@/types/store/SessionSql.js";
 import type { SessionMessage } from "@downcity/type";
 import type { AgentSessionRecord } from "@/types/store/AgentSessionDatabase.js";
@@ -69,6 +70,7 @@ export class AgentSessionMessages {
       for (const part of input.changed_parts) {
         if (part.sequence <= watermark) continue;
         const row = encode_session_part_row(input.message, part);
+        store_interactions(database, record.session_key, input.message.turn_id, row);
         const result = database.prepare(`INSERT INTO message_parts(session_key, part_id, message_id, sequence, step_id, type, content, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(session_key, part_id) DO UPDATE SET step_id = excluded.step_id, type = excluded.type,
@@ -125,6 +127,7 @@ export class AgentSessionMessages {
       const row = database.prepare("SELECT * FROM messages WHERE session_key = ? AND message_id = ?")
         .get(record.session_key, part.message_id) as unknown as SessionMessageRow | undefined;
       if (!row) throw new Error("session_message_not_found");
+      hydrate_interactions(database, record.session_key, [part]);
       return decode_single_part(part, row, session_id);
     });
   }
@@ -238,6 +241,7 @@ export class AgentSessionMessages {
       const part_rows = database.prepare(`SELECT * FROM message_parts WHERE session_key = ?
         AND message_id IN (${batch.map(() => "?").join(",")}) ORDER BY message_id, sequence`)
         .all(record.session_key, ...batch.map(row => row.message_id)) as unknown as SessionMessagePartRow[];
+      hydrate_interactions(database, record.session_key, part_rows);
       for (const part of part_rows) {
         const group = parts.get(part.message_id) ?? [];
         group.push(part); parts.set(part.message_id, group);
@@ -248,6 +252,7 @@ export class AgentSessionMessages {
 
   private insert_part(database: SessionSql, session_key: number, message: SessionMessage, part: SessionMessage["parts"][number]): void {
     const row = encode_session_part_row(message, part);
+    store_interactions(database, session_key, message.turn_id, row);
     database.prepare(`INSERT INTO message_parts(session_key, part_id, message_id, sequence, step_id, type, content, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(session_key, row.part_id, row.message_id, row.sequence, row.step_id, row.type, row.content, row.created_at, row.updated_at);

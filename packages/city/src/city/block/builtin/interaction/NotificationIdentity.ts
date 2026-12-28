@@ -1,9 +1,9 @@
 /**
- * Notification Block 的稳定身份规则。目标身份独立于 Workspace 和任意 JSON 路由；
+ * Interaction Block 的稳定身份规则。目标身份独立于 Workspace 和任意 JSON 路由；
  * Interaction 始终使用原 Agent、分区、Session、Turn、Interaction 五段引用。
  */
 import { z } from "zod";
-import type { BlockNotificationTarget } from "@downcity/city/block";
+import type { BlockNotificationTarget } from "@/block/index.js";
 import type { NotificationInteractionItem } from "./types/NotificationRenderer.js";
 
 /** 目标边界只接受当前明确协议，不将任意旧路由解释成 Session 身份。 */

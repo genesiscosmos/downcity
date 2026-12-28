@@ -6,7 +6,9 @@ import ts from "typescript";
 import { z } from "zod";
 import { dependency, project_id } from "../block/projects/BlockProject.js";
 import { action_directory, type ActionDirectory } from "../block/authoring/ActionDirectory.js";
-import type { BlockJsonValue } from "../block/index.js";
+import { action_type } from "../block/authoring/BlockDeclarations.js";
+import { schema_type } from "../application/SchemaType.js";
+import type { BlockDefinition, BlockJsonValue } from "../block/index.js";
 
 export const subscription_source = z.string().min(1).max(16384);
 const text = z.string().trim().min(1).max(512);
@@ -76,8 +78,19 @@ function resolve_path(block: string, path: string, names: string[]): string {
   return typeof node === "string" ? node : path;
 }
 
+/** 只从必填的固定字面量读取版本，保留任意其他业务筛选条件。 */
+function bind_event(input: ReturnType<typeof event_source>, event?: import("../block/index.js").BlockWatch) {
+  const properties = event?.input.properties;
+  const field = properties && typeof properties === "object" && !Array.isArray(properties) ? properties.version : undefined;
+  const version = field && typeof field === "object" && !Array.isArray(field) ? field.const : undefined;
+  // 只有事件自身要求固定版本时才补齐。显式版本仍须与来源一致，普通事件不增加新参数。
+  const pinned = typeof version === "string" && Array.isArray(event?.input.required) && event.input.required.includes("version");
+  if (pinned && "version" in input && input.version !== version) throw new Error("hook_watch_input_invalid");
+  return pinned ? { ...input, version } : input;
+}
+
 /** 无目录时只按源码解析，兼容未保存绑定的订阅，也供纯静态检查使用。 */
-export function subscription_module(source: string, targets?: ((block: string) => string[]) | z.infer<typeof subscription_bindings>) {
+export function subscription_module(source: string, targets?: ((block: string) => BlockDefinition | null) | z.infer<typeof subscription_bindings>) {
   const file = ts.createSourceFile("subscription.ts", subscription_source.parse(source), ts.ScriptTarget.ES2022, true);
   const statement = file.statements[0];
   if (file.statements.length !== 1 || !statement || !ts.isExportAssignment(statement) || statement.isExportEquals
@@ -89,7 +102,11 @@ export function subscription_module(source: string, targets?: ((block: string) =
   const fields = properties(statement.expression.arguments[0]!);
   const name = project_id.parse(literal(value(fields.get("name"))));
   const description = text.parse(literal(value(fields.get("description"))));
-  const on = event_source(value(fields.get("on")));
+  const declared_on = event_source(value(fields.get("on")));
+  const lookup = typeof targets === "function" ? targets : undefined;
+  const [owner, event_name] = declared_on.watch.split(".");
+  const event = lookup?.(owner!)?.events?.[event_name!];
+  const on = bind_event(declared_on, event);
   const execute = fields.get("execute");
   if (fields.size !== 4 || !execute || !ts.isMethodDeclaration(execute) || !execute.body || execute.asteriskToken
       || execute.parameters.length !== 1 || execute.modifiers?.some(mod => mod.kind !== ts.SyntaxKind.AsyncKeyword)) {
@@ -126,7 +143,7 @@ export function subscription_module(source: string, targets?: ((block: string) =
   if (Array.isArray(targets) && targets.length !== reads.size) throw new Error("subscription_binding_mismatch");
   const bindings = [...reads.values()].map(({ block, action: path }) => {
     let action = path;
-    if (typeof targets === "function") action = resolve_path(block, path, targets(block));
+    if (typeof targets === "function") action = resolve_path(block, path, Object.keys(targets(block)?.actions ?? {}));
     else if (targets) {
       const saved = targets.find(item => item.block === block && item.path === path);
       if (!saved || (saved.action !== path && saved.action !== `${block}.${path}`)) throw new Error("subscription_binding_mismatch");
@@ -148,6 +165,14 @@ export function subscription_module(source: string, targets?: ((block: string) =
     const leaf = `${target}[${JSON.stringify(parts.at(-1))}]`;
     ports.push(`${leaf} = (payload: any = {}) => read({block:${JSON.stringify(block)}, action:${JSON.stringify(action)}, payload});`);
   }
+  // 只为源码实际读取的路径生成上下文类型；执行阶段无需再次查询目标目录。
+  const types = lookup ? bindings.map(({ block, path, action }) => {
+    const target = lookup(block)?.actions?.[action];
+    let type = target ? action_type(target) : "(payload?: unknown) => Promise<unknown>";
+    for (const key of [block, ...path.split(".")].reverse()) type = `{readonly ${JSON.stringify(key)}: ${type}}`;
+    return type;
+  }) : [];
+  const signature = lookup ? `: { execute(ctx: {event: ${event ? schema_type(event.output) : "unknown"}; city: {blocks: ${types.join(" & ") || "{}"}}; agent: typeof agent}): unknown }` : "";
   // Worker 只返回 done/ask。最终交给模型的指令由宿主从模块取回，绝不信任脚本返回的指令。
   const code = `
     const blocks: any = Object.create(null);
@@ -160,9 +185,9 @@ export function subscription_module(source: string, targets?: ((block: string) =
       payload = request.data === undefined ? data.fields : request.data;
       return Promise.resolve();
     }};
-    const subscriber = { ${execute.getText(file)} };
+    const subscriber${signature} = { ${execute.getText(file)} };
     const context = { event: data.fields, agent, city: { blocks } };
     const value = await subscriber.execute(context);
     return requested ? { kind: "ask", data: payload } : { kind: "done", value: value ?? null };`;
-  return { name, description, on, bindings, reads: bindings.map(({ block, action }) => ({ block, action })), code, instruction };
+  return { name, description, declared_on, on, bindings, reads: bindings.map(({ block, action }) => ({ block, action })), code, instruction };
 }

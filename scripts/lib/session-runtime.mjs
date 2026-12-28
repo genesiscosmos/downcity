@@ -19,7 +19,7 @@ const city_source = path.join(public_root, "packages/city/src/");
 
 /** Import only pure runtime modules, with source-local aliases and TS transformation. */
 export async function load_runtime(agent_database = true, protocol = "current", filesystem = false) {
-  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14", "historical-v15", "historical-v16", "historical-v17"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
+  if (!["current", "historical-v9", "historical-v10", "historical-v11", "historical-v12", "historical-v13", "historical-v14", "historical-v15", "historical-v16", "historical-v17", "historical-v18"].includes(protocol)) throw new Error("offline_runtime_protocol_invalid");
   const historical_version = protocol === "current" ? undefined : Number(protocol.slice("historical-v".length));
   // City 错误类和 Type 的模型配置类都使用 TS 参数属性；由已安装编译器转换，避免依赖 Node 的实验转换模式。
   const typescript = create_require(path.join(city_source, "offline.cjs"))("typescript");
@@ -33,6 +33,7 @@ export async function load_runtime(agent_database = true, protocol = "current", 
         let target;
         if (specifier.startsWith("@/")) target = path.join(parent_path.startsWith(city_source) ? city_source : agent_source, specifier.slice(2));
         // 纯门禁只依赖 schema，离线桥不加载 Agent 执行器或已构建的 package 入口。
+        else if (specifier === "@downcity/agent/local" && parent_path === path.join(city_source, "local/resources/SessionStorageReadiness.ts")) target = path.join(agent_source, "session/storage/agent-db/AgentSessionPreparation.ts");
         else if (specifier === "@downcity/agent" && parent_path === path.join(city_source, "local/resources/SessionStorageReadiness.ts")) target = path.join(agent_source, "session/storage/agent-db/AgentSessionSchema.ts");
         else if (specifier === "@downcity/type") target = path.join(type_source, "index.ts");
         else if (specifier.startsWith("@downcity/type/")) target = path.join(type_source, `${specifier.slice(15)}.ts`);
@@ -80,6 +81,10 @@ export async function load_runtime(agent_database = true, protocol = "current", 
       historical_version ? import(new URL(`../fixtures/session-v${historical_version}/readiness.mjs`, import.meta.url)) : import(path_to_file_url(path.join(city_source, "local/resources/SessionStorageReadiness.ts")).href),
       historical_version ? frozen(historical_version >= 13 ? "descriptor" : "origin") : import(path_to_file_url(path.join(type_source, "types/session/SessionDescriptor.ts")).href),
       import(path_to_file_url(path.join(type_source, "types/workspace/AttachmentPolicy.ts")).href),
+    ]));
+    if (agent_database && !historical_version) modules.push(...await Promise.all([
+      load("session/storage/agent-db/AgentInteractionMigration.ts"),
+      load("session/storage/agent-db/AgentSessionInteractions.ts"),
     ]));
     if (filesystem) modules.push(await import(path_to_file_url(path.join(city_source, "workspace/LocalFileSystem.ts")).href));
     if (historical_version) modules.push(await import(new URL("../fixtures/session-v13/message-stable-prefix.mjs", import.meta.url)));

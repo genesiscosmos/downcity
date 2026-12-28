@@ -11,14 +11,14 @@ import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import { randomUUID as random_uuid } from "node:crypto";
 import { normalize_session_descriptor, normalize_session_type } from "@downcity/type";
 import type { SessionDescriptor } from "@downcity/type";
-import type { SessionStore } from "@/types/store/SessionStore.js";
+import type { SessionStore, SessionInteractionQuery } from "@/types/store/SessionStore.js";
 import type { AgentSessionStoreOptions } from "@/types/store/AgentSessionStore.js";
 import type { AgentSessionRuntimeLease } from "@/types/store/AgentSessionRuntime.js";
 import type { AgentSessionListQuery, AgentSessionRecord, AgentSessionRecordPage } from "@/types/store/AgentSessionDatabase.js";
 import type { AgentListSessionsInput, AgentSessionSummaryPage, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentArchiveSessionResult, AgentCleanArchiveResult } from "@/types/agent/SessionTypes.js";
 import type { AgentInteraction } from "@/types/agent/AgentInteractions.js";
 import { project_agent_session_metadata, agent_session_read_view } from "./AgentSessionReadView.js";
-import { collect_pending_interactions, project_agent_interaction } from "../SessionInteractionReader.js";
+import type { InteractionRead } from "./AgentInteractionQuery.js";
 import { AgentSessionStorage } from "./AgentSessionStorage.js";
 import { decode_session_record } from "./AgentSessionRelations.js";
 
@@ -201,20 +201,22 @@ export class AgentSessionStore implements SessionStore {
   }
 
   async list_pending_interactions(): Promise<AgentInteraction[]> {
-    const lease = await this.connection();
-    let records: AgentSessionRecord[];
-    try { records = await lease.read<AgentSessionRecord[]>({ command: "pending_records" }); }
+    return this.read_interactions({ command: "pending_records" });
+  }
+
+  async list_interactions(query: SessionInteractionQuery): Promise<AgentInteraction[]> {
+    return this.read_interactions({ command: "pending_records", history: query });
+  }
+
+  private async read_interactions(operation: InteractionRead): Promise<AgentInteraction[]> {
+    try {
+      const lease = await (operation.history ? this.read_connection() : this.connection());
+      return await lease.read<AgentInteraction[]>(operation);
+    }
     catch (error) {
       if (error instanceof Error && error.message === "session_storage_not_found") return [];
       throw error;
     }
-    const result: AgentInteraction[] = [];
-    for (const record of records) {
-      const storage = this.view(record);
-      const interactions = collect_pending_interactions(await storage.list_recoverable_agent_messages());
-      result.push(...interactions.map(interaction => project_agent_interaction(record.session_id, record.type, interaction, false, storage)));
-    }
-    return result;
   }
 
   async dispose(): Promise<void> {

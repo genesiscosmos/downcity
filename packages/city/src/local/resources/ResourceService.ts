@@ -1,7 +1,16 @@
 /** 白名单资源用例组合；命令、TUI、管理通道和 Desktop IPC 不重复实现业务。 */
 import { session_contract } from '../../city/transport/SessionContract.js';
 import type { DirectorySource } from '../../city/rpc/Resources.js';
-import { agent_queries, group_queries, workspace_queries } from './DirectoryQueries.js';
+import { ModelSettings } from './ModelSettings.js';
+import type { PageConfirmation } from './PageConfirmation.js';
+import { page_request } from '../../block/projects/ProjectPageRuntime.js';
+import { BuiltinBlocks } from './BuiltinBlocks.js';
+import { TownAccountViews } from './TownAccountViews.js';
+import { LocalRemote } from '../runtime/LocalRemote.js';
+import { SessionShells } from './SessionShells.js';
+import { ModelRequests } from './ModelRequests.js';
+import { DesktopEvents } from './DesktopEvents.js';
+import { desktop_events, desktop_preferences, model_requests, shell_queries, remote_settings, local_downtowns, login_operations, account_views, source_blocks, builtin_blocks, model_settings, agent_queries, group_queries, model_queries, workspace_files, workspace_queries, workspace_operations, workspace_ssh } from './DirectoryQueries.js';
 import { bind_resources } from '../../city/rpc/Registry.js';
 import { rpc_operation } from '../../city/rpc/Kernel.js';
 import type { Agent } from "@downcity/agent";
@@ -39,6 +48,7 @@ export class ResourceService implements ResourceDispatcher {
   readonly capabilities = ["agent.list", "agent.avatar", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.execute", "agent.deletion.result", "group.list", "workspace.register", "workspace.initialize", "workspace.list", "workspace.get", "workspace.update", "workspace.remove", session_contract.create.ipc, session_contract.list.ipc, session_contract.get.ipc, session_contract.messages.ipc, "session.receipt", "session.send", "session.retry_model_step", "session.stop", "session.archive", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.block.get", "config.block.set", "config.env.get", "config.env.set", "config.env.delete"];
 
   constructor(private readonly dependencies: ResourceDependencies) {
+    this.desktop = dependencies.desktop ?? new DesktopEvents();
     if (dependencies.host) this.capabilities.push(rpc_operation, "city.watch", "session.clean_archives", "session.compact", "session.settings", "session.set_settings", "session.rename", "session.remove", "session.fork", "session.rewrite", "session.catalog", "session.workspace_activity", "session.record", "session.tool_detail", "session.default_chat", "session.enqueue", "session.pending", "config.env.read", "config.env.replace", "city.blocks", session_contract.events.ipc, "session.status", "session.interactions", "session.respond", "session.submit_private_question", ...project_methods.map(key => `city.blocks.${key}`));
     if (dependencies.block_sources) this.capabilities.push(...dependencies.block_sources.service.capabilities);
     if (dependencies.town) this.capabilities.push(...dependencies.town.capabilities);
@@ -53,6 +63,8 @@ export class ResourceService implements ResourceDispatcher {
     const identity = ({ agent_id, name, role, description }: import('../types/LocalConfig.js').LocalAgentConfig) =>
       ({ id: agent_id, name, role, description });
     this.directory = {
+      create_work: async (agent, workspace, kind) =>
+        (await this.sessions.create({ agent, workspace, kind, type: 'work' })).session,
       agents: async () => dependencies.agents.list().map(identity),
       agent: async id => {
         require_agent_id(id);
@@ -64,16 +76,58 @@ export class ResourceService implements ResourceDispatcher {
         return items.map(({ workspace_id, name }) => ({ id: workspace_id, name }));
       },
     };
+    this.sessions = new SessionResources(dependencies, this.agents);
+    const host = dependencies.host;
     this.queries = new Map([
+      ...(host ? desktop_events.bind(this.desktop) : []),
+      ...(host ? desktop_preferences.bind(host.settings) : []),
+      ...(host ? model_requests.bind(new ModelRequests(host.city.town.models)) : []),
+      ...(host ? shell_queries.bind(new SessionShells(() => host.city.workspaces.list(), this.sessions)) : []),
       ...agent_queries.bind(this.agents),
+      ...(dependencies.block_sources ? source_blocks.bind(dependencies.block_sources) : []),
+      ...(dependencies.host?.local_downtowns ? local_downtowns.bind(dependencies.host.local_downtowns) : []),
+      ...(dependencies.host?.logins ? login_operations.bind(dependencies.host.logins) : []),
+      ...(dependencies.host?.account_views ? account_views.bind(new TownAccountViews(dependencies.host.city.town, dependencies.host.account_views)) : []),
       ...workspace_queries.bind(this.workspaces),
+      ...(dependencies.host?.create_workspace ? workspace_ssh.bind(this.workspaces) : []),
+      ...(dependencies.host ? workspace_operations.bind(this.workspaces) : []),
+      ...(dependencies.host ? workspace_files.bind(this.workspaces.files) : []),
+      ...(dependencies.host ? model_queries.bind(dependencies.host.settings) : []),
+      ...(dependencies.host ? model_settings.bind(new ModelSettings(dependencies.host, dependencies, this.agents)) : []),
       ...(dependencies.host && dependencies.groups ? group_queries.bind(this.groups) : []),
     ]);
     this.capabilities.push(...this.queries.keys());
-    this.sessions = new SessionResources(dependencies, this.agents);
+    if (dependencies.host) this.capabilities.push('workspace.find_ssh_files', 'page.catalog', 'page.call');
     this.config = new ConfigResources(dependencies);
   }
 
+  private remote?: LocalRemote;
+
+  /** 显式 CLI 监听由启动参数持有，不能再由客户端绑定第二个 HTTP 监听。 */
+  async bind_remote(data: ConstructorParameters<typeof LocalRemote>[0]) {
+    if (!this.dependencies.host) throw new Error('Local City is unavailable');
+    const remote = this.remote = new LocalRemote(data, this.dependencies.host.city, () =>
+      this.invalidate({ kind: 'city_remote', id: 'global', operation: 'updated' }));
+    for (const [name, handler] of remote_settings.bind(remote)) {
+      if (!this.queries.has(name)) this.capabilities.push(name);
+      this.queries.set(name, handler);
+    }
+    await remote.restore();
+    return () => remote.close();
+  }
+
+  /** 仅宿主启动时绑定。重试时替换同名处理器，不重复发布能力。 */
+  bind_builtins(registrations: ConstructorParameters<typeof BuiltinBlocks>[2], background?: ConstructorParameters<typeof BuiltinBlocks>[3]) {
+    const { host, coordinator } = this.dependencies;
+    if (!host) throw new Error('Builtin Blocks require a host');
+    const service = new BuiltinBlocks(host.city, coordinator, registrations, background);
+    for (const [name, handler] of builtin_blocks.bind(service)) {
+      if (!this.queries.has(name)) this.capabilities.push(name);
+      this.queries.set(name, handler);
+    }
+  }
+
+  readonly desktop: DesktopEvents;
   private readonly subscribers = new Set<(event: CityChange) => void>();
   private readonly session_listeners = new Map<string, () => void>();
 
@@ -81,6 +135,28 @@ export class ResourceService implements ResourceDispatcher {
   readonly watch_changes = (subscriber: (event: CityChange) => void) => {
     this.subscribers.add(subscriber);
     return () => { this.subscribers.delete(subscriber); };
+  };
+
+  /** 可见状态只在认证观察连接存活时有效。断开时同步撤销，包括正在提交已读的窗口。 */
+  readonly observe_changes = async (subscriber: (event: CityChange) => void, input: Record<string, unknown>, signal: AbortSignal) => {
+    if (input.desktop === true) {
+      const stop = this.watch_changes(subscriber);
+      const detach = this.desktop.attach(subscriber);
+      return () => { detach(); stop(); };
+    }
+    if (!Object.hasOwn(input, 'visible_target')) return this.watch_changes(subscriber);
+    const definition = this.dependencies.host!.city.interaction.definition;
+    const id = crypto.randomUUID();
+    const release = () => { void definition.observe_view(id); };
+    signal.throwIfAborted();
+    signal.addEventListener('abort', release, { once: true });
+    try {
+      await definition.observe_view(id, input.visible_target as Parameters<typeof definition.observe_view>[1]);
+      return release;
+    } catch (error) {
+      release();
+      throw error;
+    }
   };
 
   private publish(event: CityChange): void {
@@ -178,11 +254,26 @@ export class ResourceService implements ResourceDispatcher {
   }
 
   /** input 只能为普通记录；每个领域用例继续检查实际字段。 */
-  async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
+  async dispatch(method: string, input: Record<string, unknown>, signal?: AbortSignal, confirm?: PageConfirmation): Promise<unknown> {
     require_resource_value(input && typeof input === "object" && !Array.isArray(input), "Resource input must be an object");
     if (method === rpc_operation && this.dependencies.host) {
       const city = this.dependencies.host.city;
-      return bind_resources(this.directory, scope => city.sdk_records(scope), 'local')(input);
+      return bind_resources(this.directory, scope => city.sdk_records(scope), 'local', city.interaction)(input);
+    }
+    if (method === 'page.catalog' && this.dependencies.host) return this.dependencies.host.city.projects.page_catalog();
+    if (method === 'page.call' && this.dependencies.host && confirm) {
+      const { coordinator, host, workspaces } = this.dependencies;
+      const { workspace_id } = page_request.parse(input.request);
+      const config = workspaces?.get(workspace_id);
+      if (!config || typeof input.id !== 'string') throw new Error('project_workspace_unavailable');
+      coordinator.assert_available(undefined, workspace_id);
+      const runtime = await host.resolve_workspace(config);
+      return host.city.projects.page_call(input.id, input.request, { confirm, check: id => {
+        coordinator.assert_available(undefined, id);
+        if (id !== workspace_id || !workspaces?.get(id) || host.city.workspaces.get(id) !== runtime) {
+          throw new Error('project_workspace_unavailable');
+        }
+      } });
     }
     if (method === "city.blocks" && this.dependencies.host) return this.dependencies.host.city.blocks.snapshots();
     if (method.startsWith("city.blocks.") && this.dependencies.host) {
@@ -202,6 +293,21 @@ export class ResourceService implements ResourceDispatcher {
     const revision = typeof input.if_revision === "string" ? input.if_revision : undefined;
     try {
       const query = this.queries.get(method);
+      if (query && method.startsWith('downtown.')) {
+        try {
+          if (method === 'downtown.save' || method === 'downtown.remove') {
+            const result = await this.dependencies.coordinator.mutate(() => query(input));
+            const id = method === 'downtown.remove' ? target() : (result as { /** Saved connection. */ downtown_id: string }).downtown_id;
+            this.invalidate({ kind: 'town', id, operation: method === 'downtown.remove' ? 'removed' : 'updated' });
+            return result;
+          }
+          return await query(input);
+        } catch (error) {
+          const code = error instanceof Error ? error.message : '';
+          const safe = /^local_downtown_[a-z_]+$/u.test(code) ? code : code === 'town_connection_busy' ? 'local_downtown_busy' : 'local_downtown_request_failed';
+          throw new ResourceError(safe, safe, 4);
+        }
+      }
       if (query) return await query(input);
       switch (method) {
         case "agent.avatar": return await this.agents.set_avatar(target(), input);
@@ -224,6 +330,7 @@ export class ResourceService implements ResourceDispatcher {
         case "workspace.get": return await this.workspaces.get(target());
         case "workspace.register": return await this.workspaces.register(String(input.path ?? ""), typeof input.name === "string" ? input.name : undefined, input.source as import("../types/LocalConfig.js").LocalWorkspaceConfig["source"], { initialize_dependencies: input.initialize_dependencies === true, confirmed_prompt: typeof input.confirmed_prompt === "string" ? input.confirmed_prompt : undefined });
         case "workspace.initialize": return await this.workspaces.initialize(target());
+        case 'workspace.find_ssh_files': return this.workspaces.files.find_ssh_files(target(), input.pattern as string, input.limit as number, signal);
         case "workspace.update": return await this.workspaces.update(target(), { name: input.name as string | undefined, manager_agent_id: input.unset_manager === true ? null : input.manager_agent_id as string | null | undefined }, revision);
         case "workspace.remove": return await this.workspaces.remove(target(), revision);
         case session_contract.create.ipc: return await this.sessions.create(input);
@@ -279,7 +386,10 @@ export class ResourceService implements ResourceDispatcher {
   async dispose(): Promise<void> {
     this.subscribers.clear();
     for (const id of this.session_listeners.keys()) this.detach_agent(id);
-    try { await this.dependencies.town?.dispose?.(); }
+    try {
+      try { await this.remote?.close(); }
+      finally { await this.dependencies.town?.dispose?.(); }
+    }
     finally {
       try { await this.agents.deletion.settle(); }
       finally { await this.sessions.dispose(); }

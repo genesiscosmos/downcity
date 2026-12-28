@@ -12,7 +12,8 @@ import type { AgentRepository } from "../repositories/AgentRepository.js";
 import type { LocalAgentConfig } from "../types/LocalConfig.js";
 import type { BlockSourceCatalog } from "../types/BlockSourceHost.js";
 import type { BlockModule } from "../types/BlockModule.js";
-import { has_worker_manifest } from "./BlockManifest.js";
+import { get_local_block_path } from '../runtime/LocalPaths.js';
+import { read_block_manifest, resolve_block_entry, has_worker_manifest } from "./BlockManifest.js";
 import { BlockSourceSecrets } from "./BlockSourceSecrets.js";
 import { BlockSourceHost } from "./BlockSourceHost.js";
 import { BlockSourceManager } from "./BlockSourceManager.js";
@@ -131,6 +132,38 @@ export class LocalBlockPlatform {
 
   /** 初始化完成的同源 Block/UI 目录。 */
   block_catalog() { return this.runtime?.block_catalog() ?? []; }
+
+  /** Snapshot active generations and failed registrations together, without source paths. */
+  async source_catalog() {
+    const entries = this.manager.list().map(({ block_id, name, status, error }) => ({ block_id, name, status, message: error?.message }));
+    return { entries, views: this.block_catalog() };
+  }
+
+  /** Resolve Markdown only from the current registered source, never from a client path. */
+  async source_readme(id: string) {
+    if (!this.manager.list().some(item => item.block_id === id)) throw new Error('Unknown Block source');
+    const root = get_local_block_path(this.root_path, id);
+    try {
+      const manifest = await read_block_manifest(root);
+      const file = await resolve_block_entry(root, manifest.readme ?? 'README.md');
+      if (!file.toLowerCase().endsWith('.md')) throw new Error('Block README must be a Markdown file');
+      return await fs.readFile(file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+      throw error;
+    }
+  }
+
+  /** Preserve response status, MIME and binary content over JSON IPC. */
+  async source_resource(id: string, generation: string, resource: string, protocol: string | null) {
+    if (![id, generation, resource].every(value => typeof value === 'string' && value.length > 0)
+      || (protocol !== null && typeof protocol !== 'string')) throw new Error('Invalid Block resource');
+    const response = protocol === null ? await this.asset_resource(id, generation, resource)
+      : await this.renderer_resource(id, protocol, generation, resource);
+    return { status: response.status, headers: Object.fromEntries(response.headers.entries()),
+      body: Buffer.from(await response.arrayBuffer()).toString('base64') };
+  }
+
 
   /** 仅当前代次可访问编译资产。 */
   async renderer_resource(block_id: string, protocol_id: string, generation: string, resource: string): Promise<Response> { return await this.require_runtime().renderer_resource(block_id, protocol_id, generation, resource); }

@@ -4,9 +4,12 @@
  * 订阅直接转发已有 Session 的 Mutation，不在通道内维护业务状态。
  */
 
+import { change_model, type ModelChange } from '@downcity/type';
 import { session_contract } from '../../city/transport/SessionContract.js';
 import type { GroupChange } from './GroupSessionResources.js';
 import type { CityChange } from "./types/ResourceChange.js";
+import { handle_view, is_view_call, with_native_view, type NativeView, type ViewRequest } from './NativeView.js';
+import { request_confirmation, page_confirmation, type PageConfirmation } from './PageConfirmation.js';
 import type { LocalWatch } from "../types/LocalHostClient.js";
 import type { SessionMutation, SessionMutationSubscriber } from "@downcity/agent";
 import fs from "node:fs/promises";
@@ -26,7 +29,8 @@ const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 // 20 MiB 文件可能同时出现在草稿与执行输入，Windows 封装后还会增加约三分之一。
 const MAX_ATTACHMENT_REQUEST_BYTES = 96 * 1024 * 1024;
 /** Reassemble one response across multiple frames. */
-function single_record(method: string) { return method === 'session.record' || method === 'group.session.messages'; }
+function single_record(method: string) { return method.startsWith('source.') || method === 'builtin.invoke' || method === 'builtin.invoke_config' || method === 'session.record' || method === 'group.session.messages'
+  || method === 'workspace.read_ssh_file' || method === 'workspace.read_ssh_readme' || method === 'workspace.list_ssh_files'; }
 
 const SEGMENT_CHARS = 4 * 1024 * 1024;
 
@@ -69,13 +73,13 @@ export interface ResourceDispatcher {
   /** 完整方法名集合，不接收任意对象路径。 */
   capabilities: readonly string[];
   /** 执行已验证身份的用例；input 由各用例继续校验。 */
-  dispatch: (method: string, input: Record<string, unknown>) => Promise<unknown>;
+  dispatch: (method: string, input: Record<string, unknown>, signal?: AbortSignal, confirm?: PageConfirmation) => Promise<unknown>;
   /** 只转发指定 Session 的未来事件，连接释放时取消。 */
   watch?: (input: Record<string, unknown>, subscriber: SessionMutationSubscriber) => Promise<() => void>;
   /** 同一管理通道上的目录流，独立于单会话事件。 */
   watch_group?: (input: Record<string, unknown>, receive: (change: GroupChange) => void) => () => void;
   /** Subscribe to directory changes. */
-  watch_changes?: (subscriber: (change: CityChange) => void) => () => void;
+  watch_changes?: (subscriber: (change: CityChange) => void, input: Record<string, unknown>, signal: AbortSignal) => (() => void) | Promise<() => void>;
   /** 宿主关闭时取消本 dispatcher 自有的响应句柄；不得关闭借用的 City 或数据库。 */
   dispose?: () => Promise<void>;
 }
@@ -109,6 +113,7 @@ export class ManagementChannel {
   /** 已接受请求的结算边界，包含 dispatch 与响应编码。 */
   private readonly pending = new Set<Promise<void>>();
   /** 关闭开始后不再接受新的请求帧。 */
+  private readonly confirmations = new AbortController();
   private closing = false;
   /** 并发与重复 close 共享同一次关闭结果。 */
   private close_promise?: Promise<void>;
@@ -242,9 +247,12 @@ export class ManagementChannel {
                 if (!sequence) send();
                 send(event);
               };
+              const lifetime = new AbortController();
+              socket.once('close', () => lifetime.abort());
+              if (socket.destroyed) return;
               const unsubscribe = request.method === "group.session.watch" ? dispatcher.watch_group!(request.input, publish)
                 : request.method === "city.watch"
-                ? dispatcher.watch_changes!(publish) : await dispatcher.watch!(request.input, publish);
+                ? await dispatcher.watch_changes!(publish, request.input, lifetime.signal) : await dispatcher.watch!(request.input, publish);
               if (socket.destroyed) unsubscribe();
               else {
                 socket.once("close", unsubscribe);
@@ -252,11 +260,21 @@ export class ManagementChannel {
               }
               return;
             }
-            const data = request.method === "handshake"
+            // 只读搜索跟随客户端取消；已接受的写入和执行独立完成。
+            const search = request.method === 'workspace.find_ssh_files' ? new AbortController() : undefined;
+            if (search) {
+              if (socket.destroyed) search.abort();
+              else socket.once('close', () => search.abort());
+            }
+            const dispatch = async () => request.method === "handshake"
               ? { ...state, management_version: MANAGEMENT_VERSION, root_identity: identity, capabilities: dispatcher.capabilities }
               : dispatcher.capabilities.includes(request.method)
-                ? await dispatcher.dispatch(request.method, request.input)
+                ? await dispatcher.dispatch(request.method, model_change_frame(request.method, request.input, 'decode'), search?.signal,
+                  request.method === 'page.call' ? page_confirmation(socket, request.id, channel.confirmations.signal, auth_key) : undefined)
                 : await Promise.reject(new ResourceError("capability_missing", `Unsupported resource method: ${request.method}`, 5));
+            const send = request_confirmation(socket, request.id, channel.confirmations.signal, auth_key);
+            const data = is_view_call(request.method)
+              ? await with_native_view(view => send({ view }), dispatch) : await dispatch();
             // 草稿和历史页可能超过单帧。逐条分段并等待写出，每帧沿用本机认证与请求身份。
             if (single_record(request.method) || request.method === 'session.pending') {
               let sequence = 0;
@@ -315,6 +333,7 @@ export class ManagementChannel {
   close(): Promise<void> {
     if (this.close_promise) return this.close_promise;
     this.closing = true;
+    this.confirmations.abort();
     this.close_promise = this.finish_close();
     return this.close_promise;
   }
@@ -345,6 +364,8 @@ export async function request_management(
   timeout_ms = 30_000,
   abort_signal?: AbortSignal,
   watch?: LocalWatch,
+  confirm?: PageConfirmation,
+  view?: NativeView,
 ): Promise<unknown> {
   if (!state.management_endpoint || state.management_version !== MANAGEMENT_VERSION || state.state !== "ready") {
     throw new ResourceError("capability_missing", "Current City host does not expose a ready management channel", 5);
@@ -378,7 +399,7 @@ export async function request_management(
     socket.once("connect", () => {
       try {
         write_request(socket, { id, issued_at: Date.now(), version: MANAGEMENT_VERSION, instance_id: state.instance_id,
-          root_identity, method, input }, auth_key);
+          root_identity, method, input: model_change_frame(method, input, 'encode') }, auth_key);
       } catch (error) { finish(error instanceof ResourceError ? error : new ResourceError("invalid_input", "Cannot encode management request", 2)); }
     });
     socket.setEncoding("utf8");
@@ -399,10 +420,17 @@ export async function request_management(
       }
     };
     const records: unknown[] = [];
+    let asked = false;
     let segment = "";
     const receive = async (line: string) => {
       try {
         const frame = decode_management_frame(line, auth_key) as {
+          /** Host-generated prompt for this request only. */
+          confirmation?: { /** 本机窗口请求。 */ view: ViewRequest; /** 本次操作标识。 */ challenge: string } | {
+            /** One-time correlation ID. */ challenge: string;
+            /** Operation requiring consent. */ operation: Parameters<PageConfirmation>[0];
+            /** Actual change calculated by the host. */ details: Parameters<PageConfirmation>[1];
+          };
           /** 当前订阅中的连续帧编号。 */
           sequence?: number;
           /** 当前分段是否结束一条草稿。 */
@@ -420,6 +448,22 @@ export async function request_management(
         if (frame.success !== true) {
           const error = frame.error;
           throw new ResourceError(error?.code ?? "internal_error", error?.message ?? "Management operation failed", error?.exit_code ?? 1, error?.retryable === true, error?.details ?? {});
+        }
+        if (frame.confirmation) {
+          const { challenge } = frame.confirmation;
+          if (settled || asked || typeof challenge !== 'string') throw new Error('Invalid confirmation');
+          asked = true;
+          let accepted = false;
+          if ('view' in frame.confirmation) {
+            if (!is_view_call(method)) throw new Error('Invalid view request');
+            accepted = await handle_view(view, frame.confirmation.view);
+          } else {
+            const { operation, details } = frame.confirmation;
+            if (method !== 'page.call' || !['grant', 'revoke', 'write'].includes(operation)) throw new Error('Invalid page confirmation');
+            accepted = await confirm?.(operation, details) === true;
+          }
+          if (!settled && socket.writable) socket.write(`${encode_management_frame({ id, challenge, accepted }, auth_key)}\n`);
+          return;
         }
         if (single_record(method) || method === 'session.pending') {
           if (frame.sequence !== sequence++) throw new Error('Session snapshot sequence mismatch');
@@ -451,4 +495,20 @@ export async function request_management(
     socket.once("error", () => finish(new ResourceError("host_unreachable", "Current City management channel is unreachable", 5, true, { outcome: "unknown" })));
     socket.once("close", () => finish(new ResourceError("host_unreachable", ready ? "Session stream disconnected" : "Management connection closed before a response", 5, true, { outcome: "unknown" })));
   });
+}
+
+/** JSON 不保留 undefined。只有合法的显式继承才编码为 inherit；缺字段、关闭和实际选择分别处理。 */
+function model_change_frame(method: string, input: Record<string, unknown>, direction: 'encode' | 'decode') {
+  const session = method === 'session.set_settings';
+  if (!session && method !== 'model.change_model') return input;
+  const fields = session ? input.settings : input;
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return input;
+  const key = session ? 'model_change' : 'change';
+  const change = (fields as Record<string, unknown>)[key];
+  if (!change || typeof change !== 'object' || !Object.hasOwn(change, 'selection')) return input;
+  if (direction === 'encode') change_model({}, change as ModelChange);
+  const selection = Reflect.get(change, 'selection');
+  if (selection !== (direction === 'encode' ? undefined : 'inherit')) return input;
+  const mapped = { ...fields, [key]: { ...change, selection: direction === 'encode' ? 'inherit' : undefined } };
+  return session ? { ...input, settings: mapped } : mapped;
 }

@@ -19,6 +19,7 @@ import { AgentBlock } from "@/city/block/builtin/AgentBlock.js";
 import { RuntimeService } from "../block/builtin/runtime/RuntimeService.js";
 import { create_core_objects } from "../../application/CoreObjects.js";
 import { ContextBlock } from "@/city/block/builtin/ContextBlock.js";
+import { InteractionBlock } from "../block/builtin/interaction/InteractionBlock.js";
 import { ShellBlock } from "@/city/block/builtin/shell/ShellBlock.js";
 import type { BlockDefinition } from "@/block/index.js";
 import type { CityBlocks } from "@/city/types/CityBlock.js";
@@ -59,7 +60,7 @@ export class CityCore implements CityRuntime {
   private readonly workers = new WorkerRuntime();
   private readonly host_executor: CityRuntimeOptions["program_executor"];
   private readonly clock = new CityClock();
-  private readonly clock_ready: Promise<void>;
+  private readonly builtins_ready: Promise<void>;
   private readonly hook_runtimes = new Map<string, SubscriptionRuntime>();
   /** City 持有的底层 Storage；默认是进程内存储。 */
   readonly storage: NonNullable<CityOptions["storage"]>;
@@ -79,9 +80,15 @@ export class CityCore implements CityRuntime {
   private readonly runtime_access: CityRuntimeAccess;
   /** 当前 City 引用的 Agent，按稳定 ID 索引。 */
   private readonly agents_by_id = new Map<string, Agent>();
+  /** 受信管理端口不进入模型可发现的 Action 集合。 */
+  readonly interaction = new InteractionBlock(this.agents_by_id,
+    () => this.storage.open_scope(["blocks", "notification", "data", "shared"]).files);
 
   /** 当前 City 引用的 Group，按稳定 ID 索引。 */
   private readonly groups_by_id = new Map<string, Group>();
+
+  /** 进程内与网络 SDK 共享基本身份登记；持久化宿主禁止回退到内存。 */
+  readonly register_agent: NonNullable<CityRuntimeOptions['register_agent']>;
 
   /** City 面向应用的 Agent 集合入口。 */
   readonly agents: CityAgents;
@@ -209,6 +216,9 @@ export class CityCore implements CityRuntime {
       has_action: (action_id) => this.has_city_action(action_id),
     });
     this.block_runtime = new CityBlockRuntime({
+      interaction: this.interaction,
+      request_secret: (...args) => this.interaction.request_secret(...args),
+      request_confirmation: (block_id, title, signal) => this.interaction.request(block_id, title, signal),
       check_action: async (block, action, site) => {
         if (block === "messenger" && action === "send" && site.session_id && site.agent_id) {
           const hooks = this.hook_runtimes.get(site.agent_id);
@@ -286,8 +296,13 @@ export class CityCore implements CityRuntime {
       await options.runtime?.application_policy?.authorize(path, input, call);
     } });
     // City 内置 Block 与 Shell 走同一条注册路径，统一从调用上下文读取领域服务。
-    this.clock_ready = this.blocks.add(builtin_block(this.clock, manifest.version));
-    void this.clock_ready.catch(() => undefined);
+    // 注册对象持有原实例，不能展开类实例丢失生命周期方法和内置来源。
+    this.builtins_ready = Promise.all([
+      this.blocks.add(builtin_block(this.clock, manifest.version)),
+      this.blocks.add({ block: builtin_block(this.interaction.definition, manifest.version),
+        has_mainview: true, has_config: false, readme: "" }),
+    ]).then(() => undefined);
+    void this.builtins_ready.catch(() => undefined);
     for (const block of this.create_city_blocks(options.runtime?.create_agent)) {
       void this.blocks.add(builtin_block(block, manifest.version)).catch(() => undefined);
     }
@@ -349,7 +364,20 @@ export class CityCore implements CityRuntime {
       }
       finally { active = false; await Promise.allSettled(pending); }
     };
-    this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http, scope => this.sdk_records(scope));
+    this.register_agent = async identity => {
+      this.assert_active();
+      if (runtime_options.register_agent) {
+        const agent = await runtime_options.register_agent(identity);
+        if (agent.id !== identity.id || this.agents.get(identity.id) !== agent) throw Error('Agent registration incomplete');
+        return agent;
+      }
+      if (runtime_options.create_agent) throw Error('Agent registration unavailable');
+      return this.agents.add(new Agent(identity));
+    };
+    this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http, scope => this.sdk_records(scope), this.interaction, {
+      blocks: () => this.blocks.snapshots(),
+      create_agent: identity => this.register_agent(identity),
+    });
     this.rpc_transport = new CityRPC(this.runtime_access, runtime_options.rpc);
     this.agents = Object.freeze({
       add: (agent) => this.add_agent(agent),
@@ -660,6 +688,7 @@ export class CityCore implements CityRuntime {
         const results: PromiseSettledResult<unknown>[] = [];
         results.push(...await Promise.allSettled([
           ...closing_hooks,
+          this.block_runtime.drain_interactions(),
           this.http_transport.close(),
           this.rpc_transport.close(),
         ]));
@@ -733,7 +762,7 @@ export class CityCore implements CityRuntime {
     }
     const open_sessions = this.open_sessions;
     const hooks = new SubscriptionRuntime(agent, this.storage, this.clock, {
-      action_names: block => Object.keys(this.blocks.get(block)?.actions ?? {}),
+      definition: block => this.blocks.get(block),
       execute: async (target, input, context) => {
         if ("subscription" in target) {
           const program = subscription_module(target.subscription, target.bindings);
@@ -762,7 +791,7 @@ export class CityCore implements CityRuntime {
         if (!this.host_executor) throw new Error("session_program_executor_unavailable");
         return await this.host_executor({ ...input, program_ref: { ...target } }, context);
       },
-      ready: Promise.all([this.clock_ready, this.projects.ready]).then(() => undefined),
+      ready: Promise.all([this.builtins_ready, this.projects.ready]).then(() => undefined),
       has_target: target => {
         if ("subscription" in target) {
           for (const read of subscription_module(target.subscription, target.bindings).reads) assert_readable(this.blocks.get(read.block), read.action);
@@ -793,6 +822,8 @@ export class CityCore implements CityRuntime {
     });
     try {
       agent.bind(this, {
+        open_interactions: this.interaction.open_session,
+        bind_interaction_reader: read => this.interaction.bind_reader(agent, read),
         hooks: hooks.api,
         subscriptions: subscriptions(hooks.api),
         ...(open_sessions ? { open_sessions: () => open_sessions(agent.id) } : {}),

@@ -10,13 +10,13 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "fs-extra";
 import path from "node:path";
-import { generate_id } from "@downcity/agent";
-import { ensure_messenger_access_schema } from "@/messenger/access/MessengerAccessSchema.js";
+import { generate_id } from "@downcity/city/block";
+import { ensure_messenger_access_schema } from "./MessengerAccessSchema.js";
 import { randomBytes as random_bytes } from "node:crypto";
 import type {
   MessengerAccessAccount, MessengerAccessSnapshot, MessengerAccessPrincipal, UpsertMessengerAccessPrincipalInput,
-} from "@/messenger/types/MessengerAccess.js";
-import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
+} from "../types/MessengerAccess.js";
+import type { MessengerDispatchChannel } from "../types/MessengerDispatcher.js";
 
 type SqlRow = Record<string, unknown>;
 

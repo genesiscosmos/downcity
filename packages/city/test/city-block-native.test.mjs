@@ -13,10 +13,10 @@ import { Agent, City, LocalStorageProvider, Workspace } from '../bin/index.js';
 import { MockModelClient } from '../../agent/scripts/ModelClientMock.mjs';
 
 
-async function fixture(t, existing) {
+async function fixture(t, existing, block_host) {
   const root = existing ?? await mkdtemp(join(tmpdir(), 'native-city-'));
   const agents = ['ada', 'ben'].map(id => new Agent({ id, model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) }));
-  const city = new City({ name: 'lab', agents, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'demo', path: root })] });
+  const city = new City({ name: 'lab', agents, block_host, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'demo', path: root })] });
   t.after(async () => { await city.close(); if (!existing) await rm(root, { recursive: true, force: true }); });
   await city.start();
   return city;
@@ -138,11 +138,19 @@ test('原生更新失败回滚、停用、恢复与重启只加载已批准快�
   const city = await fixture(t, root);
   const make = body => ({ name: 'count', execution: 'native', files: { 'index.ts': `import {Block,action} from '@downcity/city/block'
     export default class Count extends Block {
-      initialize(){${body}}
+      private snapshot = ''
+      async initialize(){
+        const saved = await this.storage.get('account:work')
+        this.snapshot = typeof saved === 'string' ? saved : ''
+        ${body}
+      }
+      @action({access:'read'}) restored(){return this.snapshot}
       @action({access:'read'}) value(){return 9}
     }` } });
   const project = make('');
-  const old = await city.blocks.preview({ project: { name: 'count', execution: 'isolated', files: project.files }, inputs: {value:{}} });
+  const isolated = { 'index.ts': `import {Block,action} from '@downcity/city/block'
+    export default class Count extends Block { @action() value(){return 9} }` };
+  const old = await city.blocks.preview({ project: { name: 'count', execution: 'isolated', files: isolated }, inputs: {value:{}} });
   const { version } = await city.blocks.preview({ project });
   assert.notEqual(old.version, version);
   const saved = (await city.blocks.inspect({ id: 'count', version: old.version })).entries[0].project;
@@ -150,6 +158,13 @@ test('原生更新失败回滚、停用、恢复与重启只加载已批准快�
   assert.equal((await city.blocks.preview({ project: saved, inputs: {value:{}} })).version, old.version);
   await assert.rejects(city.blocks.install({ project, approved_version: old.version }), /approval_mismatch/);
   await city.blocks.install({ project, approved_version: version });
+  const store = city.host.blocks.get('count').storage;
+  await store.set('account:work', 'sales');
+  await store.set('other', null);
+  assert.equal(await store.get('other'), null);
+  assert.equal(await store.delete('other'), true);
+  assert.equal(await store.delete('other'), false);
+  assert.equal(await store.get('other'), undefined);
   const bad = make(`throw new Error('failed_start')`);
   const next = await city.blocks.preview({ project: bad });
   const change = { expected_version: version, affected_rules: 0 };
@@ -162,14 +177,24 @@ test('原生更新失败回滚、停用、恢复与重启只加载已批准快�
   failure.mock.restore();
   assert.equal(city.host.blocks.get('count').version, version);
   assert.equal(city.host.blocks.get('count').value(), 9);
+  assert.equal(city.host.blocks.get('count').restored(), 'sales');
   await city.blocks.disable({ id: 'count', ...change });
   assert.equal(city.host.blocks.get('count'), null);
   await city.blocks.enable({ id: 'count', approved_version: version });
+  assert.equal(city.host.blocks.get('count').restored(), 'sales');
   await city.blocks.update(update);
+  assert.equal(city.host.blocks.get('count').restored(), 'sales');
   await city.close();
   const restored = await fixture(t, root);
   assert.equal(restored.host.blocks.get('count').version, approved.version);
+  const current = restored.host.blocks.get('count');
+  assert.equal(current.storage.path, store.path);
+  assert.equal(current.restored(), 'sales');
   await restored.blocks.remove({ id: 'count', ...change, expected_version: approved.version });
+  await restored.blocks.install({ project: good, approved_version: approved.version });
+  const fresh = restored.host.blocks.get('count');
+  assert.notEqual(fresh.storage.path, store.path);
+  assert.equal(fresh.restored(), '');
 });
 
 /** 只在临时 City 内构造 npm 缓存，真实 CLI 在断网模式下解析、安装及恢复。 */
@@ -334,4 +359,244 @@ test('原生点调用：推断参数与结果，拒绝拼写错误，移除目�
   });
   assert.equal(restored.success,true,restored.error);
   assert.equal(restored.data,108);
+});
+
+test('原生 Node 全局类型与启动事件：既有订阅恢复，新订阅不回放', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'native-startup-'));
+  let city = await fixture(t, root);
+  t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
+  const make = body => ({ name: 'inbox', files: { 'index.ts': `
+    import { Block, Event, event } from '@downcity/city/block'
+    export default class Inbox extends Block {
+      @event() readonly received = new Event<{value:number}>()
+      async initialize() { ${body} }
+    }` } });
+  await assert.rejects(city.blocks.preview({ project: make('document.title') }), /document/);
+  const project = make(`
+    const value = Buffer.byteLength(process.version)
+    if (!fetch || !WebSocket || !setInterval) throw Error('node globals missing')
+    await this.received.emit({value},{id:'startup'})`);
+  const draft = await city.blocks.preview({ project });
+  await city.blocks.install({ project, approved_version: draft.version });
+  const handlers = () => ['ada','ben'].map(id => city.host.require_agent(id).subscriptions);
+  const source = `export default subscribe({name:'listen', description:'Startup', on:inbox.events.received(), execute({event}){return event.value}})`;
+  for (const sub of handlers()) await sub.add(source, 'demo');
+  for (const sub of handlers()) assert.deepEqual((await sub.get('listen')).runs, []);
+  await city.close();
+  city = await fixture(t, root);
+  for (const sub of handlers()) {
+    const { setTimeout: delay } = await import('node:timers/promises');
+    for (let i = 0; i < 200 && (await sub.get('listen')).runs[0]?.status !== 'done'; i++) await delay(20);
+    const row = await sub.get('listen');
+    assert.deepEqual(row.runs.map(run => [run.occurrence, run.status]), [['startup', 'done']], JSON.stringify(row));
+  }
+});
+
+
+test('原生凭据：模拟私密输入、按账号删除、拒绝回传与同名重装', async t => {
+  const vaults = new Map();
+  let cancel = false;
+  const host = { secrets({ block_id, installation }) {
+    assert.equal(block_id, 'mailbox');
+    assert.ok(installation);
+    const values = vaults.get(installation) ?? new Map();
+    vaults.set(installation, values);
+    return {
+      async set(key, value) { values.set(key, value); },
+      async get(key) { return values.get(key); },
+      async delete(key) { return values.delete(key); },
+    };
+  } };
+  const city = await fixture(t, undefined, host);
+  const project = { name:'mailbox',files:{'index.ts':`import {Block,action} from '@downcity/city/block'
+    export default class Mailbox extends Block {
+      async initialize(){await this.secrets.get('work')}
+      @action({access:'write'}) save(key:string){return this.interaction.secret({key,title:'Configure',question:'Enter credential'})}
+      @action({access:'write'}) remove(key:string){return this.secrets.delete(key)}
+      @action({access:'read'}) forbidden(key:string){return this.secrets.delete(key)}
+      @action({access:'read'}) async present(key:string){return !!await this.secrets.get(key)}
+      @action({access:'read'}) async accidental(key:string){return {value:await this.secrets.get(key) ?? ''}}
+    }`}};
+  const {version} = await city.blocks.preview({project});
+  assert.equal(vaults.size,0);
+  const install = () => city.blocks.install({project, approved_version:version});
+  await install();
+  const agent = city.host.require_agent('ada');
+  const workspace = city.host.require_workspace(agent.id, 'demo');
+  const session = await agent.sessions.create({workspace});
+  const call = async (action,key='work',approved=true) => {
+    const pending = city.host.block_runtime.run_action({block:'mailbox',action,payload:{key},site:{
+      agent_id:agent.id,workspace,session_id:session.id,...session_call_context(session),turn_id:'turn',tool_call_id:crypto.randomUUID(),
+      interactions:{approval:{request:async()=>({approved})},redact_secret_values:value=>value},
+    }});
+    if (action === 'save' && approved) {
+      const api = city.blocks.interaction;
+      let item;
+      for (let n = 0; n < 200 && !item; n++) {
+        await new Promise(resolve => setTimeout(resolve, 10));
+        item = (await api.inbox()).confirmations.find(row => row.block_id === 'mailbox');
+      }
+      assert.equal(item?.question, 'Enter credential');
+      const { interaction_id } = item;
+      await assert.rejects(city.host.blocks.invoke('interaction','interaction.decide_confirmation',{interaction_id,outcome:'resolved'}));
+      if (cancel) await api.cancel(interaction_id);
+      else {
+        const input = { interaction_id, response:{type:'question',outcome:'resolved',payload:{answers:[{question_id:'secret',value:'fixture-private-'+key}]}} };
+        await api.submit_private(input);
+        await assert.rejects(api.submit_private(input));
+        assert.ok(!JSON.stringify(await api.get(interaction_id)).includes('fixture-private-'));
+      }
+    }
+    const result = await pending;
+    assert.ok(!JSON.stringify(result).includes('fixture-private-'));
+    return result;
+  };
+  assert.equal((await call('save','work',false)).success,false);
+  assert.equal((await call('present')).data,false);
+  for(const key of ['work','home']) {
+    const result = await call('save',key);
+    assert.equal(result.data,true,result.error);
+  }
+  cancel=true;
+  assert.equal((await call('save')).data,false);
+  assert.equal((await call('forbidden')).success,false);
+  assert.equal((await call('present')).data,true);
+  assert.equal((await call('accidental')).success,false);
+  assert.equal((await call('remove')).data,true);
+  assert.equal((await call('present')).data,false);
+  assert.equal((await call('present','home')).data,true);
+  const old = city.host.blocks.get('mailbox').secrets;
+  const change = {id:'mailbox',expected_version:version,affected_rules:0};
+  await city.blocks.disable(change);
+  await assert.rejects(old.get('home'));
+  await city.blocks.enable({id:'mailbox',approved_version:version});
+  assert.equal((await call('present','home')).data,true);
+  await city.blocks.remove(change);
+  await install();
+  assert.equal((await call('present','home')).data,false);
+  assert.equal(vaults.size,2);
+});
+
+test('实例目录与 City 共享公开查询；后台、并发 Action 和释放各自保留身份边界', async t => {
+  const city = await fixture(t);
+  const key = Symbol.for('owner.directory');
+  t.after(() => { delete globalThis[key]; });
+  const project = {name:'directoryprobe', files:{'index.ts':`import {Block,action} from '@downcity/city/block'
+    export default class DirectoryProbe extends Block {
+      async initialize(){
+        const directory = this.city
+        const agents = await directory.agents.list()
+        Reflect.set(globalThis, Symbol.for('owner.directory'), {directory, agents, context:this.context})
+      }
+      @action({access:'read'}) async who(){
+        const id = this.context?.agent?.id
+        const agent = await this.city.agents.get(id ?? 'missing')
+        Reflect.set(Reflect.get(globalThis,Symbol.for('owner.directory')),'borrowed',this.city.agents)
+        return [id ?? '', agent?.id ?? '', this.context?.agent?.id ?? '']
+      }
+    }`}};
+  const {version} = await city.blocks.preview({project});
+  assert.equal(globalThis[key], undefined);
+  await city.blocks.install({project,approved_version:version});
+  const state = globalThis[key];
+  assert.equal(state.context,undefined);
+  assert.deepEqual(state.agents,await city.agents.list());
+  assert.deepEqual(await state.directory.workspaces.list(),await city.workspaces.list());
+  assert.equal(await state.directory.agents.get('missing'),null);
+  assert.deepEqual((await state.directory.blocks.run_action({block:'directoryprobe',action:'who'})).data,['','','']);
+  await Promise.all(['ada','ben'].map(async agent_id=>{
+    const result=await city.host.block_runtime.run_action({block:'directoryprobe',action:'who',payload:{},site:{agent_id}});
+    assert.deepEqual(result.data,[agent_id,agent_id,agent_id]);
+  }));
+  await assert.rejects(state.borrowed.list(),/block_action_context_required/);
+  await city.blocks.disable({id:project.name,expected_version:version,affected_rules:0});
+  await assert.rejects(state.directory.agents.list(),/block_city_unavailable/);
+});
+
+test('实例调用：来源由注册闭包绑定，拒绝写入与递归，来源停用时取消', {timeout:20000}, async t => {
+  const city = await fixture(t);
+  const ready = Promise.withResolvers();
+  const key = Symbol.for('service.probe');
+  globalThis[key] = {started:ready.resolve};
+  t.after(()=>{delete globalThis[key]});
+  async function install(name, body) {
+    const project = {name,files:{'index.ts':`import { Block, action } from '@downcity/city/block'
+      const state = Reflect.get(globalThis, Symbol.for('service.probe'))
+      export default class Probe extends Block { ${body} }`}};
+    const {version} = await city.blocks.preview({project});
+    await city.blocks.install({project,approved_version:version});
+    return version;
+  }
+  await install('provider', `
+    initialize() {}
+    @action({access:'read'}) who(){return this.context?.caller_block ?? 'missing'}
+    @action({access:'write'}) write(){state.written=true;return true}
+    @action({access:'read'}) async loop(){return (await this.city.blocks.run_action({block:'provider',action:'loop'})).error ?? ''}
+    @action({access:'read'}) async wait_for_abort(){
+      const signal = this.context!.abort_signal
+      await new Promise<void>(resolve=>{signal.addEventListener('abort',()=>resolve(),{once:true});state.started()})
+      return true
+    }
+  `);
+  const version = await install('consumer', `
+    async initialize(){state.blocks=this.city.blocks;state.id=await this.city.blocks.provider.who({})}
+    @action({access:'read'}) status(){return true}
+  `);
+  const state=globalThis[key];
+  assert.equal(state.id,'consumer');
+  const call=action=>state.blocks.run_action({block:'provider',action,site:{caller_block:'other'}});
+  assert.equal((await call('who')).data,'consumer');
+  assert.equal((await call('write')).success,false);
+  assert.equal(state.written,undefined);
+  assert.equal((await call('loop')).data,'block_action_cycle');
+  const pending=call('wait_for_abort');
+  await ready.promise;
+  await city.blocks.disable({id:'consumer',expected_version:version,affected_rules:0});
+  assert.equal((await pending).success,false);
+  assert.throws(()=>call('who'),/block_city_unavailable/);
+});
+
+test('Block Session：实例归属、运行时输入、重启恢复、旧引用和同名重装隔离',async t=>{
+  const root=await mkdtemp(join(tmpdir(),'block-session-'));
+  const key=Symbol.for('session.owner.probe');
+  let city;
+  t.after(async()=>{delete globalThis[key];await city?.close();await rm(root,{recursive:true,force:true})});
+  city=await fixture(t,root);
+  const project={name:'sessionprobe',files:{'index.ts':`import {Block,action} from '@downcity/city/block'
+    export default class Probe extends Block {
+      async initialize(){
+        const agent = await this.city.agents.get('ada')
+        if (!agent) throw Error('missing agent')
+        if (this.city.blocks.interaction) throw Error('unexpected channel authority')
+        Reflect.set(globalThis, Symbol.for('session.owner.probe'),agent.sessions)
+      }
+      @action({access:'read'}) async invalid(){
+        const agent = await this.city.agents.get('ada')
+        return (await agent!.sessions.create()).id
+      }
+    }`}};
+  const {version}=await city.blocks.preview({project});
+  await city.blocks.install({project,approved_version:version});
+  const sessions=globalThis[key];
+  const ordinary=await (await city.agents.get('ada')).sessions.create();
+  await assert.rejects(sessions.get(ordinary.id),/block_session_not_owned/);
+  await assert.rejects(sessions.create({kind:'channel'}),/block_session_kind_denied/);
+  const invalid=await city.host.block_runtime.run_action({block:project.name,action:'invalid',payload:{},site:{agent_id:'ada'}});
+  assert.equal(invalid.success,false);
+  const session=await sessions.create();
+  await assert.rejects(session.prompt({query:'fake',actor:{kind:'user',user_id:'fake'}}),/block_actor_denied/);
+  const first=await session.prompt({query:'offline',request_id:'fixture-one'});
+  assert.equal((await first.finished).success,true);
+  const replay=await session.send('offline','fixture-one');
+  assert.equal(first.turn_id,replay.turn_id);
+  await city.close();
+  await assert.rejects(session.send('late'),/released|unavailable/);
+  await assert.rejects(first.stop(),/released|unavailable/);
+  assert.throws(()=>first.subscribe(()=>{}),/released|unavailable/);
+  city=await fixture(t,root);
+  const reopened=await globalThis[key].get(session.id);
+  assert.equal(reopened.id,session.id);
+  await city.blocks.remove({id:project.name,expected_version:version,affected_rules:0});
+  await city.blocks.install({project,approved_version:version});
+  await assert.rejects(globalThis[key].get(session.id),/block_session_not_owned/);
 });

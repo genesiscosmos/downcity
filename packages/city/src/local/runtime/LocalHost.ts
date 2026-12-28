@@ -1,18 +1,20 @@
 /** 本机独立宿主。先占用根租约，再装配 City，完成恢复后才发布管理端点。 */
-import path from 'node:path';
-import { City } from '../../city/City.js';
+import { resolve_media_path } from '../resources/MediaCommand.js';
+import { DesktopEvents } from '../resources/DesktopEvents.js';
+import { native_view_host } from '../resources/NativeView.js';
+import { activate_local_host } from './HostStartup.js';
+import type { City } from '../../city/City.js';
 import type { CityCore } from '../../city/runtime/CityCore.js';
 import { create_city_host_instance_id, read_city_host_state } from '../../city/host/CityHostRegistry.js';
 import { resolve_resource_root } from '../resources/RootLease.js';
 import { ManagementChannel } from '../resources/ManagementChannel.js';
 import { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
 import type { LocalHostOptions } from '../types/LocalHost.js';
-import { local } from './LocalCityEnvironment.js';
-import { resolve_local_city_id } from './LocalCityIdentity.js';
+import { create_local_owner } from './LocalOwner.js';
 import { open_runtime_data } from './LocalData.js';
 import { LocalTownHost } from './LocalTownHost.js';
 import { AgentMainWorkspaces, get_agent_main_workspace_id } from './AgentMainWorkspace.js';
-import { create_local_resources, local_agent_profiles } from './LocalResources.js';
+import { create_local_resources } from './LocalResources.js';
 import { create_local_workspace, reload_workspace_env } from './AgentAssembly.js';
 
 /** 进程入口仅持有启动摘要和关闭权。失败回滚与正常退出使用同一条逆序释放路径。 */
@@ -32,29 +34,39 @@ export async function start_local_host(options: LocalHostOptions) {
     const town = new LocalTownHost(data);
     cleanup.defer(() => town.dispose());
     const get_city = (): CityCore => city;
-    const blocks = options.create_builtin_block_registrations({ platform_root_path: root_path, get_city });
-    const owner: City = new City({
-      name: 'default', city_id: resolve_local_city_id(root_path), models: data.settings.models, context_window: data.settings.context_window,
-      ...local(root_path), town: town.options, blocks,
-      block_host: {
-        directory: data.block_sources,
-        config: block_id => ({
-          path: data.blocks.config_path(block_id),
-          get: () => structuredClone(data.blocks.get_config(block_id)),
-          set: async config => {
-            await resources.config.call('config.block.set', { block_id, config: structuredClone(config) });
-          },
-        }),
+    // 合并同一轮写入，只传失效标记，不把 Block 数据广播给客户端。
+    const pending = new Set<string>();
+    let flush: NodeJS.Immediate | undefined;
+    let closed = false;
+    const changed = (id: string) => {
+      if (closed) return;
+      pending.add(id);
+      flush ??= setImmediate(() => {
+        flush = undefined;
+        const ids = [...pending];
+        pending.clear();
+        for (const id of ids) resources.invalidate({ kind: 'block', id, operation: 'updated' });
+      });
+    };
+    const desktop = new DesktopEvents();
+    const channel_instances = new WeakSet<object>();
+    const blocks = options.create_builtin_block_registrations({ platform_root_path: root_path, get_city,
+      grant_channel(block) { channel_instances.add(block); },
+      media_channel: async (command, context) => {
+        const authorized = 'path' in command
+          ? { ...command, path: await resolve_media_path(data, command.path, context) } : command;
+        return desktop.media(authorized, context.call.abort_signal);
       },
+      task_notification_channel: { send: notice => resources.desktop.notify(notice) },
+      on_memory_changed: () => changed('memory'), on_task_changed: () => changed('task'),
+    });
+    const owner: City = create_local_owner({
+      data, coordinator, town: { ...town.options, on_model_success(model) {
+        if ('downtown' in model) resources.invalidate({ kind: 'town', id: model.downtown, operation: 'updated' });
+      } }, block_host: { ...native_view_host, channel_instances }, resources: () => resources,
       runtime: {
-        application_objects: [local_agent_profiles(() => resources, get_city, coordinator)],
-        assert_resource_access: (agent_id, workspace_id) => coordinator.assert_available(agent_id, workspace_id),
-        create_agent: async input => {
-          const { agent } = await resources.agents.create({ ...input });
-          return city.agents.get(agent.agent_id)!;
-        },
+        application_objects: [desktop.application()],
         resolve_workspace: async (agent, workspace_id) => {
-          coordinator.assert_available(agent.id, workspace_id);
           if (workspace_id === get_agent_main_workspace_id(agent.id)) return main.require(agent.id);
           const config = data.workspaces.get(workspace_id);
           if (!config) throw new Error(`Workspace not found: ${workspace_id}`);
@@ -77,31 +89,22 @@ export async function start_local_host(options: LocalHostOptions) {
     town.attach(city.town);
     cleanup.defer(() => town.close_responses());
     const main = new AgentMainWorkspaces(city, root_path, config => create_local_workspace(config, root_path, options.create_sandbox_provider));
-    const resources = create_local_resources(data, city, coordinator, town, main, options);
+    const resources = create_local_resources(data, city, coordinator, town, main, options, desktop);
     cleanup.defer(() => resources.dispose());
-    data.block_sources.attach(city, resources.invalidate);
-    await resources.agents.deletion.restore_admission();
-    await owner.start();
-    data.block_sources.reserve_block_ids(blocks.map(registration => registration.block.name));
-    try { await city.blocks.load_directory(path.join(root_path, 'blocks')); }
-    catch (error) { if (!(error instanceof AggregateError)) throw error; console.error('Block directory loading failed', error); }
-    const agents = await resources.agents.load_registered();
-    await resources.groups.sync();
-    await resources.resume_agents(agents);
-    if (network) await city.listen({
-      rpc: { host: '127.0.0.1', port: network.rpc_port },
-      http: { host: network.host, port: network.http_port },
+    const stop_interaction = city.interaction.subscribe(() => changed('interaction'));
+    const stop_pages = city.projects.on_page_changed(changed);
+    cleanup.defer(() => {
+      closed = true;
+      clearImmediate(flush);
+      stop_interaction();
+      stop_pages();
     });
-    management = await ManagementChannel.publish(root_path, {
-      owner: network ? 'cli' : 'city', instance_id,
-      ...(network && { http_host: network.host, http_port: network.http_port, rpc_host: '127.0.0.1', rpc_port: network.rpc_port }),
-    }, {
-      capabilities: [...resources.capabilities, 'city.stop'], watch: resources.watch, watch_changes: resources.watch_changes, watch_group: resources.watch_group,
-      dispatch: async (method, input) => {
-        if (method !== 'city.stop') return resources.dispatch(method, input);
-        setImmediate(options.shutdown);
-        return { accepted: true };
-      },
+    data.block_sources.attach(city, resources.invalidate);
+    await owner.start();
+    await town.local?.restore();
+    management = await activate_local_host({
+      city, data, resources, blocks, instance_id,
+      network, shutdown: options.shutdown,
     });
     cleanup.defer(() => management?.close());
     let stopping: Promise<void> | undefined;

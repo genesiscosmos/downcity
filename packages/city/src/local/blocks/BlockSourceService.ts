@@ -4,9 +4,21 @@ import type { LocalBlockPlatform } from "./LocalBlockPlatform.js";
 import type { BlockSourceManager } from "./BlockSourceManager.js";
 import { BlockSourceFailure } from "./BlockSourceError.js";
 
+/** One capability list for the local client and dispatcher. */
+const source_methods = ["block.list", "block.show", "block.add", "block.reload", "block.update", "block.configure", "block.configuration", "block.remove", "block.operation", "block.definitions", "block.connections", "block.blocks"] as const;
+
+/** Bind only the registered source operations; no dynamic host property lookup. */
+export function source_client(call: (method: string, input: Record<string, unknown>) => Promise<unknown>) {
+  return Object.fromEntries(source_methods.map(method => [method.slice(6),
+    (input: Record<string, unknown> = {}) => call(method, input)])) as {
+      /** Each action accepts the corresponding BlockSourceService request object. */
+      readonly [K in typeof source_methods[number] as K extends `block.${infer Name}` ? Name : never]: (input?: Record<string, unknown>) => Promise<unknown>;
+    };
+}
+
 /** Block业务输入统一在共享入口校验。 */
 export class BlockSourceService implements ResourceDispatcher {
-  readonly capabilities = ["block.list", "block.show", "block.add", "block.reload", "block.update", "block.configure", "block.configuration", "block.remove", "block.operation", "block.definitions", "block.connections", "block.blocks"] as const;
+  readonly capabilities = source_methods;
 
   constructor(private readonly manager: BlockSourceManager, private readonly platform?: LocalBlockPlatform) {}
 

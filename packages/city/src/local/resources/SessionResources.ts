@@ -241,6 +241,20 @@ export class SessionResources {
     return this.browser(this.agent_id(input)).workspace_activity();
   }
 
+  /** 读取当前对话对象，不向本机目录返回外部账号和会话路由。 */
+  private chat_subject(agent_id: string, id: string, type: string, kind: string, group_id?: string) {
+    if (type !== 'chat') return undefined;
+    if (group_id) return { name: this.dependencies.groups?.get(group_id)?.name || group_id };
+    if (kind !== 'channel') return undefined;
+    const messenger = this.dependencies.host?.city.blocks.get('messenger');
+    if (!messenger || !('session_subject' in messenger) || typeof messenger.session_subject !== 'function') return undefined;
+    const subject: unknown = messenger.session_subject(agent_id, id);
+    if (!subject || typeof subject !== 'object') return undefined;
+    if ('name' in subject && typeof subject.name === 'string') return { name: subject.name };
+    if ('provider' in subject && typeof subject.provider === 'string') return { provider: subject.provider };
+    return undefined;
+  }
+
   /** 保留原始时间戳、层级、分页游标；仅投影已加载会话的执行标记。 */
   async catalog(input: Record<string, unknown>) {
     const agent_id = this.agent_id(input);
@@ -258,7 +272,7 @@ export class SessionResources {
       const session = agent?.sessions.peek(item.id, type);
       const executing = !!session && session.kind === item.kind && session.workspace_id === item.workspace_id
         && (await session.status()).state === 'running';
-      return { ...item, executing };
+      return { ...item, executing, chat_subject: this.chat_subject(agent_id, item.id, type, item.kind, item.group_id) };
     }));
     return { ...page, items };
   }
@@ -281,6 +295,7 @@ export class SessionResources {
     const { type, kind, parent, delegation_depth, parent_session_type, group_id, workspace_id, title,
       created_at, updated_at, last_turn_finished_at, message_count, preview_text, model_label } = metadata;
     return { session_id, archived, status, page, context, metadata: { type, kind, parent, delegation_depth,
+      chat_subject: this.chat_subject(agent_id, session_id, type, kind, group_id),
       parent_session_type, group_id, workspace_id, title, created_at, updated_at, last_turn_finished_at,
       message_count, preview_text, model_label } };
   }
@@ -343,6 +358,11 @@ export class SessionResources {
   /** 已加载实例与持久化地址必须一致；检查身份无需访问项目目录。 */
   private check_address(input: Record<string, unknown>, view: SessionReadView, session?: AgentSession): void {
     const { workspace_id, kind } = view.metadata;
+    // 释放中的项目拒绝新读取。登记已删除后，只读历史仍属于原 Agent。
+    const { coordinator, workspaces } = this.dependencies;
+    if (workspace_id && coordinator.blocked_workspaces.has(workspace_id) && workspaces?.get(workspace_id)) {
+      coordinator.assert_available(undefined, workspace_id);
+    }
     if ((input.expected_workspace_id !== undefined && input.expected_workspace_id !== workspace_id)
       || (input.expected_kind !== undefined && input.expected_kind !== kind)
       || (session && (session.workspace_id !== workspace_id || session.kind !== kind))) {
@@ -622,6 +642,7 @@ export class SessionResources {
   }
 
   private browser(agent_id: string): AgentSessionBrowser {
+    this.dependencies.coordinator.assert_available(agent_id);
     if (!this.dependencies.agents.get_summary(agent_id)) throw new ResourceError("resource_not_found", `Agent not found: ${agent_id}`, 3);
     let browser = this.browsers.get(agent_id);
     if (!browser) {

@@ -9,7 +9,7 @@ export function validate_resource_input(method: string, input: Record<string, un
     require_resource_value(typeof input.downtown_id === "string" && input.downtown_id.trim()
       && Number.isSafeInteger(input.revision), "Connection ID and confirmed revision required");
   }
-  if (method === 'group.get') require_resource_value(typeof input.id === 'string', 'A complete resource ID is required');
+  if (method === 'group.get' || method === 'group.exists') require_resource_value(typeof input.id === 'string', 'A complete resource ID is required');
   if (method === 'group.update' || method === 'group.remove') {
     require_resource_value(typeof input.id === 'string' && input.id.trim() && input.id.trim() === input.id, 'Invalid Group ID');
     require_resource_value(input.if_revision === undefined || (typeof input.if_revision === 'string' && input.if_revision.trim()), 'Invalid Group revision');
@@ -21,7 +21,7 @@ export function validate_resource_input(method: string, input: Record<string, un
     if (method === "agent.create") {
       require_resource_value(typeof input.name === "string" && input.name.trim(), "name is required");
       if (input.id !== undefined) require_agent_id(input.id);
-    } else if (!["agent.list", "agent.catalog"].includes(method)) require_agent_id(input.id);
+    } else if (!["agent.list", "agent.catalog", "agent.import_candidates", "agent.import_existing"].includes(method)) require_agent_id(input.id);
     require_resource_value(!(input.loaded && input.unloaded), "loaded and unloaded are mutually exclusive");
     require_resource_value(!(input.model !== undefined && input.unset_model), "model and unset_model are mutually exclusive");
   }
@@ -29,7 +29,7 @@ export function validate_resource_input(method: string, input: Record<string, un
     require_resource_value(typeof input.operation_id === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(input.operation_id), "operation_id must be a UUID v4");
   }
   if (input.if_incarnation !== undefined) require_resource_value(typeof input.if_incarnation === "string" && input.if_incarnation.length > 0, "if_incarnation must be an inspected Agent identity");
-  if (method.startsWith("workspace.") && !["workspace.list", "workspace.catalog", "workspace.register"].includes(method)) require_workspace_id(input.id, method === "workspace.get");
+  if (method.startsWith("workspace.") && !["workspace.ensure_default", "workspace.list", "workspace.catalog", "workspace.local_roots", "workspace.register"].includes(method)) require_workspace_id(input.id, method === "workspace.get" || method === "workspace.location");
   if (method === "workspace.update") {
     require_resource_value(!(input.manager_agent_id !== undefined && input.unset_manager), "manager_agent_id and unset_manager are mutually exclusive");
     require_resource_value(input.unset_manager === undefined || typeof input.unset_manager === "boolean", "unset_manager must be a boolean");

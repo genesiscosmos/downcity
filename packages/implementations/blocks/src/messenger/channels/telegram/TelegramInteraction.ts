@@ -3,7 +3,7 @@
  * 只转换平台展示协议；按钮值由 Runtime 生成，平台不解释交互业务或审批权限。
  * 单条交互始终对应一个消息 ID，不拆分正文，也不在结果未知时重发创建请求。
  */
-import type { MessengerInteractionMessage, MessengerInteractionInput } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerInteractionMessage, MessengerInteractionInput } from "../../types/MessengerInteraction.js";
 import type { TelegramApiClient } from "./ApiClient.js";
 import type { TelegramUpdate } from "./Shared.js";
 

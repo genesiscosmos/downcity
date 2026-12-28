@@ -64,9 +64,9 @@ export class MessengerInteractionManagement implements BlockInteractionManagemen
   private async invoke_serial(action_id: string, input: unknown): Promise<unknown> {
     return await this.serial(async () => {
       const snapshot = await this.read();
-      const agents = await this.context.system.list_agents();
       const source = input as Record<string, unknown> | undefined;
       if (action_id === "interactions.grant") {
+        const agents = await this.resources.list_agents();
         const recipient = snapshot.recipients.find((entry) => entry.principal_id === source?.principal_id);
         const agent_ids = Array.isArray(source?.agent_ids) ? [...new Set(source.agent_ids)] : [];
         if (!recipient || !agent_ids.length || agent_ids.some((id) => typeof id !== "string" || !agents.some(agent => agent.agent_id === id))) {

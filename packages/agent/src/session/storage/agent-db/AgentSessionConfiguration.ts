@@ -7,6 +7,7 @@
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import type { AgentSessionConfigurationUpdate, AgentSessionCheckpointInsert, CheckpointGuard } from "@/types/store/AgentSessionConfiguration.js";
 import type { ContextCheckpointRow } from "@/types/session/ContextCheckpoint.js";
+import { hydrate_interactions } from "./AgentSessionInteractions.js";
 import { decode_session_message, type SessionMessagePartRow, type SessionMessageRow } from "../SessionStorageCodec.js";
 import { group_context_units } from "@/session/context/projection/StableUnits.js";
 import { has_session_selection, read_session_selection } from "../SessionModelSelection.js";
@@ -113,6 +114,7 @@ export class AgentSessionConfiguration {
       if (!row || row.sequence !== input.through_message_sequence) throw new Error("session_checkpoint_message_invalid");
       const parts = database.prepare("SELECT * FROM message_parts WHERE session_key = ? AND message_id = ? ORDER BY sequence")
         .all(record.session_key, input.through_message_id) as unknown as SessionMessagePartRow[];
+      hydrate_interactions(database, record.session_key, parts);
       const message = decode_session_message(row, parts, record.session_id);
       if (!group_context_units(message).some(unit => unit.part.sequence === input.through_part_sequence)) {
         throw new Error("session_checkpoint_splits_context_unit");

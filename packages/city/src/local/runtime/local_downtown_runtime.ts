@@ -1,0 +1,76 @@
+/** 一个本地 Downtown 独占其 AI 服务和数据库。Town 只借用进程内普通用户客户端。 */
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { Database } from "@downcity/database-sqlite";
+import { AIService, AnthropicChannel, CompletionsChannel, Downtown, GeminiChannel, ResponseChannel,
+  type AIModelDefinition } from "@downcity/downtown";
+import { open_local_key, type StoredLocalDowntown } from "./local_downtown_config.js";
+
+const protocols = { completions: CompletionsChannel, responses: ResponseChannel, anthropic: AnthropicChannel, gemini: GeminiChannel };
+
+/** 构造完整的新一代定义，旧请求仍持有其原始渠道。HTTP 回环仅走 SDK 的 Node 直连。 */
+export async function local_models(config: StoredLocalDowntown, store: import('./LocalCredentials.js').CredentialStore, ensure_network_ready: () => Promise<void>): Promise<AIModelDefinition[]> {
+  const definitions: AIModelDefinition[] = [];
+  for (const item of config.channels) {
+    const Channel = protocols[item.protocol];
+    const key = config.enabled ? await open_local_key(store, item) : undefined;
+    const channel = new Channel({
+      id: item.id, base_url: item.base_url, allow_loopback_http: true,
+      api_key: async input => {
+        if (!key) throw new Error("local_downtown_disabled");
+        input.abort_signal?.throwIfAborted();
+        await ensure_network_ready();
+        input.abort_signal?.throwIfAborted();
+        return key;
+      },
+    });
+    definitions.push(...item.models.map(model => channel.model({ ...model })));
+  }
+  return definitions;
+}
+
+/** 只允许宿主生成的本机请求进入 owner，不对外监听，也不接受调用方注入身份。 */
+export async function open_local_runtime(root_path: string, config: StoredLocalDowntown, models: AIModelDefinition[]) {
+  const directory = path.join(root_path, "downtown", config.downtown_id.slice("local:".length));
+  await mkdir(directory, { recursive: true, mode: 0o700 });
+  const database = new Database({ filename: path.join(directory, "runtime.db") });
+  let owner: Downtown | undefined;
+  try {
+    const instance = new Downtown({ id: config.downtown_id, name: config.name, database });
+    owner = instance;
+    const ai = new AIService().use(models);
+    instance.use(ai);
+    await instance.ready();
+    // 仅此客户端持有本次进程内桥接凭据；远程账户和上游密钥均不参与本地身份验证。
+    const user_token = randomUUID();
+    // 流结束后用量仍可能在写入。停用或退出时等 SDK 的后台任务结束，再关库。
+    const pending = new Set<Promise<unknown>>();
+    const execution = {
+      waitUntil(task: Promise<unknown>) {
+        pending.add(task);
+        const release = () => pending.delete(task);
+        void task.then(release, release);
+      },
+    };
+    const client = new Downtown({ user_token, id: config.downtown_id, name: config.name, url: instance.url,
+      fetch: (url, init) => {
+        if (new URL(url).origin !== new URL(instance.url).origin) throw new Error("local_downtown_invalid_origin");
+        const request = new Request(url, init);
+        if (request.headers.get("authorization") !== `Bearer ${user_token}`) return instance.fetch(request, { execution });
+        request.headers.delete("authorization");
+        return instance.fetch(request, { execution, trusted_identity: { level: "user", user: { user_id: config.downtown_id } } });
+      },
+    });
+    return { ai, client, async dispose() {
+      try { await client.dispose(); }
+      finally {
+        while (pending.size) await Promise.allSettled(pending);
+        await instance.dispose();
+      }
+    } };
+  } catch (error) {
+    await (owner ?? database).dispose();
+    throw error;
+  }
+}

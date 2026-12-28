@@ -5,6 +5,11 @@
  * Registry 可见性与资源所有权分开：清理失败的记录继续占有 ID 和存储上下文，
  * 只有成功的释放步骤才标记完成。此处不抢占执行中的 Hook，也不提前放弃初始化。
  */
+import { bind_instance_sessions } from "./InstanceSessionHost.js";
+import { revoke_secrets } from "../../block/authoring/InstanceSecrets.js";
+import { Block, assert_channel_origin, attach_city, revoke_city, attach_secrets } from "../../block/authoring/Block.js";
+import { installations, instance_storage } from "../../block/authoring/InstanceStorage.js";
+import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";
 import { validate_block_definition } from "../../block/core/BlockCompiler.js";
 import { get_logger } from "@downcity/agent";
 import type { CityBlockBatch } from "../types/CityBlockBatch.js";
@@ -17,6 +22,8 @@ import type { BlockRegistry } from "@/block/core/BlockRegistry.js";
 
 /** 生命周期所需的同一 City 端口，不创建第二份 Registry 或实例事实源。 */
 interface CityBlockLifecycleOptions {
+  /** 当前 City 的统一执行宿主。 */
+  readonly host: import("../../block/types/BlockCallSite.js").BlockRuntimeHost;
   /** City 唯一的存储和宿主配置。 */
   readonly runtime: CityBlockRuntimeOptions;
   /** City 唯一的执行 Registry，移除时先撤销能力再清理资源。 */
@@ -112,7 +119,7 @@ export class CityBlockLifecycle {
         this.assert_ready(existing);
         // 原地更新只能更换纯声明，不能让旧连接失去释放入口或跳过新版本初始化。
         // Worker 工程事件只有宿主提交回调，没有长期连接。注册表替换后订阅按实例重绑。
-        if ([existing.block, registration.block].some(block => block.initialize || block.dispose ||
+        if ([existing.block, registration.block].some(block => block instanceof Block || block.initialize || block.dispose ||
           (Object.keys(block.events ?? {}).length && block_origin(block).execution !== "worker"))) {
           throw new Error(`Stateful Block requires remove/add or directory reload: ${block_id}`);
         }
@@ -182,14 +189,47 @@ export class CityBlockLifecycle {
   /** 同步分配唯一生命周期上下文，尚未运行 initialize。 */
   private create_record(registration: CityBlockRegistration, initialization_abort: AbortController): CityBlockRecord {
     const block_id = normalize_id(registration.block.name);
-    const scope = this.options.runtime.storage.open_scope(["blocks", block_id, "data", "shared"]);
+    const provider = this.options.runtime.storage;
+    const installation = installations.get(registration.block);
+    const segments = ["blocks", block_id, "data", installation ?? "shared"];
+    const scope = provider.open_scope(segments);
+    let records = scope.records;
+    if (registration.block instanceof Block) {
+      records ??= provider.records?.(...segments) ?? (provider instanceof LocalStorageProvider ? provider.runtime_records(segments) : undefined);
+      attach_secrets(registration.block, this.options.runtime, this.options.runtime.host?.secrets?.({ block_id, installation: installation ?? null }));
+      const storage = instance_storage({ path: scope.root_path, files: scope.files, records });
+      Object.defineProperty(registration.block, "storage", { value: storage, configurable: true });
+    }
     const logger = get_logger();
     logger.bind_storage(scope.files, scope.root_path);
     const host_actions: CityBlockRecord["host_actions"] = new Map();
     const config_actions: CityBlockRecord["config_actions"] = new Map();
-    const lifecycle_context = this.options.create_context({ block_id, logger, host_actions, config_actions, initialization_abort }, Object.freeze({ path: scope.root_path, files: scope.files, ...(scope.records ? { records: scope.records } : {}) }));
+    const lifecycle_context = this.options.create_context({ block_id, logger, host_actions, config_actions, initialization_abort }, Object.freeze({ path: scope.root_path, files: scope.files, ...(records ? { records } : {}) }));
+    const instance = registration.block;
+    if (instance instanceof Block) {
+      const { runtime_access, city_id } = this.options.runtime;
+      const registry = this.options.registry;
+      const host = this.options.host;
+      const version = installation && block_origin(instance).version;
+      const channel = this.options.runtime.host?.channel_instances?.has(instance,
+        installation && version ? { installation, version } : null) === true;
+      const sessions = bind_instance_sessions(this.options.runtime, lifecycle_context.system, block_id, installation, initialization_abort.signal, channel);
+      const interaction = channel
+        ? this.options.runtime.interaction.channel(initialization_abort.signal, assert_channel_origin) : undefined;
+      attach_city(instance, city_id, sessions, interaction, parent => ({
+        get: id => registry.get(id),
+        run_action: ({block, action, payload}) => {
+          const lifetime = initialization_abort.signal;
+          const abort_signal = parent ? AbortSignal.any([parent, lifetime]) : lifetime;
+          abort_signal.throwIfAborted();
+          return registry.dispatch({ host, site: { caller_block: block_id, abort_signal }, block, action, payload });
+        },
+      }), {
+        get: id => runtime_access.get_agent(id), list: () => runtime_access.list_agents(),
+      }, { list: () => runtime_access.list_workspaces() });
+    }
     const current_time = Date.now();
-    return { block_id, registration, block: registration.block, logger, lifecycle_context, host_actions, config_actions, initialization_abort, ready: Promise.resolve(), active_host_calls: 0, lifecycle_active: true, state: "initializing", registered_at: current_time, updated_at: current_time };
+    return { block_id, registration, block: instance, logger, lifecycle_context, host_actions, config_actions, initialization_abort, ready: Promise.resolve(), active_host_calls: 0, lifecycle_active: true, state: "initializing", registered_at: current_time, updated_at: current_time };
   }
 
   /** 等待真实初始化后发布；失败清理结算前始终保留实例所有权。 */
@@ -307,6 +347,7 @@ export class CityBlockLifecycle {
   /** 先封闭宿主执行，再使用 Registry 原有 Hook 结算语义撤销能力。 */
   private async revoke(record: CityBlockRecord): Promise<void> {
     record.state = "disposing";
+    record.initialization_abort.abort(new Error('block_instance_released'));
     record.updated_at = Date.now();
     this.options.changed();
     try { await this.options.registry.unregister(record.block_id); }
@@ -323,6 +364,9 @@ export class CityBlockLifecycle {
     }
     try {
       if (record.lifecycle_active) {
+        record.initialization_abort.abort(new Error('block_instance_released'));
+        revoke_city(record.block);
+        revoke_secrets(record.block);
         await record.block.dispose?.(record.lifecycle_context);
         record.lifecycle_active = false;
       }

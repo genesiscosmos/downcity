@@ -7,12 +7,12 @@
  * - `TelegramBot` 只保留入站授权、命令分发、消息入队等业务编排。
  */
 
-import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerChannelContentParams } from "../../types/MessengerContent.js";
+import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
 import { send_telegram_interaction } from "./TelegramInteraction.js";
 import type { BlockLogger } from "@downcity/city/block";
-import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
-import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerChannelTestResult } from "../../types/ChannelStatus.js";
+import type { MessengerConnectorStatus } from "../../types/MessengerConnector.js";
 import { OutboundHttpError } from "@downcity/city/http";
 import { TelegramApiClient } from "./ApiClient.js";
 import { TelegramStateStore } from "./StateStore.js";
@@ -409,8 +409,9 @@ export class TelegramPlatformClient {
   async downloadTelegramFile(
     fileId: string,
     suggestedName?: string,
-  ): Promise<string> {
-    return await this.api.downloadTelegramFile(fileId, suggestedName);
+    mime?: string,
+  ) {
+    return await this.api.downloadTelegramFile(fileId, suggestedName, mime);
   }
 
   /**

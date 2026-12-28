@@ -164,7 +164,7 @@ export class SessionLoop {
     this.execution = new SessionExecutionState({
       read: () => ({ live_execution: this.has_live_execution(), active_turn_id: this.current_turn_id(),
         model_retry: this.model_retry.current(), recovery_error: this.recovery_error, reply_message_id: this.active_turn?.turn_context?.output.assistant?.reply_message_id, processing: this.processing,
-        interaction: this.messages.list_pending_interactions().length > 0 }),
+        interaction: this.messages.blocked_on_user(this.current_turn_id()) }),
       publish: snapshot => this.events.publish({ mutation_id: nanoid(), variant: "session", type: "runtime",
         session_id: this.session_id, ...snapshot, created_at: Date.now() }),
       context: () => this.active_turn?.turn_context ?? undefined,
@@ -306,6 +306,12 @@ export class SessionLoop {
   /** 恢复本会话的可信占用；导入历史不恢复执行。后台续轮中断明确收口，避免冒险重放副作用。 */
   async initialize_occupation(): Promise<void> {
     this.occupation_initialized ??= (async () => {
+      // SessionInteractions 的内存 waiter 不跨重启恢复；先收口旧请求，拒绝迟到响应。
+      const close_orphaned = (this.interactions as SessionInteractionLifecycle & {
+        close_orphaned?: () => Promise<void>;
+      }).close_orphaned;
+      if (close_orphaned) await close_orphaned.call(this.interactions);
+
       const history = await this.messages.list_history_messages();
       const latest_fact = latest_session_input(history);
       const latest = latest_fact?.message;

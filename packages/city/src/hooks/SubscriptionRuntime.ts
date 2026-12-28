@@ -2,6 +2,7 @@
  * City 为每个已绑定 Agent 维护一份可重建索引。接收与变更串行落盘；执行只经过 Work Session，
  * 不在存储事务里等待模型、Block 或审批。同一规则串行，主体内不同规则有界并行。
  */
+import { startup_events } from "../block/authoring/Event.js";
 import { run_subscription } from "@downcity/agent";
 import { HookQueue } from "./HookQueue.js";
 import { isDeepStrictEqual } from "node:util";
@@ -95,11 +96,13 @@ export class SubscriptionRuntime {
           if (typeof rule.action === "object" && "subscription" in rule.action) {
             // 调用方提供的绑定不能作为授权依据。只有暂停和恢复可继承已存目标。
             const saved = typeof old_action === "object" && "subscription" in old_action ? old_action.bindings : undefined;
-            const module = subscription_module(rule.action.subscription, toggle ? saved : this.host.action_names);
+            const module = subscription_module(rule.action.subscription, toggle ? saved : this.host.definition);
             rule.action.bindings = module.bindings;
-            if (module.name !== rule.id || !isDeepStrictEqual(module.on, rule.on) || rule.filter || rule.deadline) {
+            if (module.name !== rule.id || !isDeepStrictEqual(module.declared_on, rule.on) || rule.filter || rule.deadline) {
               throw new Error("subscription_binding_mismatch");
             }
+            // 恢复时沿用原事件版本；更新源码才允许按当前契约重新绑定。
+            rule.on = toggle && previous ? previous.rule.on : hook_rule.shape.on.parse(module.on);
             if (rebind) WorkerRuntime.validate(module.code);
           }
           if (!rule.paused || rebind) {
@@ -133,7 +136,7 @@ export class SubscriptionRuntime {
     this.delivery_ready = this.host.can_deliver();
     for (const item of records) {
       this.items.set(item.rule.id, item);
-      this.attach(item);
+      this.attach(item, true);
     }
     for (const item of records) {
       for (const run of [...item.runs].reverse()) {
@@ -207,7 +210,7 @@ export class SubscriptionRuntime {
           this.stops.delete(id);
           this.sources.delete(id);
           this.unavailable.delete(id);
-          this.attach(item);
+          this.attach(item, true);
         }
         if (changed || (deadline?.messenger && ready && !this.delivery_ready)) {
           for (const run of [...item.runs].reverse()) {
@@ -219,7 +222,7 @@ export class SubscriptionRuntime {
     }).catch(() => undefined);
   }
 
-  private attach(item: HookRecord): void {
+  private attach(item: HookRecord, restoring = false): void {
     if (this.closed || source_state(item) !== "watching") return;
     const { id, on } = item.rule;
     const receive = async (event: BlockWatchEvent, deadline = false, signal?: AbortSignal) => {
@@ -243,6 +246,10 @@ export class SubscriptionRuntime {
       const { input } = bind_watch(item.rule, watch);
       this.sources.set(id, watch);
       const controller = new AbortController();
+      // 保存或恢复暂停的订阅只收后续事件；已有订阅重连时先将启动消息排入相同的串行队列。
+      if (restoring) for (const event of startup_events(watch)) {
+        void receive(structuredClone(event), false, controller.signal).catch(() => undefined);
+      }
       const stop = Promise.resolve(watch.start({
         input, after: item.cursor,
         belongs_to: (agent_id, workspace_id) => agent_id === this.agent.id && workspace_id === item.rule.workspace_id,

@@ -17,7 +17,7 @@ import {
 import type {
   MessengerEnvironmentPromptInput,
   InboundUserInfoInput,
-} from "@/messenger/types/MessengerPromptContext.js";
+} from "../types/MessengerPromptContext.js";
 import { render_messenger_environment_body } from "./MessengerEnvironment.js";
 
 /**

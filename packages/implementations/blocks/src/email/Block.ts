@@ -1,6 +1,6 @@
 /**
  * EmailBlock：多账号 IMAP 收信与 SMTP 发信的独立能力。
- * 凭据属于 Block 配置；Agent 不获得密码、任意文件读取或宿主邮件客户端权限。
+ * 凭据由宿主保管；Agent 不获得密码、任意文件读取或宿主邮件客户端权限。
  * 邮件动作通过统一 Agent 执行权限检查，外发必须经过统一审批流水线。
  */
 import { action, Block, event } from "@downcity/city/block";
@@ -41,7 +41,7 @@ export class EmailBlock extends Block {
   @event()
   readonly received = new EmailReceived(id => {
     if (!this.config) throw new Error("email_not_initialized");
-    return resolve_account(this.config.get(), id);
+    return resolve_account(this.config.get(), id, this.secrets, "imap");
   });
 
   async dispose(): Promise<void> {
@@ -52,7 +52,7 @@ export class EmailBlock extends Block {
   /** 宿主只读工作动作通过统一 Agent Block 调用，不绕过能力权限。 */
   initialize(context: BlockLifecycleContext): void {
     this.config = context.config;
-    register_email_desktop(context, () => this.received.refresh());
+    register_email_desktop(context, this.secrets, () => this.received.refresh());
   }
 
   /** 未配置时仍允许模型读取账号列表，但收发必须显式指定已配置账号。 */
@@ -82,7 +82,7 @@ export class EmailBlock extends Block {
   })
   async mailboxes(input: z.infer<typeof account_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) => ({
         mailboxes: (await client.list()).slice(0, 1000).map((box) => ({
@@ -105,7 +105,7 @@ export class EmailBlock extends Block {
   })
   async list(input: z.infer<typeof list_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) => list_messages(client, input),
     );
@@ -119,7 +119,7 @@ export class EmailBlock extends Block {
   })
   async read(input: z.infer<typeof identity_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) => ({
         ...input,
@@ -136,7 +136,7 @@ export class EmailBlock extends Block {
   })
   async read_attachment(input: z.infer<typeof attachment_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) => {
         const attachment = (await read_message(client, input))
@@ -155,7 +155,7 @@ export class EmailBlock extends Block {
   })
   async download_attachment(input: z.infer<typeof attachment_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) => {
         const attachment = (await read_message(client, input))
@@ -174,7 +174,7 @@ export class EmailBlock extends Block {
   })
   async mark_read(input: z.infer<typeof mark_read_input>, context: BlockContext) {
     return with_imap(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "imap"),
       context.abort_signal,
       async (client) =>
         with_mailbox(
@@ -224,7 +224,7 @@ export class EmailBlock extends Block {
       input.attachment_ids,
     );
     return submit_message(
-      resolve_account(context.config, input.account_id),
+      await resolve_account(context.config, input.account_id, this.secrets, "smtp"),
       context.abort_signal,
       {
         to: input.to,
@@ -245,7 +245,7 @@ export class EmailBlock extends Block {
     input_schema: reply_input,
   })
   async reply(input: z.infer<typeof reply_input>, context: BlockContext) {
-    const account = resolve_account(context.config, input.account_id);
+    const account = await resolve_account(context.config, input.account_id, this.secrets, "both");
     const message = await with_imap(
       account,
       context.abort_signal,

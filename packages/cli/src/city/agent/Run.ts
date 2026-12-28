@@ -26,6 +26,7 @@ export async function run_city_foreground(options: CityDaemonOptions): Promise<v
       http(data, get_city) {
         const remote_config = read_city_remote_settings(data.settings);
         return {
+          ...data.city_tokens.http_permissions(),
           public_url: remote_config.public_url ?? undefined,
           allowed_origins: remote_config.allowed_origins,
           authorize_agent: ({ agent, request }) => {

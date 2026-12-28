@@ -6,7 +6,7 @@
  * - 文本消息保留正文，附件消息退化为稳定占位描述。
  */
 
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
+import type { InboundReplyContext } from "../../types/ReplyContext.js";
 import { parseFeishuInboundMessage } from "./InboundAttachment.js";
 
 function describeFeishuMessage(params: {

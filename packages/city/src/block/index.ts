@@ -46,7 +46,7 @@ export type {
   BlockNotificationTopicInput,
   BlockRendererNotification,
 } from "./types/BlockNotification.js";
-export type { BlockInteractionHost, BlockInteractionReference, BlockInteractionResponse } from "./types/BlockInteraction.js";
+export type { ChannelInteraction, ChannelInteractionItem, BlockInteractionHost, BlockInteractionReference, BlockInteractionResponse } from "./types/BlockInteraction.js";
 
 export type {
   BlockAgentHandle,
@@ -114,6 +114,7 @@ export type {
   BlockConfigAction,
   BlockConfigActionContext,
   BlockHostAction,
+  HostCredentials,
   BlockHostAgent,
   BlockHostSessionTurn,
   BlockHostSystem,
@@ -138,3 +139,13 @@ export type {
 export { CronTriggerEngine } from "../clock/CronTrigger.js";
 export type { CronEngine, CronTriggerDefinition } from "../types/clock/Cron.js";
 export type { BlockProject } from "./projects/BlockProject.js";
+
+export type { InstanceInteraction, InstanceSecrets, SecretVault } from "./authoring/InstanceSecrets.js";
+export type { InstanceStorage } from "./authoring/InstanceStorage.js";
+
+export type { InstanceCity } from "./authoring/Block.js";
+export type { InstanceSessions, InstanceSession } from "./authoring/InstanceSessions.js";
+
+/** 实例资源归属与本地不透明标识。 */
+export type { AgentResourceOwner, AgentResourceFinding } from "../city/types/AgentResourceOwner.js";
+export { generate_id } from "../utils/Id.js";

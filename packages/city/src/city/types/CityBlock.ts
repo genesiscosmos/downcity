@@ -114,6 +114,19 @@ export interface CityBlocks {
 
 /** City Block 生命周期需要宿主提供的平台能力。 */
 export interface CityBlockHost {
+  /** 宿主仅在绑定时决定是否授予渠道能力，默认拒绝。直接注册可传入 WeakSet。 */
+  readonly channel_instances?: {
+    /** 核验当前对象；安装工程附带由 City 提供的身份，直接注册时为 null。 */
+    has(instance: BlockDefinition, scope: {
+      /** 本次安装的 UUID；移除后重新安装会变化。 */ readonly installation: string;
+      /** City 校验过的完整工程版本摘要，不能由业务类自行声明。 */ readonly version: string;
+    } | null): boolean;
+  };
+  /** 宿主按 City、Block 和持久实例身份隔离凭据。未配置时不回退到明文文件。 */
+  secrets?(scope: {
+    /** 当前 Block 的公开名称，仅用于展示与区分产品注册。 */ readonly block_id: string;
+    /** 原生工程为稳定安装 UUID；产品直接注册为 null，由宿主管理该注册的身份。 */ readonly installation: string | null;
+  }): import("../../block/index.js").SecretVault | undefined;
   /** 对来自已发布消息的单条命令逐次征得用户确认；缺失时不开放命令按钮。 */
   confirm_view_shell?(input: {
     /** 实际运行目标。 */ readonly target: "sandbox" | "host";

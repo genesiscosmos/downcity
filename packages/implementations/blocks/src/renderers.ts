@@ -11,10 +11,11 @@ import { MCP_BLOCK_RENDERER } from "@/mcp/renderer/McpBlockRenderer.js";
 import { SKILL_BLOCK_RENDERER } from "@/skill/renderer/SkillBlockRenderer.js";
 import { WEB_BLOCK_RENDERER } from "@/web/renderer/WebBlockRenderer.js";
 import { EMAIL_BLOCK_RENDERER } from "@/email/renderer/EmailBlockRenderer.js";
-import { NOTIFICATION_BLOCK_RENDERER } from "@/notification/renderer/NotificationBlockRenderer.js";
+import { INTERACTION_BLOCK_RENDERER } from "@/notification/renderer/InteractionBlockRenderer.js";
 
 /** Inbox 宿主适配工厂；Desktop 注入原有 Interaction 表单和受信私密入口。 */
-export { NOTIFICATION_BLOCK_RENDERER, create_notification_block_renderer } from "@/notification/renderer/NotificationBlockRenderer.js";
+export { InboxStore } from "@/notification/renderer/InboxStore.js";
+export { INTERACTION_BLOCK_RENDERER, create_interaction_block_renderer } from "@/notification/renderer/InteractionBlockRenderer.js";
 export type { NotificationInteractionItem, NotificationListResult, NotificationRendererOptions } from "@/notification/types/NotificationRenderer.js";
 
 /** Memory 集合与独立详情适配；宿主将输入检查绑定到当前资源 tab。 */
@@ -34,7 +35,7 @@ export { view_renderer_id } from "./ui/ViewProtocol.js";
 /** 官方 Block ID 到 Renderer 定义的稳定映射。 */
 export const BUILTIN_BLOCK_RENDERERS: Readonly<Record<string, BlockRendererDefinition>> = {
   task: { activity: TASK_ACTIVITY_RENDERER, config: block_model_config_view },
-  notification: NOTIFICATION_BLOCK_RENDERER,
+  interaction: INTERACTION_BLOCK_RENDERER,
   ui: UI_BLOCK_RENDERER,
   skills: SKILL_BLOCK_RENDERER,
   mcp: MCP_BLOCK_RENDERER,

@@ -6,16 +6,15 @@
  * - `FeishuPlatformClient` 只保留运行时状态与 token 管理，这里负责具体 OpenAPI 查询细节。
  */
 
-import fs from "fs-extra";
-import path from "path";
+import { save_inbound_file } from "../../runtime/InboundFiles.js";
 import type { BlockJsonObject } from "@downcity/city/block";
 import { outbound_http_fetch } from "@downcity/city/http";
 import type {
   FeishuDownloadedAttachment,
-} from "@/messenger/channels/feishu/types/FeishuChannel.js";
-import type { FeishuIncomingAttachmentDescriptor } from "@/messenger/types/FeishuInboundAttachment.js";
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
-import { buildFeishuInboundCacheFileName } from "./InboundAttachment.js";
+} from "./types/FeishuChannel.js";
+import type { FeishuIncomingAttachmentDescriptor } from "../../types/FeishuInboundAttachment.js";
+import type { InboundReplyContext } from "../../types/ReplyContext.js";
+import { feishu_attachment_name } from "./InboundAttachment.js";
 import { buildFeishuReplyContext } from "./ReplyContext.js";
 import type { FeishuSdkClient } from "./types/FeishuSdk.js";
 
@@ -480,9 +479,6 @@ export async function downloadFeishuIncomingAttachments(
 ): Promise<FeishuDownloadedAttachment[]> {
   if (!deps.client || params.attachments.length === 0) return [];
 
-  const dir = path.join(deps.dataPath, ".cache", "feishu");
-  await fs.ensureDir(dir);
-
   const out: FeishuDownloadedAttachment[] = [];
   for (const attachment of params.attachments) {
     try {
@@ -496,18 +492,10 @@ export async function downloadFeishuIncomingAttachments(
         },
       });
 
-      const fileName = buildFeishuInboundCacheFileName({
-        attachment,
-        message_id: params.message_id,
-        headers: resource.headers,
-      });
-      const outPath = path.join(dir, fileName);
-      await resource.writeFile(outPath);
-      out.push({
-        type: attachment.type,
-        path: outPath,
-        ...(attachment.description ? { desc: attachment.description } : {}),
-      });
+      const headers = resource.headers || {};
+      const filename = feishu_attachment_name({ attachment, headers });
+      const mime = String(headers["content-type"] || headers["Content-Type"] || "");
+      out.push(await save_inbound_file(deps.dataPath, filename, mime, resource.getReadableStream()));
     } catch (error) {
       deps.logger.warn("Failed to download incoming Feishu attachment", {
         message_id: params.message_id,

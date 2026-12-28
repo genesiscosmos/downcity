@@ -21,6 +21,7 @@ export async function with_cli_town<T>(root: string | undefined, operation: (cal
     host = new LocalTownHost(data);
     town = new Town("cli_management", host.options);
     host.attach(town);
+    await host.local?.restore();
     const dispatcher = host;
     return await operation(async (method, input = {}, signal) => {
       signal?.throwIfAborted();

@@ -6,8 +6,8 @@
  * - 从 Conversation 的路由元信息构造入站 context part，正文不包含用户身份字段。
  */
 
-import type { MessengerConversationRecord } from "@/messenger/types/MessengerReliability.js";
-import type { MessengerEnvironmentPromptInput } from "@/messenger/types/MessengerPromptContext.js";
+import type { MessengerConversationRecord } from "../types/MessengerReliability.js";
+import type { MessengerEnvironmentPromptInput } from "../types/MessengerPromptContext.js";
 
 /** Conversation 中参与环境构造的字段。 */
 type MessengerEnvironmentSource = Pick<

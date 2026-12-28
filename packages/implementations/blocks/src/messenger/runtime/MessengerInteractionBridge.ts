@@ -5,9 +5,9 @@
  * 创建消息发生不确定失败时保留记录且不重发；更新既有消息可在后续刷新中安全重试。
  */
 import { interaction_bindings, management_grant, same_interaction, source_valid } from "./MessengerInteractionRouting.js";
-import type { MessengerAgentInteraction, MessengerInteractionInput } from "@/messenger/types/MessengerInteraction.js";
-import type { MessengerInteractionBinding } from "@/messenger/types/MessengerInteractionBinding.js";
-import type { MessengerInteractionBridgeOptions } from "@/messenger/types/MessengerInteractionBridge.js";
+import type { MessengerAgentInteraction, MessengerInteractionInput } from "../types/MessengerInteraction.js";
+import type { MessengerInteractionBinding } from "../types/MessengerInteractionBinding.js";
+import type { MessengerInteractionBridgeOptions } from "../types/MessengerInteractionBridge.js";
 import { interaction_view, public_questions, questions_fit } from "./MessengerInteractionView.js";
 
 
@@ -25,6 +25,7 @@ export class MessengerInteractionBridge {
   /** 建立订阅；周期补齐动态 Agent 与连接恢复后的未展示请求。 */
   async initialize(): Promise<void> {
     await this.refresh();
+    if (this.stopped) return;
     this.timer = setInterval(() => { void this.refresh(); }, 3000);
     this.timer.unref?.();
   }
@@ -40,23 +41,23 @@ export class MessengerInteractionBridge {
 
   /** 原始 Turn 路由持久化之后重新扫描，覆盖 prompt 返回前已产生的交互。 */
   refresh(): Promise<void> {
+    if (this.stopped) return Promise.resolve();
     if (this.refresh_promise) return this.refresh_promise;
     const operation = this.serial(async () => {
       if (this.stopped) return;
-      const agents = await this.options.context.system.list_agents();
+      const agents = await this.options.agents.list();
       if (this.stopped) return;
-      const ids = new Set(agents.map((agent) => agent.agent_id));
+      const ids = new Set(agents.map((agent) => agent.id));
       for (const [id, release] of this.subscriptions) {
         if (!ids.has(id)) { release(); this.subscriptions.delete(id); }
       }
       for (const agent_id of ids) {
         if (this.stopped) return;
         if (!this.subscriptions.has(agent_id)) {
-          this.subscriptions.set(agent_id, this.options.context.system.subscribe_agent_interactions({ agent_id,
-            listener: (change) => {
-              const event = change as unknown as { /** 变化类型。 */ type: string; /** 原请求快照。 */ item?: MessengerAgentInteraction };
-              if (event.type === "updated" && event.item) void this.serial(async () => {
-                if (!this.stopped) await this.project(agent_id, event.item!);
+          this.subscriptions.set(agent_id, this.options.interaction.subscribe({ agent_id,
+            listener: (item) => {
+              if (item) void this.serial(async () => {
+                if (!this.stopped) await this.project(agent_id, item);
               });
               else void this.refresh();
             },
@@ -167,9 +168,9 @@ export class MessengerInteractionBridge {
       if (binding.state === "closed") continue;
       if (item.interaction.status !== "pending" || !item.can_respond) { await this.close(binding, item.interaction.status); continue; }
       if (!await this.authorized(binding)) { await this.close(binding, "当前授权或来源已变化"); continue; }
-      const { grants } = await this.options.context.system.interaction_management_snapshot();
+      const { grants } = await this.options.interaction.management_snapshot();
       const recipient = binding.mode === "management" ? management_grant(binding, grants) : undefined;
-      const presentation = await this.options.context.system.present_agent_interaction({ agent_id, reference: binding.reference, recipient });
+      const presentation = await this.options.interaction.present({ agent_id, reference: binding.reference, recipient });
       if (binding.request_snapshot && binding.request_snapshot !== presentation.request_snapshot) {
         await this.close(binding, "请求内容已变化，请回宿主重新核对"); continue;
       }
@@ -192,7 +193,7 @@ export class MessengerInteractionBridge {
     const access = await this.options.evaluate_access(binding);
     if (!access.allowed || (binding.mode === "management" && !access.is_owner)) return false;
     if (binding.mode !== "management") return source_valid(this.options, binding);
-    return Boolean(management_grant(binding, (await this.options.context.system.interaction_management_snapshot()).grants));
+    return Boolean(management_grant(binding, (await this.options.interaction.management_snapshot()).grants));
   }
 
   /** 最终响应只走 City 的受信入口；提交不确定时重读事实而不重放决定。 */
@@ -208,12 +209,13 @@ export class MessengerInteractionBridge {
       if (!access.allowed || !await this.authorized(binding)) throw new Error("Authorization changed");
       const channel = this.options.accounts().find(account => account.account_id === binding.account_id)?.provider;
       if (!channel || channel === "qq") throw new Error("Channel does not support interaction responses");
-      const actor = await this.options.context.system.create_interaction_actor({ principal_id: access.principal_id,
+      if (!binding.request_snapshot) throw new Error('Missing presented request');
+      const actor = await this.options.interaction.create_actor({ principal_id: access.principal_id,
         identity: { channel,
           issuer: binding.account_id, subject_id: input.user_id, chat_id: input.chat_id, chat_type: input.chat_type!, thread_id: input.thread_id },
         ...(binding.mode !== "management" ? { source: { agent_id: binding.agent_id, reference: binding.reference } } : {}),
       });
-      await this.options.context.system.respond_agent_interaction({ agent_id: binding.agent_id, reference: binding.reference, response,
+      await this.options.interaction.respond({ agent_id: binding.agent_id, reference: binding.reference, response,
         actor, request_snapshot: binding.request_snapshot, event_id: input.event_id, management_grant_id: binding.grant_id });
       for (const entry of this.options.store.interactions.list().filter((entry) => entry.agent_id === binding.agent_id
         && same_interaction({ reference: binding.reference } as MessengerAgentInteraction, entry))) {
@@ -236,6 +238,7 @@ export class MessengerInteractionBridge {
   async inbox(account_id: string, input: MessengerInteractionInput, page = 1): Promise<{ handled: boolean; text: string }> {
     await this.refresh();
     return await this.serial(async () => {
+      if (this.stopped) return { handled: true, text: "Messenger 已停止" };
       if (input.chat_type !== "private" || input.thread_id || !input.user_id || input.chat_id !== input.user_id) return { handled: true, text: "请在已授权的 Bot 私聊使用 /inbox" };
       const entries: MessengerInteractionBinding[] = [];
       const labels = new Map<string, string>();
@@ -266,7 +269,7 @@ export class MessengerInteractionBridge {
   }
 
   private async pending(agent_id: string): Promise<MessengerAgentInteraction[]> {
-    return await this.options.context.system.list_agent_interactions({ agent_id }) as unknown as MessengerAgentInteraction[];
+    return await this.options.interaction.list({ agent_id });
   }
 
   /** 发送前落盘不确定窗口，平台 ID 确认后才允许回答。 */

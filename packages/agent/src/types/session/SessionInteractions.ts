@@ -1,8 +1,7 @@
 /**
  * SessionInteractions 运行时状态类型。
  *
- * 这里只描述内存中的等待句柄；Interaction 的权威状态始终保存在
- * SessionMessages 的 Assistant Interaction Part 中。
+ * 这里只描述内存中的等待句柄。交互表保存决定，工具消息投影按引用读取。
  */
 
 import type {

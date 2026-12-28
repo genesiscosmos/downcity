@@ -1,7 +1,7 @@
 /** City 级 Token 命令及交互式管理；列表不展示凭据，签发时只展示一次明文。 */
 import type { Command } from "commander";
 import { ResourceClient } from "../resources/ResourceClient.js";
-import { collect_token_config, confirm_token_config, select_token, token_question } from "./TokenInteraction.js";
+import { collect_token_config, confirm_token_config, interactive_token_edit, select_token, token_question } from "./TokenInteraction.js";
 import type { CityTokenCommandOptions } from "@/city/types/auth/CityTokenCommand.js";
 import type { CityTokenSummary, IssuedCityToken } from "@downcity/city/local";
 
@@ -21,7 +21,7 @@ async function create_token(options: CityTokenCommandOptions): Promise<void> {
 async function update_token(id: string | undefined, options: CityTokenCommandOptions): Promise<void> {
   const previous = await select_token(id);
   const config = await collect_token_config(options, previous);
-  if (!id || (!options.name && options.agents === undefined && !options.allAgents && !options.expiresAt && !options.neverExpires)) await confirm_token_config(config);
+  if (!id || interactive_token_edit(options)) await confirm_token_config(config);
   display((await new ResourceClient().call("config.token.update", { token_id: previous.token_id, config })).data as CityTokenSummary, options.json);
 }
 
@@ -55,6 +55,9 @@ export function register_city_token_command(program: Command): void {
     .option("--name <name>", "凭据名称")
     .option("--agents <ids>", "逗号分隔的 Agent IDs")
     .option("--all-agents", "允许全部现有和未来 Agents")
+    .option("--permissions <operations>", "City 权限，逗号分隔 agents.create、blocks.list、workspaces.list；none 清空")
+    .option("--workspaces <ids>", "允许创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--records <scopes>", "可读取 Records 的 scope，逗号分隔；none 清空")
     .option("--expires-at <iso>", "含时区的到期日期")
     .option("--never-expires", "永不过期")
     .option("--json", "JSON 输出");

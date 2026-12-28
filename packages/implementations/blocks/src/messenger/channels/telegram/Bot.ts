@@ -7,15 +7,15 @@
  * - chat_key / audit / mention 清理 / 附件保存已下沉到 `TelegramInbound`。
  */
 
-import type { MessengerChannelContentParams } from "@/messenger/types/MessengerContent.js";
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
-import { BaseMessengerChannel } from "@/messenger/channels/BaseMessengerChannel.js";
-import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerChannelContentParams } from "../../types/MessengerContent.js";
+import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
+import { BaseMessengerChannel } from "../BaseMessengerChannel.js";
+import type { MessengerConnectorStatus } from "../../types/MessengerConnector.js";
 import type {
   ChannelMessengerKeyParams,
   ChannelSendActionParams,
   ChannelSendTextParams,
-} from "@/messenger/channels/BaseMessengerChannel.js";
+} from "../BaseMessengerChannel.js";
 import {
   handleTelegramCallbackQuery,
   handleTelegramCommand,
@@ -25,9 +25,9 @@ import {
   type TelegramUpdate,
   type TelegramUser,
 } from "./Shared.js";
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import type { BlockJsonObject } from "@downcity/city/block";
-import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
+import type { MessengerChannelTestResult } from "../../types/ChannelStatus.js";
 import {
   buildTelegramMessengerKey,
   parseTelegramMessageId,
@@ -248,6 +248,7 @@ export class TelegramBot extends BaseMessengerChannel {
             params.is_owner,
             params.chatId,
             params.instructions,
+          params.files,
             params.from,
             params.chatTitle,
             params.message_id,
@@ -315,6 +316,7 @@ export class TelegramBot extends BaseMessengerChannel {
     is_owner: boolean,
     chatId: string,
     instructions: string,
+    files: import("../../runtime/InboundFiles.js").InboundFile[],
     from?: TelegramUser,
     chatTitle?: string,
     message_id?: string,
@@ -330,6 +332,7 @@ export class TelegramBot extends BaseMessengerChannel {
         is_owner,
         chatId,
         text: instructions,
+        files,
         chatType,
         message_id,
         messageThreadId,

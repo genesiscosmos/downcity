@@ -1,6 +1,6 @@
 /** Bot Account 的聊天策略、平台身份与单次入站判定。Owner 只能由可信扫码或 Desktop 配对确定。 */
 import type { ModelReference } from "@downcity/type";
-import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
+import type { MessengerDispatchChannel } from "./MessengerDispatcher.js";
 
 /** 按平台消息的真实会话类型选择私聊或群聊策略。 */
 export type MessengerAccessScope = "direct" | "group";

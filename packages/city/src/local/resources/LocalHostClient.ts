@@ -54,9 +54,9 @@ export class LocalHostClient {
   }
 
   /** 订阅和普通调用遵守相同的实例、权限及关闭规则。 */
-  async watch(input: Record<string, unknown>, watch: LocalWatch): Promise<() => void> {
+  async watch(input: Record<string, unknown>, watch: LocalWatch, signal?: AbortSignal): Promise<() => void> {
     const controller = new AbortController();
-    await this.request("group" in watch ? "group.session.watch" : "changes" in watch ? "city.watch" : session_contract.events.ipc, input, { abort_signal: controller.signal }, watch);
+    await this.request("group" in watch ? "group.session.watch" : "changes" in watch ? "city.watch" : session_contract.events.ipc, input, { abort_signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal }, watch);
     return () => controller.abort();
   }
 
@@ -66,7 +66,7 @@ export class LocalHostClient {
     const signals = [this.controller.signal, this.caller_signal, options.abort_signal].filter((signal): signal is AbortSignal => Boolean(signal));
     const signal = AbortSignal.any(signals);
     if (signal.aborted) throw new ResourceError("cancelled", "Client cancelled before request submission", 130, false, { outcome: "not_accepted" });
-    const operation = this.transport.request(this.state, this.root_path, method, input, options.timeout_ms ?? 30000, signal, watch);
+    const operation = this.transport.request(this.state, this.root_path, method, input, options.timeout_ms ?? 30000, signal, watch, options.confirm, options.view);
     this.pending.add(operation);
     try { return await operation; } finally { this.pending.delete(operation); }
   }

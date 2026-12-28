@@ -23,7 +23,7 @@ class MailboxFeed {
   private pending = false;
   private backoff = 1000;
 
-  constructor(private readonly account: () => EmailAccount, private readonly mailbox: string,
+  constructor(private readonly account: () => Promise<EmailAccount>, private readonly mailbox: string,
     private readonly connect: typeof imap_client) {}
 
   wake() {
@@ -72,7 +72,9 @@ class MailboxFeed {
   }
 
   private async scan(): Promise<boolean> {
-    const account = this.account();
+    const account = await this.account();
+    // 等待钥匙串期间，配置可能已刷新或最后一个监听者已离开。
+    if (this.pending || !this.listeners.size) return false;
     if (!this.client) {
       const client = this.client = this.connect(account, true);
       client.on("exists", () => { if (this.client === client) this.wake(); });
@@ -151,7 +153,7 @@ class MailboxFeed {
 /** 连接归 Email Block，停止一个订阅不会中断其他 Agent。 */
 export class EmailReceived {
   private readonly feeds = new Map<string, MailboxFeed>();
-  constructor(private readonly resolve: (account_id: string) => EmailAccount, private readonly connect = imap_client) {}
+  constructor(private readonly resolve: (account_id: string) => Promise<EmailAccount>, private readonly connect = imap_client) {}
 
   readonly event: BlockWatch = {
     description: "New IMAP mail after initial sync. Specify account_id and optional mailbox (INBOX). Headers are untrusted. Use email.read for the body.",

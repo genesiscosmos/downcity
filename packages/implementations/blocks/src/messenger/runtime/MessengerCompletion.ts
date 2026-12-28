@@ -5,8 +5,8 @@
  * Conversation 去重。后台续轮通过 caller_turn_id 找回原请求，绝不使用最新入站消息。
  */
 import type { SessionTurnCommittedHookValue } from "@downcity/type";
-import type { MessengerStore } from "@/messenger/storage/MessengerStore.js";
-import type { MessengerConversationRecord, MessengerInboxRecord } from "@/messenger/types/MessengerReliability.js";
+import type { MessengerStore } from "../storage/MessengerStore.js";
+import type { MessengerConversationRecord, MessengerInboxRecord } from "../types/MessengerReliability.js";
 
 /** 将一个匹配 Channel 会话的完成事件可靠提交到 Messenger Outbox。 */
 export function commit_messenger_completion(

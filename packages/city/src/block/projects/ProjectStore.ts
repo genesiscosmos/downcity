@@ -5,6 +5,12 @@ import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvid
 import { project_documents } from "./ProjectDocuments.js";
 import { catalog, project_name, project_version, source_version, type ProjectCatalog } from "./BlockProject.js";
 
+/** 整个 City 共用，包含历史预览、源码、产物、依赖锁和生效指针。 */
+const catalog_bytes = 32 * 1024 * 1024;
+function check_catalog_size(size: number) {
+  if (size > catalog_bytes) throw new Error("generated_catalog_full");
+}
+
 /** 条件写入避免两个宿主同时改写已审批的版本。损坏记录不能当作新目录。 */
 export class ProjectStore {
   private snapshot?: JsonValue;
@@ -44,7 +50,19 @@ export class ProjectStore {
     const entry = (await files.read_directory(this.directory!)).find(file => file.name === "catalog.json");
     if (!entry) return undefined;
     if (!entry.is_file) throw new Error("generated_catalog_invalid_file");
-    const bytes = files.read_file_bounded ? await files.read_file_bounded(entry.name, 4194304) : await files.read_file(entry.name);
+    // 本地单次有界读取最多 8 MiB；从同一描述符分段读取完整目录。
+    const bytes = files.with_file_reader ? await files.with_file_reader(entry.name, async reader => {
+      check_catalog_size(reader.size);
+      const data = Buffer.alloc(reader.size);
+      for (let offset = 0; offset < reader.size; offset += 65536) {
+        const length = Math.min(65536, reader.size - offset);
+        const chunk = await reader.read(offset, length);
+        if (chunk.length !== length) throw new Error("generated_catalog_invalid_file");
+        data.set(chunk, offset);
+      }
+      return data;
+    }) : files.read_file_bounded ? await files.read_file_bounded(entry.name, catalog_bytes) : await files.read_file(entry.name);
+    check_catalog_size(bytes.length);
     return JSON.parse(bytes.toString("utf8"));
   }
 
@@ -82,6 +100,7 @@ export class ProjectStore {
   async load(): Promise<ProjectCatalog> {
     this.loaded = false;
     const raw = await this.read_catalog();
+    if (raw !== undefined) check_catalog_size(Buffer.byteLength(JSON.stringify(raw)));
     const value = this.validate(raw);
     this.snapshot = raw;
     this.bindings = value.bindings;
@@ -101,7 +120,7 @@ export class ProjectStore {
     if (!this.loaded) throw new Error("generated_catalog_not_loaded");
     const previous = this.validate(this.snapshot);
     const text = JSON.stringify(value);
-    if (Buffer.byteLength(text) > 4194304) throw new Error("generated_catalog_full");
+    check_catalog_size(Buffer.byteLength(text));
     const next = JSON.parse(text) as JsonValue;
     const verified = this.validate(next);
     if (this.records) {

@@ -3,7 +3,7 @@ import { decode_utf8 } from "@downcity/type/workspace";
 import { stringify } from "smol-toml";
 import type { StorageProvider, StorageScope } from "@downcity/type/workspace";
 import { worker_entry } from "../WorkerModule.js";
-import { ordered_resources, project_name, type ProjectCatalog, type Revision } from "./BlockProject.js";
+import { native_file, native_source_bytes, ordered_resources, project_name, type ProjectCatalog, type Revision } from "./BlockProject.js";
 
 /** 只有生效及停用指针可发布副本。预览历史、移除后的版本不能用于恢复安装。 */
 function selected(value: ProjectCatalog): Map<string, Revision> {
@@ -33,7 +33,7 @@ function documents(item: Revision): Map<string, string> {
       const content = project.files[filename]!;
       if (filename === "package.json") metadata.package_json = content;
       else if (filename === entry) files.set("index.ts", content);
-      else if (/^(?:README\.md|src\/(?:[\w-]+\/)*[\w-]+\.ts)$/u.test(filename)) files.set(filename, content);
+      else if (filename === "README.md" || native_file.test(filename)) files.set(filename, content);
       else throw new Error("project_document_path_invalid");
     }
   }
@@ -58,7 +58,7 @@ async function existing(scope: StorageScope, filename: string): Promise<string |
       if (!entry.is_directory) throw new Error("project_document_directory_invalid");
     } else if (!entry.is_file) throw new Error("project_document_file_invalid");
   }
-  const bytes = files.read_file_bounded ? await files.read_file_bounded(filename, 1024 * 1024) : await files.read_file(filename);
+  const bytes = files.read_file_bounded ? await files.read_file_bounded(filename, native_source_bytes) : await files.read_file(filename);
   return decode_utf8(bytes);
 }
 
@@ -67,8 +67,10 @@ async function publish(scope: StorageScope, item: Revision, previous?: Revision)
   const before = previous ? documents(previous) : new Map<string, string>();
   const next = documents(item);
   const entries = await scope.files.read_directory(scope.root_path);
+  // 受管模块如 src/Block.ts 由下方逐文件精确检查，不能再以旧入口的小写别名探测。
+  const managed_entry = [...next.keys()].some(name => name.toLowerCase() === "src/block.ts");
   if (entries.some(entry => ["block.json", ".git", "package.json", ".runtime"].includes(entry.name.toLowerCase()))
-    || await existing(scope, "src/block.ts") !== undefined) throw new Error("project_source_conflict");
+    || (!managed_entry && await existing(scope, "src/block.ts") !== undefined)) throw new Error("project_source_conflict");
   if (new Set([...next.keys()].map(name => name.toLowerCase())).size !== next.size) throw new Error("project_document_alias");
   // 旧副本中已移出的辅助模块也可能有本地改动，不能以新版清单隐藏这些草稿。
   for (const [name, content] of before) {

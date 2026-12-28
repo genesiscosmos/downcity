@@ -116,7 +116,7 @@ export interface BlockNotificationSource {
   agent_id?: string;
 }
 
-/** Notification Block登记的唯一接收器；不向模型暴露。 */
+/** Interaction Block登记的唯一接收器；不向模型暴露。 */
 export interface BlockNotificationReceiver {
   /** 原主体交互集合发生变化；仅提示刷新，不复制交互状态。 */
   interactions_changed?(): void;

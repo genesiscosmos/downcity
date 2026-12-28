@@ -5,7 +5,7 @@
  */
 import { read_session_delegation_depth } from "@downcity/type";
 import type { SessionDescriptor, SessionTurnCommittedHookValue } from "@downcity/type";
-import type { BlockNotificationInput, BlockNotificationTarget, BlockNotificationResolution } from "@downcity/city/block";
+import type { BlockNotificationInput, BlockNotificationTarget, BlockNotificationResolution } from "@/block/index.js";
 import { notification_target_key } from "./NotificationIdentity.js";
 
 /** Work Main 使用 Session 核心的委派语义；通知 Hook 不自行解释深度或存储分区。 */

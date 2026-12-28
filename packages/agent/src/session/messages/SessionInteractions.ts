@@ -2,8 +2,8 @@
  * Session 用户异步交互运行时。
  *
  * 关键点（中文）
- * - 本模块只拥有 pending waiter 与恢复执行；Interaction 的权威状态由 SessionMessages 持久化。
- *   任何终态都必须先提交 canonical Message，再兑现等待 Promise。
+ * - City 为每次会话执行创建这个交互分区。SessionMessages 负责协调工具引用与交互表的原子提交。
+ *   任何终态都先持久化，再兑现等待 Promise。
  * - 通用原语只处理信封；私密 question 的受信提交委托专用解释器，明文不进入消息。
  * - 审批的专用入口（模式判断与决定解释）由 {@link ApprovalInteraction} 承担。
  *
@@ -82,6 +82,11 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
   async request(
     input: SessionInteractionRequestInput,
   ): Promise<SessionInteractionHandle> {
+    return this.serialize(() => this.register(input));
+  }
+
+  /** 注册和回答、停止使用同一队列，避免并发追加到已结束的工具。 */
+  private async register(input: SessionInteractionRequestInput): Promise<SessionInteractionHandle> {
     const request: SessionInteractionRequest = {
       interaction_id: `interaction:${generate_id()}`,
       turn_id: input.turn_id,
@@ -196,6 +201,15 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     const result: SessionInteractionResult = response.outcome === "denied"
       ? { status: "denied", interaction_id, reason: extract_interaction_reason(response.payload) }
       : { status: "resolved", interaction_id, response: structuredClone(response) };
+    // 拒绝与同一工具其余等待点的取消已经在一次提交中完成。
+    const source = this.pending_by_id.get(interaction_id)?.request;
+    if (source && result.status === "denied") {
+      for (const [id, { request }] of this.pending_by_id) {
+        if (id !== interaction_id && request.turn_id === source.turn_id && request.source.tool_call_id === source.source.tool_call_id) {
+          this.finish_pending(id, { status: "cancelled", interaction_id: id, reason: "turn_stopped" });
+        }
+      }
+    }
     this.finish_pending(interaction_id, result);
     return result;
   }
@@ -228,24 +242,72 @@ export class SessionInteractions implements SessionInteractionPort, SessionInter
     return this.secrets.create_stream_redactor(() => this.secrets);
   }
 
+  /**
+   * 精确停止一个工具等待点，并串行取消该工具尚未完成的其他请求。
+   *
+   * `turn_id` 同时校验原等待者和 canonical 请求，避免旧宿主调用误取消新执行。
+   */
+  async cancel(interaction_id: string, turn_id: string): Promise<void> {
+    return this.serialize(async () => {
+      const pending = this.pending_by_id.get(interaction_id);
+      if (!pending) throw new Error(`Pending Session Interaction not found: ${interaction_id}`);
+      if (pending.request.turn_id !== turn_id) {
+        throw new Error("Session Interaction turn reference mismatch");
+      }
+
+      const tool_call_id = pending.request.source.tool_call_id;
+      const interaction_ids = [...this.pending_by_id.entries()]
+        .filter(([, item]) => item.request.turn_id === turn_id
+          && item.request.source.tool_call_id === tool_call_id)
+        .map(([id]) => id);
+      await this.cancel_pending(interaction_ids, "turn_stopped");
+    });
+  }
+
+  /**
+   * 收口重启后没有内存 waiter 的 canonical 请求。
+   *
+   * 没有检查点可以准确恢复工具执行时，保守关闭请求，避免旧响应重新推进已失效执行。
+   */
+  async close_orphaned(): Promise<void> {
+    return this.serialize(async () => {
+      const interaction_ids = this.messages.list_pending_interactions()
+        .map((interaction) => interaction.interaction_id)
+        .filter((interaction_id) => !this.pending_by_id.has(interaction_id));
+      await this.cancel_pending(interaction_ids, "runtime_interrupted");
+    });
+  }
+
   /** 取消当前 Session 的全部 pending Interaction。 */
   async cancel_all(
     reason: "turn_stopped" | "session_disposed" | "runtime_interrupted",
   ): Promise<void> {
     return this.serialize(async () => {
       if (reason === "session_disposed") this.clear_secrets();
-      let first_error: unknown;
-      for (const interaction_id of [...this.pending_by_id.keys()]) {
-        const result: SessionInteractionResult = { status: "cancelled", interaction_id, reason };
-        try {
-          await this.messages.close_interaction(interaction_id, { reason });
-          this.finish_pending(interaction_id, result);
-        } catch (error) {
-          first_error ??= error;
-        }
-      }
-      if (first_error) throw first_error;
+      const interaction_ids = new Set([
+        ...this.pending_by_id.keys(),
+        ...this.messages.list_pending_interactions().map((interaction) => interaction.interaction_id),
+      ]);
+      await this.cancel_pending([...interaction_ids], reason);
     });
+  }
+
+  /** 按给定顺序持久化取消请求，再兑现仍在内存中的原等待者。 */
+  private async cancel_pending(
+    interaction_ids: string[],
+    reason: "turn_stopped" | "session_disposed" | "runtime_interrupted",
+  ): Promise<void> {
+    let first_error: unknown;
+    for (const interaction_id of interaction_ids) {
+      const result: SessionInteractionResult = { status: "cancelled", interaction_id, reason };
+      try {
+        await this.messages.close_interaction(interaction_id, { reason });
+        this.finish_pending(interaction_id, result);
+      } catch (error) {
+        first_error ??= error;
+      }
+    }
+    if (first_error) throw first_error;
   }
 
   /** 释放当前 Session 所有私密值及回执；调用方先停止执行。 */

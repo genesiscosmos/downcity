@@ -1,6 +1,7 @@
 /** Inbox 事项列表：统一的两行事项列表，分类仅通过顶部筛选，保留整理操作与读取重试。 */
 import type { BlockMainviewComponentProps } from "@downcity/city/block/react";
-import type { NotificationRendererOptions } from "../types/NotificationRenderer.js";
+import { useState } from "react";
+import type { NotificationListResult, NotificationRendererOptions } from "../types/NotificationRenderer.js";
 import type { InboxEntry } from "../types/Inbox.js";
 import { InboxStore } from "./InboxStore.js";
 import { inbox_entries } from "./InboxEntries.js";
@@ -17,6 +18,7 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
   const state = store.get_snapshot();
   const { List, Page, ItemMenu, Tabs, ListSection, ListHint, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
+  const confirmations = filter === "updates" ? [] : data?.confirmations ?? [];
   const entries = inbox_entries(data, "all").filter((entry) => {
     // 中断请求仍可查看；失败通知阅读后自然归入“通知”筛选。
     const needs_attention = !!entry.pending || (entry.unread && entry.update?.outcome === "failure");
@@ -36,13 +38,50 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
     <div className="inbox-resource-items" role="region" aria-label="收件箱事项">
       {state.error && data ? <ListHint><span className="inbox-refresh-notice" role="status">内容暂未更新<Button on_click={() => void store.refresh()}>重试</Button></span></ListHint> : null}
       {state.update_error ? <ListHint><span className="inbox-inline-error" role="alert" title={state.update_error}>通知整理失败，请重试。</span></ListHint> : null}
-      {state.loading || !data || !entries.length ? <div className="inbox-resource-placeholder" role="status">
+      {state.loading || !data || (!entries.length && !confirmations.length) ? <div className="inbox-resource-placeholder" role="status">
         {state.loading ? <LoadingState label="正在读取收件箱…" />
           : !data ? <EmptyState size="compact" title="暂时无法读取" action={<Button on_click={() => void store.refresh()}>重试</Button>} icon={<span className="inbox-empty-icon"><InboxIcon kind="failure" /></span>} />
             : <EmptyState size="compact" title="暂无事项" icon={<span className="inbox-empty-icon"><InboxIcon kind="inbox" /></span>} />}
       </div> : <ListSection spacing="comfortable">
+        {confirmations.map(item => <InboxConfirmation key={item.interaction_id} item={item} props={props} options={options} />)}
         <InboxList entries={entries} busy={busy} update_notifications={update_notifications} props={props} options={options} />
       </ListSection>}
     </div>
   </List></Page>;
+}
+
+/** 独立确认只发送决定，终态和角标都等待 City 的快照。 */
+function InboxConfirmation({ item, props, options }: {
+  /** 宿主提供私密输入，不将答案提交给通用操作网关。 */
+  options: NotificationRendererOptions;
+  /** 不携带原始执行参数的公开请求。 */
+  item: NotificationListResult["confirmations"][number];
+  /** 当前页面的操作网关与 UI。 */
+  props: BlockMainviewComponentProps;
+}) {
+  const { Button } = props.ui.components;
+  const [busy, set_busy] = useState(false);
+  const [failed, set_failed] = useState(false);
+  const decide = async (outcome: "resolved" | "denied") => {
+    if (busy) return;
+    set_busy(true);
+    set_failed(false);
+    try {
+      await props.block.invoke("interaction.decide_confirmation", { interaction_id: item.interaction_id, outcome });
+      props.ui.invalidate();
+    } catch {
+      set_failed(true);
+      set_busy(false);
+    }
+  };
+  return <article className="inbox-confirmation" aria-busy={busy}>
+    <div className="inbox-confirmation-body">
+      <small>Block · <bdi>{item.block_id}</bdi></small>
+      <div dir="auto">{item.title}</div>
+      {item.question ? options.render_private_field?.(item.interaction_id, item.question, busy, () => props.ui.invalidate()) ?? <div>当前客户端不支持私密输入</div> : null}
+      {failed ? <div role="alert" className="inbox-inline-error">提交未确认，请核对请求状态。</div> : null}
+    </div>
+    <Button disabled={busy} on_click={() => decide("denied")}>拒绝</Button>
+    {!item.question ? <Button disabled={busy} on_click={() => decide("resolved")}>允许</Button> : null}
+  </article>;
 }

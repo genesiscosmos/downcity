@@ -2,7 +2,7 @@
 import { decode_utf8 } from "@downcity/type/workspace";
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import type { BlockStorage, BlockNotificationInput, BlockNotificationSource, BlockNotificationTarget } from "@downcity/city/block";
+import type { BlockStorage, BlockNotificationInput, BlockNotificationSource, BlockNotificationTarget } from "@/block/index.js";
 import type { NotificationRecord, NotificationUpdateReference } from "./types/Notification.js";
 import { notification_target_matches, notification_target_schema } from "./NotificationIdentity.js";
 
@@ -28,12 +28,12 @@ export class NotificationStore {
   /** 同一存储实例中的版本时钟，清除后立即重发也不能复用已交付版本。 */
   private last_created_at = 0;
 
-  constructor(private readonly storage: BlockStorage) {}
+  constructor(private readonly storage: BlockStorage, private readonly history?: () => BlockStorage["files"]) {}
 
   async publish(source: BlockNotificationSource, input: BlockNotificationInput, is_visible: () => boolean = () => false): Promise<boolean> {
     // 通知 ID 的命名空间是持久身份的一部分，改名后重投也要命中同一条已读记录。
     const source_namespace = source.source_kind === "block" ? "power" : source.source_kind;
-    const notification_id = createHash("sha256").update(JSON.stringify([source_namespace, source.block_id, source.agent_id ?? null, input.topic_key])).digest("hex");
+    const notification_id = createHash("sha256").update(JSON.stringify([source_namespace, source.source_kind === "block" ? source.block_id : "notification", source.agent_id ?? null, input.topic_key])).digest("hex");
     const target = input.target ?? { kind: "block" as const, block_id: source.block_id, route: input.route ?? {} };
     const { kind, scope, outcome } = input;
     return await this.mutate(async (items) => {
@@ -50,9 +50,17 @@ export class NotificationStore {
   }
 
   async list(): Promise<NotificationRecord[]> {
-    if (!await this.storage.files.path_exists("notifications.json")) return [];
-    const items: unknown = JSON.parse(decode_utf8(await this.storage.files.read_file("notifications.json")));
-    return z.array(item_schema).parse(items);
+    // 新文件（即使为空）一旦存在即为唯一来源。首次用户写入在同一锁内连同历史发布。
+    const path = "notifications.json";
+    const current = this.storage.files;
+    const files = await current.path_exists(path) ? current : this.history?.();
+    if (!files || (files !== current && !await files.path_exists(path))) return [];
+    const items = z.array(item_schema).parse(JSON.parse(decode_utf8(await files.read_file(path))));
+    for (const item of items) {
+      if (item.source_kind !== "block" && item.block_id === "notification") item.block_id = "interaction";
+      this.last_created_at = Math.max(this.last_created_at, item.created_at);
+    }
+    return items;
   }
 
   async mark_read(notification_id: string, created_at: number): Promise<boolean> {
@@ -82,7 +90,7 @@ export class NotificationStore {
   }
 
   private async mutate(change: (items: NotificationRecord[]) => Promise<NotificationRecord[]>): Promise<boolean> {
-    await this.storage.files.ensure_directory(".");
+    await this.storage.files.ensure_directory(this.storage.path);
     return await this.storage.files.with_file_lock("notifications.lock", async () => {
       const previous = await this.list();
       for (const item of previous) this.last_created_at = Math.max(this.last_created_at, item.created_at);

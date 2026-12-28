@@ -40,6 +40,8 @@ export interface SessionStore {
 
   /** 只读查询所有来源的活动 pending 交互；不恢复 Session 或扫描完整历史。 */
   list_pending_interactions(): Promise<AgentInteraction[]>;
+  /** 按来源或 ID 读取本 Agent 的历史，包含归档；不授予响应能力。 */
+  list_interactions(query: SessionInteractionQuery): Promise<AgentInteraction[]>;
 
   /** 按普通 Work 的宿主创建键前缀核对用途；不依赖可裁剪的会话内容。 */
   matches_creation(session_id: string, prefix: string): Promise<boolean>;
@@ -93,4 +95,20 @@ export interface SessionStore {
 
   /** 刷新并释放当前 Store 持有的资源。 */
   dispose(): Promise<void>;
+}
+
+/** 至少提供 session_id、interaction_id 或 status；其他条件取交集。 */
+export interface SessionInteractionQuery {
+  /** 交互状态；单独提供时跨来源读取该状态的历史。 */
+  status?: string;
+  /** 来源会话永久标识。 */
+  session_id?: string;
+  /** 交互标识；复制历史可能命中多个来源。 */
+  interaction_id?: string;
+  /** 来源分类。 */
+  session_type?: string;
+  /** 发起请求的 Turn。 */
+  turn_id?: string;
+  /** 发起请求的工具调用。 */
+  tool_call_id?: string;
 }

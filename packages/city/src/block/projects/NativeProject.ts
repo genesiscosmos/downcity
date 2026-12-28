@@ -10,17 +10,17 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
 import { block_declarations } from "../authoring/BlockDeclarations.js";
 import { compile_package } from "../authoring/PackageProgram.js";
-import { Block } from "../authoring/Block.js";
+import { Block, installation_checks } from "../authoring/Block.js";
 import type { BlockGet } from "../authoring/Signature.js";
 import type { BlockDefinition, BlockJsonObject } from "../index.js";
 import { has_default_class } from "../authoring/InspectBlock.js";
 import { native_manifest, prepare_native } from "./NativeDependencies.js";
-import { project_version, type BlockProject, type ProjectSubmission, type NativeSnapshot } from "./BlockProject.js";
+import { native_file, native_artifact_bytes, project_schema, project_version, type BlockProject, type ProjectSubmission, type NativeSnapshot } from "./BlockProject.js";
 import type { NetworkPort } from "./ProjectNetwork.js";
 import { listen_socket } from "./ProjectSocket.js";
 
-const sdk = "@downcity/city/block";
-const local_file = /^(?:index|src\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+)\.ts$/u;
+import { native_modules } from "../authoring/NativeModules.js";
+
 
 /** 识别简写入口，不执行或导入源码。 */
 function shorthand(files: BlockProject["files"]) {
@@ -34,7 +34,9 @@ export function editable_project(project: BlockProject) {
 }
 
 /** 只对新提交推断执行方式。历史目录中缺少 execution 始终表示隔离版本。 */
-export function submitted_project({ execution, ...project }: ProjectSubmission): BlockProject {
+export function submitted_project(input: ProjectSubmission): BlockProject {
+  // 在推断简写类之前校验原始提交，预览、安装和更新共用同一入口。
+  const { execution, ...project } = project_schema.parse(input);
   if (execution === "isolated") return project;
   if (execution === "native" || shorthand(project.files))
     return { ...project, execution: "native" };
@@ -46,20 +48,23 @@ function dependencies(files: BlockProject["files"], declared: Record<string, str
   const imports = new Set<string>();
   for (const [name, text] of Object.entries(files)) {
     if (name === "package.json") continue;
-    if (!local_file.test(name)) throw new Error(`native_path_invalid: ${name}`);
+    if (!native_file.test(name)) throw new Error(`native_path_invalid: ${name}`);
     const file = ts.createSourceFile(name, text, ts.ScriptTarget.ES2022, true);
     if (file.referencedFiles.length || file.typeReferenceDirectives.length || file.libReferenceDirectives.length || file.hasNoDefaultLib)
       throw new Error("native_reference_unsupported");
     function visit(node: ts.Node) {
-      if (ts.isImportEqualsDeclaration(node) || ts.isImportTypeNode(node) || node.kind === ts.SyntaxKind.ImportKeyword)
+      if (ts.isImportEqualsDeclaration(node) || node.kind === ts.SyntaxKind.ImportKeyword)
         throw new Error("native_static_import_required");
-      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-        const target = node.moduleSpecifier;
+      // 类型查询不会加载模块，但与普通静态导入使用同一来源约束。
+      const target = ts.isImportTypeNode(node)
+        ? (ts.isLiteralTypeNode(node.argument) ? node.argument.literal : node.argument)
+        : ts.isImportDeclaration(node) || ts.isExportDeclaration(node) ? node.moduleSpecifier : undefined;
+      if (target) {
         if (!ts.isStringLiteral(target)) throw new Error("native_static_import_required");
         const spec = target.text;
         const pkg = spec.split("/").slice(0, spec.startsWith("@") ? 2 : 1).join("/");
         if (Object.hasOwn(declared, pkg) && !spec.includes("..") && /^[a-zA-Z0-9@_./-]+$/u.test(spec)) imports.add(spec);
-        else if (spec === sdk || (spec.startsWith("node:") && isBuiltin(spec))) imports.add(spec);
+        else if (Object.hasOwn(native_modules, spec) || (spec.startsWith("node:") && isBuiltin(spec))) imports.add(spec);
         else {
           const relative = path.posix.join(path.posix.dirname(name), spec).replace(/\.js$/u, ".ts");
           if (!/^\.{1,2}\/[a-zA-Z0-9_./-]+$/u.test(spec) || !Object.hasOwn(files, relative))
@@ -87,13 +92,13 @@ export async function preview_native(project: BlockProject, signal: AbortSignal,
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, text, { flag: "wx" });
     }
-    const types = packages || imports.some(name => name.startsWith("node:"))
-      ? [createRequire(import.meta.url).resolve("@types/node/package.json").replace(/package\.json$/u, "index.d.ts")] : [];
+    // Node 全局变量始终可用，不应因是否导入其他模块而改变。
+    const types = [createRequire(import.meta.url).resolve("@types/node/package.json").replace(/package\.json$/u, "index.d.ts")];
     const declarations = path.join(await realpath(dir), "city.d.ts");
     await writeFile(declarations, block_declarations(blocks), { flag: "wx" });
     const { esm, plan } = await compile_package({ name: project.name, entry: path.join(dir, "index.ts"), types, declarations },
       fileURLToPath(new URL("../index.d.ts", import.meta.url)));
-    if (esm.length > 524288) throw new Error("native_artifact_limit");
+    if (Buffer.byteLength(esm) > native_artifact_bytes) throw new Error("native_artifact_limit");
     return { esm, imports, plan, packages };
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
@@ -105,9 +110,14 @@ async function load_class(artifact: string, project: BlockProject, npm: NativeSn
   try {
     if (npm) await prepare_native(dir, cache(), native_manifest(project.files["package.json"]), signal, npm);
     signal.throwIfAborted();
-    await writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "@downcity/city", type: "module", exports: { "./block": "./sdk.mjs" } }));
-    const url = new URL("../index.js", import.meta.url);
-    await writeFile(path.join(dir, "sdk.mjs"), `export * from ${JSON.stringify(url.href)};`);
+    const exports: Record<string, string> = {};
+    for (const [specifier, module_path] of Object.entries(native_modules)) {
+      const name = specifier.slice("@downcity/city/".length);
+      exports[`./${name}`] = `./${name}.mjs`;
+      const url = new URL(`../../${module_path}.js`, import.meta.url);
+      await writeFile(path.join(dir, `${name}.mjs`), `export * from ${JSON.stringify(url.href)};`);
+    }
+    await writeFile(path.join(dir, "package.json"), JSON.stringify({ name: "@downcity/city", type: "module", exports }));
     const entry = path.join(dir, "index.mjs");
     await writeFile(entry, artifact, { flag: "wx", mode: 0o400 });
     const loaded = await import(pathToFileURL(entry).href);
@@ -135,7 +145,19 @@ export async function load_native(project: BlockProject, artifact: string, versi
   const { Definition, release } = await load_class(artifact, project, npm, cache, lifetime);
   try {
     lifetime.throwIfAborted();
-    const block: BlockDefinition = new Definition(get, open, version, check, release);
+    const inferred = Object.hasOwn(Definition, "metadata");
+    const block: BlockDefinition = inferred ? new Definition(get, open, version, check, release) : new Definition();
+    if (!(block instanceof Block)) throw new Error("native_block_required");
+    if (!inferred) {
+      installation_checks.set(block, check);
+      if (release) {
+        const dispose = (block as BlockDefinition).dispose;
+        const close: BlockDefinition["dispose"] = async context => {
+          try { await dispose?.call(block, context); } finally { await release(); }
+        };
+        Object.defineProperty(block, "dispose", { value: close });
+      }
+    }
     if (block.name !== project.name) throw new Error("native_name_mismatch");
     Object.defineProperty(block, "version", { value: version, enumerable: true });
     return { block, activate: () => activate(), release };

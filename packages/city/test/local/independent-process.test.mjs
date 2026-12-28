@@ -1,7 +1,8 @@
 /** 验证真正的启动方退出后，第二个进程能重新连接原实例；只使用临时目录。 */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, realpath, rm, stat } from 'node:fs/promises';
+import { cp, writeFile, mkdtemp, realpath, rm, stat } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -26,9 +27,47 @@ test('local City survives launcher exit and accepts a new connection', async () 
     await city.start(async () => { throw new Error('Unexpected replacement process'); });
     assert.deepEqual(await city.status(), status);
     assert.deepEqual(await city.workspaces.catalog(), []);
+    assert.deepEqual(await city.agents.import_candidates(), []);
+    await assert.rejects(city.agents.import_existing([]), /Expected Agent IDs/);
+    assert.deepEqual(await city.town.local.list(), { items: [], partial: false });
+    await assert.rejects(city.town.local.save({ channels: [] }), /local_downtown_invalid_config/);
+    await assert.rejects(city.town.local.remove('missing', 1), /local_downtown_conflict/);
+    const catalog = await city.blocks.builtin_catalog();
+    assert.ok(catalog.some(entry => entry.block.name === 'interaction' && entry.status === 'ready'));
+    await assert.rejects(city.blocks.invoke('not-registered', 'workspace.snapshot'));
+    assert.deepEqual(await city.town.recent_models(), []);
     const peer = new City({ endpoint: root });
     try {
       await peer.start(async () => { throw new Error('Unexpected replacement process'); });
+      await check_source_renderer(root, city, peer);
+      // 客户端的文件访问依据必须跟随另一条连接的登记和撤销，不依赖窗口刷新。
+      const directory = await mkdtemp(path.join(root, 'project-'));
+      const { workspace } = await city.workspaces.register(directory, 'Files');
+      const id_for_files = workspace.workspace_id;
+      assert.equal((await peer.workspaces.registration(id_for_files)).workspace_path, directory);
+      assert.equal((await peer.workspaces.location(id_for_files)).workspace_path, directory);
+      assert.deepEqual(await peer.workspaces.local_roots(), [directory]);
+      // 用无签名能力的临时 socket 验证授权只绑定到指定项目，遗漏字段绝不能误撤销。
+      if (process.platform !== 'win32') {
+        const socket_path = path.join(root, 'test.sock');
+        const socket = createServer(connection => connection.destroy());
+        await new Promise((resolve, reject) => socket.once('error', reject).listen(socket_path, resolve));
+        try {
+          assert.equal((await peer.workspaces.ssh_status(id_for_files)).state, 'disabled');
+          await city.workspaces.change_ssh(id_for_files, { socket_path, known_hosts: 'test.invalid ssh-ed25519 AAAA' });
+          assert.equal((await peer.workspaces.ssh_status(id_for_files)).state, 'ready');
+          await assert.rejects(peer.workspaces.change_ssh(id_for_files, undefined));
+          await assert.rejects(peer.workspaces.change_ssh(id_for_files, { socket_path, known_hosts: 'invalid' }));
+          assert.equal((await city.workspaces.ssh_status(id_for_files)).state, 'ready');
+        } finally { await new Promise(resolve => socket.close(resolve)); }
+        assert.equal((await city.workspaces.ssh_status(id_for_files)).state, 'needs_authorization');
+        await peer.workspaces.change_ssh(id_for_files, null);
+        assert.equal((await city.workspaces.ssh_status(id_for_files)).state, 'disabled');
+      }
+      await city.workspaces.remove(id_for_files);
+      assert.equal(await peer.workspaces.registration(id_for_files), null);
+      assert.equal(await peer.workspaces.location(id_for_files), null);
+      assert.deepEqual(await peer.workspaces.local_roots(), []);
       const notice = Promise.withResolvers();
       const unsubscribe = await peer.watch(notice.resolve, notice.reject);
       const baseline = await city.config.env.read();
@@ -55,7 +94,18 @@ test('local City survives launcher exit and accepts a new connection', async () 
       } finally { clearTimeout(town_deadline); stop_town(); }
       const current = async () => (await peer.town.connections.list({ include_removed: true })).find(item => item.downtown_id === id);
       assert.deepEqual(await connections.accounts(id), []);
+      await assert.rejects(connections.select_account(id, 'missing', revision), { code: 'validation_error' });
+      await assert.rejects(connections.logout(id, revision + 1), { code: 'dependency_conflict' });
+      assert.equal((await current()).revision, revision);
       await connections.remove(id, revision);
+      await assert.rejects(peer.town.connections.current(id), { code: 'resource_not_found' });
+      await assert.rejects(peer.town.connections.providers(id), { code: 'resource_not_found' });
+      await assert.rejects(peer.town.connections.resources(id, 'credits'), { code: 'resource_not_found' });
+      await assert.rejects(peer.town.connections.login(id, 'email'), { code: 'resource_not_found' });
+      await assert.rejects(peer.town.connections.login_result('missing'), { code: 'resource_not_found' });
+      await assert.rejects(peer.town.connections.continue_login('missing', {}), { code: 'resource_not_found' });
+      await peer.town.connections.cancel_login('missing');
+      await peer.town.connections.cancel_logins('test-window');
       await assert.rejects(connections.accounts(id));
       await assert.rejects(connections.rename(id, 'Stale', revision), { code: 'dependency_conflict' });
       await connections.rename(id, 'Renamed', (await current()).revision);
@@ -72,6 +122,27 @@ test('local City survives launcher exit and accepts a new connection', async () 
       const agent = await city.agents.create({ name: 'Local Writer', instruction: 'Private instruction' });
       assert.equal(agent.summary.agent_id, agent.id);
       assert.equal('instruction' in agent.summary, false);
+      assert.equal(await peer.agents.exists(agent.id), true);
+      assert.ok(Array.isArray((await peer.town.models.list({ refresh: true })).items));
+      assert.ok(Array.isArray((await peer.town.services.list()).items));
+      await assert.rejects(peer.town.change_model({ purpose: "chat" }, null));
+      await assert.rejects(peer.town.change_model({ purpose: "chat", selection: undefined }, undefined));
+      for (const scope of [null, agent.id]) {
+        const before = await city.town.get_model_set(scope);
+        await peer.town.change_model({ purpose: 'chat', selection: undefined }, scope);
+        assert.deepEqual(await city.town.get_model_set(scope), before);
+      }
+      const scope = { name: 'Temporary', all_agents: false, agent_ids: [agent.id], expires_at: null };
+      const issued = await city.config.tokens.create(scope);
+      const token_id = issued.token_id;
+      const [summary] = await peer.config.tokens.list();
+      assert.equal(summary.token_id, token_id);
+      assert.ok(!('token' in summary) && !('token_hash' in summary));
+      await peer.config.tokens.update(token_id, { ...scope, name: 'Renamed' });
+      const rotated = await city.config.tokens.regenerate(token_id);
+      assert.ok(rotated.token !== issued.token && rotated.name === 'Renamed');
+      await peer.config.tokens.remove(token_id);
+      assert.deepEqual(await city.config.tokens.list(), []);
       const original = await peer.agents.definition(agent.id);
       const saved_agent = await peer.agents.update(agent.id, { name: 'Editor', if_revision: original.revision });
       assert.equal(saved_agent.revision, (await city.agents.definition(agent.id)).revision);
@@ -90,6 +161,7 @@ test('local City survives launcher exit and accepts a new connection', async () 
       const definition = { name: 'Writers', instruction: 'Review drafts', member_agent_ids: [agent.id, agent.id] };
       const group = await city.groups.create(definition);
       assert.deepEqual(group.member_agent_ids, [agent.id]);
+      assert.equal(await peer.groups.exists(group.group_id), true);
       assert.deepEqual(await peer.groups.get(group.group_id), group);
       const edited = await peer.groups.update(group.group_id, { ...definition, name: 'Editors', if_revision: group.revision });
       await assert.rejects(city.groups.update(group.group_id, { ...definition, if_revision: group.revision }), { code: 'dependency_conflict' });
@@ -122,8 +194,14 @@ test('local City survives launcher exit and accepts a new connection', async () 
       assert.deepEqual(await city.clean_session_archives(), { removed_count: 1, failed_count: 0 });
       assert.deepEqual(await other.archived(), []);
       assert.equal(await peer.groups.remove(group.group_id, edited.revision), true);
+      assert.equal(await city.groups.exists(group.group_id), false);
       assert.deepEqual(await city.groups.catalog(), []);
-      assert.equal((await city.agents.remove(agent.id, { if_revision: saved_agent.revision })).deleted, true);
+      const inspection = await peer.agents.deletion.inspect(agent.id);
+      assert.equal(inspection.revision, saved_agent.revision);
+      const operation_id = crypto.randomUUID();
+      assert.equal((await city.agents.remove(agent.id, { operation_id, if_revision: inspection.revision, if_incarnation: inspection.incarnation })).deleted, true);
+      assert.equal((await peer.agents.deletion.result(agent.id, operation_id)).operation?.operation_id, operation_id);
+      assert.equal(await peer.agents.exists(agent.id), false);
       assert.equal(await peer.agents.get(agent.id), null);
     } finally { await peer.close(); }
   } finally {
@@ -135,3 +213,30 @@ test('local City survives launcher exit and accepts a new connection', async () 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+/** A standalone host must publish renderers to later Desktop clients. */
+async function check_source_renderer(root, city, peer) {
+  const source = path.join(root, 'notes_fixture');
+  const template = new URL('../../../../templates/notes-block/', import.meta.url);
+  await cp(new URL('src/', template), path.join(source, 'src'), { recursive: true });
+  await writeFile(path.join(source, 'README.md'), 'Notes fixture');
+  const icon = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  await writeFile(path.join(source, 'icon.png'), icon);
+  await writeFile(path.join(source, 'block.json'), JSON.stringify({ icon: 'icon.png' }));
+  const installed = await city.blocks.sources.add({ source });
+  assert.equal(installed.status, 'ready', installed.error?.message);
+  const id = installed.block_id;
+  const view = (await peer.blocks.source_catalog()).views.find(item => item.block_id === id);
+  assert.ok(view?.selected_renderer);
+  const protocol = view.selected_renderer.protocol_id;
+  assert.equal(await peer.blocks.source_readme(id), 'Notes fixture');
+  const asset = await peer.blocks.source_resource(id, view.generation, decodeURIComponent(new URL(view.icon_url).pathname.split('/').at(-1)), null);
+  assert.equal(asset.headers['content-type'], 'image/png');
+  assert.deepEqual(Buffer.from(asset.body, 'base64'), icon);
+  assert.equal((await peer.blocks.source_resource(id, view.generation, view.entry, protocol)).status, 200);
+  const notes = await peer.blocks.invoke_renderer(id, protocol, view.generation, 'mainview', 'notes.list');
+  assert.equal(notes.notes[0].title, 'Welcome');
+  await city.blocks.sources.remove({ block_id: id });
+  assert.equal((await peer.blocks.source_resource(id, view.generation, view.entry, protocol)).status, 410);
+  await assert.rejects(peer.blocks.invoke_renderer(id, protocol, view.generation, 'mainview', 'notes.list'));
+}

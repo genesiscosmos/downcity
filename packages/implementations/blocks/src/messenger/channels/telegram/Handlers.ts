@@ -1,5 +1,5 @@
 import type { TelegramPlatformClient } from "./TelegramPlatformClient.js";
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import type { BlockLogger } from "@downcity/city/block";
 import type { TelegramUpdate, TelegramUser } from "./Shared.js";
 

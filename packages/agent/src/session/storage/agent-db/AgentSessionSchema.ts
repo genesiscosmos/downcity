@@ -6,12 +6,13 @@
  * 存储拥有者、宿主门禁与离线工具共用本模块的版本规则，不自动升级历史数据库。
  */
 import type { DatabaseSync } from "node:sqlite";
+import { SESSION_INTERACTIONS_SQL } from "./AgentSessionInteractions.js";
 import { SESSION_MODEL_USAGE_SCHEMA_SQL } from "./AgentSessionModelUsageSchema.js";
 import { AGENT_ARCHIVE_PLAN_SCHEMA_SQL } from "./AgentArchivePlanSchema.js";
 import { AGENT_SESSION_CONSTRAINTS_SQL } from "./AgentSessionConstraints.js";
 
 /** 与每 Session v7 分库明确区分的 Agent DB 格式。 */
-export const AGENT_SESSION_SCHEMA_VERSION = 18;
+export const AGENT_SESSION_SCHEMA_VERSION = 19;
 
 /** 校验版本、目录结构和数据库拥有者；只读调用绝不初始化数据库。 */
 export function assert_agent_session_schema(database: DatabaseSync, agent_id: string): void {
@@ -27,17 +28,21 @@ export function assert_agent_session_schema(database: DatabaseSync, agent_id: st
 
 }
 
-/** 正式关系结构；创建与元数据写入由拥有者放在同一事务内完成。 */
-export const AGENT_SESSION_SCHEMA_SQL = `
+/** 离线升级和新建使用相同的元数据约束。 */
+export const SESSION_METADATA_SQL = `
 CREATE TABLE storage_metadata (
   singleton_id INTEGER PRIMARY KEY CHECK (singleton_id = 1),
   agent_id TEXT NOT NULL CHECK (length(trim(agent_id)) > 0),
-  format_version INTEGER NOT NULL CHECK (format_version = 18),
+  format_version INTEGER NOT NULL CHECK (format_version = ${AGENT_SESSION_SCHEMA_VERSION}),
   generation TEXT NOT NULL CHECK (length(generation) = 36),
   cursor_secret BLOB NOT NULL CHECK (length(cursor_secret) = 32),
   created_at INTEGER NOT NULL,
   first_business_write_at INTEGER
-) STRICT;
+) STRICT;`;
+
+/** 正式关系结构；创建与元数据写入由拥有者放在同一事务内完成。 */
+export const AGENT_SESSION_SCHEMA_SQL = `
+${SESSION_METADATA_SQL}
 
 CREATE TABLE sessions (
   session_key INTEGER PRIMARY KEY,
@@ -144,6 +149,7 @@ CREATE TABLE message_parts (
 ) STRICT;
 
 CREATE INDEX messages_turn_sequence ON messages(session_key, turn_id, sequence);
+${SESSION_INTERACTIONS_SQL}
 CREATE INDEX messages_recoverable ON messages(session_key, state, sequence) WHERE role = 'agent' AND state = 'streaming';
 CREATE INDEX message_parts_step ON message_parts(session_key, step_id, message_id, sequence);
 CREATE INDEX message_parts_type ON message_parts(session_key, type, message_id);

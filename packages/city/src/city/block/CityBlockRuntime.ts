@@ -10,6 +10,7 @@
  * - 移除前由 Registry 等待已开始的 Action 和检查点处理器。
  */
 
+import { run_host_action } from "../../block/authoring/InstanceSecrets.js";
 import { create_block_town } from "@/block/core/BlockTown.js";
 import type { Hono } from "hono";
 import type { Agent, Group, Logger } from "@downcity/agent";
@@ -49,7 +50,6 @@ import { register_block_http_routes } from "@/block/core/BlockHttpRoutes.js";
 import { CityExecutionProfiles } from "./CityExecutionProfiles.js";
 import { assert_block_session_owner, create_block_session_host } from "./CityBlockSessionHost.js";
 import { CityNotifications } from "./CityNotifications.js";
-import { CityInteractionManagement } from "./CityInteractionManagement.js";
 import { resolve_notification_targets } from "./CityNotificationSources.js";
 
 /** City 唯一的 Block Runtime。 */
@@ -88,11 +88,9 @@ export class CityBlockRuntime implements BlockRuntimeHost {
   private surface: BlockSurface = Object.freeze({ tools: {}, hooks: EMPTY_TOOL_HOOK_SET });
 
   /** 核心身份能力与最终请求验证；通道授权及持久化由 Messenger 持有。 */
-  private readonly interaction_management: CityInteractionManagement;
-
   constructor(private readonly options: CityBlockRuntimeOptions) {
-    this.interaction_management = new CityInteractionManagement( (agent_id) => options.runtime_access.get_agent(agent_id));
     this.lifecycle = new CityBlockLifecycle({
+      host: this,
       runtime: options,
       registry: this.registry,
       create_context: (record, storage) => this.create_lifecycle_context(
@@ -161,6 +159,11 @@ export class CityBlockRuntime implements BlockRuntimeHost {
   begin_shutdown(): void {
     this.lifecycle.begin_shutdown();
     this.notifications.begin_shutdown();
+  }
+
+  /** 释放 Agent 前停止外部交互订阅并结算已接受的响应。 */
+  async drain_interactions(): Promise<void> {
+    await this.options.interaction.drain_interactions();
   }
 
   /** 关闭 Registry 和实例；失败资源仍归 City 所有，可再次关闭重试。 */
@@ -442,7 +445,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
     return await this.with_record_execution(block_id, async (record) => {
       const action = record.host_actions.get(action_id);
       if (!action) throw new Error(`Block host action not found: ${block_id}/${action_id}`);
-      return normalize_json_value(await action.run(input), `${block_id}/${action_id} result`);
+      return normalize_json_value(await run_host_action(record.block, action, input), `${block_id}/${action_id} result`);
     });
   }
 
@@ -488,7 +491,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
     }
   }
 
-  /** 通知发布只在这里选路，具体未读状态由 Notification Block 拥有。 */
+  /** 通知发布只在这里选路，具体未读状态由 Interaction Block 拥有。 */
   private readonly notifications = new CityNotifications();
 
   /** 关闭期间拒绝新调用，失败清理记录也不会重新获得执行资格。 */
@@ -515,6 +518,8 @@ export class CityBlockRuntime implements BlockRuntimeHost {
     // 生命周期上下文可能被 Block 长期持有；每次读取都解析当前绑定。
     const options = this.options;
     return Object.freeze({
+      request_confirmation: options.request_confirmation
+        ? (title: string) => options.request_confirmation!(block_id, title, abort_signal) : undefined,
       get town() { return options.town ? create_block_town(options.town) : undefined; },
       block: Object.freeze({
         id: block_id,
@@ -540,38 +545,15 @@ export class CityBlockRuntime implements BlockRuntimeHost {
         ...(block_id === "ui" ? {
           view_actions: create_view_actions(options, this, (site, name) => this.registry.availability(this, site, name)),
         } : {}),
-        register_interaction_management: (authority) => {
-          if (block_id !== "messenger") throw new Error("Interaction management is Messenger-only");
-          const release = this.interaction_management.register(authority);
-          abort_signal.addEventListener("abort", release, { once: true });
-          return () => { abort_signal.removeEventListener("abort", release); release(); };
-        },
-        create_interaction_actor: async (input) => {
-          if (block_id !== "messenger") throw new Error("Connector actor capability is Messenger-only");
-          return await this.interaction_management.host().create_interaction_actor(input);
-        },
-        interaction_management_snapshot: async () => {
-          if (block_id !== "messenger") throw new Error("Interaction management is Messenger-only");
-          return await this.interaction_management.snapshot();
-        },
-        present_agent_interaction: async (input) => {
-          if (block_id !== "messenger") throw new Error("Interaction presentation is Messenger-only");
-          return await this.interaction_management.host().present_agent_interaction(input);
-        },
         register_notification_receiver: (receiver) => this.notifications.register(receiver, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups()),
         resolve_notification_targets: async (targets) => await resolve_notification_targets(targets, this.options.runtime_access.list_agents(), this.options.runtime_access.list_groups(), this.options.runtime_access.list_notification_workspace_ids()),
-        subscribe_agent_interactions: ({ agent_id, listener }) => {
-          const agent = this.options.runtime_access.get_agent(agent_id);
-          if (!agent) throw new Error(`Agent not found in City: ${agent_id}`);
-          return agent.interactions.subscribe(change => listener(JSON.parse(JSON.stringify(change))));
-        },
         list_agent_interactions: async ({ agent_id }) => {
           const agent = this.options.runtime_access.get_agent(agent_id);
           if (!agent) throw new Error(`Agent not found: ${agent_id}`);
           return await agent.interactions.list() as unknown as BlockJsonValue;
         },
         respond_agent_interaction: async (input) => {
-          if (block_id === "messenger") return await this.interaction_management.respond(input) as BlockJsonValue;
+          if (block_id !== "interaction") throw new Error("interaction_inbox_required");
           const agent = this.options.runtime_access.get_agent(input.agent_id);
           if (!agent) throw new Error(`Agent not found: ${input.agent_id}`);
           return await agent.interactions.respond({ reference: input.reference, response: input.response }) as unknown as BlockJsonValue;
@@ -613,6 +595,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
           await assert_block_session_owner(block_id, agent, this.execution_profiles, input.session_id, input.type);
           await agent.sessions.get(input.session_id, input.type, { workspace });
           const session = agent.sessions.runtime(input.session_id, input.type);
+          abort_signal.throwIfAborted();
           const turn = await session.prompt({
             actor: input.actor,
             query: input.query,
@@ -630,7 +613,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
             subscribe: (subscriber) => session.subscribe((mutation) =>
               subscriber(mutation as unknown as import("@/block/index.js").BlockSessionMutation)),
             stop: async () => {
-              await session.stop();
+              await session.stop(turn.id);
             },
           });
         },

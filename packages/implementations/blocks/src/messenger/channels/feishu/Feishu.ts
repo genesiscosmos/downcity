@@ -7,24 +7,24 @@
  * - 纯入站解析逻辑下沉到 `FeishuInbound`，保持渠道门面聚焦主流程。
  */
 
-import type { MessengerChannelContentParams, MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerChannelContentParams, MessengerAttachmentBlock } from "../../types/MessengerContent.js";
+import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
 import fs from "fs-extra";
-import path from "path";
-import { BaseMessengerChannel } from "@/messenger/channels/BaseMessengerChannel.js";
+import path from "node:path";
+import { BaseMessengerChannel } from "../BaseMessengerChannel.js";
 import type {
   ChannelMessengerKeyParams,
   ChannelSendTextParams,
-} from "@/messenger/channels/BaseMessengerChannel.js";
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+} from "../BaseMessengerChannel.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import type { BlockJsonObject } from "@downcity/city/block";
-import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
-import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerChannelTestResult } from "../../types/ChannelStatus.js";
+import type { MessengerConnectorStatus } from "../../types/MessengerConnector.js";
 import type {
   FeishuConfig,
   FeishuMessageEvent,
   FeishuMessagePayloadType,
-} from "@/messenger/channels/feishu/types/FeishuChannel.js";
+} from "./types/FeishuChannel.js";
 import { FeishuPlatformClient } from "./FeishuPlatformClient.js";
 import { preflight_messenger_content } from "../ContentPreflight.js";
 import { handleFeishuMessage } from "./FeishuMessageHandler.js";
@@ -265,6 +265,7 @@ export class FeishuBot extends BaseMessengerChannel {
           params.chatType,
           params.message_id,
           params.instructions,
+          params.files,
           params.actorId,
           params.actorName,
           params.chatTitle,
@@ -338,6 +339,7 @@ Available commands:
     chatType: string,
     message_id: string,
     instructions: string,
+    files: import("../../runtime/InboundFiles.js").InboundFile[],
     actorId?: string,
     actorName?: string,
     chatTitle?: string,
@@ -348,6 +350,7 @@ Available commands:
         is_owner,
         chatId,
         text: instructions,
+        files,
         chatType,
         message_id,
         user_id: actorId,

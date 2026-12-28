@@ -8,7 +8,7 @@
  */
 
 import type { BlockLogger } from "@downcity/city/block";
-import type { ChannelUserMessageMeta } from "@/messenger/types/MessengerConnector.js";
+import type { ChannelUserMessageMeta } from "../../types/MessengerConnector.js";
 import {
   getTelegramMessengerTitle,
   type TelegramUpdate,

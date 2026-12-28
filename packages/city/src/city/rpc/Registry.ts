@@ -1,8 +1,11 @@
 /** 宿主只负责资源定位与调用者授权。同一视图内不逐方法编写路由。 */
 import { dispatcher, resource } from './Kernel.js';
+import { bind_interaction } from './Interaction.js';
+import type { InteractionClient } from '../InteractionClient.js';
 import { z } from 'zod';
-import { Directory, directory_results, type DirectorySource, Records, scope_name, type RecordStore, type RecordMethod } from './Resources.js';
+import { Project, project_id, project_results, Directory, directory_results, type DirectorySource, Records, scope_name, type RecordStore, type RecordMethod } from './Resources.js';
 
+export const project = resource('project', project_id, project_results);
 export const records = resource('records', scope_name);
 
 /** 本机使用当前宿主权限；网络连接必须传入独立的逐次授权策略。 */
@@ -28,9 +31,12 @@ export function directory_client(call: import('./Kernel.js').Call) {
 }
 
 /** IPC 与 WebSocket 使用同一张分派表，目录和记录分别提供授权来源。 */
-export function bind_resources(source: DirectorySource, ...options: Parameters<typeof resolve_records>) {
+export function bind_resources(source: DirectorySource, open: Parameters<typeof resolve_records>[0],
+  authorize: Parameters<typeof resolve_records>[1], interaction?: InteractionClient) {
   return dispatcher({
+    project: project.bind(async id => new Project(id, source)),
     directory: directory.bind(async () => new Directory(source)),
-    records: records.bind(resolve_records(...options)),
+    records: records.bind(resolve_records(open, authorize)),
+    interaction: bind_interaction(interaction, authorize === 'local' ? 'local' : new Directory(source)),
   });
 }

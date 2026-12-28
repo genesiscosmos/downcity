@@ -7,10 +7,10 @@
  */
 
 import type { BlockContext } from "@downcity/city/block";
-import type { MessengerInboundAugmentInput } from "@/messenger/types/MessengerBlock.js";
+import type { MessengerInboundAugmentInput } from "../types/MessengerBlock.js";
 import type { BlockJsonValue } from "@downcity/city/block";
-import { MESSENGER_BLOCK_POINTS } from "@/messenger/runtime/BlockPoints.js";
-import { transcribe_inbound_voice } from "@/messenger/runtime/InboundVoiceTranscription.js";
+import { MESSENGER_BLOCK_POINTS } from "./BlockPoints.js";
+import { transcribe_inbound_voice } from "./InboundVoiceTranscription.js";
 
 function normalizeText(value: string | undefined): string | undefined {
   const text = String(value || "").trim();

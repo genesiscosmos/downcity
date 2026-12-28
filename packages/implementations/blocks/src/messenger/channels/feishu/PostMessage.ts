@@ -7,7 +7,7 @@
  * - 该模块只处理纯函数逻辑，避免继续把结构化消息细节堆进 `Feishu.ts`。
  */
 
-import type { FeishuIncomingAttachmentDescriptor } from "@/messenger/types/FeishuInboundAttachment.js";
+import type { FeishuIncomingAttachmentDescriptor } from "../../types/FeishuInboundAttachment.js";
 import type {
   FeishuPostElement,
   FeishuPostInlineImage,
@@ -15,7 +15,7 @@ import type {
   FeishuPostLinkElement,
   FeishuPostMentionElement,
   FeishuPostPayload,
-} from "@/messenger/types/FeishuPost.js";
+} from "../../types/FeishuPost.js";
 
 const FEISHU_POST_LOCALE_PRIORITY = [
   "zh_cn",

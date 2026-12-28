@@ -1,6 +1,6 @@
 /** Messenger Bot Account 配置校验、安全投影与 mutation。 */
 
-import { generate_id } from "@downcity/agent";
+import { generate_id } from "@downcity/city/block";
 import { validate_wechat_base_url } from "../channels/wechat/WechatApi.js";
 import type { WechatAccountConfig } from "../types/MessengerAccount.js";
 import type { BlockJsonObject, BlockJsonValue } from "@downcity/city/block";
@@ -11,7 +11,7 @@ import type {
   MessengerAccountsConfig,
   MessengerAccountView,
   MessengerProvider,
-} from "@/messenger/types/MessengerAccount.js";
+} from "../types/MessengerAccount.js";
 
 /** 把 Block Config 解析成经过完整校验的 Account 配置。 */
 export function read_messenger_accounts_config(value: BlockJsonObject): MessengerAccountsConfig {

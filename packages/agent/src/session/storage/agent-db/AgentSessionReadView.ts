@@ -12,7 +12,8 @@ import type { SessionHistoryMeta } from "@/types/store/SessionHistoryMeta.js";
 import type { AgentSessionSummary } from "@/types/agent/SessionTypes.js";
 import type { SessionMessage } from "@downcity/type";
 import { summarize_session_tool } from "../../messages/SessionToolSummary.js";
-import { collect_pending_interactions } from "../SessionInteractionReader.js";
+import type { InteractionRead } from "./AgentInteractionQuery.js";
+import type { AgentInteraction } from "@/types/agent/AgentInteractions.js";
 import { decode_session_record } from "./AgentSessionRelations.js";
 
 /** 小字段事实投影，列表不 JOIN configuration 或正文。 */
@@ -91,8 +92,8 @@ export function agent_session_read_view(lease: AgentSessionRuntimeLease, agent_i
     },
     interactions: async () => {
       await assert_record();
-      const messages = await lease.read<SessionMessage[]>({ command: "recoverable", session_id: row.session_id });
-      return collect_pending_interactions(messages).map(entry => structuredClone(entry.request));
+      const operation: InteractionRead = { command: "pending_records", session_id: row.session_id };
+      return (await lease.read<AgentInteraction[]>(operation)).map(entry => entry.interaction.request);
     },
   };
 }

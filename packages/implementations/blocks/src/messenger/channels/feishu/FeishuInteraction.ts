@@ -4,8 +4,8 @@
  * 卡片回调需及时响应，耗时处理继续由 Runtime 执行，终态通过消息更新同步。
  */
 import type { BlockLogger } from "@downcity/city/block";
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
+import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
 import type { FeishuSdkClient } from "./types/FeishuSdk.js";
 import type { FeishuCardActionEvent, FeishuCardActionResponse, FeishuInteractionMessageResult } from "./types/FeishuInteraction.js";
 

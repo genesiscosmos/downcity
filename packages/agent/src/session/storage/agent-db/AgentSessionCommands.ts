@@ -2,6 +2,7 @@
  * 存储 Worker 与内存拥有者共用的固定命令执行入口。
  * 保持内存/文件数据库相同的事务和身份语义，不在这里创建执行器或加载模型。
  */
+import { read_interactions } from "./AgentInteractionQuery.js";
 import type { AgentSessionReadCommand, AgentSessionWriteCommand } from "@/types/store/AgentSessionWorker.js";
 import { AgentArchivePlans } from "./AgentArchivePlan.js";
 import type { SessionSqlOwner } from "./SessionSqlOwner.js";
@@ -48,8 +49,7 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
       return { message_count: page.total, latest_message: page.items.at(-1) ?? null,
         storage_bytes: owner.storage_bytes };
     }
-    case "pending_records": return owner.read(database => database.prepare(`SELECT * FROM sessions WHERE archived = 0
-      AND EXISTS (SELECT 1 FROM messages WHERE messages.session_key = sessions.session_key AND role = 'agent' AND state = 'streaming')`).all());
+    case "pending_records": return owner.read(database => read_interactions(database, { ...operation, command: "pending_records" }));
     case "archived_records": return owner.read(database => database.prepare("SELECT * FROM sessions WHERE archived = 1").all());
     case "configure": return configuration.update(operation.input);
     case "checkpoint_guard": return configuration.checkpoint_guard(operation.session_id, operation.action_id);

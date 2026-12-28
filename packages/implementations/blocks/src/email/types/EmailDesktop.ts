@@ -13,6 +13,8 @@ export interface EmailViewProps {
   ui: BlockRendererUi;
 }
 export interface EmailConfigSnapshot {
+  /** 配置已提交，但系统凭据库未能清除已失效的版本。 */
+  cleanup_failed?: boolean;
   /** 已保存且已脱敏的账号，不含任何认证密码。 */
   accounts: EmailAccountView[];
 }

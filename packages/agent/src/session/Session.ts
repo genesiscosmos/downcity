@@ -181,12 +181,15 @@ export class Session implements AgentSession {
         this.events.publish(mutation);
       },
     });
-    this.session_interactions = new SessionInteractions({
+    const interaction_options = {
       session_id: this.id,
       messages: this.session_messages,
       // 每次新审批读取执行 Agent 的当前策略；已创建的交互仍等待用户响应。
       read_approval_mode: () => this.agent.approval_mode,
-    });
+    };
+    this.session_interactions = options.open_interactions
+      ? options.open_interactions(this, interaction_options)
+      : new SessionInteractions(interaction_options);
     this.local_state = create_session_local_state({
       ...(options.workspace ? { workspace: options.workspace } : {}),
       fallback_workspace_path: String(options.workspace_path || "").trim(),

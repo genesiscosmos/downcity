@@ -1,5 +1,5 @@
 /** Messenger 自有 Agent 准入：跨 await 的路由/连接持有短占用，持久路由继续保护队列与回调。 */
-import type { AgentResourceOwner, AgentResourceFinding } from "@downcity/city";
+import type { AgentResourceOwner, AgentResourceFinding } from "@downcity/city/block";
 import type { BlockLifecycleContext, BlockJsonObject } from "@downcity/city/block";
 import type { MessengerAccountConfig } from "../types/MessengerAccount.js";
 import { read_messenger_agent_references, messenger_configuration_agent_ids } from "../storage/MessengerAgentReferences.js";
@@ -11,7 +11,19 @@ export class MessengerAgentResources implements AgentResourceOwner {
   private readonly closed_agents = new Set<string>();
   private readonly admissions = new Map<string, number>();
 
-  constructor(private readonly context: BlockLifecycleContext, private readonly accounts: () => readonly MessengerAccountConfig[], private readonly runtime_busy: () => boolean = () => false) {}
+  constructor(
+    private readonly context: BlockLifecycleContext,
+    private readonly agents: Pick<import("@downcity/city/block").InstanceCity["agents"], "list">,
+    private readonly accounts: () => readonly MessengerAccountConfig[],
+    private readonly runtime_busy: () => boolean = () => false,
+  ) {}
+
+  /** QQ 与 Desktop 共用渠道资料，只提供路由和展示所需的字段。 */
+  async list_agents() {
+    return (await this.agents.list()).map(({ id, name, role }) => ({
+      agent_id: id, name, ...(role?.length ? { role } : {}),
+    }));
+  }
 
   /** 持久 Conversation 保护 Inbox/Outbox/completion/交互，连接快照覆盖配置保存与连接替换之间的窗口。 */
   async inspect(agent_id: string): Promise<AgentResourceFinding[]> {
@@ -53,7 +65,7 @@ export class MessengerAgentResources implements AgentResourceOwner {
     this.assert_available(agent_id);
     this.admissions.set(agent_id, (this.admissions.get(agent_id) ?? 0) + 1);
     try {
-      if (!(await this.context.system.list_agents()).some(agent => agent.agent_id === agent_id)) throw new Error(`Agent not found: ${agent_id}`);
+      if (!(await this.list_agents()).some(agent => agent.agent_id === agent_id)) throw new Error(`Agent not found: ${agent_id}`);
       this.assert_available(agent_id);
       return await operation();
     } finally {

@@ -72,6 +72,11 @@ export class GroupResources {
     return Promise.all(this.owner().groups.list().map(config => this.summary(config)));
   }
 
+  /** 仅检查群组登记，不读取成员或会话摘要。 */
+  async exists(id: string): Promise<boolean> {
+    return Boolean(this.owner().groups.get(id));
+  }
+
   /** 按登记身份查询，不能以当前在线成员替代已保存的成员。 */
   async get(id: string) {
     const config = this.owner().groups.get(id);

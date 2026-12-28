@@ -5,12 +5,12 @@
 import { randomBytes } from "node:crypto";
 import type { SessionDescriptor } from "@downcity/type";
 import type { BlockInteractionManagementGrant } from "@downcity/city/block";
-import type { MessengerAgentInteraction } from "@/messenger/types/MessengerInteraction.js";
-import type { MessengerInteractionBinding } from "@/messenger/types/MessengerInteractionBinding.js";
-import type { MessengerInteractionBridgeOptions } from "@/messenger/types/MessengerInteractionBridge.js";
+import type { MessengerAgentInteraction } from "../types/MessengerInteraction.js";
+import type { MessengerInteractionBinding } from "../types/MessengerInteractionBinding.js";
+import type { MessengerInteractionBridgeOptions } from "../types/MessengerInteractionBridge.js";
 import { resolve_interaction_sources } from "./MessengerInteractionSources.js";
 import { public_questions } from "./MessengerInteractionView.js";
-import { FEISHU_CARD_CALLBACK_AVAILABLE } from "@/messenger/channels/feishu/FeishuInteraction.js";
+import { FEISHU_CARD_CALLBACK_AVAILABLE } from "../channels/feishu/FeishuInteraction.js";
 
 /** 完整原始引用比较，不能只比较 interaction_id。 */
 export function same_interaction(item: MessengerAgentInteraction, binding: MessengerInteractionBinding): boolean {
@@ -41,7 +41,7 @@ export function source_valid(options: MessengerInteractionBridgeOptions, binding
 export async function interaction_bindings(options: MessengerInteractionBridgeOptions, agent_id: string, item: MessengerAgentInteraction): Promise<MessengerInteractionBinding[]> {
   const existing = options.store.interactions.list().filter((binding) => binding.agent_id === agent_id && same_interaction(item, binding));
   if (item.interaction.status !== "pending" || !item.can_respond) return existing;
-  const { grants } = await options.context.system.interaction_management_snapshot();
+  const { grants } = await options.interaction.management_snapshot();
   for (const grant of grants.filter((entry) => entry.agent_ids.includes(agent_id))) {
     const account = options.accounts().find((entry) => entry.account_id === grant.issuer && entry.provider === "telegram" && entry.enabled);
     if (!account || existing.some((binding) => binding.mode === "management" && binding.grant_id === grant.grant_id)) continue;

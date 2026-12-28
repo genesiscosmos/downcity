@@ -144,12 +144,15 @@ export interface CityAgent extends RemoteCityAgentInfo {
     /** 按原始地址归档整棵会话树；失败后使用相同的操作标识重试，默认分类为 chat。 */
     archive(input: AgentArchiveSessionInput): Promise<AgentArchiveSessionResult>;
     /** 只绑定地址；读取时才检查存在性与权限，不推断 kind 或 Workspace。 */
-    ref(id: string, type?: SessionType): Pick<CitySession, 'id' | 'type' | 'messages'>;
+    ref(id: string, type?: SessionType, options?: {
+      /** 只读取归档记录；默认只读取活动记录，两者不相互回退。 */ archived?: boolean;
+    }): Pick<CitySession, 'id' | 'type' | 'messages'>;
     /** 使用完整地址获取已有会话。 */
     get(id: string, type?: SessionType): Promise<CitySession>;
     /** 按分类查询一页会话。 */
     list(input?: Pick<AgentListSessionsInput, 'kind' | 'query' | 'limit' | 'cursor'> & {
       /** 会话分类。 */ type?: SessionType;
+      /** 仅列出归档记录，分页游标与活动列表分开使用。 */ archived?: boolean;
     }): Promise<{
       /** 当前页摘要。 */ items: CitySessionInfo[];
       /** 符合条件的总数。 */ total: number;

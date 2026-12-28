@@ -262,6 +262,7 @@ export class Agent {
       logger: this.logger,
       get_instruction_blocks: this.instruction_blocks,
       agent: this,
+      get_interaction_factory: () => this.work_host?.open_interactions,
       observe_session: (session) => this.interaction_collection.observe_session(session),
       session_class: this.session_class,
       session_composer: this.session_composer,
@@ -454,6 +455,10 @@ export class Agent {
     }
     this.host = host;
     this.work_host = work_host;
+    work_host?.bind_interaction_reader?.(query => {
+      const store = this.resolve_storage().sessions;
+      return query ? store.list_interactions(query) : store.list_pending_interactions();
+    });
     this.storage_provider = host.storage;
   }
 

@@ -4,7 +4,7 @@
  * sending 记录在重启后标为 uncertain，避免平台创建成功但本地落盘前崩溃造成重复题目。
  */
 import type { DatabaseSync } from "node:sqlite";
-import type { MessengerInteractionBinding } from "@/messenger/types/MessengerInteractionBinding.js";
+import type { MessengerInteractionBinding } from "../types/MessengerInteractionBinding.js";
 
 /** 仅持有共享连接，不负责关闭 MessengerStore。 */
 export class MessengerInteractions {

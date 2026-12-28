@@ -37,9 +37,10 @@ export class ExecutionLease {
 }
 
 /** 不提前预取流；没有消费者时租约持续存在，防止未完成响应被当作空闲。 */
-export function lease_stream<T>(stream: ReadableStream<T>, release: () => void, signal?: AbortSignal): ReadableStream<T> {
+export function lease_stream<T>(stream: ReadableStream<T>, release: () => void, signal?: AbortSignal, observe?: (item: import("node:stream/web").ReadableStreamReadResult<T>) => void): ReadableStream<T> {
   const reader = stream.getReader();
   let finished = false;
+  let cancelled = false;
   const finish = () => {
     if (finished) return;
     finished = true;
@@ -55,11 +56,13 @@ export function lease_stream<T>(stream: ReadableStream<T>, release: () => void, 
       if (finished) { controller.close(); return; }
       try {
         const item = await reader.read();
+        // 取消也能让在途 read 返回 done，不能当作自然完成。
+        if (observe && !cancelled && !signal?.aborted) observe(item);
         if (item.done) { finish(); controller.close(); }
         else controller.enqueue(item.value);
       } catch (error) { finish(); controller.error(error); }
     },
-    async cancel(reason) { try { await reader.cancel(reason); } finally { finish(); } },
+    async cancel(reason) { cancelled = true; try { await reader.cancel(reason); } finally { finish(); } },
   }, { highWaterMark: 0 });
 }
 

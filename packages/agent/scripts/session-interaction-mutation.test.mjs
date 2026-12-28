@@ -303,3 +303,24 @@ test("历史 pending 没有原运行 waiter 时 can_respond 为 false，读取�
     assert.equal(item.interaction.status, "pending");
   } finally { collection.dispose(); }
 });
+
+test('同一工具等待最后一个回答，拒绝原子关闭其他请求', async () => {
+  for (const outcome of ['resolved', 'denied']) {
+    const { state, read_tool } = create_writer_fixture();
+    await state.request_interaction(create_question_request('first'));
+    await state.request_interaction(create_question_request('second'));
+    assert.equal(state.blocked_on_user('turn-1'), true);
+    assert.equal(state.blocked_on_user('another-turn'), false);
+    await state.resolve_interaction('first', {type:'question', outcome, payload:{}});
+    if (outcome === 'resolved') {
+      assert.equal(read_tool().state, 'waiting-user');
+      await state.resolve_interaction('second', {type:'question', outcome, payload:{}});
+      assert.equal(read_tool().state, 'running');
+    } else {
+      assert.equal(read_tool().state, 'failed');
+      assert.equal(read_tool().interactions[1].status, 'cancelled');
+    }
+    assert.equal(state.blocked_on_user('turn-1'), false);
+    assert.deepEqual(state.list_pending_interactions(), []);
+  }
+});

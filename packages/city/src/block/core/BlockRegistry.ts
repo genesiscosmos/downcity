@@ -29,6 +29,7 @@ import type {
   PipelineHook,
 } from "@downcity/type";
 import { compile_block_tool, compile_session_hooks, event_summaries, to_action_summary, session_denial } from "./BlockCompiler.js";
+import type { ServiceCall } from "../authoring/ServiceCall.js";
 import { execute_block_action } from "@/block/core/BlockActionExecution.js";
 import { assert_public_execution_input } from "./BlockPrivateValues.js";
 import type {
@@ -460,6 +461,19 @@ export class BlockRegistry {
     action: string;
     payload?: JsonValue;
   }): Promise<BlockActionResult<JsonValue>> {
+    const site = params.execution_context ? { ...params.site, ...params.execution_context } : params.site;
+    if ('caller_block' in site) return { success: false, error: 'invalid_block_caller' };
+    return this.dispatch({ ...params, site });
+  }
+
+  /** 内部实例入口；来源只由注册时的闭包提供，不合并业务参数。 */
+  async dispatch(params: {
+    /** 当前 City 的执行宿主。 */ host: BlockRuntimeHost;
+    /** Agent 调用或由实例绑定的后台调用。 */ site: BlockCallSite | ServiceCall;
+    /** 目标实例名。 */ block: string;
+    /** 目标公开方法。 */ action: string;
+    /** 未解析的业务参数。 */ payload?: JsonValue;
+  }): Promise<BlockActionResult<JsonValue>> {
     try {
       if (normalize_block_name(params.block) !== "shell") assert_public_execution_input({
         block: params.block,
@@ -489,7 +503,7 @@ export class BlockRegistry {
       };
     }
 
-    const site = params.execution_context ? { ...params.site, ...params.execution_context } : params.site;
+    const site = params.site;
     const denied = session_denial(record.block, site.session_kind);
     if (denied) return { success: false, message: denied, error: denied };
     const actions = record.block.actions;
@@ -513,7 +527,8 @@ export class BlockRegistry {
     if (path.some(item => item.read_only) && !current.read_only) return { success: false, error: "block_read_only" };
     return await this.calls.run([...path, current], async () => {
       try {
-        if (path.length && record.block.availability) {
+        if ('caller_block' in site && record.block.availability) return { success: false, error: 'block_agent_context_required' };
+        if (!('caller_block' in site) && path.length && record.block.availability) {
           const state = await this.availability(params.host, site, key);
           if (!state.available) return { success: false, error: state.reasons.join("; ") || "Block unavailable" };
           if (this.records.get(key) !== record) return { success: false, error: "block_instance_changed" };

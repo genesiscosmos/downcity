@@ -267,16 +267,8 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     if (!session_id) {
       throw new Error("archive_session requires a non-empty id");
     }
-    const payload = await this.read_http_json<{
-      success?: boolean;
-      error?: string;
-      session_id?: string;
-      archived_at?: number;
-      operation_id?: string;
-      root_session_id?: string;
-      plan_fingerprint?: string;
-      changed?: boolean;
-    }>(
+    // 归档部分完成时，即使 HTTP 失败也要保留宿主返回的原计划恢复句柄。
+    const response = await this.send(
       this.session_url(session_id, input.type || SESSION_TYPE_WORK, "/archive"),
       {
         method: "POST",
@@ -284,8 +276,12 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
         body: JSON.stringify({ operation_id: input.operation_id, root_session_id: input.root_session_id }),
       },
     );
-    if (!payload.success || !payload.session_id) {
-      throw Object.assign(new Error(String(payload.error || "Remote session archive failed")), {
+    const payload = (await response.json().catch(() => null) ?? {}) as Partial<AgentArchiveSessionResult> & {
+      /** 宿主确认原计划执行成功。 */ success?: boolean;
+      /** 宿主返回的归档失败原因。 */ error?: string;
+    };
+    if (!response.ok || !payload.success || !payload.session_id) {
+      throw Object.assign(new Error(String(payload.error || `Remote session archive failed (HTTP ${response.status})`)), {
         operation_id: payload.operation_id ?? input.operation_id, root_session_id: payload.root_session_id ?? input.root_session_id,
         plan_fingerprint: payload.plan_fingerprint,
       });

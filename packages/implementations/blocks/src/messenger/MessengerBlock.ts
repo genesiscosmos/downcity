@@ -104,6 +104,7 @@ export class MessengerBlock extends Block {
   }
 
   @action({
+    name: "context",
     description: "Read the current external chat conversation context.",
     returns:
       "conversation_id, account_id, external_chat_id, chat_type, thread_id, title, "
@@ -112,7 +113,7 @@ export class MessengerBlock extends Block {
     input_schema: session_input,
     result: "full",
   })
-  context(input: z.infer<typeof session_input>, context: BlockContext): BlockActionResult {
+  conversation_context(input: z.infer<typeof session_input>, context: BlockContext): BlockActionResult {
     const session_id = input.session_id || context.snapshot.session_id || "";
     const conversation = session_id
       ? this.require_runtime().store.get_conversation_by_session(session_id)
@@ -226,10 +227,13 @@ export class MessengerBlock extends Block {
   async initialize(context: BlockLifecycleContext): Promise<void> {
     context.abort_signal.throwIfAborted();
     const config = read_messenger_accounts_config(context.config.get());
-    const runtime = new MessengerRuntime(context);
+    const { agents, blocks } = this.city;
+    const interaction = blocks.interaction;
+    if (!interaction) throw new Error('messenger_interaction_unavailable');
+    const runtime = new MessengerRuntime(context, agents, interaction);
     this.runtime = runtime;
     const management = new MessengerInteractionManagement(context, runtime.agent_resources);
-    this.release_management = context.system.register_interaction_management(management);
+    this.release_management = interaction.register_management(management, () => runtime.drain_interactions());
     for (const action_id of ["interactions.grant", "interactions.revoke"]) {
       context.block.action({ id: action_id, run: async input => await management.invoke(action_id, input) as import("@downcity/city/block").BlockJsonValue });
     }

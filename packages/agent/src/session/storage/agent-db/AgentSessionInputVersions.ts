@@ -32,8 +32,11 @@ export function read_session_input_versions(owner: SessionSqlOwner, session_id: 
     const messages: SessionInputMessageVersion[] = [];
     const paths = new Set<string>();
     let current: SessionInputMessageVersion | undefined;
-    let has_pending_interactions = false;
-    const rows = database.prepare(`SELECT p.message_id, p.part_id, p.sequence, p.step_id, p.type, p.content
+    const has_pending_interactions = Boolean(database.prepare(`SELECT 1 FROM session_interactions
+      WHERE session_key = ? AND status = 'pending' LIMIT 1`).get(record.session_key));
+    const rows = database.prepare(`SELECT p.message_id, p.part_id, p.sequence, p.step_id, p.type, p.content,
+        CASE WHEN p.type = 'tool' THEN (SELECT json_group_array(i.snapshot ORDER BY i.position)
+          FROM session_interactions i WHERE i.session_key = p.session_key AND i.part_id = p.part_id) END AS snapshots
       FROM message_parts AS p JOIN messages AS m USING(session_key, message_id)
       WHERE p.session_key = ? AND p.type NOT IN ('error', 'data')
       ORDER BY m.sequence, p.sequence`).iterate(record.session_key);
@@ -41,7 +44,13 @@ export function read_session_input_versions(owner: SessionSqlOwner, session_id: 
       const message_id = String(row.message_id);
       const part_id = String(row.part_id);
       const type = String(row.type);
-      const content = String(row.content);
+      let content = String(row.content);
+      if (row.snapshots && row.snapshots !== "[]") {
+        const tool = JSON.parse(content);
+        delete tool.interaction_ids;
+        tool.interactions = JSON.parse(String(row.snapshots)).map((item: string) => JSON.parse(item));
+        content = JSON.stringify(tool);
+      }
       if (type !== "action") {
         if (current?.message_id !== message_id) {
           current = { message_id, parts: [] };
@@ -57,10 +66,6 @@ export function read_session_input_versions(owner: SessionSqlOwner, session_id: 
       if (type !== "text" && type !== "reasoning") {
         const parsed = JSON.parse(content) as Record<string, unknown>;
         collect_attachment_paths({ ...parsed, type }, paths);
-        if (type === "tool" && Array.isArray(parsed.interactions)
-          && parsed.interactions.some(item => item && typeof item === "object" && item.status === "pending")) {
-          has_pending_interactions = true;
-        }
       }
     }
     return { messages, attachment_paths: [...paths], has_pending_interactions };

@@ -2,7 +2,7 @@
  * ask_user 可选 Tool。
  *
  * 该 Tool 只负责把模型的结构化 Tool Call 映射到当前 Session 的 Question
- * Interaction。Session 是交互状态和生命周期的唯一拥有者；Tool 等待 Session 返回终态，
+ * Interaction。Tool 等待交互分区提交终态，
  * 再把普通答案或私密变量引用作为 Tool Result 交回同一 Turn 的后续模型 Step。
  *
  * Interaction 的 `payload` 由生产者解释，所以问题与回答的校验都在这里：入参先过

@@ -38,7 +38,7 @@ export class TownModels {
   private catalogs = new WeakMap<TownConnectionState, TownModelCatalogState>();
   private readonly jobs: TownImageJobs;
 
-  constructor(private readonly connections: TownConnections, options: TownOptions = {}) {
+  constructor(private readonly connections: TownConnections, private readonly options: TownOptions = {}) {
     this.jobs = new TownImageJobs(connections, options);
   }
 
@@ -110,16 +110,26 @@ export class TownModels {
       stream: async (call: ModelCall, signal?: AbortSignal): Promise<ReadableStream<ModelStreamEvent>> => {
         const execution_signal = combine_signals(options.signal, signal);
         execution_signal?.throwIfAborted();
+        const notify = this.options.on_model_success;
+        let successful = false;
+        let failed = false;
+        const observe = notify && ((item: import("node:stream/web").ReadableStreamReadResult<ModelStreamEvent>) => {
+          if (item.done) {
+            // 展示记录失败不能使已成功的付费执行被重试。
+            if (successful && !failed) try { notify(reference, binding_id); } catch { /* 非关键同步 */ }
+          } else if (item.value.type === "model_error") failed = true;
+          else if (item.value.type === "model_finish") successful = ["stop", "length", "tool_call"].includes(item.value.finish_reason);
+        });
         if ("client" in reference) {
           const entry = this.require_direct(reference);
           if (entry.binding_id !== binding_id) throw new TownError("town_model_identity_confirmation_required");
           const release = entry.gate.acquire();
-          try { return lease_stream(await entry.registration.client.stream(call, execution_signal), release, execution_signal); }
+          try { return lease_stream(await entry.registration.client.stream(call, execution_signal), release, execution_signal, observe); }
           catch (error) { release(); throw error; }
         }
         return this.execute(reference, binding_id, "stream", async (state, original_model_id, release) => {
           const stream = await state.user.ai.model(original_model_id).stream(call, execution_signal);
-          return lease_stream(stream, release, execution_signal);
+          return lease_stream(stream, release, execution_signal, observe);
         }, true, execution_signal);
       },
     });

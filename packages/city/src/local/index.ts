@@ -17,7 +17,8 @@ export { UserRepository, LOCAL_USER_ID } from "./repositories/UserRepository.js"
 export type { LocalUser } from "./repositories/UserRepository.js";
 
 export { CityTokenRepository } from "./repositories/CityTokenRepository.js";
-export type { CityTokenScope, CityTokenSummary, CityTokenConfig, IssuedCityToken } from "./types/CityToken.js";
+export { city_token_permissions } from "./types/CityToken.js";
+export type { CityTokenGrants, CityTokenPermission, CityTokenScope, CityTokenSummary, CityTokenConfig, IssuedCityToken } from "./types/CityToken.js";
 
 export { LocalDatabase } from "./database/LocalDatabase.js";
 export { AgentMainWorkspaces, get_agent_main_workspace_id, get_agent_main_workspace_path } from "./runtime/AgentMainWorkspace.js";
@@ -82,7 +83,7 @@ export { read_block_manifest, resolve_block_entry } from "./blocks/BlockManifest
 export type { BlockManifest } from "./blocks/BlockManifest.js";
 
 export { local_agent_profiles } from './runtime/LocalResources.js';
-export { create_local_agent, resolve_local_agent_model } from './runtime/AgentAssembly.js';
+export { create_local_agent, create_local_workspace, resolve_local_agent_model } from './runtime/AgentAssembly.js';
 export { create_local_data, open_local_host_data, with_local_data } from './runtime/LocalData.js';
 export { LocalTownHost } from './runtime/LocalTownHost.js';
 export type { LocalHostOptions, LocalCityData } from './types/LocalHost.js';
@@ -90,3 +91,24 @@ export type { LocalHostOptions, LocalCityData } from './types/LocalHost.js';
 export { agent_models } from './repositories/AgentModels.js';
 
 export { session_tool_summary } from "./resources/SessionTools.js";
+
+/** 两种本地宿主使用相同的恢复顺序、扩展调度和管理通道。 */
+export { activate_local_host } from './runtime/HostStartup.js';
+export { StartupGate, guard_local_resources } from './runtime/StartupGate.js';
+export { initialize_local_blocks } from './runtime/BlockInitialization.js';
+export { LocalBlockStartup } from './runtime/LocalBlockStartup.js';
+export { create_startup_timer } from './runtime/StartupWork.js';
+export { create_local_owner } from './runtime/LocalOwner.js';
+export { session_interaction_id } from '../city/block/builtin/interaction/InteractionBlock.js';
+export { builtin_catalog } from './resources/BuiltinBlocks.js';
+export type { TownCreditCardSummary, TownCreditsSummary, TownUsageDay, TownAccountResources } from "./types/TownAccountResources.js";
+export { TownLoginTransaction } from './runtime/TownLoginTransaction.js';
+export { TownLogins } from './runtime/TownLogins.js';
+export type { TownLoginCallback, TownLoginStartInput, TownLoginStatus, TownLoginStartResult, TownLoginResult } from './types/TownLogin.js';
+export type * from './types/LocalDowntown.js';
+export { LocalDowntowns } from './runtime/LocalDowntowns.js';
+
+export type { CityRemoteConfig, CityRemoteState } from './types/CityRemote.js';
+export type { SessionShell, SessionShellAddress, SessionShellOutput } from './types/SessionShell.js';
+
+export { public_settings, type DesktopEvent } from './resources/DesktopEvents.js';

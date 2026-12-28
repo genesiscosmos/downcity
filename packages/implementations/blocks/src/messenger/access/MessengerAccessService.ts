@@ -1,13 +1,13 @@
 /** 每个账号只有一份聊天策略。连接器核实身份，宿主完成配对；交互复核不创建配对码。 */
 import { is_model_reference } from "@downcity/type";
-import { can_message, is_messenger_access_mode } from "@/messenger/types/MessengerAccess.js";
+import { can_message, is_messenger_access_mode } from "../types/MessengerAccess.js";
 import path from "node:path";
 import { MessengerAccessStore } from "./MessengerAccessStore.js";
 import type {
   MessengerAccessAccount, MessengerAccessDecision, MessengerAccessIdentityInput,
   MessengerAccessPolicy, MessengerAccessScope, MessengerAccessServiceOptions, MessengerAccessSnapshot,
-} from "@/messenger/types/MessengerAccess.js";
-import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
+} from "../types/MessengerAccess.js";
+import type { MessengerDispatchChannel } from "../types/MessengerDispatcher.js";
 
 const CHANNELS: MessengerDispatchChannel[] = ["telegram", "feishu", "wechat", "qq"];
 

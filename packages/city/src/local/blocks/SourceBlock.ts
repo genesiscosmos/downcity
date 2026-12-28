@@ -72,7 +72,7 @@ export class SourceBlock implements BlockDefinition {
         const release = this.gate.acquire(`block:${this.name}:background`, false);
         try { return await context.block.background(operation); } finally { release(); }
       },
-      action: (action) => context.block.action({ ...action, run: (input) => wrap(() => action.run(input), `block:${this.name}:host:${action.id}`)() }),
+      action: (action) => context.block.action({ ...action, run: (input, host) => wrap(() => action.run(input, host), `block:${this.name}:host:${action.id}`)() }),
       config_action: (action) => context.block.config_action({ ...action, run: (input, config) => wrap(() => action.run(input, config), `block:${this.name}:config:${action.id}`)() }),
     } });
   }

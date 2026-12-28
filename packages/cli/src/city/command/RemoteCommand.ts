@@ -92,6 +92,9 @@ export function register_city_remote_command(program: Command): void {
     .option("--name <name>", "连接凭据名称")
     .option("--agents <ids>", "逗号分隔的 Agent IDs")
     .option("--all-agents", "允许全部现有和未来 Agents")
+    .option("--permissions <operations>", "City 权限，逗号分隔 agents.create、blocks.list、workspaces.list；none 清空")
+    .option("--workspaces <ids>", "允许创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--records <scopes>", "可读取 Records 的 scope，逗号分隔；none 清空")
     .option("--expires-at <iso>", "含时区的到期日期")
     .option("--never-expires", "永不过期")
     .action((_options: unknown, command: Command) => create_remote_code(command));

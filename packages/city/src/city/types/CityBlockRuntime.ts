@@ -5,6 +5,7 @@
  * 不属于用户公开 API。
  */
 
+import type { InteractionHost } from "../../block/authoring/InstanceSecrets.js";
 import type { Logger } from "@downcity/agent";
 import type { BlockTown } from "@/block/types/BlockTown.js";
 import type { CityRuntimeAccess } from "@/city/types/CityRuntimeAccess.js";
@@ -19,7 +20,9 @@ import type { CityBlockHost } from "@/city/types/CityBlock.js";
 import type { StorageProvider } from "@/workspace/index.js";
 
 /** City Block Runtime 创建参数。 */
-export interface CityBlockRuntimeOptions {
+export interface CityBlockRuntimeOptions extends InteractionHost {
+  /** 本 City 唯一的交互服务，渠道授权随实例撤销。 */
+  readonly interaction: import('../block/builtin/interaction/InteractionBlock.js').InteractionBlock;
   /** 仅对动作执行校验当前 Session 的交付归属，系统提示、读取配置等路径不触发。 */
   readonly check_action?: (block: string, action: string, site: import("@/block/index.js").BlockCallSite) => Promise<void>;
   /** Block 发布或撤销后，让 Agent 重新检查依赖的观察来源。 */

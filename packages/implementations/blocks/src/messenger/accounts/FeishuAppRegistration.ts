@@ -8,19 +8,19 @@
  * - 同一时间只保留一个待完成会话，避免上一次轮询在后台长期空转。
  */
 
-import { generate_id } from "@downcity/agent";
-import { render_qr_code_data_url } from "@/messenger/accounts/QrCodeDataUrl.js";
-import { loadFeishuSdk } from "@/messenger/channels/feishu/FeishuSdk.js";
+import { generate_id } from "@downcity/city/block";
+import { render_qr_code_data_url } from "./QrCodeDataUrl.js";
+import { loadFeishuSdk } from "../channels/feishu/FeishuSdk.js";
 import type {
   FeishuSdkAppAddons,
   FeishuSdkQrCodeInfo,
   FeishuSdkRegisterAppResult,
   FeishuSdkRegistrationUserInfo,
-} from "@/messenger/channels/feishu/types/FeishuSdk.js";
+} from "../channels/feishu/types/FeishuSdk.js";
 import type {
   FeishuAppRegistrationState,
   FeishuAppRegistrationView,
-} from "@/messenger/types/FeishuAppRegistration.js";
+} from "../types/FeishuAppRegistration.js";
 
 /** 注册会话 ID 前缀。 */
 const REGISTRATION_ID_PREFIX = "feishu_app_registration";

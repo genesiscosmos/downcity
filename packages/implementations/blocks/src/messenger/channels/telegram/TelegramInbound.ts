@@ -6,7 +6,9 @@
  * - 不承担授权、命令分发、消息入队等主流程职责。
  */
 
-import type { TelegramAttachmentType, TelegramUpdate } from "./Shared.js";
+import type { InboundFile } from "../../runtime/InboundFiles.js";
+import type { TelegramApiClient } from "./ApiClient.js";
+import type { TelegramUpdate } from "./Shared.js";
 
 /**
  * 构建 lane 维度 chat_key。
@@ -83,85 +85,22 @@ export function stripTelegramBotMention(
   return text.replace(re, " ").replace(/\s+/g, " ").trim();
 }
 
-/**
- * 保存入站附件到本地缓存。
- */
+/** Telegram 每条消息只有一种主媒体；photo 数组是同一照片的多个尺寸。 */
 export async function saveTelegramIncomingAttachments(params: {
-  downloader: {
-    downloadTelegramFile: (
-      fileId: string,
-      suggestedName?: string,
-    ) => Promise<string>;
-  };
+  /** 下载到当前账号的私有暂存目录。 */
+  downloader: Pick<TelegramApiClient, "downloadTelegramFile">;
+  /** Telegram 入站消息，不包含引用消息的媒体。 */
   message: TelegramUpdate["message"];
-}): Promise<Array<{ type: TelegramAttachmentType; path: string; desc?: string }>> {
-  const message = params.message;
+}): Promise<InboundFile[]> {
+  const { message, downloader } = params;
   if (!message) return [];
-
-  const items: Array<{
-    type: TelegramAttachmentType;
-    fileId: string;
-    fileName?: string;
-    desc?: string;
-  }> = [];
-
-  if (message.document?.file_id) {
-    items.push({
-      type: "document",
-      fileId: message.document.file_id,
-      fileName: message.document.file_name,
-      desc: message.document.file_name,
-    });
-  }
-
-  const bestPhotoId = pickBestTelegramPhotoFileId(message.photo);
-  if (bestPhotoId) {
-    items.push({
-      type: "photo",
-      fileId: bestPhotoId,
-      fileName: "photo.jpg",
-      desc: "photo",
-    });
-  }
-
-  if (message.voice?.file_id) {
-    items.push({
-      type: "voice",
-      fileId: message.voice.file_id,
-      fileName: "voice.ogg",
-      desc: "voice",
-    });
-  }
-
-  if (message.audio?.file_id) {
-    items.push({
-      type: "audio",
-      fileId: message.audio.file_id,
-      fileName: message.audio.file_name || "audio",
-      desc: message.audio.file_name || "audio",
-    });
-  }
-
-  if (message.video?.file_id) {
-    items.push({
-      type: "video",
-      fileId: message.video.file_id,
-      fileName: message.video.file_name || "video.mp4",
-      desc: message.video.file_name || "video",
-    });
-  }
-
-  if (items.length === 0) return [];
-
-  const out: Array<{ type: TelegramAttachmentType; path: string; desc?: string }> = [];
-  for (const item of items) {
-    const saved = await params.downloader.downloadTelegramFile(
-      item.fileId,
-      item.fileName,
-    );
-    out.push({ type: item.type, path: saved, desc: item.desc });
-  }
-  return out;
+  const photo_id = pickBestTelegramPhotoFileId(message.photo);
+  if (photo_id) return [await downloader.downloadTelegramFile(photo_id, "photo.jpg", "image/jpeg")];
+  const media = message.document ?? message.voice ?? message.audio ?? message.video;
+  if (!media?.file_id) return [];
+  const filename = message.document?.file_name || message.audio?.file_name || message.video?.file_name
+    || (message.voice ? "voice.ogg" : undefined);
+  return [await downloader.downloadTelegramFile(media.file_id, filename, media.mime_type)];
 }
 
 /**

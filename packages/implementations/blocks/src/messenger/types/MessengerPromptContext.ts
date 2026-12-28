@@ -7,7 +7,7 @@
  * - 所有字段均保持可序列化，便于 context part 组装与诊断链路复用。
  */
 
-import type { MessengerDispatchChannel } from "@/messenger/types/MessengerDispatcher.js";
+import type { MessengerDispatchChannel } from "./MessengerDispatcher.js";
 
 /**
  * 当前 messenger 环境输入。

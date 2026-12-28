@@ -73,10 +73,10 @@ export interface BlockInteractionManagementAuthority {
 
 /** 受信 Messenger 生命周期使用的宿主入口；没有授权写入能力。 */
 export interface BlockInteractionManagementHost {
-  /** 仅 Messenger 生命周期登记领域事实源；释放时必须撤销。 */
-  register_interaction_management(authority: BlockInteractionManagementAuthority): () => void;
+  /** 登记 Messenger 事实源和幂等的交互停止回调。City 释放 Agent 前等待回调，Block 最终释放时撤销登记。 */
+  register_management(authority: BlockInteractionManagementAuthority, drain: () => Promise<void>): () => void;
   /** 记录平台认证身份并签发短生命周期对象能力；来源问答只允许精确绑定的公开问题。 */
-  create_interaction_actor(input: {
+  create_actor(input: {
     /** 复用 Messenger Access 已观测的稳定 Principal ID。 */
     principal_id: string;
     /** 来自平台认证事件的身份，由 Connector 提取。 */
@@ -85,9 +85,9 @@ export interface BlockInteractionManagementHost {
     source?: { /** 原请求所属 Agent。 */ agent_id: string; /** 原请求完整引用。 */ reference: BlockInteractionReference };
   }): Promise<BlockInteractionActor>;
   /** 读取 Messenger 持有的当前管理授权，读取不会创建管理权限。 */
-  interaction_management_snapshot(): Promise<BlockInteractionManagementSnapshot>;
+  management_snapshot(): Promise<BlockInteractionManagementSnapshot>;
   /** 检查当前管理范围与 canonical 请求，生成完整审批展示；无接收人时仅提供宿主提示。 */
-  present_agent_interaction(input: {
+  present(input: {
     /** 原请求所属 Agent。 */
     agent_id: string;
     /** 完整原请求引用。 */

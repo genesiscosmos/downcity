@@ -3,6 +3,8 @@ import { agent_models } from '../repositories/AgentModels.js';
 import type { Town } from '../../index.js';
 import { SshWorkspace } from '@downcity/workspace-ssh';
 import type { WorkspaceRuntime } from '@downcity/type/workspace';
+import { stat } from 'node:fs/promises';
+import { ResourceError } from '../resources/ResourceError.js';
 import { resolve_workspace_ssh_access, resolve_local_agent_env, type LocalAgentConfig, type LocalWorkspaceConfig } from '../product.js';
 import type { LocalHostOptions } from '../types/LocalHost.js';
 import type { LocalBlockPlatform } from '../blocks/LocalBlockPlatform.js';
@@ -45,19 +47,28 @@ export function assemble_agent(config: LocalAgentConfig, blocks: LocalBlockPlatf
   });
 }
 
+/** 登记与挂载不证明目录仍存在。SSH 路径只能由远端检查。 */
+export async function require_project_directory(config: LocalWorkspaceConfig): Promise<void> {
+  if (config.source?.kind === 'ssh') return;
+  const directory = await stat(config.workspace_path).catch(() => undefined);
+  if (!directory?.isDirectory()) throw new ResourceError('workspace_missing', 'Workspace directory is unavailable', 4);
+}
+
 /** 创建 Workspace 与其显式注入 Sandbox Provider 的 Shell。 */
 export async function create_local_workspace(
   config: LocalWorkspaceConfig,
   root_path: string,
   create_sandbox_provider: LocalHostOptions["create_sandbox_provider"],
+  process_env: NodeJS.ProcessEnv = process.env,
 ): Promise<WorkspaceRuntime> {
   if (config.source?.kind === "ssh") return new SshWorkspace({ id: config.workspace_id, name: config.name, host: config.source.host, root_path: config.workspace_path, canonical_root: true });
+  await require_project_directory(config);
   const ssh = await resolve_workspace_ssh_access(root_path, config);
   return new Workspace({
     id: config.workspace_id,
     name: config.name,
     path: config.workspace_path,
-    env: reload_workspace_env(config.workspace_path, root_path),
+    env: reload_workspace_env(config.workspace_path, root_path, process_env),
     shell: new Shell({
       sandbox_provider: create_sandbox_provider(ssh),
     }),
@@ -104,11 +115,12 @@ export function create_agent_tools(): NonNullable<AgentOptions["tools"]> {
 export function reload_workspace_env(
   workspace_path: string,
   root_path: string,
+  process_env: NodeJS.ProcessEnv = process.env,
 ): Record<string, string> {
   return resolve_local_agent_env({
     root_path,
     workspace_path,
-    process_env: process.env,
+    process_env,
     home_path: os.homedir(),
   });
 }

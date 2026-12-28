@@ -3,6 +3,7 @@
  * 不加载文件、不生成代码，也不决定宿主或 Worker 的执行权限。
  */
 import ts from "typescript";
+import { SESSION_HOOK_POINTS as points } from "@downcity/type";
 import { service_signature } from "./ServiceSignature.js";
 import { literal } from "../projects/ProjectViews.js";
 import { z } from "zod";
@@ -24,6 +25,20 @@ const reserved = new Set<string>(["city", "connect", "request", "then", "prototy
   http: true, session_hooks: true, blocked_session_kinds: true, resolves: true,
   system: true, agent_resources: true, renderers: true, summarize: true,
 } satisfies Record<keyof BlockDefinition, true>)]);
+
+/** 与 Hook.ts 使用同一检查点目录。审批只展示字面量，绝不执行装饰器或求值选项。 */
+export function hook_signature(method: string, call: ts.CallExpression) {
+  const [first, options] = call.arguments;
+  const point = first && ts.isStringLiteral(first) && Object.values(points).find(value => value === first.text);
+  if (!point || call.arguments.length !== (point === points.turn_committed ? 2 : 1))
+    throw new Error(`block_hook_invalid: ${method}`);
+  if (point !== points.turn_committed) return { method, point };
+  const field = options && ts.isObjectLiteralExpression(options) && options.properties.length === 1 && options.properties[0];
+  if (!field || !ts.isPropertyAssignment(field) || !(ts.isIdentifier(field.name) || ts.isStringLiteral(field.name))
+    || field.name.text !== "handler_id" || !ts.isStringLiteral(field.initializer) || !field.initializer.text.trim())
+    throw new Error(`block_hook_handler_required: ${method}`);
+  return { method, point, handler_id: field.initializer.text.trim() };
+}
 
 /** 仅允许 initialize 顶层的一次固定连接。实际网络参数完全来自此静态快照。 */
 function socket_signature(cls: ts.ClassDeclaration) {
@@ -86,13 +101,17 @@ function action_options(method: ts.MethodDeclaration, decorator: ts.Decorator, f
 export function inspect_block(
   cls: ts.ClassDeclaration,
   checker: ts.TypeChecker,
-  mode: "new" | "approved",
+  target: "native" | {
+    /** 仅恢复已批准的 Worker 时允许省略常驻 Action 的访问声明。 */
+    worker: "new" | "approved";
+  },
   sources: ReadonlySet<ts.SourceFile> = new Set([cls.getSourceFile()]),
 ) {
   if (!cls.name) throw new Error("block_entry_required: named class required");
   const file = cls.getSourceFile();
   const service = service_signature(cls, checker, reserved, sources);
   const methods: BlockMethod[] = [];
+  const hooks: ReturnType<typeof hook_signature>[] = [];
   for (const method of cls.members) {
     if (ts.isPropertyDeclaration(method) || (ts.isMethodDeclaration(method) && ts.isIdentifier(method.name)
       && ["initialize", "dispose"].includes(method.name.text))) continue;
@@ -103,6 +122,15 @@ export function inspect_block(
     const decorators = ts.getDecorators(method) ?? [];
     if (!decorators.length) continue;
     const name = method.name.text;
+    const call = decorators[0]!.expression;
+    if (target === "native" && ts.isCallExpression(call) && ts.isIdentifier(call.expression) && call.expression.text === "hook") {
+      if (decorators.length !== 1) throw new Error(`block_hook_invalid: ${name}`);
+      const hook = hook_signature(name, call);
+      if (hook.handler_id && hooks.some(item => item.handler_id === hook.handler_id))
+        throw new Error(`block_hook_duplicate_handler: ${hook.handler_id}`);
+      hooks.push(hook);
+      continue;
+    }
     if (decorators.length !== 1 || !/^[a-z][a-z0-9_]{0,47}$/u.test(name) || method.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)) throw new Error(`block_public_action_required: ${name}`);
     const read = shape_reader(checker, sources);
     const settings = action_options(method, decorators[0]!, file);
@@ -115,12 +143,12 @@ export function inspect_block(
     });
     const result = checker.getReturnTypeOfSignature(checker.getSignatureFromDeclaration(method)!);
     // 仅恢复已批准快照时沿用历史默认值，新源码不再猜测常驻方法的访问性质。
-    if (service.persistent && !settings.access && mode === "new")
+    if (service.persistent && !settings.access && (target === "native" || target.worker === "new"))
       throw new Error(`block_access_required: ${name} requires @action({ access: "read" }) or explicit write access`);
-    if (!service.persistent && settings.access === "write") throw new Error(`block_stateless_write_unsupported: ${name}`);
+    if (target !== "native" && !service.persistent && settings.access === "write") throw new Error(`block_stateless_write_unsupported: ${name}`);
     methods.push({ name, ...settings, access: settings.access ?? "read", parameters, result: read(checker.getAwaitedType(result) ?? result, `${name}.result`) });
   }
   if (service.persistent && methods.some(method => method.http)) throw new Error("block_service_http_unsupported");
-  if ((!methods.length && !service.events.length) || methods.length > 8) throw new Error("block_action_count_invalid");
-  return { title: cls.name.text, methods, ...service, socket: socket_signature(cls) };
+  if ((!methods.length && !service.events.length && !hooks.length) || (target !== "native" && methods.length > 8)) throw new Error("block_action_count_invalid");
+  return { title: cls.name.text, methods, hooks, ...service, socket: socket_signature(cls) };
 }

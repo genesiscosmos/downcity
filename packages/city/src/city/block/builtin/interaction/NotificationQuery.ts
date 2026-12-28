@@ -1,6 +1,6 @@
 /** 通知只读投影：按实际引用解析来源，原 Interaction 和阅读状态各自保持唯一拥有者。 */
 import type { AgentInteraction } from "@downcity/agent";
-import type { BlockLifecycleContext, BlockNotificationTarget, BlockNotificationResolution } from "@downcity/city/block";
+import type { BlockLifecycleContext, BlockNotificationTarget, BlockNotificationResolution } from "@/block/index.js";
 import type { NotificationInteractionItem, NotificationListResult, NotificationAttention } from "./types/NotificationRenderer.js";
 import { NotificationStore } from "./NotificationStore.js";
 import { notification_interaction_key, notification_source_key } from "./NotificationIdentity.js";
@@ -13,7 +13,7 @@ export class NotificationQuery {
   constructor(private readonly context: BlockLifecycleContext, private readonly store: NotificationStore) {}
 
   /** 每次只读实际通知和请求引用；查询不修改通知文件或阅读版本。 */
-  async snapshot(revision: number): Promise<NotificationListResult> {
+  async snapshot(revision: number, confirmations: NotificationListResult["confirmations"]): Promise<NotificationListResult> {
     const agents = await this.context.system.list_agents();
     const agent_ids = new Set(agents.map(agent => agent.agent_id));
     const unavailable_agents = new Set<string>();
@@ -78,10 +78,10 @@ export class NotificationQuery {
         availability: item.availability, target: item.target, title: item.session_title || request.title || "等待你的回应", created_at: request.created_at });
     }
     notifications.sort((left, right) => right.created_at - left.created_at || left.notification_id.localeCompare(right.notification_id));
-    const pending_request_count = notifications.filter(item => item.kind === "request").length;
+    const pending_request_count = confirmations.length + notifications.filter(item => item.kind === "request").length;
     const unread_updates = items.filter(item => item.scope === "inbox" && !item.read);
     const unread_failure_count = unread_updates.filter(item => item.outcome === "failure").length;
-    return { revision, pending_request_count, unread_update_count: unread_updates.length, unread_failure_count,
+    return { revision, confirmations, pending_request_count, unread_update_count: unread_updates.length, unread_failure_count,
       badge_count: pending_request_count + unread_failure_count, notifications, items, interactions,
       agent_names: Object.fromEntries(agents.map(agent => [agent.agent_id, agent.name])),
       unavailable_agents: [...unavailable_agents], unavailable_groups: [...unavailable_groups] };

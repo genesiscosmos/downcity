@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { NotificationBlock } from '../bin/notification/NotificationBlock.js';
+import { InteractionBlock } from "../../../city/bin/city/block/builtin/interaction/InteractionBlock.js";
 import { LocalStorageProvider } from '@downcity/city';
 import { CityNotifications } from '../../../city/bin/city/block/CityNotifications.js';
 import { LocalGroupSessionStore } from '../../../agent/bin/group/storage/LocalGroupSessionStore.js';
@@ -45,7 +45,7 @@ function fixture(context, agent_count = 10) {
   }));
   const notifications = new CityNotifications();
   const actions = new Map();
-  const block = new NotificationBlock();
+  const block = new InteractionBlock(new Map()).definition;
   const runtime_context = {
     storage: { path: scope.root_path, files: scope.files }, logger: { warn() {} },
     block: { action: action => actions.set(action.id, action) },
@@ -77,7 +77,7 @@ test('10 个 Agent 初始化和会话创建只失效快照，不查询目录或�
   for (const listener of f.listeners) assert.equal(listener(), undefined);
   assert.deepEqual(f.counts, { resolve: 0, metadata: 0, list: 0, interaction: 0 });
   assert(!fs.existsSync(f.saved_path));
-  const empty = await f.actions.get('notification.list').run();
+  const empty = await f.actions.get('interaction.list').run();
   assert.deepEqual(empty.items, []);
   assert.equal(f.counts.metadata, 0);
   assert.equal(f.counts.resolve, 0);
@@ -91,16 +91,16 @@ test('通知只查引用的原记录；改名/归档/断连/恢复不写文件�
   const persisted = JSON.parse(fs.readFileSync(f.saved_path, 'utf8'));
   assert(!('availability' in persisted[0]));
   assert.equal(persisted[0].target.session_id, old_id);
-  const first = await f.actions.get('notification.list').run();
+  const first = await f.actions.get('interaction.list').run();
   assert(f.calls.every(call => call.agent_id === 'a0' && call.addresses.every(address => address.session_id === old_id)));
   assert.equal(f.counts.list, 0);
   await f.block.observe_view('window', target);
-  const read = await f.actions.get('notification.list').run();
+  const read = await f.actions.get('interaction.list').run();
   assert.equal(read.items[0].read, true);
   const saved = fs.readFileSync(f.saved_path, 'utf8');
   const mtime = fs.statSync(f.saved_path).mtimeMs;
   f.set_title('改名');
-  const renamed = await f.actions.get('notification.list').run();
+  const renamed = await f.actions.get('interaction.list').run();
   assert.equal(renamed.items[0].title, '改名');
   assert.equal(renamed.items[0].created_at, first.items[0].created_at);
   assert.equal(fs.readFileSync(f.saved_path, 'utf8'), saved);
@@ -109,15 +109,15 @@ test('通知只查引用的原记录；改名/归档/断连/恢复不写文件�
   assert.equal(fs.readFileSync(f.saved_path, 'utf8'), saved);
   f.set_archived(true);
   await f.block.observe_view('window', { ...target, session_id: new_id });
-  assert.equal((await f.actions.get('notification.list').run()).items[0].availability, 'archived');
+  assert.equal((await f.actions.get('interaction.list').run()).items[0].availability, 'archived');
   f.set_offline(true);
-  const offline = await f.actions.get('notification.list').run();
+  const offline = await f.actions.get('interaction.list').run();
   assert.equal(offline.items[0].availability, 'unknown');
   assert.equal(offline.items[0].title, '原会话');
   f.set_offline(false);
-  assert.equal((await f.actions.get('notification.list').run()).items[0].availability, 'archived');
+  assert.equal((await f.actions.get('interaction.list').run()).items[0].availability, 'archived');
   f.set_removed(true);
-  assert.equal((await f.actions.get('notification.list').run()).items[0].availability, 'removed');
+  assert.equal((await f.actions.get('interaction.list').run()).items[0].availability, 'removed');
   assert.equal(fs.readFileSync(f.saved_path, 'utf8'), saved);
 });
 
@@ -127,7 +127,7 @@ test('同一 Agent 的新会话不会读取或标已读旧记录通知', async c
   await f.commit('turn-1');
   f.set_archived(true);
   await f.block.observe_view('window', { ...target, session_id: new_id });
-  const old = await f.actions.get('notification.list').run();
+  const old = await f.actions.get('interaction.list').run();
   assert.equal(old.items[0].read, false);
   assert.equal(old.items[0].availability, 'archived');
   assert.equal(old.items[0].target.session_id, old_id);
@@ -165,7 +165,7 @@ test('多个通知和原 Interaction 引用同一记录时只解析一次', asyn
     reference: { session_type: 'work', session_id: old_id, turn_id: 't', interaction_id: 'i' }, can_respond: true,
     interaction: { status: 'pending', request: { title: '问题', created_at: 1 } } }];
   f.counts.resolve = 0; f.counts.metadata = 0; f.calls.length = 0;
-  const snapshot = await f.actions.get('notification.list').run();
+  const snapshot = await f.actions.get('interaction.list').run();
   assert.equal(snapshot.items.length, 1); assert.equal(snapshot.interactions.length, 1);
   assert.equal(snapshot.pending_request_count, 1);
   assert.equal(f.counts.resolve, 1); assert.equal(f.counts.metadata, 1);
@@ -209,7 +209,7 @@ test('普通通知缺失会话 UUID 时拒绝损坏记录，不猜测来源或�
   delete records[0].target.session_id;
   fs.writeFileSync(f.saved_path, JSON.stringify(records));
   f.calls.length = 0; f.counts.resolve = 0;
-  await assert.rejects(f.actions.get('notification.list').run(), error =>
+  await assert.rejects(f.actions.get('interaction.list').run(), error =>
     error.issues?.some(issue => issue.path.join('.') === '0.target.session_id'));
   assert.deepEqual(JSON.parse(fs.readFileSync(f.saved_path, 'utf8')), records);
   assert.equal(f.counts.resolve, 0);

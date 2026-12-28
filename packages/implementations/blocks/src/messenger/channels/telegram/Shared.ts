@@ -1,5 +1,4 @@
 /** Telegram 平台配置、入站消息类型与文本发送辅助函数。 */
-import path from "path";
 
 /**
  * Telegram 集成配置。
@@ -201,42 +200,6 @@ export function sanitizeMessengerText(text: string): string {
   return out;
 }
 
-export function guessMimeType(fileName: string): string | undefined {
-  const ext = (path.extname(fileName) || "").toLowerCase();
-  switch (ext) {
-    case ".png":
-      return "image/png";
-    case ".jpg":
-    case ".jpeg":
-      return "image/jpeg";
-    case ".webp":
-      return "image/webp";
-    case ".gif":
-      return "image/gif";
-    case ".pdf":
-      return "application/pdf";
-    case ".zip":
-      return "application/zip";
-    case ".mp3":
-      return "audio/mpeg";
-    case ".m4a":
-      return "audio/mp4";
-    case ".ogg":
-      return "audio/ogg";
-    case ".opus":
-      return "audio/opus";
-    case ".mp4":
-      return "video/mp4";
-    case ".mov":
-      return "video/quicktime";
-    case ".webm":
-      return "video/webm";
-    case ".m4v":
-      return "video/x-m4v";
-    default:
-      return undefined;
-  }
-}
 
 function formatActorName(name: string): string {
   return name

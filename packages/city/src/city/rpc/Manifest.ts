@@ -2,9 +2,14 @@
 import { z } from 'zod';
 export const manifest = {
   directory: {
+    create_agent: z.strictObject({ id: z.string(), name: z.string(), description: z.string() }),
+    list_blocks: z.strictObject({  }),
     list_agents: z.strictObject({  }),
     get_agent: z.strictObject({ id: z.string() }),
     list_workspaces: z.strictObject({  }),
+  },
+  project: {
+    create_work: z.strictObject({ agent_id: z.string(), kind: z.string() }),
   },
   records: {
     get: z.strictObject({ table: z.string(), id: z.string() }),

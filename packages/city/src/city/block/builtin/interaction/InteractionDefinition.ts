@@ -1,13 +1,13 @@
-/**
- * Notification Block：用户Inbox。聚合原Interaction并保存普通更新，不拥有执行或审批状态。
- * Desktop 默认装配唯一实例；用户动作只注册宿主入口，不编译为模型工具。
- */
-import { hook, type HookInput } from "@downcity/city/block";
-import type { BlockDefinition } from "@downcity/city/block";
-import type { BlockLifecycleContext, BlockSessionHooks, BlockJsonValue, BlockInteractionResponse, BlockNotificationTarget, BlockNotificationFact, BlockNotificationInput, BlockNotificationSource } from "@downcity/city/block";
+/** Interaction 的唯一注册定义：拥有 Inbox 通知、确认和同版本快照，管理操作不暴露给模型。 */
+import type { BlockRequests } from './BlockRequests.js';
+import type { BlockStorage } from '@/block/index.js';
+import { hook, type HookInput } from "@/block/authoring/Hook.js";
+import type { BlockDefinition } from "@/block/index.js";
+import type { BlockLifecycleContext, BlockSessionHooks, BlockJsonValue, BlockInteractionResponse, BlockNotificationTarget, BlockNotificationFact, BlockNotificationInput, BlockNotificationSource } from "@/block/index.js";
 import { z } from "zod";
+import { update_reference_schema } from "./InteractionSchema.js";
 import { NotificationStore } from "./NotificationStore.js";
-import type { NotificationBlockOptions } from "./types/NotificationOptions.js";
+
 import type { NotificationListResult } from "./types/NotificationRenderer.js";
 import { NotificationQuery } from "./NotificationQuery.js";
 import { notification_target_key, notification_target_matches, notification_target_schema as target_schema } from "./NotificationIdentity.js";
@@ -19,16 +19,15 @@ const reference_schema = z.object({ session_type: z.enum(["chat", "work"]), sess
 const response_schema = z.object({ agent_id: z.string().min(1), reference: reference_schema,
   response: z.object({ type: z.string(), outcome: z.string(), payload: z.json() }).passthrough() }).strict();
 
-/** 普通更新动作只接收明确的快照引用，不能按主题或当前全部记录模糊操作。 */
-const update_reference_schema = z.object({ notification_id: z.string().min(1), created_at: z.number().finite() }).strict();
+/** 批量更新与单条更新使用相同的快照引用。 */
 const update_snapshot_schema = z.object({ updates: z.array(update_reference_schema) }).strict();
 
-/** 一个City中的通知插件；每条更新保留发布Agent与Block归属。 */
-export class NotificationBlock implements BlockDefinition {
-  readonly name = "notification";
+/** City 的统一交互入口；每条更新保留发布Agent与Block归属。 */
+export class InteractionDefinition implements BlockDefinition {
+  readonly name = "interaction";
   readonly title = "Inbox";
   /** 当前 Block 的中英文展示标题，宿主按界面语言选择。 */
-  readonly title_locales = { zh: "通知", en: "Notification" };
+  readonly title_locales = { zh: "收件箱", en: "Inbox" };
   readonly description = "User inbox for pending interactions and work updates.";
   private context?: BlockLifecycleContext;
   private store?: NotificationStore;
@@ -41,15 +40,14 @@ export class NotificationBlock implements BlockDefinition {
   private in_flight?: Promise<NotificationListResult>;
   private readonly visible_targets = new Map<string, BlockNotificationTarget>();
 
-  constructor(private readonly options: NotificationBlockOptions = {}) {}
+  constructor(private readonly requests: BlockRequests, private readonly emit: () => void,
+    private readonly history?: () => BlockStorage["files"]) {}
 
   /** 宿主刷新失败只影响展示，不改变已经提交的业务事实。 */
-  private changed(): void {
+  changed(): void {
     this.revision += 1;
     this.snapshot = undefined;
-    void Promise.resolve().then(() => this.options.on_changed?.()).catch((error: unknown) => {
-      this.context?.logger.warn("Inbox refresh failed", { error: String(error) });
-    });
+    this.emit();
   }
 
   declare readonly session_hooks: BlockSessionHooks;
@@ -62,7 +60,7 @@ export class NotificationBlock implements BlockDefinition {
 
   async initialize(context: BlockLifecycleContext): Promise<void> {
     this.context = context;
-    this.store = new NotificationStore(context.storage);
+    this.store = new NotificationStore(context.storage, this.history);
     this.query = new NotificationQuery(context, this.store);
     this.unregister = context.system.register_notification_receiver({
       interactions_changed: () => this.changed(),
@@ -72,37 +70,43 @@ export class NotificationBlock implements BlockDefinition {
         target: { kind: "block", block_id: source.block_id, route: input.route ?? {} } }),
       dismiss: async (source, input) => { if (await this.require_store().dismiss(source, input.topic_key)) this.changed(); },
     });
-    context.block.action({ id: "notification.list", run: async () => await this.read_snapshot() as unknown as BlockJsonValue });
-    context.block.action({ id: "notification.refresh", run: async () => {
+    await this.requests.initialize(context.storage);
+    context.block.action({ id: "interaction.decide_confirmation", run: async input => {
+      const decision = z.strictObject({ interaction_id: z.string().uuid(), outcome: z.enum(["resolved", "denied"]) }).parse(input);
+      await this.requests.finish(decision.interaction_id, decision.outcome);
+      return { status: decision.outcome };
+    } });
+    context.block.action({ id: "interaction.list", run: async () => await this.read_snapshot() as unknown as BlockJsonValue });
+    context.block.action({ id: "interaction.refresh", run: async () => {
       this.changed();
       return { status: "refreshed" };
     } });
-    context.block.action({ id: "notification.view", run: async (input) => {
+    context.block.action({ id: "interaction.view", run: async (input) => {
       const value = z.object({ view_id: z.string().min(1), visible: z.boolean(), target: target_schema.optional() }).strict().parse(input);
       await this.observe_view(value.view_id, value.visible ? value.target as BlockNotificationTarget | undefined : undefined);
       return { status: "observed" };
     } });
-    context.block.action({ id: "notification.read", run: async (input) => {
+    context.block.action({ id: "interaction.read", run: async (input) => {
       const { notification_id, created_at } = z.object({ notification_id: z.string().min(1), created_at: z.number() }).parse(input);
-      if (await this.require_store().mark_read(notification_id, created_at)) this.changed();
+      await this.mark_read({ notification_id, created_at });
       return { status: "read", snapshot: await this.read_snapshot() as unknown as BlockJsonValue };
     } });
-    context.block.action({ id: "notification.read_updates", run: async (input) => {
+    context.block.action({ id: "interaction.read_updates", run: async (input) => {
       const { updates } = update_snapshot_schema.parse(input);
       if (await this.require_store().update_inbox(updates, "read")) this.changed();
       return { status: "read", snapshot: await this.read_snapshot() as unknown as BlockJsonValue };
     } });
-    context.block.action({ id: "notification.clear_update", run: async (input) => {
+    context.block.action({ id: "interaction.clear_update", run: async (input) => {
       const update = update_reference_schema.parse(input);
-      if (await this.require_store().update_inbox([update], "clear")) this.changed();
+      await this.dismiss(update);
       return { status: "cleared", snapshot: await this.read_snapshot() as unknown as BlockJsonValue };
     } });
-    context.block.action({ id: "notification.clear_read_updates", run: async (input) => {
+    context.block.action({ id: "interaction.clear_read_updates", run: async (input) => {
       const { updates } = update_snapshot_schema.parse(input);
       if (await this.require_store().update_inbox(updates, "clear_read")) this.changed();
       return { status: "cleared", snapshot: await this.read_snapshot() as unknown as BlockJsonValue };
     } });
-    context.block.action({ id: "notification.respond", run: async (input) => {
+    context.block.action({ id: "interaction.respond", run: async (input) => {
       const value = response_schema.parse(input) as unknown as BlockInteractionResponse;
       const result = await context.system.respond_agent_interaction(value);
       this.changed();
@@ -111,7 +115,20 @@ export class NotificationBlock implements BlockDefinition {
     this.changed();
   }
 
-  dispose(): void {
+  async mark_read(input: z.infer<typeof update_reference_schema>) {
+    const { notification_id, created_at } = update_reference_schema.parse(input);
+    const changed = await this.require_store().mark_read(notification_id, created_at);
+    if (changed) this.changed();
+    return changed;
+  }
+
+  async dismiss(input: z.infer<typeof update_reference_schema>) {
+    const changed = await this.require_store().update_inbox([update_reference_schema.parse(input)], "clear");
+    if (changed) this.changed();
+    return changed;
+  }
+
+  async dispose(): Promise<void> {
     this.unregister?.();
     this.unregister = undefined;
     this.context = undefined;
@@ -121,6 +138,7 @@ export class NotificationBlock implements BlockDefinition {
     this.last_snapshot = undefined;
     this.in_flight = undefined;
     this.visible_targets.clear();
+    await this.requests.dispose();
   }
 
   /** 受信宿主同步撤销失焦窗口，再异步持久化可见原会话的普通更新已读。 */
@@ -132,16 +150,16 @@ export class NotificationBlock implements BlockDefinition {
   }
 
   /** 所有消费者共用一份版本快照，变更发生在读取中时重读，不丢失在途事件。 */
-  private async read_snapshot(): Promise<NotificationListResult> {
+  async read_snapshot(): Promise<NotificationListResult> {
     if (this.snapshot) return this.snapshot;
     if (this.in_flight) return await this.in_flight;
     const query = this.query;
-    if (!query) throw new Error("Notification Block is not initialized");
+    if (!query) throw new Error("Interaction Block is not initialized");
     const operation = (async () => {
       for (;;) {
         const revision = this.revision;
-        const snapshot = await query.snapshot(revision);
-        if (query !== this.query) throw new Error("Notification Block was disposed");
+        const snapshot = await query.snapshot(revision, await this.requests.pending());
+        if (query !== this.query) throw new Error("Interaction Block was disposed");
         if (revision !== this.revision) continue;
         if (this.last_snapshot?.revision === revision && JSON.stringify(this.last_snapshot) !== JSON.stringify(snapshot)) {
           this.changed();
@@ -158,7 +176,7 @@ export class NotificationBlock implements BlockDefinition {
   }
 
   /** 写入、可见目标规则和版本变更均属于 Block。 */
-  private async publish(source: BlockNotificationSource, input: BlockNotificationInput): Promise<void> {
+  async publish(source: BlockNotificationSource, input: BlockNotificationInput): Promise<void> {
     const is_visible = () => !!input.target && [...this.visible_targets.values()].some((target) => notification_target_matches(target, input.target!));
     let title: string | undefined;
     if (input.target && input.target.kind !== "block") {
@@ -180,7 +198,7 @@ export class NotificationBlock implements BlockDefinition {
   }
 
   private require_store(): NotificationStore {
-    if (!this.store || !this.context) throw new Error("Notification Block is not initialized");
+    if (!this.store || !this.context) throw new Error("Interaction Block is not initialized");
     return this.store;
   }
 }

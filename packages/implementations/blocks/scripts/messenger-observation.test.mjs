@@ -16,11 +16,13 @@ test("两个 Agent 独立观察，不复制回复路由，按游标恢复未通�
   t.after(async () => {
     try { await city?.close(); } finally { await rm(root, { recursive: true, force: true }); }
   });
+  const channel_instances = new WeakSet();
   async function start() {
     const model = new MockModelClient({ id: "test", generate: async () => ({ text: "ok" }) });
     owner = new Agent({ id: "ada", model });
     observer = new Agent({ id: "ben" });
     city = new City({
+      block_host: { channel_instances },
       name: "test", storage: new LocalStorageProvider(root), agents: [owner, observer],
       workspaces: [new Workspace({ id: "demo", path: root })],
       runtime: { program_executor: async ({ data }, context) => {
@@ -30,6 +32,7 @@ test("两个 Agent 独立观察，不复制回复路由，按游标恢复未通�
     }).host;
     await owner.hooks.list();
     block = new MessengerBlock();
+    channel_instances.add(block);
     await city.blocks.add(block);
     await city.blocks.settled();
   }
@@ -117,6 +120,9 @@ test("两个 Agent 独立观察，不复制回复路由，按游标恢复未通�
   await city.blocks.remove("messenger");
   assert.equal((await owner.hooks.list())[0].state, "unavailable");
   block = new MessengerBlock();
+  await assert.rejects(city.blocks.add(block), /messenger_interaction_unavailable/);
+  block = new MessengerBlock();
+  channel_instances.add(block);
   await city.blocks.add(block);
   await receive("7");
   expected.push("ada:7", "ben:7");

@@ -12,7 +12,6 @@ import path from "node:path";
 import test from "node:test";
 
 const block_entries = [
-  ["notification", "NotificationBlock"],
   ["messenger", "MessengerBlock"],
   ["memory", "MemoryBlock"],
   ["skills", "SkillsBlock"],
@@ -100,10 +99,10 @@ test("Renderer 子路径统一导出 React Surface registry", async () => {
   assert.equal(typeof block_react.define_block_renderer, "function");
   assert.deepEqual(Object.keys(renderers.BUILTIN_BLOCK_RENDERERS).sort(), [
     "email",
+    "interaction",
     "mcp",
     "memory",
     "messenger",
-    "notification",
     "skills",
     "task",
     "ui",

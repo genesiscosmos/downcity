@@ -25,12 +25,13 @@ test("deletion stops both active Sessions with Blocks loaded and preserves a sam
   } }) };
   const agent = new Agent({ id: "target", model });
   const workspace = new Workspace({ id: "shared", path: root, data_root_path: path.join(root, "workspace_runtime") });
-  const city = new City({ name: "test", storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] }).host;
+  const messenger = new MessengerBlock();
+  const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] }).host;
   let service;
   try {
     await city.blocks.add(new TaskBlock());
     await city.blocks.add(new MemoryBlock({ platform_root_path: root }));
-    await city.blocks.add(new MessengerBlock());
+    await city.blocks.add(messenger);
     groups.create({ group_id: "team", member_agent_ids: ["target"] });
     const group = new Group({ id: "team", members: [agent] });
     city.groups.add(group);

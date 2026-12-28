@@ -3,7 +3,7 @@ import { z } from "zod";
 import { create_event } from "../BlockEvent.js";
 import type { BlockDefinition, BlockJsonObject } from "../index.js";
 import type { BlockLifecycleContext } from "../types/BlockHost.js";
-import type { BlockWatch } from "../types/BlockWatch.js";
+import type { BlockWatch, BlockWatchEvent } from "../types/BlockWatch.js";
 import type { EventSignature } from "./ServiceSignature.js";
 import { fields_schema } from "./Signature.js";
 
@@ -57,6 +57,13 @@ export function event() {
   };
 }
 
+/** 仅供 City 重连既有订阅。按事件实例隔离，避免新订阅读到安装前的消息。 */
+const startup = new WeakMap<BlockWatch, BlockWatchEvent[]>();
+
+export function startup_events(watch: BlockWatch): readonly BlockWatchEvent[] {
+  return startup.get(watch) ?? [];
+}
+
 /** 每次实例化都创建独立发布器。隔离工程的订阅必须精确绑定该版本。 */
 export function event_channels(signatures: readonly EventSignature[], version?: string) {
   const events: Record<string, BlockWatch> = Object.create(null);
@@ -66,20 +73,37 @@ export function event_channels(signatures: readonly EventSignature[], version?: 
     const channel = create_event({ description: signature.description,
       input: z.toJSONSchema(input) as BlockJsonObject, output: z.toJSONSchema(output) as BlockJsonObject });
     events[signature.name] = channel.event;
-    return [signature.name, { output, publish: channel.publish }] as const;
+    return [signature.name, { output, publish: channel.publish, event: channel.event }] as const;
   }));
   let active = false;
-  function prepare(name: string, value: unknown, id?: string) {
+  let count = 0;
+  let bytes = 0;
+  function prepare(name: string, value: unknown, id?: string, initializing = false) {
     const channel = channels.get(name);
-    if (!channel || !active) throw new Error("block_event_unavailable");
+    if (!channel || (!active && !initializing)) throw new Error("block_event_unavailable");
     const fields = channel.output.parse(value) as BlockJsonObject;
     const key = id === undefined ? globalThis.crypto.randomUUID() : z.string().min(1).max(256).parse(id);
+    if (initializing) {
+      // initialize 内可以 await emit；这里只确认已校验并暂存，不能等待尚未注册的订阅。
+      const item = { id: key, fields, occurred_at: Date.now() };
+      const size = Buffer.byteLength(JSON.stringify(item));
+      if (count >= 64 || bytes + size > 262144) throw new Error("block_startup_event_limit");
+      const batch = startup.get(channel.event) ?? [];
+      batch.push(item);
+      startup.set(channel.event, batch);
+      count++;
+      bytes += size;
+      return async () => {};
+    }
     return async () => {
       if (!active) throw new Error("block_event_unavailable");
       await channel.publish({ id: key, fields });
     };
   }
-  return { events, prepare, start() { active = true; }, stop() { active = false; } };
+  return { events, prepare, start() { active = true; }, stop() {
+    active = false;
+    for (const { event } of channels.values()) startup.delete(event);
+  } };
 }
 
 /** 在派生字段初始化完成后绑定事件，停用时先撤销发布，再交给业务清理。 */
@@ -89,6 +113,7 @@ export function bind_service(instance: BlockDefinition, signatures: readonly Eve
   const initialize = instance.initialize;
   const dispose = instance.dispose;
   let started = false;
+  let initializing = false;
   Object.defineProperties(instance, {
     events: { value: channels.events, enumerable: true },
     initialize: { value: async (context: BlockLifecycleContext) => {
@@ -97,13 +122,21 @@ export function bind_service(instance: BlockDefinition, signatures: readonly Eve
       for (const { name } of signatures) {
         const field = Object.getOwnPropertyDescriptor(instance, name)?.value;
         if (marked.get(field) !== name) throw new Error(`block_event_unavailable: ${name}`);
-        publishers.set(field, (fields, id) => channels.prepare(name, fields, id)());
+        publishers.set(field, (fields, id) => channels.prepare(name, fields, id, initializing)());
       }
-      if (initialize) await Reflect.apply(initialize, instance, []);
-      context.abort_signal.throwIfAborted();
-      channels.start();
-      try { activate(lifetime.signal); }
-      catch (error) { channels.stop(); lifetime.abort(); throw error; }
+      try {
+        initializing = true;
+        if (initialize) await Reflect.apply(initialize, instance, []);
+        context.abort_signal.throwIfAborted();
+        initializing = false;
+        channels.start();
+        activate(lifetime.signal);
+      } catch (error) {
+        initializing = false;
+        channels.stop();
+        lifetime.abort();
+        throw error;
+      }
     } },
     dispose: { value: async () => {
       channels.stop();

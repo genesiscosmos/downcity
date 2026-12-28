@@ -5,6 +5,15 @@
  * 删除 Message/Session 时的级联清理合法，单独删除或变更稳定 Part 则拒绝。
  * 领域层仍校验完整聚合和 Step 边界，SQL 约束是绕过领域写入时的最后防线。
  */
+export const STABLE_PART_UPDATE_SQL = `CREATE TRIGGER message_parts_stable_prefix_update BEFORE UPDATE ON message_parts
+WHEN OLD.sequence <= (
+  SELECT stable_part_sequence FROM messages WHERE session_key = OLD.session_key AND message_id = OLD.message_id
+) AND (OLD.step_id IS NOT NEW.step_id OR OLD.type IS NOT NEW.type OR OLD.content IS NOT NEW.content)
+BEGIN
+  SELECT RAISE(ABORT, 'stable Part content is immutable');
+END;`;
+
+/** 关系约束与稳定前缀保护。 */
 export const AGENT_SESSION_CONSTRAINTS_SQL = `
 CREATE TRIGGER sessions_identity_immutable
 BEFORE UPDATE OF session_key, session_id, type, kind, relations, created_at ON sessions
@@ -120,13 +129,7 @@ BEGIN
   SELECT RAISE(ABORT, 'cannot insert into stable prefix');
 END;
 
-CREATE TRIGGER message_parts_stable_prefix_update BEFORE UPDATE ON message_parts
-WHEN OLD.sequence <= (
-  SELECT stable_part_sequence FROM messages WHERE session_key = OLD.session_key AND message_id = OLD.message_id
-) AND (OLD.step_id IS NOT NEW.step_id OR OLD.type IS NOT NEW.type OR OLD.content IS NOT NEW.content)
-BEGIN
-  SELECT RAISE(ABORT, 'stable Part content is immutable');
-END;
+${STABLE_PART_UPDATE_SQL}
 
 CREATE TRIGGER message_parts_stable_prefix_delete BEFORE DELETE ON message_parts
 WHEN OLD.sequence <= (

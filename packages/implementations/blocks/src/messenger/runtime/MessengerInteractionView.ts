@@ -4,8 +4,8 @@
  * 审批正文由 City 生成，只有当前授权私聊与完整操作展示才提供批准一次和拒绝。
  */
 import type { SessionQuestionPayload } from "@downcity/type";
-import type { MessengerAgentInteraction, MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
-import type { MessengerInteractionBinding } from "@/messenger/types/MessengerInteractionBinding.js";
+import type { MessengerAgentInteraction, MessengerInteractionMessage } from "../types/MessengerInteraction.js";
+import type { MessengerInteractionBinding } from "../types/MessengerInteractionBinding.js";
 
 /** 提取可回答的问题；包含私密题时整张表单留在原私密界面。 */
 export function public_questions(item: MessengerAgentInteraction): SessionQuestionPayload["questions"] | undefined {

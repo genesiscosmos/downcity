@@ -1,6 +1,7 @@
 /** 会话配置只公开模型引用及有效窗口；模型客户端和账号凭据留在宿主。 */
 import type { Agent, AgentSession, AgentSessionSettings } from '@downcity/agent';
-import { change_model, format_model_source, parse_model_source, read_model_config, supports_model_purpose } from '@downcity/type';
+import { validate_model_change } from './ModelSettings.js';
+import { format_model_source, parse_model_source, read_model_config, supports_model_purpose } from '@downcity/type';
 import type { ResourceDependencies } from './types.js';
 import { require_resource_value, ResourceError } from './ResourceError.js';
 
@@ -24,17 +25,7 @@ export async function apply_session_settings(host: NonNullable<ResourceDependenc
   session: AgentSession, settings: AgentSessionSettings) {
   const { model, model_change } = settings;
   require_resource_value(!(model !== undefined && model_change !== undefined), 'Conflicting model selections');
-  if (model_change !== undefined) {
-    const patch = change_model({}, model_change);
-    const value = patch[model_change.purpose];
-    if (value) {
-      const entry = await host.city.town.models.resolve(parse_model_source(value.source), { binding_id: value.binding_id });
-      if (entry.binding_id !== value.binding_id) throw new ResourceError('dependency_conflict', 'Model account changed', 4);
-      require_resource_value(supports_model_purpose(model_change.purpose, entry.modalities), 'Model unavailable');
-      const effort = patch.chat?.params?.reasoning_effort;
-      require_resource_value(!effort || entry.reasoning?.efforts.some(item => item.id === effort), 'model_reasoning_effort_invalid');
-    }
-  }
+  if (model_change !== undefined) await validate_model_change(host, model_change);
   if (model !== undefined) {
     const config = read_model_config(model, true);
     if (config.source !== '@agent' || config.params) {

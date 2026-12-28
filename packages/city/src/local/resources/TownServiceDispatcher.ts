@@ -9,7 +9,7 @@ import type { ServiceEndpointDetail, ServiceRequestOptions } from "@downcity/dow
 import type { ResourceDispatcher } from "./ManagementChannel.js";
 import { ResourceError, require_resource_value } from "./ResourceError.js";
 
-export const TOWN_SERVICE_CAPABILITIES = ["town.service", "town.openapi", "town.call.open", "town.call.next", "town.call.cancel"] as const;
+export const TOWN_SERVICE_CAPABILITIES = ["town.models", "town.services", "town.service", "town.openapi", "town.call.open", "town.call.next", "town.call.cancel"] as const;
 const CHUNK_BYTES = 64 * 1024;
 const INPUT_BYTES = 8 * 1024 * 1024;
 const IDLE_MS = 60_000;
@@ -78,6 +78,20 @@ export class TownServiceDispatcher implements ResourceDispatcher {
 
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     require_resource_value(!this.closed, "Town service bridge is closed");
+    // CLI 可按来源筛选。未指定来源时保留全部结果及逐来源错误。
+    if (method === "town.models" || method === "town.services") {
+      const id = input.downtown_id === undefined ? undefined : required_text(input.downtown_id, "downtown_id");
+      require_resource_value(input.refresh === undefined || typeof input.refresh === "boolean", "Invalid refresh flag");
+      if (id) this.town.get(id);
+      const result = method === "town.models"
+        ? await this.town.models.list({ refresh: input.refresh === true })
+        : await this.town.services.list();
+      if (!id) return result;
+      return {
+        items: result.items.filter(item => "source_id" in item ? item.source_id === id : item.downtown_id === id),
+        sources: result.sources.filter(source => source.downtown_id === id),
+      };
+    }
     const downtown_id = required_text(input.downtown_id, "downtown_id");
     try {
       if (method === "town.service") return bounded_document(await this.town.services.describe(downtown_id, required_text(input.service_id, "service_id")));

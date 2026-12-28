@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
 import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
-import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository, LocalTownHost, resolve_local_agent_model } from "@downcity/city/local";
+import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository, LocalSettingRepository, LocalTownHost, resolve_local_agent_model } from "@downcity/city/local";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
 export interface ResourceClientOptions {
@@ -84,9 +84,10 @@ export class ResourceClient {
       if (is_model_reference(input.model) && method.startsWith("agent.") && store.database) {
         const town_connections = new TownConnectionRepository(store.database);
         town_connections.migrate();
-        town_host = new LocalTownHost({ database: store.database, town_connections });
+        town_host = new LocalTownHost({ database: store.database, town_connections, root_path: this.root_path, settings: new LocalSettingRepository(store.database) });
         town = new Town("cli_model_selection", town_host.options);
         town_host.attach(town);
+        await town_host.local?.restore();
       }
       const selection_town = town;
       service = new ResourceService({ root_path: this.root_path, agents: store.agents, groups: store.groups, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,

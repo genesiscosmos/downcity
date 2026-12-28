@@ -17,12 +17,8 @@ export function read_agent_session_lifecycle(owner: SessionSqlOwner): AgentSessi
       FROM sessions s JOIN messages m ON m.session_key = s.session_key
       WHERE s.archived = 0 AND m.role = 'agent' AND m.state = 'streaming'
     UNION ALL
-    SELECT 'pending_interaction' AS kind, s.session_id, m.turn_id,
-      COALESCE(json_extract(i.value, '$.interaction_id'), p.part_id) AS record_id
-      FROM sessions s JOIN messages m ON m.session_key = s.session_key
-      JOIN message_parts p ON p.session_key = m.session_key AND p.message_id = m.message_id
-      JOIN json_each(p.content, '$.interactions') i
-      WHERE s.archived = 0 AND m.role = 'agent' AND p.type = 'tool'
-        AND json_extract(i.value, '$.status') = 'pending'
+    SELECT 'pending_interaction' AS kind, s.session_id, i.turn_id, i.interaction_id AS record_id
+      FROM sessions s JOIN session_interactions i USING(session_key)
+      WHERE s.archived = 0 AND i.status = 'pending'
   `).all() as unknown as AgentSessionLifecycleEvidence[]);
 }

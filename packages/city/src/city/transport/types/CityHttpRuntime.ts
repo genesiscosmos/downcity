@@ -36,6 +36,32 @@ export interface CityHttpRuntimeOptions {
    * 预检只允许 GET、POST、OPTIONS 及 Authorization、Content-Type，不替代 Agent 授权。
    */
   allowed_origins?: readonly string[];
+  /** Rechecked for each explicit Work creation, independently of directory visibility. */
+  authorize_workspace_use?: (input: {
+    /** Current connection credentials. */ readonly request: Request;
+    /** Agent selected by the caller and verified by the host. */ readonly agent_id: string;
+    /** Stable registered project ID. */ readonly workspace_id: string;
+  }) => boolean | Promise<boolean>;
+  /** Persistent hosts use their existing Session transaction after authorization. */
+  create_project_work?: (agent_id: string, workspace_id: string, kind: string) => Promise<unknown>;
+  /** 按请求检查整个目录的可见性；如另有逐项策略，两者必须同时通过。 */
+  authorize_directory?: (request: Request, operation: 'blocks.list' | 'workspaces.list') => boolean | Promise<boolean>;
+  /** 从持久化登记中读取公开项目摘要，包含尚未装配的项目。 */
+  workspace_summaries?: () => readonly {
+    /** 登记时的稳定项目 ID。 */ id: string;
+    /** 仅显示项目名，不包含本地路径。 */ name?: string;
+  }[];
+  /** 单独批准自建 City 的基本 Agent 身份注册；不授予对新 Agent 的访问权限。 */
+  authorize_agent_create?: (input: {
+    /** 本次客户端请求，须验证调用者的创建权限。 */ readonly request: Request;
+    /** 已校验的身份；不包含模型配置和审批策略。 */ readonly identity: Readonly<import('../../rpc/Resources.js').AgentIdentity>;
+  }) => boolean | Promise<boolean>;
+  /** 逐项批准公开 Block 摘要，不授予 Action 调用、安装或管理权限。 */
+  authorize_block_summary?: (input: {
+    /** 当前候选 Block 的稳定名称。 */ readonly block_id: string;
+    /** 本次客户端请求，需重新验证调用身份。 */ readonly request: Request;
+  }) => boolean | Promise<boolean>;
+
   /** 每次读取应用记录时检查调用者对整个集合的权限。未提供时禁止 HTTP 读取。 */
   authorize_records?: (input: {
     /** 由宿主认证的当前 HTTP 请求。 */ readonly request: Request;

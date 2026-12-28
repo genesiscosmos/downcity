@@ -3,8 +3,18 @@
  * 摘要查询不含哈希，明文只在签发时返回；请求执行时重新读取有效授权范围。
  */
 import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { z } from 'zod';
+import { scope_name } from '../../city/rpc/Resources.js';
+import type { CityTokenGrants } from '../types/CityToken.js';
 import type { LocalDatabase } from "../database/LocalDatabase.js";
+import { city_token_permissions, type CityTokenPermission } from "../types/CityToken.js";
 import type { CityTokenConfig, CityTokenRow, CityTokenSummary, IssuedCityToken } from "../types/CityToken.js";
+
+/** 读写共用严格结构；项目是否仍登记在授权使用时单独判断。 */
+const grants_schema = z.strictObject({
+  workspaces: z.array(z.string().regex(/^[^\s\0]+$/).refine(id => !id.startsWith('agent-main:'))),
+  records: z.array(scope_name),
+});
 
 /** 在外部连接拥有的 SQLite 上管理 City 凭据。 */
 export class CityTokenRepository {
@@ -22,6 +32,19 @@ export class CityTokenRepository {
     return decode_summary(row);
   }
 
+  private registered(workspace_id: string): boolean {
+    return !!this.database.prepare('SELECT 1 FROM workspaces WHERE workspace_id = ?').get(workspace_id);
+  }
+
+  /** 只校验显式提交的授权，省略时由 SQL 保留当前值。 */
+  private encode_grants(input: CityTokenGrants): string {
+    const grants = grants_schema.parse(input);
+    for (const id of grants.workspaces) {
+      if (!this.registered(id)) throw new Error(`Workspace not registered: ${id}`);
+    }
+    return JSON.stringify({ workspaces: [...new Set(grants.workspaces)], records: [...new Set(grants.records)] });
+  }
+
   /** 签发后只返回一次随机明文，其他 API 无法恢复。 */
   create(input: CityTokenConfig): IssuedCityToken {
     const config = normalize_config(input);
@@ -29,18 +52,20 @@ export class CityTokenRepository {
     const now = new Date().toISOString();
     const token_id = randomUUID();
     this.database.prepare(`INSERT INTO city_tokens
-      (token_id, name, all_agents, agent_ids_json, token_hash, expires_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(token_id, config.name, Number(config.all_agents), JSON.stringify(config.agent_ids), hash_token(token), config.expires_at, now, now);
+      (token_id, name, all_agents, agent_ids_json, permissions_json, grants_json, token_hash, expires_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(token_id, config.name, Number(config.all_agents), JSON.stringify(config.agent_ids), JSON.stringify(config.permissions),
+        this.encode_grants(input.grants === undefined ? { workspaces: [], records: [] } : input.grants), hash_token(token), config.expires_at, now, now);
     return { ...this.get(token_id), token };
   }
 
   /** 修改授权不会轮换明文；执行中的请求通过重新授权感知变更。 */
   update(token_id: string, input: CityTokenConfig): CityTokenSummary {
-    this.get(token_id);
-    const config = normalize_config(input);
-    this.database.prepare("UPDATE city_tokens SET name = ?, all_agents = ?, agent_ids_json = ?, expires_at = ?, updated_at = ? WHERE token_id = ?")
-      .run(config.name, Number(config.all_agents), JSON.stringify(config.agent_ids), config.expires_at, new Date().toISOString(), token_id);
+    const current = this.get(token_id);
+    const config = normalize_config(input, current.permissions);
+    this.database.prepare("UPDATE city_tokens SET name = ?, all_agents = ?, agent_ids_json = ?, permissions_json = ?, grants_json = COALESCE(?, grants_json), expires_at = ?, updated_at = ? WHERE token_id = ?")
+      .run(config.name, Number(config.all_agents), JSON.stringify(config.agent_ids), JSON.stringify(config.permissions),
+        input.grants === undefined ? null : this.encode_grants(input.grants), config.expires_at, new Date().toISOString(), token_id);
     return this.get(token_id);
   }
 
@@ -75,6 +100,32 @@ export class CityTokenRepository {
     return decode_summary(row);
   }
 
+  /** 两种本机启动入口使用相同的 City 权限策略，目录只认证一次。 */
+  http_permissions(): Pick<import('../../city/transport/types/CityHttpRuntime.js').CityHttpRuntimeOptions, 'authorize_agent_create' | 'authorize_directory' | 'authorize_workspace_use' | 'authorize_records'> {
+    return {
+      authorize_workspace_use: ({ request, workspace_id, agent_id }) => {
+        try {
+          const token = this.authorize(request.headers.get('authorization') ?? undefined, agent_id);
+          return token.grants.workspaces.includes(workspace_id) && this.registered(workspace_id);
+        } catch { return false; }
+      },
+      authorize_records: ({ request, scope }) => {
+        try {
+          const token = this.authenticate(request.headers.get('authorization') ?? undefined);
+          return token.grants.records.includes(scope);
+        } catch { return false; }
+      },
+      authorize_agent_create: ({ request }) => this.allows(request, 'agents.create'),
+      authorize_directory: (request, operation) => this.allows(request, operation),
+    };
+  }
+
+  /** 每次 RPC 读取当前授权，不能保存长连接握手时的结果。 */
+  allows(request: Request, permission: CityTokenPermission): boolean {
+    try { return this.authenticate(request.headers.get('authorization') ?? undefined).permissions.includes(permission); }
+    catch { return false; }
+  }
+
   /** 包括长连接在内，每次调用检查当前存储中的 Agent 范围及到期时间。 */
   authorize(header: string | undefined, agent_id: string): CityTokenSummary {
     const summary = this.authenticate(header);
@@ -84,7 +135,7 @@ export class CityTokenRepository {
 }
 
 /** 不接受隐式全部授权或空指定范围。 */
-function normalize_config(input: CityTokenConfig): CityTokenConfig {
+function normalize_config(input: CityTokenConfig, previous: CityTokenPermission[] = []) {
   const name = input.name.trim();
   if (!name) throw new Error("Token name is required");
   const agent_ids = [...new Set(input.agent_ids.map((id) => id.trim()).filter(Boolean))].sort();
@@ -95,12 +146,22 @@ function normalize_config(input: CityTokenConfig): CityTokenConfig {
     if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) throw new Error("Expiry must be a future ISO8601 date");
     expires_at = date.toISOString();
   }
-  return { name, all_agents: input.all_agents, agent_ids, expires_at };
+  const permissions = normalize_permissions(input.permissions === undefined ? previous : input.permissions);
+  return { name, all_agents: input.all_agents, agent_ids, expires_at, permissions };
+}
+
+/** 写入和读取均限制在相同白名单，拒绝拼写错误和非数组输入。 */
+function normalize_permissions(value: unknown): CityTokenPermission[] {
+  if (!Array.isArray(value) || value.some(item => !city_token_permissions.includes(item))) {
+    throw new Error('Invalid City Token permissions');
+  }
+  return city_token_permissions.filter(item => value.includes(item));
 }
 
 function hash_token(token: string): string { return createHash("sha256").update(token).digest("hex"); }
 
 /** 内部存储投影到公开摘要。 */
 function decode_summary(row: CityTokenRow): CityTokenSummary {
-  return { token_id: row.token_id, name: row.name, all_agents: row.all_agents === 1, agent_ids: JSON.parse(row.agent_ids_json), expires_at: row.expires_at, last_used_at: row.last_used_at, created_at: row.created_at, updated_at: row.updated_at };
+  const grants = row.grants_json === undefined ? { workspaces: [], records: [] } : grants_schema.parse(JSON.parse(row.grants_json));
+  return { grants, permissions: normalize_permissions(JSON.parse(row.permissions_json ?? "[]")), token_id: row.token_id, name: row.name, all_agents: row.all_agents === 1, agent_ids: JSON.parse(row.agent_ids_json), expires_at: row.expires_at, last_used_at: row.last_used_at, created_at: row.created_at, updated_at: row.updated_at };
 }

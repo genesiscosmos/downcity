@@ -6,7 +6,7 @@
  * - 不依赖额外 API 回查，保证处理链路轻量稳定。
  */
 
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
+import type { InboundReplyContext } from "../../types/ReplyContext.js";
 import {
   getActorName,
   type TelegramUpdate,

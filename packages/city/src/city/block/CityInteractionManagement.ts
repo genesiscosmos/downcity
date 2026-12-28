@@ -1,7 +1,7 @@
 /**
  * City 持有 Connector 不可伪造对象能力和原 Session 的最终访问控制。
  * Messenger 提供串行授权快照与审计端口；核心不拥有或持久化通道管理数据。
- * 原 Session 持有唯一请求状态；此模块不保存待处理请求或答案，审计仅保存引用与决定。
+ * Interaction Block 的执行分区持有请求状态；此模块不保存待处理请求或答案，审计仅保存引用与决定。
  */
 import { randomUUID as random_uuid } from "node:crypto";
 import { approval_presentation } from "./CityInteractionPresentation.js";
@@ -25,29 +25,26 @@ interface ActorRecord {
 export class CityInteractionManagement {
   private actors = new WeakMap<BlockInteractionActor, ActorRecord>();
   private authority?: BlockInteractionManagementAuthority;
+  private drain?: () => Promise<void>;
+
+  /** 保留管理事实源直到在途交互写入完成；失败时允许宿主重试。 */
+  async drain_interactions(): Promise<void> {
+    await this.drain?.();
+  }
 
   constructor(private readonly get_agent: (agent_id: string) => Agent | null | undefined) {}
 
   /** 仅 City 的 Messenger 生命周期入口可注册；释放后旧对象能力立即失效。 */
-  register(authority: BlockInteractionManagementAuthority): () => void {
+  register(authority: BlockInteractionManagementAuthority, drain: () => Promise<void>): () => void {
     if (this.authority) throw new Error("Messenger management authority is already registered");
     this.authority = authority;
-    return () => { if (this.authority === authority) { this.authority = undefined; this.actors = new WeakMap(); } };
+    this.drain = drain;
+    return () => { if (this.authority === authority) { this.authority = undefined; this.drain = undefined; this.actors = new WeakMap(); } };
   }
 
   private require_authority(): BlockInteractionManagementAuthority {
     if (!this.authority) throw new Error("Messenger management is unavailable");
     return this.authority;
-  }
-
-  /** 生命周期只有 Messenger 可以装配此入口；模型不持有它。 */
-  host(): BlockInteractionManagementHost {
-    return {
-      register_interaction_management: authority => this.register(authority),
-      create_interaction_actor: (input) => this.create_actor(input),
-      interaction_management_snapshot: () => this.snapshot(),
-      present_agent_interaction: (input) => this.present(input),
-    };
   }
 
   /** 读取 Messenger 当前持久事实；未注册或损坏时拒绝继续授权。 */
@@ -56,7 +53,7 @@ export class CityInteractionManagement {
   }
 
   /** 身份只取 Connector 的认证事件；私聊观测不会自动生成管理授权。 */
-  private async create_actor(input: Parameters<BlockInteractionManagementHost["create_interaction_actor"]>[0]): Promise<BlockInteractionActor> {
+  async create_actor(input: Parameters<BlockInteractionManagementHost["create_actor"]>[0]): Promise<BlockInteractionActor> {
     const identity = structuredClone(input.identity);
     if (!input.principal_id || !identity.issuer || !identity.subject_id || !identity.chat_id) throw new Error("Missing authenticated platform identity");
     const actor = Object.freeze({ token: random_uuid() });
@@ -68,7 +65,7 @@ export class CityInteractionManagement {
   }
 
   /** 每次投递与打开都检查当前授权；完整操作不能展示时没有审批按钮。 */
-  private async present(input: Parameters<BlockInteractionManagementHost["present_agent_interaction"]>[0]): Promise<BlockInteractionPresentation> {
+  async present(input: Parameters<BlockInteractionManagementHost["present"]>[0]): Promise<BlockInteractionPresentation> {
     const snapshot = await this.snapshot();
     if (input.recipient && !this.authorized(snapshot, input.recipient, input.agent_id)) throw new Error("Interaction management authorization revoked");
     const agent = this.get_agent(input.agent_id);

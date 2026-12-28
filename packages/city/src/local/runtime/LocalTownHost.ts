@@ -3,6 +3,8 @@
  * 同一实现用于常驻 City 和持有独占 root 租约的离线命令；不启动监听或进程。
  */
 import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../index.js";
+import { LocalDowntowns } from './LocalDowntowns.js';
+import { TownLogins } from './TownLogins.js';
 import { ResourceError } from '../resources/ResourceError.js';
 import { TownImageJobRepository } from '../repositories/TownImageJobRepository.js';
 import { normalize_town_url } from './TownConnectionMigration.js';
@@ -14,7 +16,7 @@ import type { LocalCityData } from "../types/LocalHost.js";
 export const LOCAL_TOWN_CAPABILITIES = [
   "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.rename",
   "town.connection.remove", "town.connection.restore", "town.connection.delete_disabled", "town.connection.accounts", "town.connection.login", "town.connection.logout",
-  "town.connection.whoami", "town.models", "town.services", ...TOWN_SERVICE_CAPABILITIES,
+  "town.connection.whoami", "town.connection.select_account", ...TOWN_SERVICE_CAPABILITIES,
 ] as const;
 
 /** 成对环境来源不读取其他连接凭据，不覆盖持久连接。 */
@@ -28,6 +30,16 @@ export function read_local_town_environment(): { /** 临时 endpoint。 */ url: 
 /** Town 选项先于 City 构造，attach 之后才允许管理操作。 */
 export class LocalTownHost {
   readonly options: TownOptions;
+  /** Notify connected clients only after the account has been committed. */
+  on_login?: (id: string) => void;
+  readonly logins = new TownLogins(id => {
+    const connection = this.require_connection(id);
+    if (connection.status !== 'active') throw new ResourceError('resource_not_found', 'Service connection unavailable', 3);
+    return connection;
+  }, url => new Downtown({ url }), async ({ downtown_id, revision }, credentials, signal) => {
+    await this.require_town().login(downtown_id, { provider: 'cli-exchange', input: { credentials, revision }, signal });
+    this.on_login?.(downtown_id);
+  });
   private town?: Town;
   /** 实际响应 reader 归当前 owner，不随单次管理请求结束释放。 */
   private service_bridge?: TownServiceDispatcher;
@@ -37,7 +49,7 @@ export class LocalTownHost {
   /** 历史任务查询客户端按精确授权来源缓存，不影响当前身份。 */
   private readonly image_clients = new Map<string, Downtown>();
 
-  constructor(private readonly data: Pick<LocalCityData, "database" | "town_connections">) {
+  constructor(private readonly data: Pick<LocalCityData, "database" | "town_connections" | "settings" | "root_path">) {
     const environment = read_local_town_environment();
     const connections: Record<string, TownRegistration> = {};
     for (const connection of data.town_connections.list()) {
@@ -66,14 +78,21 @@ export class LocalTownHost {
     };
   }
 
-  attach(town: Town): void { this.town = town; this.service_bridge = new TownServiceDispatcher(town); }
+  local?: LocalDowntowns;
+  attach(town: Town): void {
+    if (this.data.settings) this.local = new LocalDowntowns(town, this.data, async () => {});
+    this.town = town; this.service_bridge = new TownServiceDispatcher(town); }
 
   /** 只向管理通道返回非秘密资料；密码、Token 和刷新信息从不进入返回值。 */
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     if (!(LOCAL_TOWN_CAPABILITIES as readonly string[]).includes(method)) throw new ResourceError("capability_missing", "Unsupported Town operation", 5);
     try {
       if ((TOWN_SERVICE_CAPABILITIES as readonly string[]).includes(method)) return await this.service_bridge!.dispatch(method, input);
-      return await this.dispatch_operation(method, input);
+      const result = await this.dispatch_operation(method, input);
+      if (/^town\.connection\.(remove|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
+        this.logins.cancel_connection(String(input.downtown_id));
+      }
+      return result;
     }
     catch (error) {
       if (error instanceof TownError) throw new ResourceError(error.code, error.code, 4);
@@ -85,13 +104,6 @@ export class LocalTownHost {
     const town = this.require_town();
     const repository = this.data.town_connections;
     const downtown_id = typeof input.downtown_id === "string" ? input.downtown_id : "";
-    if (method === "town.models" || method === "town.services") {
-      const result = method === "town.models" ? await town.models.list() : await town.services.list();
-      if (!downtown_id) return result;
-      town.get(downtown_id);
-      return { items: result.items.filter((item) => "source_id" in item ? item.source_id === downtown_id : item.downtown_id === downtown_id),
-        sources: result.sources.filter((source) => source.downtown_id === downtown_id) };
-    }
     if (method === "town.connection.list") {
       return { items: repository.list({ include_removed: input.include_removed === true }),
         sources: town.list().map(({ user: _user, ...source }) => source) };
@@ -126,6 +138,40 @@ export class LocalTownHost {
         if (input.url !== connection.url) throw new ResourceError("dependency_conflict", "Service endpoint changed during sign in", 4);
         return await town.login(downtown_id, { provider: "cli-exchange", input: { credentials: input.credentials, revision: connection.revision } });
       }
+      if (method === "town.connection.select_account") {
+        const account_id = input.account_id;
+        if (typeof account_id !== 'string' || !account_id || connection.status !== 'active') {
+          throw new ResourceError('validation_error', 'Active connection and account ID required', 2);
+        }
+        const account = repository.accounts(downtown_id).find(item => item.account_id === account_id);
+        if (!account?.auth_scope_id || !account.user_id || account.url !== connection.url) {
+          throw new ResourceError('validation_error', 'Account requires verified sign in', 2);
+        }
+        const credentials = repository.credentials(downtown_id, account.auth_scope_id);
+        if (!credentials || credentials.url !== connection.url || credentials.user_id !== account.user_id) {
+          throw new ResourceError('validation_error', 'Account requires sign in', 2);
+        }
+        const revision = town.get(downtown_id).revision;
+        const client = this.create_client(connection.url, credentials.user_token, credentials.session_id);
+        try {
+          const current = await client.user.current();
+          if (current.user.user_id !== account.user_id) throw new ResourceError('dependency_conflict', 'Saved account identity changed', 4);
+          await town.replace(downtown_id, { client, name: connection.name, auth_scope_id: account.auth_scope_id, durable: true }, revision, async () => {
+            repository.select_account(downtown_id, account_id, connection.revision);
+          });
+        } catch (error) {
+          this.owned.delete(client);
+          await client.dispose();
+          throw error;
+        }
+        const previous = this.clients.get(downtown_id);
+        this.clients.set(downtown_id, client);
+        if (previous) {
+          try { await previous.dispose(); this.owned.delete(previous); }
+          catch { console.warn('Previous Town client cleanup deferred'); }
+        }
+        return null;
+      }
       if (method === "town.connection.logout") { await town.logout(downtown_id); return this.require_connection(downtown_id); }
       if (method === "town.connection.delete_disabled") {
         repository.delete_disabled(downtown_id, input.revision as number);
@@ -158,8 +204,9 @@ export class LocalTownHost {
   async close_responses(): Promise<void> { await this.service_bridge?.dispose(); }
 
   async dispose(): Promise<void> {
+    this.logins.dispose();
     await this.close_responses();
-    const results = await Promise.allSettled([...this.owned].map((client) => client.dispose()));
+    const results = await Promise.allSettled([this.local?.dispose(), ...[...this.owned].map(client => client.dispose())]);
     this.owned.clear(); this.clients.clear();
     const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
     if (errors.length) throw new AggregateError(errors, "本地 Town client cleanup failed");
@@ -175,13 +222,15 @@ export class LocalTownHost {
         const client = this.create_client(connection.url, credentials.user_token);
         try {
           const verified = await client.user.current();
+          input.signal?.throwIfAborted();
           const user_id = verified.user.user_id;
           if (!user_id) throw new ResourceError("validation_error", "Sign-in identity could not be verified", 2);
           const auth_scope_id = this.data.town_connections.prepare_account_scope(connection.downtown_id, user_id, connection.revision);
           const renewable = this.create_client(connection.url, credentials.user_token, credentials.session_id);
           try { await context.commit({ client: renewable, name: connection.name, auth_scope_id, durable: true }, async () => {
+            input.signal?.throwIfAborted();
             this.data.town_connections.commit_account(connection, { user_id, user_token: credentials.user_token,
-              session_id: credentials.session_id, auth_scope_id, display_name: verified.profile?.display_name, email: verified.profile?.email }, credentials);
+              session_id: credentials.session_id, auth_scope_id, display_name: verified.profile?.display_name, email: verified.profile?.email, avatar_url: verified.profile?.avatar_url }, credentials);
           }); } catch (error) { await renewable.dispose(); this.owned.delete(renewable); throw error; }
           // 保存后客户端续期始终只读取这一个 session，不跟随新选择的账户。
           const previous = this.clients.get(connection.downtown_id);

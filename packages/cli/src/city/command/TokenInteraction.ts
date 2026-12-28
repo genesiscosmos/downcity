@@ -2,8 +2,28 @@
 import prompts from "@/city/tui/Prompts.js";
 import { ResourceClient } from "../resources/ResourceClient.js";
 import type { AgentListData } from "../resources/ResourceResults.js";
-import type { CityTokenConfig, CityTokenSummary } from "@downcity/city/local";
+import { city_token_permissions, type CityTokenGrants, type CityTokenPermission, type CityTokenConfig, type CityTokenSummary } from "@downcity/city/local";
 import type { CityTokenCommandOptions } from "@/city/types/auth/CityTokenCommand.js";
+
+/** 只在没有任何修改参数时进入完整编辑流程。 */
+export function interactive_token_edit(options: CityTokenCommandOptions): boolean {
+  return options.permissions === undefined && options.workspaces === undefined && options.records === undefined
+    && !options.name && options.agents === undefined && !options.allAgents && options.expiresAt === undefined && !options.neverExpires;
+}
+
+/** 空项或混用 none 时拒绝整次修改，避免误清空或意外授权。 */
+function grant_list(key: keyof CityTokenGrants, input: string | undefined, previous?: CityTokenGrants): string[] {
+  if (input === undefined) return previous?.[key] ?? [];
+  if (input.trim() === "none") return [];
+  const values = input.split(",").map(value => value.trim());
+  if (values.some(value => !value || value === "none" || value === "*")) throw new Error(`Expected --${key} comma-separated IDs or none`);
+  return [...new Set(values)];
+}
+
+function describe_grants(grants?: CityTokenGrants): string {
+  if (!grants) return "项目与 Records 授权不变";
+  return `项目 Work Session：${grants.workspaces.join(", ") || "无"}；Records 读取：${grants.records.join(", ") || "无"}`;
+}
 
 /** 只有真实终端允许等待用户输入，脚本参数缺失时直接报错。 */
 export function require_interactive(): void {
@@ -23,7 +43,7 @@ export async function select_token(token_id?: string): Promise<CityTokenSummary>
   if (token_id) return (await new ResourceClient().call("config.token.get", { token_id })).data as CityTokenSummary;
   const tokens = (await new ResourceClient().call("config.token.list")).data as CityTokenSummary[];
   if (!tokens.length) throw new Error("No City Tokens; run city token create");
-  const selected = await token_question({ type: "select", name: "value", message: "选择 City Token", choices: tokens.map((item) => ({ title: item.name, description: `${item.token_id} · ${item.all_agents ? "全部 Agents（含未来）" : item.agent_ids.join(", ")} · ${item.expires_at ?? "永不过期"}`, value: item.token_id })) });
+  const selected = await token_question({ type: "select", name: "value", message: "选择 City Token", choices: tokens.map((item) => ({ title: item.name, description: `${item.token_id} · ${item.all_agents ? "全部 Agents（含未来）" : item.agent_ids.join(", ")} · ${item.permissions.join(", ") || "无附加权限"} · ${describe_grants(item.grants)} · ${item.expires_at ?? "永不过期"}`, value: item.token_id })) });
   return tokens.find((item) => item.token_id === selected)!;
 }
 
@@ -31,7 +51,11 @@ export async function select_token(token_id?: string): Promise<CityTokenSummary>
 export async function collect_token_config(options: CityTokenCommandOptions, previous?: CityTokenSummary, client = new ResourceClient()): Promise<CityTokenConfig> {
   if (options.allAgents && options.agents !== undefined) throw new Error("--all-agents and --agents are mutually exclusive");
   if (options.neverExpires && options.expiresAt !== undefined) throw new Error("--never-expires and --expires-at are mutually exclusive");
-  const interactive_edit = previous && !options.name && options.agents === undefined && !options.allAgents && options.expiresAt === undefined && !options.neverExpires;
+  const interactive_edit = previous && interactive_token_edit(options);
+  const grants: CityTokenGrants | undefined = previous && options.workspaces === undefined && options.records === undefined ? undefined : {
+    workspaces: grant_list("workspaces", options.workspaces, previous?.grants),
+    records: grant_list("records", options.records, previous?.grants),
+  };
   const name = options.name ?? (!interactive_edit ? previous?.name : undefined) ?? String(await token_question({ type: "text", name: "value", message: "Token 名称", initial: previous?.name, validate: (value) => String(value).trim() ? true : "名称不能为空" }));
   let all_agents = options.allAgents;
   let agent_ids = options.agents?.split(",").map((id) => id.trim()).filter(Boolean);
@@ -52,6 +76,17 @@ export async function collect_token_config(options: CityTokenCommandOptions, pre
   if (!all_agents && !agent_ids?.length) throw new Error("必须至少选择一个 Agent");
   const registered = new Set(((await client.call("agent.list")).data as AgentListData).items.map((agent) => agent.agent_id));
   for (const id of agent_ids ?? []) if (!registered.has(id) && !previous?.agent_ids.includes(id)) throw new Error(`Agent not found: ${id}`);
+  let permissions: CityTokenPermission[] | undefined;
+  if (options.permissions !== undefined) {
+    const values = options.permissions === "none" ? [] : options.permissions.split(",").map(value => value.trim());
+    const valid = new Set<string>(city_token_permissions);
+    if (values.some(value => !valid.has(value))) throw new Error(`Expected --permissions ${city_token_permissions.join(",")} or none`);
+    permissions = city_token_permissions.filter(value => values.includes(value));
+  } else if (interactive_edit || (!previous && !(options.name && (options.allAgents || options.agents !== undefined) && (options.neverExpires || options.expiresAt !== undefined)))) {
+    permissions = await token_question({ type: "multiselect", name: "value", message: "City 权限（可不选）",
+      choices: city_token_permissions.map(value => ({ title: value, value })), initial: previous?.permissions ?? [],
+    }) as CityTokenPermission[];
+  }
   let expires_at: string | null | undefined = options.neverExpires ? null : options.expiresAt;
   if (expires_at === undefined && previous && !interactive_edit) expires_at = previous.expires_at;
   if (expires_at === undefined) {
@@ -59,11 +94,11 @@ export async function collect_token_config(options: CityTokenCommandOptions, pre
     expires_at = days === -1 ? String(await token_question({ type: "text", name: "value", message: "过期时间（含时区）" })) : days === 0 ? null : new Date(Date.now() + Number(days) * 86400000).toISOString();
   }
   if (expires_at !== null && (!Number.isFinite(Date.parse(expires_at)) || Date.parse(expires_at) <= Date.now())) throw new Error("Expiry must be a future ISO8601 date");
-  return { name, all_agents: all_agents === true, agent_ids: all_agents ? [] : agent_ids!, expires_at };
+  return { name, all_agents: all_agents === true, agent_ids: all_agents ? [] : agent_ids!, expires_at, permissions, ...(grants && { grants }) };
 }
 
 /** 在写入前展示授权范围并由交互用户确认。 */
 export async function confirm_token_config(config: CityTokenConfig): Promise<void> {
-  const accepted = await token_question({ type: "confirm", name: "value", message: `确认：${config.name}；${config.all_agents ? "全部现有和未来 Agents" : config.agent_ids.join(", ")}；到期 ${config.expires_at ?? "永不"}`, initial: false });
+  const accepted = await token_question({ type: "confirm", name: "value", message: `确认：${config.name}；${config.all_agents ? "全部现有和未来 Agents" : config.agent_ids.join(", ")}；City 权限 ${config.permissions?.join(", ") || (config.permissions ? "无" : "不变")}；${describe_grants(config.grants)}；到期 ${config.expires_at ?? "永不"}`, initial: false });
   if (!accepted) throw new Error("Token operation cancelled");
 }

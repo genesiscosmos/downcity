@@ -9,9 +9,10 @@ import { MessengerAgentResources } from "../bin/messenger/runtime/MessengerAgent
 async function fixture(run) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "messenger-agent-gate-"));
   try {
-    let agents = [{ agent_id: "target" }];
-    const context = { storage: { path: root }, config: { get: () => ({}) }, system: { list_agents: async () => agents } };
-    const owner = new MessengerAgentResources(context, () => []);
+    let agents = [{ id: "target", name: "Target", description: "internal" }];
+    const context = { storage: { path: root }, config: { get: () => ({}) } };
+    const owner = new MessengerAgentResources(context, { list: async () => agents }, () => []);
+    assert.deepEqual(await owner.list_agents(), [{ agent_id: "target", name: "Target" }]);
     await run({ owner, context, remove_target: () => { agents = []; } });
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 }

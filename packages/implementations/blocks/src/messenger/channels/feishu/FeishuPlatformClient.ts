@@ -7,9 +7,9 @@
  * - `FeishuBot` 只调用这里暴露的平台能力，不再直接持有底层 Feishu 连接细节。
  */
 
-import type { MessengerInteractionMessage } from "@/messenger/types/MessengerInteraction.js";
+import type { MessengerInteractionMessage } from "../../types/MessengerInteraction.js";
 import type { FeishuCardActionEvent } from "./types/FeishuInteraction.js";
-import type { MessengerConnectorContext } from "@/messenger/types/MessengerConnector.js";
+import type { MessengerConnectorContext } from "../../types/MessengerConnector.js";
 import { FEISHU_CARD_CALLBACK_AVAILABLE, send_feishu_interaction, handle_feishu_card_action } from "./FeishuInteraction.js";
 import type { BlockLogger } from "@downcity/city/block";
 import { outbound_http_fetch } from "@downcity/city/http";
@@ -18,12 +18,12 @@ import type {
   FeishuDownloadedAttachment,
   FeishuMessageEvent,
   FeishuMessagePayloadType,
-} from "@/messenger/channels/feishu/types/FeishuChannel.js";
-import type { MessengerChannelTestResult } from "@/messenger/types/ChannelStatus.js";
-import type { MessengerConnectorStatus } from "@/messenger/types/MessengerConnector.js";
-import type { MessengerAttachmentBlock } from "@/messenger/types/MessengerContent.js";
-import type { FeishuIncomingAttachmentDescriptor } from "@/messenger/types/FeishuInboundAttachment.js";
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
+} from "./types/FeishuChannel.js";
+import type { MessengerChannelTestResult } from "../../types/ChannelStatus.js";
+import type { MessengerConnectorStatus } from "../../types/MessengerConnector.js";
+import type { MessengerAttachmentBlock } from "../../types/MessengerContent.js";
+import type { FeishuIncomingAttachmentDescriptor } from "../../types/FeishuInboundAttachment.js";
+import type { InboundReplyContext } from "../../types/ReplyContext.js";
 import {
   downloadFeishuIncomingAttachments,
   resolveFeishuMessengerTitle,

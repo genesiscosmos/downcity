@@ -71,6 +71,14 @@ export function ensure_local_schema(database: LocalDatabase): void {
       PRIMARY KEY (group_id, agent_id)
     );
   `);
+  // 新旧数据根共用同一列定义；现有 Token 的 Agent 范围不隐含任何 City 操作。
+  if (!database.prepare("SELECT 1 FROM pragma_table_info('city_tokens') WHERE name = 'permissions_json'").get()) {
+    database.execute_script("ALTER TABLE city_tokens ADD COLUMN permissions_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(permissions_json))");
+  }
+  if (!database.prepare("SELECT 1 FROM pragma_table_info('city_tokens') WHERE name = 'grants_json'").get()) {
+    database.execute_script(`ALTER TABLE city_tokens ADD COLUMN grants_json TEXT NOT NULL
+      DEFAULT '{"workspaces":[],"records":[]}' CHECK (json_valid(grants_json))`);
+  }
   // 旧配置的成员只用于显式导入时恢复；未登记成员不进入当前 City。
   database.transaction(() => database.execute_script(`
     INSERT OR IGNORE INTO group_import_members (group_id, agent_id, position)

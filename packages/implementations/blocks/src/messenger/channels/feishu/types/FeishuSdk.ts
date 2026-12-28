@@ -46,9 +46,9 @@ export interface FeishuSdkMessageResourceResult {
    */
   headers?: Record<string, unknown>;
   /**
-   * 将资源写入本地文件。
+   * 读取响应流，由 Messenger 统一管理落盘和清理。
    */
-  writeFile(path: string): Promise<void>;
+  getReadableStream(): AsyncIterable<Uint8Array>;
 }
 
 /**

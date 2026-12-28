@@ -34,7 +34,7 @@ export function content_digest(database, project = false) {
 }
 
 /** 用冻结协议与 codec 核验所有历史，不把损坏数据包装成新格式。 */
-function validate_history(database, runtime) {
+export function validate_history(database, runtime) {
   const messages = database.prepare("SELECT * FROM messages WHERE session_key=? ORDER BY sequence");
   const parts = database.prepare("SELECT * FROM message_parts WHERE session_key=? AND message_id=? ORDER BY sequence");
   for (const session of database.prepare("SELECT * FROM sessions ORDER BY session_key").iterate()) {
@@ -43,6 +43,7 @@ function validate_history(database, runtime) {
     for (const message of messages.iterate(session.session_key)) {
       const rows = parts.all(session.session_key, message.message_id);
       if (rows.some((part, index) => part.sequence !== index + 1)) fail("non_contiguous_parts");
+      runtime.hydrate_interactions?.(database, session.session_key, rows);
       try { runtime.decode_session_message(message, rows, session.session_id); }
       catch { fail("session_variables_message_codec_rejected"); }
       count++;

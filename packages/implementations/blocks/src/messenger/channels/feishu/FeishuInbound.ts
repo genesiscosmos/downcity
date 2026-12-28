@@ -6,8 +6,8 @@
  * - 不依赖 Feishu SDK client，也不承担授权/入队/回复职责。
  */
 
-import type { MessengerInteractionInput } from "@/messenger/types/MessengerInteraction.js";
-import type { FeishuMessageEvent, FeishuSenderIdentity } from "@/messenger/channels/feishu/types/FeishuChannel.js";
+import type { MessengerInteractionInput } from "../../types/MessengerInteraction.js";
+import type { FeishuMessageEvent, FeishuSenderIdentity } from "./types/FeishuChannel.js";
 
 /**
  * 抽取发送者主身份。

@@ -7,7 +7,7 @@ import type { Resources } from './Resources.js';
 const result_schema = z.object({ value: z.json().optional() });
 
 /** 本机和跨进程执行相同的结果约束。只在宿主计算一次业务结果大小。 */
-function checked_result(value: unknown) {
+export function checked_result(value: unknown) {
   const result = result_schema.parse({ value });
   if (Buffer.byteLength(JSON.stringify(result)) > max_bytes) throw Error('RPC result too large');
   return result;
@@ -31,7 +31,8 @@ export function resource<K extends keyof Resources>(kind: K, identity: z.ZodStri
   type Resolve = (id: string, method: Method, args: Record<string, unknown>) => Promise<Target>;
   async function execute(resolve: Resolve, id: string, method: Method, args: Record<string, unknown>) {
     const target = await resolve(id, method, args);
-    return checked_result(await binding.invoke(target, method, args));
+    const value = await binding.invoke(target, method, args);
+    return checked_result(results ? results[method].parse(value) : value);
   }
   return {
     /** 进程内已绑定资源类型与方法，跳过网络信封、二次分派和客户端解码。 */
@@ -62,10 +63,10 @@ export function resource<K extends keyof Resources>(kind: K, identity: z.ZodStri
 }
 
 /** 先验证信封再定位公开视图；不持有领域对象实例。 */
-export function dispatcher(handlers: Record<keyof Resources, Call>) {
+export function dispatcher(handlers: Record<keyof Resources | 'interaction', Call>) {
   return async (raw: unknown) => {
     const input = rpc_request.parse(raw);
     if (!Object.hasOwn(handlers, input.resource)) throw Error('Unknown RPC resource');
-    return handlers[input.resource as keyof Resources](input);
+    return handlers[input.resource as keyof typeof handlers](input);
   };
 }

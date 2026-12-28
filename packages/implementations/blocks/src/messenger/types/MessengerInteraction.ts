@@ -3,18 +3,7 @@
  * 平台只携带不可猜测的绑定令牌和外部回答身份；原 Session 引用与权限校验由 Runtime 持有。
  * 私密问题不进入此协议，审批按钮仅在宿主能验证外部审批主体时才可启用。
  */
-import type { BlockInteractionReference } from "@downcity/city/block";
-import type { SessionAgentInteraction } from "@downcity/type";
-
-/** 订阅投影的原始交互快照。 */
-export interface MessengerAgentInteraction {
-  /** 原请求的完整定位引用。 */
-  reference: BlockInteractionReference;
-  /** 原 Session 当前保存的请求与状态。 */
-  interaction: SessionAgentInteraction;
-  /** 原 Session 是否仍持有等待该请求的执行器。 */
-  can_respond: boolean;
-}
+export type { ChannelInteractionItem as MessengerAgentInteraction } from "@downcity/city/block";
 
 /** 平台可渲染的按钮。 */
 export interface MessengerInteractionButton {

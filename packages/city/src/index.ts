@@ -91,3 +91,6 @@ export type { AgentResourceOwner, AgentResourceFinding } from "./city/types/Agen
 
 export { clock } from "./clock/Clock.js";
 export type { AgentHook, AgentHooks, AgentHookView, AgentHookRun, ClockSource, MessengerSource } from "@downcity/agent";
+
+export type * from "./city/block/builtin/interaction/types/NotificationRenderer.js";
+export type * from "./city/block/builtin/interaction/types/Notification.js";

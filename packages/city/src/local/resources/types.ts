@@ -12,12 +12,20 @@ import type { ResourceChange } from "./types/ResourceChange.js";
 export interface ResourceHost {
   /** 唯一运行资源容器。 */
   city: City;
+  /** 本机模型配置与运行实例。 */
+  local_downtowns?: import('../runtime/LocalDowntowns.js').LocalDowntowns;
+  /** 仅本机宿主持有的交互登录事务。 */
+  logins?: import('../runtime/TownLogins.js').TownLogins;
+  /** Public account views use only connection and account lookups. */
+  account_views?: Pick<import('../types/LocalHost.js').LocalCityData['town_connections'], 'get' | 'accounts'>;
   /** 当前宿主持有的全局上下文设置，保存后立即更新运行中的 City。 */
-  settings: Pick<import('../types/LocalHost.js').LocalCityData['settings'], 'context_window'>;
+  settings: Pick<import('../types/LocalHost.js').LocalCityData['settings'], 'context_window' | 'recent_models' | 'models' | 'desktop_seed'>;
   /** 用宿主自己的产品配置装配 Agent，不恢复 Session。 */
   create_agent: (config: LocalAgentConfig) => Promise<Agent>;
   /** 在保存前解析模型；无模型返回 undefined。 */
   resolve_model: (model: ModelReference | undefined, config?: LocalAgentConfig) => Promise<ModelClient | undefined>;
+  /** 为独占替换创建未挂载的新实例，不复用旧实例或提前登记。 */
+  create_workspace?: (config: LocalWorkspaceConfig) => Promise<import("@downcity/type").WorkspaceRuntime>;
   /** 获取或懒装配已登记 Workspace；调用方先检查门禁。 */
   resolve_workspace: (config: LocalWorkspaceConfig) => Promise<import("@downcity/type").WorkspaceRuntime>;
   /** 按 Agent 装配私有日常对话 Workspace，不登记到项目 Repository。 */
@@ -46,6 +54,7 @@ export interface ResourceHost {
 
 /** 持有 root 租约的同一组业务依赖。 */
 export interface ResourceDependencies {
+  /** 独立 City 对应的本机窗口交互。 */ desktop?: import('./DesktopEvents.js').DesktopEvents;
   /** 宿主已装配的共享扩展用例，离线普通资源浏览可省略。 */
   block_sources?: import("../blocks/LocalBlockPlatform.js").LocalBlockPlatform;
   /** 离线显式模型选择使用的 Town resolver，不装配 Agent 或启动宿主。 */

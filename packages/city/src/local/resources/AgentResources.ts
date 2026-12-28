@@ -43,6 +43,11 @@ export class AgentResources {
     return agent;
   }
 
+  /** 查询本机登记，不加载 Agent 或读取会话。 */
+  async exists(id: string): Promise<boolean> {
+    return Boolean(this.dependencies.agents.get_summary(id));
+  }
+
   /** 独立进程退出时由 City 整体释放；可重试的启动只回滚本轮装配的实例和私有目录。 */
   async load_registered(
     defer?: (release: () => Promise<void>) => void,
@@ -282,13 +287,23 @@ export class AgentResources {
     return model;
   }
 
+  /** 仅返回待确认目录的公开身份，不传输路径、指令或配置。 */
+  async import_candidates() {
+    return this.dependencies.agents.list_import_candidates();
+  }
+
   /** 仅设置导入入口使用：登记已确认的现有目录，再按登记装配运行实例。 */
   async import_existing(agent_ids: readonly string[]): Promise<void> {
     const { agents, coordinator, host } = this.dependencies;
+    require_resource_value(Array.isArray(agent_ids) && agent_ids.length > 0, 'Expected Agent IDs');
     const ids = [...new Set(agent_ids)];
     for (const id of ids) require_agent_id(id);
     await coordinator.mutate(async () => {
-      for (const id of ids) await this.deletion.store.assert_reusable(id);
+      const registered = new Set(agents.registered_ids());
+      for (const id of ids) {
+        require_resource_value(!registered.has(id), 'Agent already registered');
+        await this.deletion.store.assert_reusable(id);
+      }
       await assert_session_storage_ready(this.dependencies.root_path, [...agents.registered_ids(), ...ids]);
       agents.import_existing(ids);
       const errors: unknown[] = [];

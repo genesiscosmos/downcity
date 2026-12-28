@@ -7,7 +7,7 @@
  */
 
 import type { BlockJsonObject } from "@downcity/city/block";
-import type { InboundReplyContext } from "@/messenger/types/ReplyContext.js";
+import type { InboundReplyContext } from "../types/ReplyContext.js";
 
 function normalizeReplyValue(value: string | undefined): string | undefined {
   const text = String(value || "").trim();
