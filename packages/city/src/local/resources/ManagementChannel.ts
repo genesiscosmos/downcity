@@ -24,6 +24,7 @@ import { get_root_identity } from "./RootLease.js";
 
 /** 本机管理协议版本；不兼容的客户端拒绝执行。 */
 export const MANAGEMENT_VERSION = 1;
+import { runtime_identity } from '../../city/rpc/Protocol.js';
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
 
 // 20 MiB 文件可能同时出现在草稿与执行输入，Windows 封装后还会增加约三分之一。
@@ -70,8 +71,12 @@ function write_request(socket: Socket, request: ManagementRequest, key?: Buffer)
 
 /** 白名单用例调度，由宿主注入工厂和具体资源实现。 */
 export interface ResourceDispatcher {
-  /** 完整方法名集合，不接收任意对象路径。 */
-  capabilities: readonly string[];
+  /** 当前宿主实际装配的方法，不代表调用者已经获得授权。 */
+  available_methods?: readonly string[];
+  /** 兼容旧握手字段；新代码应读取 available_methods。 */
+  readonly capabilities?: readonly string[];
+  /** 当前调用者被授予的能力；未绑定调用者时为空。 */
+  readonly grants?: readonly string[];
   /** 执行已验证身份的用例；input 由各用例继续校验。 */
   dispatch: (method: string, input: Record<string, unknown>, signal?: AbortSignal, confirm?: PageConfirmation) => Promise<unknown>;
   /** 只转发指定 Session 的未来事件，连接释放时取消。 */
@@ -126,10 +131,12 @@ export class ManagementChannel {
     binding: Pick<CityHostState, "owner" | "instance_id" | "rpc_host" | "rpc_port" | "http_host" | "http_port">,
     dispatcher: ResourceDispatcher,
   ): Promise<ManagementChannel> {
+    const available_methods = dispatcher.available_methods ?? dispatcher.capabilities ?? [];
     const state: CityHostState = {
       ...binding, pid: process.pid, started_at: new Date().toISOString(), state: "ready",
       management_version: MANAGEMENT_VERSION, root_identity: get_root_identity(root_path),
-      capabilities: [...dispatcher.capabilities],
+      available_methods: [...available_methods],
+      capabilities: [...available_methods],
     };
     const channel = await ManagementChannel.listen(root_path, state, dispatcher);
     try {
@@ -231,7 +238,8 @@ export class ManagementChannel {
               throw new ResourceError("host_identity_mismatch", "City instance or root changed; discover the host again", 5);
             }
             if (multipart && !has_attachment(request.method, request.input)) throw new ResourceError("invalid_input", "Expected a message attachment", 2);
-            if (dispatcher.capabilities.includes(request.method) && (
+            const available_methods = dispatcher.available_methods ?? dispatcher.capabilities ?? [];
+            if (available_methods.includes(request.method) && (
               (request.method === "group.session.watch" && dispatcher.watch_group) || (request.method === session_contract.events.ipc && dispatcher.watch) || (request.method === "city.watch" && dispatcher.watch_changes)
             )) {
               let sequence = 0;
@@ -267,8 +275,8 @@ export class ManagementChannel {
               else socket.once('close', () => search.abort());
             }
             const dispatch = async () => request.method === "handshake"
-              ? { ...state, management_version: MANAGEMENT_VERSION, root_identity: identity, capabilities: dispatcher.capabilities }
-              : dispatcher.capabilities.includes(request.method)
+              ? { ...state, runtime: runtime_identity, management_version: MANAGEMENT_VERSION, root_identity: identity, available_methods, capabilities: available_methods, grants: dispatcher.grants ?? [] }
+              : available_methods.includes(request.method)
                 ? await dispatcher.dispatch(request.method, model_change_frame(request.method, request.input, 'decode'), search?.signal,
                   request.method === 'page.call' ? page_confirmation(socket, request.id, channel.confirmations.signal, auth_key) : undefined)
                 : await Promise.reject(new ResourceError("capability_missing", `Unsupported resource method: ${request.method}`, 5));

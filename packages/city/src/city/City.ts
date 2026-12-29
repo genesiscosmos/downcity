@@ -1,18 +1,18 @@
 /** City 公共入口。自建对象拥有执行资源，连接对象仅持有本次访问的客户端。 */
+import type { ArchiveAddress, SessionArchives } from '../local/resources/SessionArchives.js';
 import { method_proxy } from './transport/MethodBinding.js';
-import { source_client } from '../local/blocks/BlockSourceService.js';
-import { desktop_events, desktop_preferences, model_requests, shell_queries, remote_settings, local_downtowns, login_operations, account_views, source_blocks, builtin_blocks, model_settings, agent_queries, group_queries, model_queries, workspace_files, workspace_queries, workspace_operations, workspace_ssh } from '../local/resources/DirectoryQueries.js';
-import { directory_client, records, direct_records } from './rpc/Registry.js';
-import type { RecordReader } from './rpc/Resources.js';
+import { desktop_events, desktop_preferences, remote_settings, agent_queries } from '../local/resources/DirectoryQueries.js';
+import { group_client } from './GroupClient.js';
+import { town_client } from './TownClient.js';
+import { workspace_client } from './WorkspaceClient.js';
+import type { ResourceBinding } from './ResourceAccess.js';
+import { block_client } from './BlockClient.js';
+import { directory_client, direct_directory, records, direct_records, project } from './rpc/Registry.js';
+import { city_token_permissions } from '../local/types/CityToken.js';
+import { Project, project_file_limit, local_directory_methods, type RecordReader } from './rpc/Resources.js';
 import { rpc_operation, type Call } from './rpc/Kernel.js';
-import type { GroupChange, GroupSessionResources } from '../local/resources/GroupSessionResources.js';
-import type { GroupMessagePageInput, GroupPromptInput, GroupSessionSummary, RespondSessionInteractionInput } from '@downcity/agent';
-import type { GroupInput, GroupResources } from '../local/resources/GroupResources.js';
-import type { TownConnection, TownAccount, TownConnectionInput, TownConnectionListOptions } from '../local/types/TownConnection.js';
-import { project_client, type ProjectManagement } from '../block/projects/ProjectManagement.js';
 import { city_sessions, session_refs } from './CitySessions.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
-import { interaction_client, type InteractionClient } from './InteractionClient.js';
 import { CityCore } from './runtime/CityCore.js';
 import type { CityOptions, CityCreateOptions, CityStatus } from './types/CityOptions.js';
 import type { RemoteCityAgentInfo } from '../types/remote/RemoteCity.js';
@@ -21,12 +21,10 @@ import { local_endpoint } from '../local/process/Endpoint.js';
 import { connect_local_city, local_status, stop_local_city } from '../local/process/LocalProcess.js';
 import type { LocalHostClient } from '../local/resources/LocalHostClient.js';
 import { ResourceError, require_agent_id } from '../local/resources/ResourceError.js';
-import type { BlockSnapshot } from '../block/types/BlockRuntime.js';
-import type { WorkspaceResources } from '../local/resources/WorkspaceResources.js';
 import type { CityTokenConfig, CityTokenSummary, IssuedCityToken } from '../local/types/CityToken.js';
 import type { AgentResources } from '../local/resources/AgentResources.js';
 
-import { describe_agent, local_directory, workspace_info } from './CityDirectory.js';
+import { describe_agent } from './CityDirectory.js';
 
 /** 从 SDK 方法签名派生惰性调用。只绑定显式开放的方法，不转发任意属性路径。 */
 const reference_methods = ['list', 'get', 'create', 'archive', 'catalog', 'workspace_activity', 'record', 'tool_detail', 'default_chat'] as const;
@@ -115,21 +113,55 @@ export class City {
     this.assert_ready();
     if (this.#remote) return this.#remote.rpc(input);
     if (this.#local) return this.#local.call(rpc_operation, input);
-    throw new Error('City transport unavailable');
+    throw new ResourceError('host_unreachable', 'City transport unavailable', 5);
   };
 
-  readonly #directory = directory_client(this.#call);
+  readonly #connected_directory = directory_client(this.#call);
+  readonly #host_directory = direct_directory({
+    groups: async () => this.host.groups.list(),
+    services: async () => (await this.host.town.services.list()).items,
+    agents: async () => this.host.agents.list(),
+    agent: async id => this.host.agents.get(id),
+    workspaces: async () => this.host.workspaces.list(),
+    create_agent: async input => this.host.register_agent(input),
+  });
+
+  get #directory() {
+    this.assert_ready();
+    return this.#core ? this.#host_directory : this.#connected_directory;
+  }
+
+  /** 返回当前授权的展示快照，每次重新查询。管理身份只来自本机通道，不能由远程结果声明。 */
+  async capabilities() {
+    this.assert_ready();
+    if (this.#remote) {
+      const { available_methods, ...grants } = await this.#directory.capabilities();
+      // 旧宿主未声明方法时保持未知，不能从凭据权限推断已装配的能力。
+      return { management: false, available_methods, grants, ...grants };
+    }
+    const local = this.#local;
+    const available_methods = local_directory_methods(local?.available_methods);
+    const grants = {
+      permissions: [...city_token_permissions],
+      workspaces: (await this.workspaces.list()).map(item => item.id).filter(id => !id.startsWith('agent-main:')),
+      records: [] as string[],
+    };
+    return { management: !!local, available_methods, grants, ...grants };
+  }
 
   /** 连接绑定的应用记录入口，不暴露 Provider 或文件路径。 */
   readonly storage = {
     /** 只创建作用域引用；每次查询都检查连接状态并在宿主重新绑定。 */
-    scope: (scope: string): { /** 仅可读取当前应用的记录。 */ readonly records: RecordReader } => {
+    scope: (scope: string): {
+      /** 已绑定的应用作用域，不表示已授权。 */ readonly id: string;
+      /** 当前应用内分别授权的记录读写。 */ readonly records: RecordReader;
+    } => {
       this.assert_ready();
-      if (!this.#core) return { records: records.proxy(scope, this.#call) };
-      return { records: direct_records(scope, id => {
+      const reader = this.#core ? direct_records(scope, id => {
         this.assert_ready();
         return this.host.sdk_records(id);
-      }) };
+      }) : records.proxy(scope, this.#call);
+      return Object.freeze({ id: scope, records: reader });
     },
   };
 
@@ -137,19 +169,15 @@ export class City {
   readonly agents = {
     /** 预检与恢复只查询宿主保存的事实，删除通过 remove 提交。 */
     deletion: {
-      inspect: async (id: string) => this.local_resource_call('agent.deletion.inspect', { id }) as ReturnType<AgentResources['deletion']['inspect']>,
-      result: async (id: string, operation_id: string) => this.local_resource_call('agent.deletion.result', { id, operation_id }) as ReturnType<AgentResources['deletion']['operation_result']>,
+      inspect: async (id: string) => this.#access.request('agent.deletion.inspect', { id }) as ReturnType<AgentResources['deletion']['inspect']>,
+      result: async (id: string, operation_id: string) => this.#access.request('agent.deletion.result', { id, operation_id }) as ReturnType<AgentResources['deletion']['operation_result']>,
     },
     ...agent_queries.proxy((path, input) => this.local_management().call(path, input)),
-    list: async (): Promise<RemoteCityAgentInfo[]> => {
-      this.assert_ready();
-      return this.#core ? local_directory(this.host.agents, this.host.workspaces).agents.list() : this.#directory.list_agents();
-    },
+    list: async (): Promise<RemoteCityAgentInfo[]> => this.#directory.list_agents(),
     get: async (id: string): Promise<CityAgent | null> => {
-      this.assert_ready();
       require_agent_id(id);
-      const info = this.#core ? await local_directory(this.host.agents, this.host.workspaces).agents.get(id) : await this.#directory.get_agent(id);
-      return info ? this.agent_reference(this.#core ? info : describe_agent(info)) : null;
+      const info = await this.#directory.get_agent(id);
+      return info ? this.agent_reference(info) : null;
     },
     /** 已知 ID 时只构造地址，调用公开方法时才解析当前资源。 */
     ref: (id: string): {
@@ -172,8 +200,7 @@ export class City {
       }
       require_agent_id(id);
       if (Object.keys(settings).length) throw new ResourceError('capability_missing', 'Agent settings require a local connection', 5);
-      if (this.#remote) return this.agent_reference(await this.#directory.create_agent(id, name, description));
-      return this.agent_reference(describe_agent(await this.host.register_agent({ id, name, description })));
+      return this.agent_reference(await this.#directory.create_agent(id, name, description));
     },
     update: async (id: string, input: Partial<Omit<CityAgentInput, 'id' | 'definition_id'>> & {
       /** 编辑时读取的定义版本，防止覆盖其他客户端的变更。 */
@@ -199,6 +226,14 @@ export class City {
       this.local_management().call('agent.delete', { ...options, id }, { timeout_ms: 130000 }) as ReturnType<AgentResources['delete']>,
   };
 
+  /** 本机归档管理，清理仅针对用户确认过的归档版本。 */
+  readonly archives = {
+    list: () => this.local_management().call('session.archives', {}) as ReturnType<SessionArchives['list']>,
+    messages: (entry: ArchiveAddress, before?: string) => this.local_management().call('session.archive_messages', { entry, before }) as ReturnType<SessionArchives['messages']>,
+    restore: (entry: ArchiveAddress) => this.local_management().call('session.restore_archive', { entry }) as ReturnType<SessionArchives['restore']>,
+    clean: (entries: readonly ArchiveAddress[]) => this.local_management().call('session.clean_selection', { entries }, { timeout_ms: 130000 }) as ReturnType<SessionArchives['clean']>,
+  };
+
   /** 清空本机所有 Agent 和 Group 的归档，返回删除数量和失败的所有者数量。 */
   async clean_session_archives() {
     return await this.local_management().call('session.clean_archives', {}, { timeout_ms: 130000 }) as {
@@ -209,42 +244,36 @@ export class City {
     };
   }
 
-  /** 本机群组定义与会话摘要。每个客户端独立维护当前选中的会话。 */
-  readonly groups = {
-    sessions: (id: string) => {
-      const local = this.local_management();
-      const call = <T = void>(method: string, input: Record<string, unknown> = {}) =>
-        local.call(`group.session.${method}`, { ...input, id }, { timeout_ms: 130000 }) as Promise<T>;
-      return {
-        watch: (group: (change: GroupChange) => void | Promise<void>, on_close: (error: Error) => void) => local.watch({ id }, { group, on_close }),
-        self: () => call<string>('self'),
-        create: (workspace_id?: string) => call<string>('create', { workspace_id }),
-        messages: (session_id: string, input: GroupMessagePageInput = {}) =>
-          call<Awaited<ReturnType<GroupSessionResources['messages']>>>('messages', { ...input, session_id }),
-        send: (session_id: string, message: GroupPromptInput) =>
-          call<Awaited<ReturnType<GroupSessionResources['send']>>>('send', { session_id, message }),
-        rename: (session_id: string, title: string) => call<string>('rename', { session_id, title }),
-        retry_member: (session_id: string, message_id: string) => call('retry_member', { session_id, message_id }),
-        stop: (session_id: string) => call('stop', { session_id }),
-        respond: (session_id: string, answer: RespondSessionInteractionInput) => call('respond', { session_id, answer }),
-        submit_private_question: (session_id: string, answer: RespondSessionInteractionInput) => call('submit_private_question', { session_id, answer }),
-        archive: (session_id: string) => call('archive', { session_id }),
-        archived: () => call<GroupSessionSummary[]>('archived'),
-        clean_archive: () => call<number>('clean_archive'),
-        remove: (session_id: string) => call('remove', { session_id }),
-      };
+  /** 领域客户端仅在实际调用时解析连接，注册阶段不读取宿主。 */
+  readonly #access = {
+    resolve: async <T>(binding: ResourceBinding<T>): Promise<T> => {
+      this.assert_ready();
+      if (this.#core && binding.direct) return binding.direct(this.#core);
+      if (this.#local && binding.managed) return binding.managed(this.#local);
+      if (!this.#core && binding.published) return binding.published(this.#call);
+      throw new ResourceError('capability_missing', 'Operation unavailable on this connection', 5);
     },
-    ...group_queries.proxy((path, input) => this.local_management().call(path, input)),
-    create: (input: GroupInput): ReturnType<GroupResources['save']> =>
-      this.local_management().call('group.create', { ...input }, { timeout_ms: 130000 }) as ReturnType<GroupResources['save']>,
-    update: (id: string, input: GroupInput & {
-      /** 打开编辑器时读取的群定义版本，避免覆盖并发修改。 */
-      if_revision?: string;
-    }): ReturnType<GroupResources['save']> =>
-      this.local_management().call('group.update', { ...input, id }, { timeout_ms: 130000 }) as ReturnType<GroupResources['save']>,
-    remove: (id: string, if_revision?: string): Promise<boolean> =>
-      this.local_management().call('group.remove', { id, if_revision }, { timeout_ms: 130000 }) as Promise<boolean>,
+    directory: () => this.#directory,
+    project: (id: string) => this.#core ? project.direct(id, async address => {
+      this.assert_ready();
+      return new Project(address, {
+        read_action: (agent, workspace, block, action, payload) =>
+          this.host.read_project_action(agent, workspace, block, action, payload, () => this.assert_ready()),
+        read_file: async (workspace, name) => {
+          const files = this.host.workspaces.get(workspace)?.files;
+          if (!files?.read_file_bounded) throw new ResourceError('capability_missing', 'Bounded file reads unavailable', 5);
+          return Buffer.from(await files.read_file_bounded(name, project_file_limit)).toString('base64');
+        },
+      });
+    }) : project.proxy(id, this.#call),
+    management: () => this.local_management(),
+    query: (method: string, input?: Record<string, unknown>) => this.local_management().call(method, input),
+    request: (method: string, input: Record<string, unknown>) =>
+      this.local_management().call(method, input, { timeout_ms: 130000 }),
   };
+
+  /** 本机群组定义与会话摘要。每个客户端独立维护当前选中的会话。 */
+  readonly groups = group_client(this.#access);
 
   private agent_reference(info: RemoteCityAgentInfo): CityAgent {
     return { ...info, sessions: this.agent_sessions(info.id) };
@@ -277,64 +306,20 @@ export class City {
   }
 
   /** 服务连接目录只返回公开资料，登录凭据由宿主持有。 */
-  readonly town = {
-    models: {
-      ...model_requests.proxy((method, input) => this.local_management().call(method, input, { timeout_ms: 130000 })),
-      list: async (options: Pick<import('../town/types/TownModels.js').TownModelListOptions, 'refresh'> = {}) =>
-        await this.local_management().call('town.models', { refresh: options.refresh }) as import('../town/types/TownModels.js').TownModelList,
-    },
-    services: {
-      list: async () => await this.local_management().call('town.services') as import('../town/types/TownResources.js').TownServiceList,
-    },
-    local: local_downtowns.proxy((method, input) => this.local_resource_call(method, input)),
-    ...model_settings.proxy((path, input) => this.local_management().call(path, input)),
-    ...model_queries.proxy((path, input) => this.local_management().call(path, input)),
-    connections: {
-      ...login_operations.proxy((method, input) => this.local_resource_call(method, input)),
-      ...account_views.proxy((method, input) => this.local_resource_call(method, input)),
-      select_account: async (downtown_id: string, account_id: string, revision?: number): Promise<void> => {
-        await this.local_resource_call('town.connection.select_account', { downtown_id, account_id, revision });
-      },
-      logout: async (downtown_id: string, revision?: number): Promise<void> => {
-        await this.local_resource_call('town.connection.logout', { downtown_id, revision });
-      },
-      list: async (options: TownConnectionListOptions = {}): Promise<TownConnection[]> => {
-        const result = await this.local_management().call('town.connection.list', {
-          include_removed: options.include_removed === true,
-        }) as { /** 按登记顺序返回的连接。 */ items: TownConnection[] };
-        return result.items;
-      },
-      accounts: async (downtown_id: string): Promise<TownAccount[]> =>
-        await this.local_management().call('town.connection.accounts', { downtown_id }) as TownAccount[],
-      add: async ({ url, name }: TownConnectionInput): Promise<TownConnection> =>
-        await this.local_management().call('town.connection.add', { url, name }) as TownConnection,
-      rename: async (downtown_id: string, name: string, revision?: number): Promise<void> => {
-        await this.local_management().call('town.connection.rename', { downtown_id, name, revision });
-      },
-      remove: async (downtown_id: string, revision?: number): Promise<void> => {
-        await this.local_management().call('town.connection.remove', { downtown_id, revision });
-      },
-      restore: async (downtown_id: string, revision?: number): Promise<void> => {
-        await this.local_management().call('town.connection.restore', { downtown_id, revision });
-      },
-      delete_disabled: async (downtown_id: string, revision: number): Promise<void> => {
-        await this.local_management().call('town.connection.delete_disabled', { downtown_id, revision });
-      },
-    },
-  };
+  readonly town = town_client(this.#access);
 
   /** 编辑本机全局环境文件。原始内容只交给受信编辑器，不纳入事件。 */
   readonly config = {
-    desktop: desktop_events.proxy((method, input) => this.local_resource_call(method, input)),
-    ...desktop_preferences.proxy((method, input) => this.local_resource_call(method, input)),
-    remote: remote_settings.proxy((method, input) => this.local_resource_call(method, input)),
+    desktop: desktop_events.proxy((method, input) => this.#access.request(method, input)),
+    ...desktop_preferences.proxy((method, input) => this.#access.request(method, input)),
+    remote: remote_settings.proxy((method, input) => this.#access.request(method, input)),
     /** 本机管理连接使用宿主现有配置事务；仅签发动作返回一次明文。 */
     tokens: {
-      list: async () => this.local_resource_call('config.token.list', {}) as Promise<CityTokenSummary[]>,
-      create: async (config: CityTokenConfig) => this.local_resource_call('config.token.create', { config }) as Promise<IssuedCityToken>,
-      update: async (token_id: string, config: CityTokenConfig) => this.local_resource_call('config.token.update', { token_id, config }) as Promise<CityTokenSummary>,
-      regenerate: async (token_id: string) => this.local_resource_call('config.token.regenerate', { token_id }) as Promise<IssuedCityToken>,
-      remove: async (token_id: string) => this.local_resource_call('config.token.remove', { token_id }) as Promise<{ /** 已移除的 Token 标识。 */ deleted: string }>,
+      list: async () => this.#access.request('config.token.list', {}) as Promise<CityTokenSummary[]>,
+      create: async (config: CityTokenConfig) => this.#access.request('config.token.create', { config }) as Promise<IssuedCityToken>,
+      update: async (token_id: string, config: CityTokenConfig) => this.#access.request('config.token.update', { token_id, config }) as Promise<CityTokenSummary>,
+      regenerate: async (token_id: string) => this.#access.request('config.token.regenerate', { token_id }) as Promise<IssuedCityToken>,
+      remove: async (token_id: string) => this.#access.request('config.token.remove', { token_id }) as Promise<{ /** 已移除的 Token 标识。 */ deleted: string }>,
     },
     env: {
       read: async (): Promise<string> => await this.local_management().call('config.env.read') as string,
@@ -343,110 +328,11 @@ export class City {
     },
   };
 
-  private async workspace_request<K extends 'register' | 'initialize' | 'update' | 'remove'>(
-    method: K, input: Record<string, unknown>,
-  ): Promise<Awaited<ReturnType<WorkspaceResources[K]>>> {
-    this.assert_ready();
-    if (!this.#local) throw new ResourceError('capability_missing', 'Workspace management requires a local connection', 5);
-    return await this.#local.call(`workspace.${method}`, input, { timeout_ms: 130000 }) as Awaited<ReturnType<WorkspaceResources[K]>>;
-  }
-
-  /** 本机目录操作共用握手能力和超时策略。 */
-  private readonly local_resource_call = (method: string, input: Record<string, unknown>) =>
-    this.local_management().call(method, input, { timeout_ms: 130000 });
-
   /** list 只返回摘要；本机登记操作与宿主使用相同的参数和返回类型。 */
-  readonly workspaces: ReturnType<typeof shell_queries.proxy> & ReturnType<typeof workspace_queries.proxy> & ReturnType<typeof workspace_files.proxy>
-    & ReturnType<typeof workspace_operations.proxy> & ReturnType<typeof workspace_ssh.proxy> & Pick<WorkspaceResources['files'], 'find_ssh_files'> & Pick<WorkspaceResources, 'register' | 'initialize' | 'update' | 'remove'> & {
-    /** 仅返回可用 Workspace 的标识和名称，不包含本机路径。 */
-    list(): Promise<Array<{
-      /** Workspace 唯一标识。 */ id: string;
-      /** Workspace 展示名称，未设置时为 undefined。 */ name: string | undefined;
-    }>>;
-  } = {
-    ...shell_queries.proxy(this.local_resource_call),
-    ...workspace_operations.proxy(this.local_resource_call),
-    ...workspace_ssh.proxy(this.local_resource_call),
-    ...workspace_files.proxy(this.local_resource_call),
-    find_ssh_files: async (id, pattern, limit, abort_signal) =>
-      await this.local_management().call('workspace.find_ssh_files', { id, pattern, limit }, { abort_signal }) as Awaited<ReturnType<WorkspaceResources['files']['find_ssh_files']>>,
-    ...workspace_queries.proxy(this.local_resource_call),
-    register: (path, name, source, options) =>
-      this.workspace_request('register', { path, name, source, initialize_dependencies: options?.initialize_dependencies, confirmed_prompt: options?.confirmed_prompt }),
-    initialize: (id: string) => this.workspace_request('initialize', { id }),
-    update: (id, input, if_revision) =>
-      this.workspace_request('update', { id, name: input.name, manager_agent_id: input.manager_agent_id, if_revision }),
-    remove: (id: string, if_revision?: string) => this.workspace_request('remove', { id, if_revision }),
-    list: async () => {
-      this.assert_ready();
-      if (this.#core) return local_directory(this.host.agents, this.host.workspaces).workspaces.list();
-      const items = await this.#directory.list_workspaces();
-      if (!items) throw Object.assign(Error('Workspace directory unavailable'), { status: 404 });
-      return items.map(workspace_info);
-    },
-  };
-
-  private interaction_service(): InteractionClient {
-    this.assert_ready();
-    return this.#core?.interaction ?? interaction_client(this.#local, this.#remote);
-  }
+  readonly workspaces = workspace_client(this.#access);
 
   /** 实际运行的 Block 快照，与可安装的 Block 来源目录分开。 */
-  readonly blocks: ProjectManagement & ReturnType<typeof builtin_blocks.proxy> & ReturnType<typeof source_blocks.proxy> & {
-    /** 为本机内置页面调用指定交互窗口，回调不会序列化给宿主。 */
-    with_view(view: import('../local/resources/NativeView.js').NativeView): ReturnType<typeof builtin_blocks.proxy>;
-    /** Local source management uses the same operations as CLI. */
-    readonly sources: ReturnType<typeof source_client>;
-    /** 本机客户端只读的已激活页面。 */
-    page_catalog(): Promise<ReturnType<CityCore['projects']['page_catalog']>>;
-    /** 确认回调留在客户端，宿主提供实际变更并在提交前重验。 */
-    page_call(id: string, request: unknown, confirm: Parameters<CityCore['projects']['page_call']>[2]['confirm']): ReturnType<CityCore['projects']['page_call']>;
-    /** 查询所有实际注册的 Block。 */
-    list(): Promise<BlockSnapshot[]>;
-    /** 受信客户端共享的交互入口。 */
-    readonly interaction: InteractionClient & {
-      /** 当前窗口看到的会话。失焦时取消 signal，异常断线也会自动撤销。 */
-      observe_view(target: NonNullable<Parameters<CityCore['interaction']['definition']['observe_view']>[1]>, signal: AbortSignal, on_close: (error: Error) => void): Promise<void>;
-    };
-  } = {
-    ...builtin_blocks.proxy(this.local_resource_call),
-    with_view: view => builtin_blocks.proxy((method, input) => this.local_management().call(method, input, { timeout_ms: 130000, view })),
-    ...source_blocks.proxy(this.local_resource_call),
-    sources: source_client(this.local_resource_call),
-    page_catalog: async () => await this.local_resource_call('page.catalog', {}) as ReturnType<CityCore['projects']['page_catalog']>,
-    page_call: async (id, request, confirm) => await this.local_management().call('page.call', { id, request },
-      { confirm, timeout_ms: 150000 }) as Awaited<ReturnType<CityCore['projects']['page_call']>>,
-    interaction: {
-      observe_view: async (target, signal, on_close) => {
-        await this.local_management().watch({ visible_target: target }, { changes: () => {}, on_close }, signal);
-      },
-      inbox: () => this.interaction_service().inbox(),
-      notify: input => this.interaction_service().notify(input),
-      mark_read: input => this.interaction_service().mark_read(input),
-      dismiss: input => this.interaction_service().dismiss(input),
-      list: input => this.interaction_service().list(input),
-      get: id => this.interaction_service().get(id),
-      respond: input => this.interaction_service().respond(input),
-      submit_private: input => this.interaction_service().submit_private(input),
-      cancel: id => this.interaction_service().cancel(id),
-    },
-    ...project_client(async (method, input) => {
-      this.assert_ready();
-      if (this.#remote) throw new ResourceError('capability_missing', 'HTTP Block management is unavailable', 5);
-      if (this.#local) return this.#local.call(`city.blocks.${method}`, input, { timeout_ms: 130000 });
-      return this.host.manage_project(method, input);
-    }),
-    list: async (): Promise<BlockSnapshot[]> => {
-      this.assert_ready();
-      if (this.#remote) {
-        const blocks = await this.#directory.list_blocks();
-        if (!blocks) throw new ResourceError('capability_missing', 'Block directory unavailable', 5);
-        return blocks;
-      }
-      if (this.#local) return await this.#local.call('city.blocks') as BlockSnapshot[];
-      return this.host.blocks.snapshots();
-    },
-  };
+  readonly blocks = block_client(this.#access);
 
   /** 只有创建者能开放自己的 HTTP 监听器。 */
   async http(options: Parameters<CityCore['http']>[0]) {
@@ -456,16 +342,16 @@ export class City {
   }
 
   /** 停止请求严格绑定当前实例。远端没有授权的管理接口时拒绝执行。 */
-  async stop(): Promise<void> {
+  async stop(expected_instance?: string): Promise<void> {
     if (this.#closing) return this.#closing;
     if (this.#remote) throw new ResourceError('capability_missing', 'HTTP City shutdown is unavailable', 5);
-    this.#stopping ??= this.stop_target().finally(() => { this.#stopping = undefined; });
+    this.#stopping ??= this.stop_target(expected_instance).finally(() => { this.#stopping = undefined; });
     return this.#stopping;
   }
 
-  private async stop_target(): Promise<void> {
+  private async stop_target(expected_instance?: string): Promise<void> {
     if (this.#starting) await this.#starting;
-    if (this.#root) await stop_local_city(this.#root, this.#local);
+    if (this.#root) await stop_local_city(this.#root, this.#local, expected_instance);
     await this.close();
   }
 
@@ -486,6 +372,6 @@ export class City {
   }
 
   private assert_open(): void {
-    if (this.#closing) throw new Error('City is closed');
+    if (this.#closing) throw new ResourceError('client_closed', 'City is closed', 5);
   }
 }

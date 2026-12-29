@@ -9,7 +9,9 @@ import type { ServiceEndpointDetail, ServiceRequestOptions } from "@downcity/dow
 import type { ResourceDispatcher } from "./ManagementChannel.js";
 import { ResourceError, require_resource_value } from "./ResourceError.js";
 
-export const TOWN_SERVICE_CAPABILITIES = ["town.models", "town.services", "town.service", "town.openapi", "town.call.open", "town.call.next", "town.call.cancel"] as const;
+import { discovery, town_capabilities, town_calls, town_models, town_services } from './TownMethods.js';
+
+export const TOWN_SERVICE_CAPABILITIES = town_capabilities;
 const CHUNK_BYTES = 64 * 1024;
 const INPUT_BYTES = 8 * 1024 * 1024;
 const IDLE_MS = 60_000;
@@ -79,13 +81,11 @@ export class TownServiceDispatcher implements ResourceDispatcher {
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     require_resource_value(!this.closed, "Town service bridge is closed");
     // CLI 可按来源筛选。未指定来源时保留全部结果及逐来源错误。
-    if (method === "town.models" || method === "town.services") {
+    if (method === town_models || method === town_services) {
       const id = input.downtown_id === undefined ? undefined : required_text(input.downtown_id, "downtown_id");
       require_resource_value(input.refresh === undefined || typeof input.refresh === "boolean", "Invalid refresh flag");
       if (id) this.town.get(id);
-      const result = method === "town.models"
-        ? await this.town.models.list({ refresh: input.refresh === true })
-        : await this.town.services.list();
+      const result = await discovery[method](this.town, input.refresh === true);
       if (!id) return result;
       return {
         items: result.items.filter(item => "source_id" in item ? item.source_id === id : item.downtown_id === id),
@@ -94,24 +94,9 @@ export class TownServiceDispatcher implements ResourceDispatcher {
     }
     const downtown_id = required_text(input.downtown_id, "downtown_id");
     try {
-      if (method === "town.service") return bounded_document(await this.town.services.describe(downtown_id, required_text(input.service_id, "service_id")));
-      if (method === "town.openapi") return bounded_document(await this.town.get(downtown_id).user.openapi());
-      if (method === "town.call.open") return await this.open(downtown_id, input);
-      if (method === "town.call.cancel") {
-        const request_id = required_text(input.request_id, "request_id");
-        const state = this.states.get(request_id);
-        if (!state) return { cancelled: false }; // EOF/timeout/cancel 后幂等。
-        this.assert_owner(state, downtown_id, input.handle);
-        await this.release(state);
-        return { cancelled: true };
-      }
-      if (method === "town.call.next") {
-        const state = this.states.get(required_text(input.request_id, "request_id"));
-        if (!state) throw new ResourceError("response_expired", "Response is closed or expired; the action will not be replayed", 4);
-        this.assert_owner(state, downtown_id, required_text(input.handle, "handle"));
-        return await this.next(state);
-      }
-      throw new ResourceError("capability_missing", "Unsupported Town service operation", 5);
+      const name = town_calls.find(key => key === method);
+      if (!name) throw new ResourceError("capability_missing", "Unsupported Town service operation", 5);
+      return await this.calls[name](downtown_id, input);
     } catch (error) {
       if (error instanceof ResourceError) throw error;
       const status = error && typeof error === "object" && "status" in error ? error.status : undefined;
@@ -120,6 +105,27 @@ export class TownServiceDispatcher implements ResourceDispatcher {
       throw new ResourceError(typeof code === "string" && code.startsWith("town_") ? code : "downtown_service_failed", "Downtown service request failed", 1);
     }
   }
+
+  /** 只有已声明的操作可以访问响应句柄。所有异常统一交给 dispatch 转换。 */
+  private readonly calls = {
+    'town.service': async (id, input) => bounded_document(await this.town.services.describe(id, required_text(input.service_id, "service_id"))),
+    'town.openapi': async id => bounded_document(await this.town.get(id).user.openapi()),
+    'town.call.open': (id, input) => this.open(id, input),
+    'town.call.cancel': async (downtown_id, input) => {
+      const request_id = required_text(input.request_id, "request_id");
+      const state = this.states.get(request_id);
+      if (!state) return { cancelled: false }; // EOF/timeout/cancel 后幂等。
+      this.assert_owner(state, downtown_id, input.handle);
+      await this.release(state);
+      return { cancelled: true };
+    },
+    'town.call.next': async (downtown_id, input) => {
+      const state = this.states.get(required_text(input.request_id, "request_id"));
+      if (!state) throw new ResourceError("response_expired", "Response is closed or expired; the action will not be replayed", 4);
+      this.assert_owner(state, downtown_id, required_text(input.handle, "handle"));
+      return await this.next(state);
+    },
+  } satisfies Record<typeof town_calls[number], (id: string, input: Record<string, unknown>) => Promise<unknown>>;
 
   /** 取消本桥全部在途 open/read；不处置 Town 或 SDK 客户端。 */
   async dispose(): Promise<void> {

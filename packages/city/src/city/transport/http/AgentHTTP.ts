@@ -59,6 +59,8 @@ export class AgentHTTP {
       blocks: AgentBlockRuntime;
     },
     workspace?: WorkspaceRuntime,
+    private readonly allowed_projects?: (request: Request) => Promise<string[]>,
+    private readonly owner?: import('../types/CityHttpRuntime.js').HttpSessions,
   ) {
     if ("agent" in agent_or_workspace) {
       this.agent = agent_or_workspace.agent;
@@ -81,7 +83,7 @@ export class AgentHTTP {
   router(): Hono {
     if (this.cached_router) return this.cached_router;
     const router = new Hono();
-    register_sdk_session_routes(router, this.session_collection, this.workspace);
+    register_sdk_session_routes(router, this.session_collection, this.workspace, this.allowed_projects, this.owner);
     register_sdk_interaction_routes(router, this.agent);
     if (this.blocks) register_runtime_routes(router, this.blocks);
     this.cached_router = router;

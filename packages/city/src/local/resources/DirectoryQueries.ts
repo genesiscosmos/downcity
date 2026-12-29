@@ -3,52 +3,50 @@ import { type AsyncKey, named_methods } from '../../city/transport/MethodBinding
 import type { TownAccountViews } from './TownAccountViews.js';
 import type { BuiltinBlocks } from './BuiltinBlocks.js';
 import type { AgentResources } from './AgentResources.js';
-import type { GroupResources } from './GroupResources.js';
-import type { WorkspaceResources } from './WorkspaceResources.js';
 import { validate_resource_input } from './ResourceInput.js';
 
 /** 本机查询的字段个数必须匹配资源方法的参数个数。 */
-type ArgumentNames<F> = F extends (...args: infer A) => unknown ? readonly string[] & { /** 由原生方法约束的位置参数个数。 */ length: A['length'] } : never;
-type Call = (path: string, input: Record<string, unknown>) => Promise<unknown>;
+export type ArgumentNames<F> = F extends (...args: infer A) => unknown ? readonly string[] & { /** 由原生方法约束的位置参数个数。 */ length: A['length'] } : never;
+export type Call = (path: string, input: Record<string, unknown>) => Promise<unknown>;
 
 /** 管理通道只接受完整的已注册操作名，不能按客户端传来的属性路径遍历服务。 */
-function directory<T>() {
+export function directory<T>() {
   return <K extends AsyncKey<T>>(
     prefix: string, definitions: { [P in K]: ArgumentNames<T[P]> },
+    codec?: {
+      /** 将 SDK 的嵌套参数转换为 CLI 和 IPC 共用的扁平请求。 */
+      encode(name: K, fields: Record<string, unknown>): Record<string, unknown>;
+      /** 只从预检后的字段恢复业务参数，不信任请求内的嵌套对象。 */
+      decode(name: K, input: Record<string, unknown>): Record<string, unknown>;
+    },
   ) => {
     const methods = named_methods<T>()(definitions);
     const path = (name: string) => `${prefix}.${name}`;
     return {
-      proxy: (call: Call) => methods.proxy((name, input) => {
+      proxy: (call: Call) => methods.proxy((name, fields) => {
+        const input = codec ? codec.encode(name, fields) : fields;
         validate_resource_input(path(name), input);
         return call(path(name), input);
       }),
       bind: (target: T) => methods.names.map(name => [path(name),
-        (input: Record<string, unknown>) => methods.invoke(target, name, input)] as const),
+        (input: Record<string, unknown>) => methods.invoke(target, name, codec ? codec.decode(name, input) : input)] as const),
     };
   };
 }
 
 export const agent_queries = directory<AgentResources>()('agent', {
   catalog: [], exists: ['id'], definition: ['id'], import_candidates: [], import_existing: ['agent_ids'],
-});;
-export const group_queries = directory<GroupResources>()('group', { catalog: [], exists: ['id'], get: ['id'] });
-/** 本机授权需要独立的宿主工厂，不加入网络资源清单。 */
-export const workspace_ssh = directory<WorkspaceResources>()('workspace', {
-  ssh_status: ['id'], change_ssh: ['id', 'authorization'],
 });
-
-/** 仅本机管理通道可见。 */
-export const workspace_files = directory<WorkspaceResources['files']>()('workspace', {
-  list_ssh_files: ['id'], read_ssh_file: ['id', 'relative_path', 'purpose'],
-  read_ssh_readme: ['id'], write_readme: ['id', 'content'],
-});
-export const workspace_queries = directory<WorkspaceResources>()('workspace', {
-  catalog: [], registration: ['id'], location: ['id'], local_roots: [],
-});
-export const workspace_operations = directory<WorkspaceResources>()('workspace', {
-  ensure_default: [], connect_agent: ['id', 'agent_id'], icon_changed: ['id'],
-});
+/** 预检已验证 Agent ID。列表保留完整筛选参数，删除状态仅查询持久化结果。 */
+export function bind_agents(agents: AgentResources): import('./ResourceRegistry.js').Binding[] {
+  return [
+    ...agent_queries.bind(agents),
+    ['agent.list', async input => agents.list(input)],
+    ['agent.get', input => agents.get(String(input.id), input.include_instruction === true)],
+    ['agent.deletion.inspect', input => agents.deletion.inspect(String(input.id))],
+    ['agent.deletion.result', input => agents.deletion.operation_result(String(input.id), String(input.operation_id ?? ''))],
+  ];
+}
 
 /** 与模型配置分开，只允许查询已成功使用的模型引用。 */
 export const model_queries = directory<Pick<import('../repositories/LocalSettingRepository.js').LocalSettingRepository, 'recent_models'>>()('model', { recent_models: [] });

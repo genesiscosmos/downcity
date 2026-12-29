@@ -2,6 +2,7 @@
  * CLI City 远程配置与连接码命令。配置不触发生命周期操作；连接码使用可信管理
  * 通道创建独立 Token，只输出封装后的凭据，不接受或复用历史 Token 明文。
  */
+import { city_token_permissions } from "@downcity/city/local";
 import type { Command } from "commander";
 import { encode_city_connection } from "@downcity/city/browser";
 import type { IssuedCityToken } from "@downcity/city/local";
@@ -92,8 +93,11 @@ export function register_city_remote_command(program: Command): void {
     .option("--name <name>", "连接凭据名称")
     .option("--agents <ids>", "逗号分隔的 Agent IDs")
     .option("--all-agents", "允许全部现有和未来 Agents")
-    .option("--permissions <operations>", "City 权限，逗号分隔 agents.create、blocks.list、workspaces.list；none 清空")
-    .option("--workspaces <ids>", "允许创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--permissions <operations>", `City 权限，逗号分隔 ${city_token_permissions.join("、")}；none 清空`)
+    .option("--workspaces <ids>", "允许访问和创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--files <ids>", "允许读取根目录文件的项目 ID，逗号分隔；none 清空")
+    .option("--records-write <scopes>", "允许写入的 Records scope，逗号分隔；none 清空")
+    .option("--actions <pairs>", "免审批只读 block:action，逗号分隔；none 清空")
     .option("--records <scopes>", "可读取 Records 的 scope，逗号分隔；none 清空")
     .option("--expires-at <iso>", "含时区的到期日期")
     .option("--never-expires", "永不过期")

@@ -1,6 +1,7 @@
 /** City 交互服务。公开注册对象仅承载生命周期；受信客户端管理端口不能通过模型工具获得。 */
 import { CityInteractionManagement } from '../../CityInteractionManagement.js';
 import type { ChannelInteraction, ChannelInteractionItem } from '../../../../block/types/BlockInteraction.js';
+import { interaction_index, interaction_page, interaction_query } from './InteractionPage.js';
 import { InteractionDefinition } from './InteractionDefinition.js';
 import { notice_schema, update_reference_schema } from './InteractionSchema.js';
 import { z } from 'zod';
@@ -90,7 +91,8 @@ export class InteractionBlock {
       list: async ({ agent_id }) => {
         active();
         if (!this.agents.has(agent_id)) throw new Error('interaction_agent_unavailable');
-        const pending = await this.list({ agent_id });
+        const pending = await this.entries({ agent_id });
+        pending.sort((a, b) => a.created_at - b.created_at || a.interaction_id.localeCompare(b.interaction_id));
         active();
         return pending.flatMap(item => item.kind === 'session' && supported(item) ? [structuredClone(item)] : []);
       },
@@ -114,9 +116,13 @@ export class InteractionBlock {
   private readonly requests = new BlockRequests(() => this.definition.changed());
   readonly definition: InteractionDefinition;
 
-  constructor(private readonly agents: ReadonlyMap<string, Agent>, history?: () => BlockStorage['files']) {
-    this.definition = new InteractionDefinition(this.requests, () => this.changed(), history);
+  constructor(private readonly agents: ReadonlyMap<string, Agent>, history?: () => BlockStorage['files'],
+    notice_records?: () => BlockStorage['records']) {
+    this.definition = new InteractionDefinition(this.requests, () => this.changed(), history, notice_records);
   }
+
+  /** 角标和 Inbox 共享统计口径，查询统计无需生成完整展示快照。 */
+  async summary() { return this.definition.summary(); }
 
   /** 返回独立副本，避免受信的进程内客户端修改共享缓存。 */
   async inbox() { return structuredClone(await this.definition.read_snapshot()); }
@@ -158,7 +164,22 @@ export class InteractionBlock {
     }
   }
 
-  async list(input: InteractionFilter = {}): Promise<InteractionEntry[]> {
+  /** 公开查询只交付一页索引；渠道内部仍按绑定的 Agent 读取完整待办。 */
+  async list(input: z.input<typeof interaction_query> = {}) {
+    const query = interaction_query.parse(input);
+    return interaction_page((await this.entries(query)).map(interaction_index), query);
+  }
+
+  /** 仅供宿主调用。先按持久会话归属过滤，再排序分页，保证游标不会泄露不可见项。 */
+  async list_visible(input: z.input<typeof interaction_query>, visible: InteractionVisibility) {
+    const query = interaction_query.parse(input);
+    if (!query.agent_id) throw Error('Agent required');
+    const entries = (await this.entries(query)).filter(item => item.kind === 'session');
+    const allowed = await visible(query.agent_id, entries.map(item => item.reference));
+    return interaction_page(entries.filter(item => allowed.has(item.reference.session_id)).map(interaction_index), query);
+  }
+
+  private async entries(input: InteractionFilter): Promise<InteractionEntry[]> {
     const status = input.status ?? 'pending';
     const entries: InteractionEntry[] = [];
     if (input.agent_id === undefined && input.session_id === undefined) {
@@ -178,7 +199,7 @@ export class InteractionBlock {
         entries.push(this.project(agent, item));
       }
     }
-    return entries.sort((a, b) => a.created_at - b.created_at || a.interaction_id.localeCompare(b.interaction_id));
+    return entries;
   }
 
   /** 复制历史可能保留工具 ID。City 地址包含完整执行来源，不依赖当前打开的 Chat。 */
@@ -246,3 +267,6 @@ export class InteractionBlock {
     return this.partition(item).cancel(item.reference.interaction_id, item.reference.turn_id);
   }
 }
+
+/** 由宿主提供的单次请求授权判定，不能从客户端输入恢复。 */
+export type InteractionVisibility = (agent_id: string, references: readonly AgentInteraction['reference'][]) => Promise<ReadonlySet<string>>;

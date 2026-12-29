@@ -82,7 +82,11 @@ export class CityCore implements CityRuntime {
   private readonly agents_by_id = new Map<string, Agent>();
   /** 受信管理端口不进入模型可发现的 Action 集合。 */
   readonly interaction = new InteractionBlock(this.agents_by_id,
-    () => this.storage.open_scope(["blocks", "notification", "data", "shared"]).files);
+    () => this.storage.open_scope(["blocks", "notification", "data", "shared"]).files,
+    () => {
+      const path = ["blocks", "interaction", "data", "shared"];
+      return this.storage instanceof LocalStorageProvider ? this.storage.runtime_records(path) : this.storage.records?.(...path);
+    });
 
   /** 当前 City 引用的 Group，按稳定 ID 索引。 */
   private readonly groups_by_id = new Map<string, Group>();
@@ -155,6 +159,20 @@ export class CityCore implements CityRuntime {
   /** 未注入独立对话解析器的 Agent 使用 City 的 Town。 */
   chat_client(selection: PurposeModel<'chat'>) {
     return this.town.models.client(parse_model_source(selection.source), { binding_id: selection.binding_id });
+  }
+
+  /** 调用项目内的非交互读取，重验实例、项目和调用权限，不伪造会话审批。 */
+  async read_project_action(agent_id: string, id: string, block: string, action: string,
+    payload: import('../rpc/Resources.js').RpcJson, check: () => void) {
+    const agent = this.require_agent(agent_id);
+    const workspace = await this.enter_workspace(agent_id, id);
+    const result = await this.block_runtime.run_program_action({ block, action, payload, site: { agent_id, workspace } }, () => {
+      check();
+      if (this.require_agent_workspace(agent_id, workspace) !== agent) throw Error('Agent changed');
+      this.assert_resource_access?.(agent_id, id);
+    });
+    if (!result.success) throw Error('Action unavailable');
+    return result.data ?? null;
   }
 
   /** SDK 记录只在专用命名空间内读取，独立进程使用宿主已有的运行记录库。 */
@@ -375,7 +393,10 @@ export class CityCore implements CityRuntime {
       return this.agents.add(new Agent(identity));
     };
     this.http_transport = new CityHTTP(this.runtime_access, runtime_options.http, scope => this.sdk_records(scope), this.interaction, {
+      read_action: this.read_project_action.bind(this),
       blocks: () => this.blocks.snapshots(),
+      groups: () => this.groups.list(),
+      services: async () => (await this.town.services.list()).items,
       create_agent: identity => this.register_agent(identity),
     });
     this.rpc_transport = new CityRPC(this.runtime_access, runtime_options.rpc);

@@ -92,6 +92,15 @@ export function format_host_status(data: Awaited<ReturnType<typeof read_host_sta
   }
   const owner = data.owner === "desktop" ? "Desktop" : data.owner === "city" ? "City" : "CLI";
   facts.push({ label: "PID", value: String(data.pid) });
+  const runtime = data.runtime;
+  facts.push({ label: 'Version', value: runtime.version ?? '—' },
+    { label: 'Protocol', value: runtime.protocol ? `${runtime.protocol} (Session ${runtime.session}, Interaction ${runtime.interaction})` : '—' },
+    { label: 'Build', value: runtime.build_id?.slice(0, 12) ?? '—' });
+  if (!runtime.compatible) facts.push({ label: t({ zh: '下一步', en: 'Next' }), value: t({
+    zh: '业务协议不兼容。检查 SDK 和 City 版本，任务结束后再重启宿主。',
+    en: 'Incompatible RPC. Check SDK and City versions; restart the host after tasks finish.',
+  }) });
+  else if (runtime.build_differs) facts.push({ label: 'SDK', value: t({ zh: '构建不同，协议兼容', en: 'Different build, compatible protocol' }) });
   if (data.rpc) {
     const host = field(data.rpc.host);
     const address = host.includes(":") && !host.startsWith("[") ? `[${host}]` : host;
@@ -104,5 +113,5 @@ export function format_host_status(data: Awaited<ReturnType<typeof read_host_sta
       { label: t({ zh: "能力", en: "Capabilities" }), value: data.capabilities.map(field).join(", ") || "—" },
     );
   }
-  return formatCliBlock({ title: `City · ${owner}`, summary: t({ zh: "就绪", en: "ready" }), tone: "success", facts });
+  return formatCliBlock({ title: `City · ${owner}`, summary: runtime.compatible ? t({ zh: "就绪", en: "ready" }) : t({ zh: "协议不兼容", en: "incompatible" }), tone: runtime.compatible ? "success" : "info", facts });
 }

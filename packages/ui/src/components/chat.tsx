@@ -164,6 +164,7 @@ export function ChatHistory({ threads, current_thread_id, show_header = true, lo
 /** 组合顶部栏、对话滚动区、消息和输入区的通用 Chat Panel。 */
 export function ChatPanel({
   className, runtime, translate, agent, variant, thread, threads = [], messages: provided_messages = [],
+  initial_scroll_top, on_scroll_top_change,
   status: provided_status = "ready", history_open = false, history_loading, has_more_threads, title, show_header = true,
   on_load_earlier, earlier_loading, earlier_label = "Earlier messages", earlier_loading_label = "Loading…",
   earlier_error, empty_title = "开始一段新对话", empty_description = "输入消息，与 Agent 开始交流。", input_placeholder,
@@ -181,7 +182,8 @@ export function ChatPanel({
   const model_id = runtime_snapshot?.model_id ?? provided_model_id;
   const [show_history, set_show_history] = useState(history_open);
   const conversation_ref = useRef<HTMLDivElement>(null);
-  const [is_at_bottom, set_is_at_bottom] = useState(true);
+  const [is_at_bottom, set_is_at_bottom] = useState(initial_scroll_top == null);
+  const pending_scroll = useRef(initial_scroll_top);
   useEffect(() => set_show_history(history_open), [history_open]);
   const history_anchor = useRef<{ /** Visible canonical row retained across a history request. */ element: HTMLElement; /** Row's viewport position before loading. */ top: number; /** Message array before the request, used to wait for a canonical update. */ messages: DowncityChatMessage[] } | undefined>(undefined);
   const scroll_snapshot = useRef({ first_id: messages[0]?.id, last_id: messages.at(-1)?.id, count: 0, height: 0, top: 0 });
@@ -191,7 +193,11 @@ export function ChatPanel({
     const previous = scroll_snapshot.current;
     const prepended = previous.count > 0 && messages.length > previous.count && previous.first_id !== messages[0]?.id && previous.last_id === messages.at(-1)?.id;
     const anchor = history_anchor.current;
-    if (anchor && anchor.messages !== messages) {
+    if (pending_scroll.current != null && messages.length) {
+      element.scrollTop = pending_scroll.current;
+      pending_scroll.current = undefined;
+      set_is_at_bottom(element.scrollHeight - element.scrollTop - element.clientHeight < 24);
+    } else if (anchor && anchor.messages !== messages) {
       if (anchor.element.isConnected) element.scrollTop += anchor.element.getBoundingClientRect().top - anchor.top;
     } else if (prepended) element.scrollTop = previous.top + element.scrollHeight - previous.height;
     else if (is_at_bottom && !anchor) element.scrollTop = element.scrollHeight;
@@ -238,7 +244,9 @@ export function ChatPanel({
             style={{ overflowX: "hidden" }} onScroll={({ currentTarget: target }) => {
             scroll_snapshot.current.top = target.scrollTop;
             scroll_snapshot.current.height = target.scrollHeight;
-            set_is_at_bottom(target.scrollHeight - target.scrollTop - target.clientHeight < 24);
+            const at_bottom = target.scrollHeight - target.scrollTop - target.clientHeight < 24;
+            set_is_at_bottom(at_bottom);
+            on_scroll_top_change?.(at_bottom ? undefined : target.scrollTop);
           }}>
             <ScrollAreaContent className="dc-chat-conversation-content" style={{ minWidth: 0 }}
               data-agent-identity={show_agent_identity === false ? "hidden" : undefined}>

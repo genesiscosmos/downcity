@@ -2,6 +2,7 @@
  * 本地 Town 宿主：恢复多连接、固定凭据来源、编排身份事务并拥有 SDK 客户端生命周期。
  * 同一实现用于常驻 City 和持有独占 root 租约的离线命令；不启动监听或进程。
  */
+import { connection_paths } from '../resources/TownMethods.js';
 import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../index.js";
 import { LocalDowntowns } from './LocalDowntowns.js';
 import { TownLogins } from './TownLogins.js';
@@ -14,9 +15,8 @@ import type { LocalCityData } from "../types/LocalHost.js";
 
 /** 本机管理通道明确允许的 Town 操作。 */
 export const LOCAL_TOWN_CAPABILITIES = [
-  "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.rename",
-  "town.connection.remove", "town.connection.restore", "town.connection.delete_disabled", "town.connection.accounts", "town.connection.login", "town.connection.logout",
-  "town.connection.whoami", "town.connection.select_account", ...TOWN_SERVICE_CAPABILITIES,
+  "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.accounts",
+  "town.connection.login", "town.connection.whoami", ...connection_paths, ...TOWN_SERVICE_CAPABILITIES,
 ] as const;
 
 /** 成对环境来源不读取其他连接凭据，不覆盖持久连接。 */

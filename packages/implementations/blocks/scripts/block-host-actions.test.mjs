@@ -594,7 +594,7 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
     interactions: [pending("first"), pending("second")], notifications: [],
     items: [{ notification_id: "update", title: "完成", scope: "inbox", block_id: "notification", created_at: 2, read: false }],
     unavailable_agents: [], unavailable_groups: [], agent_names: { a: "程序员" } };
-  const read_snapshot = { ...snapshot, revision: 2, pending_request_count: 1, unread_update_count: 0, badge_count: 1,
+  const read_snapshot = { ...snapshot, storage_revision: 2, revision: 2, pending_request_count: 1, unread_update_count: 0, badge_count: 1,
     interactions: [pending("first")], items: [{ ...snapshot.items[0], read: true }] };
   let calls = 0;
   let resolve;
@@ -603,7 +603,7 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
   const invoked = [];
   const gateway = { invoke: async (action, input) => {
     invoked.push({ action, input });
-    if (action !== "interaction.list") {
+    if (action !== "interaction.page") {
       if (fail_action) throw new Error("write failed");
       return await new Promise((accept) => { resolve_action = accept; });
     }
@@ -657,7 +657,7 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
     const action_count = invoked.length;
     await store.update_notifications("clear_read");
     assert.equal(invoked.length, action_count);
-    assert.deepEqual(invoked.at(-1), { action: "interaction.clear_read_updates", input: { updates: [{ notification_id: "update", created_at: 2 }] } });
+    assert.deepEqual(invoked.at(-1), { action: "interaction.bulk", input: { operation: "clear_read", storage_revision: 2, page: { filter: "all" } } });
     const cleared_snapshot = { ...read_snapshot, revision: 3, items: [] };
     resolve_action({ snapshot: cleared_snapshot });
     await clearing;
@@ -678,6 +678,67 @@ test("Inbox首页与详情共享查询，多个标签的草稿、提交与关闭
     await store.refresh();
     assert.equal(calls, final_calls);
   } finally { release_list(); release_view(); }
+});
+
+test("Inbox重连接受新实例的小修订号，拒绝旧实例迟到的写响应", async () => {
+  const store = new InboxStore();
+  const old = { instance_id: "old", revision: 90, items: [] };
+  const current = { instance_id: "current", revision: 1, items: [] };
+  let page = old;
+  let finish;
+  const detach = store.attach({ invoke: async action => action === "interaction.page" ? page
+    : new Promise(resolve => { finish = resolve; }) });
+  try {
+    await store.refresh();
+    const reading = store.mark_read("notice", 1);
+    page = current;
+    await store.refresh();
+    assert.equal(store.get_snapshot().data, current);
+    finish({ snapshot: { ...old, revision: 91 } });
+    await reading;
+    assert.equal(store.get_snapshot().data, current);
+    page = { ...current, revision: 0 };
+    await store.refresh();
+    assert.equal(store.get_snapshot().data, current);
+  } finally { detach(); }
+});
+
+test("Inbox迁移后先筛选再分页，批量操作覆盖未加载页并拒绝过期版本", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-inbox-pages-"));
+  const directory = path.join(root, "blocks", "interaction", "data", "shared");
+  fs.mkdirSync(directory, { recursive: true });
+  const rows = Array.from({ length: 65 }, (_, i) => ({
+    notification_id: `n${i}`, block_id: "alerts", topic_key: `topic${i}`, title: "Update",
+    body: `Message ${i}`, created_at: i + 1, source_kind: "block",
+    target: { kind: "block", block_id: "alerts", route: {} }, scope: "inbox",
+    kind: "update", outcome: i === 0 ? "failure" : "info", read: false,
+  }));
+  fs.writeFileSync(path.join(directory, "notifications.json"), JSON.stringify(rows));
+  const open = () => new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
+  let city = open();
+  const call = (action, input) => city.blocks.invoke("interaction", `interaction.${action}`, input);
+  try {
+    await city.builtins_ready;
+    const first = await call("page", {});
+    assert.equal(first.items.length, 30);
+    assert.equal(first.items[0].notification_id, "n64");
+    assert.equal((await call("page", { cursor: first.next })).items[0].notification_id, "n34");
+    assert.deepEqual((await call("page", { filter: "pending" })).items.map(item => item.notification_id), ["n0"]);
+    const detail = await call("page", { entry_key: "n3" });
+    assert.equal(detail.items.find(item => item.notification_id === "n3").body, "Message 3");
+    const input = { operation: "read", page: {}, storage_revision: first.storage_revision };
+    const { snapshot } = await call("bulk", input);
+    assert.equal(snapshot.read_count, 65);
+    assert.equal(snapshot.badge_count, 0);
+    await assert.rejects(call("bulk", { ...input, operation: "clear_read" }));
+    await city.close();
+    city = open();
+    await city.builtins_ready;
+    const reopened = await call("page", {});
+    assert.notEqual(reopened.instance_id, first.instance_id);
+    assert.equal(reopened.read_count, 65);
+    assert.equal(reopened.unread_update_count, 0);
+  } finally { await city.close(); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () => {
@@ -739,8 +800,11 @@ test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () 
     assert.equal(archived.badge_count, 0);
     unsubscribe();
     await city.close();
-    const saved = JSON.parse(fs.readFileSync(path.join(root, "blocks", "interaction", "data", "shared", "notifications.json"), "utf8"));
+    const reopened = new LocalStorageProvider(root);
+    const saved = await reopened.runtime_records(["blocks", "interaction", "data", "shared"]).list("notices")
+      .finally(() => reopened.dispose());
     assert.equal(saved.length, 1);
-    assert.equal(saved[0].read, false);
+    assert.equal(saved[0].value.read, false);
+    assert.equal(fs.existsSync(path.join(root, "blocks", "interaction", "data", "shared", "notifications.json")), false);
   } finally { await city.close(); fs.rmSync(root, { recursive: true, force: true }); }
 });

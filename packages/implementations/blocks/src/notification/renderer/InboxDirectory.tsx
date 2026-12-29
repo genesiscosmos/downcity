@@ -18,8 +18,9 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
   const state = store.get_snapshot();
   const { List, Page, ItemMenu, Tabs, ListSection, ListHint, EmptyState, LoadingState, Button } = props.ui.components;
   const data = state.data;
-  const confirmations = filter === "updates" ? [] : data?.confirmations ?? [];
+  const confirmations = store.can_go_back || filter === "updates" ? [] : data?.confirmations ?? [];
   const entries = inbox_entries(data, "all").filter((entry) => {
+    if (store.can_go_back && entry.pending) return false;
     // 中断请求仍可查看；失败通知阅读后自然归入“通知”筛选。
     const needs_attention = !!entry.pending || (entry.unread && entry.update?.outcome === "failure");
     return filter === "all" || (filter === "pending" ? needs_attention : !needs_attention);
@@ -33,7 +34,7 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
     toolbar={<Tabs variant="segmented" value={filter} label="事项分类" items={[{ value: "all", label: "全部" }, { value: "pending", label: "需要处理" }, { value: "updates", label: "通知" }]} on_value_change={set_filter} />}
     actions={<ItemMenu label="整理通知" actions={[
       { action_id: "read_all_updates", label: "全部通知标为已读", disabled: busy || !data?.unread_update_count, on_select: () => update_notifications("read") },
-      { action_id: "clear_read_updates", label: "清除已读通知", disabled: busy || !data?.items.some((item) => item.scope === "inbox" && item.read), on_select: () => update_notifications("clear_read") },
+      { action_id: "clear_read_updates", label: "清除已读通知", disabled: busy || !store.current_page?.read_count, on_select: () => update_notifications("clear_read") },
     ]} />}>
     <div className="inbox-resource-items" role="region" aria-label="收件箱事项">
       {state.error && data ? <ListHint><span className="inbox-refresh-notice" role="status">内容暂未更新<Button on_click={() => void store.refresh()}>重试</Button></span></ListHint> : null}
@@ -46,6 +47,10 @@ export function Inbox_directory({ store, options, filter, set_filter, ...props }
         {confirmations.map(item => <InboxConfirmation key={item.interaction_id} item={item} props={props} options={options} />)}
         <InboxList entries={entries} busy={busy} update_notifications={update_notifications} props={props} options={options} />
       </ListSection>}
+      {store.can_go_back || store.current_page?.next ? <ListHint>
+        {store.can_go_back ? <Button on_click={() => store.navigate("previous")}>上一页</Button> : null}
+        {store.current_page?.next ? <Button on_click={() => store.navigate("next")}>下一页</Button> : null}
+      </ListHint> : null}
     </div>
   </List></Page>;
 }

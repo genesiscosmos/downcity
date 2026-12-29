@@ -6,7 +6,7 @@ import { session_tool_summary, session_tool_detail, tool_version } from "./Sessi
 import { ChatInbox } from './ChatInbox.js';
 import path from "node:path";
 import fs from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { AgentSessionBrowser, type AgentSession, type AgentSessionInfo, type SessionMutationSubscriber } from "@downcity/agent";
 import type { SessionReadView } from "@downcity/agent";
 import type { ResourceDependencies } from "./types.js";
@@ -102,10 +102,19 @@ export class SessionResources {
 
   /** 分支保留锚点；命名或投影准备失败只撤销本次创建的分支。 */
   async fork(input: Record<string, unknown>) {
+    return project_session(await this.fork_info(input), false, this.agent_id(input));
+  }
+
+  /** 所有入口共用写队列。原地替换不创建分支，失败时绝不能删除源会话。 */
+  async fork_info(input: Record<string, unknown>, options: import('@downcity/agent').AgentSessionForkInput = {}) {
     return this.dependencies.coordinator.mutate(async () => {
       const source = await this.resolve_session(input);
-      const branch = await this.branch(source, input, true);
-      return project_session(await branch.get_info(), false, this.agent_id(input));
+      if (options.replace) {
+        try { return await (await source.fork(options)).get_info(); }
+        finally { this.invalidate(this.agent_id(input)); }
+      }
+      const branch = await this.branch(source, input, options.include_message !== false);
+      return branch.get_info();
     });
   }
 
@@ -173,6 +182,12 @@ export class SessionResources {
 
   /** 创建明确类型的会话；Chat 使用 Agent 私有目录，Work 要求登记项目。 */
   async create(input: Record<string, unknown>) {
+    const { agent_id, info } = await this.create_info(input);
+    return { session: project_session(info, false, agent_id) };
+  }
+
+  /** IPC 与 HTTP 共用同一写队列和创建事务，各自按协议投影已提交的会话。 */
+  async create_info(input: Record<string, unknown>) {
     return this.dependencies.coordinator.mutate(() => this.create_session(input));
   }
 
@@ -189,10 +204,15 @@ export class SessionResources {
     if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}; select an available Agent explicitly`, 3);
     const workspace_id = config?.workspace_id ?? get_agent_main_workspace_id(agent_id);
     const workspace = await this.execution_workspace(agent_id, workspace_id);
-    const session = await agent.sessions.create({ workspace, inherit_workspace: false, ...(typeof input.type === "string" ? { type: input.type as "chat" | "work" } : {}), ...(typeof input.kind === "string" ? { kind: input.kind } : {}) });
+    const session = await agent.sessions.create({ workspace, inherit_workspace: false,
+      ...(typeof input.title === 'string' ? { title: input.title } : {}), ...(typeof input.type === "string" ? { type: input.type as "chat" | "work" } : {}), ...(typeof input.kind === "string" ? { kind: input.kind } : {}) });
     try {
       await host.prepare_session?.(agent_id, session);
-      return { session: project_session(await session.get_info(), false, agent_id) };
+      const info = await session.get_info();
+      if (info.workspace_id !== workspace_id || info.type !== type) {
+        throw new ResourceError('dependency_conflict', 'Created Session address mismatch', 4);
+      }
+      return { agent_id, info };
     } catch (error) {
       await agent.sessions.remove(session.id, session.type).catch(() => false);
       throw error;
@@ -222,7 +242,8 @@ export class SessionResources {
       const agent = host.city.agents.get(agent_id);
       if (!agent) throw new ResourceError('resource_not_found', 'Agent not loaded', 3);
       const previous = await agent.variables.get(default_chat_key);
-      const { session } = await this.create_session({ agent: agent_id, type: 'chat', kind: 'desktop' });
+      const { info } = await this.create_session({ agent: agent_id, type: 'chat', kind: 'desktop' });
+      const session = project_session(info, false, agent_id);
       if (await agent.variables.compare_exchange(default_chat_key, previous, session.id)) return session;
       const selected = await read();
       if (!selected) throw new ResourceError('dependency_conflict', 'Default chat changed; reopen the chat', 4);
@@ -319,7 +340,7 @@ export class SessionResources {
     const type = this.type(input);
     const page = await this.browser(agent_id).list({ type, limit: integer_option(input.limit, 50, 1, 200), ...(typeof input.workspace === "string" ? { workspace_id: input.workspace } : {}), ...(typeof input.query === "string" ? { query: input.query } : {}), ...(typeof input.cursor === "string" ? { cursor: input.cursor } : {}), ...(typeof input.kind === "string" ? { kind: input.kind } : {}) }, input.archived === true);
     const runtime = this.dependencies.host?.city.agents.get(agent_id);
-    return { ...page, items: await Promise.all(page.items.map(async (info) => ({ ...project_session(info, input.archived === true, agent_id), runtime: await this.observe(runtime?.sessions.peek(info.id, type)) }))), pagination_available: true, next_cursor: page.next_cursor ?? null };
+    return { ...page, items: await Promise.all(page.items.map(async (info) => ({ ...project_session(info, input.archived === true, agent_id), ...(info.archived_at !== undefined ? { archived_at: info.archived_at } : {}), runtime: await this.observe(runtime?.sessions.peek(info.id, type)) }))), pagination_available: true, next_cursor: page.next_cursor ?? null };
   }
 
   /** 历史/归档/孤儿会话均可读取，当前状态只观察已有内存实例。 */
@@ -504,8 +525,8 @@ export class SessionResources {
 
   /** 已完成模型和地址校验的本机输入。回执仅确认受理，连接关闭后执行仍由 Session 持有。 */
   async submit(agent_id: string, session: AgentSession, query: import('@downcity/agent').AgentSessionPromptInput['query'],
-    request_id?: string, on_queued?: () => void) {
-    const handle = await session.prompt({ actor: { kind: 'user', user_id: 'local' }, query, request_id },
+    request_id?: string, on_queued?: () => void, user_id = 'local') {
+    const handle = await session.prompt({ actor: { kind: 'user', user_id }, query, request_id },
       on_queued ? { on_queued, resume_interrupted: false } : undefined);
     // 不等待完成的调用也必须观察拒绝，避免后台失败成为宿主的未处理异常。
     void handle.finished.catch(() => undefined);
@@ -529,7 +550,7 @@ export class SessionResources {
   }
 
   /** 接收与完成分开，no_wait 关闭客户端后由宿主持有执行。 */
-  async send(input: Record<string, unknown>) {
+  async send(input: Record<string, unknown>, user_id = 'local') {
     const agent_id = this.agent_id(input);
     const type = this.type(input);
     const session_id = this.session_id(input);
@@ -543,7 +564,7 @@ export class SessionResources {
       await host.prepare_session?.(agent_id, session);
       if (!session.get("model")) throw new ResourceError("validation_error", "Configure the Agent model before sending", 2);
       if (typeof message !== 'string') this.check_model(agent_id, session, message);
-      const handle = await this.submit(agent_id, session, typeof message === 'string' ? message : message.query, request_id);
+      const handle = await this.submit(agent_id, session, typeof message === 'string' ? message : message.query, scoped_request_id(user_id, request_id), undefined, user_id);
       return { session, handle };
     });
     const data = { session_address: { agent_id, type, session_id }, request_id, turn_id: receipt.handle.id, accepted: true, completed: false, result: null as unknown };
@@ -571,7 +592,7 @@ export class SessionResources {
   }
 
   /** 断线恢复只读事实；与输入接收串行，避免把尚在接收中的请求误判未接收。 */
-  async receipt(input: Record<string, unknown>) {
+  async receipt(input: Record<string, unknown>, user_id = 'local') {
     const agent_id = this.agent_id(input);
     const type = this.type(input);
     const session_id = this.session_id(input);
@@ -579,7 +600,7 @@ export class SessionResources {
     const request_id = input.request_id;
     return await this.dependencies.coordinator.mutate(async () => {
       if (input.expected_workspace_id !== undefined || input.expected_kind !== undefined) await this.read_view(input);
-      const receipt = await this.browser(agent_id).receipt(session_id, type, request_id);
+      const receipt = await this.browser(agent_id).receipt(session_id, type, scoped_request_id(user_id, request_id), user_id);
       const cached = this.dependencies.host?.city.agents.get(agent_id)?.sessions.peek(session_id, type);
       const status = await cached?.status();
       return { ...receipt, session_address: { agent_id, type, session_id }, request_id, execution_state: receipt.completed ? "completed" : !receipt.accepted ? "not_found" : status?.live_execution && status.active_turn_id === receipt.turn_id ? "running" : "interrupted" };
@@ -614,7 +635,7 @@ export class SessionResources {
   }
 
   /** 归档递归由 SDK 负责；失败明确表示可能部分提交，不承诺原子回滚。 */
-  async archive(input: Record<string, unknown>) {
+  async archive(input: Record<string, unknown>, assert_access?: (workspace_id: string) => void) {
     const agent_id = this.agent_id(input);
     const type = this.type(input);
     const session_id = this.session_id(input);
@@ -624,9 +645,10 @@ export class SessionResources {
       if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
       try {
         const root_result = await agent.sessions.archive({ id: session_id, type,
+          ...(typeof input.kind === "string" ? { kind: input.kind } : {}),
           ...(typeof input.operation_id === "string" ? { operation_id: input.operation_id } : {}),
           ...(typeof input.root_session_id === "string" ? { root_session_id: input.root_session_id } : {}),
-        });
+        }, assert_access);
         // 重试可能只读取既有归档回执，此时集合不会再次发出移除事件。
         if (type === 'chat' && !root_result.changed) await this.chat_removed(agent, session_id);
         return { session_address: { agent_id, type, session_id }, root_result, changed: root_result.changed ?? false };
@@ -721,4 +743,9 @@ function integer_option(value: unknown, fallback: number, minimum: number, maxim
   const numeric = Number(value);
   require_resource_value(Number.isSafeInteger(numeric) && numeric >= minimum && numeric <= maximum, `Expected an integer between ${minimum} and ${maximum}`);
   return numeric;
+}
+
+/** 隔离不同连接身份的幂等键；原始请求标识只用于向各自的调用方回执。 */
+function scoped_request_id(user_id: string, request_id: string) {
+  return user_id === 'local' ? request_id : createHash('sha256').update(JSON.stringify([user_id, request_id])).digest('hex');
 }

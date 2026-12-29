@@ -96,10 +96,41 @@ export async function execute_resource_command(command: string, options: Record<
     const envelope = { schema_version: 1, success: false, command, data: null, error: { code: failure.code, message: failure.message, retryable: failure.retryable, details: { ...(request_id ? { request_id } : {}), ...(operation_id ? { operation_id } : {}), ...failure.details } }, meta };
     if (json) process.stdout.write(`${JSON.stringify(envelope)}\n`);
     else {
-      process.stderr.write(`${failure.code}: ${failure.message}${operation_id ? ` (operation_id: ${operation_id})` : ""}\n`);
+      process.stderr.write(`${failure.code}: ${failure.message}${request_id ? ` (request_id: ${request_id})` : ""}${operation_id ? ` (operation_id: ${operation_id})` : ""}\n`);
       if (command === "status" && failure.code === "coordination_required") {
         process.stderr.write(t({ zh: "无法确认宿主状态。请核对 --root 并确认此目录已由 City 初始化。", en: "Host status is unknown. Check --root and whether City has initialized this directory." }) + "\n");
       }
     }
   } finally { process.off("SIGINT", interrupt); }
+}
+
+/**
+ * 本机管理投影复用 SDK 的寻址和参数。公开目录不含路径、运行状态，公开 send 也不等待执行。
+ * 这些扩展直接调用一次本机管理通道并在这里输出，避免先读公开摘要再拼接另一时刻的状态。
+ * get 只绑定地址；宿主在发送时原子校验会话归属。回执查询默认直接使用 City SDK。
+ */
+export function local_management_view(options: Record<string, unknown>) {
+  const run = (method: string, input: Record<string, unknown> = {}) => execute_resource_command(method, options, input);
+  function ref(agent: string) {
+    const sessions = {
+      list: (input: Record<string, unknown>) => run('session.list', { ...input, agent, kind: input.kind ?? 'work' }),
+      create: ({ type, workspace_id }: { /** 本机缺省为 work。 */ type?: string; /** 项目登记 ID。 */ workspace_id?: string }) =>
+        run('session.create', { agent, type, workspace: workspace_id, kind: options.kind ?? 'work' }),
+      ref: (session_id: string, type: string, { archived }: { /** 仅读取归档记录。 */ archived: boolean }) => ({
+        messages: (input: Record<string, unknown>) => run('session.history', { ...input, agent, session_id, type, archived }),
+      }),
+      get: async (id: string, type: string) => ({
+        id, type,
+        send: (message: string, request_id?: string) => run('session.send', {
+          agent, session_id: id, type, message, request_id, no_wait: options.wait === false,
+        }),
+        receipt: (request_id: string) => run('session.receipt', { agent, session_id: id, type, request_id }),
+      }),
+    };
+    return { sessions };
+  }
+  return {
+    agents: { list: () => run('agent.list'), ref },
+    workspaces: { list: () => run('workspace.list') },
+  };
 }

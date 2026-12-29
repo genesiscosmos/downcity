@@ -186,6 +186,8 @@ export interface AgentSessionSystemSnapshot {
  * Session 摘要。
  */
 export interface AgentSessionSummary extends SessionDescriptor {
+  /** 归档记录的本次提交时间（毫秒），恢复或清理时用作版本校验。 */
+  archived_at?: number;
   /** 当前 session 唯一标识。 */
   id: string;
   /**
@@ -360,7 +362,24 @@ export interface AgentArchiveSessionResult {
 /**
  * 列出已归档 session 的结果。
  */
-export interface AgentArchiveSessionsResult extends AgentSessionSummaryPage {}
+export interface AgentArchiveSessionsResult extends AgentSessionSummaryPage {
+  /** 每条归档摘要都带有当前归档版本。 */
+  items: Array<AgentSessionSummary & Pick<AgentArchiveVersion, "archived_at">>;
+}
+
+/** 永久会话身份与特定归档版本共同标识一次归档。 */
+export interface AgentArchiveVersion {
+  /** 不随恢复和再归档改变的永久会话 UUID。 */
+  session_id: string;
+  /** 该节点实际提交归档的毫秒时间，不与根节点共用。 */
+  archived_at: number;
+}
+
+/** 清理前供用户确认的跨类别归档条目。 */
+export interface AgentArchiveEntry extends AgentArchiveVersion {
+  /** 已保存标题，未设置时为空字符串。 */
+  title: string;
+}
 
 /**
  * 清空归档目录的结果。

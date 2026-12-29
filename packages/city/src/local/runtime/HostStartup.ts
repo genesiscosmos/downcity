@@ -39,7 +39,10 @@ function publish_local_host(root: string, binding: Parameters<typeof ManagementC
 }) {
   const { resources, guarded = resources, assert_ready, shutdown } = input;
   return ManagementChannel.publish(root, binding, {
-    capabilities: shutdown ? [...guarded.capabilities, 'city.stop'] : guarded.capabilities,
+    get available_methods() {
+      const methods = guarded.available_methods;
+      return shutdown ? [...methods, 'city.stop'] : methods;
+    },
     watch_changes: resources.observe_changes,
     watch_group: (args, receive) => { assert_ready?.(); return resources.watch_group(args, receive); },
     watch: (args, receive) => { assert_ready?.(); return guarded.watch(args, receive); },

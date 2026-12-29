@@ -1,7 +1,8 @@
 /** 本机群聊操作。浏览只访问持久化视图，执行按原 Workspace 恢复，控制操作仅使用存活实例。 */
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import type { Group, GroupEvent, GroupMessage, GroupMessagePageInput, GroupPromptInput, RespondSessionInteractionInput } from '@downcity/agent';
+import type { Group, GroupEvent, GroupMessage, GroupMessagePageInput, GroupPromptInput, GroupSessionSummary, RespondSessionInteractionInput } from '@downcity/agent';
+import { group_sessions } from './GroupMethods.js';
 import type { ResourceDependencies } from './types.js';
 import { require_resource_value, ResourceError } from './ResourceError.js';
 import { require_message_query, require_interaction_answer } from './ResourceInput.js';
@@ -88,64 +89,79 @@ export class GroupSessionResources {
     return session;
   }
 
+  /** 每次调用绑定已校验的群身份。控制操作不排队，写操作入队后才解析群对象。 */
+  operations(id: string) {
+    const active = (session_id: string) => {
+      const session = this.group(id).sessions.peek(session_id);
+      if (!session) throw new ResourceError('dependency_conflict', 'GroupSession no longer active', 4);
+      return session;
+    };
+    const mutate = <T>(run: (group: Group) => Promise<T>) =>
+      this.dependencies.coordinator.mutate(() => run(this.group(id)));
+    const changed = () => this.dependencies.host!.invalidate({ kind: 'group', id, operation: 'updated' });
+    return {
+      messages: async (session_id: string, { before, limit }: GroupMessagePageInput = {}) => {
+        require_resource_value(before === undefined || typeof before === 'string', 'Invalid cursor');
+        require_resource_value(limit === undefined || (typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= 100), 'Invalid page size');
+        return this.messages(id, session_id, { before, limit });
+      },
+      archived: async (): Promise<GroupSessionSummary[]> => [...await this.group(id).sessions.archived()],
+      stop: async (session_id: string): Promise<void> => { await active(session_id).stop(); },
+      retry_member: async (session_id: string, message_id: string): Promise<void> => {
+        await active(session_id).retry_member(identity(message_id));
+      },
+      respond: async (session_id: string, answer: RespondSessionInteractionInput): Promise<void> => {
+        const session = active(session_id);
+        require_interaction_answer(answer);
+        await session.respond_interaction(answer);
+      },
+      submit_private_question: async (session_id: string, answer: RespondSessionInteractionInput) => {
+        const session = active(session_id);
+        require_interaction_answer(answer);
+        try { await session.submit_private_question(answer); }
+        catch { throw new ResourceError('submission_failed', 'Private answer submission failed', 4); }
+      },
+      self: () => mutate(async group => {
+        const existing = await group.get_session_store().read_session_metadata(id);
+        if (existing) { await this.source(group, id); return id; }
+        const session = await group.sessions.self({ workspace: await this.workspace(group, `group-main:${id}`) });
+        changed(); return session.id;
+      }),
+      create: (workspace_id?: string) => mutate(async group => {
+        const workspace = await this.workspace(group, workspace_id === undefined ? undefined : identity(workspace_id));
+        const session = await group.sessions.create({ workspace });
+        changed(); return session.id;
+      }),
+      send: (session_id: string, message: GroupPromptInput) => mutate(async group => {
+        require_message_query(message?.query);
+        require_resource_value(message.request_id === undefined || (typeof message.request_id === 'string' && message.request_id.trim()), 'Invalid request ID');
+        require_resource_value(message.mentions === undefined || (Array.isArray(message.mentions) && message.mentions.every(item => typeof item?.agent_id === 'string' && typeof item.name === 'string')), 'Invalid mentions');
+        return this.send(group, session_id, message);
+      }),
+      rename: (session_id: string, title: string) => mutate(async group => {
+        require_resource_value(typeof title === 'string' && title.trim(), 'Title required');
+        const result = await (await this.restore(group, session_id)).rename(title);
+        changed(); return result;
+      }),
+      archive: (session_id: string) => mutate(async group => {
+        await this.source(group, session_id);
+        await group.sessions.archive(session_id);
+        changed();
+      }),
+      remove: (session_id: string) => mutate(async group => {
+        const source = await this.source(group, session_id);
+        await group.sessions.remove(session_id, { workspace: await this.workspace(group, source.workspace_id) });
+        changed();
+      }),
+      clean_archive: () => mutate(async group => (await group.sessions.clean_archive()).removed_session_ids.length),
+    };
+  }
+
   async dispatch(method: string, input: Record<string, unknown>) {
     const id = identity(input.id);
-    const session_id = ['create', 'self', 'archived', 'clean_archive'].includes(method) ? '' : identity(input.session_id);
-    if (method === 'messages') {
-      const { before, limit } = input;
-      require_resource_value(before === undefined || typeof before === 'string', 'Invalid cursor');
-      require_resource_value(limit === undefined || (typeof limit === 'number' && Number.isInteger(limit) && limit > 0 && limit <= 100), 'Invalid page size');
-      return this.messages(id, session_id, { before, limit });
-    }
-    if (method === 'archived') return this.group(id).sessions.archived();
-    if (method === 'stop' || method === 'retry_member' || method === 'respond' || method === 'submit_private_question') {
-      const active = this.group(id).sessions.peek(session_id);
-      if (!active) throw new ResourceError('dependency_conflict', 'GroupSession no longer active', 4);
-      if (method === 'stop') return active.stop();
-      if (method === 'retry_member') return active.retry_member(identity(input.message_id));
-      require_interaction_answer(input.answer);
-      const answer = input.answer as RespondSessionInteractionInput;
-      if (method === 'respond') return active.respond_interaction(answer);
-      try { await active.submit_private_question(answer); return; }
-      catch { throw new ResourceError('submission_failed', 'Private answer submission failed', 4); }
-    }
-    return this.dependencies.coordinator.mutate(async () => {
-      const group = this.group(id);
-      const { sessions } = group;
-      const changed = () => this.dependencies.host!.invalidate({ kind: 'group', id, operation: 'updated' });
-      switch (method) {
-        case 'self': {
-          const existing = await group.get_session_store().read_session_metadata(id);
-          if (existing) { await this.source(group, id); return id; }
-          const session = await sessions.self({ workspace: await this.workspace(group, `group-main:${id}`) });
-          changed(); return session.id;
-        }
-        case 'create': {
-          const workspace_id = input.workspace_id === undefined ? undefined : identity(input.workspace_id);
-          const session = await sessions.create({ workspace: await this.workspace(group, workspace_id) });
-          changed(); return session.id;
-        }
-        case 'send': {
-          const message = input.message as GroupPromptInput;
-          require_message_query(message?.query);
-          require_resource_value(message.request_id === undefined || (typeof message.request_id === 'string' && message.request_id.trim()), 'Invalid request ID');
-          require_resource_value(message.mentions === undefined || (Array.isArray(message.mentions) && message.mentions.every(item => typeof item?.agent_id === 'string' && typeof item.name === 'string')), 'Invalid mentions');
-          return this.send(group, session_id, message);
-        }
-        case 'rename': {
-          require_resource_value(typeof input.title === 'string' && input.title.trim(), 'Title required');
-          const title = await (await this.restore(group, session_id)).rename(input.title);
-          changed(); return title;
-        }
-        case 'archive': await this.source(group, session_id); await sessions.archive(session_id); changed(); return;
-        case 'remove': {
-          const source = await this.source(group, session_id);
-          await sessions.remove(session_id, { workspace: await this.workspace(group, source.workspace_id) });
-          changed(); return;
-        }
-        case 'clean_archive': return (await sessions.clean_archive()).removed_session_ids.length;
-        default: throw new ResourceError('capability_missing', 'Unknown group session operation', 5);
-      }
-    });
+    const name = group_sessions.names.find(key => key === method);
+    if (!name) throw new ResourceError('capability_missing', 'Unknown group session operation', 5);
+    if (group_sessions.requires_session(name)) identity(input.session_id);
+    return group_sessions.invoke(this.operations(id), name, name === 'messages' ? { ...input, page: input } : input);
   }
 }

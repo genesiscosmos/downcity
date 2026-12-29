@@ -3,6 +3,7 @@
  * 首次prepare在短事务内冻结权威目录的后序UUID列表；重入只读取原计划。节点归档、
  * 进度与根完成时刻同事务提交，即使后续进程退出也不会把新活动记录当作旧计划目标。
  */
+import type { AgentArchiveVersion } from "@/types/agent/SessionTypes.js";
 import type { SessionSql } from "@/types/store/SessionSql.js";
 import { normalize_session_type } from "@downcity/type";
 import type { AgentArchivePlan, AgentArchivePlanInput, AgentArchivePlanNode, AgentArchiveNodeCommit } from "@/types/store/AgentArchivePlan.js";
@@ -91,7 +92,9 @@ export class AgentArchivePlans {
         if (plan.nodes.find(item => item.committed_at === null)?.position !== input.position) throw new Error("session_archive_order_invalid");
         const row = database.prepare("SELECT * FROM sessions WHERE session_id = ?").get(node.session_id) as unknown as AgentSessionRecord | undefined;
         if (!row || row.archived || row.type !== node.type) throw new Error("session_archive_record_changed");
-        const committed_at = Date.now();
+        // 同毫秒重归档或时钟回拨时，旧快照也不能命中新一轮归档。
+        const prior = database.prepare("SELECT MAX(committed_at) AS latest FROM archive_operation_nodes WHERE session_id = ?").get(node.session_id);
+        const committed_at = Math.max(Date.now(), Number(prior?.latest ?? 0) + 1);
         database.prepare("UPDATE sessions SET archived = 1, archived_at = ?, revision = revision + 1 WHERE session_id = ? AND archived = 0")
           .run(committed_at, node.session_id);
         database.prepare("UPDATE archive_operation_nodes SET committed_at = ? WHERE operation_id = ? AND position = ? AND committed_at IS NULL")
@@ -103,6 +106,39 @@ export class AgentArchivePlans {
     const plan = this.read(input.operation_id);
     if (!plan || plan.root_session_id !== input.root_session_id || plan.fingerprint !== input.fingerprint) throw new Error("session_archive_operation_conflict");
     return plan;
+  }
+
+  /**
+   * 事务内核对所选节点及其后代各自的提交版本。回执只记录计划和位置，
+   * 即使恢复一万个节点也小于 64 KiB；无计划的单条归档用位置 0 表示。
+   */
+  restore(operation_id: string, input: AgentArchiveVersion): [string | null, number[]] {
+    return this.owner.write<[string | null, number[]]>(operation_id, { command: "archive_restore", ...input }, database => {
+      const { session_id, archived_at } = input;
+      const restore = database.prepare(`UPDATE sessions SET archived = 0, archived_at = NULL, revision = revision + 1
+        WHERE session_id = ? AND archived = 1 AND archived_at = ? RETURNING session_id`);
+      if (!restore.get(session_id, archived_at)) return [null, []];
+      const match = database.prepare(`SELECT operation_id, position FROM archive_operation_nodes
+        WHERE session_id = ? AND committed_at = ?`).get(session_id, archived_at);
+      if (!match) return [null, [0]];
+      const plan = this.read_unsafe(database, String(match.operation_id));
+      if (!plan?.completed_at) throw new Error("session_archive_plan_incomplete");
+      const positions = [Number(match.position)];
+      // 逆后序保证父节点先于子节点。单独选择一个子树时不触碰兄弟和祖先。
+      const restored = new Set([session_id]);
+      const lookup = database.prepare("SELECT * FROM sessions WHERE session_id = ? AND archived_at = ?");
+      for (let index = positions[0] - 2; index >= 0; index--) {
+        const node = plan.nodes[index];
+        const row = lookup.get(node.session_id, node.committed_at) as unknown as AgentSessionRecord | undefined;
+        if (!row) continue;
+        const { parent } = decode_session_record(row) as SessionDescriptor;
+        if (!parent || parent.agent_id !== this.owner.options.agent_id || !restored.has(parent.session_id)) continue;
+        if (!restore.get(node.session_id, node.committed_at)) throw new Error("session_archive_record_changed");
+        restored.add(node.session_id);
+        positions.push(node.position);
+      }
+      return [plan.operation_id, positions];
+    });
   }
 
   private read_unsafe(database: SessionSql, operation_id: string): AgentArchivePlan | null {

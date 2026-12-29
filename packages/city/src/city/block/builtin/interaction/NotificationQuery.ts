@@ -12,12 +12,11 @@ export class NotificationQuery {
 
   constructor(private readonly context: BlockLifecycleContext, private readonly store: NotificationStore) {}
 
-  /** 每次只读实际通知和请求引用；查询不修改通知文件或阅读版本。 */
-  async snapshot(revision: number, confirmations: NotificationListResult["confirmations"]): Promise<NotificationListResult> {
+  /** 同一版本只读一次通知文件和 Agent 请求。统计不解析来源，也不生成展示列表。 */
+  async load(revision: number, confirmations: NotificationListResult["confirmations"]) {
     const agents = await this.context.system.list_agents();
     const agent_ids = new Set(agents.map(agent => agent.agent_id));
     const unavailable_agents = new Set<string>();
-    const unavailable_groups = new Set<string>();
     await Promise.all(agents.map(async agent => {
       try {
         const pending = await this.context.system.list_agent_interactions({ agent_id: agent.agent_id });
@@ -34,9 +33,28 @@ export class NotificationQuery {
         this.context.logger.warn("Inbox Agent is temporarily unavailable", { agent_id: agent.agent_id, error: String(error) });
       }
     }));
-    const records = await this.store.list();
+    const { unread_update_count, unread_failure_count, read_count, revision: storage_revision } = await this.store.counts();
+    const pending = new Map<string, NotificationInteractionItem>();
+    for (const entries of this.known_interactions.values()) {
+      for (const item of entries) pending.set(notification_interaction_key(item), item);
+    }
+    const known = [...pending.values()];
+    let pending_request_count = confirmations.length;
+    for (const item of known) {
+      if (agent_ids.has(item.agent_id) && !unavailable_agents.has(item.agent_id) && item.interaction.can_respond) pending_request_count++;
+    }
+    const summary = { revision, pending_request_count, unread_update_count, unread_failure_count,
+      badge_count: pending_request_count + unread_failure_count };
+    return { summary, confirmations, read_count, storage_revision, agents, agent_ids, unavailable_agents, known };
+  }
+
+  /** 展示时才查找标题和目标；来源暂不可用不改变待处理请求的事实。 */
+  async snapshot(facts: Awaited<ReturnType<NotificationQuery["load"]>>, records: Awaited<ReturnType<NotificationStore["list"]>>): Promise<NotificationListResult> {
+    const { summary, confirmations, agents, agent_ids, known } = facts;
+    const unavailable_agents = new Set(facts.unavailable_agents);
+    const unavailable_groups = new Set<string>();
     const references = new Map<string, BlockNotificationTarget>();
-    for (const item of [...records, ...[...this.known_interactions.values()].flat()]) {
+    for (const item of [...records, ...known]) {
       if (item.target) references.set(notification_source_key(item.target), item.target);
     }
     const targets = [...references.values()];
@@ -46,7 +64,7 @@ export class NotificationQuery {
     const sources = new Map<string, BlockNotificationResolution>(targets.map((target, index) => [notification_source_key(target),
       resolved[index] ?? { target, availability: "unknown" }]));
     const source_for = (target: BlockNotificationTarget | undefined) => target ? sources.get(notification_source_key(target)) : undefined;
-    const interactions = [...new Map([...this.known_interactions.values()].flat().map(known => {
+    const interactions = known.map(known => {
       const removed = !agent_ids.has(known.agent_id);
       const unknown = unavailable_agents.has(known.agent_id);
       const source = source_for(known.target);
@@ -54,8 +72,8 @@ export class NotificationQuery {
         session_title: notification_session_title(source) ?? known.session_title,
         availability: removed ? "removed" : unknown ? "unknown" : source?.availability ?? "unknown",
         interaction: removed || unknown ? { ...known.interaction, can_respond: false } : known.interaction };
-      return [notification_interaction_key(item), item] as const;
-    })).values()];
+      return item;
+    });
     // 仅保留原请求的最后已知展示快照，来源恢复后仍向原主体重新读取。
     for (const agent of agents) this.known_interactions.set(agent.agent_id, interactions.filter(item => item.agent_id === agent.agent_id));
     const items = records.map(item => {
@@ -78,11 +96,7 @@ export class NotificationQuery {
         availability: item.availability, target: item.target, title: item.session_title || request.title || "等待你的回应", created_at: request.created_at });
     }
     notifications.sort((left, right) => right.created_at - left.created_at || left.notification_id.localeCompare(right.notification_id));
-    const pending_request_count = confirmations.length + notifications.filter(item => item.kind === "request").length;
-    const unread_updates = items.filter(item => item.scope === "inbox" && !item.read);
-    const unread_failure_count = unread_updates.filter(item => item.outcome === "failure").length;
-    return { revision, confirmations, pending_request_count, unread_update_count: unread_updates.length, unread_failure_count,
-      badge_count: pending_request_count + unread_failure_count, notifications, items, interactions,
+    return { ...summary, confirmations, notifications, items, interactions,
       agent_names: Object.fromEntries(agents.map(agent => [agent.agent_id, agent.name])),
       unavailable_agents: [...unavailable_agents], unavailable_groups: [...unavailable_groups] };
   }

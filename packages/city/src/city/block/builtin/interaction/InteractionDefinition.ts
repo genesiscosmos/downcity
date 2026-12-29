@@ -1,4 +1,5 @@
 /** Interaction 的唯一注册定义：拥有 Inbox 通知、确认和同版本快照，管理操作不暴露给模型。 */
+import { randomUUID } from 'node:crypto';
 import type { BlockRequests } from './BlockRequests.js';
 import type { BlockStorage } from '@/block/index.js';
 import { hook, type HookInput } from "@/block/authoring/Hook.js";
@@ -6,6 +7,7 @@ import type { BlockDefinition } from "@/block/index.js";
 import type { BlockLifecycleContext, BlockSessionHooks, BlockJsonValue, BlockInteractionResponse, BlockNotificationTarget, BlockNotificationFact, BlockNotificationInput, BlockNotificationSource } from "@/block/index.js";
 import { z } from "zod";
 import { update_reference_schema } from "./InteractionSchema.js";
+import { filters } from "./NoticeRecords.js";
 import { NotificationStore } from "./NotificationStore.js";
 
 import type { NotificationListResult } from "./types/NotificationRenderer.js";
@@ -22,6 +24,11 @@ const response_schema = z.object({ agent_id: z.string().min(1), reference: refer
 /** 批量更新与单条更新使用相同的快照引用。 */
 const update_snapshot_schema = z.object({ updates: z.array(update_reference_schema) }).strict();
 
+/** 详情按稳定 ID 查找；列表游标只在对应筛选内使用。 */
+const page_schema = z.strictObject({ filter: filters.default('all'), cursor: z.string().min(1).optional(),
+  limit: z.int().min(1).max(100).default(30), entry_key: z.string().min(1).optional() });
+const bulk_schema = z.strictObject({ page: page_schema, operation: z.enum(['read', 'clear_read']), storage_revision: z.int().nonnegative() });
+
 /** City 的统一交互入口；每条更新保留发布Agent与Block归属。 */
 export class InteractionDefinition implements BlockDefinition {
   readonly name = "interaction";
@@ -34,6 +41,8 @@ export class InteractionDefinition implements BlockDefinition {
   private unregister?: () => void;
   private query?: NotificationQuery;
   private revision = 0;
+  private readonly instance_id = randomUUID();
+  private facts?: ReturnType<NotificationQuery["load"]>;
   private snapshot?: NotificationListResult;
   /** 最后交付快照用于识别未知来源恢复，向所有消费者发布同一版本。 */
   private last_snapshot?: NotificationListResult;
@@ -41,11 +50,13 @@ export class InteractionDefinition implements BlockDefinition {
   private readonly visible_targets = new Map<string, BlockNotificationTarget>();
 
   constructor(private readonly requests: BlockRequests, private readonly emit: () => void,
-    private readonly history?: () => BlockStorage["files"]) {}
+    private readonly history?: () => BlockStorage["files"],
+    private readonly notice_records?: () => BlockStorage["records"]) {}
 
   /** 宿主刷新失败只影响展示，不改变已经提交的业务事实。 */
   changed(): void {
     this.revision += 1;
+    this.facts = undefined;
     this.snapshot = undefined;
     this.emit();
   }
@@ -61,6 +72,7 @@ export class InteractionDefinition implements BlockDefinition {
   async initialize(context: BlockLifecycleContext): Promise<void> {
     this.context = context;
     this.store = new NotificationStore(context.storage, this.history);
+    await this.store.initialize(context.storage.records ?? this.notice_records?.());
     this.query = new NotificationQuery(context, this.store);
     this.unregister = context.system.register_notification_receiver({
       interactions_changed: () => this.changed(),
@@ -76,7 +88,23 @@ export class InteractionDefinition implements BlockDefinition {
       await this.requests.finish(decision.interaction_id, decision.outcome);
       return { status: decision.outcome };
     } });
-    context.block.action({ id: "interaction.list", run: async () => await this.read_snapshot() as unknown as BlockJsonValue });
+    context.block.action({ id: "interaction.list", run: async input => {
+      const { attention, version } = z.strictObject({ attention: z.boolean().optional(), version: z.string().optional() }).parse(input ?? {});
+      if (attention) return this.read_attention(version);
+      return await this.read_snapshot() as unknown as BlockJsonValue;
+    } });
+    context.block.action({ id: "interaction.page", run: input => this.read_page(page_schema.parse(input)) });
+    context.block.action({ id: "interaction.bulk", run: async input => {
+      const { operation, storage_revision, page } = bulk_schema.parse(input);
+      if (await this.require_store().bulk(operation, storage_revision)) this.changed();
+      return { status: "updated", snapshot: await this.read_page(page) };
+    } });
+    context.block.action({ id: "interaction.update", run: async input => {
+      const { operation, update, page } = z.strictObject({ page: page_schema, operation: z.enum(["read", "clear"]), update: update_reference_schema }).parse(input);
+      if (operation === "read") await this.mark_read(update);
+      else await this.dismiss(update);
+      return { status: "updated", snapshot: await this.read_page(page) };
+    } });
     context.block.action({ id: "interaction.refresh", run: async () => {
       this.changed();
       return { status: "refreshed" };
@@ -134,6 +162,7 @@ export class InteractionDefinition implements BlockDefinition {
     this.context = undefined;
     this.store = undefined;
     this.query = undefined;
+    this.facts = undefined;
     this.snapshot = undefined;
     this.last_snapshot = undefined;
     this.in_flight = undefined;
@@ -149,7 +178,79 @@ export class InteractionDefinition implements BlockDefinition {
     return this.require_store().mark_target_read(parsed, () => this.visible_targets.get(view_id) === parsed).then((changed) => { if (changed) this.changed(); });
   }
 
-  /** 所有消费者共用一份版本快照，变更发生在读取中时重读，不丢失在途事件。 */
+  /** 同一版本的角标和 Inbox 共用一次在途读取；失败和部分结果允许重试。 */
+  private async read_facts() {
+    for (;;) {
+      const query = this.query;
+      if (!query) throw new Error("Interaction Block is not initialized");
+      const revision = this.revision;
+      const operation = this.facts ??= this.requests.pending().then(items => query.load(revision, items));
+      try {
+        const facts = await operation;
+        if (this.query !== query) throw new Error("Interaction Block was disposed");
+        if (revision !== this.revision) continue;
+        if (facts.unavailable_agents.size && this.facts === operation) this.facts = undefined;
+        return facts;
+      } catch (error) {
+        if (this.facts === operation) this.facts = undefined;
+        throw error;
+      }
+    }
+  }
+
+  /** 统计只返回值类型，调用方无法改写内部记录。 */
+  async summary() { return { ...(await this.read_facts()).summary }; }
+
+  /** 请求仍由原 Session 管理；普通更新先按分类分页，再解析当前页引用。 */
+  private async read_page(input: z.output<typeof page_schema>): Promise<BlockJsonValue> {
+    const store = this.require_store();
+    const query = this.query;
+    if (!query) throw Error("Interaction Block is not initialized");
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const facts = await this.read_facts();
+      const page = input.entry_key ? await store.page("pending", undefined, 2)
+        : await store.page(input.filter, input.cursor, input.limit);
+      if (input.entry_key) {
+        const item = await store.get(input.entry_key);
+        if (item?.scope === "inbox" && !page.items.some(row => row.notification_id === item.notification_id)) page.items.push(item);
+      }
+      const data = await query.snapshot(facts, page.items);
+      if (query !== this.query) throw Error("Interaction Block was disposed");
+      if (data.revision !== this.revision) continue;
+      if ((await store.counts()).revision !== facts.storage_revision) {
+        if (data.revision === this.revision) this.changed();
+        continue;
+      }
+      if (data.revision !== this.revision) continue;
+      return { ...data, instance_id: this.instance_id, notifications: [], next: input.entry_key ? null : page.next,
+        storage_revision: facts.storage_revision, read_count: facts.read_count } as unknown as BlockJsonValue;
+    }
+    throw Error("notification_read_conflict");
+  }
+
+  /** 侧栏只解析未读目标。部分失败时不缓存版本，恢复后即使版本相同也会交付最新结果。 */
+  private async read_attention(version?: string): Promise<BlockJsonValue> {
+    for (;;) {
+      const facts = await this.read_facts();
+      const query = this.query;
+      if (!query) throw new Error("Interaction Block is not initialized");
+      const current = `${this.instance_id}:${facts.summary.revision}`;
+      if (facts.summary.revision !== this.revision) continue;
+      if (version === current && !facts.unavailable_agents.size) return null;
+      const snapshot = await query.snapshot(facts, await this.require_store().unread());
+      if (query !== this.query) throw new Error("Interaction Block was disposed");
+      if (snapshot.revision !== this.revision) continue;
+      const complete = !snapshot.unavailable_agents.length && !snapshot.unavailable_groups.length;
+      const notifications = snapshot.notifications.map(item => {
+        if (item.target?.kind === "block") return item;
+        const { body, ...index } = item;
+        return index;
+      });
+      return { ...snapshot, instance_id: this.instance_id, version: complete ? current : "", notifications, items: [], confirmations: [] } as unknown as BlockJsonValue;
+    }
+  }
+
+  /** Inbox 首页与详情共用完整快照，变更发生在读取中时重读。 */
   async read_snapshot(): Promise<NotificationListResult> {
     if (this.snapshot) return this.snapshot;
     if (this.in_flight) return await this.in_flight;
@@ -158,7 +259,7 @@ export class InteractionDefinition implements BlockDefinition {
     const operation = (async () => {
       for (;;) {
         const revision = this.revision;
-        const snapshot = await query.snapshot(revision, await this.requests.pending());
+        const snapshot = await query.snapshot(await this.read_facts(), await this.require_store().list());
         if (query !== this.query) throw new Error("Interaction Block was disposed");
         if (revision !== this.revision) continue;
         if (this.last_snapshot?.revision === revision && JSON.stringify(this.last_snapshot) !== JSON.stringify(snapshot)) {

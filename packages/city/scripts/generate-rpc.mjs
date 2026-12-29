@@ -19,6 +19,7 @@ function name_of(symbol) {
   return name;
 }
 function schema(type) {
+  if (type.aliasSymbol?.name === 'RpcJson') return 'z.json()';
   if (type.flags === ts.TypeFlags.String) return 'z.string()';
   if (type.flags === ts.TypeFlags.Number) return 'z.number()';
   if (type.flags & ts.TypeFlags.Boolean) return 'z.boolean()';

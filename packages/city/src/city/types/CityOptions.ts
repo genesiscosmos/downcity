@@ -26,6 +26,9 @@ export type CityOptions = CityCreateOptions | CityEndpointOptions;
 
 /** 目标状态，仅在本机握手后返回实例身份。 */
 export interface CityStatus {
+  /** 已认证的宿主业务契约；ready 只代表进程就绪。 */ runtime?: ReturnType<typeof import('../rpc/Protocol.js').inspect_runtime>;
+  /** 本机实例创建者，决定允许的生命周期操作。 */ owner?: import('../host/CityHostRegistry.js').CityHostState['owner'];
+  /** 当前实例启动时间。 */ started_at?: string;
   /** 当前可观察的运行阶段。 */
   state: 'offline' | 'starting' | 'ready' | 'stopping';
   /** 本次宿主运行的实例标识。 */

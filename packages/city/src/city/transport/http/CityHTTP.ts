@@ -5,7 +5,8 @@
  * SDK 路由复用既有 Agent 与 Session，不提供内部进程状态或本机管理端点。
  */
 
-import type { InteractionClient } from '../../InteractionClient.js';
+import type { SessionMetadataAddress, SessionMetadataResult } from '@downcity/agent';
+import type { InteractionHost } from '../../rpc/Interaction.js';
 import type { RecordStore } from '../../rpc/Resources.js';
 import { bind_resources } from '../../rpc/Registry.js';
 import { register_sdk_rpc } from '../../rpc/SdkTransport.js';
@@ -48,8 +49,12 @@ export class CityHTTP {
   private cached_server: AgentHttpServerHandle | null = null;
 
   constructor(runtime_access: CityHttpAccess, runtime_options: CityHttpRuntimeOptions = {}, private readonly open_records?: (scope: string) => RecordStore,
-    private readonly interaction?: InteractionClient,
+    private readonly interaction?: InteractionHost,
     private readonly catalog?: {
+      /** 只经常规调用管线运行免审批的只读动作。 */
+      read_action: import('../../runtime/CityCore.js').CityCore['read_project_action'];
+      /** 交付公开投影前读取群组。 */ groups(): readonly import('@downcity/agent').Group[];
+      /** 读取当前 Town 可见服务，返回前由公开视图投影。 */ services(): Promise<readonly unknown[]>;
       /** 读取当前实例快照。 */ blocks(): readonly import('../../../block/index.js').BlockSnapshot[];
       /** 宿主唯一的基本身份注册入口。 */ create_agent(identity: import('../../rpc/Resources.js').AgentIdentity): Promise<import('@downcity/agent').Agent>;
     }) {
@@ -88,36 +93,71 @@ export class CityHTTP {
     const handle = create_agent_http_server_handle(this.router(), server => attach_rpc(server, (request, input) => {
       const authorize = this.runtime_options.authorize_records;
       const directory = this.runtime_options.authorize_directory;
+      const catalog = this.catalog;
+      const create = catalog?.create_agent;
+      const allow_create = this.runtime_options.authorize_agent_create;
       return bind_resources({
+        access: () => {
+          if (!this.runtime_options.describe_access) throw Error('Capabilities unavailable');
+          return this.runtime_options.describe_access(request);
+        },
+        groups: !catalog || !directory ? undefined : async () => {
+          if (await directory(request, 'groups.list') !== true) throw Error('Groups unavailable');
+          const groups = catalog.groups();
+          const allowed = await Promise.all(groups.map(async group => {
+            for (const agent of group.members) if (!await this.authorize_agent(agent, request)) return false;
+            return true;
+          }));
+          return groups.filter((_, index) => allowed[index]);
+        },
+        services: !catalog || !directory ? undefined : async () => {
+          if (await directory(request, 'town.services.catalog') !== true) throw Error('Services unavailable');
+          const items = await catalog.services();
+          if (await directory(request, 'town.services.catalog') !== true) throw Error('Services unavailable');
+          return items;
+        },
+        read_file: this.runtime_options.read_project_file && ((id, path) => this.runtime_options.read_project_file!(request, id, path)),
+        read_action: async (id, project, block, action, payload) => {
+          const agent = this.runtime_access.get_agent(id);
+          const allow = this.runtime_options.authorize_action;
+          if (!catalog || !agent || !this.runtime_options.authorize_agent || !allow ||
+              !await this.authorize_agent(agent, request) || !await this.allow_project(request, id, project)) throw Error('Action unavailable');
+          const check = () => {
+            if (this.runtime_access.get_agent(id) !== agent || allow(request, block, action, id, project) !== true) throw Error('Action unavailable');
+          };
+          check();
+          const value = await catalog.read_action(id, project, block, action, payload, check);
+          check();
+          if (!await this.authorize_agent(agent, request) || !await this.allow_project(request, id, project)) throw Error('Action unavailable');
+          return value;
+        },
         create_work: async (agent_id, workspace_id, kind) => {
           const agent = this.runtime_access.get_agent(agent_id);
           if (!agent || !this.runtime_options.authorize_agent ||
               !await this.authorize_agent(agent, request) ||
               !await this.allow_project(request, agent_id, workspace_id) ||
               this.runtime_access.get_agent(agent_id) !== agent) throw Error('Project unavailable');
-          const create = this.runtime_options.create_project_work;
-          if (create) return create(agent_id, workspace_id, kind);
+          const owner = this.runtime_options.sessions?.(agent_id);
+          if (owner) return owner.create({ type: 'work', workspace: workspace_id, kind });
           const workspace = await this.runtime_access.enter_workspace(agent_id, workspace_id);
           if (!workspace || workspace.id !== workspace_id) throw Error('Project unavailable');
           const session = await agent.sessions.create({ type: 'work', kind, workspace, inherit_workspace: false });
           return session.get_info();
         },
-        create_agent: async identity => {
-          const allow = this.runtime_options.authorize_agent_create;
-          if (!this.catalog?.create_agent || !this.runtime_options.authorize_agent || !allow ||
-              await allow({ request, identity: Object.freeze(identity) }) !== true) throw Error('Agent creation unavailable');
-          return this.catalog.create_agent(identity);
+        create_agent: !create || !this.runtime_options.authorize_agent || !allow_create ? undefined : async identity => {
+          if (await allow_create({ request, identity: Object.freeze(identity) }) !== true) throw Error('Agent creation unavailable');
+          return create.call(catalog, identity);
         },
-        blocks: async () => {
+        blocks: !catalog || (!this.runtime_options.authorize_block_summary && !directory) ? undefined : async () => {
           const allow = this.runtime_options.authorize_block_summary;
-          if (!this.catalog || (!allow && !directory)) return null;
           if (directory && await directory(request, 'blocks.list') !== true) return null;
-          if (!allow) return this.catalog.blocks();
-          const visible = await Promise.all(this.catalog.blocks().map(async block =>
+          if (!allow) return catalog.blocks();
+          const visible = await Promise.all(catalog.blocks().map(async block =>
             await allow({ request, block_id: block.name }) === true ? block : null));
           return visible.filter(block => block !== null);
         },
         agents: async () => {
+          this.runtime_options.authenticate_directory?.(request);
           const agents = this.runtime_access.list_agents();
           const visible = await Promise.all(agents.map(async agent => await this.authorize_agent(agent, request) ? agent : null));
           return visible.filter(agent => agent !== null);
@@ -126,9 +166,8 @@ export class CityHTTP {
           const agent = this.runtime_access.get_agent(id);
           return agent && await this.authorize_agent(agent, request) ? agent : null;
         },
-        workspaces: async () => {
+        workspaces: !this.runtime_options.authorize_workspace_summary && !directory ? undefined : async () => {
           const allow = this.runtime_options.authorize_workspace_summary;
-          if (!allow && !directory) return null;
           if (directory && await directory(request, 'workspaces.list') !== true) return null;
           const summaries = this.runtime_options.workspace_summaries?.() ?? this.runtime_access.list_workspaces().map(({ id, name }) => ({ id, name }));
           const projects = summaries.filter(item => !item.id.startsWith('agent-main:'));
@@ -138,9 +177,23 @@ export class CityHTTP {
           return visible.filter(item => item !== null);
         },
       }, open, async (scope, table, method) =>
-        !!authorize && await authorize({ request, scope, table, method }) === true,
+        method === 'set' ? await this.runtime_options.authorize_records_write?.({ request, scope, table, method }) === true
+          : !!authorize && await authorize({ request, scope, table, method }) === true,
         // 交互不得使用目录在本机回环上的匿名发现权限。
-        this.runtime_options.authorize_agent ? this.interaction : undefined)(input);
+        this.runtime_options.authorize_agent ? this.interaction : undefined,
+        async address => {
+          const { agent: id, session_id, type, expected_workspace_id, expected_kind } = address;
+          const owner = this.runtime_options.sessions?.(id);
+          const metadata = (await this.session_access(request, id, [{ session_id, type }])).get(session_id);
+          if (!owner || !metadata || metadata.kind !== expected_kind || metadata.workspace_id !== expected_workspace_id) {
+            throw Error('Session unavailable');
+          }
+          return owner.commands(request, address);
+        }, async (id, references) => {
+          if (!this.runtime_options.authorize_workspace_use) return new Set(references.map(ref => ref.session_id));
+          const addresses = references.map(({ session_id, session_type }) => ({ session_id, type: session_type }));
+          return new Set((await this.session_access(request, id, addresses)).keys());
+        })(input);
     }));
     this.cached_server = {
       listen: async options => {
@@ -240,23 +293,94 @@ export class CityHTTP {
     return await this.runtime_options.authorize_agent({ agent, request }) === true;
   }
 
+  /** 资源命令和交互请求按当前持久归属核权。未解析到活动记录时不接受引用中的归属。 */
+  private async session_access(request: Request, id: string, addresses: readonly SessionMetadataAddress[]) {
+    const agent = this.runtime_access.get_agent(id);
+    if (!agent || !this.runtime_options.authorize_agent || !await this.authorize_agent(agent, request)) throw Error('Agent unavailable');
+    const unique = new Map<string, SessionMetadataAddress>();
+    for (const address of addresses) {
+      const existing = unique.get(address.session_id);
+      if (existing && existing.type !== address.type) throw Error('Session address conflict');
+      unique.set(address.session_id, address);
+    }
+    const targets = [...unique.values()];
+    const metadata = new Map<string, SessionMetadataResult['metadata']>();
+    for (let start = 0; start < targets.length; start += 100) {
+      const batch = targets.slice(start, start + 100);
+      const views = await agent.sessions.read_metadata(batch);
+      views.forEach((view, index) => {
+        const ref = batch[index];
+        if (view && !view.archived && view.session_id === ref.session_id && view.metadata.type === ref.type) {
+          metadata.set(view.session_id, view.metadata);
+        }
+      });
+    }
+    const filter = this.project_filter(id);
+    const projects = new Set(filter ? await filter(request) : [`agent-main:${id}`]);
+    for (const [key, item] of metadata) {
+      if (!item.workspace_id || !projects.has(item.workspace_id)) metadata.delete(key);
+    }
+    if (this.runtime_access.get_agent(id) !== agent || !await this.authorize_agent(agent, request)) throw Error('Agent unavailable');
+    return metadata;
+  }
+
   /** 无 Workspace 的 Agent SDK 路由；不调用 enter_workspace。 */
   private async dispatch_agent(context: Context): Promise<Response> {
     const agent_id = context.req.param("agent_id") ?? "";
-    const agent = this.runtime_access.get_agent(agent_id);
-    if (!agent || !await this.authorize_agent(agent, context.req.raw)) return context.json({ success: false, error: "Agent unavailable" }, 404);
-    let cached = this.routers_by_agent.get(agent_id);
-    if (!cached || cached.agent !== agent) {
-      cached = { agent, router: new AgentHTTP(agent).router() };
-      this.routers_by_agent.set(agent_id, cached);
-    }
-    const url = new URL(context.req.url);
-    url.pathname = url.pathname.slice(`/agents/${encodeURIComponent(agent_id)}`.length);
-    const router = cached.router;
-    return await authorized_response(new Request(url, context.req.raw), () => this.authorize_agent(agent, context.req.raw), async (request) => await router.fetch(request));
+    return this.dispatch_session_request(agent_id, context.req.raw);
   }
 
-  /** 按请求中的 Agent ID 动态选择子路由，保证运行中新增 Agent 立即可见。 */
+  private async dispatch_session_request(agent_id: string, request: Request): Promise<Response> {
+    const agent = this.runtime_access.get_agent(agent_id);
+    if (!agent || !await this.authorize_agent(agent, request)) return Response.json({ success: false, error: "Agent unavailable" }, { status: 404 });
+    let cached = this.routers_by_agent.get(agent_id);
+    if (!cached || cached.agent !== agent) {
+      cached = { agent, router: new AgentHTTP(agent, undefined, this.project_filter(agent_id), this.runtime_options.sessions?.(agent_id)).router() };
+      this.routers_by_agent.set(agent_id, cached);
+    }
+    const url = new URL(request.url);
+    url.pathname = url.pathname.slice(`/agents/${encodeURIComponent(agent_id)}`.length);
+    const router = cached.router;
+    // The internal SDK router only receives canonical paths reconstructed from the RPC manifest.
+    // Read persisted ownership without starting the executor, including for archived history.
+    const target = /^\/api\/sdk\/(sessions|archived-sessions)\/([^/]+)/.exec(url.pathname);
+    let project: string | undefined;
+    if (target && this.runtime_options.authorize_workspace_use) {
+      const session_id = decodeURIComponent(target[2]!);
+      const archived = target[1] === 'archived-sessions';
+      const type = url.searchParams.get('type') ?? 'work';
+      const view = await (archived ? agent.sessions.read_archived(session_id) : agent.sessions.read(session_id, type)).catch(() => null);
+      if (!view || view.session_id !== session_id || view.archived !== archived) {
+        return Response.json({ success: false, error: 'Session unavailable' }, { status: 404 });
+      }
+      const workspace_id = view.metadata.workspace_id;
+      if (workspace_id && workspace_id !== `agent-main:${agent_id}`) {
+        if (!await this.allow_project(request, agent_id, workspace_id)) {
+          return Response.json({ success: false, error: 'Session unavailable' }, { status: 404 });
+        }
+        project = workspace_id;
+      }
+    }
+    const check = async () => this.runtime_access.get_agent(agent_id) === agent &&
+      await this.authorize_agent(agent, request) &&
+      (!project || await this.allow_project(request, agent_id, project));
+    return authorized_response(new Request(url, request), check, async request => await router.fetch(request));
+  }
+
+  /** Cache only the resolver. Each list or subtree operation gets a fresh project set. */
+  private project_filter(agent_id: string) {
+    if (!this.runtime_options.authorize_workspace_use) return undefined;
+    return async (request: Request) => {
+      const batch = this.runtime_options.authorized_projects;
+      if (batch) return [`agent-main:${agent_id}`, ...batch(request, agent_id)];
+      const projects = this.runtime_options.workspace_summaries?.() ?? this.runtime_access.list_workspaces();
+      const ids = await Promise.all(projects.map(async item =>
+        await this.allow_project(request, agent_id, item.id) ? item.id : null));
+      return [`agent-main:${agent_id}`, ...ids.filter(id => id !== null)];
+    };
+  }
+
+  /** Project grants never include a private Agent workspace. */
   private async allow_project(request: Request, agent_id: string, workspace_id: string) {
     return !workspace_id.startsWith('agent-main:') &&
       await this.runtime_options.authorize_workspace_use?.({ request, agent_id, workspace_id }) === true;
@@ -273,6 +397,11 @@ export class CityHTTP {
     if (archive_url.pathname.slice(archive_prefix.length).startsWith("/api/sdk/archived-sessions")) {
       // 归档属于Agent存储，兼容已绑定Workspace的客户端URL也不能装配Shell。
       archive_url.pathname = archive_url.pathname.slice(archive_prefix.length);
+      if (this.runtime_options.authorize_workspace_use) {
+        // Archive history must be authorized against persisted ownership, not the URL binding.
+        archive_url.pathname = `/agents/${encodeURIComponent(agent_id)}${archive_url.pathname}`;
+        return this.dispatch_session_request(agent_id, new Request(archive_url, context.req.raw));
+      }
       const archive_router = new AgentHTTP(agent).router();
       return await authorized_response(new Request(archive_url, context.req.raw), () => this.authorize_agent(agent, context.req.raw), async request => await archive_router.fetch(request));
     }
@@ -325,7 +454,7 @@ export class CityHTTP {
       }
 
       const blocks = this.runtime_access.block_scope(agent_id, workspace_id);
-      const sdk_router = new AgentHTTP({ agent, workspace, blocks }).router();
+      const sdk_router = new AgentHTTP({ agent, workspace, blocks }, undefined, this.project_filter(agent_id), this.runtime_options.sessions?.(agent_id)).router();
       const extension = this.runtime_options.create_agent_extension?.({
         agent,
         workspace,

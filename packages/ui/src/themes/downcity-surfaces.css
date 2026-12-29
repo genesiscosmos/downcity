@@ -1,0 +1,515 @@
+/** Downcity 区域预设，配合 downcity_surfaces 显式引入。主题根只解析私有色板输入；区域只写 Theme 已有的公共颜色。
+ * 两侧栏共用 bar，正文用 main，浮层用 floating，独立检查区用 inset。panel 只给内容提供颜色。
+ */
+:where(:root, [data-theme]) {
+  --_bar-background: var(--theme-subtle-background);
+  --_bar-divider: var(--subtle-divider, var(--tone-neutral-fill-subtle));
+  --_bar-border-subtle: var(--subtle-border-subtle, var(--tone-neutral-fill-subtle));
+  --_main-background: var(--card);
+  --_main-divider: var(--raised-divider, var(--tone-neutral-fill-subtle));
+  --_main-border-subtle: var(--raised-border-subtle, var(--tone-neutral-fill-subtle));
+  --_floating-background: var(--popover);
+  --_floating-divider: var(--floating-divider, var(--tone-neutral-fill-subtle));
+  --_floating-border-subtle: var(--floating-border-subtle, var(--tone-neutral-fill-subtle));
+  --_inset-background: var(--palette-neutral-2);
+  --_inset-divider: var(--raised-divider, var(--tone-neutral-fill-subtle));
+  --_inset-border-subtle: var(--raised-border-subtle, var(--tone-neutral-fill-subtle));
+}
+
+[data-theme="downcity"] {
+  --_bar-item-pressed: var(--palette-downcity-ded8d5);
+  --_bar-row-hover: var(--palette-downcity-eae8e7);
+  --_bar-row-selected: var(--palette-subtle-selected);
+  --_floating-fill: var(--palette-downcity-f5f5f5);
+  --_floating-fill-hover: var(--palette-downcity-eae8e7);
+  --_floating-fill-pressed: var(--palette-downcity-e2dcd6);
+  --_floating-selected-hover: var(--palette-downcity-dbd4d0);
+  --_floating-selected-pressed: var(--palette-downcity-cfc4bf);
+  --_inset-background: var(--palette-surface-inset);
+  --_inset-fill: var(--palette-downcity-e7e4e2);
+  --_inset-fill-hover: var(--palette-downcity-ded8d5);
+  --_inset-fill-pressed: var(--palette-downcity-dbd4d0);
+  --_inset-selected-hover: var(--palette-downcity-d5cbc6);
+  --_inset-selected-pressed: var(--palette-downcity-cfc4bf);
+  --_main-fill: var(--theme-fill);
+  --_main-fill-hover: var(--theme-fill-hover);
+  --_main-fill-pressed: var(--theme-fill-pressed);
+  --_main-selected-hover: var(--theme-selected-hover);
+  --_main-selected-pressed: var(--theme-selected-pressed);
+  --_bar-fill: var(--palette-downcity-e9e6e4);
+  --_bar-fill-hover: var(--palette-downcity-e2dcd6);
+  --_bar-fill-pressed: var(--palette-downcity-dbd4d0);
+  --_bar-selected-hover: var(--palette-downcity-dbd4d0);
+  --_bar-selected-pressed: var(--palette-downcity-d5cbc6);
+  --_group-fill: var(--palette-downcity-eae8e7);
+  --_group-hover: var(--palette-downcity-e5e0de);
+  --_group-pressed: var(--palette-downcity-dbd4d0);
+  --_group-focus: var(--palette-downcity-ded8d5);
+  --_group-row-hover: var(--palette-downcity-efedec);
+  --_group-selected: var(--palette-downcity-e2dcd6);
+  --_group-selected-hover: var(--palette-downcity-dbd4d0);
+  --_group-selected-pressed: var(--palette-downcity-d5cbc6);
+  --_group-divider: var(--palette-downcity-e8e5e3);
+  --_group-border: var(--palette-downcity-e2dcd6);
+  --_inset-group-fill: var(--palette-downcity-e2dcd6);
+  --_inset-group-divider: var(--palette-downcity-ded8d5);
+  --_inset-group-hover: var(--palette-downcity-dbd4d0);
+  --_inset-group-focus: var(--palette-downcity-d5cbc6);
+  --_floating-group-fill: var(--palette-downcity-e6e1df);
+  --_floating-group-hover: var(--palette-downcity-ded8d5);
+  --_floating-group-focus: var(--palette-downcity-dbd4d0);
+  --_floating-group-pressed: var(--palette-downcity-d5cbc6);
+}
+
+[data-theme="downcity"].dark, [data-theme="downcity"][data-mode="dark"] {
+  --_bar-item-pressed: var(--palette-downcity-3e3b37);
+  --_bar-row-hover: var(--palette-downcity-2b2b2a);
+  --_bar-row-selected: var(--palette-subtle-selected);
+  --_floating-fill: var(--palette-downcity-393634);
+  --_floating-fill-hover: var(--palette-downcity-423e3a);
+  --_floating-fill-pressed: var(--palette-downcity-45413d);
+  --_floating-selected-hover: var(--palette-downcity-4d4945);
+  --_floating-selected-pressed: var(--palette-downcity-514d49);
+  --_inset-background: var(--palette-surface-inset);
+  --_inset-fill: var(--palette-downcity-242322);
+  --_inset-fill-hover: var(--palette-downcity-2a2928);
+  --_inset-fill-pressed: var(--palette-downcity-3a3836);
+  --_inset-selected-hover: var(--palette-downcity-403c39);
+  --_inset-selected-pressed: var(--palette-downcity-45413d);
+  --_main-fill: var(--theme-fill);
+  --_main-fill-hover: var(--theme-fill-hover);
+  --_main-fill-pressed: var(--theme-fill-pressed);
+  --_main-selected-hover: var(--theme-selected-hover);
+  --_main-selected-pressed: var(--theme-selected-pressed);
+  --_bar-fill: var(--palette-downcity-252423);
+  --_bar-fill-hover: var(--palette-downcity-2a2928);
+  --_bar-fill-pressed: var(--palette-downcity-353331);
+  --_bar-selected-hover: var(--palette-downcity-353331);
+  --_bar-selected-pressed: var(--palette-downcity-393634);
+  --_group-fill: var(--palette-downcity-302e2d);
+  --_group-hover: var(--palette-downcity-353331);
+  --_group-pressed: var(--palette-downcity-403c39);
+  --_group-focus: var(--palette-downcity-393634);
+  --_group-row-hover: var(--palette-downcity-2c2b2a);
+  --_group-selected: var(--palette-downcity-353331);
+  --_group-selected-hover: var(--palette-downcity-403c39);
+  --_group-selected-pressed: var(--palette-downcity-45413d);
+  --_group-divider: var(--palette-downcity-2b2b2a);
+  --_group-border: var(--palette-downcity-3a3836);
+  --_inset-group-fill: var(--palette-downcity-2b2b2a);
+  --_inset-group-divider: var(--palette-downcity-302e2d);
+  --_inset-group-hover: var(--palette-downcity-353331);
+  --_inset-group-focus: var(--palette-downcity-393634);
+  --_floating-group-fill: var(--palette-downcity-403c39);
+  --_floating-group-hover: var(--palette-downcity-45413d);
+  --_floating-group-focus: var(--palette-downcity-49443f);
+  --_floating-group-pressed: var(--palette-downcity-4d4945);
+}
+
+[data-theme="graph"] {
+  --_bar-item-pressed: var(--palette-graph-cbd2da);
+  --_bar-row-hover: var(--palette-graph-d7dee6);
+  --_bar-row-selected: var(--palette-graph-cfd6de);
+  --_floating-border-subtle: var(--palette-graph-c7d2de);
+  --_floating-divider: var(--palette-graph-c7d2de);
+  --_floating-fill: var(--palette-graph-eff1f3);
+  --_floating-fill-hover: var(--palette-graph-ebedef);
+  --_floating-fill-pressed: var(--palette-graph-e7e9eb);
+  --_floating-selected-hover: var(--palette-graph-e3e5e7);
+  --_floating-selected-pressed: var(--palette-graph-dfe1e3);
+  --_inset-background: var(--palette-graph-e7edf4);
+  --_inset-border-subtle: var(--palette-graph-c7d2de);
+  --_inset-divider: var(--palette-graph-c7d2de);
+  --_inset-fill: var(--palette-graph-dde3ea);
+  --_inset-fill-hover: var(--palette-graph-d9dfe6);
+  --_inset-fill-pressed: var(--palette-graph-d5dbe2);
+  --_inset-selected-hover: var(--palette-graph-d1d7de);
+  --_inset-selected-pressed: var(--palette-graph-cdd3da);
+  --_main-border-subtle: var(--palette-graph-c7d2de);
+  --_main-divider: var(--palette-graph-c7d2de);
+  --_main-fill: var(--palette-graph-f5f5f5);
+  --_main-fill-hover: var(--palette-graph-f1f1f1);
+  --_main-fill-pressed: var(--palette-graph-ededed);
+  --_main-selected-hover: var(--palette-graph-e9e9e9);
+  --_main-selected-pressed: var(--palette-graph-e5e5e5);
+  --_bar-border-subtle: var(--palette-graph-c7d2de);
+  --_bar-divider: var(--palette-graph-c7d2de);
+  --_bar-fill: var(--palette-graph-d5dce4);
+  --_bar-fill-hover: var(--palette-graph-d1d8e0);
+  --_bar-fill-pressed: var(--palette-graph-cdd4dc);
+  --_bar-selected-hover: var(--palette-graph-c9d0d8);
+  --_bar-selected-pressed: var(--palette-graph-c5ccd4);
+}
+
+[data-theme="graph"].dark, [data-theme="graph"][data-mode="dark"] {
+  --_bar-item-pressed: var(--palette-graph-2f3b49);
+  --_bar-row-hover: var(--palette-graph-232f3d);
+  --_bar-row-selected: var(--palette-graph-2b3745);
+  --_floating-border-subtle: var(--palette-graph-34475c);
+  --_floating-divider: var(--palette-graph-34475c);
+  --_floating-fill: var(--palette-graph-273545);
+  --_floating-fill-hover: var(--palette-graph-2b3949);
+  --_floating-fill-pressed: var(--palette-graph-2f3d4d);
+  --_floating-selected-hover: var(--palette-graph-334151);
+  --_floating-selected-pressed: var(--palette-graph-374555);
+  --_inset-background: var(--palette-graph-141e2a);
+  --_inset-border-subtle: var(--palette-graph-34475c);
+  --_inset-divider: var(--palette-graph-34475c);
+  --_inset-fill: var(--palette-graph-1e2834);
+  --_inset-fill-hover: var(--palette-graph-222c38);
+  --_inset-fill-pressed: var(--palette-graph-26303c);
+  --_inset-selected-hover: var(--palette-graph-2a3440);
+  --_inset-selected-pressed: var(--palette-graph-2e3844);
+  --_main-border-subtle: var(--palette-graph-34475c);
+  --_main-divider: var(--palette-graph-34475c);
+  --_main-fill: var(--palette-graph-222d3a);
+  --_main-fill-hover: var(--palette-graph-26313e);
+  --_main-fill-pressed: var(--palette-graph-2a3542);
+  --_main-selected-hover: var(--palette-graph-2e3946);
+  --_main-selected-pressed: var(--palette-graph-323d4a);
+  --_bar-border-subtle: var(--palette-graph-34475c);
+  --_bar-divider: var(--palette-graph-34475c);
+  --_bar-fill: var(--palette-graph-25313f);
+  --_bar-fill-hover: var(--palette-graph-293543);
+  --_bar-fill-pressed: var(--palette-graph-2d3947);
+  --_bar-selected-hover: var(--palette-graph-313d4b);
+  --_bar-selected-pressed: var(--palette-graph-35414f);
+}
+
+[data-theme="mono"] {
+  --_bar-item-pressed: var(--palette-mono-e6e6e6);
+  --_bar-row-hover: var(--palette-mono-f2f2f2);
+  --_bar-row-selected: var(--palette-mono-eaeaea);
+  --_floating-border-subtle: var(--palette-mono-e9e9e9);
+  --_floating-divider: var(--palette-mono-e9e9e9);
+  --_floating-fill: var(--palette-mono-f5f5f5);
+  --_floating-fill-hover: var(--palette-mono-efefef);
+  --_floating-fill-pressed: var(--palette-mono-e9e9e9);
+  --_floating-selected-hover: var(--palette-mono-e3e3e3);
+  --_floating-selected-pressed: var(--palette-mono-dddddd);
+  --_inset-background: var(--palette-mono-f7f7f7);
+  --_inset-border-subtle: var(--palette-mono-e9e9e9);
+  --_inset-divider: var(--palette-mono-e9e9e9);
+  --_inset-fill: var(--palette-mono-ededed);
+  --_inset-fill-hover: var(--palette-mono-e7e7e7);
+  --_inset-fill-pressed: var(--palette-mono-e1e1e1);
+  --_inset-selected-hover: var(--palette-mono-dbdbdb);
+  --_inset-selected-pressed: var(--palette-mono-d5d5d5);
+  --_main-border-subtle: var(--palette-mono-e9e9e9);
+  --_main-divider: var(--palette-mono-e9e9e9);
+  --_main-fill: var(--palette-mono-f5f5f5);
+  --_main-fill-hover: var(--palette-mono-efefef);
+  --_main-fill-pressed: var(--palette-mono-e9e9e9);
+  --_main-selected-hover: var(--palette-mono-e3e3e3);
+  --_main-selected-pressed: var(--palette-mono-dddddd);
+  --_bar-border-subtle: var(--palette-mono-e9e9e9);
+  --_bar-divider: var(--palette-mono-e9e9e9);
+  --_bar-fill: var(--palette-mono-f0f0f0);
+  --_bar-fill-hover: var(--palette-mono-eaeaea);
+  --_bar-fill-pressed: var(--palette-mono-e4e4e4);
+  --_bar-selected-hover: var(--palette-mono-dedede);
+  --_bar-selected-pressed: var(--palette-mono-d8d8d8);
+}
+
+[data-theme="mono"].dark, [data-theme="mono"][data-mode="dark"] {
+  --_bar-item-pressed: var(--palette-mono-202020);
+  --_bar-row-hover: var(--palette-mono-141414);
+  --_bar-row-selected: var(--palette-mono-1c1c1c);
+  --_floating-border-subtle: var(--palette-mono-242424);
+  --_floating-divider: var(--palette-mono-242424);
+  --_floating-fill: var(--palette-mono-1f1f1f);
+  --_floating-fill-hover: var(--palette-mono-252525);
+  --_floating-fill-pressed: var(--palette-mono-2b2b2b);
+  --_floating-selected-hover: var(--palette-mono-313131);
+  --_floating-selected-pressed: var(--palette-mono-373737);
+  --_inset-background: var(--palette-mono-090909);
+  --_inset-border-subtle: var(--palette-mono-242424);
+  --_inset-divider: var(--palette-mono-242424);
+  --_inset-fill: var(--palette-mono-131313);
+  --_inset-fill-hover: var(--palette-mono-191919);
+  --_inset-fill-pressed: var(--palette-mono-1f1f1f);
+  --_inset-selected-hover: var(--palette-mono-252525);
+  --_inset-selected-pressed: var(--palette-mono-2b2b2b);
+  --_main-border-subtle: var(--palette-mono-242424);
+  --_main-divider: var(--palette-mono-242424);
+  --_main-fill: var(--palette-mono-1a1a1a);
+  --_main-fill-hover: var(--palette-mono-202020);
+  --_main-fill-pressed: var(--palette-mono-262626);
+  --_main-selected-hover: var(--palette-mono-2c2c2c);
+  --_main-selected-pressed: var(--palette-mono-323232);
+  --_bar-border-subtle: var(--palette-mono-242424);
+  --_bar-divider: var(--palette-mono-242424);
+  --_bar-fill: var(--palette-mono-161616);
+  --_bar-fill-hover: var(--palette-mono-1c1c1c);
+  --_bar-fill-pressed: var(--palette-mono-222222);
+  --_bar-selected-hover: var(--palette-mono-282828);
+  --_bar-selected-pressed: var(--palette-mono-2e2e2e);
+}
+
+[data-theme="bauhaus"] {
+  --_bar-item-pressed: var(--palette-bauhaus-d2cfc6);
+  --_bar-row-hover: var(--palette-bauhaus-e1ded5);
+  --_bar-row-selected: var(--palette-bauhaus-dddad1);
+  --_floating-fill: var(--palette-bauhaus-e4e1d8);
+  --_floating-fill-hover: var(--palette-bauhaus-dcd9d0);
+  --_floating-fill-pressed: var(--palette-bauhaus-d4d1c8);
+  --_floating-selected-hover: var(--palette-bauhaus-ccc9c0);
+  --_floating-selected-pressed: var(--palette-subtle-cdcdcd);
+  --_inset-background: var(--base-subtle);
+  --_inset-fill: var(--palette-bauhaus-dcd9d0);
+  --_inset-fill-hover: var(--palette-bauhaus-d4d1c8);
+  --_inset-fill-pressed: var(--palette-bauhaus-ccc9c0);
+  --_inset-selected-hover: var(--palette-subtle-cdcdcd);
+  --_inset-selected-pressed: var(--palette-bauhaus-bcb9b0);
+  --_main-fill: var(--palette-bauhaus-e4e1d8);
+  --_main-fill-hover: var(--palette-bauhaus-dcd9d0);
+  --_main-fill-pressed: var(--palette-bauhaus-d4d1c8);
+  --_main-selected-hover: var(--palette-bauhaus-ccc9c0);
+  --_main-selected-pressed: var(--palette-subtle-cdcdcd);
+  --_bar-fill: var(--palette-bauhaus-d5d2c9);
+  --_bar-fill-hover: var(--palette-bauhaus-cdcac1);
+  --_bar-fill-pressed: var(--palette-bauhaus-c5c2b9);
+  --_bar-selected-hover: var(--palette-bauhaus-bdbab1);
+  --_bar-selected-pressed: var(--palette-bauhaus-b5b2a9);
+}
+
+[data-theme="bauhaus"].dark, [data-theme="bauhaus"][data-mode="dark"] {
+  --_bar-item-pressed: var(--palette-control-1b1b1b);
+  --_bar-row-hover: var(--palette-bauhaus-2b2a27);
+  --_bar-row-selected: var(--palette-bauhaus-292825);
+  --_floating-fill: var(--palette-bauhaus-33322f);
+  --_floating-fill-hover: var(--palette-bauhaus-393835);
+  --_floating-fill-pressed: var(--palette-bauhaus-3f3e3b);
+  --_floating-selected-hover: var(--palette-bauhaus-454441);
+  --_floating-selected-pressed: var(--palette-control-464646);
+  --_inset-background: var(--base-subtle);
+  --_inset-fill: var(--palette-bauhaus-2c2b28);
+  --_inset-fill-hover: var(--palette-bauhaus-32312e);
+  --_inset-fill-pressed: var(--palette-bauhaus-383734);
+  --_inset-selected-hover: var(--palette-bauhaus-3e3d3a);
+  --_inset-selected-pressed: var(--palette-bauhaus-444340);
+  --_main-fill: var(--palette-bauhaus-33322f);
+  --_main-fill-hover: var(--palette-bauhaus-393835);
+  --_main-fill-pressed: var(--palette-bauhaus-3f3e3b);
+  --_main-selected-hover: var(--palette-bauhaus-454441);
+  --_main-selected-pressed: var(--palette-control-464646);
+  --_bar-fill: var(--palette-bauhaus-3c3b38);
+  --_bar-fill-hover: var(--palette-bauhaus-42413e);
+  --_bar-fill-pressed: var(--palette-control-434343);
+  --_bar-selected-hover: var(--palette-control-494949);
+  --_bar-selected-pressed: var(--palette-control-4f4f4f);
+}
+
+[data-theme="linen"] {
+  --_bar-item-pressed: var(--palette-linen-ded8d5);
+  --_bar-row-hover: var(--palette-linen-f1efeb);
+  --_bar-row-selected: var(--palette-linen-edeae6);
+  --_floating-border-subtle: var(--palette-linen-ece9e8);
+  --_floating-divider: var(--palette-linen-ece9e8);
+  --_floating-fill: var(--palette-linen-f8f7f6);
+  --_floating-fill-hover: var(--palette-linen-f4f2f0);
+  --_floating-fill-pressed: var(--palette-linen-f0edea);
+  --_floating-selected-hover: var(--palette-linen-f0edea);
+  --_floating-selected-pressed: var(--palette-linen-e0dbd9);
+  --_inset-background: var(--palette-linen-f9f8f7);
+  --_inset-border-subtle: var(--palette-linen-e7e3e1);
+  --_inset-divider: var(--palette-linen-e7e3e1);
+  --_inset-fill: var(--palette-linen-f3f1ee);
+  --_inset-fill-hover: var(--palette-linen-efece9);
+  --_inset-fill-pressed: var(--palette-linen-ebe7e3);
+  --_inset-selected-hover: var(--palette-linen-ebe7e3);
+  --_inset-selected-pressed: var(--palette-linen-dbd5d3);
+  --_main-border-subtle: var(--palette-linen-ece9e8);
+  --_main-divider: var(--palette-linen-ece9e8);
+  --_main-fill: var(--palette-linen-f8f7f6);
+  --_main-fill-hover: var(--palette-linen-f4f2f0);
+  --_main-fill-pressed: var(--palette-linen-f0edea);
+  --_main-selected-hover: var(--palette-linen-f0edea);
+  --_main-selected-pressed: var(--palette-linen-e0dbd9);
+  --_bar-border-subtle: var(--palette-linen-eae6e4);
+  --_bar-divider: var(--palette-linen-eae6e4);
+  --_bar-fill: var(--palette-linen-f6f3f1);
+  --_bar-fill-hover: var(--palette-linen-f1efeb);
+  --_bar-fill-pressed: var(--palette-linen-edeae6);
+  --_bar-selected-hover: var(--palette-linen-edeae6);
+  --_bar-selected-pressed: var(--palette-linen-ded8d5);
+}
+
+[data-theme="linen"].dark, [data-theme="linen"][data-mode="dark"] {
+  --_bar-item-pressed: var(--palette-linen-36332f);
+  --_bar-row-hover: var(--palette-linen-2d2b29);
+  --_bar-row-selected: var(--palette-linen-33302d);
+  --_floating-border-subtle: var(--palette-linen-343230);
+  --_floating-divider: var(--palette-linen-343230);
+  --_floating-fill: var(--palette-linen-32302e);
+  --_floating-fill-hover: var(--palette-linen-373532);
+  --_floating-fill-pressed: var(--palette-linen-3c3936);
+  --_floating-selected-hover: var(--palette-linen-3c3936);
+  --_floating-selected-pressed: var(--palette-linen-3f3c38);
+  --_inset-background: var(--palette-linen-252423);
+  --_inset-border-subtle: var(--palette-linen-35322f);
+  --_inset-divider: var(--palette-linen-35322f);
+  --_inset-fill: var(--palette-linen-33302d);
+  --_inset-fill-hover: var(--palette-linen-383531);
+  --_inset-fill-pressed: var(--palette-linen-3d3935);
+  --_inset-selected-hover: var(--palette-linen-3d3935);
+  --_inset-selected-pressed: var(--palette-linen-403c37);
+  --_main-border-subtle: var(--palette-linen-2d2b29);
+  --_main-divider: var(--palette-linen-2d2b29);
+  --_main-fill: var(--palette-linen-2a2927);
+  --_main-fill-hover: var(--palette-linen-302e2b);
+  --_main-fill-pressed: var(--palette-linen-363330);
+  --_main-selected-hover: var(--palette-linen-363330);
+  --_main-selected-pressed: var(--palette-linen-383532);
+  --_bar-border-subtle: var(--palette-linen-2b2927);
+  --_bar-divider: var(--palette-linen-2b2927);
+  --_bar-fill: var(--palette-linen-282624);
+  --_bar-fill-hover: var(--palette-linen-2d2b29);
+  --_bar-fill-pressed: var(--palette-linen-33302d);
+  --_bar-selected-hover: var(--palette-linen-33302d);
+  --_bar-selected-pressed: var(--palette-linen-36332f);
+}
+
+:where([data-surface="bar"]) {
+  --background: var(--_bar-background);
+  --fill: var(--_bar-fill);
+  --fill-hover: var(--_bar-fill-hover);
+  --fill-pressed: var(--_bar-fill-pressed);
+  --fill-focus: var(--_bar-fill-pressed);
+  --action-hover: var(--_bar-fill-hover);
+  --action-pressed: var(--_bar-fill-pressed);
+  --selected-fill: var(--_bar-fill-pressed);
+  --selected-fill-hover: var(--_bar-selected-hover);
+  --selected-fill-pressed: var(--_bar-selected-pressed);
+  --divider: var(--_bar-divider);
+  --subtle-border: var(--_bar-border-subtle);
+}
+
+:where([data-surface="main"]) {
+  --background: var(--_main-background);
+  --fill: var(--_main-fill);
+  --fill-hover: var(--_main-fill-hover);
+  --fill-pressed: var(--_main-fill-pressed);
+  --fill-focus: var(--_main-fill-pressed);
+  --action-hover: var(--_main-fill-hover);
+  --action-pressed: var(--_main-fill-pressed);
+  --selected-fill: var(--_main-fill-pressed);
+  --selected-fill-hover: var(--_main-selected-hover);
+  --selected-fill-pressed: var(--_main-selected-pressed);
+  --divider: var(--_main-divider);
+  --subtle-border: var(--_main-border-subtle);
+}
+
+:where([data-surface="floating"]) {
+  --background: var(--_floating-background);
+  --fill: var(--_floating-fill);
+  --fill-hover: var(--_floating-fill-hover);
+  --fill-pressed: var(--_floating-fill-pressed);
+  --fill-focus: var(--_floating-fill-pressed);
+  --action-hover: var(--_floating-fill-hover);
+  --action-pressed: var(--_floating-fill-pressed);
+  --selected-fill: var(--_floating-fill-pressed);
+  --selected-fill-hover: var(--_floating-selected-hover);
+  --selected-fill-pressed: var(--_floating-selected-pressed);
+  --divider: var(--_floating-divider);
+  --subtle-border: var(--_floating-border-subtle);
+}
+
+:where([data-surface="inset"]) {
+  --background: var(--_inset-background);
+  --fill: var(--_inset-fill);
+  --fill-hover: var(--_inset-fill-hover);
+  --fill-pressed: var(--_inset-fill-pressed);
+  --fill-focus: var(--_inset-fill-pressed);
+  --action-hover: var(--_inset-fill-hover);
+  --action-pressed: var(--_inset-fill-pressed);
+  --selected-fill: var(--_inset-fill-pressed);
+  --selected-fill-hover: var(--_inset-selected-hover);
+  --selected-fill-pressed: var(--_inset-selected-pressed);
+  --divider: var(--_inset-divider);
+  --subtle-border: var(--_inset-border-subtle);
+}
+
+/* 栏位的透明行与实心控件分开取色。 */
+:where([data-surface="bar"]) {
+  --border: var(--sidebar-border);
+  --action-hover: var(--_bar-row-hover);
+  --action-pressed: var(--_bar-item-pressed);
+  --selected-fill: var(--_bar-row-selected);
+}
+
+/* 仅捕获计算值，不重置公开变量。panel 内再次使用 panel 不会按 DOM 深度变色。 */
+:where(:root, [data-theme], [data-surface]:not([data-surface="panel"])) {
+  --_panel-fill: var(--fill-hover);
+  --_panel-hover: var(--fill-pressed);
+  --_panel-pressed: var(--selected-fill-hover);
+  --_panel-strong: var(--selected-fill-pressed);
+}
+:where([data-surface="panel"]) {
+  --fill: var(--_panel-fill);
+  --fill-hover: var(--_panel-hover);
+  --fill-pressed: var(--_panel-pressed);
+  --fill-focus: var(--_panel-pressed);
+  --action-hover: var(--_panel-fill);
+  --action-pressed: var(--_panel-hover);
+  --selected-fill: var(--_panel-hover);
+  --selected-fill-hover: var(--_panel-pressed);
+  --selected-fill-pressed: var(--_panel-strong);
+  --divider: var(--_panel-fill);
+  --subtle-border: var(--_panel-hover);
+}
+
+/* Downcity：结构面与控件分开。分组外壳比按钮轻；普通控件保持各区自己的交互色。
+ * 每个区域重新取值，内层主题、显式自定义区域不沿用外层分组底色。 */
+@scope ([data-theme="downcity"]) to ([data-theme]) {
+  @scope ([data-surface="main"]) to ([data-surface]) {
+    :where(.dc-surface-object, .dc-accordion) { --_container-fill: var(--palette-raised-subtle); }
+  }
+  @scope ([data-surface="bar"]) to ([data-surface]) {
+    :where(.dc-surface-object, .dc-accordion) { --_container-fill: var(--palette-subtle-subtle); }
+  }
+
+  /* 私有绘制值到外壳为止，不能传给内容中的自定义 Surface 或嵌套主题。 */
+  :where(.dc-surface-object, .dc-accordion) > .dc-surface-content { --_container-fill: initial; }
+
+  :where([data-surface="floating"]) { --border: var(--palette-floating-border-subtle); }
+
+  /* 跟随最近的画布，不跨入其他 Surface。分组的静态底色不再取父级 Hover。 */
+  @scope ([data-surface="main"], [data-surface="bar"], [data-surface="inset"], [data-surface="floating"]) to ([data-surface]:not([data-surface="panel"])) {
+    :where([data-surface="panel"]) {
+      --fill: var(--_group-fill);
+      --fill-hover: var(--_group-hover);
+      --fill-pressed: var(--_group-pressed);
+      --fill-focus: var(--_group-focus);
+      --action-hover: var(--_group-row-hover);
+      --action-pressed: var(--_group-pressed);
+      --selected-fill: var(--_group-selected);
+      --selected-fill-hover: var(--_group-selected-hover);
+      --selected-fill-pressed: var(--_group-selected-pressed);
+      --divider: var(--_group-divider);
+      --subtle-border: var(--_group-border);
+    }
+    :where(:scope[data-surface="bar"]) :where([data-surface="panel"]) {
+      --fill: var(--_bar-fill);
+      --divider: var(--_bar-divider);
+    }
+    :where(:scope[data-surface="inset"]) :where([data-surface="panel"]) {
+      --fill: var(--_inset-group-fill);
+      --fill-hover: var(--_inset-group-hover);
+      --fill-focus: var(--_inset-group-focus);
+      --divider: var(--_inset-group-divider);
+    }
+    :where(:scope[data-surface="floating"]) :where([data-surface="panel"]) {
+      --fill: var(--_floating-group-fill);
+      --fill-hover: var(--_floating-group-hover);
+      --fill-focus: var(--_floating-group-focus);
+      --fill-pressed: var(--_floating-group-pressed);
+      --action-hover: var(--_floating-group-hover);
+      --action-pressed: var(--_floating-group-pressed);
+      --selected-fill: var(--_floating-group-focus);
+      --selected-fill-hover: var(--_floating-group-pressed);
+      --selected-fill-pressed: var(--_floating-selected-pressed);
+      --divider: var(--_floating-divider);
+    }
+  }
+}

@@ -25,3 +25,10 @@ export function use_surface(component: keyof SurfaceDefaults, override?: string 
   const defaults = useContext(surface_context);
   return (override === undefined ? defaults[component] : override) ?? undefined;
 }
+
+/** Shared Downcity shell roles. Import @downcity/ui/surfaces.css to resolve them for the active theme. */
+export const downcity_surfaces = {
+  Sidebar: "bar", BayBar: "bar", MainView: "main", Detail: "inset",
+  ListPanel: "panel", Card: "panel", Accordion: "panel",
+  Menu: "floating", Popover: "floating", Dialog: "floating",
+} as const satisfies SurfaceDefaults;

@@ -158,6 +158,13 @@ export type AgentSessionWriteCommand = {
   /** 完整来源、候选 UUID 与独立业务键。 */
   input: import("./AgentSessionDatabase.js").AgentSessionEnsureCreationInput;
 } | {
+  /** 精确恢复，回执通过不可变计划的位置引用恢复的节点。 */
+  command: "archive_restore";
+  /** 此次恢复写事务的独立 UUID。 */
+  operation_id: string;
+  /** 用户选择的归档版本。 */
+  input: import("@/types/agent/SessionTypes.js").AgentArchiveVersion;
+} | {
   /** 创建或取得原持久化计划，返回小型确认。 */
   command: "archive_prepare";
   /** 原UUID与根逻辑地址。 */

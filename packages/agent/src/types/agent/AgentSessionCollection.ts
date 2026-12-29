@@ -6,7 +6,7 @@
 
 import type { WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
-import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionResult, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
+import type { AgentArchiveEntry, AgentArchiveVersion, AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionResult, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { SessionPort } from "@/types/session/SessionPort.js";
 import type { SessionRemovalEvent } from "@/types/agent/SessionRemoval.js";
 
@@ -105,8 +105,14 @@ export interface AgentSessionCollection {
   /** 按稳定记录 UUID 删除单条归档，不能误删同逻辑 ID 的新活动会话。 */
   remove_archived(session_id: string): Promise<boolean>;
 
-  /** 清空已归档 Session。 */
-  clean_archive(): Promise<AgentCleanArchiveResult>;
+  /** 获取全部类别的归档确认快照，空库返回空数组。 */
+  archive_entries(): Promise<AgentArchiveEntry[]>;
+
+  /** 精确恢复该归档版本及其同次归档后代，版本不匹配时返回空数组。 */
+  restore(session_id: string, archived_at: number): Promise<string[]>;
+
+  /** 提供快照时仅删除仍为该版本的条目；省略时按当前全量快照清理。 */
+  clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult>;
 
   /** 获取 Session runtime port。 */
   runtime(session_id: string, type?: string): SessionPort;

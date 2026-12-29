@@ -8,6 +8,8 @@ import type { SessionDescriptor } from "@downcity/type";
 export interface AgentSessionAddress {
   /** 期望的归档状态；不匹配返回不存在，不解析另一条记录。 */
   archived: boolean;
+  /** 指定时必须仍为同一次归档，防止快照确认后误删再归档记录。 */
+  archived_at?: number;
   /** 可选来源分类校验，不参与身份命名空间。 */
   type?: string;
   /** 不因归档、Workspace 变化或同记录转移而改变的 UUIDv4。 */
@@ -97,6 +99,8 @@ export type AgentSessionListQuery = ({
 }) & {
   /** 可选来源角色。 */
   kind?: string;
+  /** 服务端允许的项目集合；空集合仅包含没有绑定项目的会话。 */
+  allowed_workspace_ids?: readonly string[];
   /** 可选 Workspace ID，不参与不可变身份。 */
   workspace_id?: string;
   /** ID、标题和预览的字面包含匹配，不是全文检索。 */

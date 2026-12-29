@@ -2,16 +2,27 @@
 import { z } from 'zod';
 export const manifest = {
   directory: {
+    capabilities: z.strictObject({  }),
+    list_groups: z.strictObject({  }),
+    list_services: z.strictObject({  }),
     create_agent: z.strictObject({ id: z.string(), name: z.string(), description: z.string() }),
     list_blocks: z.strictObject({  }),
     list_agents: z.strictObject({  }),
     get_agent: z.strictObject({ id: z.string() }),
     list_workspaces: z.strictObject({  }),
   },
+  session: {
+    send: z.strictObject({ message: z.string(), request_id: z.string() }),
+    receipt: z.strictObject({ request_id: z.string() }),
+    fork: z.strictObject({ message_id: z.string(), title: z.string().optional() }),
+  },
   project: {
+    read_file: z.strictObject({ relative_path: z.string() }),
+    read_action: z.strictObject({ agent: z.string(), block: z.string(), action: z.string(), payload: z.json() }),
     create_work: z.strictObject({ agent_id: z.string(), kind: z.string() }),
   },
   records: {
+    set: z.strictObject({ table: z.string(), id: z.string(), value: z.json() }),
     get: z.strictObject({ table: z.string(), id: z.string() }),
     list: z.strictObject({ table: z.string(), after: z.string().optional(), limit: z.number().optional() }),
   },

@@ -4,6 +4,7 @@
  * 集合拥有唯一存储租约和 Session 视图缓存；列表查询权威 sessions 表，归档只改变
  * 记录状态。只读浏览不构造执行器。历史分库仅用于检测待迁移，不读取旧 canonical。
  */
+import type { AgentArchiveEntry, AgentArchiveVersion } from "@/types/agent/SessionTypes.js";
 import path from "node:path";
 import { archive_receipt_uuid } from "./AgentSessionOperation.js";
 import { AgentVariableStore, record_variables } from "./AgentVariableStore.js";
@@ -150,10 +151,12 @@ export class AgentSessionStore implements SessionStore {
   }
 
   async list_sessions(input: AgentListSessionsInput | undefined, executing_session_ids: ReadonlySet<string>): Promise<AgentSessionSummaryPage> {
-    return await this.list(input, false, executing_session_ids);
+    const page = await this.list_records({ ...input, type: input?.type ?? "work", archived: false });
+    return { ...page, items: page.items.map(row => ({ ...this.summary(row), executing: executing_session_ids.has(row.session_id) })) };
   }
   async list_archived_sessions(input?: AgentArchiveSessionsInput): Promise<AgentArchiveSessionsResult> {
-    return await this.list(input, true, new Set());
+    const page = await this.list_records({ ...input, type: input?.type ?? "work", archived: true });
+    return { ...page, items: page.items.map(row => ({ ...this.summary(row), archived_at: row.archived_at!, executing: false })) };
   }
   async read_archive_plan(operation_id: string): Promise<import("@/types/store/AgentArchivePlan.js").AgentArchivePlan | null> {
     return await (await this.read_connection()).read({ command: "archive_plan", operation_id });
@@ -183,19 +186,39 @@ export class AgentSessionStore implements SessionStore {
     return { session_id, archived_at, changed: true };
   }
 
-  async clean_archive(): Promise<AgentCleanArchiveResult> {
+  async restore_archive(session_id: string, archived_at: number): Promise<string[]> {
+    if (!Number.isSafeInteger(archived_at) || archived_at < 0) throw new Error("session_archive_version_invalid");
     const lease = await this.connection();
-    // 尚未写过会话的 Agent 没有数据库，清理空归档无需创建它。
-    let records: AgentSessionRecord[];
-    try { records = await lease.read<AgentSessionRecord[]>({ command: "archived_records" }); }
-    catch (error) {
-      if (error instanceof Error && error.message === "session_storage_not_found") return { removed_session_ids: [] };
+    const [plan_id, positions] = await lease.write<[string | null, number[]]>("collection", {
+      command: "archive_restore", operation_id: random_uuid(), input: { session_id, archived_at },
+    });
+    if (!plan_id) return positions.length ? [session_id] : [];
+    const plan = await this.read_archive_plan(plan_id);
+    if (!plan) throw new Error("session_archive_plan_corrupt");
+    return positions.map(position => plan.nodes[position - 1].session_id);
+  }
+
+  async archive_entries(): Promise<AgentArchiveEntry[]> {
+    try {
+      const records = await (await this.connection()).read<AgentSessionRecord[]>({ command: "archived_records" });
+      return records.map(row => ({ session_id: row.session_id, title: row.title ?? "", archived_at: row.archived_at! }));
+    } catch (error) {
+      if (error instanceof Error && error.message === "session_storage_not_found") return [];
       throw error;
     }
+  }
+
+  async clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult> {
+    const versions = expected && new Map(expected.map(entry => [entry.session_id, entry.archived_at]));
+    const entries = await this.archive_entries();
+    const lease = await this.connection();
     const removed_session_ids: string[] = [];
-    for (const record of records) {
-      await lease.write(record.session_id, { command: "remove", operation_id: random_uuid(), address: { archived: true, session_id: record.session_id } });
-      removed_session_ids.push(record.session_id);
+    for (const { session_id, archived_at } of entries) {
+      if (versions && versions.get(session_id) !== archived_at) continue;
+      const result = await lease.write<{ removed: boolean }>(session_id, {
+        command: "remove", operation_id: random_uuid(), address: { archived: true, session_id, archived_at },
+      });
+      if (result.removed) removed_session_ids.push(session_id);
     }
     return { removed_session_ids };
   }
@@ -235,11 +258,6 @@ export class AgentSessionStore implements SessionStore {
         write: async (session, operation, settings) => await (await this.connection()).write(session, operation, settings),
         release: async () => {},
       } });
-  }
-
-  private async list(input: AgentListSessionsInput | AgentArchiveSessionsInput | undefined, archived: boolean, executing: ReadonlySet<string>): Promise<AgentSessionSummaryPage> {
-    const page = await this.list_records({ ...input, type: input?.type ?? "work", archived });
-    return { ...page, items: page.items.map(row => ({ ...this.summary(row), executing: executing.has(row.session_id) })) };
   }
 
   private async list_records(input: AgentSessionListQuery): Promise<AgentSessionRecordPage> {

@@ -14,9 +14,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Command, Option, CommanderError } from "commander";
 import { assert_current_data_layout, resolve_resource_root } from "@downcity/city/local";
+import { resolve_target, parse_target, register_target_commands } from "./command/TargetCommand.js";
 import { register_city_token_command } from "@/city/command/TokenCommand.js";
 import { register_city_remote_command } from "@/city/command/RemoteCommand.js";
 import { registerAgentCommands } from "@/city/command/AgentCommand.js";
+import { register_public_resources } from "./command/PublicResourceCommands.js";
+import type { CityTargets } from "./resources/CityTargets.js";
 import { register_group_commands, register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
 import { registerGatewayCommands } from "@/city/command/GatewayCommand.js";
 import { registerBlocksCommand } from "@/city/command/BlockCommand.js";
@@ -78,16 +81,20 @@ function resolveInstalledAgentVersion(): string {
  * - 将本机 City 容器所需的全部子命令注册到传入的 program 上。
  * - 子命令实现统一放在 `src/city/command/`，本函数只负责装配。
  */
-export function registerCityCommands(program: Command): void {
+export function registerCityCommands(program: Command, target: CityTargets = { current: "local", targets: {} }): void {
+  register_target_commands(program);
+  const { agent, workspace, session } = register_public_resources(program, target);
+  if (target.current !== "local") return;
+
   const installedAgentVersion = resolveInstalledAgentVersion();
   registerGatewayCommands(program, {
     version: packageJson.version,
     cliPath: cli_path,
   });
-  register_workspace_commands(program);
+  register_workspace_commands(workspace);
   register_group_commands(program);
-  register_session_commands(program);
-  registerAgentCommands(program, {
+  register_session_commands(session);
+  registerAgentCommands(program, agent, {
     version: packageJson.version,
     agentVersion: installedAgentVersion,
     hiddenPortOption: Option,
@@ -101,7 +108,7 @@ export function registerCityCommands(program: Command): void {
 }
 
 /** 命令注册是运行时与构建期帮助的唯一来源；不执行用户命令。 */
-export function create_city_program(invoked_name: string): Command {
+export function create_city_program(invoked_name: string, target?: CityTargets): Command {
   const program = new Command();
   program
     .name(invoked_name)
@@ -122,7 +129,8 @@ export function create_city_program(invoked_name: string): Command {
     en: "show additional details",
   }));
 
-  registerCityCommands(program);
+  registerCityCommands(program, target);
+  if (target && target.current !== "local") program.description("Access authorized City resources");
   return program;
 }
 
@@ -142,8 +150,12 @@ export async function runDowncityCli(): Promise<void> {
 async function run_downcity_cli(): Promise<void> {
   const argv = process.argv.slice(2);
   const invoked_name = resolve_invoked_name();
+  const target = resolve_target(argv);
+  if (!target) return;
+  const remote = target.current !== "local";
+  const root_command = argv.find((item, index) => !item.startsWith("-") && argv[index - 1] !== "--lang");
   // 交互入口先检查旧布局。帮助、版本和带独立数据根的资源命令不能访问默认目录。
-  const read_local_settings = !argv.some(item => ["agent", "workspace", "session", "token", "env", "block", "on", "off", "restart", "status", "--help", "--version", "-h", "-v"].includes(item));
+  const read_local_settings = !remote && root_command !== "target" && !argv.some(item => ["agent", "workspace", "session", "token", "env", "block", "on", "off", "restart", "status", "--help", "--version", "-h", "-v"].includes(item));
   if (read_local_settings) assert_current_data_layout(resolve_resource_root());
   const cli_locale = resolveCliLocale({
     argv,
@@ -152,7 +164,8 @@ async function run_downcity_cli(): Promise<void> {
   });
   setCliLocale(cli_locale);
 
-  const program = create_city_program(invoked_name);
+  const program = create_city_program(invoked_name, target);
+  if (remote || root_command === "target") return parse_target(program, argv, remote);
 
   /**
    * 处理 `downcity agent -v/--version`。
@@ -186,7 +199,6 @@ async function run_downcity_cli(): Promise<void> {
   });
 
   // 识别根命令时跳过全局选项，避免把 towns 等子命令的 status 或参数值识别为本机状态。
-  const root_command = argv.find((item, index) => !item.startsWith("-") && argv[index - 1] !== "--lang");
   const resource_json = argv.includes("--json") && (root_command === "status" || argv.some((item) => ["agent", "workspace", "session", "block"].includes(item)));
   if (resource_json) {
     const configure_json_errors = (command: Command): void => {

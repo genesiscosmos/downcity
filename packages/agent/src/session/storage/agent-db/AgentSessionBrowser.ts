@@ -95,13 +95,13 @@ export class AgentSessionBrowser {
 
 
   /** canonical 接收事实在同一个精确活动记录中读取，不恢复执行。 */
-  async receipt(session_id: string, type: string, request_id: string) {
+  async receipt(session_id: string, type: string, request_id: string, user_id = "local") {
     const view = await this.get(session_id, type);
     const identity = resolve_prompt_request_identity(session_id, request_id);
     if (!identity) throw new Error("session_validation_error");
     const message = await (await this.connection()).read<SessionMessage | null>({ command: "message", session_id: view.session_id, id: identity.message_id });
     if (!message) return { accepted: false, completed: false, turn_id: null, result: null, execution_state: "not_found" };
-    if (message.role !== "user" || message.meta?.from.kind !== "user" || message.meta.from.user_id !== "local") {
+    if (message.role !== "user" || message.meta?.from.kind !== "user" || message.meta.from.user_id !== user_id) {
       throw new Error("session_request_forbidden");
     }
     const turn_id = message.turn_id;

@@ -17,7 +17,7 @@ import { read_agent_session_lifecycle } from "./AgentSessionLifecycle.js";
 
 /** Writer 命令集合用于 Reader 防线，不能依赖 TypeScript 在运行时阻止写入。 */
 export function is_agent_session_write_command(operation: AgentSessionReadCommand | AgentSessionWriteCommand): boolean {
-  return ["finish_turn", "ensure_creation", "variable_mutate", "create", "archive", "remove", "append", "update", "truncate", "configure", "checkpoint_insert", "archive_prepare", "archive_node"].includes(operation.command);
+  return ["finish_turn", "ensure_creation", "variable_mutate", "create", "archive", "remove", "append", "update", "truncate", "configure", "checkpoint_insert", "archive_prepare", "archive_node", "archive_restore"].includes(operation.command);
 }
 
 /** 分发单个语义命令；所有数据库工作同步结束后返回。 */
@@ -32,6 +32,7 @@ export function execute_agent_session_command(owner: SessionSqlOwner, operation:
     case "lifecycle_evidence": return read_agent_session_lifecycle(owner);
     case "variable_mutate": return mutate_agent_variable(owner, operation.input);
     case "archive_plan": return new AgentArchivePlans(owner).read(operation.operation_id);
+    case "archive_restore": return new AgentArchivePlans(owner).restore(operation.operation_id, operation.input);
     case "archive_prepare": {
       new AgentArchivePlans(owner).prepare(operation.input);
       return { operation_id: operation.input.operation_id };

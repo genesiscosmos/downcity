@@ -1,5 +1,5 @@
 /** City 连接上的业务引用。只保留跨进程可用的字段和操作。 */
-import type { AgentArchiveSessionInput, AgentArchiveSessionResult, AgentListSessionsInput, AgentSessionActor, RemoteAgentSession } from '@downcity/agent';
+import type { AgentArchiveSessionInput, AgentArchiveSessionResult, AgentListSessionsInput, AgentSessionActor, AgentSessionControl, AgentSessionAnswer, RemoteAgentSession } from '@downcity/agent';
 import type { SessionType } from '@downcity/type';
 import type { RemoteCityAgentInfo } from '../../types/remote/RemoteCity.js';
 
@@ -42,7 +42,7 @@ export interface CitySessionInfo {
 }
 
 /** 会话引用随所属 City 连接关闭。 */
-export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages' | 'status' | 'interactions' | 'stop' | 'retry_model_step'> {
+export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages'>, AgentSessionControl {
   /** 获取引用时的工作区标识；未提供工作区的远端会话可缺省。 */
   readonly workspace_id?: string;
   /** 手动压缩上下文，返回是否完成压缩。 */
@@ -72,11 +72,9 @@ export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'ki
     request_id: string;
   }): Promise<{ /** 受理输入的会话。 */ session: CitySession; /** 已受理的 Turn。 */ turn_id: string }>;
 
-  /** 按展示时的原请求及 Turn 提交普通响应。 */
-  respond(input: Required<Parameters<AgentSessionActor['respond']>[0]>): ReturnType<AgentSessionActor['respond']>;
   /** 仅本机可信入口接收私密回答，不返回答案内容。 */
-  submit_private_question(input: Required<Parameters<AgentSessionActor['respond']>[0]>): Promise<void>;
-  /** 查询本机持久化的原请求，不恢复执行或创建新输入。 */
+  submit_private_question(input: AgentSessionAnswer): Promise<void>;
+  /** 查询已受理请求，不恢复执行或重发。远程回执只返回状态，result 固定为 null，正文从历史读取。 */
   receipt(request_id: string): ReturnType<import('../../local/resources/SessionResources.js').SessionResources['receipt']>;
   /** 等待订阅就绪，返回取消订阅函数。 */
   watch: RemoteAgentSession['watch'];

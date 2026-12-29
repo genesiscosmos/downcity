@@ -31,10 +31,10 @@ export interface AgentCommandRegistrationContext {
  */
 export function registerAgentCommands(
   program: Command,
+  agent: Command,
   context: AgentCommandRegistrationContext,
 ): void {
-  const agent = program
-    .command("agent")
+  agent
     .description(t({
       zh: "管理 Agent、Workspace、Sessions 与配置（无参数时打开交互式界面）",
       en: "manage Agents, Workspaces, Sessions, and configuration (opens the interactive UI without arguments)",

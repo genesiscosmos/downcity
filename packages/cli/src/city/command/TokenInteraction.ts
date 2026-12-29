@@ -5,14 +5,19 @@ import type { AgentListData } from "../resources/ResourceResults.js";
 import { city_token_permissions, type CityTokenGrants, type CityTokenPermission, type CityTokenConfig, type CityTokenSummary } from "@downcity/city/local";
 import type { CityTokenCommandOptions } from "@/city/types/auth/CityTokenCommand.js";
 
+/** 新增或修改任一独立授权都应保留未指定的其他范围。 */
+function has_grants(options: CityTokenCommandOptions) {
+  return [options.workspaces, options.records, options.files, options.recordsWrite, options.actions].some(value => value !== undefined);
+}
+
 /** 只在没有任何修改参数时进入完整编辑流程。 */
 export function interactive_token_edit(options: CityTokenCommandOptions): boolean {
-  return options.permissions === undefined && options.workspaces === undefined && options.records === undefined
+  return options.permissions === undefined && !has_grants(options)
     && !options.name && options.agents === undefined && !options.allAgents && options.expiresAt === undefined && !options.neverExpires;
 }
 
 /** 空项或混用 none 时拒绝整次修改，避免误清空或意外授权。 */
-function grant_list(key: keyof CityTokenGrants, input: string | undefined, previous?: CityTokenGrants): string[] {
+function grant_list(key: Exclude<keyof CityTokenGrants, "actions">, input: string | undefined, previous?: CityTokenGrants): string[] {
   if (input === undefined) return previous?.[key] ?? [];
   if (input.trim() === "none") return [];
   const values = input.split(",").map(value => value.trim());
@@ -22,7 +27,7 @@ function grant_list(key: keyof CityTokenGrants, input: string | undefined, previ
 
 function describe_grants(grants?: CityTokenGrants): string {
   if (!grants) return "项目与 Records 授权不变";
-  return `项目 Work Session：${grants.workspaces.join(", ") || "无"}；Records 读取：${grants.records.join(", ") || "无"}`;
+  return `项目 Work Session：${grants.workspaces.join(", ") || "无"}；Records 读取：${grants.records.join(", ") || "无"}；项目文件：${grants.files?.join(', ') || '无'}；Records 写入：${grants.records_write?.join(', ') || '无'}；Action：${grants.actions?.map(item => `${item.block}:${item.action}`).join(', ') || '无'}`;
 }
 
 /** 只有真实终端允许等待用户输入，脚本参数缺失时直接报错。 */
@@ -52,8 +57,15 @@ export async function collect_token_config(options: CityTokenCommandOptions, pre
   if (options.allAgents && options.agents !== undefined) throw new Error("--all-agents and --agents are mutually exclusive");
   if (options.neverExpires && options.expiresAt !== undefined) throw new Error("--never-expires and --expires-at are mutually exclusive");
   const interactive_edit = previous && interactive_token_edit(options);
-  const grants: CityTokenGrants | undefined = previous && options.workspaces === undefined && options.records === undefined ? undefined : {
+  const grants: CityTokenGrants | undefined = previous && !has_grants(options) ? undefined : {
     workspaces: grant_list("workspaces", options.workspaces, previous?.grants),
+    files: grant_list('files', options.files, previous?.grants),
+    records_write: grant_list('records_write', options.recordsWrite, previous?.grants),
+    actions: options.actions === undefined ? previous?.grants.actions ?? [] : options.actions.trim() === 'none' ? [] : options.actions.split(',').map(pair => {
+      const [block, action, extra] = pair.trim().split(':');
+      if (!block || !action || extra !== undefined) throw Error('Expected block:action');
+      return { block, action };
+    }),
     records: grant_list("records", options.records, previous?.grants),
   };
   const name = options.name ?? (!interactive_edit ? previous?.name : undefined) ?? String(await token_question({ type: "text", name: "value", message: "Token 名称", initial: previous?.name, validate: (value) => String(value).trim() ? true : "名称不能为空" }));

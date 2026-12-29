@@ -1,4 +1,7 @@
 /** 本机写租约持有者共用的 City 构造入口。宿主提供界面和网络策略，存储、配置与授权绑定到同一数据根。 */
+import { ResourceError } from '../resources/ResourceError.js';
+import { session_control } from '../../city/transport/SessionControl.js';
+import { session_commands } from '../resources/SessionOperations.js';
 import { City } from '../../city/City.js';
 import type { CityCreateOptions, CityHost, CityRuntimeOptions, CityBlockHost } from '../../index.js';
 import type { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
@@ -52,8 +55,38 @@ export function create_local_owner(input: {
     },
     runtime: {
       http: {
-        create_project_work: async (agent, workspace, kind) =>
-          (await (input.guarded ?? resources)().sessions.create({ agent, workspace, kind, type: 'work' })).session,
+        sessions: agent => {
+          const current = () => (input.guarded ?? resources)().sessions;
+          return {
+            control(address) {
+              return session_control({ ...address, agent }, (method, input) => current()[method](input));
+            },
+            commands(request, address) {
+              if (address.agent !== agent) throw Error('Session unavailable');
+              const principal = data.city_tokens.authorize(request.headers.get('authorization') ?? undefined, agent);
+              return session_commands(current(), address, `city-token:${principal.token_id}`);
+            },
+            async create(request) { return (await current().create_info({ ...request, agent })).info; },
+            fork: (session_id, type, options) => current().fork_info({ agent, session_id, type, message_id: options.message_id }, options),
+            async archive(request, check) {
+              try { return (await current().archive({ ...request, agent, session_id: request.id }, check)).root_result; }
+              catch (error) {
+                if (error instanceof ResourceError) throw Object.assign(new Error(error.message), error.details);
+                throw error;
+              }
+            },
+          };
+        },
+        read_project_file: async (request, id, path) => {
+          const check = () => {
+            const token = data.city_tokens.authenticate(request.headers.get('authorization') ?? undefined);
+            if (!token.grants.files?.includes(id)) throw Error('File unavailable');
+          };
+          check();
+          const content = await (input.guarded ?? resources)().workspaces.files.read_project_file(id, path);
+          check();
+          return content;
+        },
         workspace_summaries: () => data.workspaces.list().map(({ workspace_id, name }) => ({ id: workspace_id, name })),
         ...(runtime.http ?? {
           ...data.city_tokens.http_permissions(),

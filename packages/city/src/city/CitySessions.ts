@@ -1,8 +1,10 @@
 /** 将三种来源约束到同一会话接口，执行和持久化仍由目标 Agent 负责。 */
+import { session_control } from './transport/SessionControl.js';
 import { session_contract } from './transport/SessionContract.js';
 import { randomUUID } from 'node:crypto';
 import type { Agent, AgentSession, RemoteAgentSession } from '@downcity/agent';
-import { project } from './rpc/Registry.js';
+import { project, session_client } from './rpc/Registry.js';
+import { RemoteSession } from '../remote/RemoteSession.js';
 import { RemoteAgentCore } from '../remote/RemoteAgentCore.js';
 import type { LocalHostClient } from '../local/resources/LocalHostClient.js';
 import type { SessionResources } from '../local/resources/SessionResources.js';
@@ -59,11 +61,17 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
     return local.call(`session.${method}`, { ...input, agent: agent_id }) as ReturnType<SessionResources[K]>;
   }
 
+  function committed(info: import('@downcity/agent').AgentSessionInfo) {
+    return reference(info, source instanceof RemoteAgentCore ? source.committed_session(info) : undefined);
+  }
+
   function reference(info: Pick<CitySessionInfo, 'id' | 'type' | 'kind'> & { /** 持久化会话所属工作区。 */ workspace_id?: string | null }, actor?: AgentSession | RemoteAgentSession): CitySession {
     const { id, type, kind } = info;
-    const workspace_id = info.workspace_id ?? undefined;
+    const workspace_id = info.workspace_id ?? (actor instanceof RemoteSession ? actor.get('workspace_id') : undefined);
     const address = { agent: agent_id, type, session_id: id, expected_workspace_id: workspace_id, expected_kind: kind };
-    function call<K extends 'compact' | 'rename' | 'remove' | 'settings' | 'set_settings' | 'fork' | 'rewrite'>(method: K, fields: object = {}) {
+    // Handles produced by the persistent owner share one command surface over either IPC or WebSocket.
+    const commands = !host && workspace_id ? session_client({ ...address, expected_workspace_id: workspace_id }, rpc) : undefined;
+    function call<K extends 'compact' | 'rename' | 'remove' | 'settings' | 'set_settings' | 'rewrite'>(method: K, fields: object = {}) {
       signal.throwIfAborted();
       if (!local) throw new ResourceError('capability_missing', 'Local City connection required', 5);
       const input = { ...fields, ...address };
@@ -77,7 +85,13 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       set_settings: settings => call('set_settings', { settings }),
       rename: title => call('rename', { title }),
       remove: () => call('remove'),
-      async fork(message_id, title) { return reference(await call('fork', { message_id, title })); },
+      async fork(message_id, title) {
+        signal.throwIfAborted();
+        if (!commands) throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
+        const branch = await commands.fork(message_id, title);
+        if (branch.id === id || branch.workspace_id !== workspace_id || branch.type !== type) throw Error('Invalid branch address');
+        return committed(branch);
+      },
       async rewrite(input) {
         const result = await call('rewrite', input);
         return { session: reference(result.session), turn_id: result.turn_id };
@@ -104,6 +118,7 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
         signal.throwIfAborted();
         if (!request_id.trim()) throw new TypeError('request_id is required');
         validate_resource_input('session.send', { ...address, message, request_id });
+        if (commands && typeof message === 'string') return commands.send(message, request_id);
         if (actor) {
           if (typeof message !== 'string') throw new ResourceError('capability_missing', 'Model-bound submission requires a local City connection', 5);
           const turn = await actor.prompt({ query: message, request_id });
@@ -114,23 +129,8 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
         const receipt = await local!.call('session.send', { ...address, message, request_id, no_wait: true }) as Awaited<ReturnType<SessionResources['send']>>;
         return { request_id, turn_id: receipt.turn_id };
       },
-      async status() {
-        signal.throwIfAborted();
-        if (actor) return actor.status();
-        return await local!.call('session.status', address) as Awaited<ReturnType<SessionResources['status']>>;
-      },
-      async interactions() {
-        signal.throwIfAborted();
-        if (actor) return actor.interactions();
-        return await local!.call('session.interactions', address) as Awaited<ReturnType<SessionResources['interactions']>>;
-      },
-      async respond(answer) {
-        signal.throwIfAborted();
-        const input = { ...address, answer };
-        validate_resource_input('session.respond', input);
-        if (actor) return actor.respond(answer);
-        return await local!.call('session.respond', input) as Awaited<ReturnType<SessionResources['respond']>>;
-      },
+      ...session_control(address, actor ?? ((method, input) => local!.call(`session.${method}`, input,
+        method === 'retry_model_step' ? { timeout_ms: 300000 } : undefined)), signal),
       async submit_private_question(answer) {
         signal.throwIfAborted();
         const input = { ...address, answer };
@@ -147,25 +147,10 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       },
       async receipt(request_id) {
         signal.throwIfAborted();
-        if (!local) throw new ResourceError('capability_missing', 'Receipts require a local City connection', 5);
+        if (!local && !commands) throw new ResourceError('capability_missing', 'Session receipt unavailable', 5);
         if (!request_id.trim()) throw new TypeError('request_id is required');
+        if (!local) return { ...await commands!.receipt(request_id), result: null };
         return await local.call('session.receipt', { ...address, request_id }) as Awaited<ReturnType<SessionResources['receipt']>>;
-      },
-      async retry_model_step(input) {
-        signal.throwIfAborted();
-        const { message_id, error_part_id } = input;
-        if (!message_id?.trim() || !error_part_id?.trim()) throw new TypeError('message_id and error_part_id are required');
-        if (actor) return actor.retry_model_step({ message_id, error_part_id });
-        if (!local) throw new ResourceError('capability_missing', 'Model retry is unavailable', 5);
-        return await local.call('session.retry_model_step', {
-          ...address, message_id, error_part_id,
-        }, { timeout_ms: 300000 }) as Awaited<ReturnType<SessionResources['retry_model_step']>>;
-      },
-      async stop(turn_id, expected_message) {
-        signal.throwIfAborted();
-        if (actor) return actor.stop(turn_id, expected_message);
-        const result = await local!.call('session.stop', { ...address, turn_id, expected_message }) as Awaited<ReturnType<SessionResources['stop']>>;
-        return result.turn_id === null ? { stopped: false, reason: 'idle', cancelled_queued_prompts: 0 } : result;
       },
       async watch(subscriber, on_close) {
         signal.throwIfAborted();
@@ -204,8 +189,7 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
         if (type !== 'work') throw new TypeError('Projects require Work Sessions');
         const info = await project.proxy(workspace_id, rpc).create_work(agent_id, kind);
         if (info.workspace_id !== workspace_id || info.kind !== kind) throw Error('Session address conflict');
-        const actor = source instanceof RemoteAgentCore ? await source.sessions.get(info.id, info.type) : undefined;
-        return reference(info, actor);
+        return committed(info);
       }
       if ('call' in source) {
         const result = await source.call(session_contract.create.ipc, { ...session_contract.create.input.parse({ type, kind }), agent: agent_id, workspace: workspace_id }) as Awaited<ReturnType<SessionResources['create']>>;

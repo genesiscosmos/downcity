@@ -23,6 +23,11 @@ export class RemoteAgentCore {
     this.interactions = this.interaction_collection;
   }
 
+  /** 创建事务已返回完整身份，无需在提交后再发起可能失败的详情请求。 */
+  committed_session(info: import('@downcity/agent').AgentSessionInfo) {
+    return new RemoteSession(this.transport, info);
+  }
+
   /** 已知会话地址时直接读取历史，不先查询摘要或创建事件泵。 */
   readonly read_messages: RemoteAgentTransport['messages'] = (id, type, input) =>
     this.transport.messages(id, type, input);

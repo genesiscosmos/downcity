@@ -1,15 +1,46 @@
 /**
- * 收件箱首页和所有详情标签共用一份公开快照，在途失效合并重读。
+ * 收件箱首页和详情标签分别读取当前页和指定事项，在途失效合并重读。
  * 选择、草稿和响应进度只由各自的详情标签持有。
  */
 import type { BlockActionGateway, BlockRendererUi } from "@downcity/city/block/react";
 import type { InboxEntry, InboxState } from "../types/Inbox.js";
 import type { NotificationListResult, NotificationUpdateResult } from "../types/NotificationRenderer.js";
 
+/** 当前页的导航和全范围批量操作依据由 City 一并交付。 */
+interface InboxPage extends NotificationListResult {
+  /** 继续当前筛选的游标，末页为空。 */
+  next: string | null;
+  /** 普通通知事务版本，批量操作时核对。 */
+  storage_revision: number;
+  /** 所有已读普通更新数量，不局限于本页。 */
+  read_count: number;
+}
+
 /** 只缓存公开快照和界面状态，不拥有业务状态与执行生命周期。 */
 export class InboxStore {
   /** 宿主已有全局订阅时，由宿主驱动快照读取，标签仅提供操作网关。 */
-  constructor(private readonly read_snapshot?: () => Promise<NotificationListResult>) {}
+  constructor(private readonly read_snapshot?: () => Promise<NotificationListResult>, private readonly entry_key?: string) {}
+
+  private cursors: string[] = [];
+  private filter = "all";
+  private get page() {
+    const cursor = this.cursors.at(-1);
+    return { filter: this.filter, ...(cursor ? { cursor } : {}), ...(this.entry_key ? { entry_key: this.entry_key } : {}) };
+  }
+  get current_filter() { return this.filter; }
+  get can_go_back() { return this.cursors.length > 0; }
+  get current_page() { return this.state.data as InboxPage | undefined; }
+
+  /** 切换查询后旧请求即失效；保留按键游标，不依赖易变的行号。 */
+  navigate(direction: "next" | "previous" | "filter", filter = this.filter) {
+    if (direction === "next" && this.current_page?.next) this.cursors.push(this.current_page.next);
+    else if (direction === "previous" && this.cursors.length) this.cursors.pop();
+    else if (direction === "filter") { this.filter = filter; this.cursors = []; }
+    else return;
+    this.generation++;
+    this.patch({ data: undefined, loading: true, error: "" });
+    void this.refresh();
+  }
 
   private state: InboxState = { loading: true, error: "" };
   private readonly listeners = new Set<() => void>();
@@ -17,6 +48,9 @@ export class InboxStore {
   private refresh_pending = false;
   private in_flight?: Promise<void>;
   private generation = 0;
+  // 跨实例的修订号不可比较，使用本地请求顺序拦截旧实例迟到的响应。
+  private sequence = 0;
+  private accepted_sequence = 0;
   private ui_revision?: number;
 
   readonly get_snapshot = (): InboxState => this.state;
@@ -52,13 +86,14 @@ export class InboxStore {
     const gateway = this.gateways.values().next().value;
     if (!gateway && !this.read_snapshot) return;
     const generation = this.generation;
+    const sequence = ++this.sequence;
     const operation = (async () => {
       try {
-        const received = this.read_snapshot ? await this.read_snapshot() : await gateway!.invoke<NotificationListResult>("interaction.list", {});
+        const received = this.read_snapshot ? await this.read_snapshot() : await gateway!.invoke<InboxPage>("interaction.page", this.page);
         if (generation !== this.generation || this.refresh_pending) return;
-        this.receive(received);
+        this.receive(received, sequence);
       } catch (error) {
-        if (generation === this.generation && !this.refresh_pending) this.patch({ loading: false, error: error instanceof Error ? error.message : String(error) });
+        if (generation === this.generation && sequence >= this.accepted_sequence && !this.refresh_pending) this.patch({ loading: false, error: error instanceof Error ? error.message : String(error) });
       }
     })();
     this.in_flight = operation;
@@ -68,36 +103,45 @@ export class InboxStore {
     }
   };
 
-  /** 详情自动阅读复用 Block 的版本检查和完整快照，不在 UI 重算计数。 */
-  async mark_read(notification_id: string, created_at: number): Promise<void> {
+  /** 单条更新按打开时的版本核对；响应只返回当前页，不能覆盖已切换的筛选。 */
+  private async mutate(action: string, input: Record<string, string | number | { notification_id: string; created_at: number }>) {
     const gateway = this.gateways.values().next().value;
     if (!gateway) return;
-    const result = await gateway.invoke<NotificationUpdateResult>("interaction.read", { notification_id, created_at });
-    this.receive(result.snapshot);
+    const generation = this.generation;
+    const sequence = ++this.sequence;
+    const result = await gateway.invoke<NotificationUpdateResult>(action, { ...input, page: this.page });
+    if (generation === this.generation) this.receive(result.snapshot, sequence);
   }
 
-  /** 点击时固定当前 Inbox 普通更新快照；返回 Block 的最终快照，迟到查询不能回退它。 */
+  async mark_read(notification_id: string, created_at: number): Promise<void> {
+    await this.mutate("interaction.update", { operation: "read", update: { notification_id, created_at } });
+  }
+
+  /** 批量范围在服务端按当前事务版本固定，未加载的页也在范围内。 */
   async update_notifications(operation: "read" | "clear" | "clear_read", entry?: InboxEntry): Promise<void> {
-    if (this.state.update_action) return;
-    const gateway = this.gateways.values().next().value;
-    if (!gateway || !this.state.data) return;
-    const items = entry?.update ? [entry.update] : this.state.data.items;
-    const updates = items.filter((item) => item.scope === "inbox" && (operation !== "clear_read" || item.read))
-      .map(({ notification_id, created_at }) => ({ notification_id, created_at }));
-    if (!updates.length || (operation === "clear" && !entry?.update)) return;
-    const action = operation === "read" ? "interaction.read_updates" : operation === "clear" ? "interaction.clear_update" : "interaction.clear_read_updates";
+    if (this.state.update_action || !this.current_page || (!entry?.update && operation === "clear")) return;
+    const { storage_revision } = this.current_page;
     this.patch({ update_action: entry?.key ?? operation, update_error: "" });
     try {
-      const result = await gateway.invoke<NotificationUpdateResult>(action, operation === "clear" ? updates[0] : { updates });
-      this.receive(result.snapshot);
+      if (entry?.update) {
+        const { notification_id, created_at } = entry.update;
+        await this.mutate("interaction.update", { operation, update: { notification_id, created_at } });
+      } else await this.mutate("interaction.bulk", { operation, storage_revision });
     } catch (error) {
       this.patch({ update_error: error instanceof Error ? error.message : String(error) });
     } finally { this.patch({ update_action: undefined }); }
   }
 
   /** 整体接收 Block 快照，列表、组成和数字始终来自同一版本。 */
-  private receive(data: NotificationListResult): void {
-    if (this.state.data && data.revision < this.state.data.revision) return;
+  private receive(data: NotificationListResult, sequence: number): void {
+    const previous = this.state.data;
+    if (previous) {
+      const same_instance = ("instance_id" in previous ? previous.instance_id : undefined)
+        === ("instance_id" in data ? data.instance_id : undefined);
+      if (same_instance ? data.revision < previous.revision : sequence < this.accepted_sequence) return;
+    }
+    this.accepted_sequence = Math.max(sequence, this.accepted_sequence);
+    if (this.can_go_back && !data.items.length) { this.navigate("previous"); return; }
     this.patch({ data, loading: false, error: "" });
   }
 

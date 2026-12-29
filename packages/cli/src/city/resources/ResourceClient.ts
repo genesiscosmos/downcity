@@ -4,7 +4,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { is_model_reference } from "@downcity/type";
-import { Town, read_city_host_state, type CityHostState } from "@downcity/city";
+import { with_target, type CityTargets } from "./CityTargets.js";
+import { City, Town, read_city_host_state, type CityHostState } from "@downcity/city";
 import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository, LocalSettingRepository, LocalTownHost, resolve_local_agent_model } from "@downcity/city/local";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
@@ -17,7 +18,27 @@ export interface ResourceClientOptions {
   abort_signal?: AbortSignal;
 }
 
-/** 薄路由客户端，业务结果由 @downcity/city/local 统一返回。 */
+/** 公开操作仅连接已运行的目标。连接失败、授权失败和写入结果未知均不得切换传输或重试。 */
+export async function with_resource_city<T>(target: CityTargets, run: (city: City) => Promise<T>, signal: AbortSignal): Promise<T> {
+  if (target.current !== "local") {
+    const fingerprint = target.targets[target.current];
+    if (!fingerprint) throw new Error("Unknown City target");
+    return with_target(fingerprint, run, signal);
+  }
+  const city = new City({ endpoint: resolve_resource_root() });
+  const disconnect = () => { void city.close().catch(() => {}); };
+  signal.addEventListener('abort', disconnect, { once: true });
+  try {
+    // SDK 默认会在离线时启动宿主；CLI 只允许显式的 city on 启动。
+    await city.start(async () => { throw new ResourceError("host_offline", "Start City explicitly with city on", 5); });
+    return await run(city);
+  } finally {
+    signal.removeEventListener('abort', disconnect);
+    await city.close();
+  }
+}
+
+/** 本机维护与 TUI 专用：保留详细投影、等待期间取消与只读回执核实、离线租约。 */
 export class ResourceClient {
   /** 已规范化的数据根路径，适用于输出 meta。 */
   readonly root_path: string;

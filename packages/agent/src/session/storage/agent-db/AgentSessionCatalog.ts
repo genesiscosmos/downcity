@@ -70,6 +70,7 @@ export class AgentSessionCatalog {
       ? database.prepare("SELECT * FROM sessions WHERE session_id = ? AND archived = ?").get(address.session_id, address.archived ? 1 : 0)
       : database.prepare("SELECT * FROM sessions WHERE session_id = ? AND archived = ? AND type = ?")
         .get(address.session_id, address.archived ? 1 : 0, normalize_session_type(address.type));
+    if (address.archived_at !== undefined && row?.archived_at !== address.archived_at) return null;
     return (row as unknown as AgentSessionRecord | undefined) ?? null;
   }
 
@@ -107,7 +108,8 @@ export class AgentSessionCatalog {
     const query = input.query?.trim() || undefined;
     const limit = input.limit ?? 30;
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 200) throw new Error("session_list_limit_invalid");
-    const filter = { type, archived: input.archived, kind, workspace_id, query };
+    const allowed = input.allowed_workspace_ids && [...new Set(input.allowed_workspace_ids)].sort();
+    const filter = { type, archived: input.archived, kind, workspace_id, query, ...(allowed ? { allowed } : {}) };
     const filter_hash = storage_digest(filter);
     const cursor = input.cursor ? decode_agent_session_cursor(input.cursor, this.owner.metadata, filter_hash) : undefined;
     // 历史列表在同一查询中合并活动和归档；游标、排序和边界谓词共用同一时间列。
@@ -115,6 +117,10 @@ export class AgentSessionCatalog {
     const clauses = type === null ? ["type IN ('chat', 'work')"] : ["type = ?", "archived = ?"];
     const parameters: SessionSqlValue[] = type === null ? [] : [type, filter.archived ? 1 : 0];
     if (kind) { clauses.push("kind = ?"); parameters.push(kind); }
+    if (allowed) {
+      clauses.push("(workspace_id IS NULL OR workspace_id IN (SELECT value FROM json_each(?)))");
+      parameters.push(JSON.stringify(allowed));
+    }
     if (workspace_id) { clauses.push("workspace_id = ?"); parameters.push(workspace_id); }
     if (query) {
       // instr 使用字面包含语义，避免用户输入 %/_ 意外改变匹配范围。

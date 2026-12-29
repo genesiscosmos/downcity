@@ -63,7 +63,7 @@ export async function city_off(): Promise<void> {
       return;
     }
     if (status.state !== "ready") throw new Error("City is starting");
-    await city.stop();
+    await city.stop(status.instance_id);
     emitCliBlock({ tone: "success", title: "City stopped" });
   } catch (error) {
     throw new CliError({ title: "Failed to stop City", note: error instanceof Error ? error.message : String(error) });
@@ -72,6 +72,22 @@ export async function city_off(): Promise<void> {
 
 /** 确认旧实例停止后再使用调用者指定的监听选项。 */
 export async function city_restart(options: CityDaemonOptions): Promise<void> {
-  await city_off();
+  const current = new City();
+  try {
+    const status = await current.status();
+    if (status.state === 'starting') throw new Error('City is starting');
+    if (status.state === 'ready') {
+      if (!status.instance_id) throw new Error('Missing City identity');
+      await current.stop(status.instance_id);
+      if (status.owner === 'city') {
+        const next = new City();
+        try {
+          await next.start();
+          emitCliBlock({ tone: 'success', title: 'City restarted', facts: [{ label: 'PID', value: String((await next.status()).pid) }] });
+        } finally { await next.close(); }
+        return;
+      }
+    }
+  } finally { await current.close(); }
   await city_on(options);
 }

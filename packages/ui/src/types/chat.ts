@@ -114,6 +114,10 @@ export interface ChatHistoryProps {
 
 /** Chat Panel 属性。 */
 export interface DowncityChatPanelProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "title" | "translate">, Pick<ChatRecoveryProps, "model_retry"> {
+  /** 恢复已卸载对话的阅读位置（像素）；省略时打开最新消息。 */
+  initial_scroll_top?: number;
+  /** 读者滚动时通知宿主保存位置；回到底部时传 undefined 以便下次跟随最新消息。 */
+  on_scroll_top_change?(top: number | undefined): void;
   /** 可选 Chat runtime；提供后由 runtime 持有消息、状态和提交逻辑。 */
   runtime?: import("../lib/chat-runtime").DowncityChatRuntime;
   /** Optional host translations for shared message interaction and composer labels; missing keys use SDK defaults. */ translate?: import("./chat-controls").ChatControlTranslate;

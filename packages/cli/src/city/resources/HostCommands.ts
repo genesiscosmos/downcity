@@ -29,7 +29,7 @@ export async function run_root_lifecycle(root: string | undefined, operation: ()
  * 不透传管理通道描述，也不把读取异常或启动中的宿主误报为离线。
  */
 export async function read_host_status(root_path: string, abort_signal: AbortSignal) {
-  const client = await LocalHostClient.connect({ root_path, abort_signal });
+  const client = await LocalHostClient.inspect({ root_path, abort_signal });
   if (!client) {
     const lease = RootLease.acquire_read(root_path);
     try {
@@ -49,7 +49,7 @@ export async function read_host_status(root_path: string, abort_signal: AbortSig
       data: {
         state: "ready" as const, owner, instance_id, started_at, pid,
         rpc: rpc_host && rpc_port ? { host: rpc_host, port: rpc_port } : null,
-        capabilities: client.capabilities,
+        runtime: client.runtime, capabilities: client.capabilities,
       },
       meta: { root_path, host: { owner, instance_id }, source: "host", observed_at: new Date().toISOString() },
     };

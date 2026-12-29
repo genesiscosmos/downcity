@@ -73,6 +73,9 @@ export {
 } from "./city/host/CityHostRegistry.js";
 export type { CityHostOwner, CityHostState } from "./city/host/CityHostRegistry.js";
 
+/** IPC 与网络资源调用的稳定错误码。 */
+export { ResourceError } from './local/resources/ResourceError.js';
+
 /** Transport 实现由 City.http() / City.rpc() 持有，不作为独立构造器公开。 */
 export type {
   AgentHttpBinding,

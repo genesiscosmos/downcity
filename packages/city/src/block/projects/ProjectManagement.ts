@@ -14,7 +14,6 @@ const enable = z.strictObject({ id: project_id, approved_version: version });
 /** 本机管理通道的能力白名单。 */
 export const project_methods = ["preview", "inspect", "install", "update", "disable", "enable", "remove"] as const;
 /** 可转发的管理操作。 */
-type ProjectMethod = typeof project_methods[number];
 
 /** 管理端显式批准版本和引用数量，不暴露其他主体的规则名称。 */
 function project_management(projects: BlockProjects, check: () => void) {
@@ -61,17 +60,6 @@ function project_management(projects: BlockProjects, check: () => void) {
 
 /** 客户端只转发一次，不自动重试写入。 */
 export type ProjectManagement = ReturnType<typeof project_management>;
-export function project_client(call: (method: ProjectMethod, input: Record<string, unknown>) => Promise<unknown>): ProjectManagement {
-  function invoke<M extends ProjectMethod>(method: M, input: Parameters<ProjectManagement[M]>[0]) {
-    return call(method, input) as ReturnType<ProjectManagement[M]>;
-  }
-  return {
-    preview: input => invoke("preview", input), inspect: input => invoke("inspect", input),
-    install: input => invoke("install", input), update: input => invoke("update", input),
-    disable: input => invoke("disable", input), enable: input => invoke("enable", input),
-    remove: input => invoke("remove", input),
-  };
-}
 
 /** 每个操作在产生效果前通过各自的严格 schema 校验。 */
 export function dispatch_project(projects: BlockProjects, method: string, input: Record<string, unknown>, check: () => void) {

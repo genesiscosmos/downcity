@@ -114,19 +114,24 @@ export class LocalGroupSessionDataStore implements GroupSessionDataStore {
 
   /** 在同一提交快照内倒读消息与阅读状态；不触发全量修复或运行态恢复。 */
   async list_messages_page(input: GroupMessagePageInput = {}): Promise<GroupMessagePage> {
+    return this.files.with_file_lock(this.transaction_lock_path, () => this.read_messages_page_readonly(input));
+  }
+
+  /** 调用者已串行化目录操作或持有事务锁；归档预览不创建锁文件或空目录。 */
+  async read_messages_page_readonly(input: GroupMessagePageInput = {}): Promise<GroupMessagePage> {
     if (input.limit !== undefined && (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100)) throw new Error("Invalid Group message page limit");
-    return await this.files.with_file_lock(this.transaction_lock_path, async () => {
-      const metadata = await this.read_metadata_unlocked();
-      if (!(await this.files.path_exists(this.messages_file_path))) {
-        if (metadata.message_count > 0) throw new Error("group_session_messages_not_found");
-        if (input.before) throw new Error("Invalid Group message cursor");
-        return { messages: [], has_more: false, read_message_ids: [] };
-      }
-      const page = await read_group_message_page(this.files, this.messages_file_path, this.group_id, this.session_id, metadata.message_count, input);
-      const pending_ids = new Set(metadata.pending_message_ids ?? []);
-      const dispatched_ids = new Set(metadata.dispatched_pending_message_ids ?? []);
-      return { ...page, read_message_ids: page.messages.filter((message) => message.sender_type === "user" && (!pending_ids.has(message.id) || dispatched_ids.has(message.id))).map((message) => message.id) };
-    });
+    const metadata = await this.read_metadata_unlocked();
+    if (!(await this.files.path_exists(this.messages_file_path))) {
+      if (metadata.message_count > 0) throw new Error("group_session_messages_not_found");
+      if (input.before) throw new Error("Invalid Group message cursor");
+      return { messages: [], has_more: false, read_message_ids: [] };
+    }
+    const page = await read_group_message_page(this.files, this.messages_file_path, this.group_id, this.session_id, metadata.message_count, input);
+    const pending_ids = new Set(metadata.pending_message_ids ?? []);
+    const dispatched_ids = new Set(metadata.dispatched_pending_message_ids ?? []);
+    const read_message_ids = page.messages.filter(message => message.sender_type === "user" &&
+      (!pending_ids.has(message.id) || dispatched_ids.has(message.id))).map(message => message.id);
+    return { ...page, read_message_ids };
   }
 
   /** 追加一条消息并更新 metadata。 */

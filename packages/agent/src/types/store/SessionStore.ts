@@ -6,6 +6,7 @@
  * - 接口不暴露物理目录，避免 Session 领域重新依赖路径约定。
  */
 
+import type { AgentArchiveEntry, AgentArchiveVersion } from "@/types/agent/SessionTypes.js";
 import type { AgentArchiveSessionResult, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { SessionReadView } from "./SessionReadView.js";
 import type { SessionStorage } from "@/types/store/SessionStorage.js";
@@ -90,8 +91,12 @@ export interface SessionStore {
     input?: AgentArchiveSessionsInput,
   ): Promise<AgentArchiveSessionsResult>;
 
-  /** 永久删除全部归档 Session。 */
-  clean_archive(): Promise<AgentCleanArchiveResult>;
+  /** 跨类别列出归档确认快照。 */
+  archive_entries(): Promise<AgentArchiveEntry[]>;
+  /** 仅恢复与给定版本相符的归档子树。 */
+  restore_archive(session_id: string, archived_at: number): Promise<string[]>;
+  /** 若提供快照，仅移除该快照仍然匹配的记录。 */
+  clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult>;
 
   /** 刷新并释放当前 Store 持有的资源。 */
   dispose(): Promise<void>;

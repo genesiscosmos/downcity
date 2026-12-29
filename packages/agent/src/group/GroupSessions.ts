@@ -5,9 +5,12 @@ import { GroupSession } from "@/group/GroupSession.js";
 import { membership_checkpoint } from "@/group/MembershipCheckpoint.js";
 import type { Group } from "@/group/Group.js";
 import type { WorkspaceRuntime } from "@downcity/type";
-import type { GroupSessionHistoryMeta } from "@/types/group/GroupSessionStore.js";
+import { archive_time } from "@/group/storage/LocalGroupSessionStore.js";
+import type { GroupMessagePage, GroupMessagePageInput, GroupSessionHistoryMeta } from "@/types/group/GroupSessionStore.js";
 import type {
   GroupSession as GroupSessionContract,
+  ArchivedGroupSessionSummary,
+  GroupArchiveEntry,
   GroupSessionArchiveListInput,
   GroupSessionArchiveResult,
   GroupSessionCleanArchiveResult,
@@ -178,8 +181,8 @@ export class GroupSessions implements GroupSessionsContract {
 
   /** 恢复当前 Group 的全部群聊上下文（不含已归档）。 */
   async list(input?: GroupSessionListInput): Promise<readonly GroupSessionSummary[]> {
-    const metadata = await this.group.get_session_store().list_session_metadata();
-    return to_summaries(metadata, input?.workspace_id);
+    const metadata = await this.mutate_directory(() => this.group.get_session_store().list_session_metadata());
+    return filter_workspace(metadata, input?.workspace_id).map(to_summary);
   }
 
   /** 释放并删除指定群聊上下文及其持久化数据。 */
@@ -220,15 +223,37 @@ export class GroupSessions implements GroupSessionsContract {
   }
 
   /** 列出已归档的群聊上下文摘要。 */
-  async archived(input?: GroupSessionArchiveListInput): Promise<readonly GroupSessionSummary[]> {
-    const metadata = await this.group.get_session_store().list_archived_session_metadata();
-    return to_summaries(metadata, input?.workspace_id);
+  async archived(input?: GroupSessionArchiveListInput): Promise<readonly ArchivedGroupSessionSummary[]> {
+    const metadata = await this.mutate_directory(() => this.group.get_session_store().list_archived_session_metadata());
+    return filter_workspace(metadata, input?.workspace_id).map(item => ({ ...to_summary(item), archived_at: archive_time(item) }));
   }
 
-  /** 永久清空当前 Group 的全部归档。 */
-  async clean_archive(): Promise<GroupSessionCleanArchiveResult> {
-    const result = await this.mutate_directory(() => this.group.get_session_store().clean_archive());
+  /** 返回所有归档的确认快照，不按 Workspace 过滤。 */
+  async archive_entries(): Promise<GroupArchiveEntry[]> {
+    return (await this.archived()).map(({ id, title, preview_text, archived_at }) => ({
+      session_id: id, title: title || preview_text || id, archived_at,
+    }));
+  }
+
+  /** 与目录搬迁串行，直接读取归档日志，不初始化运行时。 */
+  async archived_messages(session_id: string, input?: GroupMessagePageInput): Promise<GroupMessagePage> {
+    const id = archive_id(session_id);
+    return this.mutate_directory(() => this.group.get_session_store().session(id, "archived").read_messages_page_readonly(input));
+  }
+
+  /** 恢复成功后通知目录观察者，由后续显式打开装配运行时。 */
+  async restore(session_id: string, archived_at: number): Promise<string[]> {
+    const id = archive_id(session_id);
+    const restored = await this.mutate_directory(() => this.group.get_session_store().restore_session(id, archived_at));
     await this.notify_directory_changed();
+    return restored;
+  }
+
+  /** 只清理快照内仍属同次归档的记录；省略时清空全部。 */
+  async clean_archive(expected?: readonly GroupSessionArchiveResult[]): Promise<GroupSessionCleanArchiveResult> {
+    const snapshot = expected === undefined ? undefined : expected.map(({ session_id, archived_at }) => ({ session_id, archived_at }));
+    const result = await this.mutate_directory(() => this.group.get_session_store().clean_archive(snapshot));
+    if (result.removed_session_ids.length) await this.notify_directory_changed();
     return result;
   }
 
@@ -273,27 +298,27 @@ export class GroupSessions implements GroupSessionsContract {
   }
 }
 
-/**
- * 把 metadata 投影成列表摘要，并按 Workspace 过滤。
- *
- * 活动列表与归档列表共用这一段：两处各写一遍必然分叉，
- * 而分叉的表现是「归档后摘要少了字段」这类很难一眼看出的差异。
- */
-function to_summaries(
-  metadata: readonly GroupSessionHistoryMeta[],
-  workspace_id_input?: string,
-): readonly GroupSessionSummary[] {
-  const workspace_id = String(workspace_id_input || "").trim() || undefined;
-  return metadata
-    .filter((item) => !workspace_id || item.workspace_id === workspace_id)
-    .map((item) => ({
-      id: item.session_id,
-      group_id: item.group_id,
-      created_at: item.created_at,
-      updated_at: item.updated_at,
-      message_count: item.message_count,
-      ...(item.workspace_id ? { workspace_id: item.workspace_id } : {}),
-      ...(item.title ? { title: item.title } : {}),
-      ...(item.preview_text ? { preview_text: item.preview_text } : {}),
-    }));
+/** 活动列表与归档列表共用 Workspace 过滤条件。 */
+function filter_workspace(metadata: readonly GroupSessionHistoryMeta[], workspace_id_input?: string) {
+  const workspace_id = workspace_id_input?.trim();
+  return metadata.filter(item => !workspace_id || item.workspace_id === workspace_id);
+}
+
+function archive_id(session_id: string): string {
+  const id = session_id.trim();
+  if (!id || id === "." || id === "..") throw new Error("Invalid GroupSession archive id");
+  return id;
+}
+
+function to_summary(item: GroupSessionHistoryMeta): GroupSessionSummary {
+  return {
+    id: item.session_id,
+    group_id: item.group_id,
+    created_at: item.created_at,
+    updated_at: item.updated_at,
+    message_count: item.message_count,
+    ...(item.workspace_id ? { workspace_id: item.workspace_id } : {}),
+    ...(item.title ? { title: item.title } : {}),
+    ...(item.preview_text ? { preview_text: item.preview_text } : {}),
+  };
 }

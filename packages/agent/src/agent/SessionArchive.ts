@@ -29,10 +29,13 @@ export async function archive_session_subtree(input: AgentArchiveSessionInput, o
     for (const node of plan.nodes) if (node.workspace_id) options.assert_workspace_access?.(node.workspace_id);
     const pending = plan.nodes.filter(node => node.committed_at === null);
     options.reserve_sessions(pending.map(node => ({ id: node.session_id, type: node.type })));
-    // 数据已提交但宿主缓存清理前中断时，重入也只清理匹配原UUID的句柄。
+    // 恢复后会沿用 UUID。旧计划重试只能释放仍属于原归档版本的句柄。
+    let archived_versions: Map<string, number> | undefined;
     for (const node of plan.nodes.filter(node => node.committed_at !== null)) {
       const cached = options.get_cached(node.session_id, node.type);
-      if (!cached || (await cached.get_info()).id !== node.session_id) continue;
+      if (!cached) continue;
+      archived_versions ??= new Map((await options.store.archive_entries()).map(entry => [entry.session_id, entry.archived_at]));
+      if (archived_versions.get(node.session_id) !== node.committed_at || (await cached.get_info()).id !== node.session_id) continue;
       cached.begin_archive();
       await options.store.commit_archive_node({ operation_id, root_session_id: plan.root_session_id, fingerprint: plan.fingerprint, position: node.position });
       cached.finish_archive(true); cached.dispose_title_generation?.(); cached.clear_secrets();

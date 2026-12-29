@@ -1,5 +1,7 @@
 /** 公开视图是远程调用边界，生成器只读取这些视图的公开异步方法。 */
 import type { StorageRecords } from '@downcity/type/workspace';
+import { rpc_operation } from './Kernel.js';
+import { city_token_permissions } from '../../local/types/CityToken.js';
 import { z } from 'zod';
 
 export const scope_name = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
@@ -8,12 +10,20 @@ const after_key = key.optional();
 const page_size = z.number().int().min(1).max(100);
 const rows = z.array(z.object({ key, value: z.json() })).max(100);
 
-/** 宿主提供的只读存储。 */
-export type RecordStore = Pick<StorageRecords, 'get' | 'list'>;
+/** 生成器仅对显式声明的 JSON 参数启用递归校验。 */
+export type RpcJson = null | boolean | string | number | RpcJson[] | { /** 可序列化字段。 */ [key: string]: RpcJson };
+/** 宿主按 SDK 作用域提供单条读写，禁止客户端跨作用域提交批次。 */
+export type RecordStore = Pick<StorageRecords, 'get' | 'list' | 'atomic'>;
 
 /** 每次调用在授权后构造，集合由宿主按首参数校验。 */
 export class Records {
   constructor(private readonly store: RecordStore) {}
+
+  /** 原子写入，不返回已有数据。 */
+  async set(table: string, id: string, value: RpcJson) {
+    await this.store.atomic([{ table, mutation: { type: 'set', key: key.parse(id), value: z.json().parse(value) } }]);
+    return true;
+  }
 
   /** 缺失的记录与值为 null 的记录不同。 */
   async get(table: string, id: string) {
@@ -28,6 +38,16 @@ export class Records {
 
 /** 目录只接收宿主本次授权后的数据，原生对象必须经过字段投影。 */
 export interface DirectorySource {
+  /** 已绑定调用者的项目文件读取，禁止传入宿主路径。 */
+  read_file?(id: string, path: string): Promise<string>;
+  /** 以真实 Agent 和项目身份调用允许的只读动作。 */
+  read_action?(agent: string, project: string, block: string, action: string, payload: RpcJson): Promise<unknown>;
+  /** 本次连接的公开权限摘要，不含 Token、账号或本机管理身份。 */
+  access?(): DirectoryAccess;
+  /** 已授权读取的群组身份；不含指令、成员或会话。 */
+  groups?(): Promise<readonly unknown[]>;
+  /** 已授权读取的服务摘要；不含账号、配置和可执行入口。 */
+  services?(): Promise<readonly unknown[]>;
   /** Only available after both the Agent and project have been authorized. */
   create_work?(agent_id: string, workspace_id: string, kind: string): Promise<unknown>;
   /** 当前可见的 Agent 集合。 */
@@ -39,9 +59,37 @@ export interface DirectorySource {
   /** 不存在或不可见时统一返回 null。 */
   agent(id: string): Promise<unknown>;
   /** 未启用项目目录时返回 null，区别于空集合。 */
-  workspaces(): Promise<readonly unknown[] | null>;
+  workspaces?(): Promise<readonly unknown[] | null>;
 }
 const agent_summary = z.object({ id: z.string(), name: z.string(), role: z.array(z.string()).optional(), description: z.string() });
+/** 公开目录只公布具有独立 City 权限的操作；私有管理名不能进入此映射。 */
+const directory_sources = {
+  'agents.create': { source: 'create_agent', local: 'agent.create' },
+  'blocks.list': { source: 'blocks', local: 'city.blocks' },
+  'workspaces.list': { source: 'workspaces', local: rpc_operation },
+  'groups.list': { source: 'groups', local: rpc_operation },
+  'town.services.catalog': { source: 'services', local: rpc_operation },
+} as const satisfies Record<typeof city_token_permissions[number], {
+  /** 网络宿主实际安装的公开数据源。 */
+  source: keyof DirectorySource;
+  /** 本机 SDK 使用的管理通道操作；仅用于本机匹配，绝不返回给远程。 */
+  local: string;
+}>;
+
+/** 嵌入式 City 自带全部目录实现，独立 City 按握手声明筛选。 */
+export function local_directory_methods(methods?: readonly string[]) {
+  return city_token_permissions.filter(name => !methods || methods.includes(directory_sources[name].local));
+}
+
+const grants = z.object({ permissions: z.array(z.enum(city_token_permissions)), workspaces: z.array(key), records: z.array(scope_name),
+  records_write: z.array(scope_name).optional(), files: z.array(key).optional(),
+  actions: z.array(z.strictObject({ block: key, action: key })).optional(),
+});
+/** 能力是调用时的提示，服务端始终以当前策略再次核权。 */
+export type DirectoryAccess = z.infer<typeof grants>;
+const access = grants.extend({ available_methods: z.array(z.enum(city_token_permissions)).optional() });
+const group_summary = z.object({ id: key, name: z.string() });
+const service_summary = z.object({ downtown_id: key, id: key, name: z.string(), description: z.string().nullable() });
 const agent_identity = z.strictObject({
   id: z.string().max(128).regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),
   name: z.string().trim().min(1).max(256), description: z.string().max(4096),
@@ -67,6 +115,20 @@ function describe_agent(value: unknown) {
 /** 同一 City 的目录共用稳定地址，不能通过它取得原生对象或本机管理权限。 */
 export class Directory {
   constructor(private readonly source: DirectorySource) {}
+  async capabilities(): Promise<z.infer<typeof access>> {
+    if (!this.source.access) throw Error('Capabilities unavailable');
+    const granted = grants.parse(this.source.access());
+    const available_methods = city_token_permissions.filter(name => typeof this.source[directory_sources[name].source] === 'function');
+    return { ...granted, available_methods };
+  }
+  async list_groups() {
+    if (!this.source.groups) throw Error('Group directory unavailable');
+    return z.array(group_summary).parse(await this.source.groups());
+  }
+  async list_services() {
+    if (!this.source.services) throw Error('Service directory unavailable');
+    return z.array(service_summary).parse(await this.source.services());
+  }
   async create_agent(id: string, name: string, description: string) {
     if (!this.source.create_agent) throw Error('Agent creation unavailable');
     return describe_agent(await this.source.create_agent(agent_identity.parse({ id, name, description })));
@@ -81,7 +143,7 @@ export class Directory {
     return item == null ? null : describe_agent(item);
   }
   async list_workspaces() {
-    const items = await this.source.workspaces();
+    const items = await this.source.workspaces?.();
     return items?.map(item => {
       const { id, name } = project_summary.parse(item);
       return { id, ...(name === undefined ? {} : { name }) };
@@ -91,6 +153,9 @@ export class Directory {
 
 /** 客户端和宿主按同一字段集合读取目录；新增方法必须声明其返回边界。 */
 export const directory_results = {
+  capabilities: access,
+  list_groups: z.array(group_summary),
+  list_services: z.array(service_summary),
   create_agent: agent_summary,
   list_blocks: z.array(block_summary).nullable(),
   list_agents: z.array(agent_summary),
@@ -101,12 +166,26 @@ export const directory_results = {
 /** A project reference carries an ID, never a path or a private Agent workspace. */
 export const project_id = z.string().min(1).max(256).regex(/^(?!agent-main:)[^/\\\0]+$/);
 const work_identity = z.object({
-  id: key, type: z.literal('work'), kind: key, workspace_id: project_id,
+  id: key, type: z.literal('work'), kind: key, workspace_id: project_id, message_count: z.number().int().nonnegative(),
 });
 
 /** Host transactions return only the committed identity. No executor or location crosses the boundary. */
+export const project_file_limit = 180 * 1024;
 export class Project {
-  constructor(private readonly id: string, private readonly source: DirectorySource) {}
+  constructor(private readonly id: string, private readonly source: Pick<DirectorySource, 'create_work' | 'read_file' | 'read_action'>) {}
+
+  /** 返回受限大小的二进制文件，base64 不依赖传输环境。 */
+  async read_file(relative_path: string) {
+    if (!this.source.read_file) throw Error('File unavailable');
+    const name = key.parse(relative_path);
+    if (name !== name.trim() || !/^[^/\\:\0]+$/u.test(name) || name === '.' || name === '..') throw Error('Invalid file name');
+    return this.source.read_file(this.id, name);
+  }
+
+  async read_action(agent: string, block: string, action: string, payload: RpcJson) {
+    if (!this.source.read_action) throw Error('Action unavailable');
+    return z.json().parse(await this.source.read_action(key.parse(agent), this.id, key.parse(block), key.parse(action), payload));
+  }
 
   async create_work(agent_id: string, kind: string) {
     if (!this.source.create_work) throw Error('Project unavailable');
@@ -115,15 +194,53 @@ export class Project {
     return session;
   }
 }
-export const project_results = { create_work: work_identity };
+export const project_results = { create_work: work_identity, read_file: z.string().max(project_file_limit * 4 / 3), read_action: z.json() };
+
+/** Session 身份由连接传递，宿主必须与当前持久记录逐项比对，不能用作授权凭据。 */
+export const session_address = z.strictObject({
+  agent: key, session_id: key, type: z.enum(['chat', 'work']), expected_kind: key, expected_workspace_id: key,
+});
+export type SessionAddress = z.infer<typeof session_address>;
+const receipt = z.object({
+  accepted: z.boolean(), completed: z.boolean(), turn_id: key.nullable(), request_id: key,
+  execution_state: z.enum(['completed', 'not_found', 'running', 'interrupted']),
+  session_address: z.object({ agent_id: key, type: z.enum(['chat', 'work']), session_id: key }),
+});
+const branch = z.object({
+  id: key, type: z.enum(['chat', 'work']), kind: key, workspace_id: key, message_count: z.number().int().nonnegative(),
+});
+const submission = z.object({ request_id: key, turn_id: key });
+
+/** 作用于已授权的活动会话。只接受公开签名，禁止透传管理命令、连接身份与模型配置。 */
+export class SessionCommands {
+  constructor(private readonly invoke: (method: keyof SessionCommands, input: Record<string, unknown>) => Promise<unknown>) {}
+
+  /** 仅返回受理身份，不订阅执行流。 */
+  async send(message: string, request_id: string) {
+    return submission.parse(await this.invoke('send', { message, request_id: key.parse(request_id), no_wait: true }));
+  }
+  /** 公开回执不带执行结果正文；正文只能通过有权访问的历史读取。 */
+  async receipt(request_id: string) {
+    return receipt.parse(await this.invoke('receipt', { request_id: key.parse(request_id) }));
+  }
+  /** 仅允许从指定消息分支，不开放替换源历史。 */
+  async fork(message_id: string, title?: string) {
+    return branch.parse(await this.invoke('fork', { message_id: key.parse(message_id), title }));
+  }
+}
+export const session_results = { send: submission, receipt, fork: branch } satisfies {
+  [K in keyof SessionCommands]: z.ZodType<Awaited<ReturnType<SessionCommands[K]>>>
+};
 
 /** SDK 公开资源类型。新增普通方法只需修改对应视图。 */
 export interface Resources {
   /** 当前 City 的公开目录。 */
   directory: Directory;
+  /** 由宿主重新确认归属的活动会话。 */
+  session: SessionCommands;
   /** Work creation in an explicitly selected project. */
   project: Project;
-  /** 由应用命名空间定位的只读记录。 */
+  /** 应用命名空间内分别授权的记录读写。 */
   records: Records;
 }
 

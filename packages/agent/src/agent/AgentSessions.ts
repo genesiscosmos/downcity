@@ -7,6 +7,7 @@
  * - Session 对象创建细节集中在这里，避免 facade 和 lifecycle 重复依赖 Session 构造逻辑。
  */
 
+import type { AgentArchiveEntry, AgentArchiveVersion } from "@/types/agent/SessionTypes.js";
 import type { Agent } from "@/agent/Agent.js";
 import { read_result_session } from "@/session/storage/ReadResultSession.js";
 import { SessionLifecycle } from "./SessionLifecycle.js";
@@ -766,6 +767,19 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
     return await this.resolve_session_context().store.list_archived_sessions(input);
   }
 
+  /** 列举所有类别的归档，用于确认清理范围。 */
+  async archive_entries(): Promise<AgentArchiveEntry[]> {
+    return this.resolve_session_context().store.archive_entries();
+  }
+
+  /** 恢复指定版本及同次归档的后代；提交后通知目录观察者，不启动执行器。 */
+  async restore(session_id: string, archived_at: number): Promise<string[]> {
+    const restored = await this.lifecycle.archive(() =>
+      this.resolve_session_context().store.restore_archive(session_id, archived_at));
+    if (restored.length) this.notify_directory_changed();
+    return restored;
+  }
+
   /** 精确读取归档记录，只取得历史能力，不恢复执行或模型。 */
   async read_archived(session_id: string): Promise<import("@/types/store/SessionReadView.js").SessionReadView> {
     return await this.resolve_session_context().store.read_archived_session(session_id);
@@ -781,8 +795,8 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   /**
    * 永久清空已归档 session。
    */
-  async clean_archive(): Promise<AgentCleanArchiveResult> {
-    const result = await this.lifecycle.clean_archive(() => this.resolve_session_context().store.clean_archive());
+  async clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult> {
+    const result = await this.lifecycle.clean_archive(() => this.resolve_session_context().store.clean_archive(expected));
     this.notify_directory_changed();
     return result;
   }

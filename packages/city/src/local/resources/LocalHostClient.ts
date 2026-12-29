@@ -10,6 +10,8 @@ import { request_management, MANAGEMENT_VERSION } from "./ManagementChannel.js";
 import { get_root_identity, resolve_resource_root } from "./RootLease.js";
 import { ResourceError } from "./ResourceError.js";
 
+import { incompatible_runtime, inspect_runtime } from '../../city/rpc/Protocol.js';
+
 const default_transport: LocalHostTransport = { discover: read_city_host_state, request: request_management };
 
 /** 一次实例握手绑定一个客户端；宿主重启后的新实例须由调用方明确重新发现连接。 */
@@ -18,10 +20,23 @@ export class LocalHostClient {
   private readonly pending = new Set<Promise<unknown>>();
   private close_promise?: Promise<void>;
 
-  private constructor(readonly root_path: string, readonly state: Readonly<CityHostState>, readonly capabilities: readonly string[], private readonly transport: LocalHostTransport, private readonly caller_signal?: AbortSignal) {}
+  private constructor(readonly runtime: ReturnType<typeof inspect_runtime>, readonly root_path: string, readonly state: Readonly<CityHostState>, readonly available_methods: readonly string[], readonly grants: readonly string[], private readonly transport: LocalHostTransport, private readonly caller_signal?: AbortSignal) {}
+
+  /** Backward-compatible alias; host availability is separate from caller grants. */
+  get capabilities(): readonly string[] { return this.available_methods; }
 
   /** 只在明确没有宿主时返回 null；故障不能被解释为离线。 */
   static async connect(options: LocalHostClientOptions = {}): Promise<LocalHostClient | null> {
+    const client = await LocalHostClient.inspect(options);
+    if (client && !client.runtime.compatible) {
+      await client.close();
+      throw incompatible_runtime();
+    }
+    return client;
+  }
+
+  /** 诊断不要求业务契约兼容；不兼容时 request 只接受显式停止。 */
+  static async inspect(options: LocalHostClientOptions = {}): Promise<LocalHostClient | null> {
     if (options.abort_signal?.aborted) throw new ResourceError("cancelled", "Client cancelled before host discovery", 130);
     const root_path = resolve_resource_root(options.root_path);
     const transport = options.transport ?? default_transport;
@@ -30,14 +45,22 @@ export class LocalHostClient {
     if (!discovered) return null;
     const identity = get_root_identity(root_path);
     if (discovered.root_identity !== identity) throw new ResourceError("host_identity_mismatch", "Discovered City belongs to another data root", 5);
-    if (discovered.state !== "ready" || discovered.management_version !== MANAGEMENT_VERSION || !discovered.management_endpoint) throw new ResourceError("host_unreachable", "Current City host has no accessible ready management channel", 5);
+    if (discovered.management_version !== MANAGEMENT_VERSION) throw new ResourceError('management_incompatible', 'City management protocol incompatible. Update City or the SDK.', 5);
+    if (discovered.state !== "ready" || !discovered.management_endpoint) throw new ResourceError("host_unreachable", "Current City host has no accessible ready management channel", 5);
     const response = await transport.request(discovered, root_path, "handshake", {}, options.handshake_timeout_ms ?? 5000, options.abort_signal);
     if (options.abort_signal?.aborted) throw new ResourceError("cancelled", "Client cancelled during host handshake", 130);
     if (!response || typeof response !== "object" || Array.isArray(response)) throw new ResourceError("host_identity_mismatch", "City returned an invalid handshake", 5);
-    const handshake = response as CityHostState;
+    const handshake = response as CityHostState & {
+      /** 仅来自已认证握手，不读取共享发现文件。 */
+      grants?: unknown;
+      /** 业务协议与产物标识，缺失时只能诊断。 */ runtime?: unknown;
+    };
     if (handshake.instance_id !== discovered.instance_id || handshake.root_identity !== identity || handshake.owner !== discovered.owner || handshake.pid !== discovered.pid || handshake.management_version !== MANAGEMENT_VERSION || handshake.state !== "ready") throw new ResourceError("host_identity_mismatch", "City identity changed during handshake", 5);
-    if (!Array.isArray(handshake.capabilities) || handshake.capabilities.some((capability) => typeof capability !== "string" || !capability.trim())) throw new ResourceError("capability_missing", "Current City host returned no valid capability directory", 5);
-    const client = new LocalHostClient(root_path, Object.freeze({ ...discovered }), Object.freeze([...new Set(handshake.capabilities)]), transport, options.abort_signal);
+    const available_methods = handshake.available_methods ?? handshake.capabilities;
+    if (!Array.isArray(available_methods) || available_methods.some((capability) => typeof capability !== "string" || !capability.trim())) throw new ResourceError("capability_missing", "Current City host returned no valid capability directory", 5);
+    const grants = handshake.grants ?? [];
+    if (!Array.isArray(grants) || grants.some(value => typeof value !== 'string' || !value.trim())) throw new ResourceError('capability_missing', 'Invalid management grants', 5);
+    const client = new LocalHostClient(inspect_runtime(handshake.runtime), root_path, Object.freeze({ ...discovered }), Object.freeze([...new Set(available_methods)]), Object.freeze([...new Set(grants)]), transport, options.abort_signal);
     client.require_capabilities(options.required_capabilities ?? []);
     return client;
   }
@@ -62,6 +85,7 @@ export class LocalHostClient {
 
   private async request(method: string, input: Record<string, unknown>, options: LocalHostCallOptions, watch?: LocalWatch): Promise<unknown> {
     if (this.controller.signal.aborted) throw new ResourceError("client_closed", "City client connection is closed", 5);
+    if (!this.runtime.compatible && method !== 'city.stop') throw incompatible_runtime();
     this.require_capabilities([method]);
     const signals = [this.controller.signal, this.caller_signal, options.abort_signal].filter((signal): signal is AbortSignal => Boolean(signal));
     const signal = AbortSignal.any(signals);

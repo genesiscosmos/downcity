@@ -2,8 +2,12 @@
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
+import { ResourceError } from '../../local/resources/ResourceError.js';
 import { max_bytes, type Call } from './Kernel.js';
 
+import { contracts, compatible, incompatible_runtime } from './Protocol.js';
+
+const protocol_header = 'x-downcity-contracts';
 const path = '/rpc';
 const max_pending = 64;
 const sequence = z.number().int().positive();
@@ -13,6 +17,7 @@ const reply = z.strictObject({ seq: sequence, result: z.unknown().optional(), er
 /** 挂载到已有 HTTP 监听器，不单独占用端口。浏览器跨源升级默认关闭。 */
 export function attach_rpc(server: Server, invoke: (request: Request, input: unknown) => Promise<unknown>) {
   const sockets = new WebSocketServer({ noServer: true, maxPayload: max_bytes, perMessageDeflate: false });
+  sockets.on('headers', headers => headers.push(`${protocol_header}: ${JSON.stringify(contracts)}`));
   server.on('upgrade', (req, socket, head) => {
     if (req.url !== path || req.headers.origin || !req.headers.host) return socket.destroy();
     const headers = new Headers();
@@ -56,7 +61,9 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
   function disconnect(peer: WebSocket) {
     if (peer !== current) return;
     current = undefined;
-    for (const finish of pending.values()) finish(Error('RPC connection closed'));
+    for (const finish of pending.values()) finish(signal.aborted
+      ? new ResourceError('cancelled', 'RPC cancelled', 130, false, { outcome: 'unknown' })
+      : new ResourceError('host_unreachable', 'RPC connection closed', 5, true, { outcome: 'unknown' }));
     peer.terminate();
   }
   signal.addEventListener('abort', () => { if (current) disconnect(current); }, { once: true });
@@ -67,7 +74,20 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
     });
     current = peer;
     const queue = new Map<number, string>();
+    // 校验升级响应后才发送排队请求。每次重新连接都验证，不增加业务往返。
+    let accepted = false;
+    peer.on('upgrade', response => {
+      const header = response.headers[protocol_header];
+      try { accepted = typeof header === 'string' && compatible(JSON.parse(header)); }
+      catch { accepted = false; }
+    });
     peer.on('open', () => {
+      if (peer !== current) return;
+      if (!accepted) {
+        for (const finish of pending.values()) finish(incompatible_runtime(true));
+        disconnect(peer);
+        return;
+      }
       for (const [seq, payload] of queue) if (pending.has(seq)) peer.send(payload);
       queue.clear();
     });
@@ -75,7 +95,7 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
       if (peer !== current) return;
       try {
         const { seq, error, result } = reply.parse(JSON.parse(raw.toString()));
-        pending.get(seq)?.(error ? Error(error) : undefined, result);
+        pending.get(seq)?.(error !== undefined ? new ResourceError('resource_unavailable', 'RPC request unavailable', 5) : undefined, result);
       } catch { disconnect(peer); }
     });
     peer.on('error', () => disconnect(peer));
@@ -84,15 +104,15 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
   }
   let connection: ReturnType<typeof connect> | undefined;
   return async input => {
-    signal.throwIfAborted();
-    if (pending.size >= max_pending) throw Error('RPC queue full');
+    if (signal.aborted) throw new ResourceError('cancelled', 'RPC cancelled', 130);
+    if (pending.size >= max_pending) throw new ResourceError('resource_busy', 'RPC queue full', 4, true);
     const seq = ++counter;
     const payload = JSON.stringify({ seq, input });
-    if (Buffer.byteLength(payload) > max_bytes) throw Error('RPC request too large');
+    if (Buffer.byteLength(payload) > max_bytes) throw new ResourceError('frame_too_large', 'RPC request too large', 2);
     if (!current || !connection) connection = connect();
     const { peer, queue } = connection;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => pending.get(seq)?.(Error('RPC timeout')), 15000);
+      const timer = setTimeout(() => pending.get(seq)?.(new ResourceError('operation_timeout', 'RPC timeout', 7, false, { outcome: 'unknown' })), 15000);
       pending.set(seq, (error, result) => {
         clearTimeout(timer);
         pending.delete(seq);

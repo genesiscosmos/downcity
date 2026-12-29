@@ -42,7 +42,7 @@ export function registerGatewayCommands(
     .option("--host <host>", "City HTTP listen host", "127.0.0.1")
     .option("--port <port>", "City HTTP port", parsePort, 5314)
     .option("--rpc-port <port>", "City RPC port", parsePort, 15314);
-  add_city_options(program.command("on").description("启动 CLI City 宿主"))
+  add_city_options(program.command("on").alias("start").description("启动 CLI City 宿主"))
     .option("--foreground [enabled]", "在当前终端前台运行", parseBoolean)
     .action(createVersionBanner(context.version, async (options: {
       host?: string;
@@ -52,7 +52,7 @@ export function registerGatewayCommands(
       /** 显式生命周期数据根。 */
       root?: string;
     }) => await run_root_lifecycle(options.root, async () => await city_on(to_city_options(options)))));
-  program.command("off").description("停止 CLI City 宿主")
+  program.command("off").alias("stop").description("停止 CLI City 宿主")
     .option("--root <path>", "City data root")
     .action(createVersionBanner(context.version, async (options: { /** 显式生命周期数据根。 */ root?: string }) => await run_root_lifecycle(options.root, city_off)));
   add_city_options(program.command("restart").description("重启 CLI City 宿主"))

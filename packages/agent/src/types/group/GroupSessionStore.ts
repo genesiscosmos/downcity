@@ -6,6 +6,8 @@ import type { FileSystem } from "@downcity/type";
 
 /** GroupSession 的持久化元数据。 */
 export interface GroupSessionHistoryMeta {
+  /** 最近一次归档的毫秒时间，恢复后保留以确保再归档版本递增。所在目录决定归档状态。 */
+  readonly last_archived_at?: number;
   /** 正在交付的批次。恢复时仅核对已保存的结果，不盲目重做可能有副作用的任务。 */
   readonly delivery?: {
     /** 对应决策记录的唯一标识。 */
@@ -123,8 +125,10 @@ export interface GroupSessionStore {
   list_archived_session_metadata(): Promise<GroupSessionHistoryMeta[]>;
   /** 删除归档区中的指定 Session。 */
   remove_archived_session(session_id: string): Promise<boolean>;
-  /** 永久清空归档区。 */
-  clean_archive(): Promise<GroupSessionCleanArchiveResult>;
+  /** 版本匹配且活动区没有同名记录时迁回原目录。 */
+  restore_session(session_id: string, archived_at: number): Promise<string[]>;
+  /** 仅删除确认时的归档版本；省略时清空归档区。 */
+  clean_archive(expected?: readonly GroupSessionArchiveResult[]): Promise<GroupSessionCleanArchiveResult>;
   /**
    * 永久删除当前 Group 的**全部** GroupSession 数据（活动区 + 归档区）。
    *

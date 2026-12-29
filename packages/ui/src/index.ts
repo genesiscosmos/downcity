@@ -155,7 +155,7 @@ export { ButtonGroup } from "./components/button-group";
 export { use_selection_indicator, selection_indicator_class_name, selection_indicator_control_class_name } from "./lib/use-selection-indicator";
 export type { ThemeColors, SurfaceColors, NeutralColorKey, SemanticColorKey } from "./types/theme-colors";
 export type { SurfaceDefaults, SurfaceProviderProps } from "./types/surface";
-export { SurfaceProvider } from "./components/surface-provider";
+export { downcity_surfaces, SurfaceProvider } from "./components/surface-provider";
 export { ThemeContainer, use_theme_portal_container } from "./components/theme-container";
 export type { AccordionProps, AccordionTriggerProps } from "./components/accordion";
 export { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "./components/accordion";
@@ -360,6 +360,8 @@ export { SessionErrorRecovery } from "./components/session-error-recovery";
 export type { ChatRecoveryProps, SessionErrorRecoveryProps } from "./types/chat-recovery";
 
 // Application layout primitives own presentation while hosts retain state and geometry.
+export { BayBarTabStrip, type BayBarTabStripProps } from "./components/shell/baybar-tab-strip";
+export { BayBarTabItem, type BayBarTabItemProps } from "./components/shell/baybar-tab-item";
 export { Layout } from "./components/layout";
 export type {
   LayoutMode, LayoutProps, LayoutPanelProps, LayoutSidebarProps, LayoutMainProps,
@@ -370,3 +372,6 @@ export type { WindowFrameProps } from "./types/window-frame";
 
 export { SourcePreview } from "./components/source-preview";
 export type { SourcePreviewFile, SourcePreviewProps } from "./types/source-preview";
+
+export { use_shell_layout } from "./components/shell/use-shell-layout";
+export type { ShellGeometry } from "./types/shell-geometry";

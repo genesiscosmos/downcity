@@ -1,5 +1,6 @@
 /** 本机管理通道的文件操作。只借用当前登记的 SSH 实例，本机写入限定根目录 README。 */
 import { SshWorkspace } from '@downcity/workspace-ssh';
+import { project_file_limit } from '../../city/rpc/Resources.js';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
@@ -39,6 +40,29 @@ export class WorkspaceFiles {
     const workspace = await host.resolve_workspace(config);
     if (!(workspace instanceof SshWorkspace) || workspace.id !== config.workspace_id) throw new Error('SSH Workspace unavailable');
     return workspace.files;
+  }
+
+  /** 公开 RPC 仅读取项目根目录的普通文件，限制在单帧内，不跟随符号链接。 */
+  async read_project_file(id: string, name: string) {
+    require_resource_value(/^[^/\\:\0]+$/u.test(name) && name !== '.' && name !== '..', 'Expected a project file name');
+    const limit = project_file_limit;
+    return this.use(id, async config => {
+      if (config.source) {
+        const bytes = await (await this.ssh(config)).read_file_bounded(name, limit);
+        require_resource_value(bytes.length <= limit, 'File too large');
+        return bytes.toString('base64');
+      }
+      if (!constants.O_NOFOLLOW || !path.isAbsolute(config.workspace_path)) throw Error('File access unavailable');
+      const file = await open(path.join(config.workspace_path, name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      try {
+        const info = await file.stat();
+        require_resource_value(info.isFile() && info.nlink === 1 && info.size <= limit, 'Expected a bounded regular file');
+        const buffer = Buffer.alloc(info.size + 1);
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+        require_resource_value(bytesRead === info.size, 'File changed during read');
+        return buffer.subarray(0, bytesRead).toString('base64');
+      } finally { await file.close(); }
+    });
   }
 
   /** 不返回远端绝对路径。 */

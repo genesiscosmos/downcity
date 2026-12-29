@@ -1,4 +1,4 @@
-/** 收件箱首页和独立事项标签：共享公开快照，各自持有筛选或选中事项。 */
+/** 收件箱首页和独立事项标签：首页保留筛选和游标，详情按稳定键读取。 */
 import { Inbox_directory } from "./InboxDirectory.js";
 import { useEffect, useMemo, useState } from "react";
 import type { BlockMainviewComponentProps, BlockViewComponentProps } from "@downcity/city/block/react";
@@ -19,14 +19,16 @@ interface InboxProps {
 /** 首页只提供集合。 */
 export function NotificationMainview(props: BlockMainviewComponentProps & InboxProps) {
   use_inbox(props.store, props);
-  const [filter, set_filter] = useState("all");
+  const filter = props.store.current_filter;
+  const set_filter = (value: string) => props.store.navigate("filter", value);
   return <Inbox_directory {...props} filter={filter} set_filter={set_filter} />;
 }
 
 /** 当前标签只跟踪输入指定的事项，待处理请求消失后仍能在原位说明结果。 */
-export function InboxEntryView({ store, options, ...props }: BlockViewComponentProps & InboxProps) {
+export function InboxEntryView({ store: _directory, options, ...props }: BlockViewComponentProps & InboxProps) {
+  const entry_key = String(props.input.entry_key);
+  const store = useMemo(() => new InboxStore(undefined, entry_key), [entry_key]);
   const { state } = use_inbox(store, props);
-  const entry_key = props.input.entry_key;
   const [previous, set_previous] = useState<InboxEntry>();
   const current = useMemo(() => inbox_entries(state.data, "all").find((entry) => entry.key === entry_key), [state.data, entry_key]);
   useEffect(() => {

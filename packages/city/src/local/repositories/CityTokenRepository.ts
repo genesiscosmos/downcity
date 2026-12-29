@@ -14,6 +14,9 @@ import type { CityTokenConfig, CityTokenRow, CityTokenSummary, IssuedCityToken }
 const grants_schema = z.strictObject({
   workspaces: z.array(z.string().regex(/^[^\s\0]+$/).refine(id => !id.startsWith('agent-main:'))),
   records: z.array(scope_name),
+  records_write: z.array(scope_name).optional(),
+  files: z.array(z.string().regex(/^[a-z0-9][a-z0-9_:-]*$/).refine(id => !id.startsWith('agent-main:'))).optional(),
+  actions: z.array(z.strictObject({ block: z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/), action: z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/) })).optional(),
 });
 
 /** 在外部连接拥有的 SQLite 上管理 City 凭据。 */
@@ -39,10 +42,10 @@ export class CityTokenRepository {
   /** 只校验显式提交的授权，省略时由 SQL 保留当前值。 */
   private encode_grants(input: CityTokenGrants): string {
     const grants = grants_schema.parse(input);
-    for (const id of grants.workspaces) {
+    for (const id of [...grants.workspaces, ...grants.files ?? []]) {
       if (!this.registered(id)) throw new Error(`Workspace not registered: ${id}`);
     }
-    return JSON.stringify({ workspaces: [...new Set(grants.workspaces)], records: [...new Set(grants.records)] });
+    return JSON.stringify({ ...grants, workspaces: [...new Set(grants.workspaces)], records: [...new Set(grants.records)] });
   }
 
   /** 签发后只返回一次随机明文，其他 API 无法恢复。 */
@@ -101,14 +104,30 @@ export class CityTokenRepository {
   }
 
   /** 两种本机启动入口使用相同的 City 权限策略，目录只认证一次。 */
-  http_permissions(): Pick<import('../../city/transport/types/CityHttpRuntime.js').CityHttpRuntimeOptions, 'authorize_agent_create' | 'authorize_directory' | 'authorize_workspace_use' | 'authorize_records'> {
+  http_permissions(): Pick<import('../../city/transport/types/CityHttpRuntime.js').CityHttpRuntimeOptions, 'describe_access' | 'authenticate_directory' | 'authorize_agent_create' | 'authorize_directory' | 'authorize_workspace_use' | 'authorized_projects' | 'authorize_records' | 'authorize_records_write' | 'authorize_action'> {
     return {
+      describe_access: request => {
+        const token = this.authenticate(request.headers.get('authorization') ?? undefined);
+        return { ...token.grants, ...(token.grants.files ? { files: token.grants.files.filter(id => this.registered(id)) } : {}), permissions: token.permissions, workspaces: token.grants.workspaces.filter(id => this.registered(id)), records: token.grants.records };
+      },
+      authenticate_directory: request => { this.authenticate(request.headers.get('authorization') ?? undefined); },
+      authorized_projects: (request, agent_id) => {
+        const token = this.authorize(request.headers.get('authorization') ?? undefined, agent_id);
+        return token.grants.workspaces.filter(id => this.registered(id));
+      },
       authorize_workspace_use: ({ request, workspace_id, agent_id }) => {
         try {
           const token = this.authorize(request.headers.get('authorization') ?? undefined, agent_id);
           return token.grants.workspaces.includes(workspace_id) && this.registered(workspace_id);
         } catch { return false; }
       },
+      authorize_action: (request, block, action, agent, project) => {
+        const { grants } = this.authorize(request.headers.get('authorization') ?? undefined, agent);
+        return this.registered(project) && grants.workspaces.includes(project)
+          && grants.actions?.some(item => item.block === block && item.action === action) === true;
+      },
+      authorize_records_write: ({ request, scope }) => this.authenticate(request.headers.get('authorization') ?? undefined)
+        .grants.records_write?.includes(scope) === true,
       authorize_records: ({ request, scope }) => {
         try {
           const token = this.authenticate(request.headers.get('authorization') ?? undefined);

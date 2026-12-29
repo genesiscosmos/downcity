@@ -1,6 +1,6 @@
 /** 不依赖仓储的资源参数预检，在获取写租约或创建 root 之前完成。 */
 import { is_model_reference } from '@downcity/type';
-import { is_agent_session_prompt_input_empty } from '@downcity/agent';
+import { has_session_answer_identity, is_agent_session_prompt_input_empty } from '@downcity/agent';
 import { require_agent_id, require_workspace_id, require_resource_value } from "./ResourceError.js";
 
 /** 只校验可确定的语法；资源存在性、CAS 与引用必须留在用例事务内检查。 */
@@ -95,8 +95,7 @@ export function require_session_message(value: unknown): asserts value is string
 /** 群聊和单人会话共用同一份原始交互身份约束。 */
 export function require_interaction_answer(value: unknown): void {
   const answer = value as Record<string, unknown> | undefined;
-  require_resource_value(answer && typeof answer === "object" && answer.response && typeof answer.response === "object"
-    && [answer.interaction_id, answer.expected_turn_id, answer.expected_request].every(value => typeof value === "string" && value.trim()),
+  require_resource_value(answer?.response && typeof answer.response === 'object' && has_session_answer_identity(answer),
     "Interaction, original Turn, request snapshot and response required");
 }
 

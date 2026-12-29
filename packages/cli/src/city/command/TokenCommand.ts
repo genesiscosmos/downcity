@@ -1,4 +1,5 @@
 /** City 级 Token 命令及交互式管理；列表不展示凭据，签发时只展示一次明文。 */
+import { city_token_permissions } from "@downcity/city/local";
 import type { Command } from "commander";
 import { ResourceClient } from "../resources/ResourceClient.js";
 import { collect_token_config, confirm_token_config, interactive_token_edit, select_token, token_question } from "./TokenInteraction.js";
@@ -55,8 +56,11 @@ export function register_city_token_command(program: Command): void {
     .option("--name <name>", "凭据名称")
     .option("--agents <ids>", "逗号分隔的 Agent IDs")
     .option("--all-agents", "允许全部现有和未来 Agents")
-    .option("--permissions <operations>", "City 权限，逗号分隔 agents.create、blocks.list、workspaces.list；none 清空")
-    .option("--workspaces <ids>", "允许创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--permissions <operations>", `City 权限，逗号分隔 ${city_token_permissions.join("、")}；none 清空`)
+    .option("--workspaces <ids>", "允许访问和创建 Work Session 的非私有登记项目 ID，逗号分隔；none 清空")
+    .option("--files <ids>", "允许读取根目录文件的项目 ID，逗号分隔；none 清空")
+    .option("--records-write <scopes>", "允许写入的 Records scope，逗号分隔；none 清空")
+    .option("--actions <pairs>", "免审批只读 block:action，逗号分隔；none 清空")
     .option("--records <scopes>", "可读取 Records 的 scope，逗号分隔；none 清空")
     .option("--expires-at <iso>", "含时区的到期日期")
     .option("--never-expires", "永不过期")

@@ -68,6 +68,7 @@
     "./chat.css": "./src/chat.css",
     "./status-panel.css": "./src/status-panel.css",
     "./activity.css": "./src/activity.css",
+    "./surfaces.css": "./src/themes/downcity-surfaces.css",
     "./themes.css": "./src/themes/index.css",
     "./components.css": "./src/components.css",
     "./button.css": "./src/button.css",

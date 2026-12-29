@@ -1,5 +1,6 @@
 /** GroupSession 的公开领域类型：一次 Group 的独立群聊上下文。 */
 
+import type { GroupMessagePage, GroupMessagePageInput } from "./GroupSessionStore.js";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
 import type { GroupEvent, GroupMessage } from "./GroupEvent.js";
 import type { Agent } from "@/agent/Agent.js";
@@ -128,6 +129,18 @@ export interface GroupSessionContract {
 /** GroupSession 的公开实例类型。 */
 export interface GroupSession extends GroupSessionContract {}
 
+/** 归档列表摘要；时间与会话 ID 共同标识本次归档。 */
+export interface ArchivedGroupSessionSummary extends GroupSessionSummary {
+  /** 归档时间（毫秒）；未记录时间的存量归档使用创建时间。 */
+  readonly archived_at: number;
+}
+
+/** 清理确认时展示的单条归档。 */
+export interface GroupArchiveEntry extends GroupSessionArchiveResult {
+  /** 群聊标题；没有标题时使用预览或会话 ID。 */
+  title: string;
+}
+
 /** GroupSession 集合公开能力。 */
 export interface GroupSessions {
   /** 返回当前已加载的群聊，不创建、不恢复历史。 */
@@ -152,9 +165,15 @@ export interface GroupSessions {
    */
   archive(session_id: string): Promise<GroupSessionArchiveResult>;
   /** 列出已归档的群聊上下文摘要。 */
-  archived(input?: GroupSessionArchiveListInput): Promise<readonly GroupSessionSummary[]>;
-  /** 永久清空当前 Group 的全部归档。 */
-  clean_archive(): Promise<GroupSessionCleanArchiveResult>;
+  archived(input?: GroupSessionArchiveListInput): Promise<readonly ArchivedGroupSessionSummary[]>;
+  /** 返回所有 Workspace 的归档确认快照。 */
+  archive_entries(): Promise<GroupArchiveEntry[]>;
+  /** 只读分页，不初始化群聊或触发成员调度。 */
+  archived_messages(session_id: string, input?: GroupMessagePageInput): Promise<GroupMessagePage>;
+  /** 恢复指定归档版本，返回实际迁回活动区的会话 ID。 */
+  restore(session_id: string, archived_at: number): Promise<string[]>;
+  /** 仅删除确认快照中版本仍一致的归档；省略时清空全部。 */
+  clean_archive(expected?: readonly GroupSessionArchiveResult[]): Promise<GroupSessionCleanArchiveResult>;
   /**
    * 永久删除当前 Group 的全部群聊数据（活动区 + 归档区）。
    *

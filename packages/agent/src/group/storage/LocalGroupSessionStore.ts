@@ -121,16 +121,44 @@ export class LocalGroupSessionStore implements GroupSessionStore {
     if (!(await this.files.path_exists(source_path))) {
       throw new Error(`GroupSession "${resolved_session_id}" not found`);
     }
-    await this.session(resolved_session_id).read_metadata_readonly();
+    const data = this.session(resolved_session_id);
+    const metadata = await data.read_metadata_readonly();
+    // 版本随目录一起迁移，即使在同一毫秒恢复再归档，也不会复用旧确认。
+    const archived_at = Math.max(Date.now(), archive_time(metadata) + 1);
+    if (!Number.isSafeInteger(archived_at)) throw new Error("Invalid GroupSession archive time");
+    await data.write_metadata({ ...metadata, last_archived_at: archived_at });
     await this.files.ensure_directory(this.area_path("archived"));
     await this.files.move_path(source_path, target_path);
     // 运行时缓存指向的是活动区路径；搬迁后必须丢掉它，否则下次 `session()` 会拿到旧视图。
     this.sessions_by_id.delete(`active:${resolved_session_id}`);
-    return { session_id: resolved_session_id, archived_at: Date.now() };
+    return { session_id: resolved_session_id, archived_at };
   }
 
-  /** 永久清空归档区。 */
-  async clean_archive(): Promise<GroupSessionCleanArchiveResult> {
+  /** 只迁移目录，不启动成员会话；保留时间以便下次归档递增。 */
+  async restore_session(session_id: string, archived_at: number): Promise<string[]> {
+    const source = this.session_path(session_id, "archived");
+    const metadata = await this.session(session_id, "archived").read_metadata_readonly();
+    if (archive_time(metadata) !== archived_at) throw new Error("GroupSession archive changed");
+    if (await this.has_session(session_id)) throw new Error(`Active GroupSession "${session_id}" already exists`);
+    await this.files.ensure_directory(this.area_path("active"));
+    await this.files.move_path(source, this.session_path(session_id, "active"));
+    this.sessions_by_id.delete(`archived:${session_id}`);
+    return [session_id];
+  }
+
+  /** 显式快照只允许逐条删除匹配的版本，空快照不删除任何数据。 */
+  async clean_archive(expected?: readonly GroupSessionArchiveResult[]): Promise<GroupSessionCleanArchiveResult> {
+    if (expected !== undefined) {
+      const versions = new Map(expected.map(item => [item.session_id, item.archived_at]));
+      const removed_session_ids: string[] = [];
+      if (!versions.size) return { removed_session_ids };
+      for (const metadata of await this.list_archived_session_metadata()) {
+        const { session_id } = metadata;
+        if (versions.get(session_id) !== archive_time(metadata)) continue;
+        if (await this.remove_archived_session(session_id)) removed_session_ids.push(session_id);
+      }
+      return { removed_session_ids };
+    }
     const archived_path = this.area_path("archived");
     if (!(await this.files.path_exists(archived_path))) return { removed_session_ids: [] };
     const entries = await this.files.read_directory(archived_path);
@@ -138,6 +166,7 @@ export class LocalGroupSessionStore implements GroupSessionStore {
       .filter((entry) => entry.is_directory)
       .map((entry) => decode_session_id(entry.name));
     await this.files.remove_path(archived_path);
+    for (const id of removed_session_ids) this.sessions_by_id.delete(`archived:${id}`);
     return { removed_session_ids };
   }
 
@@ -196,6 +225,13 @@ export class LocalGroupSessionStore implements GroupSessionStore {
     this.sessions_by_id.delete(`${area}:${resolved_session_id}`);
     return existed;
   }
+}
+
+/** 存量归档没有记录搬迁时间，使用稳定的创建时间，避免标题或消息摘要更新改变版本。 */
+export function archive_time(metadata: GroupSessionHistoryMeta): number {
+  const time = metadata.last_archived_at ?? metadata.created_at;
+  if (!Number.isSafeInteger(time) || time < 0) throw new Error("Invalid GroupSession archive time");
+  return time;
 }
 
 function decode_session_id(input: string): string {

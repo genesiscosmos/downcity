@@ -25,7 +25,7 @@ export function resource_chat_sessions(client: ResourceClient, agent_id: string,
     if (workspace_id && input?.workspace_id && input.workspace_id !== workspace_id) throw new ResourceError("dependency_conflict", "Workspace differs from this chat context", 4);
     const result = await client.call("session.list", { agent: agent_id, type: resolve_type(input?.type), ...(workspace_id || input?.workspace_id ? { workspace: workspace_id ?? input?.workspace_id } : {}), ...(input?.limit !== undefined ? { limit: input.limit } : {}), ...(input?.cursor ? { cursor: input.cursor } : {}), ...(input?.query ? { query: input.query } : {}), ...(input?.kind ?? default_kind ? { kind: input?.kind ?? default_kind } : {}), archived });
     const page = result.data as SessionListData;
-    return { items: page.items.map(sdk_summary), total: page.total, has_more: page.has_more, ...(page.next_cursor ? { next_cursor: page.next_cursor } : {}) };
+    return { items: page.items, total: page.total, has_more: page.has_more, ...(page.next_cursor ? { next_cursor: page.next_cursor } : {}) };
   };
   return {
     create: async (input) => {
@@ -45,8 +45,17 @@ export function resource_chat_sessions(client: ResourceClient, agent_id: string,
       const remote = await sdk.get(session_id, type);
       return recoverable_chat_session(remote, client, agent_id);
     },
-    list: async (input) => await list(input, false),
-    archived: async (input) => await list(input, true),
+    list: async input => {
+      const page = await list(input, false);
+      return { ...page, items: page.items.map(sdk_summary) };
+    },
+    archived: async input => {
+      const page = await list(input, true);
+      return { ...page, items: page.items.map(item => {
+        if (typeof item.archived_at !== 'number') throw new ResourceError('dependency_conflict', 'Missing archive version', 4);
+        return { ...sdk_summary(item), archived_at: item.archived_at };
+      }) };
+    },
     archive: async (input) => {
       const type = resolve_type(input.type);
       const view = await client.call("session.get", { agent: agent_id, session_id: input.id, type });

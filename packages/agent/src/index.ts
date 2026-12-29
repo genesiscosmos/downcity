@@ -241,6 +241,7 @@ export type {
   AgentSessions,
   RemoteAgentSession,
 } from "./types/agent/SessionActor.js";
+export { session_control_fields, has_session_answer_identity, type AgentSessionControl, type AgentSessionAnswer } from "./session/SessionControl.js";
 export type { SessionProgramInput, SessionProgramRef, SessionProgramExecutor, SessionProgramResult, SessionProgramContext } from "@downcity/type";
 export type { AgentManagedSession } from "./types/session/SessionOptions.js";
 export type {

@@ -40,7 +40,9 @@ export interface CityHostState {
   management_endpoint?: string;
   /** 宿主当前生命周期阶段。 */
   state?: "starting" | "ready" | "stopping" | "failed";
-  /** 管理用例能力列表。 */
+  /** 当前宿主实际装配的方法列表。 */
+  available_methods?: string[];
+  /** 旧客户端使用的管理用例能力列表。 */
   capabilities?: string[];
 }
 
@@ -85,6 +87,7 @@ export async function read_city_host_state(root_path_input?: string): Promise<Ci
       ...(typeof value.root_identity === "string" ? { root_identity: value.root_identity } : {}),
       ...(typeof value.management_endpoint === "string" ? { management_endpoint: value.management_endpoint } : {}),
       ...(value.state ? { state: value.state } : {}),
+      ...(Array.isArray(value.available_methods) ? { available_methods: value.available_methods.filter((entry): entry is string => typeof entry === "string") } : {}),
       ...(Array.isArray(value.capabilities) ? { capabilities: value.capabilities.filter((entry): entry is string => typeof entry === "string") } : {}),
     };
   } catch (error) {

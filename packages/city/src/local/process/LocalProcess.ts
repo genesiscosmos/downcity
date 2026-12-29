@@ -10,11 +10,11 @@ import { resolve_resource_root, RootLease } from '../resources/RootLease.js';
 
 /** 只在写租约空闲时确认离线，避免将正在启动的目标误报成离线。 */
 export async function local_status(root_path: string): Promise<CityStatus> {
-  const client = await LocalHostClient.connect({ root_path });
+  const client = await LocalHostClient.inspect({ root_path });
   if (client) {
     const { pid, instance_id } = client.state;
     await client.close();
-    return { state: 'ready', pid, instance_id };
+    return { state: 'ready', pid, instance_id, runtime: client.runtime, owner: client.state.owner, started_at: client.state.started_at };
   }
   try { RootLease.acquire_read(resolve_resource_root(root_path)).release(); }
   catch (error) {
@@ -98,15 +98,18 @@ async function launch(root_path: string): Promise<void> {
 }
 
 /** 已打开的连接不能将停止请求转交给同目录的后继实例。 */
-export async function stop_local_city(root_path: string, existing?: LocalHostClient): Promise<void> {
-  const client = existing ?? await LocalHostClient.connect({ root_path });
-  if (!client) return;
+export async function stop_local_city(root_path: string, existing?: LocalHostClient, expected_instance?: string): Promise<void> {
+  const client = existing ?? await LocalHostClient.inspect({ root_path });
+  if (!client && !expected_instance) return;
   try {
+    if (!client || (expected_instance !== undefined && expected_instance !== client.state.instance_id)) {
+      throw new ResourceError('host_identity_mismatch', 'City changed before shutdown. Check city status.', 5);
+    }
     await client.call('city.stop');
     const deadline = Date.now() + 15000;
     while ((await read_city_host_state(root_path))?.instance_id === client.state.instance_id) {
       if (Date.now() >= deadline) throw new Error('Timed out waiting for City shutdown');
       await delay(50);
     }
-  } finally { if (!existing) await client.close(); }
+  } finally { if (!existing) await client?.close(); }
 }

@@ -1,10 +1,19 @@
 /** City 访问凭据：Agent 范围和 City 级业务权限独立，均不授予本机管理权。 */
-export const city_token_permissions = ['agents.create', 'blocks.list', 'workspaces.list'] as const;
+export const city_token_permissions = ['agents.create', 'blocks.list', 'workspaces.list', 'groups.list', 'town.services.catalog'] as const;
 /** 仅允许宿主已实现的公开操作。 */
 export type CityTokenPermission = typeof city_token_permissions[number];
 
 /** 按资源明确授予的权限，独立于目录可见性。 */
 export interface CityTokenGrants {
+  /** 仅允许原子写入这些 SDK 作用域，不隐含读取。 */
+  records_write?: string[];
+  /** 可读取已登记项目的相对文件；不授予写入或 Work 创建。 */
+  files?: string[];
+  /** 精确授权的只读动作，仍需 Agent 与项目身份。 */
+  actions?: Array<{
+    /** 已安装的 Block 名称。 */ block: string;
+    /** 允许的单个 Action 名称。 */ action: string;
+  }>;
   /** 允许在其中创建 Work 的已登记非私有项目 ID，仍受 Agent 范围限制。 */
   workspaces: string[];
   /** 允许读取的 SDK records 应用作用域，仅精确匹配。 */

@@ -4,12 +4,15 @@ import { named_methods, type AsyncKey } from '../transport/MethodBinding.js';
 import { manifest } from './Manifest.js';
 import type { Resources } from './Resources.js';
 
+/** 仅标识响应超限，避免依据业务异常文案判断失败阶段。 */
+export class RpcResultTooLarge extends Error {}
+
 const result_schema = z.object({ value: z.json().optional() });
 
 /** 本机和跨进程执行相同的结果约束。只在宿主计算一次业务结果大小。 */
-export function checked_result(value: unknown) {
+export function checked_result(value: unknown, byte_limit = max_bytes) {
   const result = result_schema.parse({ value });
-  if (Buffer.byteLength(JSON.stringify(result)) > max_bytes) throw Error('RPC result too large');
+  if (Buffer.byteLength(JSON.stringify(result)) > byte_limit) throw new RpcResultTooLarge('RPC result too large');
   return result;
 }
 
