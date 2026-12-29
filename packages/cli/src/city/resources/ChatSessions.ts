@@ -2,8 +2,8 @@
 import type { AgentSessions, RemoteAgentSession, AgentSessionSummary } from "@downcity/agent";
 import { ResourceError } from "@downcity/city/local";
 import { recoverable_chat_session } from "./TurnRecovery.js";
-import { ResourceClient } from "./ResourceClient.js";
-import type { SessionCreateData, SessionGetData, SessionListData } from "./ResourceResults.js";
+import { create_chat_session, ResourceClient } from "./ResourceClient.js";
+import type { SessionGetData, SessionListData } from "./ResourceResults.js";
 
 /** 把资源 DTO 的时间恢复为 SDK 视图，canonical 消息本身不经过此投影。 */
 function sdk_summary(item: SessionListData["items"][number]): AgentSessionSummary {
@@ -31,8 +31,7 @@ export function resource_chat_sessions(client: ResourceClient, agent_id: string,
     create: async (input) => {
       const type = resolve_type(input?.type);
       if (!workspace_id) throw new ResourceError("usage_error", "Choose a registered Workspace before creating a Session", 2);
-      const result = await client.call("session.create", { agent: agent_id, ...(type === "work" ? { workspace: workspace_id } : {}), type, kind: input?.kind ?? session_kind ?? (type === "work" ? "work" : "cli") });
-      const created = (result.data as SessionCreateData).session;
+      const created = await create_chat_session(client.root_path, agent_id, type, workspace_id, input?.kind ?? session_kind);
       if (created.workspace_id !== workspace_id) throw new ResourceError("dependency_conflict", "Created Session Workspace differs from this chat context", 4);
       return recoverable_chat_session(await sdk.get(created.id, created.type), client, agent_id);
     },

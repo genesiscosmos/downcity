@@ -24,6 +24,14 @@ function schema(type) {
   if (type.flags === ts.TypeFlags.Number) return 'z.number()';
   if (type.flags & ts.TypeFlags.Boolean) return 'z.boolean()';
   if (checker.isArrayType(type)) return `z.array(${schema(checker.getTypeArguments(type)[0])})`;
+  // 只支持显式声明的扁平字符串记录，不推断索引签名或递归对象。
+  if (type.symbol?.declarations?.some(ts.isTypeLiteralNode)) {
+    const fields = checker.getPropertiesOfType(type);
+    if (fields.length && !checker.getIndexInfosOfType(type).length && fields.every(field =>
+      ts.isPropertySignature(field.valueDeclaration) && checker.getTypeOfSymbol(field).flags === ts.TypeFlags.String)) {
+      return `z.strictObject({ ${fields.map(field => `${name_of(field)}: z.string()`).join(', ')} })`;
+    }
+  }
   throw Error(`Unsupported RPC argument: ${checker.typeToString(type)}`);
 }
 for (const resource of checker.getTypeAtLocation(registry).getProperties()) {
@@ -35,6 +43,12 @@ for (const resource of checker.getTypeAtLocation(registry).getProperties()) {
     const method = name_of(member);
     const calls = checker.getTypeOfSymbol(member).getCallSignatures();
     if (!ts.isMethodDeclaration(node) || calls.length !== 1 || node.typeParameters || !checker.getPromisedTypeOfPromise(calls[0].getReturnType())) throw Error(`Expected one asynchronous RPC method: ${kind}.${method}`);
+    // 资源新增方法必须同时声明允许离开宿主的结果，不能靠公开可见性自动发布。
+    const decorators = ts.getDecorators(node) ?? [];
+    const declaration = decorators[0]?.expression;
+    if (decorators.length !== 1 || !ts.isCallExpression(declaration) || declaration.expression.getText(source) !== 'rpc' || declaration.arguments.length !== 1) {
+      throw Error(`Expected @rpc(output) on ${kind}.${method}`);
+    }
     const fields = node.parameters.map((param) => {
       if (!ts.isIdentifier(param.name) || param.dotDotDotToken) throw Error(`Unsupported RPC signature: ${method}`);
       const optional = param.questionToken || param.initializer;
@@ -83,4 +97,7 @@ for (const file of ['SessionRoutes', 'InteractionsRoutes', 'PromptBlockRoutes', 
 }
 const text = [...lines, '] as const;', ''].join('\n');
 const path = root + 'Manifest.ts';
-if (!existsSync(path) || readFileSync(path, 'utf8') !== text) writeFileSync(path, text);
+if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
+  if (process.argv.includes('--check')) throw Error('Stale RPC manifest. Run node scripts/generate-rpc.mjs.');
+  writeFileSync(path, text);
+}

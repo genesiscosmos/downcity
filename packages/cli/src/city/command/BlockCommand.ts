@@ -4,6 +4,7 @@
  * 内置能力、单包制品和代码来源共用管理身份与操作路由；底层快照协议保留职责边界。
  */
 
+import { local_catalog } from './PublicResourceCommands.js';
 import type { Command } from "commander";
 import type { JsonValue } from "@downcity/agent";
 import { randomUUID } from "node:crypto";
@@ -43,8 +44,8 @@ export function registerBlocksCommand(program: Command): void {
     .helpOption("--help", helpText())
     .action(() => block.outputHelp());
 
-  block_options(block.command("list"))
-    .action(async (options: BlockCommandOptions) => await run_block_command(options, async () => ({ blocks: await new BlockManagement(options.root).list() })));
+  local_catalog(block_options(block.command("list")), 'block.list', options =>
+    run_block_command(options, async () => ({ blocks: await new BlockManagement(options.root).list() })));
 
   block_options(block.command("install <source>"), true)
     .option("--ref <ref>", "Git branch, tag or commit")

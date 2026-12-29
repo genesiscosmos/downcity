@@ -109,7 +109,7 @@ export interface AgentSessionCollection {
   archive_entries(): Promise<AgentArchiveEntry[]>;
 
   /** 精确恢复该归档版本及其同次归档后代，版本不匹配时返回空数组。 */
-  restore(session_id: string, archived_at: number): Promise<string[]>;
+  restore(session_id: string, version: number | import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope): Promise<string[]>;
 
   /** 提供快照时仅删除仍为该版本的条目；省略时按当前全量快照清理。 */
   clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult>;

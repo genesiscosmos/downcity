@@ -30,6 +30,7 @@ export function session_commands(sessions: SessionResources, address: SessionAdd
   return new SessionCommands((method, fields) => {
     const input = { ...fields, ...address };
     validate_resource_input(`session.${method}`, input);
+    if (method === 'retry') return sessions.retry_model_step(input);
     return sessions[method](input, user_id);
   });
 }

@@ -24,18 +24,32 @@ export type Call = (input: z.infer<typeof rpc_request>) => Promise<unknown>;
 export const rpc_operation = 'sdk.rpc';
 export const max_bytes = 262144;
 
+/** 只关联受信方法本身，不修改实现，也不在运行时枚举原型链。 */
+const projections = new WeakMap<object, z.ZodType>();
+export function rpc<Output>(schema: z.ZodType<Output>) {
+  return (method: (...args: never[]) => Promise<Output>, context: ClassMethodDecoratorContext) => {
+    if (context.static || context.private || projections.has(method)) throw Error('Invalid RPC declaration');
+    projections.set(method, schema);
+  };
+}
+
 /** 仅在初始化时绑定公开方法。客户端和服务端从同一份 schema 恢复参数顺序。 */
-export function resource<K extends keyof Resources>(kind: K, identity: z.ZodString, results?: Record<AsyncKey<Resources[K]>, z.ZodType>) {
+export function resource<K extends keyof Resources>(kind: K, identity: z.ZodString, view: { /** 由宿主显式登记的资源类。 */ prototype: Resources[K] }) {
   type Target = Resources[K];
   type Method = AsyncKey<Target>;
   const schemas: Record<Method, z.ZodObject> = manifest[kind] as Record<Method, z.ZodObject>;
   const fields = Object.fromEntries(Object.entries<z.ZodObject>(schemas).map(([name, schema]) => [name, Object.keys(schema.shape)]));
   const binding = named_methods<Target>()<Method>(fields as Record<Method, string[]>);
+  const results = new Map(binding.names.map(name => {
+    const schema = projections.get(view.prototype[name] as object);
+    if (!schema) throw Error(`Missing RPC projection: ${kind}.${name}`);
+    return [name, schema] as const;
+  }));
   type Resolve = (id: string, method: Method, args: Record<string, unknown>) => Promise<Target>;
   async function execute(resolve: Resolve, id: string, method: Method, args: Record<string, unknown>) {
     const target = await resolve(id, method, args);
     const value = await binding.invoke(target, method, args);
-    return checked_result(results ? results[method].parse(value) : value);
+    return checked_result(results.get(method)!.parse(value));
   }
   return {
     /** 进程内已绑定资源类型与方法，跳过网络信封、二次分派和客户端解码。 */
@@ -51,7 +65,7 @@ export function resource<K extends keyof Resources>(kind: K, identity: z.ZodStri
       return binding.proxy(async (method, args) => {
         const result = await call({ resource: kind, id, method, args: schemas[method].parse(args) });
         const value = result_schema.parse(result).value;
-        return results ? results[method].parse(value) : value;
+        return results.get(method)!.parse(value);
       });
     },
     bind(resolve: Resolve) {

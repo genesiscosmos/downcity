@@ -3,6 +3,8 @@ import { apply_session_settings, session_settings } from './SessionSettings.js';
 import { read_context_window, same_model } from '@downcity/type';
 import { require_session_message, validate_resource_input } from './ResourceInput.js';
 import { session_tool_summary, session_tool_detail, tool_version } from "./SessionTools.js";
+import { session_file_limit, type SessionCommands } from '../../city/rpc/Resources.js';
+import { detect_file_mime_type } from '../../workspace/file/FileEncoding.js';
 import { ChatInbox } from './ChatInbox.js';
 import path from "node:path";
 import fs from "node:fs/promises";
@@ -549,13 +551,40 @@ export class SessionResources {
     finally { this.invalidate(agent_id); }
   }
 
+  /** SessionCommands 已验证文件名、内容和总预算；只生成 Data URL，不接收路径。 */
+  async send_files(input: Record<string, unknown>, user_id: string) {
+    const files = input.files as Parameters<SessionCommands['send_files']>[1];
+    const text = input.text as string;
+    const query = files.map(({ name, content_base64 }) => {
+      const media_type = detect_file_mime_type(name) ?? 'application/octet-stream';
+      return { type: 'file' as const, filename: name, media_type, url: `data:${media_type};base64,${content_base64}` };
+    });
+    return this.send_query({ ...input, no_wait: true }, user_id, text.trim() ? [{ type: 'text', text }, ...query] : query);
+  }
+
+  /** 只读租约读取，不启动执行器，也不暴露原始文件路径。 */
+  async read_file(input: Record<string, unknown>) {
+    const agent_id = this.agent_id(input);
+    const session_id = this.session_id(input);
+    const type = this.type(input);
+    const browser = this.browser(agent_id);
+    this.check_address(input, await browser.get(session_id, type));
+    return browser.read_attachment(session_id, type, input.message_id as string, input.part_id as string, session_file_limit);
+  }
+
   /** 接收与完成分开，no_wait 关闭客户端后由宿主持有执行。 */
   async send(input: Record<string, unknown>, user_id = 'local') {
+    const message = input.message;
+    require_session_message(message);
+    return this.send_query(input, user_id, typeof message === 'string' ? message : message.query,
+      typeof message === 'string' ? undefined : message);
+  }
+
+  /** 文本和附件共享地址校验、请求身份、宿主提交和回执生命周期。 */
+  private async send_query(input: Record<string, unknown>, user_id: string, query: Parameters<SessionResources['submit']>[2], saved?: import('./ChatInbox.js').ChatSubmission) {
     const agent_id = this.agent_id(input);
     const type = this.type(input);
     const session_id = this.session_id(input);
-    const message = input.message;
-    require_session_message(message);
     const request_id = input.request_id === undefined ? randomUUID() : String(input.request_id);
     require_resource_value(request_id.trim(), "request_id must not be empty");
     const host = this.require_host();
@@ -563,8 +592,8 @@ export class SessionResources {
       const session = await this.resolve_session(input);
       await host.prepare_session?.(agent_id, session);
       if (!session.get("model")) throw new ResourceError("validation_error", "Configure the Agent model before sending", 2);
-      if (typeof message !== 'string') this.check_model(agent_id, session, message);
-      const handle = await this.submit(agent_id, session, typeof message === 'string' ? message : message.query, scoped_request_id(user_id, request_id), undefined, user_id);
+      if (saved) this.check_model(agent_id, session, saved);
+      const handle = await this.submit(agent_id, session, query, scoped_request_id(user_id, request_id), undefined, user_id);
       return { session, handle };
     });
     const data = { session_address: { agent_id, type, session_id }, request_id, turn_id: receipt.handle.id, accepted: true, completed: false, result: null as unknown };

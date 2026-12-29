@@ -1,8 +1,8 @@
 /** chat 入口目标解析；已有 Session 使用持久化目录，路径只定位已登记项目。 */
 import fs from "node:fs/promises";
 import { select_chat_entry, select_workspace } from "./ChatEntrySelection.js";
-import { ResourceClient } from "./ResourceClient.js";
-import type { WorkspaceListData, SessionGetData, SessionCreateData } from "./ResourceResults.js";
+import { create_chat_session, ResourceClient } from "./ResourceClient.js";
+import type { WorkspaceListData, SessionGetData } from "./ResourceResults.js";
 import { get_agent_main_workspace_id, get_agent_main_workspace_path, ResourceError } from "@downcity/city/local";
 
 /** 共用 create/resolve 输入，命令和 TUI 均保持完整资源地址。 */
@@ -68,8 +68,7 @@ export async function resolve_chat_entry(client: ResourceClient, input: ChatEntr
       if (input.interactive) return;
       throw new ResourceError("usage_error", "New Work requires an explicit registered Workspace", 2);
     }
-    const created = await client.call("session.create", { agent: input.agent, ...(type === "work" ? { workspace: workspace_id } : {}), type, kind: kind ?? (type === "work" ? "work" : "cli") });
-    const session = (created.data as SessionCreateData).session;
+    const session = await create_chat_session(client.root_path, input.agent, type, workspace_id, kind);
     session_id = session.id;
     workspace_id = session.workspace_id ?? undefined;
     kind = session.kind;

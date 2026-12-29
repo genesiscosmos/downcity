@@ -3,15 +3,15 @@ import { dispatcher, resource } from './Kernel.js';
 import { bind_interaction, type InteractionHost } from './Interaction.js';
 import type { InteractionVisibility } from '../block/builtin/interaction/InteractionBlock.js';
 import { z } from 'zod';
-import { SessionCommands, session_address, session_results, type SessionAddress, Project, project_id, project_results, Directory, directory_results, type DirectorySource, Records, scope_name, type RecordStore, type RecordMethod } from './Resources.js';
+import { SessionCommands, session_address, type SessionAddress, Project, project_id, Directory, type DirectorySource, Records, scope_name, type RecordStore, type RecordMethod } from './Resources.js';
 
-const session = resource('session', z.string().min(1).max(8192), session_results);
+const session = resource('session', z.string().min(1).max(8192), SessionCommands);
 /** 只序列化经过验证的稳定标识。引用不缓存权限。 */
 export function session_client(address: SessionAddress, call: import('./Kernel.js').Call) {
   return session.proxy(JSON.stringify(session_address.parse(address)), call);
 }
-export const project = resource('project', project_id, project_results);
-export const records = resource('records', scope_name);
+export const project = resource('project', project_id, Project);
+export const records = resource('records', scope_name, Records);
 
 /** 本机使用当前宿主权限；网络连接必须传入独立的逐次授权策略。 */
 function resolve_records(open: (scope: string) => RecordStore,
@@ -28,7 +28,7 @@ export function direct_records(scope: string, open: (scope: string) => RecordSto
   return records.direct(scope, resolve_records(open, 'local'));
 }
 
-const directory = resource('directory', z.string().regex(/^city$/), directory_results);
+const directory = resource('directory', z.string().regex(/^city$/), Directory);
 
 /** 进程内目录走同一份参数、方法及输出投影，无需序列化请求。 */
 export function direct_directory(source: DirectorySource) {

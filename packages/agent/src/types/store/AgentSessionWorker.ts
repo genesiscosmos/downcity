@@ -163,7 +163,10 @@ export type AgentSessionWriteCommand = {
   /** 此次恢复写事务的独立 UUID。 */
   operation_id: string;
   /** 用户选择的归档版本。 */
-  input: import("@/types/agent/SessionTypes.js").AgentArchiveVersion;
+  input: import("@/types/agent/SessionTypes.js").AgentArchiveVersion & {
+    /** 宿主指定的根类型和可恢复项目范围。 */
+    scope?: import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope;
+  };
 } | {
   /** 创建或取得原持久化计划，返回小型确认。 */
   command: "archive_prepare";

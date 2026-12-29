@@ -28,9 +28,10 @@ test('project creation, archive and record scope checks use current grants', asy
     await remote.start();
     const { id: workspace_id } = (await remote.workspaces.list()).find(item => item.name === 'Fixture');
     assert.equal((await local.capabilities()).management, true);
+    const session_methods = ['send', 'send_files', 'read_file', 'stop', 'retry', 'receipt', 'fork', 'archive', 'restore'];
     const available_methods = ['agents.create', 'blocks.list', 'workspaces.list', 'groups.list', 'town.services.catalog'];
     const initial = { permissions: ['workspaces.list'], workspaces: [], records: [] };
-    assert.deepEqual(await remote.capabilities(), { management: false, available_methods, grants: initial, ...initial });
+    assert.deepEqual(await remote.capabilities(), { management: false, available_methods, session_methods, enabled_methods: config.permissions, grants: initial, ...initial });
     const group = await local.groups.create({ name: 'Team', instruction: 'fixture only', member_agent_ids: ['alice'] });
     await local.agents.create({ id: 'bob', name: 'Bob' });
     await local.groups.create({ name: 'Other', member_agent_ids: ['alice', 'bob'] });
@@ -84,7 +85,7 @@ test('project creation, archive and record scope checks use current grants', asy
     await assert.rejects(remote.groups.list());
     await assert.rejects(remote.town.services.catalog());
     const updated = { permissions: config.permissions, ...grants };
-    assert.deepEqual(await remote.capabilities(), { management: false, available_methods, grants: updated, ...updated });
+    assert.deepEqual(await remote.capabilities(), { management: false, available_methods, session_methods, enabled_methods: config.permissions, grants: updated, ...updated });
     await assert.rejects(files.read('sample.txt'));
     await assert.rejects(records.set('items', 'one', null));
     await assert.rejects(ai.read('alice', workspace_id, 'image.models'));

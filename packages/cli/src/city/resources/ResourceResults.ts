@@ -13,5 +13,3 @@ export type WorkspaceListData = Awaited<ReturnType<ResourceService["workspaces"]
 export type SessionListData = Awaited<ReturnType<ResourceService["sessions"]["list"]>>;
 /** 持久化会话详情、归档标记和运行观察。 */
 export type SessionGetData = Awaited<ReturnType<ResourceService["sessions"]["get"]>>;
-/** 普通工作会话创建结果。 */
-export type SessionCreateData = Awaited<ReturnType<ResourceService["sessions"]["create"]>>;

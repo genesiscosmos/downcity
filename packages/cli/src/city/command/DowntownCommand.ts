@@ -1,4 +1,5 @@
 /** City Downtown 命令：显式连接、独立登录、按来源聚合，不设置全局当前服务。 */
+import { local_catalog } from './PublicResourceCommands.js';
 import type { Command } from "commander";
 import { call_cli_town } from "../resources/TownClient.js";
 import { register_downtown_service_commands } from "./DowntownServiceCommand.js";
@@ -29,9 +30,9 @@ export function register_downtown_command(program: Command): void {
   common(downtown.command("models").description("List models and their Downtown sources"))
     .option("--downtown <url>", "Filter one source")
     .action((options: DowntownOptions) => run(options, () => call_cli_town("town.models", { downtown_id: options.downtown ? create_downtown_id(options.downtown) : undefined }, options.root)));
-  common(downtown.command("services").description("List services from all connections with isolated source status"))
-    .option("--downtown <url>", "Filter one source")
-    .action((options: DowntownOptions) => run(options, () => call_cli_town("town.services", { downtown_id: options.downtown ? create_downtown_id(options.downtown) : undefined }, options.root)));
+  local_catalog(common(downtown.command("services").description("List services from connected sources"))
+    .option("--downtown <url>", "Filter one source"), 'towns.services', options =>
+    run(options, () => call_cli_town("town.services", { downtown_id: options.downtown ? create_downtown_id(options.downtown) : undefined }, options.root)));
 }
 
 /** 普通命令输出只显示用户资料；完整内部引用留在显式 JSON 协议中。 */

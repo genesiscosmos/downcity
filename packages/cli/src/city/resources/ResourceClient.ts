@@ -3,10 +3,9 @@
  * 不自动启动宿主、装配 Agent、使用默认端口或按 daemon 启动快照推断 loaded。
  */
 import { randomUUID } from "node:crypto";
-import { is_model_reference } from "@downcity/type";
 import { with_target, type CityTargets } from "./CityTargets.js";
-import { City, Town, read_city_host_state, type CityHostState } from "@downcity/city";
-import { validate_resource_input, ResourceService, ResourceStore, ResourceCoordinator, RootLease, resolve_resource_root, LocalHostClient, ResourceError, TownConnectionRepository, LocalSettingRepository, LocalTownHost, resolve_local_agent_model } from "@downcity/city/local";
+import { City, type CityHostState } from "@downcity/city";
+import { type ResourceService, validate_resource_input, dispatch_offline_resource, resolve_resource_root, LocalHostClient, ResourceError } from "@downcity/city/local";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
 export interface ResourceClientOptions {
@@ -18,6 +17,9 @@ export interface ResourceClientOptions {
   abort_signal?: AbortSignal;
 }
 
+/** 仅 SDK 在调用业务前明确确认宿主离线时允许选择离线实现。 */
+export class LocalCityOffline extends ResourceError {}
+
 /** 公开操作仅连接已运行的目标。连接失败、授权失败和写入结果未知均不得切换传输或重试。 */
 export async function with_resource_city<T>(target: CityTargets, run: (city: City) => Promise<T>, signal: AbortSignal): Promise<T> {
   if (target.current !== "local") {
@@ -25,17 +27,39 @@ export async function with_resource_city<T>(target: CityTargets, run: (city: Cit
     if (!fingerprint) throw new Error("Unknown City target");
     return with_target(fingerprint, run, signal);
   }
-  const city = new City({ endpoint: resolve_resource_root() });
+  return with_running_city(resolve_resource_root(), run, signal, "Start City explicitly with city on");
+}
+
+const session_offline_message = "Start City explicitly with city on or open Desktop before executing this command";
+
+/** 使用已选本机数据根连接 SDK，禁止隐式启动或失败重发。 */
+async function with_running_city<T>(root_path: string, run: (city: City) => Promise<T>, signal?: AbortSignal, offline_message = session_offline_message): Promise<T> {
+  const city = new City({ endpoint: root_path });
   const disconnect = () => { void city.close().catch(() => {}); };
-  signal.addEventListener('abort', disconnect, { once: true });
+  signal?.addEventListener('abort', disconnect, { once: true });
   try {
     // SDK 默认会在离线时启动宿主；CLI 只允许显式的 city on 启动。
-    await city.start(async () => { throw new ResourceError("host_offline", "Start City explicitly with city on", 5); });
+    await city.start(async () => { throw new LocalCityOffline("host_offline", offline_message, 5); });
     return await run(city);
   } finally {
-    signal.removeEventListener('abort', disconnect);
+    signal?.removeEventListener('abort', disconnect);
     await city.close();
   }
+}
+
+/** Chat 命令与 TUI 均通过 Agent 的 SDK 引用创建，只带回关闭连接后仍有效的地址。 */
+export function create_chat_session(root_path: string, agent_id: string, type: string, workspace_id?: string, kind?: string) {
+  if (type !== 'chat' && type !== 'work') throw new ResourceError('usage_error', 'type must be chat or work', 2);
+  if (type === 'work' && !workspace_id) throw new ResourceError('usage_error', 'Work requires a registered Workspace', 2);
+  const session_kind = kind ?? (type === 'work' ? 'work' : 'cli');
+  validate_resource_input('session.create', { agent: agent_id, type, kind: session_kind, ...(type === 'work' ? { workspace: workspace_id } : {}) });
+  return with_running_city(root_path, async city => {
+    const created = await city.agents.ref(agent_id).sessions.create({
+      type, kind: session_kind,
+      workspace_id: type === 'work' ? workspace_id : undefined,
+    });
+    return { id: created.id, type: created.type, kind: created.kind, workspace_id: created.workspace_id };
+  });
 }
 
 /** 本机维护与 TUI 专用：保留详细投影、等待期间取消与只读回执核实、离线租约。 */
@@ -88,47 +112,7 @@ export class ResourceClient {
         return { data, meta: { root_path: this.root_path, host: { owner: state.owner, instance_id: state.instance_id }, source: "host", observed_at: new Date().toISOString() } };
       } finally { await client.close(); }
     }
-    const readonly = ["agent.list", "agent.get", "agent.deletion.inspect", "agent.deletion.result", "group.list", "workspace.list", "workspace.get", "session.list", "session.get", "session.history", "session.receipt", "config.token.list", "config.token.get", "config.block.get", "config.env.get"].includes(method);
-    if (method.startsWith("session.") && !readonly) throw new ResourceError("host_offline", "Start City explicitly with city on or open Desktop before executing this command", 5);
-    // 配置写入的同步校验必须先准备好；纯列表查询不加载 Block 运行时。
-    const block_config = method === "config.block.set" ? await import("@downcity/blocks") : undefined;
-    const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
-    let store: ResourceStore | undefined;
-    let service: ResourceService | undefined;
-    let town_host: LocalTownHost | undefined;
-    let town: Town | undefined;
-    try {
-      // 租约内重查，避免离线判断与宿主启动之间的竞争。
-      if (await read_city_host_state(this.root_path)) throw new ResourceError("host_unreachable", "City became active; retry against its management channel", 5, true);
-      store = new ResourceStore(this.root_path, !readonly, readonly);
-      const current_store = store;
-      if (is_model_reference(input.model) && method.startsWith("agent.") && store.database) {
-        const town_connections = new TownConnectionRepository(store.database);
-        town_connections.migrate();
-        town_host = new LocalTownHost({ database: store.database, town_connections, root_path: this.root_path, settings: new LocalSettingRepository(store.database) });
-        town = new Town("cli_model_selection", town_host.options);
-        town_host.attach(town);
-        await town_host.local?.restore();
-      }
-      const selection_town = town;
-      service = new ResourceService({ root_path: this.root_path, agents: store.agents, groups: store.groups, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
-        resolve_model: selection_town ? async (model_id) => {
-          return resolve_local_agent_model(model_id, selection_town);
-        } : undefined,
-        block_configuration_agent_ids: block_config
-          ? (block_id, config) => block_config.read_block_configuration_agent_ids(this.root_path, block_id, config)
-          : undefined,
-        agent_references: async (agent_id) => {
-          const { read_block_agent_references } = await import("@downcity/blocks");
-          return [...current_store.agent_references(agent_id), ...await read_block_agent_references(this.root_path, agent_id, readonly)];
-        },
-      });
-      await service.agents.deletion.restore_admission();
-      const data = await service.dispatch(method, input);
-      return { data, meta: { root_path: this.root_path, host: null, source: "local", observed_at: new Date().toISOString() } };
-    } finally {
-      try { await service?.dispose(); await town?.close(); await town_host?.dispose(); }
-      finally { try { store?.close(); } finally { lease.release(); } }
-    }
+    const data = await dispatch_offline_resource(this.root_path, method, input, () => import("@downcity/blocks"));
+    return { data, meta: { root_path: this.root_path, host: null, source: "local", observed_at: new Date().toISOString() } };
   }
 }

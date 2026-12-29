@@ -112,3 +112,4 @@ export type { CityRemoteConfig, CityRemoteState } from './types/CityRemote.js';
 export type { SessionShell, SessionShellAddress, SessionShellOutput } from './types/SessionShell.js';
 
 export { public_settings, type DesktopEvent } from './resources/DesktopEvents.js';
+export { dispatch_offline_resource } from './resources/OfflineResources.js';

@@ -36,11 +36,12 @@ export function register_sdk_session_routes(
   workspace?: WorkspaceRuntime,
   allowed_projects?: (request: Request) => Promise<string[]>,
   owner?: import('../../types/CityHttpRuntime.js').HttpSessions,
+  restore_scope?: import('./ArchivedSessionRoutes.js').RestoreScope,
 ): void {
   // Host-owned filter is applied before counting and paginating; never parse it from input.
   const scope = async (request: Request) => allowed_projects
     ? { allowed_workspace_ids: await allowed_projects(request) } : {};
-  register_archived_session_routes(app, sessions);
+  register_archived_session_routes(app, sessions, restore_scope);
   const get_type = (input: unknown): string => String(input || SESSION_TYPE_WORK).trim() || SESSION_TYPE_WORK;
   const get_session = async (session_id: string, type?: string) => await sessions.get(
     session_id,

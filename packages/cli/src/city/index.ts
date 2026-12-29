@@ -20,7 +20,7 @@ import { register_city_remote_command } from "@/city/command/RemoteCommand.js";
 import { registerAgentCommands } from "@/city/command/AgentCommand.js";
 import { register_public_resources } from "./command/PublicResourceCommands.js";
 import type { CityTargets } from "./resources/CityTargets.js";
-import { register_group_commands, register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
+import { register_workspace_commands, register_session_commands } from "./command/ResourceCommands.js";
 import { registerGatewayCommands } from "@/city/command/GatewayCommand.js";
 import { registerBlocksCommand } from "@/city/command/BlockCommand.js";
 import { runInteractiveCityManager } from "@/city/shared/CityManager.js";
@@ -92,7 +92,6 @@ export function registerCityCommands(program: Command, target: CityTargets = { c
     cliPath: cli_path,
   });
   register_workspace_commands(workspace);
-  register_group_commands(program);
   register_session_commands(session);
   registerAgentCommands(program, agent, {
     version: packageJson.version,

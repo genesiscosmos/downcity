@@ -186,11 +186,13 @@ export class AgentSessionStore implements SessionStore {
     return { session_id, archived_at, changed: true };
   }
 
-  async restore_archive(session_id: string, archived_at: number): Promise<string[]> {
+  async restore_archive(session_id: string, version: number | import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope): Promise<string[]> {
+    const scope = typeof version === 'number' ? undefined : version;
+    const archived_at = typeof version === 'number' ? version : version.archived_at;
     if (!Number.isSafeInteger(archived_at) || archived_at < 0) throw new Error("session_archive_version_invalid");
     const lease = await this.connection();
     const [plan_id, positions] = await lease.write<[string | null, number[]]>("collection", {
-      command: "archive_restore", operation_id: random_uuid(), input: { session_id, archived_at },
+      command: "archive_restore", operation_id: random_uuid(), input: { session_id, archived_at, scope },
     });
     if (!plan_id) return positions.length ? [session_id] : [];
     const plan = await this.read_archive_plan(plan_id);

@@ -388,3 +388,13 @@ export interface AgentCleanArchiveResult {
   /** 被永久删除的归档 session id 列表。 */
   removed_session_ids: string[];
 }
+
+/** 由宿主生成的恢复约束；在归档写事务内对实际命中的记录检查。 */
+export interface AgentArchiveRestoreScope {
+  /** 版本与约束不可拆分，未实现受限恢复的存储不能将其当成普通时间戳。 */
+  archived_at: number;
+  /** 请求指定的根会话分类。 */
+  type: 'chat' | 'work';
+  /** 远程调用必须提供本次授权的项目，空集合拒绝全部；本机所有者可省略。 */
+  allowed_workspace_ids?: readonly string[];
+}

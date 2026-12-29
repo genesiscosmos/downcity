@@ -39,10 +39,12 @@ export interface CitySessionInfo {
   title: string | null;
   /** 已保存的消息数。 */
   message_count: number;
+  /** 归档列表返回的精确版本，恢复时原样传回。 */
+  archived_at?: number;
 }
 
 /** 会话引用随所属 City 连接关闭。 */
-export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages'>, AgentSessionControl {
+export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages'>, AgentSessionControl, Pick<import('../rpc/Resources.js').SessionCommands, 'send_files' | 'read_file' | 'retry'> {
   /** 获取引用时的工作区标识；未提供工作区的远端会话可缺省。 */
   readonly workspace_id?: string;
   /** 手动压缩上下文，返回是否完成压缩。 */
@@ -141,6 +143,8 @@ export interface CityAgent extends RemoteCityAgentInfo {
     }): Promise<CitySession>;
     /** 按原始地址归档整棵会话树；失败后使用相同的操作标识重试，默认分类为 chat。 */
     archive(input: AgentArchiveSessionInput): Promise<AgentArchiveSessionResult>;
+    /** 恢复指定版本及同次归档后代，返回实际恢复的会话 ID。 */
+    restore(id: string, archived_at: number, type: 'chat' | 'work'): Promise<string[]>;
     /** 只绑定地址；读取时才检查存在性与权限，不推断 kind 或 Workspace。 */
     ref(id: string, type?: SessionType, options?: {
       /** 只读取归档记录；默认只读取活动记录，两者不相互回退。 */ archived?: boolean;

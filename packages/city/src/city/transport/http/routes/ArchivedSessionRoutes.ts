@@ -1,13 +1,45 @@
 /**
- * 精确归档记录的HTTP只读与删除入口。
+ * 精确归档记录的 HTTP 读取、恢复与删除入口。
  * UUID只在端点已绑定的Agent集合内解析；不创建Session actor，不调用模型和Workspace。
  */
 import { archive_views } from '../../../rpc/ArchiveViews.js';
 import type { Hono } from "hono";
 import type { AgentSessionCollection } from "@downcity/agent";
 
+/** 只由 City 已认证的 Agent 路由提供，每次恢复重新解析授权。 */
+export type RestoreScope = (request: Request) => Promise<{
+  /** 本次请求绑定的 Agent。 */
+  agent_id: string;
+  /** 本次请求可使用的项目及该 Agent 的私有工作区。 */
+  allowed_workspace_ids: string[];
+}>;
+
 /** 由已认证的Agent HTTP组合根注册，身份不取自请求Agent字段。 */
-export function register_archived_session_routes(app: Hono, sessions: AgentSessionCollection): void {
+export function register_archived_session_routes(app: Hono, sessions: AgentSessionCollection, restore_scope?: RestoreScope): void {
+  /** @rpc archives.restore */
+  app.post("/api/sdk/archived-sessions/:session_id/restore", async c => {
+    const session_id = c.req.param("session_id");
+    const type = c.req.query("type");
+    const version = c.req.query("archived_at");
+    const archived_at = Number(version);
+    if (!/^[0-9a-f-]{36}$/iu.test(session_id) || (type !== 'chat' && type !== 'work') ||
+        !Number.isSafeInteger(archived_at) || archived_at < 0 || String(archived_at) !== version) {
+      return c.json({ success: false, error: 'session_validation_error' }, 400);
+    }
+    try {
+      if (!restore_scope) throw Error('Archive unavailable');
+      const view = await sessions.read_archived(session_id);
+      const { agent_id, allowed_workspace_ids } = await restore_scope(c.req.raw);
+      const meta = view.metadata;
+      if (!view.archived || view.session_id !== session_id || meta.session_id !== session_id ||
+          meta.agent_id !== agent_id || meta.type !== type || !('archived_at' in meta) || meta.archived_at !== archived_at ||
+          !meta.workspace_id || !allowed_workspace_ids.includes(meta.workspace_id)) throw Error('Archive unavailable');
+      const data = await sessions.restore(session_id, { archived_at, type, allowed_workspace_ids });
+      return c.json({ success: true, data });
+    } catch {
+      return c.json({ success: false, error: 'session_archive_unavailable' }, 404);
+    }
+  });
   for (const suffix of archive_views) {
     app.get(`/api/sdk/archived-sessions/:session_id${suffix}`, async c => {
       try {

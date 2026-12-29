@@ -4,6 +4,7 @@
  * 订阅直接转发已有 Session 的 Mutation，不在通道内维护业务状态。
  */
 
+import { session_methods } from '../../city/rpc/SessionMethods.js';
 import { change_model, type ModelChange } from '@downcity/type';
 import { session_contract } from '../../city/transport/SessionContract.js';
 import type { GroupChange } from './GroupSessionResources.js';
@@ -275,7 +276,7 @@ export class ManagementChannel {
               else socket.once('close', () => search.abort());
             }
             const dispatch = async () => request.method === "handshake"
-              ? { ...state, runtime: runtime_identity, management_version: MANAGEMENT_VERSION, root_identity: identity, available_methods, capabilities: available_methods, grants: dispatcher.grants ?? [] }
+              ? { ...state, session_methods: available_methods.includes('sdk.rpc') ? session_methods : [], runtime: runtime_identity, management_version: MANAGEMENT_VERSION, root_identity: identity, available_methods, capabilities: available_methods, grants: dispatcher.grants ?? [] }
               : available_methods.includes(request.method)
                 ? await dispatcher.dispatch(request.method, model_change_frame(request.method, request.input, 'decode'), search?.signal,
                   request.method === 'page.call' ? page_confirmation(socket, request.id, channel.confirmations.signal, auth_key) : undefined)

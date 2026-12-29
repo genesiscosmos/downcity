@@ -773,9 +773,9 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
   }
 
   /** 恢复指定版本及同次归档的后代；提交后通知目录观察者，不启动执行器。 */
-  async restore(session_id: string, archived_at: number): Promise<string[]> {
+  async restore(session_id: string, version: number | import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope): Promise<string[]> {
     const restored = await this.lifecycle.archive(() =>
-      this.resolve_session_context().store.restore_archive(session_id, archived_at));
+      this.resolve_session_context().store.restore_archive(session_id, version));
     if (restored.length) this.notify_directory_changed();
     return restored;
   }

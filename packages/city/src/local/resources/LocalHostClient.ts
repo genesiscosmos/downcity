@@ -20,7 +20,7 @@ export class LocalHostClient {
   private readonly pending = new Set<Promise<unknown>>();
   private close_promise?: Promise<void>;
 
-  private constructor(readonly runtime: ReturnType<typeof inspect_runtime>, readonly root_path: string, readonly state: Readonly<CityHostState>, readonly available_methods: readonly string[], readonly grants: readonly string[], private readonly transport: LocalHostTransport, private readonly caller_signal?: AbortSignal) {}
+  private constructor(readonly runtime: ReturnType<typeof inspect_runtime>, readonly root_path: string, readonly state: Readonly<CityHostState>, readonly available_methods: readonly string[], readonly grants: readonly string[], readonly session_methods: readonly string[], private readonly transport: LocalHostTransport, private readonly caller_signal?: AbortSignal) {}
 
   /** Backward-compatible alias; host availability is separate from caller grants. */
   get capabilities(): readonly string[] { return this.available_methods; }
@@ -53,6 +53,7 @@ export class LocalHostClient {
     const handshake = response as CityHostState & {
       /** 仅来自已认证握手，不读取共享发现文件。 */
       grants?: unknown;
+      /** 宿主安装的公开会话命令。 */ session_methods?: unknown;
       /** 业务协议与产物标识，缺失时只能诊断。 */ runtime?: unknown;
     };
     if (handshake.instance_id !== discovered.instance_id || handshake.root_identity !== identity || handshake.owner !== discovered.owner || handshake.pid !== discovered.pid || handshake.management_version !== MANAGEMENT_VERSION || handshake.state !== "ready") throw new ResourceError("host_identity_mismatch", "City identity changed during handshake", 5);
@@ -60,7 +61,9 @@ export class LocalHostClient {
     if (!Array.isArray(available_methods) || available_methods.some((capability) => typeof capability !== "string" || !capability.trim())) throw new ResourceError("capability_missing", "Current City host returned no valid capability directory", 5);
     const grants = handshake.grants ?? [];
     if (!Array.isArray(grants) || grants.some(value => typeof value !== 'string' || !value.trim())) throw new ResourceError('capability_missing', 'Invalid management grants', 5);
-    const client = new LocalHostClient(inspect_runtime(handshake.runtime), root_path, Object.freeze({ ...discovered }), Object.freeze([...new Set(available_methods)]), Object.freeze([...new Set(grants)]), transport, options.abort_signal);
+    const session_methods = handshake.session_methods ?? [];
+    if (!Array.isArray(session_methods) || session_methods.some(value => typeof value !== 'string' || !value.trim())) throw new ResourceError('capability_missing', 'Invalid session methods', 5);
+    const client = new LocalHostClient(inspect_runtime(handshake.runtime), root_path, Object.freeze({ ...discovered }), Object.freeze([...new Set(available_methods)]), Object.freeze([...new Set(grants)]), Object.freeze([...new Set(session_methods)]), transport, options.abort_signal);
     client.require_capabilities(options.required_capabilities ?? []);
     return client;
   }

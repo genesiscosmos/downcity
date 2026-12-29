@@ -1,6 +1,7 @@
 /** 公开视图是远程调用边界，生成器只读取这些视图的公开异步方法。 */
 import type { StorageRecords } from '@downcity/type/workspace';
-import { rpc_operation } from './Kernel.js';
+import { session_methods } from './SessionMethods.js';
+import { rpc, rpc_operation } from './Kernel.js';
 import { city_token_permissions } from '../../local/types/CityToken.js';
 import { z } from 'zod';
 
@@ -20,17 +21,20 @@ export class Records {
   constructor(private readonly store: RecordStore) {}
 
   /** 原子写入，不返回已有数据。 */
+  @rpc(z.boolean())
   async set(table: string, id: string, value: RpcJson) {
     await this.store.atomic([{ table, mutation: { type: 'set', key: key.parse(id), value: z.json().parse(value) } }]);
     return true;
   }
 
   /** 缺失的记录与值为 null 的记录不同。 */
+  @rpc(z.json().optional())
   async get(table: string, id: string) {
     return this.store.get(table, key.parse(id));
   }
 
   /** 按键稳定分页，页大小由资源层约束。 */
+  @rpc(rows)
   async list(table: string, after?: string, limit = 50) {
     return rows.parse(await this.store.list(table, after_key.parse(after), page_size.parse(limit)));
   }
@@ -38,6 +42,8 @@ export class Records {
 
 /** 目录只接收宿主本次授权后的数据，原生对象必须经过字段投影。 */
 export interface DirectorySource {
+  /** 宿主是否接入持久会话命令；不代表任一会话的访问权限。 */
+  session_commands?: boolean;
   /** 已绑定调用者的项目文件读取，禁止传入宿主路径。 */
   read_file?(id: string, path: string): Promise<string>;
   /** 以真实 Agent 和项目身份调用允许的只读动作。 */
@@ -87,7 +93,14 @@ const grants = z.object({ permissions: z.array(z.enum(city_token_permissions)), 
 });
 /** 能力是调用时的提示，服务端始终以当前策略再次核权。 */
 export type DirectoryAccess = z.infer<typeof grants>;
-const access = grants.extend({ available_methods: z.array(z.enum(city_token_permissions)).optional() });
+const access = grants.extend({ session_methods: z.array(key).optional(), available_methods: z.array(z.enum(city_token_permissions)).optional() });
+/** 只计算目录入口，项目、文件、记录和 Action 仍需检查对应资源范围。缺少通告不推断支持。 */
+export function capability_snapshot(management: boolean, { available_methods, session_methods = [], ...grants }: z.infer<typeof access>) {
+  const enabled_methods = city_token_permissions.filter(method =>
+    available_methods?.includes(method) && grants.permissions.includes(method));
+  return { management, available_methods, enabled_methods, session_methods, grants, ...grants };
+}
+
 const group_summary = z.object({ id: key, name: z.string() });
 const service_summary = z.object({ downtown_id: key, id: key, name: z.string(), description: z.string().nullable() });
 const agent_identity = z.strictObject({
@@ -115,33 +128,41 @@ function describe_agent(value: unknown) {
 /** 同一 City 的目录共用稳定地址，不能通过它取得原生对象或本机管理权限。 */
 export class Directory {
   constructor(private readonly source: DirectorySource) {}
+  @rpc(access)
   async capabilities(): Promise<z.infer<typeof access>> {
     if (!this.source.access) throw Error('Capabilities unavailable');
     const granted = grants.parse(this.source.access());
     const available_methods = city_token_permissions.filter(name => typeof this.source[directory_sources[name].source] === 'function');
-    return { ...granted, available_methods };
+    return { ...granted, available_methods, session_methods: this.source.session_commands ? [...session_methods] : [] };
   }
+  @rpc(z.array(group_summary))
   async list_groups() {
     if (!this.source.groups) throw Error('Group directory unavailable');
     return z.array(group_summary).parse(await this.source.groups());
   }
+  @rpc(z.array(service_summary))
   async list_services() {
     if (!this.source.services) throw Error('Service directory unavailable');
     return z.array(service_summary).parse(await this.source.services());
   }
+  @rpc(agent_summary)
   async create_agent(id: string, name: string, description: string) {
     if (!this.source.create_agent) throw Error('Agent creation unavailable');
     return describe_agent(await this.source.create_agent(agent_identity.parse({ id, name, description })));
   }
+  @rpc(z.array(block_summary).nullable())
   async list_blocks() {
     const items = await this.source.blocks?.();
     return items?.map(item => block_summary.parse(item)) ?? null;
   }
+  @rpc(z.array(agent_summary))
   async list_agents() { return (await this.source.agents()).map(describe_agent); }
+  @rpc(agent_summary.nullable())
   async get_agent(id: string) {
     const item = await this.source.agent(key.parse(id));
     return item == null ? null : describe_agent(item);
   }
+  @rpc(z.array(project_summary).nullable())
   async list_workspaces() {
     const items = await this.source.workspaces?.();
     return items?.map(item => {
@@ -152,18 +173,7 @@ export class Directory {
 }
 
 /** 客户端和宿主按同一字段集合读取目录；新增方法必须声明其返回边界。 */
-export const directory_results = {
-  capabilities: access,
-  list_groups: z.array(group_summary),
-  list_services: z.array(service_summary),
-  create_agent: agent_summary,
-  list_blocks: z.array(block_summary).nullable(),
-  list_agents: z.array(agent_summary),
-  get_agent: agent_summary.nullable(),
-  list_workspaces: z.array(project_summary).nullable(),
-} satisfies { [K in keyof Directory]: z.ZodType<Awaited<ReturnType<Directory[K]>>> };
 
-/** A project reference carries an ID, never a path or a private Agent workspace. */
 export const project_id = z.string().min(1).max(256).regex(/^(?!agent-main:)[^/\\\0]+$/);
 const work_identity = z.object({
   id: key, type: z.literal('work'), kind: key, workspace_id: project_id, message_count: z.number().int().nonnegative(),
@@ -175,6 +185,7 @@ export class Project {
   constructor(private readonly id: string, private readonly source: Pick<DirectorySource, 'create_work' | 'read_file' | 'read_action'>) {}
 
   /** 返回受限大小的二进制文件，base64 不依赖传输环境。 */
+  @rpc(z.string().max(project_file_limit * 4 / 3))
   async read_file(relative_path: string) {
     if (!this.source.read_file) throw Error('File unavailable');
     const name = key.parse(relative_path);
@@ -182,11 +193,13 @@ export class Project {
     return this.source.read_file(this.id, name);
   }
 
+  @rpc(z.json())
   async read_action(agent: string, block: string, action: string, payload: RpcJson) {
     if (!this.source.read_action) throw Error('Action unavailable');
     return z.json().parse(await this.source.read_action(key.parse(agent), this.id, key.parse(block), key.parse(action), payload));
   }
 
+  @rpc(work_identity)
   async create_work(agent_id: string, kind: string) {
     if (!this.source.create_work) throw Error('Project unavailable');
     const session = work_identity.parse(await this.source.create_work(key.parse(agent_id), this.id, key.parse(kind)));
@@ -194,9 +207,7 @@ export class Project {
     return session;
   }
 }
-export const project_results = { create_work: work_identity, read_file: z.string().max(project_file_limit * 4 / 3), read_action: z.json() };
 
-/** Session 身份由连接传递，宿主必须与当前持久记录逐项比对，不能用作授权凭据。 */
 export const session_address = z.strictObject({
   agent: key, session_id: key, type: z.enum(['chat', 'work']), expected_kind: key, expected_workspace_id: key,
 });
@@ -209,6 +220,14 @@ const receipt = z.object({
 const branch = z.object({
   id: key, type: z.enum(['chat', 'work']), kind: key, workspace_id: key, message_count: z.number().int().nonnegative(),
 });
+/** 二进制预算为 256 KiB 帧预留 base64 膨胀、地址和正文空间。 */
+export const session_file_limit = 180 * 1024;
+const file_result = z.strictObject({
+  name: z.string().min(1).max(255).regex(/^[^/\\:\x00-\x1f\x7f]+$/).refine(name => !['', '.', '..'].includes(name.trim())),
+  content_base64: z.string().min(4).max(session_file_limit * 4 / 3).base64(),
+});
+const stop_result = z.object({ stopped: z.boolean(), turn_id: key.nullish(), reason: z.enum(['idle', 'stopped']), cancelled_queued_prompts: z.number().int().nonnegative() });
+const retry_result = z.object({ accepted: z.boolean(), reason: z.string().optional(), result: z.object({ turn_id: key, success: z.boolean() }).optional() });
 const submission = z.object({ request_id: key, turn_id: key });
 
 /** 作用于已授权的活动会话。只接受公开签名，禁止透传管理命令、连接身份与模型配置。 */
@@ -216,23 +235,53 @@ export class SessionCommands {
   constructor(private readonly invoke: (method: keyof SessionCommands, input: Record<string, unknown>) => Promise<unknown>) {}
 
   /** 仅返回受理身份，不订阅执行流。 */
+  @rpc(submission)
   async send(message: string, request_id: string) {
     return submission.parse(await this.invoke('send', { message, request_id: key.parse(request_id), no_wait: true }));
   }
+  /** 附件只传文件名和原始字节，绝不接受客户端路径。 */
+  @rpc(submission)
+  async send_files(text: string, files: {
+    /** 仅用于展示和推导媒体类型的文件名。 */ name: string;
+    /** 标准 Base64 编码，不带 Data URL 前缀。 */ content_base64: string;
+  }[], request_id: string) {
+    const attachments = z.array(file_result).min(1).max(8).parse(files);
+    const bytes = attachments.reduce((size, { content_base64 }) => {
+      const padding = content_base64.endsWith('==') ? 2 : content_base64.endsWith('=') ? 1 : 0;
+      return size + content_base64.length * 3 / 4 - padding;
+    }, 0);
+    if (bytes > session_file_limit) throw Error('Attachments too large');
+    return submission.parse(await this.invoke('send_files', { text, files: attachments, request_id: key.parse(request_id) }));
+  }
+  /** 只读取此会话中已登记的附件 Part。 */
+  @rpc(file_result)
+  async read_file(message_id: string, part_id: string) {
+    return file_result.parse(await this.invoke('read_file', { message_id: key.parse(message_id), part_id: key.parse(part_id) }));
+  }
+  /** 绑定预期 Turn，避免误停后续执行。 */
+  @rpc(stop_result)
+  async stop(turn_id: string) {
+    const result = stop_result.parse(await this.invoke('stop', { turn_id: key.parse(turn_id) }));
+    const { turn_id: stopped_turn, ...status } = result;
+    return stopped_turn ? { ...status, turn_id: stopped_turn } : status;
+  }
+  /** 只重试指定失败步骤，回答由历史返回。 */
+  @rpc(retry_result)
+  async retry(message_id: string, error_part_id: string) {
+    return retry_result.parse(await this.invoke('retry', { message_id: key.parse(message_id), error_part_id: key.parse(error_part_id) }));
+  }
   /** 公开回执不带执行结果正文；正文只能通过有权访问的历史读取。 */
+  @rpc(receipt)
   async receipt(request_id: string) {
     return receipt.parse(await this.invoke('receipt', { request_id: key.parse(request_id) }));
   }
   /** 仅允许从指定消息分支，不开放替换源历史。 */
+  @rpc(branch)
   async fork(message_id: string, title?: string) {
     return branch.parse(await this.invoke('fork', { message_id: key.parse(message_id), title }));
   }
 }
-export const session_results = { send: submission, receipt, fork: branch } satisfies {
-  [K in keyof SessionCommands]: z.ZodType<Awaited<ReturnType<SessionCommands[K]>>>
-};
 
-/** SDK 公开资源类型。新增普通方法只需修改对应视图。 */
 export interface Resources {
   /** 当前 City 的公开目录。 */
   directory: Directory;

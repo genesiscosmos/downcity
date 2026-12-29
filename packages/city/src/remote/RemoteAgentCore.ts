@@ -32,6 +32,12 @@ export class RemoteAgentCore {
   readonly read_messages: RemoteAgentTransport['messages'] = (id, type, input) =>
     this.transport.messages(id, type, input);
 
+  /** 只有能证明恢复范围的远端传输才提供此能力。 */
+  async restore_archive(id: string, archived_at: number, type: 'chat' | 'work') {
+    if (!this.transport.restore_archive) throw new Error('session_archive_unavailable');
+    return this.transport.restore_archive(id, archived_at, type);
+  }
+
   /** 直接执行远程 runtime 已注册的 Block Action。 */
   async run_block_action(input: RemoteAgentBlockActionInput): Promise<RemoteAgentBlockActionResult> {
     const block = String(input.block || "").trim();

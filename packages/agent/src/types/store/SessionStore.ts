@@ -94,7 +94,7 @@ export interface SessionStore {
   /** 跨类别列出归档确认快照。 */
   archive_entries(): Promise<AgentArchiveEntry[]>;
   /** 仅恢复与给定版本相符的归档子树。 */
-  restore_archive(session_id: string, archived_at: number): Promise<string[]>;
+  restore_archive(session_id: string, version: number | import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope): Promise<string[]>;
   /** 若提供快照，仅移除该快照仍然匹配的记录。 */
   clean_archive(expected?: readonly AgentArchiveVersion[]): Promise<AgentCleanArchiveResult>;
 

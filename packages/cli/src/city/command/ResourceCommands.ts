@@ -4,8 +4,6 @@ import { execute_resource_command, resource_options } from "../resources/Resourc
 
 /** Agent CRUD，独立于项目初始化和模型选择交互。 */
 export function register_agent_resource_commands(agent: Command): void {
-  resource_options(agent.command("create").description("Create an Agent identity without initializing a project").option("--name <name>").option("--id <id>").option("--role <role...>", "Identities or roles; pass an empty string to clear").option("--description <text>").option("--model <model_id>").option("--approval-mode <mode>", "Agent approval policy: ask or always-allow").option("--definition-id <definition_id>", "Behavior definition from a loaded extension").option("--instruction-file <path>"))
-    .action(async (options) => await execute_resource_command("agent.create", options));
   resource_options(agent.command("get <agent_id>").option("--include-instruction"))
     .action(async (id, options) => await execute_resource_command("agent.get", options, { id }));
   resource_options(agent.command("update <agent_id>").option("--name <name>").option("--role <role...>", "Identities or roles; pass an empty string to clear").option("--description <text>").option("--model <model_id>").option("--approval-mode <mode>", "Agent approval policy: ask or always-allow").option("--unset-model").option("--instruction-file <path>").option("--if-revision <hash>"))
@@ -16,13 +14,6 @@ export function register_agent_resource_commands(agent: Command): void {
     .action(async (id, options) => await execute_resource_command("agent.deletion.inspect", options, { id }));
   resource_options(agent.command("deletion-result <agent_id> <operation_id>").description("Read the actual deletion commit and cleanup result"))
     .action(async (id, operation_id, options) => await execute_resource_command("agent.deletion.result", options, { id, operation_id }));
-}
-
-/** CLI 群组目录只列出数据库登记。 */
-export function register_group_commands(program: Command): void {
-  const group = program.command("group").description("View City Group registrations");
-  resource_options(group.command("list").description("List registered Groups and members"))
-    .action(async (options) => await execute_resource_command("group.list", options));
 }
 
 /** 项目登记树；移除保留项目、历史和附件。 */
@@ -44,8 +35,4 @@ export function register_session_commands(session: Command): void {
   const common = (command: Command): Command => resource_options(command.option("--agent <agent_id>").option("--type <type>", "chat or work"));
   common(session.command("get <session_id>").option("--archived", "Require archived state for this permanent Session ID"))
     .action(async (session_id, options) => await execute_resource_command("session.get", options, { session_id }));
-  common(session.command("stop <session_id>").option("--turn-id <id>"))
-    .action(async (session_id, options) => await execute_resource_command("session.stop", options, { session_id }));
-  common(session.command("archive <session_id>").option("--operation-id <uuid>", "Resume the original persisted archive plan").option("--root-session-id <uuid>", "Expected immutable root record identity"))
-    .action(async (session_id, options) => await execute_resource_command("session.archive", options, { session_id }));
 }

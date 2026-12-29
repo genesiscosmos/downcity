@@ -112,9 +112,25 @@ export class AgentArchivePlans {
    * 事务内核对所选节点及其后代各自的提交版本。回执只记录计划和位置，
    * 即使恢复一万个节点也小于 64 KiB；无计划的单条归档用位置 0 表示。
    */
-  restore(operation_id: string, input: AgentArchiveVersion): [string | null, number[]] {
+  restore(operation_id: string, input: AgentArchiveVersion & {
+    /** 与恢复操作一同进入写事务的权限范围。 */
+    scope?: import("@/types/agent/SessionTypes.js").AgentArchiveRestoreScope;
+  }): [string | null, number[]] {
     return this.owner.write<[string | null, number[]]>(operation_id, { command: "archive_restore", ...input }, database => {
-      const { session_id, archived_at } = input;
+      const { session_id, archived_at, scope } = input;
+      const allowed = scope?.allowed_workspace_ids && new Set(scope.allowed_workspace_ids);
+      // 任何后代无权恢复时抛错，整个事务（包括根节点）回滚。
+      function authorize(row: AgentSessionRecord, expected_type: string) {
+        if (row.type !== expected_type || (allowed && (!row.workspace_id || !allowed.has(row.workspace_id)))) {
+          throw new Error("session_archive_unavailable");
+        }
+      }
+      const lookup = database.prepare("SELECT * FROM sessions WHERE session_id = ? AND archived_at = ?");
+      if (scope) {
+        const root = lookup.get(session_id, archived_at) as unknown as AgentSessionRecord | undefined;
+        if (!root) throw new Error("session_archive_unavailable");
+        authorize(root, scope.type);
+      }
       const restore = database.prepare(`UPDATE sessions SET archived = 0, archived_at = NULL, revision = revision + 1
         WHERE session_id = ? AND archived = 1 AND archived_at = ? RETURNING session_id`);
       if (!restore.get(session_id, archived_at)) return [null, []];
@@ -126,13 +142,13 @@ export class AgentArchivePlans {
       const positions = [Number(match.position)];
       // 逆后序保证父节点先于子节点。单独选择一个子树时不触碰兄弟和祖先。
       const restored = new Set([session_id]);
-      const lookup = database.prepare("SELECT * FROM sessions WHERE session_id = ? AND archived_at = ?");
       for (let index = positions[0] - 2; index >= 0; index--) {
         const node = plan.nodes[index];
         const row = lookup.get(node.session_id, node.committed_at) as unknown as AgentSessionRecord | undefined;
         if (!row) continue;
         const { parent } = decode_session_record(row) as SessionDescriptor;
         if (!parent || parent.agent_id !== this.owner.options.agent_id || !restored.has(parent.session_id)) continue;
+        if (scope) authorize(row, node.type);
         if (!restore.get(node.session_id, node.committed_at)) throw new Error("session_archive_record_changed");
         restored.add(node.session_id);
         positions.push(node.position);

@@ -97,6 +97,7 @@ export class CityHTTP {
       const create = catalog?.create_agent;
       const allow_create = this.runtime_options.authorize_agent_create;
       return bind_resources({
+        session_commands: !!this.runtime_options.sessions,
         access: () => {
           if (!this.runtime_options.describe_access) throw Error('Capabilities unavailable');
           return this.runtime_options.describe_access(request);
@@ -335,7 +336,14 @@ export class CityHTTP {
     if (!agent || !await this.authorize_agent(agent, request)) return Response.json({ success: false, error: "Agent unavailable" }, { status: 404 });
     let cached = this.routers_by_agent.get(agent_id);
     if (!cached || cached.agent !== agent) {
-      cached = { agent, router: new AgentHTTP(agent, undefined, this.project_filter(agent_id), this.runtime_options.sessions?.(agent_id)).router() };
+      const projects = this.project_filter(agent_id);
+      const restore_scope = async (request: Request) => {
+        if (!projects || !this.runtime_options.authorize_agent) throw Error('Archive unavailable');
+        const allowed_workspace_ids = await projects(request);
+        if (this.runtime_access.get_agent(agent_id) !== agent || !await this.authorize_agent(agent, request)) throw Error('Archive unavailable');
+        return { agent_id, allowed_workspace_ids };
+      };
+      cached = { agent, router: new AgentHTTP(agent, undefined, projects, this.runtime_options.sessions?.(agent_id), restore_scope).router() };
       this.routers_by_agent.set(agent_id, cached);
     }
     const url = new URL(request.url);

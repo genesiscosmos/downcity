@@ -72,6 +72,11 @@ export class SessionArchives {
     return this.dependencies.coordinator.mutate(async () => {
       const owner = this.city[item.owner_type === 'agent' ? 'agents' : 'groups'].get(item.owner_id);
       if (!owner) throw new Error('archive_owner_unavailable');
+      if ('type' in item) {
+        const agent = item.owner_type === 'agent' && this.city.agents.get(item.owner_id);
+        if (!agent || (item.type !== 'chat' && item.type !== 'work')) throw new Error('invalid_archive_address');
+        return agent.sessions.restore(item.session_id, { archived_at: item.archived_at, type: item.type });
+      }
       return owner.sessions.restore(item.session_id, item.archived_at);
     });
   }

@@ -4,8 +4,8 @@
  */
 import path from "node:path";
 import fs from "node:fs";
-import { read_city_host_state } from "@downcity/city";
-import { RootLease, LocalDatabase, BlockSourceRepository, BlockSourceManager, BlockSourceService, resolve_resource_root, LocalHostClient, resolve_block_source_host_modules, normalize_block_source, BlockSourceFailure } from "@downcity/city/local";
+import { type City, read_city_host_state } from "@downcity/city";
+import { RootLease, BlockSourceRepository, BlockSourceManager, BlockSourceService, resolve_resource_root, LocalHostClient, resolve_block_source_host_modules, normalize_block_source, BlockSourceFailure } from "@downcity/city/local";
 
 /** 生命周期只覆盖单次 CLI 调用，在线状态由实际宿主投影。 */
 export class BlockSourceClient {
@@ -13,7 +13,8 @@ export class BlockSourceClient {
 
   constructor(root?: string) { this.root_path = resolve_resource_root(root); }
 
-  async call(method: string, input: Record<string, unknown> = {}): Promise<unknown> {
+  /** 使用 SDK 来源管理白名单；CLI 单独保留长操作时限和离线租约。 */
+  async call(method: `block.${keyof City["blocks"]["sources"]}`, input: Record<string, unknown> = {}): Promise<unknown> {
     if (method === "block.add" && typeof input.source === "string") {
       const source = await normalize_block_source(input.source, process.cwd(), typeof input.ref === "string" ? input.ref : undefined);
       if (source.kind === "local") input = { ...input, source: source.location, cwd: process.cwd() };
@@ -28,16 +29,15 @@ export class BlockSourceClient {
       if (["block.list", "block.blocks"].includes(method)) return [];
       throw new BlockSourceFailure("block_not_found", "BlockSource project was not found", "source", 2);
     }
-    if (["block.definitions", "block.connections", "block.select_connection"].includes(method)) throw new BlockSourceFailure("host_required", "Capability selection requires a running host; offline commands never execute entries", "host", 5);
+    if (["block.definitions", "block.connections"].includes(method)) throw new BlockSourceFailure("host_required", "Capability selection requires a running host; offline commands never execute entries", "host", 5);
     // 离线管理才需要检查内建 ID；先加载依赖，再取得短期租约。
     const { create_cli_builtin_block_registrations } = await import("../runtime/AgentAssembly.js");
     const lease = readonly ? RootLease.acquire_read(this.root_path) : RootLease.acquire_write(this.root_path);
-    let database: LocalDatabase | undefined;
     try {
       if (await read_city_host_state(this.root_path)) throw new BlockSourceFailure("host_unreachable", "A host became active; retry through its management channel", "host", 5);
       const repository = new BlockSourceRepository(this.root_path, !readonly);
       const manager = new BlockSourceManager(repository, { root_path: this.root_path, assert_block_id: (block_id) => { if (create_cli_builtin_block_registrations().some((registration) => registration.block.name === block_id)) throw new Error(`Block ID conflict: ${block_id}`); }, host_modules: readonly ? {} : resolve_block_source_host_modules() });
       return await new BlockSourceService(manager).dispatch(method, input);
-    } finally { database?.close(); lease.release(); }
+    } finally { lease.release(); }
   }
 }

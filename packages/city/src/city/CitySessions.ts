@@ -18,9 +18,12 @@ function message_paging(input: Parameters<CitySession['messages']>[0]) {
   return session_contract.messages.paging.parse({ limit: 50, ...input });
 }
 
+/** 引用只绑定身份。每次查询时重新解析，写入后则沿原连接返回已提交的引用。 */
+type SessionSource = LocalHostClient | RemoteAgentCore | Agent;
+
 /** Resolve the address on each read, without retaining a domain instance or permission. */
-export function session_refs(agent_id: string, signal: AbortSignal,
-  resolve: () => LocalHostClient | RemoteAgentCore | Agent): CityAgent['sessions']['ref'] {
+function session_refs(agent_id: string, signal: AbortSignal,
+  resolve: () => SessionSource): CityAgent['sessions']['ref'] {
   return (session_id, requested_type = 'chat', { archived = false } = {}) => {
     if (typeof archived !== 'boolean') throw new TypeError('archived must be a boolean');
     signal.throwIfAborted();
@@ -51,21 +54,22 @@ export function session_refs(agent_id: string, signal: AbortSignal,
 }
 
 /** 只捕获所属连接，关闭时释放订阅，绝不停止远端任务。 */
-export function city_sessions(agent_id: string, source: LocalHostClient | RemoteAgentCore | Agent,
-  signal: AbortSignal, ref: CityAgent['sessions']['ref'], rpc: import('./rpc/Kernel.js').Call, host?: CityCore): CityAgent['sessions'] {
-  const local = 'call' in source ? source : undefined;
+export function city_sessions(agent_id: string, resolve: () => SessionSource,
+  signal: AbortSignal, rpc: import('./rpc/Kernel.js').Call, host?: CityCore): CityAgent['sessions'] {
 
   function read_session<K extends 'catalog' | 'workspace_activity' | 'record' | 'tool_detail'>(method: K, input: object) {
     signal.throwIfAborted();
-    if (!local) throw new ResourceError('capability_missing', 'Session browsing requires a local City connection', 5);
+    const local = resolve();
+    if (!('call' in local)) throw new ResourceError('capability_missing', 'Session browsing requires a local City connection', 5);
     return local.call(`session.${method}`, { ...input, agent: agent_id }) as ReturnType<SessionResources[K]>;
   }
 
-  function committed(info: import('@downcity/agent').AgentSessionInfo) {
-    return reference(info, source instanceof RemoteAgentCore ? source.committed_session(info) : undefined);
+  function committed(source: SessionSource, info: import('@downcity/agent').AgentSessionInfo) {
+    return reference(source, info, source instanceof RemoteAgentCore ? source.committed_session(info) : undefined);
   }
 
-  function reference(info: Pick<CitySessionInfo, 'id' | 'type' | 'kind'> & { /** 持久化会话所属工作区。 */ workspace_id?: string | null }, actor?: AgentSession | RemoteAgentSession): CitySession {
+  function reference(source: SessionSource, info: Pick<CitySessionInfo, 'id' | 'type' | 'kind'> & { /** 持久化会话所属工作区。 */ workspace_id?: string | null }, actor?: AgentSession | RemoteAgentSession): CitySession {
+    const local = 'call' in source ? source : undefined;
     const { id, type, kind } = info;
     const workspace_id = info.workspace_id ?? (actor instanceof RemoteSession ? actor.get('workspace_id') : undefined);
     const address = { agent: agent_id, type, session_id: id, expected_workspace_id: workspace_id, expected_kind: kind };
@@ -78,6 +82,13 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       validate_resource_input(`session.${method}`, input);
       return local.call(`session.${method}`, input, { timeout_ms: 130000 }) as ReturnType<SessionResources[K]>;
     }
+    function active_commands() {
+      signal.throwIfAborted();
+      if (!commands) throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
+      return commands;
+    }
+    const control = session_control(address, actor ?? ((method, input) => local!.call(`session.${method}`, input,
+      method === 'retry_model_step' ? { timeout_ms: 300000 } : undefined)), signal);
     return {
       id, type, kind, workspace_id,
       settings: options => call('settings', { for_execution: options?.for_execution }),
@@ -90,11 +101,11 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
         if (!commands) throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
         const branch = await commands.fork(message_id, title);
         if (branch.id === id || branch.workspace_id !== workspace_id || branch.type !== type) throw Error('Invalid branch address');
-        return committed(branch);
+        return committed(source, branch);
       },
       async rewrite(input) {
         const result = await call('rewrite', input);
-        return { session: reference(result.session), turn_id: result.turn_id };
+        return { session: reference(source, result.session), turn_id: result.turn_id };
       },
       async messages(input) {
         signal.throwIfAborted();
@@ -129,8 +140,12 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
         const receipt = await local!.call('session.send', { ...address, message, request_id, no_wait: true }) as Awaited<ReturnType<SessionResources['send']>>;
         return { request_id, turn_id: receipt.turn_id };
       },
-      ...session_control(address, actor ?? ((method, input) => local!.call(`session.${method}`, input,
-        method === 'retry_model_step' ? { timeout_ms: 300000 } : undefined)), signal),
+      ...control,
+      send_files: (text, files, request_id) => active_commands().send_files(text, files, request_id),
+      read_file: (message_id, part_id) => active_commands().read_file(message_id, part_id),
+      retry: (message_id, error_part_id) => active_commands().retry(message_id, error_part_id),
+      stop: (turn_id, checkpoint) => commands && turn_id !== undefined && checkpoint === undefined
+        ? active_commands().stop(turn_id) : control.stop(turn_id, checkpoint),
       async submit_private_question(answer) {
         signal.throwIfAborted();
         const input = { ...address, answer };
@@ -171,43 +186,46 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
   }
 
   return {
-    ref,
-    catalog: input => read_session('catalog', input),
-    workspace_activity: () => read_session('workspace_activity', {}),
-    record: input => read_session('record', input),
-    tool_detail: input => read_session('tool_detail', input),
+    ref: session_refs(agent_id, signal, resolve),
+    catalog: async input => read_session('catalog', input),
+    workspace_activity: async () => read_session('workspace_activity', {}),
+    record: async input => read_session('record', input),
+    tool_detail: async input => read_session('tool_detail', input),
     async default_chat({ create = false } = {}) {
       signal.throwIfAborted();
-      if (!local) throw new ResourceError('capability_missing', 'Default chat requires a local City connection', 5);
+      const local = resolve();
+      if (!('call' in local)) throw new ResourceError('capability_missing', 'Default chat requires a local City connection', 5);
       const session = await local.call('session.default_chat', { agent: agent_id, create }) as Awaited<ReturnType<SessionResources['default_chat']>>;
-      return session ? reference(session) : null;
+      return session ? reference(local, session) : null;
     },
     async create({ type = 'chat', kind = type, workspace_id } = {}) {
       signal.throwIfAborted();
+      const source = resolve();
       if (type === 'chat' && workspace_id !== undefined) throw new TypeError('Chat uses the Agent private Workspace');
-      if (!host && workspace_id !== undefined && !(local && workspace_id === `agent-main:${agent_id}`)) {
+      if (!host && workspace_id !== undefined && !('call' in source && workspace_id === `agent-main:${agent_id}`)) {
         if (type !== 'work') throw new TypeError('Projects require Work Sessions');
         const info = await project.proxy(workspace_id, rpc).create_work(agent_id, kind);
         if (info.workspace_id !== workspace_id || info.kind !== kind) throw Error('Session address conflict');
-        return committed(info);
+        return committed(source, info);
       }
       if ('call' in source) {
         const result = await source.call(session_contract.create.ipc, { ...session_contract.create.input.parse({ type, kind }), agent: agent_id, workspace: workspace_id }) as Awaited<ReturnType<SessionResources['create']>>;
-        return reference(result.session);
+        return reference(source, result.session);
       }
       if (workspace_id !== undefined && host) {
         const workspace = host.workspaces.get(workspace_id);
         if (!workspace) throw new ResourceError('workspace_missing', 'Workspace not found', 4);
         const session = await (source as Agent).sessions.create({ type, kind, workspace });
-        return reference(session, session);
+        return reference(source, session, session);
       }
       const session = await source.sessions.create({ type, kind });
-      return reference(session, session);
+      return reference(source, session, session);
     },
     async archive({ id, type = 'chat', operation_id, root_session_id }) {
       signal.throwIfAborted();
       if (type !== 'chat' && type !== 'work') throw new TypeError('Invalid Session type');
       session_contract.get.input.parse({ session_id: id, type });
+      const source = resolve();
       if (id !== id.trim()) throw new TypeError('Invalid Session ID');
       if ('call' in source) {
         const result = await source.call('session.archive', {
@@ -217,24 +235,40 @@ export function city_sessions(agent_id: string, source: LocalHostClient | Remote
       }
       return source.sessions.archive({ id, type, operation_id, root_session_id });
     },
+    async restore(id, archived_at, type) {
+      signal.throwIfAborted();
+      if (type !== 'chat' && type !== 'work') throw new TypeError('Invalid Session type');
+      if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/iu.test(id)) throw new TypeError('Invalid Session ID');
+      if (!Number.isSafeInteger(archived_at) || archived_at < 0) throw new TypeError('Invalid archive version');
+      const source = resolve();
+      if ('call' in source) {
+        const entry = { owner_type: 'agent', owner_id: agent_id, session_id: id, archived_at, type };
+        return await source.call('session.restore_archive', { entry }) as string[];
+      }
+      if (source instanceof RemoteAgentCore) return source.restore_archive(id, archived_at, type);
+      return source.sessions.restore(id, { archived_at, type });
+    },
     async get(id, type = 'chat') {
       signal.throwIfAborted();
+      const source = resolve();
       if ('call' in source) {
         const result = await source.call(session_contract.get.ipc, { agent: agent_id, ...session_contract.get.input.parse({ session_id: id, type }) }) as Awaited<ReturnType<SessionResources['get']>>;
-        return reference(result.session);
+        return reference(source, result.session);
       }
       const session = await source.sessions.get(id, type);
-      return reference(session, session);
+      return reference(source, session, session);
     },
     async list({ type = 'chat', kind, query, limit = 50, cursor, archived = false } = {}) {
       signal.throwIfAborted();
       if (typeof archived !== 'boolean') throw new TypeError('archived must be a boolean');
       const input = session_contract.list.input.parse({ type, kind, query, limit, cursor });
+      const source = resolve();
       const page = 'call' in source
         ? await source.call(session_contract.list.ipc, { ...input, agent: agent_id, archived }) as Awaited<ReturnType<SessionResources['list']>>
         : archived ? await source.sessions.archived(input) : await source.sessions.list(input);
       return { total: page.total, next_cursor: page.next_cursor ?? null,
-        items: page.items.map(item => ({ id: item.id, type: item.type, kind: item.kind, title: item.title ?? null, message_count: item.message_count ?? 0 })) };
+        items: page.items.map(item => ({ id: item.id, type: item.type, kind: item.kind, title: item.title ?? null, message_count: item.message_count ?? 0,
+          ...(archived && item.archived_at !== undefined ? { archived_at: item.archived_at } : {}) })) };
     },
   };
 }

@@ -116,6 +116,8 @@ export type RemoteAgentTransport = RemoteSessionTransport & import("@/types/remo
   archived_interactions(session_id: string): Promise<SessionInteractionRequest[]>;
   /** 删除精确归档记录，执行端仍执行宿主权限校验。 */
   remove_archived(session_id: string): Promise<boolean>;
+  /** 仅支持能在宿主事务内核对项目授权的传输。 */
+  restore_archive?(session_id: string, archived_at: number, type: 'chat' | 'work'): Promise<string[]>;
   /** 新建 session。 */
   create_session(input?: AgentCreateSessionInput): Promise<AgentSessionInfo>;
   /** 列出 sessions。 */

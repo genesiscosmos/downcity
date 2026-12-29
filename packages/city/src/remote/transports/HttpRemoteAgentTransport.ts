@@ -344,6 +344,9 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   async archived_interactions(session_id: string): Promise<SessionInteractionRequest[]> {
     return await this.archived_read(session_id, "/interactions");
   }
+  async restore_archive(session_id: string, archived_at: number, type: 'chat' | 'work'): Promise<string[]> {
+    return this.archived_read(session_id, `/restore?${new URLSearchParams({ type, archived_at: String(archived_at) })}`, 'POST');
+  }
   async remove_archived(session_id: string): Promise<boolean> {
     return await this.archived_read(session_id, "", "DELETE");
   }

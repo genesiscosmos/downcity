@@ -94,6 +94,36 @@ export class AgentSessionBrowser {
   }
 
 
+  /** 仅从活动会话的 canonical 用户消息读取登记附件，不解析任意外部文件引用。 */
+  async read_attachment(session_id: string, type: string, message_id: string, part_id: string, limit: number) {
+    const view = await this.get(session_id, type);
+    if (view.archived || view.session_id !== session_id || path.basename(session_id) !== session_id
+      || session_id === '.' || session_id === '..' || !Number.isSafeInteger(limit) || limit < 1) throw Error('Attachment unavailable');
+    const message = await (await this.connection()).read<SessionMessage | null>({ command: 'message', session_id, id: message_id });
+    if (message?.role !== 'user' || message.session_id !== session_id || message.message_id !== message_id) throw Error('Attachment unavailable');
+    const part = message.parts.find(item => item.part_id === part_id);
+    if (part?.type !== 'file') throw Error('Attachment unavailable');
+    const root = path.resolve(this.options.storage_root_path);
+    const relative = path.join('session-files', session_id, 'attachments');
+    const name = path.basename(part.url);
+    if (!name.startsWith('att_') || part.url !== path.join(root, relative, name)) throw Error('Attachment unavailable');
+    const actual = await fs.realpath(part.url);
+    if (actual !== path.join(await fs.realpath(root), relative, name)) throw Error('Attachment unavailable');
+    const file = await fs.open(actual, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+    try {
+      const stat = await file.stat();
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size < 1 || stat.size > limit) throw Error('Attachment unavailable');
+      const bytes = Buffer.alloc(stat.size);
+      let offset = 0;
+      while (offset < bytes.length) {
+        const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, offset);
+        if (!bytesRead) throw Error('Attachment unavailable');
+        offset += bytesRead;
+      }
+      return { name: part.filename || name, content_base64: bytes.toString('base64') };
+    } finally { await file.close(); }
+  }
+
   /** canonical 接收事实在同一个精确活动记录中读取，不恢复执行。 */
   async receipt(session_id: string, type: string, request_id: string, user_id = "local") {
     const view = await this.get(session_id, type);

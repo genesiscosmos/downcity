@@ -1,6 +1,5 @@
 /** City 公共入口。自建对象拥有执行资源，连接对象仅持有本次访问的客户端。 */
 import type { ArchiveAddress, SessionArchives } from '../local/resources/SessionArchives.js';
-import { method_proxy } from './transport/MethodBinding.js';
 import { desktop_events, desktop_preferences, remote_settings, agent_queries } from '../local/resources/DirectoryQueries.js';
 import { group_client } from './GroupClient.js';
 import { town_client } from './TownClient.js';
@@ -9,9 +8,9 @@ import type { ResourceBinding } from './ResourceAccess.js';
 import { block_client } from './BlockClient.js';
 import { directory_client, direct_directory, records, direct_records, project } from './rpc/Registry.js';
 import { city_token_permissions } from '../local/types/CityToken.js';
-import { Project, project_file_limit, local_directory_methods, type RecordReader } from './rpc/Resources.js';
+import { Project, project_file_limit, capability_snapshot, local_directory_methods, type RecordReader } from './rpc/Resources.js';
 import { rpc_operation, type Call } from './rpc/Kernel.js';
-import { city_sessions, session_refs } from './CitySessions.js';
+import { city_sessions } from './CitySessions.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
 import { CityCore } from './runtime/CityCore.js';
 import type { CityOptions, CityCreateOptions, CityStatus } from './types/CityOptions.js';
@@ -25,16 +24,6 @@ import type { CityTokenConfig, CityTokenSummary, IssuedCityToken } from '../loca
 import type { AgentResources } from '../local/resources/AgentResources.js';
 
 import { describe_agent } from './CityDirectory.js';
-
-/** 从 SDK 方法签名派生惰性调用。只绑定显式开放的方法，不转发任意属性路径。 */
-const reference_methods = ['list', 'get', 'create', 'archive', 'catalog', 'workspace_activity', 'record', 'tool_detail', 'default_chat'] as const;
-function session_proxy(resolve: () => CityAgent['sessions'], ref: CityAgent['sessions']['ref']): CityAgent['sessions'] {
-  const methods = method_proxy<CityAgent['sessions']>()(reference_methods, async (method, args) => {
-    const sessions = resolve();
-    return Reflect.apply(sessions[method], sessions, args);
-  });
-  return { ...methods, ref };
-}
 
 /** 一个对象固定指向一个目标。连接与运行实例分别关闭。 */
 export class City {
@@ -134,19 +123,14 @@ export class City {
   /** 返回当前授权的展示快照，每次重新查询。管理身份只来自本机通道，不能由远程结果声明。 */
   async capabilities() {
     this.assert_ready();
-    if (this.#remote) {
-      const { available_methods, ...grants } = await this.#directory.capabilities();
-      // 旧宿主未声明方法时保持未知，不能从凭据权限推断已装配的能力。
-      return { management: false, available_methods, grants, ...grants };
-    }
-    const local = this.#local;
-    const available_methods = local_directory_methods(local?.available_methods);
-    const grants = {
+    if (this.#remote) return capability_snapshot(false, await this.#directory.capabilities());
+    return capability_snapshot(!!this.#local, {
+      session_methods: [...this.#local?.session_methods ?? []],
+      available_methods: local_directory_methods(this.#local?.available_methods),
       permissions: [...city_token_permissions],
       workspaces: (await this.workspaces.list()).map(item => item.id).filter(id => !id.startsWith('agent-main:')),
-      records: [] as string[],
-    };
-    return { management: !!local, available_methods, grants, ...grants };
+      records: [],
+    });
   }
 
   /** 连接绑定的应用记录入口，不暴露 Provider 或文件路径。 */
@@ -184,11 +168,11 @@ export class City {
       /** 本连接内的 Agent 地址，不代表已确认存在。 */
       readonly id: string;
       /** 延迟到调用时解析的公开会话方法。 */
-      readonly sessions: ReturnType<typeof session_proxy>;
+      readonly sessions: CityAgent['sessions'];
     } => {
       this.assert_ready();
       require_agent_id(id);
-      return { id, sessions: session_proxy(() => this.agent_sessions(id), this.session_refs(id)) };
+      return { id, sessions: this.agent_sessions(id) };
     },
     create: async (input: CityAgentInput): Promise<CityAgent> => {
       this.assert_ready();
@@ -286,12 +270,8 @@ export class City {
     return source;
   }
 
-  private session_refs(id: string) {
-    return session_refs(id, this.#lifetime.signal, () => this.agent_source(id));
-  }
-
   private agent_sessions(id: string): CityAgent['sessions'] {
-    return city_sessions(id, this.agent_source(id), this.#lifetime.signal, this.session_refs(id), this.#call, this.#core);
+    return city_sessions(id, () => this.agent_source(id), this.#lifetime.signal, this.#call, this.#core);
   }
 
   /** 监听本机资源和会话目录。断线不重放；重新订阅后应重新读取当前目录。 */

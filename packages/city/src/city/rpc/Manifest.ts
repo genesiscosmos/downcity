@@ -13,6 +13,10 @@ export const manifest = {
   },
   session: {
     send: z.strictObject({ message: z.string(), request_id: z.string() }),
+    send_files: z.strictObject({ text: z.string(), files: z.array(z.strictObject({ name: z.string(), content_base64: z.string() })), request_id: z.string() }),
+    read_file: z.strictObject({ message_id: z.string(), part_id: z.string() }),
+    stop: z.strictObject({ turn_id: z.string() }),
+    retry: z.strictObject({ message_id: z.string(), error_part_id: z.string() }),
     receipt: z.strictObject({ request_id: z.string() }),
     fork: z.strictObject({ message_id: z.string(), title: z.string().optional() }),
   },
@@ -47,5 +51,6 @@ export const sdk_methods = [
   ["channels","events","/api/sdk/sessions/:session_id/block-executions/events","GET"],
   ["channels","results","/api/sdk/sessions/:session_id/block-executions/:channel_id/results","POST"],
   ["channels","close","/api/sdk/sessions/:session_id/block-executions/:channel_id/close","POST"],
+  ["archives","restore","/api/sdk/archived-sessions/:session_id/restore","POST"],
   ["archives","remove","/api/sdk/archived-sessions/:session_id","DELETE"],
 ] as const;
