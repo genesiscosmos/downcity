@@ -101,7 +101,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node scripts/generate-rpc.mjs && node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && node scripts/build-host.mjs && node scripts/verify-block-consumer.mjs",
+    "build": "node scripts/generate-rpc.mjs && node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/city-mode-check.mts && node scripts/build-host.mjs && node scripts/verify-block-consumer.mjs",
     "migrate:block-config-v2": "node scripts/migrate-block-config-v2.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs test/local/*.test.mjs",

@@ -13,7 +13,7 @@ import { rpc_operation, type Call } from './rpc/Kernel.js';
 import { city_sessions } from './CitySessions.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
 import { CityCore } from './runtime/CityCore.js';
-import type { CityOptions, CityCreateOptions, CityStatus } from './types/CityOptions.js';
+import type { CityOptions, CityCreateOptions, CityEndpointOptions, CityStatus } from './types/CityOptions.js';
 import type { RemoteCityAgentInfo } from '../types/remote/RemoteCity.js';
 import { RemoteCity } from '../remote/RemoteCity.js';
 import { local_endpoint } from '../local/process/Endpoint.js';
@@ -26,7 +26,7 @@ import type { AgentResources } from '../local/resources/AgentResources.js';
 import { describe_agent } from './CityDirectory.js';
 
 /** 一个对象固定指向一个目标。连接与运行实例分别关闭。 */
-export class City {
+class City {
   readonly #creation?: CityCreateOptions;
   readonly #root?: string;
   readonly #remote?: RemoteCity;
@@ -58,8 +58,15 @@ export class City {
     }
   }
 
-  /** 创建者指定的名称，连接时不推测远端名称。 */
+  /** 目标在构造时确定，不依赖连接是否已就绪。 */
+  get mode(): 'owned' | 'local' | 'remote' {
+    return this.#creation ? 'owned' : this.#remote ? 'remote' : 'local';
+  }
+
+  /** 自建宿主的模型服务。 */
   get models() { return this.host.models; }
+
+  /** 创建者指定的名称，连接时不推测远端名称。 */
 
   get name(): string | undefined { return this.#creation?.name; }
 
@@ -355,3 +362,56 @@ export class City {
     if (this.#closing) throw new ResourceError('client_closed', 'City is closed', 5);
   }
 }
+
+/** 共享业务接口，装配、监听和生命周期按目标分别开放。 */
+type SharedCity = Omit<City, 'mode' | 'host' | 'models' | 'http' | 'watch' | 'start' | 'stop'>;
+
+/** 进程内创建的实例，调用者拥有执行核心。 */
+export type OwnedCity = SharedCity & Pick<City, 'host' | 'models' | 'http'> & {
+  /** 由构造参数中的 name 确定。 */
+  readonly mode: 'owned';
+  /** 初始化当前执行核心。 */
+  start(): Promise<void>;
+  /** 关闭当前执行核心。 */
+  stop(): Promise<void>;
+};
+
+/** 本机目录连接，支持进程管理和变更监听。 */
+export type LocalCity = SharedCity & Pick<City, 'start' | 'watch' | 'stop'> & {
+  /** 默认目录或显式本机路径。 */
+  readonly mode: 'local';
+};
+
+/** HTTP(S) 客户端只管理自身连接。 */
+export type RemoteCityConnection = SharedCity & {
+  /** 由 HTTP(S) 地址确定。 */
+  readonly mode: 'remote';
+  /** 远端只检查连接；动态目标也必须先收窄才能传入本机启动器。 */
+  start(launch_local?: never): Promise<void>;
+};
+
+/** 未知来源时按 mode 收窄。 */
+type CityEntry = OwnedCity | LocalCity | RemoteCityConnection;
+
+/** 只对明确的路径和 URL 推断模式，动态字符串必须检查实际目标。 */
+type ConnectionFor<E extends string> = E extends `/${string}` | `.${string}` | `~${string}` | `\\${string}`
+  ? LocalCity
+  : Lowercase<E> extends `http://${string}` | `https://${string}` ? RemoteCityConnection
+  : LocalCity | RemoteCityConnection;
+
+/** 同一个构造函数和原型；签名只公开当前目标支持的操作。 */
+const CityEntry = City as unknown as {
+  /** 默认连接本机目录。 */
+  new(options?: undefined): LocalCity;
+  /** 传入名称时创建进程内宿主。 */
+  new(options: CityCreateOptions): OwnedCity;
+  /** 保留地址字面量以推断连接模式。 */
+  new<E extends string>(options: CityEndpointOptions & {
+    /** 用户指定的目录或 HTTP(S) 根地址。 */
+    endpoint: E;
+  }): ConnectionFor<E>;
+  /** 接受尚未区分来源的配置。 */
+  new(options?: CityOptions): CityEntry;
+};
+
+export { CityEntry as City };

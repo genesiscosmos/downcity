@@ -2,7 +2,7 @@
 import { ResourceError } from '../resources/ResourceError.js';
 import { session_control } from '../../city/transport/SessionControl.js';
 import { session_commands } from '../resources/SessionOperations.js';
-import { City } from '../../city/City.js';
+import { City, type OwnedCity } from '../../city/City.js';
 import type { CityCreateOptions, CityHost, CityRuntimeOptions, CityBlockHost } from '../../index.js';
 import type { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
 import type { ResourceService } from '../resources/ResourceService.js';
@@ -21,7 +21,7 @@ export function create_local_owner(input: {
   /** 当前宿主的账号与模型服务。 */ town: CityCreateOptions['town'];
   /** 产品注入的界面能力，不能替换目录或配置存储。 */ block_host?: Omit<CityBlockHost, 'directory' | 'config' | 'secrets'>;
   /** 网络、项目解析和发行方专属应用对象。 */ runtime: Pick<CityRuntimeOptions, 'application_objects' | 'http' | 'rpc' | 'create_agent'> & Required<Pick<CityRuntimeOptions, 'resolve_workspace'>>;
-}): City {
+}): OwnedCity {
   const { data, coordinator, resources, runtime } = input;
   const { root_path, settings } = data;
   const get_city = (): CityHost => owner.host;
@@ -32,7 +32,7 @@ export function create_local_owner(input: {
     if (!registered) throw new Error('Created Agent was not registered in City');
     return registered;
   };
-  const owner: City = new City({
+  const owner: OwnedCity = new City({
     name: 'default', city_id: resolve_local_city_id(root_path), ...local(root_path),
     models: settings.models, context_window: settings.context_window, town: {
       ...input.town,

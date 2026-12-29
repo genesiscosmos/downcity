@@ -44,7 +44,7 @@ export interface CitySessionInfo {
 }
 
 /** 会话引用随所属 City 连接关闭。 */
-export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages'>, AgentSessionControl, Pick<import('../rpc/Resources.js').SessionCommands, 'send_files' | 'read_file' | 'retry'> {
+export interface CitySession extends Pick<AgentSessionActor, 'id' | 'type' | 'kind' | 'messages'>, AgentSessionControl, Omit<import('../rpc/Resources.js').SessionCommands, 'send' | 'stop' | 'receipt' | 'fork'> {
   /** 获取引用时的工作区标识；未提供工作区的远端会话可缺省。 */
   readonly workspace_id?: string;
   /** 手动压缩上下文，返回是否完成压缩。 */

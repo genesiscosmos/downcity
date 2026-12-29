@@ -3,6 +3,9 @@ import { session_control } from './transport/SessionControl.js';
 import { session_contract } from './transport/SessionContract.js';
 import { randomUUID } from 'node:crypto';
 import type { Agent, AgentSession, RemoteAgentSession } from '@downcity/agent';
+import { method_proxy } from './transport/MethodBinding.js';
+import { command_names } from './rpc/SessionMethods.js';
+import type { SessionCommands } from './rpc/Resources.js';
 import { project, session_client } from './rpc/Registry.js';
 import { RemoteSession } from '../remote/RemoteSession.js';
 import { RemoteAgentCore } from '../remote/RemoteAgentCore.js';
@@ -74,7 +77,10 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
     const workspace_id = info.workspace_id ?? (actor instanceof RemoteSession ? actor.get('workspace_id') : undefined);
     const address = { agent: agent_id, type, session_id: id, expected_workspace_id: workspace_id, expected_kind: kind };
     // Handles produced by the persistent owner share one command surface over either IPC or WebSocket.
-    const commands = !host && workspace_id ? session_client({ ...address, expected_workspace_id: workspace_id }, rpc) : undefined;
+    const commands = !host && workspace_id ? session_client({ ...address, expected_workspace_id: workspace_id }, input => {
+      signal.throwIfAborted();
+      return rpc(input);
+    }) : undefined;
     function call<K extends 'compact' | 'rename' | 'remove' | 'settings' | 'set_settings' | 'rewrite'>(method: K, fields: object = {}) {
       signal.throwIfAborted();
       if (!local) throw new ResourceError('capability_missing', 'Local City connection required', 5);
@@ -82,14 +88,14 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
       validate_resource_input(`session.${method}`, input);
       return local.call(`session.${method}`, input, { timeout_ms: 130000 }) as ReturnType<SessionResources[K]>;
     }
-    function active_commands() {
-      signal.throwIfAborted();
-      if (!commands) throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
-      return commands;
-    }
     const control = session_control(address, actor ?? ((method, input) => local!.call(`session.${method}`, input,
       method === 'retry_model_step' ? { timeout_ms: 300000 } : undefined)), signal);
     return {
+      // 普通声明直接复用生成的代理。仅覆盖有本机扩展或返回会话引用的方法。
+      ...(commands ?? method_proxy<SessionCommands>()(command_names, async () => {
+        signal.throwIfAborted();
+        throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
+      })),
       id, type, kind, workspace_id,
       settings: options => call('settings', { for_execution: options?.for_execution }),
       compact: () => call('compact'),
@@ -141,11 +147,8 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
         return { request_id, turn_id: receipt.turn_id };
       },
       ...control,
-      send_files: (text, files, request_id) => active_commands().send_files(text, files, request_id),
-      read_file: (message_id, part_id) => active_commands().read_file(message_id, part_id),
-      retry: (message_id, error_part_id) => active_commands().retry(message_id, error_part_id),
       stop: (turn_id, checkpoint) => commands && turn_id !== undefined && checkpoint === undefined
-        ? active_commands().stop(turn_id) : control.stop(turn_id, checkpoint),
+        ? commands.stop(turn_id) : control.stop(turn_id, checkpoint),
       async submit_private_question(answer) {
         signal.throwIfAborted();
         const input = { ...address, answer };

@@ -35,6 +35,7 @@ const session_offline_message = "Start City explicitly with city on or open Desk
 /** 使用已选本机数据根连接 SDK，禁止隐式启动或失败重发。 */
 async function with_running_city<T>(root_path: string, run: (city: City) => Promise<T>, signal?: AbortSignal, offline_message = session_offline_message): Promise<T> {
   const city = new City({ endpoint: root_path });
+  if (city.mode !== "local") throw new TypeError("Expected a local City directory");
   const disconnect = () => { void city.close().catch(() => {}); };
   signal?.addEventListener('abort', disconnect, { once: true });
   try {

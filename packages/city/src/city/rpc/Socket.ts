@@ -61,9 +61,14 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
   function disconnect(peer: WebSocket) {
     if (peer !== current) return;
     current = undefined;
-    for (const finish of pending.values()) finish(signal.aborted
-      ? new ResourceError('cancelled', 'RPC cancelled', 130, false, { outcome: 'unknown' })
-      : new ResourceError('host_unreachable', 'RPC connection closed', 5, true, { outcome: 'unknown' }));
+    // 只有仍在握手队列中的请求可以确定未发出。已发出的写入必须先查回执。
+    for (const [seq, finish] of pending) {
+      const queued = connection?.queue.has(seq) === true;
+      const details = { outcome: queued ? 'not_accepted' : 'unknown' };
+      finish(signal.aborted
+        ? new ResourceError('cancelled', 'RPC cancelled', 130, false, details)
+        : new ResourceError('host_unreachable', 'RPC connection closed', 5, queued, details));
+    }
     peer.terminate();
   }
   signal.addEventListener('abort', () => { if (current) disconnect(current); }, { once: true });
@@ -88,8 +93,10 @@ export function rpc_client(base: string, token: string | undefined, signal: Abor
         disconnect(peer);
         return;
       }
-      for (const [seq, payload] of queue) if (pending.has(seq)) peer.send(payload);
-      queue.clear();
+      for (const [seq, payload] of queue) {
+        queue.delete(seq);
+        if (pending.has(seq)) peer.send(payload);
+      }
     });
     peer.on('message', raw => {
       if (peer !== current) return;
