@@ -60,6 +60,7 @@ export async function resolve_chat_entry(client: ResourceClient, input: ChatEntr
     const session = (result.data as SessionGetData).session;
     if (session.archived) throw new ResourceError("dependency_conflict", "Archived history cannot execute", 4);
     if (workspace_id && workspace_id !== session.workspace_id) throw new ResourceError("dependency_conflict", "Workspace does not match the persisted Session directory", 4);
+    if (kind !== undefined && kind !== session.kind) throw new ResourceError("dependency_conflict", "Session purpose does not match the selected Session", 4);
     workspace_id = session.workspace_id ?? undefined;
     kind = session.kind;
   } else {

@@ -19,7 +19,7 @@ import { allocate_session_id, normalize_session_id } from "@/session/SessionIden
 import type { AgentTool as Tool, ToolHookSet, WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { SessionCompletionPort } from "@/types/agent/SessionCompletion.js";
 import type { Logger } from "@/utils/logger/Logger.js";
-import type { AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
+import type { AgentCreateSessionInput, AgentLocalArchiveInput, AgentArchiveSessionsInput, AgentArchiveSessionResult, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { AgentSessionConstructor } from "@/types/agent/AgentOptions.js";
 import type { AgentSession, AgentSessions as AgentSessionsContract } from "@/types/agent/SessionActor.js";
 import { isDeepStrictEqual } from "node:util";
@@ -738,7 +738,7 @@ export class AgentSessions implements AgentSessionsContract<AgentSession> {
    * 已成功归档的子节点不回滚，重试会从活动目录中剩余的节点继续。
    */
   async archive(
-    input: AgentArchiveSessionInput,
+    input: AgentLocalArchiveInput,
     assert_workspace_access?: (workspace_id: string) => void,
   ): Promise<AgentArchiveSessionResult> {
     const removals: SessionRemovalEvent[] = [];

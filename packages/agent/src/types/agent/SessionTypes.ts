@@ -300,6 +300,14 @@ export interface AgentArchiveSessionInput {
   type?: string;
 }
 
+/** 本机集合在固定归档计划内核对调用方看到的根会话，不限制后代所在项目。 */
+export interface AgentLocalArchiveInput extends AgentArchiveSessionInput {
+  /** 选择根会话时的持久化工作区，重试仍按原计划核对。 */
+  expected_workspace_id?: string;
+  /** 根会话的用途标识，不从当前活动列表推断。 */
+  expected_kind?: string;
+}
+
 /**
  * 列出已归档 session 的输入参数。
  */
@@ -345,6 +353,8 @@ export interface AgentArchiveSessionsInput {
  * 归档单个 session 的结果。
  */
 export interface AgentArchiveSessionResult {
+  /** 旧操作的根归档版本已恢复、清理或被新版本替代；回执仍有效，但不能据此移除当前会话。 */
+  superseded?: boolean;
   /** 原操作UUID，允许确认丢失或部分失败后恢复固定计划。 */
   operation_id?: string;
   /** 原根不可变UUID。 */

@@ -663,6 +663,13 @@ export class SessionResources {
     return await session.stop(expected, checkpoint);
   }
 
+  /** 独立注册，确保不支持地址核对的宿主在写入前拒绝调用。 */
+  async archive_checked(input: Record<string, unknown>) {
+    const expected = [input.expected_workspace_id, input.expected_kind].filter(value => value !== undefined);
+    require_resource_value(expected.length && expected.every(value => typeof value === 'string' && value.trim()), 'Expected archive root address');
+    return this.archive(input);
+  }
+
   /** 归档递归由 SDK 负责；失败明确表示可能部分提交，不承诺原子回滚。 */
   async archive(input: Record<string, unknown>, assert_access?: (workspace_id: string) => void) {
     const agent_id = this.agent_id(input);
@@ -674,16 +681,23 @@ export class SessionResources {
       if (!agent) throw new ResourceError("resource_not_found", `Agent not loaded: ${agent_id}`, 3);
       try {
         const root_result = await agent.sessions.archive({ id: session_id, type,
-          ...(typeof input.kind === "string" ? { kind: input.kind } : {}),
+          ...(typeof input.expected_workspace_id === 'string' ? { expected_workspace_id: input.expected_workspace_id } : {}),
+          ...(typeof input.expected_kind === 'string' ? { expected_kind: input.expected_kind } : {}),
           ...(typeof input.operation_id === "string" ? { operation_id: input.operation_id } : {}),
           ...(typeof input.root_session_id === "string" ? { root_session_id: input.root_session_id } : {}),
         }, assert_access);
         // 重试可能只读取既有归档回执，此时集合不会再次发出移除事件。
-        if (type === 'chat' && !root_result.changed) await this.chat_removed(agent, session_id);
+        if (type === 'chat' && !root_result.changed && !root_result.superseded) await this.chat_removed(agent, session_id);
         return { session_address: { agent_id, type, session_id }, root_result, changed: root_result.changed ?? false };
       } catch (error) {
         if (error instanceof Error && "code" in error && error.code === "session_busy") throw new ResourceError("resource_busy", error.message, 4);
         const handle = error as { operation_id?: string; root_session_id?: string; plan_fingerprint?: string };
+        if (error instanceof Error && "code" in error && error.code === "session_archive_address_conflict") {
+          throw new ResourceError("dependency_conflict", "Session address changed; refresh the directory before archiving", 4, false, {
+            session_address: { agent_id, type, session_id }, operation_id: handle.operation_id,
+            root_session_id: handle.root_session_id, plan_fingerprint: handle.plan_fingerprint,
+          });
+        }
         throw new ResourceError("partial_failure", "Session archive incomplete; resume the original operation_id", 9, false, {
           partial_state: "unknown", session_address: { agent_id, type, session_id }, operation_id: handle.operation_id,
           root_session_id: handle.root_session_id, plan_fingerprint: handle.plan_fingerprint,

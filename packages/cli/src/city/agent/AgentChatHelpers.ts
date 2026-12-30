@@ -203,7 +203,7 @@ export async function resolveAgentChatEntry(params: {
     const client = new ResourceClient({ root: params.options.root });
     const target = await resolve_chat_entry(client, { agent: agent_id, agent_name: params.agent_name, type: params.options.type, kind: params.options.kind, session_id: selected.explicit_session_id || undefined, new_session: selected.create_new_session, workspace: params.options.workspace, workspace_path: params.options.workspace_path, interactive: process.stdin.isTTY === true && process.stdout.isTTY === true });
     if (!target) return { success: false };
-    const remote_agent = await createRemoteAgent({ agent_id, workspace: target.workspace_id, type: target.type, kind: params.options.kind ?? (target.type === "work" ? "work" : undefined), root: params.options.root });
+    const remote_agent = await createRemoteAgent({ agent_id, workspace: target.workspace_id, type: target.type, kind: target.kind, root: params.options.root });
     return { success: true, target, remote_agent };
   } catch (error) {
     return {

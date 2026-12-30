@@ -142,7 +142,10 @@ export interface CityAgent extends RemoteCityAgentInfo {
       /** 工作项目标识。 */ workspace_id?: string;
     }): Promise<CitySession>;
     /** 按原始地址归档整棵会话树；失败后使用相同的操作标识重试，默认分类为 chat。 */
-    archive(input: AgentArchiveSessionInput): Promise<AgentArchiveSessionResult>;
+    archive(input: AgentArchiveSessionInput & {
+      /** 本机管理连接可指定原归档计划根会话的工作区。 */ workspace_id?: string;
+      /** 本机管理连接可指定根会话用途，不约束后代。 */ kind?: string;
+    }): Promise<AgentArchiveSessionResult>;
     /** 恢复指定版本及同次归档后代，返回实际恢复的会话 ID。 */
     restore(id: string, archived_at: number, type: 'chat' | 'work'): Promise<string[]>;
     /** 只绑定地址；读取时才检查存在性与权限，不推断 kind 或 Workspace。 */
@@ -150,7 +153,11 @@ export interface CityAgent extends RemoteCityAgentInfo {
       /** 只读取归档记录；默认只读取活动记录，两者不相互回退。 */ archived?: boolean;
     }): Pick<CitySession, 'id' | 'type' | 'messages'>;
     /** 使用完整地址获取已有会话。 */
-    get(id: string, type?: SessionType): Promise<CitySession>;
+    get(id: string, selection?: SessionType | {
+      /** 会话分类，省略时使用 chat。 */ type?: SessionType;
+      /** 期望的持久化工作区，地址不一致时拒绝打开。 */ workspace_id?: string;
+      /** 期望的用途标识，区分同一分类的不同入口。 */ kind?: string;
+    }): Promise<CitySession>;
     /** 按分类查询一页会话。 */
     list(input?: Pick<AgentListSessionsInput, 'kind' | 'query' | 'limit' | 'cursor'> & {
       /** 会话分类。 */ type?: SessionType;

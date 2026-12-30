@@ -1,4 +1,5 @@
 /** Shell owner 的持久化进程/回投引用投影；仅检查快照，不重启、修复或推测进程已终止。 */
+import { get_agent_main_workspace_id } from "../../workspace/WorkspaceIdentity.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ShellSessionSnapshot, ShellAgentReference, ShellWorkspaceAgentReference } from "@downcity/type/shell";
@@ -35,7 +36,7 @@ export async function read_local_shell_agent_references(root_path: string, agent
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const workspace_id = decodeURIComponent(entry.name);
-    for (const reference of await read_shell_agent_references(path.join(scopes, entry.name), agent_id, workspace_id === `agent-main:${agent_id}`)) references.push({ ...reference, workspace_id });
+    for (const reference of await read_shell_agent_references(path.join(scopes, entry.name), agent_id, workspace_id === get_agent_main_workspace_id(agent_id))) references.push({ ...reference, workspace_id });
   }
   return references;
 }

@@ -21,3 +21,4 @@ export class RemoteAgent extends RemoteAgentCore {
 }
 
 export { encode_agent_document, decode_agent_document } from "./AgentDocument.js";
+export { agent_main_workspace_owner, get_agent_main_workspace_id } from "./workspace/WorkspaceIdentity.js";

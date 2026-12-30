@@ -1,4 +1,6 @@
 /** 本机资源用例的稳定错误与退出码；展示层与管理 transport 共用此协议。 */
+import { agent_main_workspace_owner } from '../../workspace/WorkspaceIdentity.js';
+
 
 /** 可跨本机管理通道传输的业务失败。 */
 export class ResourceError extends Error {
@@ -42,7 +44,7 @@ export function require_agent_id(agent_id: unknown): asserts agent_id is string 
 /** 校验完整 Workspace ID；内部目录不属于普通项目管理范围。 */
 export function require_workspace_id(workspace_id: unknown, allow_internal = false): asserts workspace_id is string {
   require_resource_value(typeof workspace_id === "string" && /^[a-z0-9][a-z0-9_:-]*$/u.test(workspace_id), "A complete Workspace ID is required");
-  if (!allow_internal && workspace_id.startsWith("agent-main:")) {
+  if (!allow_internal && agent_main_workspace_owner(workspace_id) !== undefined) {
     throw new ResourceError("dependency_conflict", "Agent-private Workspace cannot be managed as a project", 4);
   }
 }

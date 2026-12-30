@@ -13,9 +13,12 @@ type Operation = {
 
 const common = ['create', 'list', 'get', 'history', 'receipt', 'send', ...control_names.filter(name => name === 'retry_model_step' || name === 'stop'), 'archive'] as const satisfies readonly Operation[];
 const online = [
-  'submit_private_question', 'catalog', 'workspace_activity', 'record',
+  'archive_checked', 'submit_private_question', 'catalog', 'workspace_activity', 'record',
   'tool_detail', 'default_chat', 'compact', 'settings', 'set_settings', 'rename', 'remove', 'fork', 'rewrite', 'pending', 'enqueue',
 ] as const satisfies readonly Operation[];
+
+/** 管理通道会话调用的返回值仅从已经绑定的宿主操作推导。 */
+export type SessionOperation = typeof common[number] | typeof online[number] | typeof control_names[number];
 
 /** ResourceService 在分派前校验请求。绑定时只读取固定名称，绝不按外部路径索引实例。 */
 export function bind_session_operations(sessions: SessionResources, connected: boolean) {

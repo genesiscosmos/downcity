@@ -16,6 +16,16 @@ export function method_proxy<T>() {
     Object.fromEntries(names.map(name => [name, async (...args: unknown[]) => call(name, args)])) as Pick<T, K>;
 }
 
+/** 只绑定已选出的 SDK 方法。首参必须是资源 ID；其余参数（含取消信号）原样传递。 */
+export function bind_id<T extends Record<string, (id: string, ...args: never[]) => Promise<unknown>>>(
+  id: string, methods: T & { [K in keyof T]: Parameters<T[K]> extends [string, ...unknown[]] ? T[K] : never },
+) {
+  return Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, method.bind(null, id)])) as {
+    /** 仅移除已绑定的首参，保留原方法的可选参数和返回类型。 */
+    [K in keyof T]: T[K] extends (id: string, ...args: infer A) => infer R ? (...args: A) => R : never;
+  };
+}
+
 /** 位置参数与具名字段的双向映射。仅在受信任的模块初始化时读取清单键名。 */
 export function named_methods<T>() {
   return <K extends AsyncKey<T>>(definitions: Record<K, MethodParams>) => {

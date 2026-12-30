@@ -7,11 +7,8 @@ import { mkdir } from "node:fs/promises";
 import type { CityCore as City } from "../../city/runtime/CityCore.js";
 import type { WorkspaceRuntime } from "@downcity/type";
 import type { LocalWorkspaceConfig } from "../types/LocalConfig.js";
-
-/** Agent 日常对话使用的稳定 Workspace 标识。 */
-export function get_agent_main_workspace_id(agent_id: string): string {
-  return `agent-main:${agent_id}`;
-}
+import { get_agent_main_workspace_id } from '../../workspace/WorkspaceIdentity.js';
+export { agent_main_workspace_owner, get_agent_main_workspace_id } from '../../workspace/WorkspaceIdentity.js';
 
 /** 私有目录沿用 Agent 存储的编码规则，不使用调用者 cwd。 */
 export function get_agent_main_workspace_path(root_path: string, agent_id: string): string {

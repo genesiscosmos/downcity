@@ -2,6 +2,7 @@
  * City Token 唯一持久化与授权规则，CLI/Desktop 可共用。
  * 摘要查询不含哈希，明文只在签发时返回；请求执行时重新读取有效授权范围。
  */
+import { agent_main_workspace_owner } from "../../workspace/WorkspaceIdentity.js";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { z } from 'zod';
 import { scope_name } from '../../city/rpc/Resources.js';
@@ -12,10 +13,10 @@ import type { CityTokenConfig, CityTokenRow, CityTokenSummary, IssuedCityToken }
 
 /** 读写共用严格结构；项目是否仍登记在授权使用时单独判断。 */
 const grants_schema = z.strictObject({
-  workspaces: z.array(z.string().regex(/^[^\s\0]+$/).refine(id => !id.startsWith('agent-main:'))),
+  workspaces: z.array(z.string().regex(/^[^\s\0]+$/).refine(id => agent_main_workspace_owner(id) === undefined)),
   records: z.array(scope_name),
   records_write: z.array(scope_name).optional(),
-  files: z.array(z.string().regex(/^[a-z0-9][a-z0-9_:-]*$/).refine(id => !id.startsWith('agent-main:'))).optional(),
+  files: z.array(z.string().regex(/^[a-z0-9][a-z0-9_:-]*$/).refine(id => agent_main_workspace_owner(id) === undefined)).optional(),
   actions: z.array(z.strictObject({ block: z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/), action: z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/) })).optional(),
 });
 

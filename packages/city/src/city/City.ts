@@ -1,4 +1,6 @@
 /** City 公共入口。自建对象拥有执行资源，连接对象仅持有本次访问的客户端。 */
+
+import { agent_main_workspace_owner } from '../workspace/WorkspaceIdentity.js';
 import type { ArchiveAddress, SessionArchives } from '../local/resources/SessionArchives.js';
 import { desktop_events, desktop_preferences, remote_settings, agent_queries } from '../local/resources/DirectoryQueries.js';
 import { group_client } from './GroupClient.js';
@@ -135,7 +137,7 @@ class City {
       session_methods: [...this.#local?.session_methods ?? []],
       available_methods: local_directory_methods(this.#local?.available_methods),
       permissions: [...city_token_permissions],
-      workspaces: (await this.workspaces.list()).map(item => item.id).filter(id => !id.startsWith('agent-main:')),
+      workspaces: (await this.workspaces.list()).map(item => item.id).filter(id => agent_main_workspace_owner(id) === undefined),
       records: [],
     });
   }

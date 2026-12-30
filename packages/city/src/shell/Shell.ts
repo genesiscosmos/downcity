@@ -7,6 +7,7 @@
  * - 默认命令进入当前 Workspace 独享的持久 Sandbox，host 目标必须经过审批。
  */
 
+import { get_agent_main_workspace_id } from "../workspace/WorkspaceIdentity.js";
 import path from "node:path";
 import { read_shell_agent_references } from "./session/ShellAgentReferences.js";
 import { ShellCompletionDelivery } from "./session/ShellCompletionDelivery.js";
@@ -116,10 +117,10 @@ export class Shell {
     const binding = this.require_binding();
     const current = [...this.state.starting_sessions.values(), ...[...this.state.sessions.values()].map(session => session.snapshot)];
     const live = new Set(current.filter(session => ["starting", "running"].includes(session.status)).map(session => session.shell_id));
-    const references = await read_shell_agent_references(binding.data_path, agent_id, binding.workspace_id === `agent-main:${agent_id}`, live);
+    const references = await read_shell_agent_references(binding.data_path, agent_id, binding.workspace_id === get_agent_main_workspace_id(agent_id), live);
     if (this.admitted_starts.has(agent_id) || this.admitted_starts.has("*")) references.push({ kind: "shell_admission", state: "starting" });
     for (const snapshot of current) {
-      if (["starting", "running"].includes(snapshot.status) && (snapshot.completion_target?.agent_id === agent_id || binding.workspace_id === `agent-main:${agent_id}`)
+      if (["starting", "running"].includes(snapshot.status) && (snapshot.completion_target?.agent_id === agent_id || binding.workspace_id === get_agent_main_workspace_id(agent_id))
         && !references.some(reference => reference.shell_id === snapshot.shell_id && reference.kind === "shell_process")) references.push({ kind: "shell_process", shell_id: snapshot.shell_id, state: snapshot.status });
     }
     if (this.active_commands || this.pending_starts.size) references.push({ kind: "shell_admission", state: "running" });

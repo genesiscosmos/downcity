@@ -21,7 +21,7 @@ export { city_token_permissions } from "./types/CityToken.js";
 export type { CityTokenGrants, CityTokenPermission, CityTokenScope, CityTokenSummary, CityTokenConfig, IssuedCityToken } from "./types/CityToken.js";
 
 export { LocalDatabase } from "./database/LocalDatabase.js";
-export { AgentMainWorkspaces, get_agent_main_workspace_id, get_agent_main_workspace_path } from "./runtime/AgentMainWorkspace.js";
+export { AgentMainWorkspaces, agent_main_workspace_owner, get_agent_main_workspace_id, get_agent_main_workspace_path } from "./runtime/AgentMainWorkspace.js";
 export { resolve_local_city_id } from "./runtime/LocalCityIdentity.js";
 export type {
   LocalDatabaseMutationResult,
@@ -113,3 +113,5 @@ export type { SessionShell, SessionShellAddress, SessionShellOutput } from './ty
 
 export { public_settings, type DesktopEvent } from './resources/DesktopEvents.js';
 export { dispatch_offline_resource } from './resources/OfflineResources.js';
+
+export { assert_session_identity } from "../city/CitySessions.js";

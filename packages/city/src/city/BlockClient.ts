@@ -6,7 +6,7 @@ import { project_methods, type ProjectManagement } from '../block/projects/Proje
 import { interaction_client, type InteractionClient } from './InteractionClient.js';
 import type { BlockSnapshot } from '../block/types/BlockRuntime.js';
 import type { CityCore } from './runtime/CityCore.js';
-import { method_proxy } from './transport/MethodBinding.js';
+import { bind_id, method_proxy } from './transport/MethodBinding.js';
 import { ResourceError } from '../local/resources/ResourceError.js';
 
 /** 绑定身份而非实例；窗口上下文随实际请求交给管理通道。 */
@@ -17,7 +17,7 @@ function block_actions(access: ResourceAccess, call: ResourceAccess['request']) 
     ref(id: string) {
       if (!id.trim()) throw new ResourceError('validation_error', 'Block ID is required', 2);
       return Object.freeze({
-        id, invoke: actions.invoke.bind(null, id), invoke_config: actions.invoke_config.bind(null, id),
+        id, ...bind_id(id, { invoke: actions.invoke, invoke_config: actions.invoke_config }),
         read: (agent: string, workspace: string, action: string, payload: import('./rpc/Resources.js').RpcJson = {}) =>
           access.project(workspace).read_action(agent, id, action, payload),
       });

@@ -5,6 +5,8 @@
  * SDK 路由复用既有 Agent 与 Session，不提供内部进程状态或本机管理端点。
  */
 
+
+import { agent_main_workspace_owner, get_agent_main_workspace_id } from '../../../workspace/WorkspaceIdentity.js';
 import type { SessionMetadataAddress, SessionMetadataResult } from '@downcity/agent';
 import type { InteractionHost } from '../../rpc/Interaction.js';
 import type { RecordStore } from '../../rpc/Resources.js';
@@ -171,7 +173,7 @@ export class CityHTTP {
           const allow = this.runtime_options.authorize_workspace_summary;
           if (directory && await directory(request, 'workspaces.list') !== true) return null;
           const summaries = this.runtime_options.workspace_summaries?.() ?? this.runtime_access.list_workspaces().map(({ id, name }) => ({ id, name }));
-          const projects = summaries.filter(item => !item.id.startsWith('agent-main:'));
+          const projects = summaries.filter(item => agent_main_workspace_owner(item.id) === undefined);
           if (!allow) return projects;
           const visible = await Promise.all(projects.map(async ({ id, name }) =>
             await allow({ workspace_id: id, request }) === true ? { id, name } : null));
@@ -317,7 +319,7 @@ export class CityHTTP {
       });
     }
     const filter = this.project_filter(id);
-    const projects = new Set(filter ? await filter(request) : [`agent-main:${id}`]);
+    const projects = new Set(filter ? await filter(request) : [get_agent_main_workspace_id(id)]);
     for (const [key, item] of metadata) {
       if (!item.workspace_id || !projects.has(item.workspace_id)) metadata.delete(key);
     }
@@ -362,7 +364,7 @@ export class CityHTTP {
         return Response.json({ success: false, error: 'Session unavailable' }, { status: 404 });
       }
       const workspace_id = view.metadata.workspace_id;
-      if (workspace_id && workspace_id !== `agent-main:${agent_id}`) {
+      if (workspace_id && workspace_id !== get_agent_main_workspace_id(agent_id)) {
         if (!await this.allow_project(request, agent_id, workspace_id)) {
           return Response.json({ success: false, error: 'Session unavailable' }, { status: 404 });
         }
@@ -380,17 +382,17 @@ export class CityHTTP {
     if (!this.runtime_options.authorize_workspace_use) return undefined;
     return async (request: Request) => {
       const batch = this.runtime_options.authorized_projects;
-      if (batch) return [`agent-main:${agent_id}`, ...batch(request, agent_id)];
+      if (batch) return [get_agent_main_workspace_id(agent_id), ...batch(request, agent_id)];
       const projects = this.runtime_options.workspace_summaries?.() ?? this.runtime_access.list_workspaces();
       const ids = await Promise.all(projects.map(async item =>
         await this.allow_project(request, agent_id, item.id) ? item.id : null));
-      return [`agent-main:${agent_id}`, ...ids.filter(id => id !== null)];
+      return [get_agent_main_workspace_id(agent_id), ...ids.filter(id => id !== null)];
     };
   }
 
   /** Project grants never include a private Agent workspace. */
   private async allow_project(request: Request, agent_id: string, workspace_id: string) {
-    return !workspace_id.startsWith('agent-main:') &&
+    return agent_main_workspace_owner(workspace_id) === undefined &&
       await this.runtime_options.authorize_workspace_use?.({ request, agent_id, workspace_id }) === true;
   }
 
@@ -414,7 +416,7 @@ export class CityHTTP {
       return await authorized_response(new Request(archive_url, context.req.raw), () => this.authorize_agent(agent, context.req.raw), async request => await archive_router.fetch(request));
     }
     const check_access = async () => await this.authorize_agent(agent, context.req.raw) &&
-      (!this.runtime_options.authorize_workspace_use || workspace_id === `agent-main:${agent_id}` ||
+      (!this.runtime_options.authorize_workspace_use || workspace_id === get_agent_main_workspace_id(agent_id) ||
         await this.allow_project(context.req.raw, agent_id, workspace_id));
     if (this.runtime_options.authorize_workspace_use && !await check_access()) {
       return context.json({ success: false, error: 'Workspace unavailable' }, 403);

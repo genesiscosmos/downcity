@@ -1,13 +1,14 @@
 /** 项目目录、管理与文件访问的 SDK 绑定。取消信号只交给本机传输。 */
 import { ResourceError, require_workspace_id } from '../local/resources/ResourceError.js';
+import { bind_id } from './transport/MethodBinding.js';
 import type { ResourceAccess } from './ResourceAccess.js';
 import { workspace_files, workspace_queries, workspace_operations, workspace_ssh, workspace_changes, search_workspace_files } from '../local/resources/WorkspaceMethods.js';
 import { shell_queries } from '../local/resources/DirectoryQueries.js';
 import type { WorkspaceResources } from '../local/resources/WorkspaceResources.js';
 import { workspace_info } from './CityDirectory.js';
 
-export function workspace_client(access: ResourceAccess): ReturnType<typeof shell_queries.proxy> & ReturnType<typeof workspace_queries.proxy> & ReturnType<typeof workspace_files.proxy>
-    & ReturnType<typeof workspace_operations.proxy> & ReturnType<typeof workspace_ssh.proxy> & Pick<WorkspaceResources['files'], 'find_ssh_files'> & ReturnType<typeof workspace_changes.proxy> & {
+export function workspace_client(access: ResourceAccess): ReturnType<typeof shell_queries.proxy> & ReturnType<typeof workspace_queries.proxy> & ReturnType<typeof file_client>
+    & ReturnType<typeof workspace_operations.proxy> & ReturnType<typeof workspace_ssh.proxy> & ReturnType<typeof workspace_changes.proxy> & {
     /** 只绑定项目 ID；读取、搜索、写入仍逐次核验管理连接。 */
     ref(id: string): ReturnType<typeof workspace_reference>;
     /** 仅返回可用 Workspace 的标识和名称，不包含本机路径。 */
@@ -44,10 +45,6 @@ function workspace_reference(id: string, files: ReturnType<typeof file_client>, 
   require_workspace_id(id);
   return Object.freeze({ id, files: Object.freeze({
     read: (name: string) => access.project(id).read_file(name),
-    list_ssh_files: files.list_ssh_files.bind(null, id),
-    read_ssh_file: files.read_ssh_file.bind(null, id),
-    read_ssh_readme: files.read_ssh_readme.bind(null, id),
-    find_ssh_files: files.find_ssh_files.bind(null, id),
-    write_readme: files.write_readme.bind(null, id),
+    ...bind_id(id, files),
   }) });
 }

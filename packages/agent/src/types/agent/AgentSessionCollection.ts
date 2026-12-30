@@ -6,7 +6,7 @@
 
 import type { WorkspaceRuntime, SessionDescriptor } from "@downcity/type";
 import type { AgentSession } from "@/types/agent/SessionActor.js";
-import type { AgentArchiveEntry, AgentArchiveVersion, AgentCreateSessionInput, AgentArchiveSessionInput, AgentArchiveSessionResult, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
+import type { AgentArchiveEntry, AgentArchiveVersion, AgentCreateSessionInput, AgentLocalArchiveInput, AgentArchiveSessionResult, AgentArchiveSessionsInput, AgentArchiveSessionsResult, AgentCleanArchiveResult, AgentListSessionsInput, AgentSessionSummaryPage } from "@/types/agent/SessionTypes.js";
 import type { SessionPort } from "@/types/session/SessionPort.js";
 import type { SessionRemovalEvent } from "@/types/agent/SessionRemoval.js";
 
@@ -94,7 +94,7 @@ export interface AgentSessionCollection {
   list(input?: AgentListSessionsInput): Promise<AgentSessionSummaryPage>;
 
   /** 归档 Session 子树；可由宿主在提交前校验固定计划中每个节点的 Workspace。 */
-  archive(input: AgentArchiveSessionInput, assert_workspace_access?: (workspace_id: string) => void): Promise<AgentArchiveSessionResult>;
+  archive(input: AgentLocalArchiveInput, assert_workspace_access?: (workspace_id: string) => void): Promise<AgentArchiveSessionResult>;
 
   /** 列出已归档 Session。 */
   archived(input?: AgentArchiveSessionsInput): Promise<AgentArchiveSessionsResult>;

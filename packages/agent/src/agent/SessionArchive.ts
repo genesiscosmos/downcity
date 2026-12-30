@@ -10,12 +10,12 @@ import { SessionArchiveOperationError } from "./SessionArchiveOperationError.js"
 import type { AgentArchivePlan } from "@/types/store/AgentArchivePlan.js";
 import { normalize_session_id } from "@/session/SessionIdentity.js";
 import { normalize_session_type, SESSION_TYPE_WORK } from "@downcity/type";
-import type { AgentArchiveSessionInput, AgentArchiveSessionResult } from "@/types/agent/SessionTypes.js";
+import type { AgentLocalArchiveInput, AgentArchiveSessionResult } from "@/types/agent/SessionTypes.js";
 import type { SessionArchiveOptions } from "@/types/agent/SessionArchive.js";
 import type { AgentManagedSession } from "@/types/session/SessionOptions.js";
 
 /** 在集合扫描保护内生成计划，预留后只操作待归档子树。 */
-export async function archive_session_subtree(input: AgentArchiveSessionInput, options: SessionArchiveOptions): Promise<AgentArchiveSessionResult> {
+export async function archive_session_subtree(input: AgentLocalArchiveInput, options: SessionArchiveOptions): Promise<AgentArchiveSessionResult> {
   const session_id = normalize_session_id(input?.id || "");
   if (!session_id) throw new Error("sessions.archive requires a non-empty id");
   const type = normalize_session_type(input.type ?? SESSION_TYPE_WORK);
@@ -25,16 +25,24 @@ export async function archive_session_subtree(input: AgentArchiveSessionInput, o
   let plan: AgentArchivePlan | undefined;
   try {
     plan = await options.store.prepare_archive({ operation_id, session_id, type });
+    if (input.expected_workspace_id !== undefined || input.expected_kind !== undefined) {
+      const root = plan.nodes.find(node => node.session_id === session_id && node.type === type);
+      if (!root || (input.expected_workspace_id !== undefined && root.workspace_id !== input.expected_workspace_id)
+        || (input.expected_kind !== undefined && root.kind !== input.expected_kind)) {
+        throw new SessionArchiveOperationError(operation_id, undefined, plan, session_id, "session_archive_address_conflict");
+      }
+    }
     // 校验权威固定计划，覆盖跨 Workspace 后代和重试；全部通过后才关闭输入或提交。
     for (const node of plan.nodes) if (node.workspace_id) options.assert_workspace_access?.(node.workspace_id);
     const pending = plan.nodes.filter(node => node.committed_at === null);
     options.reserve_sessions(pending.map(node => ({ id: node.session_id, type: node.type })));
     // 恢复后会沿用 UUID。旧计划重试只能释放仍属于原归档版本的句柄。
-    let archived_versions: Map<string, number> | undefined;
-    for (const node of plan.nodes.filter(node => node.committed_at !== null)) {
+    const committed = plan.nodes.filter(node => node.committed_at !== null);
+    const archived_versions = new Map(committed.length
+      ? (await options.store.archive_entries()).map(entry => [entry.session_id, entry.archived_at] as const) : []);
+    for (const node of committed) {
       const cached = options.get_cached(node.session_id, node.type);
       if (!cached) continue;
-      archived_versions ??= new Map((await options.store.archive_entries()).map(entry => [entry.session_id, entry.archived_at]));
       if (archived_versions.get(node.session_id) !== node.committed_at || (await cached.get_info()).id !== node.session_id) continue;
       cached.begin_archive();
       await options.store.commit_archive_node({ operation_id, root_session_id: plan.root_session_id, fingerprint: plan.fingerprint, position: node.position });
@@ -61,9 +69,12 @@ export async function archive_session_subtree(input: AgentArchiveSessionInput, o
       options.record_removal({ action: "archived", session_id: node.session_id, type: node.type,
         kind: node.kind, ...(node.workspace_id ? { workspace_id: node.workspace_id } : {}) });
     }
+    const archived_at = plan.nodes.at(-1)!.committed_at!;
     return { session_id, operation_id, root_session_id: plan.root_session_id, plan_fingerprint: plan.fingerprint,
-      archived_at: plan.nodes.at(-1)!.committed_at!, changed: pending.length > 0 };
+      archived_at, changed: pending.length > 0,
+      ...(!pending.length && archived_versions.get(session_id) !== archived_at && { superseded: true }) };
   } catch (error) {
+    if (error instanceof SessionArchiveOperationError) throw error;
     throw new SessionArchiveOperationError(operation_id, error, plan, input.root_session_id);
   } finally {
     for (const cached of locked.values()) cached.finish_archive(false);

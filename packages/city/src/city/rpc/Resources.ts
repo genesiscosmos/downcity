@@ -1,4 +1,5 @@
 /** 公开视图是远程调用边界，生成器只读取这些视图的公开异步方法。 */
+import { agent_main_workspace_owner } from "../../workspace/WorkspaceIdentity.js";
 import type { StorageRecords } from '@downcity/type/workspace';
 import { session_methods } from './SessionMethods.js';
 import { rpc, rpc_operation } from './Kernel.js';
@@ -174,7 +175,7 @@ export class Directory {
 
 /** 客户端和宿主按同一字段集合读取目录；新增方法必须声明其返回边界。 */
 
-export const project_id = z.string().min(1).max(256).regex(/^(?!agent-main:)[^/\\\0]+$/);
+export const project_id = z.string().min(1).max(256).regex(/^[^/\\\0]+$/).refine(id => agent_main_workspace_owner(id) === undefined);
 const work_identity = z.object({
   id: key, type: z.literal('work'), kind: key, workspace_id: project_id, message_count: z.number().int().nonnegative(),
 });

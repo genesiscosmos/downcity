@@ -1,4 +1,6 @@
 /** Workspace 登记与生命周期用例；项目文件与 Session 历史始终保留。 */
+
+import { agent_main_workspace_owner } from '../../workspace/WorkspaceIdentity.js';
 import { WorkspaceSshAuthorization } from '../runtime/WorkspaceSshAuthorization.js';
 import type { LocalWorkspaceSshInput } from '../types/WorkspaceSsh.js';
 import { WorkspaceFiles } from './WorkspaceFiles.js';
@@ -136,13 +138,13 @@ export class WorkspaceResources {
   async location(id: string) {
     require_workspace_id(id, true);
     const { coordinator, host, workspaces } = this.dependencies;
-    if (!id.startsWith("agent-main:")) {
+    const agent_id = agent_main_workspace_owner(id);
+    if (agent_id === undefined) {
       const item = workspaces?.get(id);
       if (!item) return null;
       coordinator.assert_available(undefined, id);
       return this.describe(item);
     }
-    const agent_id = id.slice("agent-main:".length);
     require_agent_id(agent_id);
     coordinator.assert_available(agent_id, id);
     const workspace = host?.city.workspaces.get(id);
@@ -170,7 +172,7 @@ export class WorkspaceResources {
     const query = String(input.query ?? "").toLowerCase();
     const items: Awaited<ReturnType<WorkspaceResources["project"]>>[] = [];
     for (const id of [...ids].sort()) {
-      if (id.startsWith("agent-main:") && !input.include_internal) continue;
+      if (agent_main_workspace_owner(id) !== undefined && !input.include_internal) continue;
       const item = await this.project(id, configs.get(id));
       if (!query || `${item.workspace_id}\n${item.name}\n${item.workspace_path}`.toLowerCase().includes(query)) items.push(item);
     }
@@ -343,6 +345,6 @@ export class WorkspaceResources {
       try { path_state = (await fs.stat(workspace_path)).isDirectory() ? "available" : "inaccessible"; }
       catch (error) { path_state = is_missing_file(error) ? "missing" : "inaccessible"; }
     }
-    return { source: config?.source ?? { kind: "local" as const }, workspace_id, name: config?.name ?? workspace_id, manager_agent_id: config?.manager_agent_id ?? null, workspace_path, registered: !!config, internal: workspace_id.startsWith("agent-main:"), path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
+    return { source: config?.source ?? { kind: "local" as const }, workspace_id, name: config?.name ?? workspace_id, manager_agent_id: config?.manager_agent_id ?? null, workspace_path, registered: !!config, internal: agent_main_workspace_owner(workspace_id) !== undefined, path_state, runtime_state: this.dependencies.coordinator.blocked_workspaces.has(workspace_id) ? "blocked" : this.dependencies.host ? runtime ? "loaded" : "unloaded" : "unknown", created_at: config?.created_at ?? null, updated_at: config?.updated_at ?? null, revision: config ? resource_revision(config) : null, ssh_authorized: config?.ssh !== undefined };
   }
 }
