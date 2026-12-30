@@ -22,7 +22,7 @@ var version = "dev"
 var agent_version = "dev"
 var syntax = map[string]string{
 	"status": "", "target list": "", "target add": "ID", "target remove": "ID", "target use": "ID",
-	"agent list": "", "workspace list": "", "group list": "", "target capabilities": "", "towns services": "downtown", "towns models": "downtown", "towns list": "all", "towns add": "ID name", "towns whoami": "ID", "towns logout": "ID", "towns remove": "ID", "towns restore": "ID", "towns accounts": "ID", "towns rename": "ID NAME", "block list": "",
+	"agent list": "", "workspace list": "", "group list": "", "target capabilities": "", "downtown services": "", "downtown models": "", "imports list": "all", "imports add": "ID name", "imports whoami": "ID", "imports logout": "ID", "imports remove": "ID", "imports restore": "ID", "imports accounts": "ID", "imports rename": "ID NAME", "block list": "",
 	"agent create": "!name id description",
 	"agent get":    "ID include-instruction", "agent update": "ID name description if-revision", "agent delete": "ID yes if-revision if-incarnation operation-id", "agent inspect-delete": "ID", "agent deletion-result": "ID OP",
 	"workspace get": "ID", "workspace register": "ID name ssh initialize-dependencies", "workspace initialize": "ID", "workspace update": "ID name manager-agent-id unset-manager if-revision", "workspace remove": "ID yes if-revision",
@@ -238,7 +238,8 @@ func main() {
 			os.Exit(2)
 		}
 	}
-	if len(args) > 0 && (args[0] == "downtown" || args[0] == "town") {
+	// 独立 Server 入口由 npm 启动器指定；city downtown 只访问绑定的实例。
+	if len(args) > 0 && args[0] == "__downtown_server" {
 		os.Exit(downtown(args[1:]))
 	}
 	if len(args) == 2 && args[0] == "agent" && (args[1] == "-v" || args[1] == "--version") {
@@ -321,7 +322,7 @@ func main() {
 			os.Exit(grant_operation(name, nil, map[string]any{}))
 		}
 	}
-	if len(args) == 1 && !native && slices.Contains([]string{"agent", "workspace", "block", "session", "towns", "target", "env", "token", "remote", "group"}, name) {
+	if len(args) == 1 && !native && slices.Contains([]string{"agent", "workspace", "block", "session", "imports", "downtown", "target", "env", "token", "remote", "group"}, name) {
 		usage(name)
 		return
 	}
@@ -407,7 +408,7 @@ func run(c *city.Client, o options) (any, error) {
 		}
 		return nil, err
 	}
-	if strings.HasPrefix(o.name, "towns ") && (o.name != "towns services" || o.values["downtown"] != "" || c.IsLocal()) {
+	if strings.HasPrefix(o.name, "imports ") || o.name == "downtown models" || (o.name == "downtown services" && c.IsLocal()) {
 		return town(parent, c, o)
 	}
 	if method, ok := management_method(o.name); ok {

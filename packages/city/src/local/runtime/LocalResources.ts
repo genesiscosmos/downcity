@@ -17,12 +17,12 @@ export function create_local_resources(data: LocalCityData, city: City, coordina
       capabilities: LOCAL_TOWN_CAPABILITIES,
       async dispatch(method, input) {
         const result = await town_host.dispatch(method, input);
-        if (/^town\.connection\.(add|remove|restore|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
+        if (/^model_imports\.connections\.(add|remove|restore|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
           // 登录结果可能包含账户信息。只从已提交记录提取目录身份与版本。
-          const id = method === 'town.connection.add' ? (result as { downtown_id: string }).downtown_id : String(input.downtown_id);
+          const id = method === 'model_imports.connections.add' ? (result as { downtown_id: string }).downtown_id : String(input.downtown_id);
           const connection = data.town_connections.get(id);
           resources.invalidate({ kind: 'town', id,
-            operation: !connection || connection.status === 'removed' ? 'removed' : method === 'town.connection.add' ? 'created' : 'updated',
+            operation: !connection || connection.status === 'removed' ? 'removed' : method === 'model_imports.connections.add' ? 'created' : 'updated',
             revision: connection ? String(connection.revision) : undefined });
         }
         return result;

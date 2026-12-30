@@ -1,4 +1,6 @@
 /** 在临时数据根验证实际 SQLite 装配和本机管理查询，不开启服务或访问外部模型。 */
+import { format_model_source } from '@downcity/type';
+import { TownImageJobRepository } from '../../bin/local/repositories/TownImageJobRepository.js';
 import { Downtown } from "@downcity/downtown";
 import { DowntownServices } from "../../bin/city/runtime/DowntownServices.js";
 import assert from 'node:assert/strict';
@@ -29,7 +31,7 @@ test('Desktop 的服务和模型共享同一内置实例，刷新或重新打开
       id ??= data.settings.get('desktop.model_deployment').downtown_id;
       assert.match(id, /^local:/);
       await host.local.refresh_desktop();
-      for (const method of ['town.services', 'town.models']) {
+      for (const method of ['downtown.services', 'downtown.models']) {
         const result = await host.dispatch(method, { refresh: true });
         assert.deepEqual(result.sources.map(s => [s.downtown_id, s.status]), [[id, 'available']]);
         await assert.rejects(host.dispatch(method, { downtown_id: 'other' }));
@@ -83,9 +85,13 @@ test('多个候选只允许明确指定一个，未选择和已停用目标不�
   try {
     assert.deepEqual(seen, [second.downtown_id]);
     assert.deepEqual(host.require_sources().list().map(s => s.downtown_id), [second.downtown_id]);
-    await assert.rejects(host.dispatch('town.services', { downtown_id: first.downtown_id }));
-    await assert.rejects(host.dispatch('town.connection.add', { url: 'https://third.invalid' }), /fixed Downtown/);
-    await assert.rejects(host.dispatch('town.connection.remove', { downtown_id: second.downtown_id }), /fixed Downtown/);
+    await assert.rejects(host.dispatch('downtown.services', { downtown_id: first.downtown_id }));
+    const listed = await host.dispatch('model_imports.connections.list', { include_removed: true });
+    assert.deepEqual(listed.items.map(item => item.downtown_id), [second.downtown_id]);
+    await assert.rejects(host.dispatch('model_imports.connections.rename', { downtown_id: first.downtown_id, name: 'other' }), /fixed Downtown/);
+    assert.equal(repo.get(first.downtown_id).revision, first.revision);
+    await assert.rejects(host.dispatch('model_imports.connections.add', { url: 'https://third.invalid' }), /fixed Downtown/);
+    await assert.rejects(host.dispatch('model_imports.connections.remove', { downtown_id: second.downtown_id }), /fixed Downtown/);
     assert.equal(repo.list().length, 2);
   } finally { await binding.close(); await host.dispose(); }
   repo.remove(second.downtown_id, second.revision);
@@ -124,8 +130,49 @@ test('两个远端导入同名模型只发布模型，不向上游查询或转�
     assert.deepEqual(models.items.map(item => item.source_id), [id, id]);
     assert.equal(new Set(models.items.map(item => item.id)).size, 2);
     assert.deepEqual((await binding.services.list()).sources.map(item => item.downtown_id), [id]);
+    // 本机调用无需地址；后续读取仍核验宿主返回的目标和租约，拒绝跨来源读取。
+    const request_id = crypto.randomUUID();
+    const opened = await host.dispatch('downtown.call.open', { request_id, service_id: 'ai', action_id: 'models' });
+    assert.equal(opened.downtown_id, id);
+    const lease = { request_id, handle: opened.handle, downtown_id: id };
+    await assert.rejects(host.dispatch('downtown.call.next', { ...lease, downtown_id: 'first' }));
+    const parts = [];
+    for (;;) {
+      const chunk = await host.dispatch('downtown.call.next', lease);
+      if (chunk.done) break;
+      parts.push(Buffer.from(chunk.data, 'base64'));
+    }
+    assert.equal(JSON.parse(Buffer.concat(parts).toString()).items.length, 2);
+    await assert.rejects(host.dispatch('downtown.call.next', lease), { code: 'response_expired' });
     await assert.rejects(binding.services.describe('first', 'private'), { code: 'town_connection_not_found' });
     await assert.rejects(binding.services.call({ downtown_id: 'second', service_id: 'private', action_id: 'invoke' }), { code: 'town_connection_not_found' });
     assert.deepEqual(paths, ['/v1/ai/models', '/v1/ai/models']);
   } finally { await cleanup.disposeAsync(); }
+});
+
+
+test('Desktop 首次迁移保留绑定和原图片任务，孤立登记仅手动启用且重开不再停用', async t => {
+  const data = await isolated_root(t);
+  const repo = data.town_connections;
+  const [unused, bound, image, disabled] = ['unused', 'bound', 'image', 'disabled'].map(name => {
+    const entry = repo.add({ url: `https://${name}.invalid:12314` });
+    return repo.save_account(entry.downtown_id, { user_id: name, user_token: 'fixture', session_id: name });
+  });
+  repo.remove(disabled.downtown_id);
+  const ref = item => ({ downtown: item.downtown_id, id: 'same' });
+  data.settings.set('city.models', { chat: { source: format_model_source(ref(bound)), binding_id: bound.auth_scope_id } });
+  data.settings.set('desktop.recent-successful-models', [ref(unused)]);
+  const jobs = new TownImageJobRepository(data.database);
+  const origin = { job_id: `town_image_${crypto.randomUUID()}`, downtown_id: image.downtown_id, model: ref(image),
+    auth_scope_id: image.auth_scope_id, endpoint_url: image.url, created_at: new Date().toISOString(), state: 'submitted', original_job_id: 'upstream' };
+  await jobs.put(origin);
+  await writeFile(join(data.root_path, 'desktop-models.request'), '', { mode: 0o600 });
+  await migrate_desktop_deployment(data);
+  assert.deepEqual(new Set(repo.list().map(item => item.downtown_id)), new Set([bound.downtown_id, image.downtown_id]));
+  assert.equal(repo.credentials(unused.downtown_id), null);
+  assert.deepEqual(await jobs.get(origin.job_id), origin);
+  repo.restore(unused.downtown_id);
+  await migrate_desktop_deployment(data);
+  assert.equal(repo.credentials(unused.downtown_id).auth_scope_id, unused.auth_scope_id);
+  assert.equal(repo.get(disabled.downtown_id).status, 'removed');
 });

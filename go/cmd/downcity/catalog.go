@@ -14,18 +14,15 @@ func catalog_request(name string, pos []string, opts map[string]any) (string, ma
 	input := map[string]any{}
 	method := strings.ReplaceAll(name, " ", ".")
 	switch name {
-	case "towns add":
+	case "imports add":
 		input["url"] = pos[0]
 		if opts["name"] != nil {
 			input["name"] = opts["name"]
 		}
-	case "towns list":
+	case "imports list":
 		input["include_removed"] = opts["all"] == true
-	case "towns services", "towns models":
-		if opts["downtown"] != nil {
-			input["address"] = opts["downtown"]
-		}
-		return strings.Replace(method, "towns.", "town.", 1), input
+	case "downtown services", "downtown models":
+		return method, input
 	case "block list":
 		return method, input
 	case "block operation":
@@ -50,11 +47,11 @@ func catalog_request(name string, pos []string, opts map[string]any) (string, ma
 		return method, input
 	default:
 		input["address"] = pos[0]
-		if name == "towns rename" {
+		if name == "imports rename" {
 			input["name"] = pos[1]
 		}
 	}
-	return strings.Replace(method, "towns.", "town.connection.", 1), input
+	return strings.Replace(method, "imports.", "model_imports.connections.", 1), input
 }
 func catalog_command(name string, pos []string, opts map[string]any) int {
 	root, _ := opts["root"].(string)
@@ -107,7 +104,7 @@ func catalog_command(name string, pos []string, opts map[string]any) int {
 	} else if item != nil && name != "block inspect" {
 		show_block(item)
 	} else {
-		if strings.HasPrefix(name, "towns ") {
+		if strings.HasPrefix(name, "imports ") || strings.HasPrefix(name, "downtown ") {
 			hide_references(decoded)
 		}
 		out, _ := json.MarshalIndent(decoded, "", "  ")

@@ -5,7 +5,7 @@ import { require_agent_id, require_workspace_id, require_resource_value } from "
 
 /** 只校验可确定的语法；资源存在性、CAS 与引用必须留在用例事务内检查。 */
 export function validate_resource_input(method: string, input: Record<string, unknown>): void {
-  if (method === "town.connection.delete_disabled") {
+  if (method === "model_imports.connections.delete_disabled") {
     require_resource_value(typeof input.downtown_id === "string" && input.downtown_id.trim()
       && Number.isSafeInteger(input.revision), "Connection ID and confirmed revision required");
   }

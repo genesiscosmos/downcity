@@ -204,7 +204,7 @@ func (c *Client) Manage(ctx context.Context, method string, input map[string]any
 		return nil, errors.New("local management requires a local City")
 	}
 	switch method {
-	case "agent.list", "workspace.list", "town.connection.add", "town.connection.list", "town.connection.whoami", "town.connection.logout", "town.connection.remove", "town.connection.restore", "town.connection.accounts", "town.connection.rename", "town.models", "town.services", "agent.get", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.result", "workspace.get", "workspace.update", "workspace.remove", "workspace.register", "workspace.initialize", "block.definitions", "block.connections", "block.operation", "block.add", "block.update", "block.reload", "block.remove", "config.token.list":
+	case "agent.list", "workspace.list", "model_imports.connections.add", "model_imports.connections.list", "model_imports.connections.whoami", "model_imports.connections.logout", "model_imports.connections.remove", "model_imports.connections.restore", "model_imports.connections.accounts", "model_imports.connections.rename", "downtown.models", "downtown.services", "agent.get", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.result", "workspace.get", "workspace.update", "workspace.remove", "workspace.register", "workspace.initialize", "block.definitions", "block.connections", "block.operation", "block.add", "block.update", "block.reload", "block.remove", "config.token.list":
 		return c.local.request(ctx, method, input, nil)
 	}
 	return nil, errors.New("unsupported management method")

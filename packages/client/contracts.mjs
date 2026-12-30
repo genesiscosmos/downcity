@@ -28,7 +28,7 @@ const result = ts.transform(source, [context => {
 }]);
 const input = `bin/contract-${process.pid}.d.ts`;
 await writeFile(input, ts.createPrinter().printFile(result.transformed[0])
-  .replace(/(import \* as \w+ from )['"]@downcity\/downtown['"]/g, "$1'../../downtown/bin/types/AIContracts.js'")
+  .replace(/(import \* as \w+ from )['"]@downcity\/downtown['"]/g, "$1'../../downtown/bin/index.js'")
   .replace(/from ['"]@downcity\/downtown\/contracts['"]/g, "from '../../downtown/bin/contracts.js'"));
 result.dispose();
 try {

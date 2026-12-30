@@ -23,7 +23,7 @@ var operations = map[string]string{
 	"on": "host port rpc-port +foreground root", "off": "root", "restart": "host port rpc-port root", "reset": "+yes",
 	"agent chat": "<agent_id> message session-id +new-session workspace workspace-path type kind message-file request-id +wait +no-wait root timeout +json",
 	"env list":   "+global agent root +json", "env set": "<key> <value> +global agent root +json", "env delete": "<key> +global agent root +json", "env copy": "+global agent root",
-	"towns service": "<service_id> !downtown root +json", "towns openapi": "!downtown output root +json", "towns call": "<service_id> <action_id> !downtown input output root +json", "towns login": "<url> root +json",
+	"downtown service": "<service_id> root +json", "downtown openapi": "output root +json", "downtown call": "<service_id> <action_id> input output root +json", "imports login": "<url> root +json",
 	"block inspect": "<block_id> root +json", "block config": "<block_id> set configuration-file +secrets-stdin operation-id root +json", "block action": "<block_id> <action_name> [agent_id] entry input host port workspace token +json",
 	"token create": grants + " +json", "token update": "[token_id] " + grants + " +json", "token delete": "[token_id] +json",
 	"remote show": "root +json", "remote configure": "public-url allowed-origins +clear-public-url +clear-allowed-origins root +json", "remote code": grants + " public-url root +json",
@@ -47,7 +47,7 @@ func format_usage(name, definition string) string {
 			line += " [--" + word + " <value>]"
 		}
 	}
-	return strings.ReplaceAll(line, "--downtown <value>", "--downtown <url>")
+	return line
 }
 func operation_input(name string, args []string) ([]string, map[string]any, error) {
 	return parse_operation(name, args, operations[name])
@@ -195,7 +195,7 @@ func operation(name string, args []string) int {
 		return environment(name, pos, opts)
 	case strings.HasPrefix(name, "remote "), strings.HasPrefix(name, "token "):
 		return grant_operation(name, pos, opts)
-	case strings.HasPrefix(name, "block "), strings.HasPrefix(name, "towns "):
+	case strings.HasPrefix(name, "block "), strings.HasPrefix(name, "imports "), strings.HasPrefix(name, "downtown "):
 		return extension_operation(name, pos, opts)
 	}
 	if name == "reset" {
@@ -230,7 +230,7 @@ func invoke_owner(name string, pos []string, opts map[string]any) int {
 	if err != nil {
 		return 2
 	}
-	if name == "towns login" {
+	if name == "imports login" {
 		return login_operation(cmd, append(body, 10), opts["json"] == true)
 	}
 	var response bytes.Buffer

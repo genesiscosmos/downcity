@@ -32,7 +32,7 @@ async function execute_operation() {
       if (status) process.stdout.write(JSON.stringify(status));
       return;
     }
-    case 'towns login': {
+    case 'imports login': {
       const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
       const replies = lines[Symbol.asyncIterator]();
       const frame = (data: object) => process.stdout.write(JSON.stringify(data) + '\n');

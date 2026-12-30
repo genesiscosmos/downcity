@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-func stream_town(ctx context.Context, root, address, service, action string, raw *string, out io.Writer) (int, error) {
+func stream_town(ctx context.Context, root, service, action string, raw *string, out io.Writer) (int, error) {
 	entry, err := runtime_entry("NativeTownStream.js")
 	if err != nil {
 		return 0, err
@@ -23,7 +23,7 @@ func stream_town(ctx context.Context, root, address, service, action string, raw
 	if err != nil {
 		return 0, err
 	}
-	input := map[string]any{"address": address, "service_id": service, "action_id": action}
+	input := map[string]any{"service_id": service, "action_id": action}
 	if raw != nil {
 		input["raw_input"] = *raw
 	}

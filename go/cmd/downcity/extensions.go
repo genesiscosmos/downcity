@@ -29,13 +29,13 @@ func extension_operation(name string, pos []string, opts map[string]any) int {
 	switch name {
 	case "block inspect", "block action", "block config":
 		return extension_block(name, pos, opts)
-	case "towns login":
+	case "imports login":
 		// Go 终端隐藏输入；SDK 管理登录状态并在提交时核对连接 revision。
 		if !extension_terminal(os.Stdin) || !extension_terminal(os.Stdout) {
 			return extension_error(json_mode, "Interactive sign in requires a terminal", 0)
 		}
 		return invoke_owner(name, pos, opts)
-	case "towns service", "towns openapi", "towns call":
+	case "downtown service", "downtown openapi", "downtown call":
 	default:
 		return 2
 	}
@@ -173,21 +173,13 @@ func extension_input(ctx context.Context, path string) (*string, error) {
 }
 
 func extension_service(ctx context.Context, c *city.Client, name string, pos []string, opts map[string]any) (failure error) {
-	address, _ := opts["downtown"].(string)
 	output, _ := opts["output"].(string)
 	lookup, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	var id string
 	var err error
-	if c != nil {
-		id, err = c.TownID(lookup, address)
-	}
-	if err != nil {
-		return errors.New("Use an active registered Downtown URL")
-	}
 	var raw *string
 	var document []byte
-	if name == "towns call" {
+	if name == "downtown call" {
 		input, _ := opts["input"].(string)
 		raw, err = extension_input(ctx, input)
 		if err != nil {
@@ -195,18 +187,18 @@ func extension_service(ctx context.Context, c *city.Client, name string, pos []s
 		}
 	} else {
 		service := ""
-		if name == "towns service" {
+		if name == "downtown service" {
 			service = pos[0]
 		}
 		var data json.RawMessage
 		if c != nil {
-			data, err = c.TownDocument(lookup, id, service)
+			data, err = c.DowntownDocument(lookup, service)
 		} else {
 			root, _ := opts["root"].(string)
-			method := "town.openapi"
-			input := map[string]any{"address": address}
+			method := "downtown.openapi"
+			input := map[string]any{}
 			if service != "" {
-				method = "town.service"
+				method = "downtown.service"
 				input["service_id"] = service
 			}
 			err = local_resource(root, method, input, &data)
@@ -214,7 +206,7 @@ func extension_service(ctx context.Context, c *city.Client, name string, pos []s
 		if err != nil {
 			return errors.New("Cannot read Town service document")
 		}
-		if name == "towns service" && opts["json"] != true {
+		if name == "downtown service" && opts["json"] != true {
 			document, err = extension_detail(data)
 			if err != nil {
 				return err
@@ -243,16 +235,16 @@ func extension_service(ctx context.Context, c *city.Client, name string, pos []s
 			}
 		}()
 	}
-	if name != "towns call" {
+	if name != "downtown call" {
 		_, err = out.Write(document)
 		return err
 	}
 	var status int
 	if c == nil {
 		root, _ := opts["root"].(string)
-		status, err = stream_town(ctx, root, address, pos[0], pos[1], raw, out)
+		status, err = stream_town(ctx, root, pos[0], pos[1], raw, out)
 	} else {
-		status, err = c.CallTown(ctx, id, pos[0], pos[1], raw, out)
+		status, err = c.CallDowntown(ctx, pos[0], pos[1], raw, out)
 	}
 	if err != nil {
 		return errors.New("Downtown service call failed")

@@ -16,6 +16,22 @@ export class TownImageJobRepository implements TownImageJobStore {
     this.settings = new LocalSettingRepository(database);
   }
 
+  /** 迁移时只核验历史任务的来源，不请求上游，也不重放创建。 */
+  origin_endpoints(): Map<string, string> {
+    const result = new Map<string, string>();
+    const rows = this.database.prepare("SELECT value_json FROM platform_settings WHERE key GLOB 'town.image-job:*'").all();
+    for (const row of rows) {
+      const origin: TownImageJobOrigin = JSON.parse(String(row.value_json));
+      if (!origin.auth_scope_id || !is_model_reference(origin.model) || !('downtown' in origin.model)
+        || origin.model.downtown !== origin.downtown_id || !origin.endpoint_url
+        || (result.has(origin.downtown_id) && result.get(origin.downtown_id) !== origin.endpoint_url)) {
+        throw Error('image_job_origin_unverified');
+      }
+      result.set(origin.downtown_id, origin.endpoint_url);
+    }
+    return result;
+  }
+
   /** 只读取 Town 本地任务句柄，不接受裸远端 ID 反推来源。 */
   async get(job_id: string): Promise<TownImageJobOrigin | undefined> {
     return this.settings.get<TownImageJobOrigin>(this.key(job_id)) ?? undefined;

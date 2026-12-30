@@ -14,24 +14,24 @@ import (
 func town(ctx context.Context, c *city.Client, o options) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	method := "town.connection." + strings.TrimPrefix(o.name, "towns ")
+	method := "model_imports.connections." + strings.TrimPrefix(o.name, "imports ")
 	input := map[string]any{}
 	address := o.id
 	switch o.name {
-	case "towns add":
+	case "imports add":
 		input["url"] = address
 		address = ""
-	case "towns list":
+	case "imports list":
 		input["include_removed"] = o.values["all"] == "true"
-	case "towns models", "towns services":
-		address = o.values["downtown"]
-		method = strings.Replace(o.name, "towns ", "town.", 1)
+	case "downtown models", "downtown services":
+		address = ""
+		method = strings.Replace(o.name, " ", ".", 1)
 	}
 	if name := o.values["name"]; name != "" {
 		input["name"] = name
 	}
 	if address != "" {
-		raw, err := c.Manage(ctx, "town.connection.list", map[string]any{"include_removed": true})
+		raw, err := c.Manage(ctx, "model_imports.connections.list", map[string]any{"include_removed": true})
 		if err != nil {
 			return nil, err
 		}

@@ -71,7 +71,7 @@ func has_management_options(args []string) bool {
 
 // 离线目录复用宿主的租约实现。未声明的操作必须显式失败。
 func catalog_owner(name string, args []string) int {
-	specs := map[string]string{"towns add": "<url> name", "towns list": "+all", "towns rename": "<url> <name>", "towns models": "downtown", "towns services": "downtown +details", "towns remove": "<url>", "towns restore": "<url>", "towns whoami": "<url>", "towns logout": "<url>", "towns accounts": "<url>", "block list": "+details", "block install": "<source> ref operation-id", "block operation": "<operation_id>", "block update": "<id> operation-id", "block reload": "<id> operation-id", "block uninstall": "<id> operation-id", "token list": ""}
+	specs := map[string]string{"imports add": "<url> name", "imports list": "+all", "imports rename": "<url> <name>", "downtown models": "", "downtown services": "+details", "imports remove": "<url>", "imports restore": "<url>", "imports whoami": "<url>", "imports logout": "<url>", "imports accounts": "<url>", "block list": "+details", "block install": "<source> ref operation-id", "block operation": "<operation_id>", "block update": "<id> operation-id", "block reload": "<id> operation-id", "block uninstall": "<id> operation-id", "token list": ""}
 	spec, ok := specs[name]
 	if !ok {
 		fmt.Fprintln(os.Stderr, "unsupported command or running City required")

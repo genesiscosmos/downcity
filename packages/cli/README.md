@@ -221,13 +221,13 @@ CLI City 只维护一个 daemon，并分别监听一个 HTTP 端口和一个原�
 Downtown 连接与独立账户凭据保存在当前 City root 的本地数据库中。使用已登记的 Downtown URL 显式选择服务：
 
 ```sh
-city towns add https://api.downcity.ai --name Official
-city towns list
-city towns login https://api.downcity.ai
-city towns whoami https://api.downcity.ai
-city towns models --downtown https://api.downcity.ai
-city towns services --downtown https://api.downcity.ai
-city towns logout https://api.downcity.ai
+city imports add https://api.downcity.ai --name Official
+city imports list
+city imports login https://api.downcity.ai
+city imports whoami https://api.downcity.ai
+city downtown models
+city downtown services
+city imports logout https://api.downcity.ai
 ```
 
-每条连接独立登录，模型和服务保留来源 ID；不设置全局当前连接。账户用量由原 Downtown 记录，City 的来源标签不授予权限。独立的 `downtown deploy` 管理服务端部署，`city towns` 管理 City 连接。
+`city imports` 管理远程模型导入与账号。`city downtown` 访问当前 City 绑定的唯一 Downtown。导入模型不会把远端的其他服务加入本机目录。 独立的 `downtown deploy` 管理服务端部署。

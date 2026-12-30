@@ -48,15 +48,15 @@ export function local_model_client(access: ResourceAccess) {
       ...connection_client((path, input, long) => long
         ? access.request(path, input) : access.query(path, input)),
       list: async (options: TownConnectionListOptions = {}): Promise<TownConnection[]> => {
-        const result = await access.query('town.connection.list', {
+        const result = await access.query('model_imports.connections.list', {
           include_removed: options.include_removed === true,
         }) as { /** 按登记顺序返回的连接。 */ items: TownConnection[] };
         return result.items;
       },
       accounts: async (downtown_id: string): Promise<TownAccount[]> =>
-        await access.query('town.connection.accounts', { downtown_id }) as TownAccount[],
+        await access.query('model_imports.connections.accounts', { downtown_id }) as TownAccount[],
       add: async ({ url, name }: TownConnectionInput): Promise<TownConnection> =>
-        await access.query('town.connection.add', { url, name }) as TownConnection,
+        await access.query('model_imports.connections.add', { url, name }) as TownConnection,
     },
   };
 }

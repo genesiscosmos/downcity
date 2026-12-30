@@ -1,12 +1,12 @@
-/** Town 本机管理协议。仅声明可传输的路径和位置参数，不导入宿主或持有连接。 */
+/** Downtown 调用与模型导入的本机协议。仅声明可传输的路径和位置参数，不导入宿主或持有连接。 */
 import { named_methods } from '../../city/transport/MethodBinding.js';
 import type { ArgumentNames } from './DirectoryQueries.js';
 import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
 
-/** 目录查询允许按来源过滤；服务调用和流操作要求明确的来源。 */
-export const town_models = 'town.models';
-export const town_services = 'town.services';
-export const town_calls = ['town.service', 'town.openapi', 'town.call.open', 'town.call.next', 'town.call.cancel'] as const;
+/** 目录、调用和流操作共享宿主固定的 Downtown。 */
+export const town_models = 'downtown.models';
+export const town_services = 'downtown.services';
+export const town_calls = ['downtown.service', 'downtown.openapi', 'downtown.call.open', 'downtown.call.next', 'downtown.call.cancel'] as const;
 export const town_capabilities = [town_models, town_services, ...town_calls] as const;
 export const discovery = {
   [town_models]: (town: Pick<DowntownRuntime, 'models'>, refresh: boolean) => town.models.list({ refresh }),
@@ -35,13 +35,13 @@ const connection_changes = named_methods<ConnectionChanges>()({
 } satisfies { [K in keyof ConnectionChanges]: ArgumentNames<ConnectionChanges[K]> });
 
 /** 由绑定表生成宿主握手的变更清单。 */
-export const connection_paths = connection_changes.names.map(name => `town.connection.${name}` as const);
+export const connection_paths = connection_changes.names.map(name => `model_imports.connections.${name}` as const);
 
 /** 连接管理路径必须属于 LocalTownHost 明确声明的本机能力。 */
 type TownPath = typeof import('../runtime/LocalTownHost.js').LOCAL_TOWN_CAPABILITIES[number];
 export function connection_client(call: (path: TownPath, input: Record<string, unknown>, long: boolean) => Promise<unknown>) {
   return connection_changes.proxy(async (name, input) => {
-    await call(`town.connection.${name}`, input, name === 'select_account' || name === 'logout');
+    await call(`model_imports.connections.${name}`, input, name === 'select_account' || name === 'logout');
   });
 }
 
@@ -49,7 +49,7 @@ export function connection_client(call: (path: TownPath, input: Record<string, u
 export function bind_town(town?: import('./ManagementChannel.js').ResourceDispatcher): import('./ResourceRegistry.js').Binding[] {
   if (!town) return [];
   return (town.available_methods ?? town.capabilities ?? []).map(name => {
-    if (!name.startsWith('town.')) throw new Error(`Invalid Town method: ${name}`);
+    if (!name.startsWith('model_imports.connections.') && !town_capabilities.some(path => path === name)) throw new Error(`Invalid local method: ${name}`);
     return [name, (input, signal) => town.dispatch(name, input, signal)];
   });
 }

@@ -1,14 +1,34 @@
-/** 生成只读导入预览。远端网关先验证服务类型，禁止跟随重定向；本机回环直接访问。 */
+/** 本机宿主只接受已解析的网关地址，验证目标后读取目录。已保存的密钥不跨进程。 */
 import { get } from "node:http";
 import { Readable } from "node:stream";
 import { z } from "zod";
-import type { CityImportCandidate } from "../types/LocalDowntown.js";
-import { capacity, claude_candidates, codex_candidates, label, magpie_address, read_import_file, record } from "./downtown_import_files.js";
+import type { CityLocalModel } from "../types/LocalDowntown.js";
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function label(value: unknown): string {
+  return typeof value === "string" && value.length <= 256 && !/\p{Cc}/u.test(value) ? value.trim() : "";
+}
+
+function capacity(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+}
+
+/** 只接受不含认证信息的 API 地址，HTTP 仅限明确的本机回环。 */
+function import_address(value: unknown): string {
+  if (typeof value !== "string" || value.length > 2048 || /[?#\\\s]|\$\{|%(?:25|2e|2f|5c)/iu.test(value)) throw new Error("invalid_address");
+  const url = new URL(value);
+  if (url.username || url.password || !/^https?:\/\//iu.test(value)) throw new Error("invalid_address");
+  if (url.protocol !== "https:" && !/^http:\/\/(?:127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/u.test(value)) throw new Error("invalid_address");
+  return url.href.replace(/\/+$/u, "");
+}
 
 const request_schema = z.object({
-  kind: z.enum(["codex", "claude", "magpie"]), address: z.string().trim().max(2048).optional(),
+  base_url: z.string().trim().min(1).max(2048),
   api_key: z.string().trim().max(16384).regex(/^[^\p{Cc}]*$/u).optional(), downtown_id: z.string().max(128).optional(),
-});
+}).strict();
 
 /** Magpie 本机兼容接口使用公开客户端标识，绝不用于远程地址。 */
 export function local_magpie_marker(base_url: string): string | undefined {
@@ -47,11 +67,11 @@ async function gateway_json(url: string, signal: AbortSignal, key?: string) {
 }
 
 /** 去重完整 ID，模型显示名碰撞时用 ID 区分。 */
-function gateway_models(data: unknown): CityImportCandidate["models"] {
+function gateway_models(data: unknown): Omit<CityLocalModel, "id">[] {
   if (!Array.isArray(data) || data.length > 1000) throw new Error("gateway_response");
   const ids = new Set<string>();
   const names = new Set<string>();
-  const models: CityImportCandidate["models"] = [];
+  const models: Omit<CityLocalModel, "id">[] = [];
   for (const raw of data) {
     const item = record(raw);
     const id = label(item.id);
@@ -67,22 +87,14 @@ function gateway_models(data: unknown): CityImportCandidate["models"] {
   return models;
 }
 
-/** 不返回文件路径、解析异常或上游错误。读取和保存分离，取消预览不会写入任何配置。 */
-export async function preview_import(raw: unknown, ensure_network_ready: () => Promise<void>,
-  saved_key: (id: string, address: string) => Promise<string | undefined>): Promise<CityImportCandidate[]> {
+/** 在宿主再次校验地址，避免管理协议调用者绕过 Desktop 的地址检查。 */
+export async function read_gateway_models(raw: unknown, ensure_network_ready: () => Promise<void>,
+  saved_key: (id: string, address: string) => Promise<string | undefined>): Promise<Omit<CityLocalModel, "id">[]> {
   const parsed = request_schema.safeParse(raw);
   if (!parsed.success) throw new Error("local_downtown_invalid_config");
-  const { kind, address, api_key, downtown_id } = parsed.data;
-  if (kind !== "magpie") {
-    let text: string | undefined;
-    try {
-      text = await read_import_file(kind);
-      if (text !== undefined) return kind === "codex" ? codex_candidates(text) : claude_candidates(text);
-    } catch { throw new Error("local_downtown_import_invalid"); }
-    throw new Error("local_downtown_import_missing");
-  }
+  const { api_key, downtown_id } = parsed.data;
   let base_url: string;
-  try { base_url = await magpie_address(address); }
+  try { base_url = import_address(parsed.data.base_url); }
   catch { throw new Error("local_downtown_import_address"); }
   try {
     if (base_url.startsWith("https:")) await ensure_network_ready();
@@ -91,7 +103,6 @@ export async function preview_import(raw: unknown, ensure_network_ready: () => P
     if (hello.name !== "magpie") throw new Error("unexpected_gateway");
     const key = api_key || (downtown_id && await saved_key(downtown_id, base_url)) || local_magpie_marker(base_url);
     if (!key) throw new Error("missing_key");
-    const models = gateway_models((await gateway_json(`${base_url}/models`, signal, key)).data);
-    return models.length ? [{ origin: { kind }, base_url, protocol: "completions", models }] : [];
+    return gateway_models((await gateway_json(`${base_url}/models`, signal, key)).data);
   } catch { throw new Error("local_downtown_import_gateway"); }
 }

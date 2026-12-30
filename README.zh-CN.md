@@ -37,7 +37,7 @@ Downcity 为 Agent、模型、工具、任务、记忆和权限提供一套可�
 - 在用户级 Downcity 数据目录中独立管理 Agent 身份与已登记的 Workspace。
 - 通过 `downcity on`、`downcity status`、`downcity off` 管理 CLI City 宿主，Agent 共享宿主生命周期。
 - 通过 CLI 或 SDK 创建 Session、发送消息和查看历史。
-- 通过 `downcity towns` 管理独立的 Downtown 连接，发现模型与服务。
+- `downcity imports` 管理远程模型导入与账号。`downcity downtown` 访问当前 City 绑定的唯一 Downtown。导入模型不会把远端的其他服务加入本机目录。
 - 将 Workspace 的文件/Shell 工具与内建、自定义 Block 组合使用。
 - 通过 `city block install` 安装预构建包或本地/Git 代码来源，统一使用 `list`、`inspect`、`config`、`reload`、`update`、`uninstall` 和 `action` 管理。操作使用稳定 `block_id`，统一列表显示安装形态、来源和实际状态。代码来源还可提供 Agent 定义、模型及 Downtown 连接，详见 [Block 管理](https://downcity.ai/zh/docs/cli/blocks)。
 
@@ -76,21 +76,21 @@ downcity --version
 你需要一个可访问的 Downtown 服务端，且账户有可用模型。将示例 URL 替换成你的服务地址：
 
 ```bash
-downcity towns add https://your-downtown.example.com --name primary
-downcity towns list
+downcity imports add https://your-downtown.example.com --name primary
+downcity imports list
 ```
 
 使用同一个服务端 URL 登录。登录通过交互完成，仅作用于该连接：
 
 ```bash
-downcity towns login https://your-downtown.example.com
-downcity towns models
-downcity towns services
+downcity imports login https://your-downtown.example.com
+downcity downtown models
+downcity downtown services
 ```
 
 ### 3. 登记 Workspace 并创建 Agent
 
-在项目目录执行，将 `MODEL_ID` 替换成 `downcity towns models` 返回的完整 `model_id`：
+在项目目录执行，将 `MODEL_ID` 替换成 `downcity downtown models` 返回的完整 `model_id`：
 
 ```bash
 downcity workspace register .

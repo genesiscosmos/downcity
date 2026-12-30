@@ -52,7 +52,7 @@ func (c *Client) Workspaces(ctx context.Context) ([]Workspace, error) {
 
 // Catalog 只公开 SDK 的目录白名单，不接受动态的宿主方法名。
 func (c *Client) Catalog(ctx context.Context, name string) (json.RawMessage, error) {
-	method := map[string]string{"group list": "list_groups", "towns services": "list_services", "block list": "list_blocks", "target capabilities": "capabilities"}[name]
+	method := map[string]string{"group list": "list_groups", "downtown services": "list_services", "block list": "list_blocks", "target capabilities": "capabilities"}[name]
 	if method == "" {
 		return nil, errors.New("unsupported catalog")
 	}

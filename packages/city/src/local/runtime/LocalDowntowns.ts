@@ -7,7 +7,7 @@ import type { MigratedTownChannel } from './ChannelMigration.js';
 import { local_credentials, type CredentialStore } from './LocalCredentials.js';
 import type { ModelSources } from './ModelSources.js';
 import type { LocalCityData } from "../types/LocalHost.js";
-import { preview_import } from "./downtown_import.js";
+import { read_gateway_models } from "./GatewayModels.js";
 import { split_desktop_channels, open_local_key, local_view, prepare_local_config, read_local_config, type StoredLocalDowntown } from "./local_downtown_config.js";
 import { local_models, open_local_runtime } from "./local_downtown_runtime.js";
 
@@ -90,8 +90,8 @@ export class LocalDowntowns {
   }
 
   /** 重新读取网关时仅允许复用该 Downtown、同一目标的已保存渠道密钥。 */
-  preview(input: unknown) {
-    return preview_import(input, this.ensure_network_ready, async (id, address) => {
+  gateway_models(input: unknown) {
+    return read_gateway_models(input, this.ensure_network_ready, async (id, address) => {
       const config = this.configs.find(item => item.downtown_id === id);
       const channel = config?.channels.find(item => item.origin?.kind === "magpie"
         && item.protocol === "completions" && item.base_url === address);

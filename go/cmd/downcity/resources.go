@@ -28,7 +28,7 @@ func argument(name string) string {
 	case "block operation":
 		return "operation_id"
 	}
-	if strings.HasPrefix(name, "towns ") {
+	if strings.HasPrefix(name, "imports ") {
 		return "url"
 	}
 	group, _, _ := strings.Cut(name, " ")

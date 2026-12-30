@@ -9,18 +9,6 @@ export interface CityImportOrigin {
   profile?: string;
 }
 
-/** 用户主动打开导入窗口时请求一次预览。 */
-export interface CityImportRequest {
-  /** 要预览的来源，文件位置由主进程固定。 */
-  kind: CityImportOrigin["kind"];
-  /** Magpie 自定义网关，留空时发现本机网关。 */
-  address?: string;
-  /** 仅用于用户指定的 Magpie 网关，不进入响应。 */
-  api_key?: string;
-  /** 重新导入时标明原配置，用于匹配同一网关。 */
-  downtown_id?: string;
-}
-
 /** 已登记的模型。 */
 export interface CityLocalModel {
   /** 宿主分配的稳定模型引用，不由展示名称派生。 */
@@ -49,17 +37,9 @@ export interface CityLocalChannel {
   models: CityLocalModel[];
 }
 
-/** 单个可导入渠道的公开预览，剔除配置中的所有私有字段。 */
-export interface CityImportCandidate extends Pick<CityLocalChannel, "base_url" | "protocol"> {
-  /** 与候选项匹配的来源及 Profile。 */
-  origin: CityImportOrigin;
-  /** 尚未分配本地 ID 的模型。 */
-  models: Omit<CityLocalModel, "id">[];
-}
-
 /** 本地 Downtown，无需远程账户。 */
 export interface CityLocalDowntown {
-  /** 此配置在 city.town 中的唯一登记标识。 */
+  /** 本机宿主保存的模型来源标识。 */
   downtown_id: string;
   /** 同时作为模型来源名称展示。 */
   name: string;

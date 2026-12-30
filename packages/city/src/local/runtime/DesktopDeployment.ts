@@ -12,6 +12,7 @@ import { apply_agent_changes, prepare_agent_changes } from './AgentChannelMigrat
 import { prepare_channel_migration } from './ChannelMigration.js';
 import { read_local_config } from './local_downtown_config.js';
 import { open_local_runtime } from './local_downtown_runtime.js';
+import { TownImageJobRepository } from '../repositories/TownImageJobRepository.js';
 import { stage_usage_history } from './UsageMigration.js';
 
 const deployed = 'desktop.model_deployment';
@@ -92,12 +93,16 @@ export async function migrate_desktop_deployment(data: LocalCityData) {
   settings.set(pending, { id: state.id });
   const downtown_id = `local:${state.id}`;
   const channels = settings.get(previous) ?? [];
-  const migration = prepare_channel_migration(downtown_id, channels, data.town_connections.list({ include_removed: true }));
+  const connections = data.town_connections.list({ include_removed: true });
+  const migration = prepare_channel_migration(downtown_id, channels, connections);
   const models = settings.get('city.models');
   const history = settings.get(recent);
   const next_models = migration.models(models ?? {});
   const next_history = migration.recent(history ?? []);
   const agents = prepare_agent_changes(root, data.agents.registered_ids(), migration);
+  const origins = new TownImageJobRepository(data.database).origin_endpoints();
+  const unconfirmed = connections.filter(item => item.source === 'remote' && item.status === 'active'
+    && !migration.referenced.has(item.downtown_id) && origins.get(item.downtown_id) !== item.url);
   const folder = mkdtempSync(path.join(archive, 'attempt-'));
   const text = JSON.stringify({ channels, models, history, agents });
   writeFileSync(path.join(folder, 'snapshot.json'), text, { flag: 'wx', mode: 0o600, flush: true });
@@ -114,6 +119,8 @@ export async function migrate_desktop_deployment(data: LocalCityData) {
     renameSync(staged, target);
     apply_agent_changes(root, agents, 'after');
     data.database.transaction(() => {
+      // 首次发布前统一停用待确认来源，保留账号与凭据；显式启用后不再重复判断。
+      for (const item of unconfirmed) data.town_connections.remove(item.downtown_id, item.revision);
       settings.set('desktop.channel_groups', channels);
       if (models != null) settings.set('city.models', next_models);
       if (history != null) settings.set(recent, next_history);

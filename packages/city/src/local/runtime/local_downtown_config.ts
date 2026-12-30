@@ -1,7 +1,7 @@
 /** 主进程独占本地 Downtown 的配置与密钥。IPC 输入先校验归属，返回值只投影公开字段。 */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { local_magpie_marker } from "./downtown_import.js";
+import { local_magpie_marker } from "./GatewayModels.js";
 import type { CityLocalChannel, CityLocalDowntown } from "../types/LocalDowntown.js";
 
 /** 密文随所属渠道存储，不传给 renderer、日志或模型目录。 */

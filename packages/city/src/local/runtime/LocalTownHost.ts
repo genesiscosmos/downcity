@@ -22,8 +22,8 @@ import type { LocalCityData } from "../types/LocalHost.js";
 
 /** 本机管理通道明确允许的 Town 操作。 */
 export const LOCAL_TOWN_CAPABILITIES = [
-  "town.connection.list", "town.connection.get", "town.connection.add", "town.connection.accounts",
-  "town.connection.login", "town.connection.whoami", ...connection_paths, ...TOWN_SERVICE_CAPABILITIES,
+  "model_imports.connections.list", "model_imports.connections.get", "model_imports.connections.add", "model_imports.connections.accounts",
+  "model_imports.connections.login", "model_imports.connections.whoami", ...connection_paths, ...TOWN_SERVICE_CAPABILITIES,
 ] as const;
 
 /** 成对环境来源不读取其他连接凭据，不覆盖持久连接。 */
@@ -131,7 +131,7 @@ export class LocalTownHost {
       const { runtime, get } = open_binding(city_id, desktop.client, options, {
         name: 'Desktop', auth_scope_id: this.deployment_id, durable: true,
       });
-      this.service_bridge = new TownServiceDispatcher({ ...runtime, get });
+      this.service_bridge = new TownServiceDispatcher({ ...runtime, get }, this.deployment_id);
       return runtime;
     }
     if (!this.direct_id) throw Error('downtown_binding_missing');
@@ -141,7 +141,7 @@ export class LocalTownHost {
       await this.local.restore();
       registry.get(this.direct_id); // 选中目标恢复失败时不发布空的 City。
       const runtime = Object.freeze({ models: registry.models, services: new DowntownServices(registry), close: () => registry.close() });
-      this.service_bridge = new TownServiceDispatcher({ ...runtime, get: registry.get.bind(registry) });
+      this.service_bridge = new TownServiceDispatcher({ ...runtime, get: registry.get.bind(registry) }, this.direct_id);
       return runtime;
     } catch (error) {
       await registry.close();
@@ -162,8 +162,8 @@ export class LocalTownHost {
     try {
       if ((TOWN_SERVICE_CAPABILITIES as readonly string[]).includes(method)) return await this.service_bridge!.dispatch(method, input);
       const result = await this.dispatch_operation(method, input);
-      if (/^town\.connection\.(add|restore|remove|login|logout|select_account)$/.test(method)) await this.refresh_catalog();
-      if (/^town\.connection\.(remove|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
+      if (/^model_imports\.connections\.(add|restore|remove|login|logout|select_account)$/.test(method)) await this.refresh_catalog();
+      if (/^model_imports\.connections\.(remove|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
         this.logins.cancel_connection(String(input.downtown_id));
       }
       return result;
@@ -177,31 +177,36 @@ export class LocalTownHost {
   private async dispatch_operation(method: string, input: Record<string, unknown>): Promise<unknown> {
     const town = this.require_sources();
     const repository = this.data.town_connections;
-    if (this.direct_id && ['town.connection.add', 'town.connection.remove', 'town.connection.restore'].includes(method)) {
+    if (this.direct_id && ['model_imports.connections.add', 'model_imports.connections.remove', 'model_imports.connections.restore'].includes(method)) {
       throw new ResourceError('dependency_conflict', 'Cannot change a fixed Downtown binding', 4);
     }
     const downtown_id = typeof input.downtown_id === "string" ? input.downtown_id : "";
-    if (method === "town.connection.list") {
-      return { items: repository.list({ include_removed: input.include_removed === true }),
+    if (method === "model_imports.connections.list") {
+      return { items: repository.list({ include_removed: input.include_removed === true })
+          .filter(item => !this.direct_id || item.downtown_id === this.direct_id),
         sources: town.list().map(({ user: _user, ...source }) => source) };
     }
-    if (method === "town.connection.get") return this.require_connection(downtown_id);
-    if (method === "town.connection.accounts") {
+    // 固定宿主的管理范围和执行范围一致，避免直接写仓储绕开来源限制。
+    if (this.direct_id && downtown_id !== this.direct_id) {
+      throw new ResourceError('resource_not_found', 'Outside the fixed Downtown binding', 3);
+    }
+    if (method === "model_imports.connections.get") return this.require_connection(downtown_id);
+    if (method === "model_imports.connections.accounts") {
       const connection = this.require_connection(downtown_id);
       if (connection.status !== "active") throw new ResourceError("resource_not_found", "Active service connection not found", 3);
       return repository.accounts(connection.downtown_id);
     }
-    if (method === "town.connection.whoami") {
+    if (method === "model_imports.connections.whoami") {
       const connection = town.get(downtown_id);
       const current = await connection.user.current();
       return { downtown_id, auth_scope_id: connection.auth_scope_id, user: current.user, profile: current.profile };
     }
     // 同一连接的管理事务串行拒绝，不阻塞其他连接；Town 负责实际请求租约。
-    const change_key = method === "town.connection.add" ? `url:${normalize_town_url(String(input.url ?? ""))}` : downtown_id;
+    const change_key = method === "model_imports.connections.add" ? `url:${normalize_town_url(String(input.url ?? ""))}` : downtown_id;
     if (this.changes.has(change_key)) throw new ResourceError("resource_busy", "Service connection is being changed", 4);
     this.changes.add(change_key);
     try {
-      if (method === "town.connection.add") {
+      if (method === "model_imports.connections.add") {
         const url = normalize_town_url(String(input.url ?? ""));
         return this.data.database.transaction(() => {
           const connection = repository.add({ url, name: typeof input.name === "string" ? input.name : undefined });
@@ -211,11 +216,11 @@ export class LocalTownHost {
       }
       const connection = this.require_connection(downtown_id);
       if (input.revision !== undefined && input.revision !== connection.revision) throw new ResourceError("dependency_conflict", "Service connection changed; retry with its latest revision", 4);
-      if (method === "town.connection.login") {
+      if (method === "model_imports.connections.login") {
         if (input.url !== connection.url) throw new ResourceError("dependency_conflict", "Service endpoint changed during sign in", 4);
         return await town.login(downtown_id, { provider: "cli-exchange", input: { credentials: input.credentials, revision: connection.revision } });
       }
-      if (method === "town.connection.select_account") {
+      if (method === "model_imports.connections.select_account") {
         const account_id = input.account_id;
         if (typeof account_id !== 'string' || !account_id || connection.status !== 'active') {
           throw new ResourceError('validation_error', 'Active connection and account ID required', 2);
@@ -249,24 +254,24 @@ export class LocalTownHost {
         }
         return null;
       }
-      if (method === "town.connection.logout") { await town.logout(downtown_id); return this.require_connection(downtown_id); }
-      if (method === "town.connection.delete_disabled") {
+      if (method === "model_imports.connections.logout") { await town.logout(downtown_id); return this.require_connection(downtown_id); }
+      if (method === "model_imports.connections.delete_disabled") {
         repository.delete_disabled(downtown_id, input.revision as number);
         return null;
       }
-      if (method === "town.connection.rename") {
+      if (method === "model_imports.connections.rename") {
         const result = repository.rename(downtown_id, String(input.name ?? ""), connection.revision);
         if (connection.status === "active") town.rename(downtown_id, result.name);
         return result;
       }
-      if (method === "town.connection.remove") {
+      if (method === "model_imports.connections.remove") {
         if (connection.status === "removed") return connection;
         const registration = this.registration(downtown_id);
         await town.remove(downtown_id); // Busy 发生在任何持久修改之前。
         try { return repository.remove(downtown_id, connection.revision); }
         catch (error) { town.add(downtown_id, registration.client, registration); throw error; }
       }
-      if (method === "town.connection.restore") {
+      if (method === "model_imports.connections.restore") {
         if (connection.status === "active") return connection;
         const result = repository.restore(downtown_id, connection.revision);
         try { this.register(downtown_id); return result; }

@@ -9,6 +9,7 @@ export interface ModelSummary extends Pick<CityModelDescriptor, "name" | "descri
   /** 宿主执行模型请求时使用的结构化引用。 */ model: ModelReference;
   /** 一个或多个共享协议价格方案。 */ pricing?: CityModelDescriptor["pricing"];
   /** 稳定来源 ID；同名不同来源永不合并。 */ source_id?: string;
+  /** 宿主提供的账户绑定标识，换号后应视作不同详情。 */ binding_id?: string;
   /** 服务端原始模型 ID，仅用于搜索和展示，不用于提交选择。 */ id: string;
   /** 来源展示名，不写入模型名称。 */ source_name?: string;
 }
@@ -125,6 +126,8 @@ export interface ModelCatalogProps extends ChatControlMessages, Pick<ModelDispla
   /** 来源图标。 */ leading?: ReactNode;
   /** 来源菜单，独立于展开操作。 */ action?: ReactNode;
   /** 来源不可用或没有模型时替代数量的提示。 */ status?: ReactNode;
+  /** 作为主目录时可关闭折叠，始终显示匹配列表。 */ collapsible?: boolean;
+  /** 由宿主打开详情；提供时不打开内置对话框。 */ on_open?(model: ModelSummary): void;
   /** 跨来源搜索时展开匹配项，结束后恢复用户的折叠状态。 */ searching?: boolean;
   /** 当前来源下的可见模型。 */ models: readonly ModelSummary[];
   /** 识别品牌用的上游模型名，不影响模型身份。 */ icon_id?(model: ModelSummary): string;

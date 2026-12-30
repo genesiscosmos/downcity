@@ -50,10 +50,10 @@ async function request() {
     case 'config.token.list': case 'config.token.get': case 'config.token.create':
     case 'config.token.update': case 'config.token.remove':
       return client.call(method, input);
-    case 'town.openapi': case 'town.service':
-    case 'town.connection.list': case 'town.connection.add': case 'town.connection.rename':
-    case 'town.connection.remove': case 'town.connection.restore': case 'town.connection.accounts':
-    case 'town.connection.whoami': case 'town.connection.logout': case 'town.models': case 'town.services':
+    case 'downtown.openapi': case 'downtown.service':
+    case 'model_imports.connections.list': case 'model_imports.connections.add': case 'model_imports.connections.rename':
+    case 'model_imports.connections.remove': case 'model_imports.connections.restore': case 'model_imports.connections.accounts':
+    case 'model_imports.connections.whoami': case 'model_imports.connections.logout': case 'downtown.models': case 'downtown.services':
       if (input.address) {
         input.downtown_id = create_downtown_id(input.address);
         delete input.address;

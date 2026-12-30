@@ -15,19 +15,19 @@ export interface PlatformModelChoice {
 
 /** 通过运行中 owner 或独占离线 Town 获取所有文本模型。 */
 export async function listPlatformModelChoices(root?: string): Promise<PlatformModelChoice[]> {
-  const result = await call_cli_town("town.models", {}, root) as TownModelList;
+  const result = await call_cli_town("downtown.models", {}, root) as TownModelList;
   return result.items.filter((model) => model.modalities.some((modality) => ["text", "stream", "openai"].includes(modality)))
     .map((model) => ({ title: `${model.name || model.id} · ${model.source_name}`, value: model.model, model }));
 }
 
 /** 裸 ID 和缺失来源要求用户显式选择目录条目，不猜测某一 Downtown。 */
 export async function assertPlatformModelReady(model_id: ModelReference): Promise<void> {
-  if (!(await listPlatformModelChoices()).some((choice) => same_model(choice.value, model_id))) throw new Error("Model requires explicit selection from city towns models");
+  if (!(await listPlatformModelChoices()).some((choice) => same_model(choice.value, model_id))) throw new Error("Model requires explicit selection from city imports models");
 }
 
 /** 命令行输入不承担路由编码；同名模型要求通过交互目录明确选择。 */
 export async function resolve_platform_model_selection(id: string, root?: string): Promise<ModelReference> {
   const matches = (await listPlatformModelChoices(root)).filter((choice) => choice.model.id === id);
-  if (matches.length !== 1) throw new Error(matches.length ? "Multiple Downtowns provide this model; select it from the model picker" : "Model is unavailable");
+  if (matches.length !== 1) throw new Error(matches.length ? "Multiple models match this ID; select the exact entry from the model picker" : "Model is unavailable");
   return matches[0]!.value;
 }

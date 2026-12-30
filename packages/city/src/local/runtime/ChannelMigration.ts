@@ -37,6 +37,8 @@ export function prepare_channel_migration(target: string, snapshot: unknown, con
   const local = new Map<string, Map<string, string>>();
   const channel_ids = new Set<string>();
   const remote = new Set<string>();
+  // 仅完整的执行引用可证明模型使用，登记记录和无绑定的最近项不算。
+  const referenced = new Set<string>();
   const model_ids = new Set<string>();
   const extensions = new Set<string>();
   for (const config of configs) {
@@ -73,6 +75,7 @@ export function prepare_channel_migration(target: string, snapshot: unknown, con
     if (remote.has(downtown)) {
       // 当前登录账号并不能证明旧选择使用了该账号。
       if (!binding) throw Error('channel_migration_missing_account');
+      referenced.add(downtown);
       return { downtown: target, id: imported_town_model_id(downtown, binding, id) };
     }
     if (!local.get(downtown)?.has(id)) throw Error('channel_migration_unknown_model');
@@ -132,5 +135,5 @@ export function prepare_channel_migration(target: string, snapshot: unknown, con
       ? [] : [reference(item)]);
   }
 
-  return { downtown_id: target, channels, reference, session, models, execution, recent };
+  return { downtown_id: target, channels, referenced, reference, session, models, execution, recent };
 }

@@ -25,21 +25,21 @@ export function Favorite({ model, favorite_models, on_toggle_favorite, compact }
   </Button>;
 }
 
-function CatalogContent({ models, label, leading, action, status, searching, icon_id, favorite_models, on_toggle_favorite, render_actions }: ModelCatalogProps) {
+function CatalogContent({ models, label, leading, action, status, searching, collapsible = true, on_open, icon_id, favorite_models, on_toggle_favorite, render_actions }: ModelCatalogProps) {
   const common = use_control_translation("common");
   const [open, set_open] = useState(false);
   const [detail, set_detail] = useState<ModelSummary>();
   const favorites = { favorite_models, on_toggle_favorite };
   return <>
     <List.Panel leading={leading} action={action} reveal_action default_expanded={false}
-      collapsible={!searching && models.length > 0} count={status ? undefined : models.length}
+      collapsible={collapsible && !searching && models.length > 0} count={status ? undefined : models.length}
       label={<span className="flex items-center gap-2">
         <span className="dc-surface-foreground min-w-0 flex-1 truncate text-sm font-medium" title={label}>{label}</span>
         {status && <span className="shrink-0">{status}</span>}
       </span>}>
-      {models.map(model => <List.Action key={JSON.stringify(model.model)} size="compact" class_name="pr-2">
+      {models.map(model => <List.Action key={JSON.stringify([model.model, model.binding_id])} size="compact" class_name="pr-2">
         <button type="button" className="flex min-h-10 min-w-0 flex-1 items-center gap-2.5 pl-6 pr-2 text-left text-sm"
-          onClick={() => { set_detail(model); set_open(true); }}>
+          onClick={() => { if (on_open) return on_open(model); set_detail(model); set_open(true); }}>
           <LLMModelIcon model_id={icon_id?.(model) ?? model.id} model_name={model.name} tags={model.tags} size_class="size-4" />
           <span className="truncate" title={model.name}>{model.name}</span>
         </button>

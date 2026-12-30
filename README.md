@@ -38,7 +38,7 @@ Downcity provides a reusable runtime for Agents, models, tools, tasks, memory, a
 - Manage Agent identities and registered Workspaces independently in the user-level Downcity data directory.
 - Use `downcity on`, `downcity status`, and `downcity off` to manage the CLI City host. Agents share the host lifecycle.
 - Create Sessions, send messages, and inspect history through the CLI or SDK.
-- Use `downcity towns` to manage independent Downtown connections and discover models and services.
+- `downcity imports` manages remote model imports and accounts. `downcity downtown` accesses the one Downtown bound to this City. Importing models does not add other remote services to the local catalog.
 - Combine Workspace file/Shell tools with built-in and application-defined Blocks.
 - Use `city block install` for prebuilt packages or local/Git code sources, then manage them through one `list`, `inspect`, `config`, `reload`, `update`, `uninstall`, and `action` entry point. Operations use the stable `block_id`; the unified list reports installation form, source and observed state. Code sources can also publish Agent definitions, models and Downtown connections. See [Block management](https://downcity.ai/docs/cli/blocks).
 
@@ -77,21 +77,21 @@ Upgrade with `npm install -g downcity@latest`. Use `downtown --help` for server 
 You need an accessible Downtown server with a model available to your account. Replace the example URL with your server address:
 
 ```bash
-downcity towns add https://your-downtown.example.com --name primary
-downcity towns list
+downcity imports add https://your-downtown.example.com --name primary
+downcity imports list
 ```
 
 Use the same server URL to sign in. Sign-in is interactive and applies to that connection:
 
 ```bash
-downcity towns login https://your-downtown.example.com
-downcity towns models
-downcity towns services
+downcity imports login https://your-downtown.example.com
+downcity downtown models
+downcity downtown services
 ```
 
 ### 3. Register a Workspace and create an Agent
 
-Run this inside your project. Replace `MODEL_ID` with the exact `model_id` from `downcity towns models`:
+Run this inside your project. Replace `MODEL_ID` with the exact `model_id` from `downcity downtown models`:
 
 ```bash
 downcity workspace register .
