@@ -9,6 +9,7 @@
  * - 领域 block 与其它 block 走同一条注册路径，因此这里也覆盖「以 block 名命名工具」这条不变量。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -132,7 +133,7 @@ async function create_city_tool_fixture() {
   const agent = create_test_agent("test-agent");
   const workspace = await create_test_workspace(root, "test-workspace");
   current_workspace = workspace;
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   // block 注册是异步 lifecycle；这里等它稳定后读取 Agent 持有的编译产物。
   await city.blocks.settled();
@@ -340,7 +341,7 @@ test("领域 block 在 Workspace 没有 Shell 时明确回答沙箱不可用", a
   await fs.mkdir(workspace_path, { recursive: true });
   const workspace = new Workspace({ id: "no-shell-workspace", path: workspace_path });
   current_workspace = workspace;
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   try {
     await city.blocks.settled();

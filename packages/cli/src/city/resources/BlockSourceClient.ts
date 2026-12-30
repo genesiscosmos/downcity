@@ -4,7 +4,7 @@
  */
 import path from "node:path";
 import fs from "node:fs";
-import { type City, read_city_host_state } from "@downcity/city";
+import { type CityAPI, read_city_host_state } from "@downcity/city";
 import { RootLease, BlockSourceRepository, BlockSourceManager, BlockSourceService, resolve_resource_root, LocalHostClient, resolve_block_source_host_modules, normalize_block_source, BlockSourceFailure } from "@downcity/city/local";
 
 /** 生命周期只覆盖单次 CLI 调用，在线状态由实际宿主投影。 */
@@ -14,7 +14,7 @@ export class BlockSourceClient {
   constructor(root?: string) { this.root_path = resolve_resource_root(root); }
 
   /** 使用 SDK 来源管理白名单；CLI 单独保留长操作时限和离线租约。 */
-  async call(method: `block.${keyof City["blocks"]["sources"]}`, input: Record<string, unknown> = {}): Promise<unknown> {
+  async call(method: `block.${keyof CityAPI["blocks"]["sources"]}`, input: Record<string, unknown> = {}): Promise<unknown> {
     if (method === "block.add" && typeof input.source === "string") {
       const source = await normalize_block_source(input.source, process.cwd(), typeof input.ref === "string" ? input.ref : undefined);
       if (source.kind === "local") input = { ...input, source: source.location, cwd: process.cwd() };

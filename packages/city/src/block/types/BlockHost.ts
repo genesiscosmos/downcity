@@ -5,7 +5,7 @@
  * `dispose` 使用同一个稳定上下文完成释放。这里不再声明第二套 main 生命周期。
  */
 
-import type { BlockTown } from "@/block/types/BlockTown.js";
+import type { BlockDowntown } from "@/block/types/BlockDowntown.js";
 import type { BlockInteractionHost } from "./BlockInteraction.js";
 import type {
   BlockContext,
@@ -334,8 +334,8 @@ export interface BlockLifecycleContext {
   readonly request_confirmation?: (title: string) => Promise<boolean>;
   /** 本次初始化的取消信号；移除与关闭即时触发，扩展应传播到 I/O 并等待实际清理结算。 */
   readonly abort_signal: AbortSignal;
-  /** 受限 Town 资源路由；后台恢复必须显式传回持久化模型 binding_id。 */
-  readonly town?: BlockTown;
+  /** 受限 Downtown 资源路由；后台恢复必须显式传回持久化模型 binding_id。 */
+  readonly downtown?: BlockDowntown;
   /** 当前 Block 的自身能力。 */
   readonly block: BlockSelf;
   /** 当前 Block 在 City 中唯一的结构化配置存储。 */

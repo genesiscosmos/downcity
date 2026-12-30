@@ -5,7 +5,7 @@
  * - 模型侧工具名是 `ai`；动作按业务命名：
  *   `image.*`、`sound.*`。
  * - 这些动作会消耗额度或写文件，各自动作自行声明 `access` 与 `approval`。
- * - 能力由 BlockContext.city.town 的受限模型路由提供；路由未配置时返回 `unsupported_action`。
+ * - 能力由 BlockContext.city.downtown 的受限模型路由提供；路由未配置时返回 `unsupported_action`。
  */
 
 import type { BlockDefinition } from "@/block/index.js";

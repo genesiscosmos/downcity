@@ -74,6 +74,8 @@ export interface TownAuthAdapter {
 
 /** Town 实例配置；所有宿主能力都是显式注入。 */
 export interface TownOptions {
+  /** 列出模型时每个来源的最长等待毫秒数。超时只影响该来源，未设时仅听从调用方取消。 */
+  catalog_timeout_ms?: number;
   /** 模型流正常读完且报告成功后通知宿主，绑定身份取自本次执行。 */
   on_model_success?: (model: import("@downcity/type").ModelReference, binding_id: string) => void;
   /** 初始连接集合，键为宿主持久化的 downtown_id。 */
@@ -82,9 +84,17 @@ export interface TownOptions {
   auth?: TownAuthAdapter;
   /** 图片任务来源仓储；缺省仅在当前 Town 内存中有效。 */
   image_jobs?: TownImageJobStore;
+  /** 已迁往独立上游管理的任务由原执行域查询；未接管时返回 undefined，仍使用当前连接。 */
+  read_external_image_job?: (origin: Readonly<TownImageJobOrigin>, signal?: AbortSignal) => Promise<import('@downcity/downtown').AIImageResult> | undefined;
   /** 恢复原任务授权，仅用于查询；宿主必须核验 endpoint 与原 scope，不得激活历史身份。 */
   resolve_image_user?: (origin: TownImageJobOrigin, signal?: AbortSignal) => Promise<{
     /** 只允许查询原任务，不提供历史账户的新建或其他计费能力。 */
     ai: Pick<DowntownUser["ai"], "image_result">;
   }>;
 }
+
+/** City 的执行绑定固定一个稳定 ID；仅宿主导入目录允许维护多个上游身份。 */
+export type SourceScope = 'imports' | {
+  /** 该运行期唯一允许登记的服务身份，不随登录、改名或目录刷新改变。 */
+  readonly downtown_id: string;
+};

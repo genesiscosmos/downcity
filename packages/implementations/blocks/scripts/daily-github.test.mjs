@@ -1,4 +1,5 @@
 /** Offline GitHub patrol: exercise the default registration, REST projection and the published module in City's isolated engine. */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import { run_action } from "./run-action.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +71,7 @@ test("default Block, declared read and anonymous paginated REST request", async 
 test("reject invalid repositories and extra options, propagate caller cancellation", async t => {
   const calls = mock_http(t);
   const root = await mkdtemp(join(tmpdir(), "github-input-"));
-  const city = new City({ name: "input", storage: new LocalStorageProvider(root), blocks: [new GitHubBlock()] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "input", storage: new LocalStorageProvider(root), blocks: [new GitHubBlock()] }).host;
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.blocks.settled();
   for (const input of [{ repo: "a/.." }, { repo: "a/%2f" }, { repo: "https://github.com/a/b" }, { repo, url: "other" }]) {
@@ -181,7 +182,7 @@ test("PR 巡查进入 Work Session，无候选和查询失败均不调用模型"
     return { text: "Check CI" };
   } });
   const agent = new Agent({ id: "owner", model });
-  const city = new City({ name: "review", agents: [agent], workspaces: [new Workspace({ id: "project", path: root })],
+  const city = new City({ downtown: fixture_downtown(), name: "review", agents: [agent], workspaces: [new Workspace({ id: "project", path: root })],
     storage: new LocalStorageProvider(root), blocks: [new GitHubBlock()] }).host;
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.blocks.settled();

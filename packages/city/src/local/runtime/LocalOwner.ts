@@ -2,8 +2,9 @@
 import { ResourceError } from '../resources/ResourceError.js';
 import { session_control } from '../../city/transport/SessionControl.js';
 import { session_commands } from '../resources/SessionOperations.js';
-import { City, type OwnedCity } from '../../city/City.js';
-import type { CityCreateOptions, CityHost, CityRuntimeOptions, CityBlockHost } from '../../index.js';
+import { CityCore } from '../../city/runtime/CityCore.js';
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
+import type { CityHost, CityRuntimeOptions, CityBlockHost } from '../../index.js';
 import type { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
 import type { ResourceService } from '../resources/ResourceService.js';
 import type { LocalCityData } from '../types/LocalHost.js';
@@ -18,13 +19,13 @@ export function create_local_owner(input: {
   /** Agent 删除和项目变更共用的执行门禁。 */ coordinator: ResourceCoordinator;
   /** 宿主内部写配置时使用的服务。 */ resources: () => ResourceService;
   /** 公开 Agent 资料操作需要经过的额外启动门禁。 */ guarded?: () => ResourceService;
-  /** 当前宿主的账号与模型服务。 */ town: CityCreateOptions['town'];
+  /** 已就绪的执行绑定；账号和导入管理保留在宿主。 */ downtown: DowntownRuntime;
   /** 产品注入的界面能力，不能替换目录或配置存储。 */ block_host?: Omit<CityBlockHost, 'directory' | 'config' | 'secrets'>;
   /** 网络、项目解析和发行方专属应用对象。 */ runtime: Pick<CityRuntimeOptions, 'application_objects' | 'http' | 'rpc' | 'create_agent'> & Required<Pick<CityRuntimeOptions, 'resolve_workspace'>>;
-}): OwnedCity {
+}) {
   const { data, coordinator, resources, runtime } = input;
   const { root_path, settings } = data;
-  const get_city = (): CityHost => owner.host;
+  const get_city = (): CityHost => city;
   // SDK 的显式 ID 与模型工具的自动 ID 共用同一个持久化事务和登记检查。
   const register_agent = async (request: import('../../city/rpc/Resources.js').AgentIdentity | Parameters<NonNullable<CityRuntimeOptions['create_agent']>>[0]) => {
     const { agent } = await resources().agents.create({ ...request });
@@ -32,15 +33,9 @@ export function create_local_owner(input: {
     if (!registered) throw new Error('Created Agent was not registered in City');
     return registered;
   };
-  const owner: OwnedCity = new City({
-    name: 'default', city_id: resolve_local_city_id(root_path), ...local(root_path),
-    models: settings.models, context_window: settings.context_window, town: {
-      ...input.town,
-      on_model_success(model, binding_id) {
-        try { settings.record_model_success(model); }
-        finally { input.town?.on_model_success?.(model, binding_id); }
-      },
-    },
+  const city_id = resolve_local_city_id(root_path);
+  const city = new CityCore({
+    city_id, ...local(root_path), models: settings.models, context_window: settings.context_window,
     block_host: {
       ...input.block_host,
       secrets: local_block_secrets(root_path),
@@ -107,6 +102,6 @@ export function create_local_owner(input: {
       create_agent: runtime.create_agent ?? register_agent,
       register_agent,
     },
-  });
-  return owner;
+  }, input.downtown);
+  return city;
 }

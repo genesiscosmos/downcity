@@ -1,10 +1,11 @@
 /** 后台模型回归：Job、Task TOML 与执行配置始终保存精确来源，禁止同名跨来源替换。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { Town, City, Workspace, LocalStorageProvider } from "@downcity/city";
+import { City, Workspace, LocalStorageProvider } from "@downcity/city";
 import { Agent } from "@downcity/agent";
 import { MockModelClient } from "../../../agent/scripts/ModelClientMock.mjs";
 import { TaskBlock } from "../bin/task/TaskBlock.js";
@@ -39,13 +40,13 @@ test("Memory Job 跨仓储重建保留提交时来源和绑定，幂等重送不
 });
 
 test("Memory profile 只约束执行 Agent 已捕获模型，跨来源和授权变更均拒绝", async () => {
-  const town = new Town("memory-test");
+  const owner = new City({ downtown: fixture_downtown() });
   const model = { id: "shared-model", binding_id: "original-account", stream: async () => new ReadableStream({ start(controller) { controller.close(); } }) };
-  const reference = town.models.register({ source_id: "original", client: model });
+  const reference = owner.host.downtown.models.register({ source_id: "original", client: model });
   let profile;
   const job_id = "a".repeat(64);
   const job = { attempt: 1, execution_agent_id: "memory-agent", access: { agent_id: "business-agent" }, session_id: "session", model: reference, binding_id: "original-account" };
-  const host = { town, system: { register_execution_profile(value) { profile = value; return () => {}; } } };
+  const host = { downtown: { ai: owner.host.downtown.models }, system: { register_execution_profile(value) { profile = value; return () => {}; } } };
   const unregister = register_memory_session_profile(host, { jobs: { read: async () => job } });
   try {
     const context = { agent_id: "memory-agent", session_id: "session", creation_key: `memory:${job_id}:1` };
@@ -58,7 +59,7 @@ test("Memory profile 只约束执行 Agent 已捕获模型，跨来源和授权�
     await assert.rejects(guard({ ...actual, model_reference: { client: "other", id: reference.id } }, context), { code: "execution_model_authorization_changed" });
     await assert.rejects(guard({ ...actual, binding_id: "another-account" }, context), { code: "execution_model_authorization_changed" });
     await assert.rejects(profile.resolve({ ...context, agent_id: "business-agent" }), /execution identity/);
-  } finally { unregister(); await town.close(); }
+  } finally { unregister(); await owner.close(); }
 });
 
 test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能通过绑定校验", async () => {
@@ -75,7 +76,7 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
   const root = await mkdtemp(path.join(os.tmpdir(), "task-turn-authorization-"));
   const workspace = new Workspace({ id: "workspace", path: root });
   const storage = new LocalStorageProvider(path.join(root, "data"));
-  const city = new City({ name: "test", storage, workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", storage, workspaces: [workspace] }).host;
   let host;
   let unauthorized_calls = 0;
   class AuthorizationBlock extends TaskBlock {
@@ -84,8 +85,8 @@ test("Task TOML 保存模型对象并恢复原始 ID；同名不同来源不能�
   try {
     const client = new MockModelClient({ id: "shared", generate: async () => ({ text: "authorized" }) });
     client.binding_id = "saved-account";
-    const local_reference = city.town.models.register({ source_id: "original", client });
-    const agent = city.agents.add(new Agent({ id: "agent", model: city.town.models.client(local_reference) }));
+    const local_reference = city.downtown.models.register({ source_id: "original", client });
+    const agent = city.agents.add(new Agent({ id: "agent", model: city.downtown.models.client(local_reference) }));
     await city.blocks.add({ block: new AuthorizationBlock(), readme: import.meta.filename, has_config: false, has_mainview: false });
     const session = await agent.sessions.create_execution_session({ workspace, workspace_id: workspace.id, type: "work", kind: "task", execution_profile_id: TASK_EXECUTION_PROFILE.id, execution_profile_version: TASK_EXECUTION_PROFILE.version });
     await authorize_task_session(host.storage, { ...task, model: local_reference }, session.id);

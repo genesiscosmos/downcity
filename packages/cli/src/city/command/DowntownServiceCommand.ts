@@ -19,58 +19,15 @@ export function register_downtown_service_commands(downtown: Command): void {
   const options = (command: Command) => command.requiredOption("--downtown <url>", "Registered Downtown URL")
     .option("--root <path>", "City data root").option("--json", "Complete discovery JSON; call bodies remain exact bytes");
   options(downtown.command("service <service_id>").description("Read public service documentation from one connection"))
-    .action((service_id: string, opts: ServiceOptions) => run(opts, async (signal) => {
-      await with_cli_town(opts.root, async (call) => {
-        const result = await call("town.service", { downtown_id: create_downtown_id(opts.downtown), service_id }, signal) as { /** 远端注册的完整服务说明。 */ detail: ServiceCatalogDetail };
-        process.stdout.write(opts.json ? JSON.stringify(result, null, 2) + "\n" : format_downtown_service(result.detail));
-      });
-    }));
+    .action(describe_service);
   options(downtown.command("openapi").description("Read or export the selected connection's public OpenAPI"))
     .option("--output <file>", "Write the OpenAPI JSON document to a file")
-    .action((opts: ServiceOptions) => run(opts, async (signal) => {
-      await with_cli_town(opts.root, async (call) => {
-        const document = await call("town.openapi", { downtown_id: create_downtown_id(opts.downtown) }, signal);
-        const text = JSON.stringify(document, null, 2) + "\n";
-        if (opts.output) await writeFile(opts.output, text, { signal });
-        else process.stdout.write(text);
-      });
-    }));
+    .action(export_openapi);
   options(downtown.command("call <service_id> <action_id>").description("Call the registered Action with its declared HTTP method and body format"))
     .option("--input <file>", "JSON object or raw text according to the Action; - reads stdin (max 8 MiB)")
     .option("--output <file>", "Write exact response bytes to a file (including binary)")
     .option("--admin", "Administrator access is not supported by this user-scoped Town bridge")
-    .action((service_id: string, action_id: string, opts: ServiceOptions) => run(opts, async (signal) => {
-      if (opts.admin) throw new ResourceError("admin_not_supported", "Town service calls currently support user/guest access only; --admin requires a separate administrator bridge", 2);
-      const raw_input = await read_input(opts.input, signal);
-      if (raw_input && Buffer.byteLength(JSON.stringify(raw_input)) > 12 * 1024 * 1024) throw new ResourceError("validation_error", "Encoded service input exceeds the management frame limit", 2);
-      await with_cli_town(opts.root, async (call) => {
-        const request_id = randomUUID();
-        let response: TownResponseOpen | undefined;
-        let completed = false;
-        const file = opts.output ? await open(opts.output, "w") : undefined;
-        try {
-          response = await call("town.call.open", { request_id, downtown_id: create_downtown_id(opts.downtown), service_id, action_id, raw_input }, signal) as TownResponseOpen;
-          while (true) {
-            signal.throwIfAborted();
-            const chunk = await call("town.call.next", { request_id, handle: response.handle, downtown_id: create_downtown_id(opts.downtown) }, signal) as TownResponseChunk;
-            if (chunk.done) { completed = true; break; }
-            if (chunk.data !== undefined) {
-              const bytes = Buffer.from(chunk.data, "base64");
-              if (bytes.byteLength > 64 * 1024) throw new ResourceError("invalid_response", "Owner returned an oversized response chunk", 5);
-              if (file) {
-                let offset = 0;
-                while (offset < bytes.length) { signal.throwIfAborted(); offset += (await file.write(bytes, offset, bytes.length - offset)).bytesWritten; }
-              } else if (!process.stdout.write(bytes)) await once(process.stdout, "drain", { signal });
-            }
-          }
-          if (response.status < 200 || response.status >= 300) throw new ResourceError("downtown_http_error", `Downtown request failed (HTTP ${response.status})`, 1, false, { status: response.status });
-        } finally {
-          // 即使 open 的响应在断开后迟到，也用最初 request_id 取消，不猜测句柄或重放请求。
-          if (!completed) await call("town.call.cancel", { request_id, handle: response?.handle, downtown_id: create_downtown_id(opts.downtown) }).catch(() => {});
-          await file?.close();
-        }
-      });
-    }));
+    .action(call_service);
 }
 
 /** 输入不加载超过有界管理帧的内容；raw 不 trim，不进行 JSON 重编码。 */
@@ -120,3 +77,55 @@ async function run(options: ServiceOptions, operation: (signal: AbortSignal) => 
     process.stdout.removeListener("error", output_error);
   }
 }
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const call_service = (service_id: string, action_id: string, opts: ServiceOptions) => run(opts, async (signal) => {
+      if (opts.admin) throw new ResourceError("admin_not_supported", "Town service calls currently support user/guest access only; --admin requires a separate administrator bridge", 2);
+      const raw_input = await read_input(opts.input, signal);
+      if (raw_input && Buffer.byteLength(JSON.stringify(raw_input)) > 12 * 1024 * 1024) throw new ResourceError("validation_error", "Encoded service input exceeds the management frame limit", 2);
+      await with_cli_town(opts.root, async (call) => {
+        const request_id = randomUUID();
+        let response: TownResponseOpen | undefined;
+        let completed = false;
+        const file = opts.output ? await open(opts.output, "w") : undefined;
+        try {
+          response = await call("town.call.open", { request_id, downtown_id: create_downtown_id(opts.downtown), service_id, action_id, raw_input }, signal) as TownResponseOpen;
+          while (true) {
+            signal.throwIfAborted();
+            const chunk = await call("town.call.next", { request_id, handle: response.handle, downtown_id: create_downtown_id(opts.downtown) }, signal) as TownResponseChunk;
+            if (chunk.done) { completed = true; break; }
+            if (chunk.data !== undefined) {
+              const bytes = Buffer.from(chunk.data, "base64");
+              if (bytes.byteLength > 64 * 1024) throw new ResourceError("invalid_response", "Owner returned an oversized response chunk", 5);
+              if (file) {
+                let offset = 0;
+                while (offset < bytes.length) { signal.throwIfAborted(); offset += (await file.write(bytes, offset, bytes.length - offset)).bytesWritten; }
+              } else if (!process.stdout.write(bytes)) await once(process.stdout, "drain", { signal });
+            }
+          }
+          if (response.status < 200 || response.status >= 300) throw new ResourceError("downtown_http_error", `Downtown request failed (HTTP ${response.status})`, 1, false, { status: response.status });
+        } finally {
+          // 即使 open 的响应在断开后迟到，也用最初 request_id 取消，不猜测句柄或重放请求。
+          if (!completed) await call("town.call.cancel", { request_id, handle: response?.handle, downtown_id: create_downtown_id(opts.downtown) }).catch(() => {});
+          await file?.close();
+        }
+      });
+    });
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const export_openapi = (opts: ServiceOptions) => run(opts, async (signal) => {
+      await with_cli_town(opts.root, async (call) => {
+        const document = await call("town.openapi", { downtown_id: create_downtown_id(opts.downtown) }, signal);
+        const text = JSON.stringify(document, null, 2) + "\n";
+        if (opts.output) await writeFile(opts.output, text, { signal });
+        else process.stdout.write(text);
+      });
+    });
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const describe_service = (service_id: string, opts: ServiceOptions) => run(opts, async (signal) => {
+      await with_cli_town(opts.root, async (call) => {
+        const result = await call("town.service", { downtown_id: create_downtown_id(opts.downtown), service_id }, signal) as { /** 远端注册的完整服务说明。 */ detail: ServiceCatalogDetail };
+        process.stdout.write(opts.json ? JSON.stringify(result, null, 2) + "\n" : format_downtown_service(result.detail));
+      });
+    });

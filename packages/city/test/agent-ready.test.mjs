@@ -6,6 +6,7 @@
  * - Block 各自独立启动：初始化未完成既不阻塞 session.prompt，也不进入执行 Registry。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import {
   add_test_block,
@@ -144,7 +145,7 @@ test("pending Block 初始化不阻塞 session.prompt", async () => {
   });
   const agent = new Agent({ id: "ready_agent", model });
   const workspace = new Workspace({ id: "ready_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：这个 Block 的 initialize 会一直挂起，必须不等待注册；
   // 本用例验证的正是「Block 未就绪不阻塞主流程」。
   void city.blocks.add(create_block_registration(blocking_block)).catch(() => undefined);
@@ -206,7 +207,7 @@ test("未就绪的 Block 直接调用立即失败，不等待初始化", async (
   });
   const agent = new Agent({ id: "block_ready_agent" });
   const workspace = new Workspace({ id: "block_ready_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：initialize 挂起，因此不能等待注册；未就绪的 Block 不进入 Registry。
   void city.blocks.add(create_block_registration(block)).catch(() => undefined);
   city.agents.add(agent);
@@ -263,7 +264,7 @@ test("首次 Session 操作等待初始化并隔离 Block lifecycle 初始化失
   });
   const agent = new Agent({ id: "ready_isolation_agent" });
   const workspace = new Workspace({ id: "isolation_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   // 关键点（中文）：一个 Block 初始化失败、一个成功；两个都独立启动，不互相影响。
   void city.blocks.add(create_block_registration(failing_block)).catch(() => undefined);
   await add_test_block(city, healthy_block);
@@ -291,7 +292,7 @@ test("Agent registers BlockRegistry tools and removes them with the last action 
     id: "state_block_tools_agent",
   });
   const workspace = new Workspace({ id: "block_tools_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   const action_block = create_block({
     name: "dynamic_action",
@@ -340,6 +341,7 @@ test("初始化中的 City Block 发布后会刷新已创建 Workspace 的 tools
     },
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [create_block_registration(block)],
     workspaces: [workspace],

@@ -1,4 +1,4 @@
-/** Block 自有模型配置管理：严格核对 Town 引用、文本能力及身份，保存不触发执行。 */
+/** Block 自有模型配置管理：严格核对 Downtown 引用、文本能力及身份，保存不触发执行。 */
 import { z } from "zod";
 import { is_model_reference, same_model } from "@downcity/type";
 import type { BlockJsonValue, BlockLifecycleContext } from "@downcity/city/block";
@@ -18,7 +18,7 @@ const save_schema = z.union([
 export function register_block_model_config_actions(context: BlockLifecycleContext): void {
   async function snapshot(refresh = false): Promise<BlockModelSnapshot> {
     const config = context.config.get();
-    const catalog = await context.town?.models.list({ modality: "text", refresh, signal: context.abort_signal });
+    const catalog = await context.downtown?.ai.list({ modality: "text", refresh, signal: context.abort_signal });
     const models = (catalog?.items ?? []).filter((item) => item.modalities.includes("text")).map((item) => ({
       model: item.model, id: item.id, name: item.name, description: item.description, modalities: item.modalities,
       tags: item.tags, source_name: item.source_name, binding_id: item.binding_id,

@@ -7,24 +7,19 @@
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 
 /** 把 City 启动选项转换成前台子进程 argv。 */
-export function build_city_run_args(options: CityDaemonOptions): string[] {
+export function daemon_endpoint(options: CityDaemonOptions) {
   const host = String(options.host || "127.0.0.1").trim() || "127.0.0.1";
   const http_port = options.http_port ?? 5314;
   const rpc_port = options.rpc_port ?? 15314;
   validate_port(http_port, "HTTP");
   validate_port(rpc_port, "RPC");
   if (http_port === rpc_port) throw new Error("City HTTP and RPC ports must be different");
-  return [
-    "on",
-    "--foreground",
-    "true",
-    "--host",
-    host,
-    "--port",
-    String(http_port),
-    "--rpc-port",
-    String(rpc_port),
-  ];
+  return { host, http_port, rpc_port };
+}
+
+/** 宿主只接收一份固定结构的监听配置，不再解析用户命令。 */
+export function build_city_run_args(options: CityDaemonOptions): string[] {
+  return [JSON.stringify(daemon_endpoint(options))];
 }
 
 /** 校验 TCP 端口。 */

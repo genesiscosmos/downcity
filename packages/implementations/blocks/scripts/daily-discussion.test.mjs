@@ -1,4 +1,5 @@
 /** 日报验收：真实 City、Session、回传和 SQLite。模型、截止信号与平台回执使用测试夹具。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -92,7 +93,7 @@ async function discussion(t, late, cross_day = false) {
     }
   }, { handler_id: "issue_ready" });
   const messenger = new MessengerBlock();
-  const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents, workspaces: [workspace], storage: new LocalStorageProvider(root),
+  const city = new City({ downtown: fixture_downtown(), block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents, workspaces: [workspace], storage: new LocalStorageProvider(root),
     blocks: [{ name: "discussion", title: "Discussion", description: "Report fixture", actions: {},
       session_hooks: { effect: { [SESSION_HOOK_POINTS.turn_committed]: [completed] } } }],
   }).host;

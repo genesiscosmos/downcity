@@ -1,5 +1,6 @@
 /** @file 验证 Session Fork 锚点包含语义。 */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -18,6 +19,7 @@ async function create_session(t) {
   const agent = new Agent({ id: "fork_test_agent", model });
   const workspace = new Workspace({ id: "fork_workspace", path: root_path, data_root_path: path.join(root_path, "data") });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: new LocalStorageProvider(path.join(root_path, "city-data")),
     agents: [agent],

@@ -7,6 +7,7 @@
  * - 当后续补上模型且 title 仍为空时，应允许再次尝试生成。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import os from "node:os";
@@ -191,6 +192,7 @@ test("Session logs title generation failure without blocking the session", async
     path: agent_path,
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
     workspaces: [workspace],

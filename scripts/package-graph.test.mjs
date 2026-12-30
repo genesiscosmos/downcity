@@ -16,11 +16,11 @@ const workspace_root = path.resolve(import.meta.dirname, "..");
 test("City 构建会自动补齐 Type、Downtown、Agent 与 SSH Workspace", () => {
   assert.deepEqual(
     resolve_package_build_order(workspace_root, ["city"]),
-    ["type", "agent", "downtown", "workspace-ssh", "city"],
+    ["type", "agent", "downtown", "ui", "workspace-ssh", "database-sqlite", "icons", "city"],
   );
 });
 
-test("CLI 构建闭包完全来自 manifest 运行时依赖", () => {
+test("CLI 构建闭包完全来自 manifest 构建依赖", () => {
   assert.deepEqual(
     resolve_package_build_order(workspace_root, ["cli"]),
     [
@@ -30,8 +30,11 @@ test("CLI 构建闭包完全来自 manifest 运行时依赖", () => {
       "sandbox-native",
       "ui",
       "workspace-ssh",
+      "database-sqlite",
+      "icons",
       "city",
       "blocks",
+      "client",
       "cli",
     ],
   );

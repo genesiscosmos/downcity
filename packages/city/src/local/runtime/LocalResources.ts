@@ -39,10 +39,10 @@ export function create_local_resources(data: LocalCityData, city: City, coordina
       settings: data.settings,
       local_downtowns: town_host.local,
       logins: town_host.logins,
-      account_views: data.town_connections,
+      account_views: { repository: data.town_connections, accounts: town_host.require_sources() },
       city,
-      create_agent: async (config) => assemble_agent(config, data.block_sources, city.town),
-      resolve_model: async (model_id, config) => config ? create_local_agent_model(config, city.town) : model_id ? await resolve_local_agent_model(model_id, city.town) : undefined,
+      create_agent: async (config) => assemble_agent(config, data.block_sources, city.downtown),
+      resolve_model: async (model_id, config) => config ? create_local_agent_model(config, city.downtown) : model_id ? await resolve_local_agent_model(model_id, city.downtown) : undefined,
       create_workspace: config => create_local_workspace(config, data.root_path, options.create_sandbox_provider),
       resolve_workspace: async (config) => {
         coordinator.assert_available(undefined, config.workspace_id);

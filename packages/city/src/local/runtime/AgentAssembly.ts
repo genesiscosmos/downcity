@@ -1,6 +1,6 @@
 /** 本地 Agent 和 Workspace 装配。模型与工具绑定属于运行实例，具体沙箱由发行入口提供。 */
 import { agent_models } from '../repositories/AgentModels.js';
-import type { Town } from '../../index.js';
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
 import { SshWorkspace } from '@downcity/workspace-ssh';
 import type { WorkspaceRuntime } from '@downcity/type/workspace';
 import { stat } from 'node:fs/promises';
@@ -40,10 +40,10 @@ export function create_local_agent(config: LocalAgentConfig, blocks: LocalBlockP
   });
 }
 
-/** 独立宿主按 Town 绑定解析模型。 */
-export function assemble_agent(config: LocalAgentConfig, blocks: LocalBlockPlatform, town: Town): Agent {
-  return create_local_agent(config, blocks, { model: create_local_agent_model(config, town), tools: create_agent_tools() }, {
-    resolve_model: (ref, binding_id) => create_bound_model(ref, town, undefined, binding_id),
+/** 独立宿主按 Downtown 绑定解析模型。 */
+export function assemble_agent(config: LocalAgentConfig, blocks: LocalBlockPlatform, downtown: Pick<DowntownRuntime, "models">): Agent {
+  return create_local_agent(config, blocks, { model: create_local_agent_model(config, downtown), tools: create_agent_tools() }, {
+    resolve_model: (ref, binding_id) => create_bound_model(ref, downtown, undefined, binding_id),
   });
 }
 
@@ -76,27 +76,27 @@ export async function create_local_workspace(
 }
 
 /** 恢复默认模型时保留历史浏览；不明确的旧来源直到执行时才要求重选。 */
-export function create_local_agent_model(config: LocalAgentConfig, town: Town): ModelClient | undefined {
+export function create_local_agent_model(config: LocalAgentConfig, downtown: Pick<DowntownRuntime, "models">): ModelClient | undefined {
   const model_reference = read_model_reference(config.execution?.model);
   if (!model_reference) return undefined;
-  return create_bound_model(model_reference, town, read_reasoning_effort(config.execution), agent_models(config.execution).chat?.binding_id);
+  return create_bound_model(model_reference, downtown, read_reasoning_effort(config.execution), agent_models(config.execution).chat?.binding_id);
 }
 
 /** HTTP/RPC/工作 resolver 透传已确认身份；明确选择模型时捕获当前来源。 */
-export async function resolve_local_agent_model(model: ModelReference, town: Town, reasoning_effort?: string, binding_id?: string): Promise<ModelClient> {
+export async function resolve_local_agent_model(model: ModelReference, downtown: Pick<DowntownRuntime, "models">, reasoning_effort?: string, binding_id?: string): Promise<ModelClient> {
   if (!model) throw new Error("model is required");
-  return create_bound_model(model, town, reasoning_effort, binding_id);
+  return create_bound_model(model, downtown, reasoning_effort, binding_id);
 }
 
-/** Town 句柄先捕获身份，执行解析目录只补元数据，绝不追随换号后的身份。 */
-function create_bound_model(model: ModelReference, town: Town, reasoning_effort?: string, binding_id?: string): ModelClient {
+/** Downtown 句柄先捕获身份，执行解析目录只补元数据，绝不追随换号后的身份。 */
+function create_bound_model(model: ModelReference, downtown: Pick<DowntownRuntime, "models">, reasoning_effort?: string, binding_id?: string): ModelClient {
   const model_id = model.id;
-  const captured = town.models.client(model, { binding_id });
+  const captured = downtown.models.client(model, { binding_id });
   return new LocalDeferredModelClient(model_id, async () => {
-    const catalog = await town.models.list();
+    const catalog = await downtown.models.list();
     const entry = catalog.items.find((item) => same_model(item.model, model));
     if (!entry) throw new Error("town_model_source_unavailable");
-    const resolved = town.models.client(model, { binding_id: captured.binding_id });
+    const resolved = downtown.models.client(model, { binding_id: captured.binding_id });
     const reasoning = entry.reasoning;
     return { ...resolved, name: entry.name, context_window: entry.context_window,
       stream: (call, signal) => resolved.stream(reasoning_effort && reasoning?.efforts.some((effort) => effort.id === reasoning_effort)

@@ -6,6 +6,7 @@
  * - 与 TUI 渲染解耦，便于单独测试和后续扩展。
  */
 
+import { tui_login_terminal } from '../tui/LoginTerminal.js';
 import { revoke_saved_user_session } from "@/city/shared/DowntownUserCredentials.js";
 import {
   list_downtowns,
@@ -427,6 +428,7 @@ export async function handle_city_prompt_action(
   if (action === "login") {
     const membership = read_downtown_membership_state();
     const session = await perform_downtown_user_login({
+    terminal: tui_login_terminal,
       downtown_url: membership.downtown_url,
     });
     if (!session) {

@@ -12,18 +12,53 @@
   },
   "description": "Downcity CLI — local City container and Downtown Server management",
   "bin": {
-    "city": "./bin/downcity.js",
-    "downcity": "./bin/downcity.js",
+    "city": "./bin/native.js",
+    "downcity": "./bin/native.js",
     "downtown": "./bin/downtown.js",
     "town": "./bin/downtown.js"
   },
+  "publishConfig": {
+    "executableFiles": [
+      "bin/downcity-darwin-arm64",
+      "bin/downcity-darwin-x64",
+      "bin/downcity-linux-arm64",
+      "bin/downcity-linux-x64"
+    ]
+  },
   "files": [
-    "bin/",
+    "bin/*.js",
+    "bin/downcity-*",
+    "bin/downtown/**/*.js",
+    "bin/shared/*.js",
+    "bin/city/Native*.js",
+    "bin/city/agent/AgentHttpGateway.js",
+    "bin/city/agent/CityLifecycle.js",
+    "bin/city/agent/Run.js",
+    "bin/city/agent/control/**/*.js",
+    "bin/city/agent/http/**/*.js",
+    "bin/city/config/**/*.js",
+    "bin/city/process/block/BlockManagement.js",
+    "bin/city/process/daemon/*.js",
+    "bin/city/process/registry/CityPaths.js",
+    "bin/city/process/registry/ProcessSweep.js",
+    "bin/city/resources/BlockSourceClient.js",
+    "bin/city/resources/HostCommands.js",
+    "bin/city/resources/ResourceClient.js",
+    "bin/city/resources/TownClient.js",
+    "bin/city/runtime/AgentAssembly.js",
+    "bin/city/runtime/CityReset.js",
+    "bin/city/runtime/auth/*.js",
+    "bin/city/runtime/city-model/ExecutionModelBinding.js",
+    "bin/city/sandbox/**/*.js",
+    "bin/city/shared/CityRemoteConfig.js",
+    "bin/city/shared/CliAuthToken.js",
+    "bin/city/shared/DowntownUserLogin.js",
+    "bin/city/shared/TownLogin.js",
     "README.md",
     "package.json"
   ],
   "scripts": {
-    "build": "pnpm -C ../../packages/ui build && node ../../scripts/clean-package.mjs && tsc && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/build-city-help.mjs && node scripts/ensure-cli-executable.mjs",
+    "build": "pnpm -C ../../packages/ui build && node ../../scripts/clean-package.mjs && tsc && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/ensure-cli-executable.mjs && node ../../go/platforms.mjs",
     "dev": "tsc --watch",
     "start": "node bin/index.js",
     "typecheck": "tsc --noEmit",
@@ -40,6 +75,7 @@
   },
   "dependencies": {
     "@downcity/agent": "workspace:^",
+    "@downcity/client": "workspace:^",
     "@downcity/city": "workspace:^",
     "@downcity/downtown": "workspace:^",
     "@downcity/blocks": "workspace:^",
@@ -50,7 +86,6 @@
     "better-sqlite3": "^13.0.3",
     "chalk": "^5.6.2",
     "cli-highlight": "^2.1.11",
-    "commander": "^15.0.0",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
     "esbuild": "^0.28.0",
@@ -67,6 +102,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "commander": "^15.0.0",
     "@types/better-sqlite3": "^7.6.13",
     "@types/fs-extra": "^11.0.4",
     "@types/js-yaml": "^4.0.9",

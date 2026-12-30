@@ -7,6 +7,7 @@
  * - 用户批准后命令才执行，最终 Tool Part 收口为 completed。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -137,6 +138,7 @@ test("host Shell 审批保留当前 Turn 并等待用户决定", async () => {
   // shell 属于 Workspace，但只在模型面以 City 注册的 `shell` block 暴露。
   // 存储必须落到临时目录：Shell 会在 data_path 下创建真实执行目录。
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     workspaces: [workspace],
     storage: new LocalStorageProvider(path.join(project_root, "city-data")),

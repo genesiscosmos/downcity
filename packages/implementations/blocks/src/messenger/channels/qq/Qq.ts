@@ -1,5 +1,5 @@
 /** QQ 官方 Bot Connector：私聊及明确群 @ 通过授权后入队，普通发言先观察，按账号设置判断是否参与。 */
-import type { BlockTown } from "@downcity/city/block";
+import type { BlockDowntown } from "@downcity/city/block";
 import { BaseMessengerChannel, type ChannelMessengerKeyParams, type ChannelSendActionParams, type ChannelSendTextParams } from "../BaseMessengerChannel.js";
 import { preflight_messenger_content } from "../ContentPreflight.js";
 import type { MessengerConnector, MessengerConnectorContext } from "../../types/MessengerConnector.js";
@@ -25,7 +25,7 @@ export class QqChannel extends BaseMessengerChannel implements MessengerConnecto
 
   constructor(account: QqAccountConfig, context: MessengerConnectorContext, private policy: MessengerAccessSnapshot,
     private readonly participation_host: GroupParticipationHost,
-    private readonly models?: BlockTown["models"]) {
+    private readonly models?: BlockDowntown["ai"]) {
     super({ channel: "qq", context });
     this.configure_groups(policy);
     this.api = new QqApi(account, this.controller.signal);

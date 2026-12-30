@@ -5,6 +5,7 @@
  * 收到各自 Agent block action 返回的 owner。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import {
   create_block_registration,
@@ -147,7 +148,7 @@ test("multiple session prompts use only their owning Agent block registry", asyn
   });
   const workspace_a = new Workspace({ id: "workspace_a", path: root_a, data_root_path: path.join(root_a, "data") });
   const workspace_b = new Workspace({ id: "workspace_b", path: root_b, data_root_path: path.join(root_b, "data") });
-  const city = new City({ name: "test", workspaces: [workspace_a, workspace_b] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace_a, workspace_b] }).host;
   const registration = create_block_registration(create_owner_block(executed_owners));
   await city.blocks.add(registration);
   city.agents.add(agent_a);

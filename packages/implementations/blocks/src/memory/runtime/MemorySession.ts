@@ -34,9 +34,9 @@ export function register_memory_session_profile(
       const job = await options.jobs.read(job_id);
       if (!job || job.attempt !== Number(match[2]) || (job.execution_agent_id ?? job.access.agent_id) !== context.agent_id
         || (job.access.workspace_id ?? null) !== (context.workspace_id ?? null)) throw new Error("Memory Job execution identity does not own this Session");
-      if (!host.town) throw new Error("Memory execution requires Town model authorization");
+      if (!host.downtown) throw new Error("Memory execution requires Downtown model authorization");
       const baseline = require_memory_model(job);
-      const model = host.town.models.client(baseline.model, { binding_id: baseline.binding_id });
+      const model = host.downtown.ai.client(baseline.model, { binding_id: baseline.binding_id });
       return {
         model,
         instruction: [MEMORY_INSTRUCTION], composer: new MemoryComposer(),
@@ -44,7 +44,7 @@ export function register_memory_session_profile(
         session_hooks: { guard: { [SESSION_HOOK_POINTS.model_execution]: [async (actual, call) => {
           const current = await options.jobs.read(job_id);
           if (!current || current.attempt !== job.attempt || (current.execution_agent_id ?? current.access.agent_id) !== call.agent_id || current.session_id !== call.session_id) throw new Error("Memory execution is outside its Job");
-          assert_execution_model(baseline, actual, host.town);
+          assert_execution_model(baseline, actual, host.downtown);
         }] }, pipeline: {}, effect: {} },
       };
     },

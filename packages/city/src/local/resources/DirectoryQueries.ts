@@ -78,7 +78,7 @@ export const login_operations = directory<import('../runtime/TownLogins.js').Tow
 
 /** 本机连接的配置操作，不对远程 RPC 开放。 */
 export const local_downtowns = directory<import('../runtime/LocalDowntowns.js').LocalDowntowns>()('downtown', {
-  list: [], preview: ['input'], save: ['input'], remove: ['id', 'revision'],
+  list: [], usage: ['days'], reload: [], preview: ['input'], save: ['input'], remove: ['id', 'revision'],
 });
 
 /** 监听配置只在本机管理通道绑定，不能经公开 HTTP 反向配置自身。 */

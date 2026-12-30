@@ -54,8 +54,8 @@ export function register_messenger_account_host_actions(
   });
   // 只在操作智能参与设置时查目录，账号详情的定时刷新不产生模型查询。
   const decision_models = async (): Promise<GroupDecisionOption[]> => {
-    if (!context.town) return [];
-    const { items } = await context.town.models.list({ modality: "decision", signal: AbortSignal.timeout(5000) });
+    if (!context.downtown) return [];
+    const { items } = await context.downtown.ai.list({ modality: "decision", signal: AbortSignal.timeout(5000) });
     return items.filter(item => item.modalities.includes("decision") && item.source_kind === "downtown")
       .map(({ model, binding_id, source_name }) => ({ model, binding_id, label: `${model.id} · ${source_name}` }));
   };

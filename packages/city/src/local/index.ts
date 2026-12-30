@@ -115,3 +115,6 @@ export { public_settings, type DesktopEvent } from './resources/DesktopEvents.js
 export { dispatch_offline_resource } from './resources/OfflineResources.js';
 
 export { assert_session_identity } from "../city/CitySessions.js";
+
+export { ensure_local_city, local_status, shutdown_local_city } from './process/LocalProcess.js';
+export { local_endpoint } from './process/Endpoint.js';

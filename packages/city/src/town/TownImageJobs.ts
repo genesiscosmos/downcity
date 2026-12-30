@@ -9,7 +9,7 @@ import type { ModelReference } from "@downcity/type";
 import { randomUUID } from "node:crypto";
 import type { AIImageResult, UserImageInput } from "@downcity/downtown";
 import { TownError } from "./ExecutionLease.js";
-import type { TownConnectionState, TownConnections } from "./TownConnections.js";
+import type { TownConnectionState, ExecutionSource } from "./TownConnections.js";
 import type { TownImageJobOrigin, TownImageJobStore } from "./types/TownImageJobs.js";
 import type { TownOptions } from "./types/Town.js";
 
@@ -30,14 +30,16 @@ class MemoryTownImageJobStore implements TownImageJobStore {
 /** 图片任务的统一创建、来源固定查询和未知结果处理。 */
 export class TownImageJobs {
   private readonly store: TownImageJobStore;
+  private readonly read_external_image_job: TownOptions['read_external_image_job'];
   private readonly resolve_image_user: TownOptions["resolve_image_user"];
 
   constructor(
-    private readonly connections: TownConnections,
+    private readonly connections: ExecutionSource,
     options: TownOptions,
   ) {
     this.store = options.image_jobs ?? new MemoryTownImageJobStore();
     this.resolve_image_user = options.resolve_image_user;
+    this.read_external_image_job = options.read_external_image_job;
   }
 
   /** 创建前写入来源，返回 Town 本地句柄；调用者不能拿原始 job ID 重新创建。 */
@@ -90,6 +92,8 @@ export class TownImageJobs {
     if (!origin.original_job_id) throw new TownError("town_image_job_id_missing");
     signal?.throwIfAborted();
 
+    const delegated = this.read_external_image_job?.(origin, signal);
+    if (delegated) return delegated;
     const current = this.connections.require(origin.downtown_id);
     // 改地址后不能调用原身份恢复器访问其他 endpoint；先恢复原连接再查询。
     if (current.source.endpoint_url !== origin.endpoint_url) throw new TownError("town_image_original_endpoint_required");

@@ -1,9 +1,16 @@
 /**
- * 本地 Town 宿主：恢复多连接、固定凭据来源、编排身份事务并拥有 SDK 客户端生命周期。
+ * 本机宿主：区分内置部署和指定的单个目标，负责授权与客户端生命周期。
  * 同一实现用于常驻 City 和持有独占 root 租约的离线命令；不启动监听或进程。
  */
+import { select_local_target } from './LocalDowntownTarget.js';
+import { open_binding } from '../../city/runtime/BoundDowntown.js';
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
+import { resolve_local_city_id } from './LocalCityIdentity.js';
+import { z } from 'zod';
 import { connection_paths } from '../resources/TownMethods.js';
-import { Town, TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../index.js";
+import { ModelSources } from './ModelSources.js';
+import { DowntownServices } from '../../city/runtime/DowntownServices.js';
+import { TownError, create_downtown_id, type TownOptions, type TownAuthAdapter, type TownRegistration } from "../../town/index.js";
 import { LocalDowntowns } from './LocalDowntowns.js';
 import { TownLogins } from './TownLogins.js';
 import { ResourceError } from '../resources/ResourceError.js';
@@ -27,9 +34,9 @@ export function read_local_town_environment(): { /** 临时 endpoint。 */ url: 
   return url && user_token ? { url: normalize_town_url(url), user_token } : undefined;
 }
 
-/** Town 选项先于 City 构造，attach 之后才允许管理操作。 */
+/** 宿主先装配模型来源，再向 City 提供唯一服务绑定。 */
 export class LocalTownHost {
-  readonly options: TownOptions;
+  private readonly options: TownOptions;
   /** Notify connected clients only after the account has been committed. */
   on_login?: (id: string) => void;
   readonly logins = new TownLogins(id => {
@@ -37,10 +44,14 @@ export class LocalTownHost {
     if (connection.status !== 'active') throw new ResourceError('resource_not_found', 'Service connection unavailable', 3);
     return connection;
   }, url => new Downtown({ url }), async ({ downtown_id, revision }, credentials, signal) => {
-    await this.require_town().login(downtown_id, { provider: 'cli-exchange', input: { credentials, revision }, signal });
+    await this.require_sources().login(downtown_id, { provider: 'cli-exchange', input: { credentials, revision }, signal });
+    await this.refresh_catalog();
     this.on_login?.(downtown_id);
   });
-  private town?: Town;
+  private sources?: ModelSources;
+  private readonly upstream?: ModelSources;
+  private readonly deployment_id?: string;
+  private readonly direct_id?: string;
   /** 实际响应 reader 归当前 owner，不随单次管理请求结束释放。 */
   private service_bridge?: TownServiceDispatcher;
   private readonly clients = new Map<string, Downtown>();
@@ -50,9 +61,22 @@ export class LocalTownHost {
   private readonly image_clients = new Map<string, Downtown>();
 
   constructor(private readonly data: Pick<LocalCityData, "database" | "town_connections" | "settings" | "root_path">) {
-    const environment = read_local_town_environment();
+    if (data.settings?.get('desktop.model_migration') != null) throw Error('desktop_migration_requires_host');
+    const deployment = data.settings?.get('desktop.model_deployment');
+    if (deployment !== undefined && deployment !== null) {
+      this.deployment_id = z.strictObject({ version: z.literal(1), downtown_id: z.templateLiteral(['local:', z.uuid()]) }).parse(deployment).downtown_id;
+      if (!Array.isArray(data.settings.get('desktop.channel_groups'))) throw Error('desktop_missing_channels');
+    }
+    const environment = this.deployment_id ? undefined : read_local_town_environment();
+    const environment_id = environment && create_downtown_id(environment.url);
+    if (!this.deployment_id) {
+      const target = select_local_target(data, environment_id, process.env.DOWNCITY_DOWNTOWN_ID);
+      if (target.kind === 'embedded') this.deployment_id = target.id;
+      else this.direct_id = target.id;
+    }
     const connections: Record<string, TownRegistration> = {};
     for (const connection of data.town_connections.list()) {
+      if (this.direct_id && connection.downtown_id !== this.direct_id) continue;
       const credentials = data.town_connections.credentials(connection.downtown_id);
       // 未核验迁移主体不得凭 Token 猜测执行身份；历史仍保留，明确重新登录。
       const verified = credentials?.auth_scope_id && credentials.user_id ? credentials : undefined;
@@ -61,12 +85,12 @@ export class LocalTownHost {
       connections[connection.downtown_id] = { client, name: connection.name,
         auth_scope_id: verified?.auth_scope_id ?? `guest:${connection.downtown_id}`, durable: Boolean(verified) };
     }
-    if (environment) {
+    if (environment && this.direct_id === environment_id) {
       const downtown_id = create_downtown_id(environment.url);
       if (connections[downtown_id]) throw new ResourceError("dependency_conflict", "Environment Downtown address is already registered; use its saved login", 4);
       connections[downtown_id] = { client: this.create_client(environment.url, environment.user_token), name: "Environment (temporary)", durable: false };
     }
-    this.options = { connections, auth: this.create_auth_adapter(), image_jobs: new TownImageJobRepository(data.database),
+    const options: TownOptions = { connections, auth: this.create_auth_adapter(), image_jobs: new TownImageJobRepository(data.database),
       resolve_image_user: async (origin) => {
         const credentials = data.town_connections.credentials(origin.downtown_id, origin.auth_scope_id);
         if (!credentials || credentials.url !== origin.endpoint_url || credentials.auth_scope_id !== origin.auth_scope_id) throw new ResourceError("dependency_conflict", "Restore the original service identity to query this image", 4);
@@ -76,12 +100,61 @@ export class LocalTownHost {
         return client.user;
       },
     };
+    if (this.deployment_id) {
+      this.upstream = new ModelSources(resolve_local_city_id(data.root_path), 'imports', { ...options, catalog_timeout_ms: 12000 });
+      // 本机仅绑定内置实例；外部账号负责导入和原任务查询。
+      const upstream = this.upstream;
+      this.options = {
+        image_jobs: options.image_jobs,
+        read_external_image_job: (origin, signal) => {
+          if (origin.downtown_id === this.deployment_id) return;
+          return upstream.models.image_result({ job_id: origin.job_id, signal });
+        },
+      };
+    } else this.options = options;
   }
 
   local?: LocalDowntowns;
-  attach(town: Town): void {
-    if (this.data.settings) this.local = new LocalDowntowns(town, this.data, async () => {});
-    this.town = town; this.service_bridge = new TownServiceDispatcher(town); }
+  /** 在构造 City 前完成装配。目录、模型执行和服务调用共用相同的服务身份。 */
+  async open(on_model_success?: TownOptions['on_model_success']): Promise<DowntownRuntime> {
+    if (this.sources) throw Error('local_services_already_open');
+    const city_id = resolve_local_city_id(this.data.root_path);
+    const options = { ...this.options, on_model_success };
+    if (this.deployment_id && this.upstream) {
+      const imports = this.sources = this.upstream;
+      this.local = new LocalDowntowns(undefined, this.data, async () => {});
+      const desktop = this.local.use_desktop(this.deployment_id, imports, () =>
+        imports.list().map(item => ({
+          id: `town:${item.downtown_id}`, protocol: 'town', connection_id: item.downtown_id,
+        })), async () => { await runtime.models.list({ refresh: true }); });
+      await this.local.restore();
+      const { runtime, get } = open_binding(city_id, desktop.client, options, {
+        name: 'Desktop', auth_scope_id: this.deployment_id, durable: true,
+      });
+      this.service_bridge = new TownServiceDispatcher({ ...runtime, get });
+      return runtime;
+    }
+    if (!this.direct_id) throw Error('downtown_binding_missing');
+    const registry = this.sources = new ModelSources(city_id, { downtown_id: this.direct_id }, options);
+    try {
+      this.local = new LocalDowntowns(registry, this.data, async () => {});
+      await this.local.restore();
+      registry.get(this.direct_id); // 选中目标恢复失败时不发布空的 City。
+      const runtime = Object.freeze({ models: registry.models, services: new DowntownServices(registry), close: () => registry.close() });
+      this.service_bridge = new TownServiceDispatcher({ ...runtime, get: registry.get.bind(registry) });
+      return runtime;
+    } catch (error) {
+      await registry.close();
+      throw error;
+    }
+  }
+
+  /** 账号修改已经提交，目录故障不能诱发调用方重试登录或创建。 */
+  private async refresh_catalog() {
+    if (!this.upstream) return;
+    try { await this.local?.refresh_desktop(); }
+    catch { console.warn('Desktop model catalog refresh failed'); }
+  }
 
   /** 只向管理通道返回非秘密资料；密码、Token 和刷新信息从不进入返回值。 */
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
@@ -89,6 +162,7 @@ export class LocalTownHost {
     try {
       if ((TOWN_SERVICE_CAPABILITIES as readonly string[]).includes(method)) return await this.service_bridge!.dispatch(method, input);
       const result = await this.dispatch_operation(method, input);
+      if (/^town\.connection\.(add|restore|remove|login|logout|select_account)$/.test(method)) await this.refresh_catalog();
       if (/^town\.connection\.(remove|rename|login|logout|select_account|delete_disabled)$/.test(method)) {
         this.logins.cancel_connection(String(input.downtown_id));
       }
@@ -101,8 +175,11 @@ export class LocalTownHost {
   }
 
   private async dispatch_operation(method: string, input: Record<string, unknown>): Promise<unknown> {
-    const town = this.require_town();
+    const town = this.require_sources();
     const repository = this.data.town_connections;
+    if (this.direct_id && ['town.connection.add', 'town.connection.remove', 'town.connection.restore'].includes(method)) {
+      throw new ResourceError('dependency_conflict', 'Cannot change a fixed Downtown binding', 4);
+    }
     const downtown_id = typeof input.downtown_id === "string" ? input.downtown_id : "";
     if (method === "town.connection.list") {
       return { items: repository.list({ include_removed: input.include_removed === true }),
@@ -206,7 +283,9 @@ export class LocalTownHost {
   async dispose(): Promise<void> {
     this.logins.dispose();
     await this.close_responses();
-    const results = await Promise.allSettled([this.local?.dispose(), ...[...this.owned].map(client => client.dispose())]);
+    const results = await Promise.allSettled([this.local?.dispose()]);
+    if (this.upstream) results.push(...await Promise.allSettled([this.upstream.close()]));
+    results.push(...await Promise.allSettled([...this.owned].map(client => client.dispose())));
     this.owned.clear(); this.clients.clear();
     const errors = results.flatMap((result) => result.status === "rejected" ? [result.reason] : []);
     if (errors.length) throw new AggregateError(errors, "本地 Town client cleanup failed");
@@ -283,7 +362,7 @@ export class LocalTownHost {
 
   private register(downtown_id: string): void {
     const registration = this.registration(downtown_id);
-    this.require_town().add(downtown_id, registration.client, registration);
+    this.require_sources().add(downtown_id, registration.client, registration);
     this.clients.set(downtown_id, registration.client);
   }
 
@@ -293,9 +372,9 @@ export class LocalTownHost {
     return connection;
   }
 
-  private require_town(): Town {
-    if (!this.town) throw new ResourceError("host_offline", "Town host is not attached", 5);
-    return this.town;
+  require_sources(): ModelSources {
+    if (!this.sources) throw new ResourceError("host_offline", "Model sources are not ready", 5);
+    return this.sources;
   }
 }
 

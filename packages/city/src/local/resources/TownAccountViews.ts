@@ -7,7 +7,7 @@ import { ResourceError } from './ResourceError.js';
 
 export class TownAccountViews {
   constructor(
-    private readonly town: ResourceHost['city']['town'],
+    private readonly town: NonNullable<ResourceHost['account_views']>['accounts'],
     private readonly repository: Pick<LocalCityData['town_connections'], 'get' | 'accounts'>,
   ) {}
 

@@ -7,9 +7,9 @@
  */
 
 export type { CityEnvironment, CityPersistence, CityUserProfile } from "./city/types/CityEnvironment.js";
-export { City, type OwnedCity, type LocalCity, type RemoteCityConnection } from "./city/City.js";
+export { City } from "./city/City.js";
 export type { CityAgent, CityAgentInput, CitySession, CitySessionInfo } from "./city/types/CitySession.js";
-export type { CityOptions, CityCreateOptions, CityEndpointOptions, CityStatus } from "./city/types/CityOptions.js";
+export type { CityCreateOptions as CityOptions, CityCreateOptions, CityStatus } from "./city/types/CityOptions.js";
 export type { CityCore as CityHost } from "./city/runtime/CityCore.js";
 export type { CityCreateAgent, CityCreateAgentInput } from "./city/types/CityCreateAgent.js";
 export { Agent, Group } from "@downcity/agent";
@@ -21,8 +21,6 @@ export type {
   GroupOptions,
 } from "@downcity/agent";
 export type { CityRuntime } from "@downcity/type";
-export { Town, TownServices } from "./town/Town.js";
-export type { TownOptions, TownRegistration, TownConnection, TownSource, TownLoginInput, TownLoginResult, TownAuthAdapter } from "./town/types/Town.js";
 export type { TownModelEntry, TownModelList, TownDirectModelRegistration } from "./town/types/TownModels.js";
 export type { TownModelClient } from "./town/TownModels.js";
 export type { TownImageJobOrigin, TownImageJobStore } from "./town/types/TownImageJobs.js";
@@ -97,3 +95,5 @@ export type { AgentHook, AgentHooks, AgentHookView, AgentHookRun, ClockSource, M
 
 export type * from "./city/block/builtin/interaction/types/NotificationRenderer.js";
 export type * from "./city/block/builtin/interaction/types/Notification.js";
+
+export type { CityAPI } from "./city/CityAccess.js";

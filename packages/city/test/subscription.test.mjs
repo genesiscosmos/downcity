@@ -1,4 +1,5 @@
 /** 订阅回归：真实 City 及隔离 Worker，共用一份事件源与临时持久化目录。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -76,7 +77,7 @@ test('同源双订阅：独立暂停与更新、重启去重及模型交接', as
     let city, ada, bob;
     async function open() {
         [ada, bob] = ['ada', 'bob'].map(id => new Agent({ id, model: new MockModelClient({ id: 'local', generate: async () => { calls.push(id); return { text: 'ok' }; } }) }));
-        city = new City({ name: 'demo', agents: [ada, bob], storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'test', path: root })], blocks: [block] }).host;
+        city = new City({ downtown: fixture_downtown(), name: 'demo', agents: [ada, bob], storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'test', path: root })], blocks: [block] }).host;
         await city.blocks.settled();
         await Promise.all([ada.subscriptions.list(), bob.subscriptions.list()]);
     }

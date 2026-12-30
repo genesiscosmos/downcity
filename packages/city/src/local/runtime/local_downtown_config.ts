@@ -107,3 +107,23 @@ export function prepare_local_config(raw: unknown, configs: StoredLocalDowntown[
   return { downtown_id: old?.downtown_id ?? `local:${randomUUID()}`, revision: (old?.revision ?? 0) + 1,
     name: input.name, enabled: input.enabled, channels };
 }
+
+/** Desktop 只拆分管理记录。首项沿用原管理 ID 并推进版本，防止旧编辑器覆盖拆分结果。
+ * 渠道、模型、密钥引用均原样保留；整批通过存储校验后由调用方一次写入。 */
+export function split_desktop_channels(configs: StoredLocalDowntown[]) {
+  const names = new Set(configs.map(item => item.name));
+  const split = configs.flatMap(item => {
+    if (item.channels.length === 1) return [item];
+    let suffix = 2;
+    return item.channels.map((channel, index) => {
+      if (!index) return { ...item, revision: item.revision + 1, channels: [channel] };
+      let name: string;
+      const prefix = Array.from(item.name).slice(0, 116).join('').trimEnd();
+      do { name = `${prefix} ${suffix++}`; } while (names.has(name));
+      names.add(name);
+      return { ...item, downtown_id: `local:${randomUUID()}`, name, revision: 1, channels: [channel] };
+    });
+  });
+  if (read_local_config(split).rejected.length) throw Error('desktop_invalid_channels');
+  return split;
+}

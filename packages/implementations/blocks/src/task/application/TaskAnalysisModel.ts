@@ -7,6 +7,6 @@ import { read_block_model_configuration } from "../../shared/BlockModelSelection
 export async function resolve_task_analysis_model(context: BlockLifecycleContext, host: TaskModelHost | undefined, agent_id?: string) {
   const configured = read_block_model_configuration(context.config.get());
   const binding = configured ?? (agent_id && await host?.read({ agent_id, workspace_id: "" }));
-  if (!binding || !context.town) throw new Error("请选择来源 Agent 或在 Task 设置中配置模型");
-  return context.town.models.client(binding.model, { binding_id: binding.binding_id });
+  if (!binding || !context.downtown) throw new Error("请选择来源 Agent 或在 Task 设置中配置模型");
+  return context.downtown.ai.client(binding.model, { binding_id: binding.binding_id });
 }

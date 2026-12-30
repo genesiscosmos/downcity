@@ -153,7 +153,11 @@ function read_manifest(workspace_root, manifest_path) {
     path: path.dirname(manifest_path).replaceAll("\\", "/"),
     version: manifest.version,
     private: manifest.private === true,
-    downcity_dependencies: read_downcity_runtime_dependencies(manifest),
+    // 编译期 workspace 依赖决定构建顺序，不进入安装依赖。
+    downcity_dependencies: [...new Set([
+      ...read_downcity_runtime_dependencies(manifest),
+      ...(manifest.downcity?.buildDependencies ?? []),
+    ])],
   };
 }
 

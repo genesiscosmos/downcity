@@ -3,7 +3,7 @@
  * 仅传入短文本和公开身份，决策模型不生成回复，也不能提供路由、指令或权限。
  */
 import { setTimeout as delay } from "node:timers/promises";
-import type { BlockTown } from "@downcity/city/block";
+import type { BlockDowntown } from "@downcity/city/block";
 import type { GroupDecisionModel } from "../types/MessengerAccess.js";
 
 /** 连接器提供的账号级依赖。不包含密钥、完整会话或系统提示词。 */
@@ -72,7 +72,7 @@ const question = {
 export class GroupParticipation {
   private readonly groups = new Map<string, Discussion>();
 
-  constructor(private readonly models: BlockTown["models"], private readonly selected: GroupDecisionModel,
+  constructor(private readonly models: BlockDowntown["ai"], private readonly selected: GroupDecisionModel,
     private readonly host: GroupParticipationHost) {}
 
   reset(chat_id?: string): void {

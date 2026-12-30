@@ -12,7 +12,11 @@ export function register_block_configuration(block: Command): void {
     .option("--set <json>", "Replace the complete ordinary configuration JSON")
     .option("--configuration-file <path>", "Ordinary configuration JSON file")
     .option("--secrets-stdin", "Read requested secret fields as JSON from stdin")
-    .action(async (block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
+    .action(configure_block);
+}
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const configure_block = async (block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
       if (options.set !== undefined && options.configurationFile) throw new Error("Choose --set or --configuration-file");
       const manager = new BlockManagement(options.root);
       const view = await manager.configuration(block_id);
@@ -48,5 +52,4 @@ export function register_block_configuration(block: Command): void {
       }
       if (options.operationId) throw new Error("--operation-id requires configuration input");
       return { block_id, configured: Object.keys(view.config).length > 0 || view.configured_secrets.length > 0, fields: [...new Set([...Object.keys(view.config), ...view.fields.map((field) => field.name)])].sort(), requested_fields: view.fields, configured_secrets: view.configured_secrets, staged_version: view.staged_version, applied_version: view.applied_version };
-    }));
-}
+    });

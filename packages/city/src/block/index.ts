@@ -128,7 +128,7 @@ export type {
   BlockHostSessionState,
   BlockHostSessionMessagePage,
 } from "./types/BlockExecutionProfile.js";
-export type { BlockTown } from "./types/BlockTown.js";
+export type { BlockDowntown } from "./types/BlockDowntown.js";
 export type { BlockInteractionActor, BlockInteractionIdentity, BlockInteractionRecipient, BlockInteractionManagementGrant, BlockInteractionManagementSnapshot, BlockInteractionPresentation, BlockInteractionManagementHost, BlockInteractionManagementAuthority } from "./types/BlockInteractionManagement.js";
 
 

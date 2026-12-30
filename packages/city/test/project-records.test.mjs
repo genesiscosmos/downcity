@@ -1,4 +1,5 @@
 /** 临时 City、真实 Worker 与 SQLite：核对审批的差异和最终记录，覆盖隔离、冲突及撤权。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +25,7 @@ test("库存工程：预览、授权、批准变更、竞争写入、恢复与�
     const model = new MockModelClient({ id: "local", generate: async () => ({ text: "ok" }) });
     const agents = ["ada", "bob"].map(id => new Agent({ id, model }));
     const workspaces = ["alpha", "beta"].map(id => new Workspace({ id, path: root }));
-    city = new City({ name: "fixture", agents, workspaces, storage: new LocalStorageProvider(root) });
+    city = new City({ downtown: fixture_downtown(), name: "fixture", agents, workspaces, storage: new LocalStorageProvider(root) });
     host = city.host;
     await city.start();
     return async (a, w) => {

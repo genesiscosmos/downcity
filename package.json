@@ -5,6 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@10.34.9",
   "scripts": {
+    "build:cli:go": "node go/build.mjs",
+    "pack:cli:go": "pnpm patch:build -- --no-bump --cli --no-global-install && node go/pack.mjs",
     "help": "node ./scripts/help.mjs",
     "build": "pnpm patch:build -- --no-bump --all",
     "build:all": "pnpm patch:build -- --no-bump --all",
@@ -15,7 +17,7 @@
     "build:services": "pnpm patch:build -- --no-bump --services --no-global-install",
     "build:blocks": "pnpm patch:build -- --no-bump --blocks --no-global-install",
     "build:cli": "pnpm patch:build -- --no-bump --cli",
-    "prepare:desktop": "pnpm patch:build -- --no-bump --city --blocks --sandbox-native --no-global-install",
+    "prepare:desktop": "pnpm patch:build -- --no-bump --city --client --blocks --sandbox-native --no-global-install",
     "install:ws": "pnpm install",
     "dev:cli": "pnpm -C packages/cli dev",
     "dev:agent": "pnpm -C packages/agent dev",

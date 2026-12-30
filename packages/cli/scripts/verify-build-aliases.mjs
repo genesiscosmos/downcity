@@ -18,6 +18,9 @@ function should_check_file(file_name) {
   return file_name.endsWith(".js") || file_name.endsWith(".d.ts");
 }
 
+// 只发布 CLI 运行时；在打包前拒绝会从发布清单外加载的本地模块，包括子进程入口。
+const { files: patterns } = JSON.parse(await fs.readFile(path.join(package_root, 'package.json'), 'utf8'));
+const shipped = name => patterns.some(pattern => path.posix.matchesGlob(name, pattern));
 const failed_files = [];
 
 async function collect_files(dir_path) {
@@ -42,6 +45,14 @@ async function collect_files(dir_path) {
 
 for (const file_path of await collect_files(bin_root)) {
   const content = await fs.readFile(file_path, "utf-8");
+  const module_name = path.relative(package_root, file_path).split(path.sep).join('/');
+  if (shipped(module_name)) {
+    for (const [, specifier] of content.matchAll(/["'](\.{1,2}\/[^"'\n]+\.js)["']/gu)) {
+      const dependency = path.posix.join(path.posix.dirname(module_name), specifier);
+      if (!shipped(dependency)) throw Error(`Missing CLI package dependency: ${module_name} -> ${dependency}`);
+      await fs.access(path.join(package_root, dependency));
+    }
+  }
   if (alias_pattern.test(content)) {
     failed_files.push(path.relative(package_root, file_path));
   }

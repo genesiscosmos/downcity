@@ -1,4 +1,4 @@
-/** Block 在单次调用与后台生命周期中共享的 Town 端口，只依赖公开数据协议。 */
+/** Block 在单次调用与后台生命周期中共享的 Downtown 端口，只依赖公开数据协议。 */
 import type { ModelReference } from "@downcity/type";
 import type {
   FetchResponseLike, ServiceCatalogDetail, UserDecisionResult, UserImageJobResult, UserTtsResult, UserAsrResult,
@@ -12,9 +12,9 @@ import type {
 } from "../../town/types/TownResources.js";
 
 /** 只提供资源读取与调用，不包含连接管理或身份配置。 */
-export interface BlockTown {
-  /** 按来源路由模型请求，保留宿主的身份绑定与取消约束。 */
-  readonly models: {
+export interface BlockDowntown {
+  /** 执行当前实例的模型请求，保留宿主的身份绑定与取消约束。 */
+  readonly ai: {
     /** 聚合可用模型及各来源状态。 */
     list(options?: TownModelListOptions): Promise<TownModelList>;
     /** 为指定模型创建绑定当前身份的客户端。 */
@@ -37,7 +37,7 @@ export interface BlockTown {
   };
   /** 普通服务目录与显式来源调用。 */
   readonly services: {
-    /** 汇总连接目录，允许取消本次读取。 */
+    /** 读取当前服务目录，允许取消本次读取。 */
     list(options?: { /** 目录读取取消信号。 */ signal?: AbortSignal }): Promise<TownServiceList>;
     /** 查询指定来源的服务详情。 */
     describe(downtown_id: string, service_id: string, signal?: AbortSignal): Promise<TownServiceEntry & { detail: ServiceCatalogDetail }>;

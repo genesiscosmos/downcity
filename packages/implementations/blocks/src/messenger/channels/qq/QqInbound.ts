@@ -2,7 +2,7 @@
 import type { QqMessageEvent } from "./QqGateway.js";
 import { z } from "zod";
 import { outbound_http_fetch } from "@downcity/city/http";
-import type { BlockTown } from "@downcity/city/block";
+import type { BlockDowntown } from "@downcity/city/block";
 import { save_inbound_file, release_inbound_files, type InboundFile } from "../../runtime/InboundFiles.js";
 import { MESSENGER_ATTACHMENT_MAX_BYTES } from "../../runtime/MessengerOutboundContent.js";
 
@@ -96,7 +96,7 @@ async function download(source: string, limit: number, signal: AbortSignal): Pro
 }
 
 /** 仅在 QQ 没有提供识别文本且完整目录中恰有一个 ASR 时调用该绑定。 */
-async function transcribe(models: BlockTown["models"], bytes: Buffer, media_type: string, signal: AbortSignal) {
+async function transcribe(models: BlockDowntown["ai"], bytes: Buffer, media_type: string, signal: AbortSignal) {
   const catalog = await models.list({ signal });
   if (catalog.sources.some(source => source.status !== "available")) return;
   const candidates = catalog.items.filter(entry => entry.modalities.includes("asr"));
@@ -110,7 +110,7 @@ async function transcribe(models: BlockTown["models"], bytes: Buffer, media_type
 
 /** 附件部分失败仍保留正文和可用转写。每条消息限制总字节与请求数，取消时释放未入队文件。 */
 export async function receive_qq_files(items: z.infer<typeof attachment>[], root: string, signal: AbortSignal,
-  models?: BlockTown["models"], quoted: z.infer<typeof attachment>[] = []) {
+  models?: BlockDowntown["ai"], quoted: z.infer<typeof attachment>[] = []) {
   const files: InboundFile[] = [];
   const notes: string[] = [];
   const quote_notes: string[] = [];

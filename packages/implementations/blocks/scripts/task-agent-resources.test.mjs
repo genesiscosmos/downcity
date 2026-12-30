@@ -37,7 +37,7 @@ async function fixture(t) {
     storage, abort_signal: new AbortController().signal,
     block: { id: "task", action: (action) => actions.set(action.id, action.run), config_action() {} },
     config: { get: () => ({ model: { client: "fixture", id: "model" }, binding_id: "fixture" }) },
-    town: { models: { client: () => ({}) } },
+    downtown: { ai: { client: () => ({}) } },
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     notifications: { publish: async () => {}, dismiss: async () => {} },
     system: {

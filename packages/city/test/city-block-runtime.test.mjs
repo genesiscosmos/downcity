@@ -2,6 +2,7 @@
  * City Block 单实例、全 Agent 投影与生命周期测试。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Agent } from "@downcity/agent";
@@ -59,6 +60,7 @@ test("City owns one Block instance and exposes it to every Agent", async () => {
   const scope_a = create_scope("a");
   const scope_b = create_scope("b");
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [block],
     workspaces: [scope_a.workspace, scope_b.workspace],
@@ -97,7 +99,7 @@ test("City dynamically adds and removes one Block for every Agent", async () => 
   const events = [];
   const block = new ObservableBlock(events);
   const scope = create_scope("dynamic");
-  const city = new City({ name: "test", workspaces: [scope.workspace], agents: [scope.agent] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [scope.workspace], agents: [scope.agent] }).host;
   await scope.agent.sessions.create({ workspace: scope.workspace });
 
   await city.blocks.add(block);
@@ -133,6 +135,7 @@ test("City creates a fresh BlockContext for every call", async () => {
   };
   const scope = create_scope("fresh-context");
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [block],
     workspaces: [scope.workspace],
@@ -175,6 +178,7 @@ test("BlockContext captures one deeply immutable Config snapshot per call", asyn
   };
   const scope = create_scope("config-snapshot");
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [block],
     workspaces: [scope.workspace],
@@ -231,6 +235,7 @@ test("Agent removal does not own or dispose the City Block", async () => {
   };
   const scope = create_scope("detach");
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [block],
     workspaces: [scope.workspace],
@@ -278,6 +283,7 @@ test("City 撤销 Block 入口后等待执行中的 Session Hook，再释放实�
   };
   const scope = create_scope("hook-removal");
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [block],
     workspaces: [scope.workspace],
@@ -303,7 +309,7 @@ test("City 撤销 Block 入口后等待执行中的 Session Hook，再释放实�
 });
 
 test("City rejects a second instance with the same Block ID", async () => {
-  const city = new City({ name: "test", blocks: [new ObservableBlock([])] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", blocks: [new ObservableBlock([])] }).host;
   await assert.rejects(city.blocks.add(new ObservableBlock([])), {
     message: "Block already exists in City: observable",
   });
@@ -311,7 +317,7 @@ test("City rejects a second instance with the same Block ID", async () => {
 });
 
 test("City Block add exposes asynchronous initialization failure", async () => {
-  const city = new City({ name: "test" }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test" }).host;
   const block = new ObservableBlock([]);
   block.name = "broken-initialize";
   block.initialize = async () => {
@@ -345,6 +351,7 @@ test("City never publishes a Block whose initialization fails", async () => {
     throw new Error("initialize-failed");
   };
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     workspaces: [scope_a.workspace, scope_b.workspace],
     agents: [scope_a.agent, scope_b.agent],
@@ -403,7 +410,7 @@ test("City initializes one Block instance and disposes it on close", async () =>
       },
     }),
   };
-  const city = new City({ name: "test", blocks: [registration] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", blocks: [registration] }).host;
 
   assert.deepEqual(await Promise.all([
     city.blocks.invoke("main-test", "ping", { order: 1 }),
@@ -426,6 +433,7 @@ test("City waits for an active Block host action before disposal", async () => {
     mark_action_started = resolve;
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     blocks: [{
       readme: import.meta.filename,
@@ -467,7 +475,7 @@ test("City waits for an active Block host action before disposal", async () => {
 });
 
 test("City close immediately rejects new Block operations", async () => {
-  const city = new City({ name: "test" }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test" }).host;
   const closing = city.close();
 
   assert.throws(
@@ -484,6 +492,7 @@ test("City close immediately rejects new Block operations", async () => {
 test("City config actions use the Block-owned config store", async () => {
   const requests = [];
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     block_host: {
       config(block_id) {

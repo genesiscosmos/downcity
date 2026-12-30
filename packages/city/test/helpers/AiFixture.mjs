@@ -1,4 +1,5 @@
 /** AI 动作的离线环境：真实 City 与 Session，仅替换当前 Town 的模型服务。 */
+import { fixture_downtown } from "./FixtureDowntown.mjs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,13 +14,13 @@ export async function ai_fixture(kind, options = {}) {
   await fs.mkdir(workspace_path);
   const workspace = new Workspace({ id: `${kind}_workspace`, path: workspace_path });
   const agent = new Agent({ id: `${kind}_agent` });
-  const city = new City({ name: "test", storage: new LocalStorageProvider(root), workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", storage: new LocalStorageProvider(root), workspaces: [workspace] }).host;
   const approvals = [];
   const entries = options.list_models?.() ?? ["asr", "tts"].map(capability => ({
     id: `${capability}-1`, modalities: [capability],
   }));
   const unexpected = () => { throw new Error("unexpected model call"); };
-  Object.assign(city.town.models, {
+  Object.assign(city.downtown.models, {
     list: async () => ({
       sources: [{ status: "available", source_id: "fixture" }],
       items: entries.map(entry => ({

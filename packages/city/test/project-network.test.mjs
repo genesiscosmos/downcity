@@ -1,4 +1,5 @@
 /** 真实工程编译、安装、订阅和 Worker；仅用内存替身提供报价，不接触外部服务。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import https from "node:https";
 import { Resolver } from "node:dns/promises";
 import { syncBuiltinESMExports } from "node:module";
@@ -46,7 +47,7 @@ test("行情工程：预览不联网，固定版本查询、共享连接、过�
   const agents = ["ada", "bob"].map(id => new Agent({ id, model: new MockModelClient({ id: "mock",
     generate: async () => { calls.push(id); return { text: "ok" }; } }) }));
   const workspace = new Workspace({ id: "demo", path: root });
-  const city = new City({ name: "demo", agents, workspaces: [workspace], storage: new LocalStorageProvider(root) });
+  const city = new City({ downtown: fixture_downtown(), name: "demo", agents, workspaces: [workspace], storage: new LocalStorageProvider(root) });
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.start();
   for (const url of ["http://market.example.com/quote", "https://127.0.0.1/quote", "https://market.example.com/quote?secret=value"]) {

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { Downtown, DowntownUser } from "@downcity/downtown";
 import { assert_downtown_id, normalize_downtown_url } from "./DowntownId.js";
 import { ExecutionLease, TownError, guarded_user } from "./ExecutionLease.js";
-import type { TownConnection, TownRegistrationOptions, TownRegistration, TownSource, TownUser } from "./types/Town.js";
+import type { SourceScope, TownConnection, TownRegistrationOptions, TownRegistration, TownSource, TownUser } from "./types/Town.js";
 
 /** 包内执行句柄；原始客户端不进入 Block 或公开连接投影。 */
 export interface TownConnectionState {
@@ -22,16 +22,28 @@ export interface TownConnectionState {
   release: () => void;
 }
 
+/** 目录读取与调用只依赖借用能力，不能登记、移除或更换调用目标。 */
+export type ExecutionSource = Pick<TownConnections, 'list' | 'require' | 'assert_current' | 'acquire'>;
+
 /** 目录和执行共用的连接集合；目录失败不从集合删除来源。 */
 export class TownConnections {
   private readonly entries = new Map<string, TownConnectionState>();
   private readonly revisions = new Map<string, number>();
   private closed = false;
 
-  constructor(private readonly city_id: string) {}
+  /** 仅导入目录没有固定目标；保存 ID 值，避免调用方后续改动配置对象。 */
+  readonly target_id?: string;
+
+  constructor(private readonly city_id: string, scope: SourceScope) {
+    if (scope !== 'imports') {
+      assert_downtown_id(scope.downtown_id);
+      this.target_id = scope.downtown_id;
+    }
+  }
 
   add(downtown_id: string, client: Downtown, options: TownRegistrationOptions = {}): TownConnection {
     this.assert_open();
+    if (this.target_id && downtown_id !== this.target_id) throw new TownError("downtown_binding_conflict");
     if (this.entries.has(downtown_id)) throw new TownError("town_connection_exists");
     const state = this.create(downtown_id, client, options);
     this.entries.set(downtown_id, state);
@@ -91,6 +103,7 @@ export class TownConnections {
   }
 
   async remove(downtown_id: string): Promise<TownConnection> {
+    if (this.target_id) throw new TownError("downtown_binding_conflict");
     const previous = this.require(downtown_id);
     const end_change = previous.gate.begin_change();
     try {

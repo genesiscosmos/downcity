@@ -13,6 +13,7 @@ import { ResourceClient } from "../../resources/ResourceClient.js";
 import type { AgentGetData } from "../../resources/ResourceResults.js";
 import { call_cli_town } from "../../resources/TownClient.js";
 import { listPlatformModelChoices } from "../../runtime/city-model/ExecutionModelBinding.js";
+import { tui_login_terminal } from '../../tui/LoginTerminal.js';
 import { login_town_connection } from "../../shared/TownLogin.js";
 import prompts from "../../tui/Prompts.js";
 import { chat_agent_name } from "../tui/utils/text.js";
@@ -122,7 +123,7 @@ async function connect_source(empty: boolean): Promise<boolean> {
     if (action === "add") await add_source();
     const target = sources.find((source) => source === action);
     if (target) {
-      const result = await login_town_connection(target.url);
+      const result = await login_town_connection(target.url, undefined, tui_login_terminal);
       if (result && typeof result === "object" && "status" in result && result.status === "cancelled") {
         return false;
       }

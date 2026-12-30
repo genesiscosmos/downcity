@@ -1,6 +1,5 @@
-/** Town 公共子路径入口；City 根入口通过同一门面暴露 city.town。 */
-export { Town, TownServices } from "./Town.js";
-export type { TownServiceEntry, TownServiceList, TownServiceCallInput } from "./Town.js";
+/** 宿主内部的导入来源、身份与执行租约；不向 City 业务视图导出登记入口。 */
+export type { TownServiceEntry, TownServiceList, TownServiceCallInput } from "./types/TownResources.js";
 export { TownModels } from "./TownModels.js";
 export type { TownModelClient } from "./TownModels.js";
 export { TownConnections } from "./TownConnections.js";

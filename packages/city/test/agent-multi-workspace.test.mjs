@@ -1,5 +1,6 @@
 /** 验证一个 Agent 可以进入多个 Workspace，且 Block Context 与生命周期彼此隔离。 */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -56,7 +57,7 @@ test("one Agent enters multiple Workspaces with contextual Block execution", asy
     path: path.join(root, "homepage"),
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [first_workspace, second_workspace] }).host;
   await add_test_block(city, block);
   city.agents.add(agent);
 
@@ -121,7 +122,7 @@ test("BlockContext sessions keep the current Workspace binding", async () => {
     path: root,
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   await add_test_block(city, block);
   city.agents.add(agent);
 
@@ -197,7 +198,7 @@ test("Block runtime data is isolated by Agent and shared across Workspaces", asy
   const first_workspace = new Workspace({ id: "one", path: path.join(root, "one"), data_root_path: path.join(root, "data") });
   const second_workspace = new Workspace({ id: "two", path: path.join(root, "two"), data_root_path: path.join(root, "data") });
   const third_workspace = new Workspace({ id: "three", path: path.join(root, "three"), data_root_path: path.join(root, "data") });
-  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace, third_workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [first_workspace, second_workspace, third_workspace] }).host;
   const registration = create_block_registration(block);
   await city.blocks.add(registration);
   city.agents.add(agent_a);
@@ -253,7 +254,7 @@ test("Block can ignore Workspace while still receiving its Context", async () =>
     path: path.join(root, "two"),
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ name: "test", workspaces: [first_workspace, second_workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [first_workspace, second_workspace] }).host;
   await add_test_block(city, block);
   city.agents.add(agent);
   try {
@@ -276,7 +277,7 @@ test("Workspace cleanup is independent from Block lifecycle", async () => {
     path: root,
     data_root_path: path.join(root, "data"),
   });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   await add_test_block(city, block);
   city.agents.add(agent);
 

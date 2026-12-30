@@ -10,7 +10,7 @@ export type { TownModelClient } from "./types/TownModels.js";
 import { randomUUID } from "node:crypto";
 import type { ModelCall, ModelStreamEvent, CityModelDescriptor, ModelReference, ClientModelReference } from "@downcity/type";
 import type { DowntownUser } from "@downcity/downtown";
-import { TownConnections, type TownConnectionState } from "./TownConnections.js";
+import type { ExecutionSource, TownConnectionState } from "./TownConnections.js";
 import { is_model_reference, same_model } from "@downcity/type";
 import { ExecutionLease, TownError, lease_stream } from "./ExecutionLease.js";
 import { TownImageJobs } from "./TownImageJobs.js";
@@ -38,7 +38,9 @@ export class TownModels {
   private catalogs = new WeakMap<TownConnectionState, TownModelCatalogState>();
   private readonly jobs: TownImageJobs;
 
-  constructor(private readonly connections: TownConnections, private readonly options: TownOptions = {}) {
+  constructor(private readonly connections: ExecutionSource, private readonly options: TownOptions = {}) {
+    const timeout = options.catalog_timeout_ms;
+    if (timeout !== undefined && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)) throw RangeError('invalid_catalog_timeout');
     this.jobs = new TownImageJobs(connections, options);
   }
 
@@ -50,7 +52,9 @@ export class TownModels {
       let release: (() => void) | undefined;
       try {
         release = this.connections.acquire(state);
-        const entries = await this.read_source(state, options.signal, options.refresh);
+        const timeout = this.options.catalog_timeout_ms;
+        const signal = timeout ? combine_signals(options.signal, AbortSignal.timeout(timeout)) : options.signal;
+        const entries = await this.read_source(state, signal, options.refresh);
         const items = entries.map(entry => ({ ...structuredClone(entry), source_name: state.source.name }));
         options.signal?.throwIfAborted();
         return { items, source: { ...state.source, status: "available" } as TownSourceStatus };

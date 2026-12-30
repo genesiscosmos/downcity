@@ -1,3 +1,5 @@
+import { local_status, ensure_local_city, shutdown_local_city } from '../../bin/local/index.js';
+import { CityClient } from '../../../client/bin/index.js';
 /** Exercise issued resource grants across an isolated owner and a persistent SDK connection. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,23 +11,24 @@ import { City } from '../../bin/index.js';
 
 test('project creation, archive and record scope checks use current grants', async () => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'city-grants-')));
-  const local = new City({ endpoint: root });
+  const local_client = new CityClient({ endpoint: root });
   const host = '127.0.0.1';
   const probe = net.createServer();
-  let remote;
+  let remote_client;
   try {
     await new Promise((resolve, reject) => probe.once('error', reject).listen(0, host, resolve));
     const { port } = probe.address();
     await new Promise(resolve => probe.close(resolve));
-    await local.start();
+    await ensure_local_city(root);
+    const local = await local_client.city();
     await local.config.remote.configure({ enabled: true, host, port });
     await local.agents.create({ id: 'alice', name: 'Alice' });
     fs.mkdirSync(path.join(root, 'project'));
     await local.workspaces.register(path.join(root, 'project'), 'Fixture');
     const config = { name: 'fixture', agent_ids: ['alice'], all_agents: false, expires_at: null, permissions: ['workspaces.list'] };
     const { token_id, token } = await local.config.tokens.create(config);
-    remote = new City({ endpoint: `http://${host}:${port}`, token });
-    await remote.start();
+    remote_client = new CityClient({ endpoint: `http://${host}:${port}`, token });
+    const remote = await remote_client.city();
     const { id: workspace_id } = (await remote.workspaces.list()).find(item => item.name === 'Fixture');
     assert.equal((await local.capabilities()).management, true);
     const session_methods = ['send', 'send_files', 'read_file', 'stop', 'retry', 'receipt', 'fork', 'archive', 'restore'];
@@ -36,10 +39,10 @@ test('project creation, archive and record scope checks use current grants', asy
     await local.agents.create({ id: 'bob', name: 'Bob' });
     await local.groups.create({ name: 'Other', member_agent_ids: ['alice', 'bob'] });
     await assert.rejects(remote.groups.list());
-    await assert.rejects(remote.town.services.catalog());
+    await assert.rejects(remote.downtown.services.catalog());
     await local.config.tokens.update(token_id, { ...config, permissions: [...config.permissions, 'groups.list', 'town.services.catalog'] });
     assert.deepEqual(await remote.groups.list(), [{ id: group.group_id, name: 'Team' }]);
-    assert.deepEqual(await remote.town.services.catalog(), []);
+    assert.deepEqual(await remote.downtown.services.catalog(), []);
     assert.equal((await local.groups.list()).length, 2);
     const sessions = remote.agents.ref('alice').sessions;
     const input = { type: 'work', workspace_id };
@@ -83,7 +86,7 @@ test('project creation, archive and record scope checks use current grants', asy
     const grants = { workspaces: [workspace_id], records: ['demo'] };
     await local.config.tokens.update(token_id, { ...config, grants });
     await assert.rejects(remote.groups.list());
-    await assert.rejects(remote.town.services.catalog());
+    await assert.rejects(remote.downtown.services.catalog());
     const updated = { permissions: config.permissions, ...grants };
     assert.deepEqual(await remote.capabilities(), { management: false, available_methods, session_methods, enabled_methods: config.permissions, grants: updated, ...updated });
     await assert.rejects(files.read('sample.txt'));
@@ -118,8 +121,10 @@ test('project creation, archive and record scope checks use current grants', asy
     assert.equal((await remote.workspaces.list()).length, 1);
   } finally {
     if (probe.listening) probe.close();
-    await remote?.close();
-    await local.stop();
+    await remote_client?.close();
+    await local_client.close();
+    const active = await local_status(root);
+    if (active.state === 'ready') await shutdown_local_city(root, active.instance_id);
     fs.rmSync(root, { recursive: true, force: true });
   }
 });

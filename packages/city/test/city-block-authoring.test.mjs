@@ -1,4 +1,5 @@
 /** 同一份受控示例分别经产品构建与工程审批，在真实 City 中验证公开契约。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -28,7 +29,7 @@ test('Block：产品注册和隔离安装共享签名、结果和校验', async 
     await city?.close();
     const agent = new Agent({ id: 'ada', model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) });
     const workspace = new Workspace({ id: 'demo', path: root });
-    city = new City({ workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent], blocks: [new Calculator()] });
+    city = new City({ downtown: fixture_downtown(), workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent], blocks: [new Calculator()] });
     await city.start();
     const session = await agent.sessions.create({ workspace });
     site = { agent_id: agent.id, workspace, session_id: session.id, ...session_call_context(session), turn_id: 'turn' };
@@ -103,7 +104,7 @@ test('Stock Block：预览仅使用样本，安装后按版本查询，宿主与
   });
   const agent = new Agent({ id: 'ada', model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) });
   const workspace = new Workspace({ id: 'demo', path: root });
-  city = new City({ name: 'test', blocks: [new Stock(get)], agents: [agent], workspaces: [workspace], storage: new LocalStorageProvider(root) });
+  city = new City({ downtown: fixture_downtown(), name: 'test', blocks: [new Stock(get)], agents: [agent], workspaces: [workspace], storage: new LocalStorageProvider(root) });
   await city.start();
   const session = await agent.sessions.create({ workspace });
   const site = { agent_id: agent.id, workspace, session_id: session.id, ...session_call_context(session), turn_id: 'turn' };
@@ -128,7 +129,7 @@ test('Stock Block：预览仅使用样本，安装后按版本查询，宿主与
 
 test('Block：嵌套对象、数组与可选字段在输入输出两侧都严格校验', async t => {
   const root = await mkdtemp(join(tmpdir(), 'block-shape-'));
-  const city = new City({ name: 'shape', storage: new LocalStorageProvider(root) });
+  const city = new City({ downtown: fixture_downtown(), name: 'shape', storage: new LocalStorageProvider(root) });
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.start();
   const source = `import { Block, action } from '@downcity/city/block';

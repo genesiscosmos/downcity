@@ -1,7 +1,7 @@
 /** 本机离线用例：在同一份根租约内复查宿主、装配仓库和释放资源。不会启动 City。 */
 import { is_model_reference } from '@downcity/type';
 import { read_city_host_state } from '../../city/host/CityHostRegistry.js';
-import { Town } from '../../town/Town.js';
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
 import { LocalSettingRepository } from '../repositories/LocalSettingRepository.js';
 import { TownConnectionRepository } from '../repositories/TownConnectionRepository.js';
 import { resolve_local_agent_model } from '../runtime/AgentAssembly.js';
@@ -33,7 +33,7 @@ export async function dispatch_offline_resource(root: string, method: string, in
   let store: ResourceStore | undefined;
   let service: ResourceService | undefined;
   let town_host: LocalTownHost | undefined;
-  let town: Town | undefined;
+  let downtown: DowntownRuntime | undefined;
   try {
     // 租约内重查，避免离线判断与宿主启动之间的竞争。
     if (await read_city_host_state(root_path)) throw new ResourceError("host_unreachable", "City became active; retry against its management channel", 5, true);
@@ -43,14 +43,12 @@ export async function dispatch_offline_resource(root: string, method: string, in
       const town_connections = new TownConnectionRepository(store.database);
       town_connections.migrate();
       town_host = new LocalTownHost({ database: store.database, town_connections, root_path: root_path, settings: new LocalSettingRepository(store.database) });
-      town = new Town("cli_model_selection", town_host.options);
-      town_host.attach(town);
-      await town_host.local?.restore();
+      downtown = await town_host.open();
     }
-    const selection_town = town;
+    const selection = downtown;
     service = new ResourceService({ root_path: root_path, agents: store.agents, groups: store.groups, workspaces: store.workspaces, coordinator: new ResourceCoordinator(), immutable: readonly,
-      resolve_model: selection_town ? async (model_id) => {
-        return resolve_local_agent_model(model_id, selection_town);
+      resolve_model: selection ? async (model_id) => {
+        return resolve_local_agent_model(model_id, selection);
       } : undefined,
       block_configuration_agent_ids: block_config
         ? (block_id, config) => block_config.read_block_configuration_agent_ids(root_path, block_id, config)
@@ -65,7 +63,7 @@ export async function dispatch_offline_resource(root: string, method: string, in
   } finally {
     try { await service?.dispose(); }
     finally {
-      try { await town?.close(); }
+      try { await downtown?.close(); }
       finally {
         try { await town_host?.dispose(); }
         finally { try { store?.close(); } finally { lease.release(); } }

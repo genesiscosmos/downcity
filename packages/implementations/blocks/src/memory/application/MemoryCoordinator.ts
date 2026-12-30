@@ -211,7 +211,7 @@ export class MemoryCoordinator {
       job = await this.options.jobs.begin_attempt(job.job_id, require_memory_model(selected));
     }
     const baseline = require_memory_model(job);
-    const model = this.options.host.town?.models.client(baseline.model, { binding_id: baseline.binding_id });
+    const model = this.options.host.downtown?.ai.client(baseline.model, { binding_id: baseline.binding_id });
     if (!model || !same_model(model.model_reference, baseline.model) || model.binding_id !== baseline.binding_id) {
       throw Object.assign(new Error("Memory Job model authorization is unavailable or changed"), { code: "memory_model_binding_changed" });
     }

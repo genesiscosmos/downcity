@@ -10,7 +10,8 @@
 
 import { readFileSync } from "node:fs";
 import { readConfig } from "@/downtown/core/session.js";
-import { run_managed_dashboard_loop } from "@/shared/tui/ManagedTuiRuntime.js";
+import { choose_index, show_page } from './NativeTerminal.js';
+import { CliError } from '@/shared/CliError.js';
 import { t } from "@/shared/CliLocale.js";
 import type { DowntownAction } from "@/downtown/types/Interactive.js";
 import type { tui_action_result, tui_list_item } from "@/downtown/types/Tui.js";
@@ -26,11 +27,22 @@ interface downtown_dashboard_options {
 export async function open_downtown_dashboard(
   options: downtown_dashboard_options,
 ): Promise<void> {
-  await run_managed_dashboard_loop<DowntownAction>({
-    runtime_title: "Downcity Downtown",
-    build_state: build_downtown_dashboard_state,
-    run_action: options.run_action,
-  });
+  let previous = '';
+  for (;;) {
+    const state = build_downtown_dashboard_state();
+    const entries = state.items.map(item => ({ label: item.title, hint: [item.subtitle, item.detail].filter(Boolean).join('\n') }));
+    const initial = Math.max(0, state.items.findIndex(item => item.id === previous));
+    const index = await choose_index(`${state.title}\n${state.subtitle}`, entries, initial);
+    if (index === undefined) return;
+    const selected = state.items[index];
+    if (!selected) throw Error('Invalid Downtown selection');
+    previous = selected.id;
+    try {
+      if (await options.run_action(selected.id as DowntownAction) === 'quit') return;
+    } catch (error) {
+      await show_page(state.title, error instanceof CliError ? error.message : t({ zh: '操作失败', en: 'Operation failed' }));
+    }
+  }
 }
 
 interface downtown_dashboard_state {
@@ -38,8 +50,6 @@ interface downtown_dashboard_state {
   title: string;
   /** dashboard 顶部副标题。 */
   subtitle: string;
-  /** dashboard 底部帮助文案。 */
-  footer: string;
   /** dashboard 列表项。 */
   items: tui_list_item[];
 }
@@ -126,10 +136,6 @@ function build_downtown_dashboard_state(): downtown_dashboard_state {
       en: config.servers.length > 0
         ? "Choose a Downtown to manage"
         : "Add a deployed Downtown first, or create/deploy a new Downtown",
-    }),
-    footer: t({
-      zh: "Enter 进入 · Esc / q 退出 · ↑↓ 切换",
-      en: "Enter open · Esc / q quit · ↑↓ navigate",
     }),
     items,
   };

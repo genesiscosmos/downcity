@@ -10,7 +10,7 @@ export async function validate_model_change(host: ResourceHost, model_change: Mo
   const patch = change_model({}, model_change);
   const value = patch[model_change.purpose];
   if (value) {
-    const entry = await host.city.town.models.resolve(parse_model_source(value.source), { binding_id: value.binding_id });
+    const entry = await host.city.downtown.models.resolve(parse_model_source(value.source), { binding_id: value.binding_id });
     if (entry.binding_id !== value.binding_id) throw new ResourceError('dependency_conflict', 'Model account changed', 4);
     require_resource_value(supports_model_purpose(model_change.purpose, entry.modalities), 'Model unavailable');
     const effort = patch.chat?.params?.reasoning_effort;

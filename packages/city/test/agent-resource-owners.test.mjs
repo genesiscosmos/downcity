@@ -1,4 +1,5 @@
 /** 资源配置与 Block 集合边界回归：配置排队后重检与 Block 集合固定，全部使用临时 root。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -13,7 +14,7 @@ class FixtureBlock {
 }
 
 test("Block membership guard fixes the owner collection until release without stopping calls", async () => {
-  const city = new City({ name: "test" }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test" }).host;
   try {
     await city.blocks.settled();
     const release = city.blocks.guard_membership();

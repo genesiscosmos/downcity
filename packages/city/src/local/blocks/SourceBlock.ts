@@ -66,7 +66,7 @@ export class SourceBlock implements BlockDefinition {
       const release = this.gate.acquire(consumer);
       try { return await operation(); } finally { release(); }
     };
-    await this.source.initialize?.({ ...context, get town() { return context.town; }, block: {
+    await this.source.initialize?.({ ...context, get downtown() { return context.downtown; }, block: {
       id: context.block.id,
       background: async (operation) => {
         const release = this.gate.acquire(`block:${this.name}:background`, false);

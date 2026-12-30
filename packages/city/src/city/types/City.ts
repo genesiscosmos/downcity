@@ -10,7 +10,6 @@ import type { CityHttpRuntimeOptions } from "@/city/transport/types/CityHttpRunt
 import type { CityRpcRuntimeOptions } from "@/city/transport/types/CityRpcRuntime.js";
 import type { Agent, SessionProgramContext, SessionProgramExecutor } from "@downcity/agent";
 import type { BlockJsonValue, BlockActionResult } from "../../block/index.js";
-import type { TownOptions } from "@/town/types/Town.js";
 import type { WorkspaceRuntime } from "@/workspace/index.js";
 import type { CityEnvironment } from "./CityEnvironment.js";
 import type { Group } from "@downcity/agent";
@@ -29,8 +28,6 @@ export interface CityOptions extends CityEnvironment {
   /** 宿主提供的稳定来源 ID；持久宿主应从 root 恢复，内存 City 省略时生成临时 ID。仅用于记录。 */
   city_id?: string;
 
-  /** Town 的多 Downtown 连接、模型/Service 聚合与宿主登录适配器。 */
-  town?: TownOptions;
 
   /** City 持有的 Workspace 资源集合；每个 Workspace ID 必须唯一。 */
   workspaces?: readonly WorkspaceRuntime[] | Readonly<Record<string, WorkspaceRuntime>>;

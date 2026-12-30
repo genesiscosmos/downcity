@@ -19,6 +19,7 @@ ALL_PACKAGES=(
   "downtown"
   "agent"
   "city"
+  "client"
   "database-d1"
   "database-sqlite"
   "database-postgresql"
@@ -35,7 +36,7 @@ usage() {
   echo ""
   echo "Package options:"
   echo "  --type --sandbox-microsandbox --sandbox-native"
-  echo "  --agent --city --workspace-cloudflare-computer --downtown"
+  echo "  --agent --city --client --workspace-cloudflare-computer --downtown"
   echo "  --database-d1 --database-sqlite --database-postgresql"
   echo "  --services --blocks --ui --cli --all"
   echo ""
@@ -104,6 +105,7 @@ while [[ $# -gt 0 ]]; do
     --sandbox-native) add_package "sandbox-native" ;;
     --agent) add_package "agent" ;;
     --city) add_package "city" ;;
+    --client) add_package "client" ;;
     --workspace-cloudflare-computer) add_package "workspace-cloudflare-computer" ;;
     --downtown|--downtown) add_package "downtown" ;;
     --database-d1) add_package "database-d1" ;;

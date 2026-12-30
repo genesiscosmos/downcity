@@ -1,3 +1,4 @@
+import { CityClient } from '../../../client/bin/index.js';
 /** 本地宿主失败回滚、进程所有权与并发释放。只使用本测试的临时目录。 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,10 +31,10 @@ test('装配失败释放写租约，重试成功后只有宿主拥有关闭权',
   assert.equal(await read_city_host_state(root), null);
   RootLease.acquire_write(root).release();
   runtime = await start_local_host(options);
-  const client = new City({ endpoint: root });
-  await client.start();
+  const connection = new CityClient({ endpoint: root });
+  const client = await connection.city();
   assert.deepEqual(await client.agents.list(), []);
-  await client.close();
+  await connection.close();
   const state = await read_city_host_state(root);
   assert.equal(state.pid, process.pid);
   assert.equal(state.http_port, undefined);

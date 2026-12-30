@@ -1,10 +1,11 @@
 /**
- * Owner 侧 Town 服务发现及原始响应桥。只使用显式 Town 连接，不读取凭据。
+ * 宿主的服务目录与响应桥。服务和模型共用同一个绑定，导入来源不参与服务发现。
  * JSON 管理通道只传状态、非秘密响应头和最多 64 KiB 的 base64 分块；
  * 实际响应 reader 留在该 owner 实例，直到 EOF、cancel、空闲过期或宿主释放。
  */
 import { randomUUID } from "node:crypto";
-import type { Town } from "../../town/Town.js";
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
+import type { TownConnections } from '../../town/TownConnections.js';
 import type { ServiceEndpointDetail, ServiceRequestOptions } from "@downcity/downtown";
 import type { ResourceDispatcher } from "./ManagementChannel.js";
 import { ResourceError, require_resource_value } from "./ResourceError.js";
@@ -76,7 +77,8 @@ export class TownServiceDispatcher implements ResourceDispatcher {
   /** 有界短期去重记录：已完成的请求 ID 也不自动重发。 */
   private readonly submitted = new Map<string, number>();
 
-  constructor(private readonly town: Town) {}
+  /** 账户服务访问原连接，模型发现使用 City 实际执行的目录。普通宿主两者相同。 */
+  constructor(private readonly town: Pick<DowntownRuntime, 'models' | 'services'> & Pick<TownConnections, 'get'>) {}
 
   async dispatch(method: string, input: Record<string, unknown>): Promise<unknown> {
     require_resource_value(!this.closed, "Town service bridge is closed");

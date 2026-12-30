@@ -3,8 +3,8 @@
  * 不自动启动宿主、装配 Agent、使用默认端口或按 daemon 启动快照推断 loaded。
  */
 import { randomUUID } from "node:crypto";
-import { with_target, type CityTargets } from "./CityTargets.js";
-import { City, type CityHostState } from "@downcity/city";
+import { CityClient, type CityAPI } from "@downcity/client";
+import { type CityHostState } from "@downcity/city";
 import { type ResourceService, validate_resource_input, dispatch_offline_resource, resolve_resource_root, LocalHostClient, ResourceError } from "@downcity/city/local";
 
 /** 资源客户端的显式上下文；不修改进程环境变量。 */
@@ -20,31 +20,24 @@ export interface ResourceClientOptions {
 /** 仅 SDK 在调用业务前明确确认宿主离线时允许选择离线实现。 */
 export class LocalCityOffline extends ResourceError {}
 
-/** 公开操作仅连接已运行的目标。连接失败、授权失败和写入结果未知均不得切换传输或重试。 */
-export async function with_resource_city<T>(target: CityTargets, run: (city: City) => Promise<T>, signal: AbortSignal): Promise<T> {
-  if (target.current !== "local") {
-    const fingerprint = target.targets[target.current];
-    if (!fingerprint) throw new Error("Unknown City target");
-    return with_target(fingerprint, run, signal);
-  }
-  return with_running_city(resolve_resource_root(), run, signal, "Start City explicitly with city on");
-}
-
 const session_offline_message = "Start City explicitly with city on or open Desktop before executing this command";
 
 /** 使用已选本机数据根连接 SDK，禁止隐式启动或失败重发。 */
-export async function with_running_city<T>(root_path: string, run: (city: City) => Promise<T>, signal?: AbortSignal, offline_message = session_offline_message): Promise<T> {
-  const city = new City({ endpoint: root_path });
-  if (city.mode !== "local") throw new TypeError("Expected a local City directory");
-  const disconnect = () => { void city.close().catch(() => {}); };
+export async function with_running_city<T>(root_path: string, run: (city: CityAPI) => Promise<T>, signal?: AbortSignal, offline_message = session_offline_message): Promise<T> {
+  const connection = new CityClient({ endpoint: root_path });
+  const disconnect = () => { void connection.close().catch(() => {}); };
   signal?.addEventListener('abort', disconnect, { once: true });
   try {
-    // SDK 默认会在离线时启动宿主；CLI 只允许显式的 city on 启动。
-    await city.start(async () => { throw new LocalCityOffline("host_offline", offline_message, 5); });
+    signal?.throwIfAborted();
+    const city = await connection.city().catch(error => {
+      if (error instanceof ResourceError && error.code === 'host_offline') throw new LocalCityOffline('host_offline', offline_message, 5);
+      throw error;
+    });
+    if (city.mode !== 'local') throw new TypeError('Expected a local City directory');
     return await run(city);
   } finally {
     signal?.removeEventListener('abort', disconnect);
-    await city.close();
+    await connection.close();
   }
 }
 

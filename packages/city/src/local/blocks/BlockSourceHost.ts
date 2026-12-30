@@ -40,8 +40,6 @@ class BlockRun {
   readonly downtown_ids: string[] = [];
   /** Town 统一目录中的直接模型 ID，和Block内部别名分开保存。 */
   readonly town_model_ids: ClientModelReference[] = [];
-  /** Town 统一目录中的Block连接 ID。 */
-  readonly town_downtown_ids: string[] = [];
   readonly cleanup = new Map<object, () => void | Promise<void>>();
   warnings: BlockSourceError[] = [];
   readonly blocks = new Map<string, SourceBlockView>();
@@ -129,9 +127,8 @@ export class BlockSourceHost implements BlockSourceRuntime {
     await run.gate.lifecycle(async () => await run.block_batch?.dispose());
     run.block_batch = undefined;
     run.block_ids.length = 0;
-    const town = get_town(this.options.city);
+    const town = this.options.city.downtown;
     while (run.town_model_ids.length) { town.models.unregister(run.town_model_ids.at(-1)!); run.town_model_ids.pop(); }
-    while (run.town_downtown_ids.length) { await town.remove(run.town_downtown_ids.at(-1)!); run.town_downtown_ids.pop(); }
     for (const id of run.agent_ids) this.options.catalog.agents.delete(id);
     for (const id of run.model_ids) this.options.catalog.models.remove(id);
     for (const id of run.downtown_ids) this.options.catalog.downtowns.delete(id);
@@ -180,6 +177,7 @@ export class BlockSourceHost implements BlockSourceRuntime {
       set_block_origin(adapter, { source: record.source.kind, execution: "host", version: run.snapshot_id });
       run.block_batch = this.options.city.blocks.prepare([adapter]);
       const contributions = validate_block_contributions({ ...candidate, blocks: [definition] });
+      if (contributions.downtowns?.length) throw new BlockSourceFailure('downtown_binding_conflict', 'Blocks cannot attach another Downtown', 'load', 2);
       for (const block of contributions.blocks ?? []) {
         const block_id = record.block_id;
         if ("renderer" in block) throw new BlockSourceFailure("renderer_invalid", "Declare renderers by protocol ID", "load", 2);
@@ -196,16 +194,7 @@ export class BlockSourceHost implements BlockSourceRuntime {
         const artifact = run.renderers.get(block_id);
         run.blocks.set(block_id, { block_id, ...(icon_url ? { icon_url } : {}), title: block.title || block.name, ...(block.title_locales ? { title_locales: block.title_locales } : {}), description: block.description, generation: run.generation, renderers, ...(selected_renderer && artifact ? { selected_renderer, entry: artifact.entry, styles: artifact.styles } : {}) });
       }
-      // ready 可能有数据库副作用，但此时所有资源已接管、执行门禁关闭且目录不可见。
-      const town = get_town(this.options.city);
-      for (const downtown of contributions.downtowns ?? []) {
-        await downtown.ready();
-        const downtown_id = block_source_entry_id(record.block_id, "downtown", downtown.id);
-        const remove_guard = downtown.guard_requests(() => run.gate.acquire(`downtown:${downtown_id}`));
-        run.cleanup.set(downtown, async () => { await downtown.dispose(); remove_guard(); });
-        town.add(downtown_id, downtown, { name: downtown.name, auth_scope_id: `block:${randomUUID()}`, durable: false });
-        run.town_downtown_ids.push(downtown_id);
-      }
+      const town = this.options.city.downtown;
       await run.gate.lifecycle(async () => await run.block_batch!.initialize());
       const model_references = new Map<ModelClient, ModelClient>();
       for (const model of contributions.models ?? []) {
@@ -225,6 +214,7 @@ export class BlockSourceHost implements BlockSourceRuntime {
         model_references.set(model, registered);
         run.model_ids.push(source_id);
       }
+      if (contributions.downtowns?.length) throw new BlockSourceFailure('downtown_binding_conflict', 'Blocks cannot attach another Downtown', 'load', 2);
       for (const block of contributions.blocks ?? []) {
         const id = record.block_id;
         run.block_ids.push(id);
@@ -236,11 +226,6 @@ export class BlockSourceHost implements BlockSourceRuntime {
         this.agent_owners.set(id, record.block_id);
         this.options.catalog.agents.set(id, { ...agent, id, behavior: { ...agent.behavior, ...(model && model_references.has(model) ? { model: model_references.get(model)! } : {}) } });
         run.agent_ids.push(id);
-      }
-      for (const downtown of contributions.downtowns ?? []) {
-        const id = block_source_entry_id(record.block_id, "downtown", downtown.id);
-        this.options.catalog.downtowns.set(id, downtown);
-        run.downtown_ids.push(id);
       }
       run.block_batch.publish();
       this.options.refresh_agents?.(record.block_id);
@@ -258,7 +243,6 @@ export class BlockSourceHost implements BlockSourceRuntime {
 }
 
 /** Block仅使用 City 唯一 Town，不读取全局连接或创建平行目录。 */
-function get_town(city: City) { return city.town; }
 
 /** 在初始化或发布任何条目前校验全部导出与各类型本地 ID。 */
 function validate_block_contributions(value: unknown): BlockModule {

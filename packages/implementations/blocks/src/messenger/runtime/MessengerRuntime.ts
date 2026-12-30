@@ -474,7 +474,7 @@ export class MessengerRuntime {
         },
         status: chat_id => this.disposed ? "paused" : this.store.group_status(account.account_id, chat_id),
         warn: message => this.context.logger.warn(message),
-      }, this.context.town?.models);
+      }, this.context.downtown?.ai);
     }
     if (account.provider === "wechat") return new WechatChannel(account, connector_context);
     // 平台类型已在上方穷尽；新增平台时这里会先产生编译错误，避免静默走错分支。

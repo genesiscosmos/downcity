@@ -2,6 +2,7 @@
  * @file 验证 City 级 HTTP/RPC 在共享端口上按 Agent ID 隔离路由。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import net from "node:net";
@@ -41,6 +42,7 @@ async function create_city(runtime = {}) {
     path: path.join(root, "second"),
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: new LocalStorageProvider(path.join(root, "city-data")),
     workspaces: [first_workspace, second_workspace],

@@ -17,7 +17,10 @@ export interface ResourceHost {
   /** 仅本机宿主持有的交互登录事务。 */
   logins?: import('../runtime/TownLogins.js').TownLogins;
   /** Public account views use only connection and account lookups. */
-  account_views?: Pick<import('../types/LocalHost.js').LocalCityData['town_connections'], 'get' | 'accounts'>;
+  account_views?: {
+    /** 本机保存的公开账号信息。 */ repository: Pick<import('../types/LocalHost.js').LocalCityData['town_connections'], 'get' | 'accounts'>;
+    /** 只查询导入来源的账号，不借用 City 的模型服务身份。 */ accounts: Pick<import('../runtime/ModelSources.js').ModelSources, 'get' | 'login_providers'>;
+  };
   /** 当前宿主持有的全局上下文设置，保存后立即更新运行中的 City。 */
   settings: Pick<import('../types/LocalHost.js').LocalCityData['settings'], 'context_window' | 'recent_models' | 'models' | 'desktop_seed'>;
   /** 用宿主自己的产品配置装配 Agent，不恢复 Session。 */

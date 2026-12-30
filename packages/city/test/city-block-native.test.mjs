@@ -1,4 +1,5 @@
 /** 原生工程：通过公开管理入口验证版本审批、生命周期、嵌套调用及隔离的模拟网络。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import { session_call_context } from '@downcity/type';
 import { ProjectStore } from '../bin/block/projects/ProjectStore.js';
 import { ProjectNetwork } from '../bin/block/projects/ProjectNetwork.js';
@@ -16,7 +17,7 @@ import { MockModelClient } from '../../agent/scripts/ModelClientMock.mjs';
 async function fixture(t, existing, block_host) {
   const root = existing ?? await mkdtemp(join(tmpdir(), 'native-city-'));
   const agents = ['ada', 'ben'].map(id => new Agent({ id, model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) }));
-  const city = new City({ name: 'lab', agents, block_host, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'demo', path: root })] });
+  const city = new City({ downtown: fixture_downtown(), name: 'lab', agents, block_host, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'demo', path: root })] });
   t.after(async () => { await city.close(); if (!existing) await rm(root, { recursive: true, force: true }); });
   await city.start();
   return city;

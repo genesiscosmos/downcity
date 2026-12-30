@@ -2,10 +2,10 @@
 import { randomUUID } from "node:crypto";
 import { t } from "@/shared/CliLocale.js";
 import type { Command, OptionValues } from 'commander';
-import type { City } from '@downcity/city';
-import type { CityTargets } from '../resources/CityTargets.js';
+import type { CityAPI as City } from '@downcity/client';
+import { with_resource_city, type CityTargets } from '../resources/CityTargets.js';
 import { read_session_files, save_session_file } from '../resources/SessionFiles.js';
-import { LocalCityOffline, with_resource_city } from '../resources/ResourceClient.js';
+import { LocalCityOffline } from '../resources/ResourceClient.js';
 import { execute_resource_command, resource_options } from '../resources/ResourceOutput.js';
 import { display, report } from './TargetCommand.js';
 
@@ -19,7 +19,7 @@ function positive(value?: string): number | undefined {
 const catalog_queries = {
   'target.capabilities': (city: City) => city.capabilities(),
   'block.list': (city: City) => city.blocks.list(),
-  'towns.services': (city: City) => city.town.services.catalog(),
+  'towns.services': (city: City) => city.downtown.services.catalog(),
 };
 
 /** 两种目标共享在线目录。只有本机在连接前确认离线时可使用原有管理查询。 */

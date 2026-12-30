@@ -12,21 +12,21 @@ function display(value: CityTokenSummary | IssuedCityToken | CityTokenSummary[] 
   if (!Array.isArray(value) && "token" in value && !json) console.log("Bearer Token 只显示这一次，请立即安全保存。");
 }
 
-async function create_token(options: CityTokenCommandOptions): Promise<void> {
+export async function create_token(options: CityTokenCommandOptions): Promise<void> {
   const complete = Boolean(options.name && (options.allAgents || options.agents !== undefined) && (options.neverExpires || options.expiresAt !== undefined));
   const config = await collect_token_config(options);
   if (!complete) await confirm_token_config(config);
   display((await new ResourceClient().call("config.token.create", { config })).data as IssuedCityToken, options.json);
 }
 
-async function update_token(id: string | undefined, options: CityTokenCommandOptions): Promise<void> {
+export async function update_token(id: string | undefined, options: CityTokenCommandOptions): Promise<void> {
   const previous = await select_token(id);
   const config = await collect_token_config(options, previous);
   if (!id || interactive_token_edit(options)) await confirm_token_config(config);
   display((await new ResourceClient().call("config.token.update", { token_id: previous.token_id, config })).data as CityTokenSummary, options.json);
 }
 
-async function delete_token(id?: string, json = false): Promise<void> {
+export async function delete_token(id?: string, json = false): Promise<void> {
   const previous = await select_token(id);
   if (!id && !await token_question({ type: "confirm", name: "value", message: `撤销 ${previous.name}？连接将失去授权。`, initial: false })) return;
   await new ResourceClient().call("config.token.remove", { token_id: previous.token_id });
@@ -34,7 +34,7 @@ async function delete_token(id?: string, json = false): Promise<void> {
 }
 
 /** 根入口管理循环；所有取消都在写入之前结束。 */
-async function manage_tokens(): Promise<void> {
+export async function manage_tokens(): Promise<void> {
   while (true) {
     const action = await token_question({ type: "select", name: "value", message: "City Token 管理", choices: [
       { title: "创建 Token", value: "create" }, { title: "查看 Token", value: "list" },
@@ -66,7 +66,10 @@ export function register_city_token_command(program: Command): void {
     .option("--never-expires", "永不过期")
     .option("--json", "JSON 输出");
   configure(token.command("create").description("创建 City Token，缺少参数时交互补齐")).action(create_token);
-  token.command("list").option("--json", "JSON 输出").action(async (options: CityTokenCommandOptions) => display((await new ResourceClient().call("config.token.list")).data as CityTokenSummary[], options.json));
+  token.command("list").option("--json", "JSON 输出").action(list_tokens);
   configure(token.command("update [token_id]").description("修改授权或有效期")).action(update_token);
   token.command("delete [token_id]").description("撤销 City Token").option("--json", "JSON 输出").action((id: string | undefined, options: CityTokenCommandOptions) => delete_token(id, options.json));
 }
+
+/** 只输出公开的令牌摘要。 */
+export const list_tokens = async (options: CityTokenCommandOptions) => display((await new ResourceClient().call("config.token.list")).data as CityTokenSummary[], options.json);

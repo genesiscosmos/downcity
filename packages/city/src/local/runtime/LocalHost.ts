@@ -3,7 +3,6 @@ import { resolve_media_path } from '../resources/MediaCommand.js';
 import { DesktopEvents } from '../resources/DesktopEvents.js';
 import { native_view_host } from '../resources/NativeView.js';
 import { activate_local_host } from './HostStartup.js';
-import type { City } from '../../city/City.js';
 import type { CityCore } from '../../city/runtime/CityCore.js';
 import { create_city_host_instance_id, read_city_host_state } from '../../city/host/CityHostRegistry.js';
 import { resolve_resource_root } from '../resources/RootLease.js';
@@ -12,6 +11,7 @@ import { ResourceCoordinator } from '../resources/ResourceCoordinator.js';
 import type { LocalHostOptions } from '../types/LocalHost.js';
 import { create_local_owner } from './LocalOwner.js';
 import { open_runtime_data } from './LocalData.js';
+import { migrate_desktop_deployment } from './DesktopDeployment.js';
 import { LocalTownHost } from './LocalTownHost.js';
 import { AgentMainWorkspaces, get_agent_main_workspace_id } from './AgentMainWorkspace.js';
 import { create_local_resources } from './LocalResources.js';
@@ -31,6 +31,7 @@ export async function start_local_host(options: LocalHostOptions) {
     let management: ManagementChannel | undefined;
     cleanup.defer(async () => { await management?.unpublish(); });
     const coordinator = new ResourceCoordinator();
+    await migrate_desktop_deployment(data);
     const town = new LocalTownHost(data);
     cleanup.defer(() => town.dispose());
     const get_city = (): CityCore => city;
@@ -60,10 +61,17 @@ export async function start_local_host(options: LocalHostOptions) {
       task_notification_channel: { send: notice => resources.desktop.notify(notice) },
       on_memory_changed: () => changed('memory'), on_task_changed: () => changed('task'),
     });
-    const owner: City = create_local_owner({
-      data, coordinator, town: { ...town.options, on_model_success(model) {
+    const downtown = await town.open(model => {
+      try { data.settings.record_model_success(model); }
+      finally {
         if ('downtown' in model) resources.invalidate({ kind: 'town', id: model.downtown, operation: 'updated' });
-      } }, block_host: { ...native_view_host, channel_instances }, resources: () => resources,
+      }
+    });
+    // 构造失败时仍由宿主释放借用；成功后交由 City 按正常顺序关闭。
+    let owner: CityCore | undefined;
+    cleanup.defer(() => owner ? owner.close() : downtown.close());
+    const city: CityCore = create_local_owner({
+      data, coordinator, downtown, block_host: { ...native_view_host, channel_instances }, resources: () => resources,
       runtime: {
         application_objects: [desktop.application()],
         resolve_workspace: async (agent, workspace_id) => {
@@ -83,10 +91,8 @@ export async function start_local_host(options: LocalHostOptions) {
         },
       },
     });
-    cleanup.defer(() => owner.close());
+    owner = city;
     cleanup.defer(() => data.block_sources.dispose());
-    const city: CityCore = owner.host;
-    town.attach(city.town);
     cleanup.defer(() => town.close_responses());
     const main = new AgentMainWorkspaces(city, root_path, config => create_local_workspace(config, root_path, options.create_sandbox_provider));
     const resources = create_local_resources(data, city, coordinator, town, main, options, desktop);
@@ -100,8 +106,7 @@ export async function start_local_host(options: LocalHostOptions) {
       stop_pages();
     });
     data.block_sources.attach(city, resources.invalidate);
-    await owner.start();
-    await town.local?.restore();
+    await city.blocks.settled();
     management = await activate_local_host({
       city, data, resources, blocks, instance_id,
       network, shutdown: options.shutdown,

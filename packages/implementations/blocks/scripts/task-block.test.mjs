@@ -1,4 +1,5 @@
 /** 旧 Task 存储与调度器单元测试；City 集成必须只读历史且不恢复调度。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -517,6 +518,7 @@ test("City 启动保留 enabled 定义，不注册或补跑旧计划", async () 
   });
 
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: storage_provider,
     workspaces: [workspace],
@@ -552,6 +554,7 @@ test("统一 Store 仍按 Task 的 agent_id 向 Agent 投影", async () => {
     request: { title: "agent-a-task", workspace_id: workspace.id, when: "@manual", kind: "agent", body: "fixture" },
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: provider,
     workspaces: [workspace],
@@ -587,6 +590,7 @@ test("Task 定义通过 Storage 文件端口支持 City 默认内存存储", asy
     request: { title: "memory-task", workspace_id: workspace.id, when: "@manual", kind: "agent", body: "fixture" },
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: provider,
     workspaces: [workspace],

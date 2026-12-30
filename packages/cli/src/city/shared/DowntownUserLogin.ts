@@ -9,14 +9,12 @@
 import { UserSessionRepository } from "@downcity/city/local";
 import { with_local_data } from "@downcity/city/local";
 import type { UserSessionCredentials } from "@downcity/downtown";
-import prompts from "@/city/tui/Prompts.js";
 import {
   Downtown,
   type DowntownAccountDoneResult,
   type DowntownAccountLoginResult,
   type DowntownAccountProvider,
 } from "@downcity/downtown";
-import { emitCliBlock } from "@/shared/CliReporter.js";
 import { can_open_system_browser, open_system_browser } from "@/shared/SystemBrowser.js";
 import { create_loopback_login_callback } from "@downcity/downtown/node";
 import type {
@@ -26,7 +24,6 @@ import type {
 import type {
   AuthOption,
   RegisterResult,
-  DowntownAuthMethod,
   VerifyResult,
 } from "@/city/types/DowntownAuth.js";
 
@@ -81,44 +78,9 @@ async function load_auth_options(downtown_url: string): Promise<AuthOption[]> {
   return map_providers_to_options(await downtown.user.account.providers());
 }
 
-async function prompt_auth_method(downtown_url: string): Promise<DowntownAuthMethod | null> {
-  const auth_options = await load_auth_options(downtown_url);
-  if (auth_options.length === 0) {
-    emitCliBlock({
-      tone: "warning",
-      title: "No sign-in methods",
-      note: "This Downtown has no enabled user auth providers.",
-    });
-    return null;
-  }
-  const response = (await prompts({
-    type: "select",
-    name: "method",
-    message: "Sign in",
-    choices: auth_options.map((item) => ({
-      title: item.title,
-      description: item.description,
-      value: item.value,
-    })),
-  })) as { method?: DowntownAuthMethod };
-  return response.method ?? null;
-}
-
 async function email_login(input: DowntownLoginInput): Promise<DowntownUserSession | null> {
-  const response = (await prompts([
-    {
-      type: "text",
-      name: "email",
-      message: "email",
-    },
-    {
-      type: "password",
-      name: "password",
-      message: "password",
-    },
-  ])) as { email?: string; password?: string };
-  const email = read_string(response.email);
-  const password = String(response.password || "");
+  const email = read_string(await input.terminal.read('email'));
+  const password = await input.terminal.read('password');
   if (!email || !email.includes("@") || !password) return null;
 
   const downtown = new Downtown({ url: input.downtown_url });
@@ -137,20 +99,8 @@ async function email_login(input: DowntownLoginInput): Promise<DowntownUserSessi
 }
 
 async function email_register(input: DowntownLoginInput): Promise<DowntownUserSession | null> {
-  const response = (await prompts([
-    {
-      type: "text",
-      name: "email",
-      message: "email",
-    },
-    {
-      type: "password",
-      name: "password",
-      message: "password (min 8 characters)",
-    },
-  ])) as { email?: string; password?: string };
-  const email = read_string(response.email);
-  const password = String(response.password || "");
+  const email = read_string(await input.terminal.read('email'));
+  const password = await input.terminal.read('password');
   if (!email || !email.includes("@")) throw new Error("invalid email");
   if (password.length < 8) throw new Error("password must be at least 8 characters");
 
@@ -164,18 +114,7 @@ async function email_register(input: DowntownLoginInput): Promise<DowntownUserSe
     throw new Error(registered.error || "registration failed");
   }
 
-  emitCliBlock({
-    tone: "success",
-    title: "Verification code sent",
-    note: "Open your verification email, or paste its verification token below.",
-  });
-
-  const verify_response = (await prompts({
-    type: "text",
-    name: "verification_token",
-    message: "verification token",
-  })) as { verification_token?: string };
-  const verification_token = read_string(verify_response.verification_token);
+  const verification_token = read_string(await input.terminal.read('verification'));
   if (!verification_token) return null;
 
   const verified = await accounts.action("verify-email").invoke<VerifyResult>({
@@ -209,8 +148,7 @@ async function oauth_auth(
       code_challenge: callback.code_challenge, code_challenge_method: "S256",
       on_authorize: async (authorization_url) => {
         if (!open_system_browser(authorization_url)) throw new Error("Unable to open the local system browser for OAuth sign-in.");
-        emitCliBlock({ tone: "info", title: `OAuth: ${format_provider_label(provider)}`,
-          summary: "Complete sign-in in your browser. This terminal will sign in automatically." });
+        input.terminal.browser();
         // 这里只等待本机接收器；远端 status 不能替代浏览器返回授权码。
         while (!callback.authorization_code) {
           if (cancelled) throw new Error("Sign-in cancelled");
@@ -336,7 +274,9 @@ function format_provider_label(provider: string): string {
 export async function perform_downtown_user_login(
   input: DowntownLoginInput,
 ): Promise<DowntownUserSession | null> {
-  const method = await prompt_auth_method(input.downtown_url);
+  const choices = await load_auth_options(input.downtown_url);
+  const method = await input.terminal.choose(choices);
+  if (method && !choices.some(option => option.value === method)) throw Error('Unknown sign-in method');
   if (!method) return null;
   if (method.startsWith("oauth:")) {
     return await oauth_auth(input, method.slice("oauth:".length));

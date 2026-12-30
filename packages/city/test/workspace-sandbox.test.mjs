@@ -2,6 +2,7 @@
  * @file 验证 City、Workspace、Sandbox 与 Shell 的所有权和生命周期。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -26,6 +27,7 @@ test("Shell Provider 为每个 Workspace 创建独立 Sandbox", async (t) => {
     shell: new Shell({ sandbox_provider: provider }),
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: new LocalStorageProvider(path.join(root_path, "runtime")),
     workspaces: [first_workspace, second_workspace],

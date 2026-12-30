@@ -1,4 +1,5 @@
 /** 临时 City 与模拟来源：同一份 Stock 在两种执行环境下不依赖创建者及订阅数量。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import { session_call_context } from '@downcity/type';
 import { ProjectStore } from '../bin/block/projects/ProjectStore.js';
 import { WorkerEngine } from '../bin/city/block/builtin/runtime/engine/WorkerEngine.js';
@@ -54,7 +55,7 @@ test('常驻访问声明：旧快照可恢复，新声明进入宿主审批，Wo
   assert_readable(block, 'quote');
   assert.throws(() => assert_readable(block, 'next'), /generated_read_denied/);
   assert.equal(block.actions.next.approval, 'always');
-  city = new City({ name: 'access', storage: new LocalStorageProvider(root), blocks: [block] }).host;
+  city = new City({ downtown: fixture_downtown(), name: 'access', storage: new LocalStorageProvider(root), blocks: [block] }).host;
   await city.blocks.settled();
   const result = await city.block_runtime.run_action({ block: 'counter', action: 'next', payload: {}, site: { agent_id: 'ben' } });
   assert.equal(result.success, false);
@@ -91,7 +92,7 @@ for (const mode of ['host', 'worker']) test(`Stock ${mode}: City 持有服务，
   }
   const agents = ['ada', 'ben'].map(id => new Agent({ id, model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) }));
   const workspace = new Workspace({ id: 'demo', path: root });
-  city = new City({ name: 'test', storage: new LocalStorageProvider(root), agents, workspaces: [workspace] });
+  city = new City({ downtown: fixture_downtown(), name: 'test', storage: new LocalStorageProvider(root), agents, workspaces: [workspace] });
   await city.start();
   if (mode === 'worker') ({ block, receive } = ServiceInstances.for_city(city.host.blocks).prepare('stock', stock));
   await city.host.blocks.add(block);
@@ -122,7 +123,7 @@ for (const mode of ['host', 'worker']) test(`Stock ${mode}: City 持有服务，
 
 test('常驻实例：预览隔离、初始化失败、事件校验、挂起时强制回收', async t => {
   const root = await mkdtemp(join(tmpdir(), 'service-'));
-  const city = new City({ name: 'test', storage: new LocalStorageProvider(root) });
+  const city = new City({ downtown: fixture_downtown(), name: 'test', storage: new LocalStorageProvider(root) });
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.start();
   const directory = city.host.blocks;
@@ -171,7 +172,7 @@ test('批准服务：调用身份、异常退出、保存失败回滚、更新�
     await city?.close();
     const agent = new Agent({ id: 'ben', model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) });
     const workspace = new Workspace({ id: 'demo', path: root });
-    city = new City({ workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent] });
+    city = new City({ downtown: fixture_downtown(), workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent] });
     await city.start();
     const session = await agent.sessions.create({ workspace });
     site = { agent_id: agent.id, workspace, session_id: session.id, ...session_call_context(session), turn_id: 'turn' };
@@ -235,7 +236,7 @@ test('常驻 Stock：离线样本、批准后连接、退订不停止、重连�
   const root = await mkdtemp(join(tmpdir(), 'stock-feed-'));
   const agent = new Agent({ id: 'ben', model: new MockModelClient({ id: 'mock', generate: async () => ({ text: 'ok' }) }) });
   const workspace = new Workspace({ id: 'demo', path: root });
-  const city = new City({ workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent] });
+  const city = new City({ downtown: fixture_downtown(), workspaces: [workspace], name: 'fixture', storage: new LocalStorageProvider(root), agents: [agent] });
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   let thread;
   const execute = WorkerEngine.prototype.execute;
@@ -312,7 +313,7 @@ test('常驻 Stock：离线样本、批准后连接、退订不停止、重连�
 
 test('可信 Stock：同一示例绑定产品连接端口，移除后拒绝迟到输入', async t => {
   const dir = await mkdtemp(new URL('./.stock-', import.meta.url));
-  const city = new City({ name: 'fixture', storage: new LocalStorageProvider(dir) });
+  const city = new City({ downtown: fixture_downtown(), name: 'fixture', storage: new LocalStorageProvider(dir) });
   t.after(async () => { await city.close(); await rm(dir, { recursive: true, force: true }); });
   const source = await readFile(new URL('../examples/stock/feed.ts', import.meta.url), 'utf8');
   const file = join(dir, 'stock.mjs');

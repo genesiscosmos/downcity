@@ -1,5 +1,6 @@
 /** Block 单实例宿主 actions 与凭据边界测试。 */
 
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -164,6 +165,7 @@ async function start_messenger_block(t) {
   const configs = new Map();
   const messenger = new MessengerBlock();
   const city = new City({
+    downtown: fixture_downtown(),
     name: 'test', storage: new LocalStorageProvider(root), blocks: [messenger],
     block_host: { channel_instances: new WeakSet([messenger]), config: id => ({
       path: root,
@@ -714,7 +716,7 @@ test("Inbox迁移后先筛选再分页，批量操作覆盖未加载页并拒绝
     kind: "update", outcome: i === 0 ? "failure" : "info", read: false,
   }));
   fs.writeFileSync(path.join(directory, "notifications.json"), JSON.stringify(rows));
-  const open = () => new City({ name: "test", storage: new LocalStorageProvider(root) }).host;
+  const open = () => new City({ downtown: fixture_downtown(), name: "test", storage: new LocalStorageProvider(root) }).host;
   let city = open();
   const call = (action, input) => city.blocks.invoke("interaction", `interaction.${action}`, input);
   try {
@@ -744,7 +746,7 @@ test("Inbox迁移后先筛选再分页，批量操作覆盖未加载页并拒绝
 test("Inbox贯通真实Agent提问、原地回答和Work完成更新", async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "downcity-notification-lifecycle-"));
   let calls = 0;
-  const city = new City({ name: "test", storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: "project", path: process.cwd() })] }).host;
   const agent = city.agents.add(new Agent({ id: "inbox-agent", tools: { ask_question: AskQuestionsTool }, model: new MockModelClient({ id: "inbox-model", generate: async (call) => {
     if (!call.tools?.length) return { text: "Inbox work" };
     if (++calls === 1) return { content: [{ type: "tool_call", tool_name: "ask_question", tool_call_id: "ask", input: { title: "Audience", questions: [{ question: "Who is the audience?", type: "text" }] } }] };

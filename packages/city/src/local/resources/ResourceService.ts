@@ -78,7 +78,7 @@ export class ResourceService implements ResourceDispatcher {
       },
       services: async () => {
         if (!dependencies.host) throw Error('Services unavailable');
-        return (await dependencies.host.city.town.services.list()).items;
+        return (await dependencies.host.city.downtown.services.list()).items;
       },
       read_file: (id, path) => this.workspaces.files.read_project_file(id, path),
       read_action: async (agent, id, block, action, payload) => {
@@ -106,13 +106,13 @@ export class ResourceService implements ResourceDispatcher {
       ...bind_session_operations(this.sessions, !!host),
       ...(host ? desktop_events.bind(this.desktop) : []),
       ...(host ? desktop_preferences.bind(host.settings) : []),
-      ...(host ? model_requests.bind(new ModelRequests(host.city.town.models)) : []),
+      ...(host ? model_requests.bind(new ModelRequests(host.city.downtown.models)) : []),
       ...(host ? shell_queries.bind(new SessionShells(() => host.city.workspaces.list(), this.sessions)) : []),
       ...bind_agents(this.agents),
       ...(dependencies.block_sources ? source_blocks.bind(dependencies.block_sources) : []),
       ...(dependencies.host?.local_downtowns ? local_downtowns.bind(dependencies.host.local_downtowns) : []),
       ...(dependencies.host?.logins ? login_operations.bind(dependencies.host.logins) : []),
-      ...(dependencies.host?.account_views ? account_views.bind(new TownAccountViews(dependencies.host.city.town, dependencies.host.account_views)) : []),
+      ...(dependencies.host?.account_views ? account_views.bind(new TownAccountViews(dependencies.host.account_views.accounts, dependencies.host.account_views.repository)) : []),
       ...bind_workspaces(this.workspaces, !!host, !!host?.create_workspace),
       ...(dependencies.host ? model_queries.bind(dependencies.host.settings) : []),
       ...(dependencies.host ? model_settings.bind(new ModelSettings(dependencies.host, dependencies, this.agents)) : []),
@@ -298,6 +298,7 @@ export class ResourceService implements ResourceDispatcher {
       const query = this.registry.get(method);
       if (query && method.startsWith('downtown.')) {
         try {
+          if (method === 'downtown.reload') return await this.dependencies.coordinator.mutate(() => query(input));
           if (method === 'downtown.save' || method === 'downtown.remove') {
             const result = await this.dependencies.coordinator.mutate(() => query(input));
             const id = method === 'downtown.remove' ? target() : (result as { /** Saved connection. */ downtown_id: string }).downtown_id;

@@ -47,6 +47,8 @@ export interface DowntownUserSession {
  * Downtown 用户登录输入。
  */
 export interface DowntownLoginInput {
+  /** 当前登录调用绑定的交互端；引导页省略时使用内置提示。 */
+  terminal: import('./DowntownAuth.js').LoginTerminal;
   /**
    * Downtown 地址。
    */

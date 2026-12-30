@@ -3,13 +3,13 @@
  *
  * 关键点（中文）
  * - 三个动作：`image.models`、`image.create`、`image.result`；写文件或消耗额度的动作声明为 write。
- * - 图片 AI 通过 BlockContext.city.town 按结构化模型引用路由；本地图片读取以当前 Workspace 为根。
+ * - 图片 AI 通过 BlockContext.city.downtown 按结构化模型引用路由；本地图片读取以当前 Workspace 为根。
  * - `result` 把远端图片落到当前 Block 私有目录，只返回本地路径，不注入 Agent 消息。
  */
 import { downtown_model_schema } from "../../model-reference.js";
 import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
-import { create_action, type BlockContext, type BlockJsonValue, type BlockTown } from "@/block/index.js";
+import { create_action, type BlockContext, type BlockJsonValue, type BlockDowntown } from "@/block/index.js";
 import type {
   ImageCreateInput,
   ImageJobCreateResult,
@@ -35,12 +35,12 @@ const DEFAULT_WAIT_MS = 60_000;
 const DEFAULT_POLL_MS = 1_500;
 const MAX_WAIT_MS = 10 * 60_000;
 
-/** 图片仅使用受限 Town 路由；无路由时明确失败，不回退到单连接。 */
-function require_image_models(context: BlockContext): BlockTown["models"] {
-  if (!context.city.town) {
-    throw new CityActionError({ code: "unsupported_action", message: "image actions require City Town model routing." });
+/** 图片仅使用受限 Downtown 路由；无路由时明确失败，不回退到单连接。 */
+function require_image_models(context: BlockContext): BlockDowntown["ai"] {
+  if (!context.city.downtown) {
+    throw new CityActionError({ code: "unsupported_action", message: "image actions require City Downtown model routing." });
   }
-  return context.city.town.models;
+  return context.city.downtown.ai;
 }
 
 /** 判断任务状态是否为终态。 */
@@ -150,7 +150,7 @@ async function image_create(context: BlockContext, args: z.infer<typeof image_cr
     throw new CityActionError({ code: "invalid_args", message: "No image model configured. Select a model from image.models." });
   }
   const models = require_image_models(context);
-  // 本地文件解析可能异步；先核验并固定授权，发送时由 Town 再次核验。
+  // 本地文件解析可能异步；先核验并固定授权，发送时由 Downtown 再次核验。
   const binding_id = config?.binding_id ?? models.client(model).binding_id;
   const payload = normalize_image_payload({ ...config?.params, ...args, model: model.id } as BlockJsonValue);
   const resolved = await normalize_image_create_input({

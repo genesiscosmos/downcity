@@ -1,4 +1,5 @@
 /** 在独立进程内运行真实 City 和本地发件箱；只在指定写入边界模拟进程退出。 */
+import { fixture_downtown } from "../../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,7 +24,7 @@ const model = new MockModelClient({ id: "ada", generate: async ({ prompt, tools 
 const agent = new Agent({ id: "ada", model });
 const messenger = new MessengerBlock();
 const delayed = mode === "recover" && process.argv[4] === "after-confirm";
-const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents: [agent], workspaces: [workspace],
+const city = new City({ downtown: fixture_downtown(), block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", agents: [agent], workspaces: [workspace],
   storage: new LocalStorageProvider(root), blocks: delayed ? [] : [messenger] }).host;
 await city.blocks.settled();
 const hooks = agent.hooks;

@@ -3,8 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolve_resource_root } from '@downcity/city/local';
-import { City } from '@downcity/city';
+import { CityClient, type CityAPI } from '@downcity/client';
 import { decode_city_connection } from '@downcity/city/browser';
+import { with_running_city } from './ResourceClient.js';
 import prompts from '../tui/Prompts.js';
 
 export interface CityTargets {
@@ -70,17 +71,18 @@ async function read_code(): Promise<string> {
 }
 
 /** 每次操作独占 SDK 客户端，正常完成、超时和异常路径都关闭连接。 */
-export async function with_target<T>(expected: string | undefined, run: (city: City, fingerprint: string) => Promise<T>, signal?: AbortSignal): Promise<T> {
+export async function with_target<T>(expected: string | undefined, run: (city: CityAPI, fingerprint: string) => Promise<T>, signal?: AbortSignal): Promise<T> {
   const code = await read_code();
   const connection = decode_city_connection(code);
   const fingerprint = createHash('sha256').update(JSON.stringify(connection)).digest('hex');
   if (expected !== undefined && expected !== fingerprint) throw new Error('Connection mismatch');
-  const city = new City({ endpoint: connection.url, token: connection.token });
-  const disconnect = () => { void city.close().catch(() => {}); };
+  const client = new CityClient({ endpoint: connection.url, token: connection.token });
+  const disconnect = () => { void client.close().catch(() => {}); };
   const timeout = setTimeout(disconnect, 30000);
   signal?.addEventListener('abort', disconnect, { once: true });
   try {
-    await city.start();
+    signal?.throwIfAborted();
+    const city = await client.city();
     const result = await run(city, fingerprint);
     const output = JSON.stringify(result);
     if (output?.includes(code) || output?.includes(connection.token)) throw new Error('Credential in response');
@@ -88,6 +90,16 @@ export async function with_target<T>(expected: string | undefined, run: (city: C
   } finally {
     signal?.removeEventListener('abort', disconnect);
     clearTimeout(timeout);
-    await city.close();
+    await client.close();
   }
+}
+
+/** 公开操作仅连接已运行的目标。连接失败、授权失败和写入结果未知均不得切换传输或重试。 */
+export async function with_resource_city<T>(target: CityTargets, run: (city: CityAPI) => Promise<T>, signal: AbortSignal): Promise<T> {
+  if (target.current !== "local") {
+    const fingerprint = target.targets[target.current];
+    if (!fingerprint) throw new Error("Unknown City target");
+    return with_target(fingerprint, run, signal);
+  }
+  return with_running_city(resolve_resource_root(), run, signal, "Start City explicitly with city on");
 }

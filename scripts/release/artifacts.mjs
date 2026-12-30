@@ -57,6 +57,25 @@ export function audit_tarball(tarball_path, item, plan) {
     assert.ok(file_name.startsWith("package/") && !file_name.split("/").includes(".."), "Unsafe archive path");
     assert.ok(!/(^|\/)(\.env(?:\..*)?|\.npmrc|package\.json\.backup|id_rsa|id_ed25519)$/.test(file_name), `${item.name}: private configuration in archive`);
   }
+  if (item.name === 'downcity' && item.path === 'packages/cli') {
+    assert.ok(!manifest.dependencies?.commander && !files.some(file => file === 'package/bin/city/index.js' || file.startsWith('package/bin/city/command/') || file.startsWith('package/bin/city/tui/') || file.startsWith('package/bin/shared/tui/') || file.startsWith('package/bin/city/agent/tui/')), 'Unexpected CLI command runtime');
+    for (const command of ['city', 'downcity']) {
+      assert.equal(manifest.bin?.[command]?.replace(/^\.\//, ''), 'bin/native.js', `Wrong CLI entry: ${command}`);
+    }
+    for (const command of ['town', 'downtown']) {
+      assert.equal(manifest.bin?.[command]?.replace(/^\.\//, ''), 'bin/downtown.js', `Wrong Downtown entry: ${command}`);
+    }
+    for (const module of ['shared/LaunchNative', 'shared/OperationPipe', 'city/NativeOperations', 'city/NativeResources', 'city/NativeTownStream', 'city/process/daemon/Host', 'downtown/index', 'downtown/tui/NativeTerminal']) {
+      assert.ok(files.includes(`package/bin/${module}.js`), `Missing CLI runtime: ${module}`);
+    }
+    const modes = new Map(execFileSync('tar', ['-tvzf', tarball_path], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
+      .trim().split('\n').map(line => [line.trim().split(/\s+/).at(-1), line.slice(0, 10)]));
+    for (const os of ['darwin', 'linux', 'win32']) for (const arch of ['arm64', 'x64']) {
+      const binary = `package/bin/downcity-${os}-${arch}${os === 'win32' ? '.exe' : ''}`;
+      assert.ok(files.includes(binary), `Missing native CLI: ${binary}`);
+      if (os !== 'win32') assert.equal(modes.get(binary)?.[3], 'x', `Native CLI cannot execute: ${binary}`);
+    }
+  }
   const bins = typeof manifest.bin === "string" ? [manifest.bin] : Object.values(manifest.bin ?? {});
   const entries = [manifest.main, manifest.module, manifest.types, ...bins, ...collect_entries(manifest.exports)].filter(Boolean);
   assert.ok(entries.length > 0, `${item.name}: no declared entry points`);

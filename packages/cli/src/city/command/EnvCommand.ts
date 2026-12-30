@@ -151,38 +151,24 @@ export function registerEnvCommand(program: Command): void {
     .description(t({ zh: "列出已配置的 Env key", en: "list configured Env keys" }))
     .option("--json [enabled]", t({ zh: "以 JSON 输出", en: "output as JSON" }), parseBoolean)
     .helpOption("--help", helpText())
-    .action(async (options: EnvScopeOptions) => {
-      await emit_env_list(await resolve_env_target(options), options.json === true);
-    });
+    .action(list_environment);
 
   add_scope_options(env.command("set <key> <value>"))
     .description(t({ zh: "新增或更新 Env key", en: "create or update an Env key" }))
     .option("--json [enabled]", t({ zh: "以 JSON 输出", en: "output as JSON" }), parseBoolean)
     .helpOption("--help", helpText())
-    .action(async (key: string, value: string, options: EnvScopeOptions) => {
-      emit_mutation_result(
-        await set_env_target_value(await resolve_env_target(options), key, value),
-        options.json === true,
-      );
-    });
+    .action(set_environment);
 
   add_scope_options(env.command("delete <key>"))
     .description(t({ zh: "删除 Env key", en: "delete an Env key" }))
     .option("--json [enabled]", t({ zh: "以 JSON 输出", en: "output as JSON" }), parseBoolean)
     .helpOption("--help", helpText())
-    .action(async (key: string, options: EnvScopeOptions) => {
-      emit_mutation_result(
-        await delete_env_target_value(await resolve_env_target(options), key),
-        options.json === true,
-      );
-    });
+    .action(delete_environment);
 
   add_scope_options(env.command("copy"))
     .description(t({ zh: "按 dotenv 格式输出 Env 明文", en: "print Env values in dotenv format" }))
     .helpOption("--help", helpText())
-    .action(async (options: EnvScopeOptions) => {
-      await emit_env_copy(await resolve_env_target(options));
-    });
+    .action(copy_environment);
 
   env.action(async () => {
     if (process.stdin.isTTY && process.stdout.isTTY) {
@@ -194,3 +180,29 @@ export function registerEnvCommand(program: Command): void {
   env.showHelpAfterError();
   env.showSuggestionAfterError();
 }
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const copy_environment = async (options: EnvScopeOptions) => {
+      await emit_env_copy(await resolve_env_target(options));
+    };
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const delete_environment = async (key: string, options: EnvScopeOptions) => {
+      emit_mutation_result(
+        await delete_env_target_value(await resolve_env_target(options), key),
+        options.json === true,
+      );
+    };
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const set_environment = async (key: string, value: string, options: EnvScopeOptions) => {
+      emit_mutation_result(
+        await set_env_target_value(await resolve_env_target(options), key, value),
+        options.json === true,
+      );
+    };
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const list_environment = async (options: EnvScopeOptions) => {
+      await emit_env_list(await resolve_env_target(options), options.json === true);
+    };

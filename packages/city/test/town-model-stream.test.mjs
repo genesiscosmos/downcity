@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Downtown } from "@downcity/downtown";
-import { Town } from "../bin/index.js";
+import { ModelSources } from "../bin/local/runtime/ModelSources.js";
 
 const call = { messages: [{ role: "user", content: [{ type: "text", text: "Hello" }] }] };
 
@@ -75,7 +75,7 @@ function create_fixture(modalities) {
       });
     },
   });
-  const town = new Town("city_test");
+  const town = new ModelSources("city_test", "imports");
   town.add("official", downtown);
   return { town, downtown, requests };
 }

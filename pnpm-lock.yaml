@@ -180,6 +180,9 @@ importers:
       '@downcity/city':
         specifier: workspace:^
         version: link:../city
+      '@downcity/client':
+        specifier: workspace:^
+        version: link:../client
       '@downcity/downtown':
         specifier: workspace:^
         version: link:../downtown
@@ -204,9 +207,6 @@ importers:
       cli-highlight:
         specifier: ^2.1.11
         version: 2.1.11
-      commander:
-        specifier: ^15.0.0
-        version: 15.0.0
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
@@ -250,6 +250,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      commander:
+        specifier: ^15.0.0
+        version: 15.0.0
       '@types/better-sqlite3':
         specifier: ^7.6.13
         version: 7.6.13
@@ -271,6 +274,37 @@ importers:
       tsc-alias:
         specifier: ^1.8.17
         version: 1.8.17
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+
+  packages/client:
+    dependencies:
+      '@downcity/agent':
+        specifier: workspace:^
+        version: link:../agent
+      '@downcity/type':
+        specifier: workspace:*
+        version: link:../type
+      '@types/node':
+        specifier: ^25.9.1
+        version: 25.9.1
+      ws:
+        specifier: ^8.21.0
+        version: 8.21.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@downcity/city':
+        specifier: workspace:^
+        version: link:../city
+      '@downcity/downtown':
+        specifier: workspace:^
+        version: link:../downtown
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@2.7.0)(postcss@8.5.29)(tsx@4.23.16)(typescript@6.0.3)(yaml@2.9.1)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

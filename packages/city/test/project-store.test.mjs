@@ -1,4 +1,5 @@
 /** 只使用隔离的 City 数据目录；不读取开发者的 Block 或数据库。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from "node:fs/promises";
@@ -34,7 +35,7 @@ async function fixture(t) {
     const storage = new LocalStorageProvider(root);
     const agent = new Agent({ id: "owner" });
     const workspace = new Workspace({ id: "demo", path: root });
-    city = new City({ name: "fixture", storage, agents: [agent], workspaces: [workspace] });
+    city = new City({ downtown: fixture_downtown(), name: "fixture", storage, agents: [agent], workspaces: [workspace] });
     await city.start();
     const run = () => city.host.blocks.scope({ agent_id: agent.id, workspace_id: workspace.id })
       .run_action({ block: "example", action: "check", payload: {} });

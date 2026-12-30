@@ -30,11 +30,9 @@ function create_client(command: Command): ResourceClient {
 }
 
 /** 收集并校验所有参数后一次写入，取消或任一无效字段都不会产生修改。 */
-async function configure_remote(command: Command): Promise<void> {
-  const options = read_options(command);
+export async function configure_remote(options: RemoteCommandOptions, client: ResourceClient): Promise<void> {
   if (options.public_url !== undefined && options.clear_public_url) throw new Error("--public-url and --clear-public-url are mutually exclusive");
   if (options.allowed_origins !== undefined && options.clear_allowed_origins) throw new Error("--allowed-origins and --clear-allowed-origins are mutually exclusive");
-  const client = create_client(command);
   const update: Parameters<typeof update_city_remote_config>[1] = {};
   if (options.clear_public_url) update.public_url = null;
   if (options.public_url !== undefined) update.public_url = normalize_remote_url(options.public_url);
@@ -57,9 +55,7 @@ async function configure_remote(command: Command): Promise<void> {
 }
 
 /** 地址先校验，再收集授权与签发；一次性明文只进入 SDK 编码，不另行输出。 */
-async function create_remote_code(command: Command): Promise<void> {
-  const options = read_options(command);
-  const client = create_client(command);
+export async function create_remote_code(options: RemoteCommandOptions, client: ResourceClient): Promise<void> {
   const candidate = options.public_url ?? read_city_remote_config(client.root_path).public_url;
   if (!candidate) throw new Error("Configure city remote configure --public-url <url> or provide city remote code --public-url <url>; no active binding is assumed");
   const public_url = normalize_remote_url(candidate);
@@ -87,7 +83,7 @@ export function register_city_remote_command(program: Command): void {
     .option("--allowed-origins <origins>", "逗号分隔的精确浏览器 Origins")
     .option("--clear-public-url", "移除保存的公开地址")
     .option("--clear-allowed-origins", "清空额外跨域来源")
-    .action((_options: unknown, command: Command) => configure_remote(command));
+    .action((_options: unknown, command: Command) => configure_remote(read_options(command), create_client(command)));
   common(remote.command("code").description("签发独立 Token 并只输出连接码；缺少授权参数时交互补齐"))
     .option("--public-url <url>", "仅本次连接码使用的地址，不修改保存配置")
     .option("--name <name>", "连接凭据名称")
@@ -101,5 +97,5 @@ export function register_city_remote_command(program: Command): void {
     .option("--records <scopes>", "可读取 Records 的 scope，逗号分隔；none 清空")
     .option("--expires-at <iso>", "含时区的到期日期")
     .option("--never-expires", "永不过期")
-    .action((_options: unknown, command: Command) => create_remote_code(command));
+    .action((_options: unknown, command: Command) => create_remote_code(read_options(command), create_client(command)));
 }

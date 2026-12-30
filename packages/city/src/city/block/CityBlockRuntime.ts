@@ -11,7 +11,7 @@
  */
 
 import { run_host_action } from "../../block/authoring/InstanceSecrets.js";
-import { create_block_town } from "@/block/core/BlockTown.js";
+import { create_block_downtown } from "@/block/core/BlockDowntown.js";
 import type { Hono } from "hono";
 import type { Agent, Group, Logger } from "@downcity/agent";
 import { EMPTY_TOOL_HOOK_SET, SESSION_TYPE_WORK, read_session_call_context, session_call_context } from "@downcity/type";
@@ -220,8 +220,8 @@ export class CityBlockRuntime implements BlockRuntimeHost {
       abort_signal: site.abort_signal ?? new AbortController().signal,
       label: `block:${block_id}`,
     });
-    // 只向 Block 交付普通资源能力；来源身份由 Town 在执行时校验。
-    const town = this.options.town ? create_block_town(this.options.town) : undefined;
+    // 只向 Block 交付普通资源能力；来源身份由 Downtown 在执行时校验。
+    const downtown = this.options.downtown ? create_block_downtown(this.options.downtown) : undefined;
     const directory = create_block_city_directory({ access: this.options.runtime_access, workspace, assert_execution_profile: (id, version) => this.execution_profiles.assert_owner(block_id, id, version) });
     // 只在内置 AI 实际选模时读取；带会话身份但运行时已卸载时，不能跳过会话的禁用或绑定。
     const resolve_ai_model = <P extends "image" | "asr" | "tts">(purpose: P) => {
@@ -232,7 +232,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
       return session.models.resolve(purpose);
     };
     const city = Object.freeze({
-      id: this.options.city_id, ...directory, ...(town ? { town } : {}), blocks: this.blocks_for(site),
+      id: this.options.city_id, ...directory, ...(downtown ? { downtown } : {}), blocks: this.blocks_for(site),
       ...(block_id === "ai" ? { resolve_ai_model } : {}),
     });
     return create_block_context({
@@ -520,7 +520,7 @@ export class CityBlockRuntime implements BlockRuntimeHost {
     return Object.freeze({
       request_confirmation: options.request_confirmation
         ? (title: string) => options.request_confirmation!(block_id, title, abort_signal) : undefined,
-      get town() { return options.town ? create_block_town(options.town) : undefined; },
+      get downtown() { return options.downtown ? create_block_downtown(options.downtown) : undefined; },
       block: Object.freeze({
         id: block_id,
         background: async <TResult>(operation: () => Promise<TResult>) => await this.with_record_execution(block_id, async () => await operation()),

@@ -1,4 +1,5 @@
 /** 真实 City、持久化与隔离处理器，IMAP 端口使用内存替身，不接触个人邮箱。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -55,7 +56,7 @@ test('同一邮箱共享只读连接，断线与重启按各自 UID 补读，暂
     t.mock.method(mail.received, 'connect', connect);
     agents = ['ada', 'ben'].map(id => new Agent({ id, model: new MockModelClient({ id: 'mock',
       generate: async () => { calls.push(id); return { text: 'ok' }; } }) }));
-    city = new City({ name: 'test', agents, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'test', path: root })],
+    city = new City({ downtown: fixture_downtown(), name: 'test', agents, storage: new LocalStorageProvider(root), workspaces: [new Workspace({ id: 'test', path: root })],
       blocks: [mail] }).host;
     await city.blocks.settled();
     await Promise.all(agents.map(agent => agent.subscriptions.list()));

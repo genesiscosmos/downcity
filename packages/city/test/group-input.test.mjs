@@ -1,5 +1,6 @@
 /** Group 单一循环的输入竞争回归：过期判断失效、整轮收齐、补充消息持久化。 */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Agent, Group, Session } from "@downcity/agent";
@@ -25,7 +26,7 @@ function wait_event(session, predicate) {
 
 /** 统一注册测试群聊与成员。 */
 async function create_group_session(accept, members) {
-  const city = new City({ name: "test", models: { decision: { source: "judge@town" } },
+  const city = new City({ downtown: fixture_downtown(), name: "test", models: { decision: { source: "judge@town" } },
     decision_client(selection) {
       assert.equal(selection.source, "judge@town");
       return { async decision({ state, questions }, signal) {

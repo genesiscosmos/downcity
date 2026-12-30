@@ -7,7 +7,7 @@
 
 import type { InteractionHost } from "../../block/authoring/InstanceSecrets.js";
 import type { Logger } from "@downcity/agent";
-import type { BlockTown } from "@/block/types/BlockTown.js";
+import type { BlockDowntown } from "@/block/types/BlockDowntown.js";
 import type { CityRuntimeAccess } from "@/city/types/CityRuntimeAccess.js";
 import type {
   CityBlockRegistration,
@@ -33,8 +33,8 @@ export interface CityBlockRuntimeOptions extends InteractionHost {
   readonly storage: StorageProvider;
   /** 由组合根选定的用户资料端口，不向 Block 暴露数据库。 */
   readonly user: import("./CityEnvironment.js").CityUserProfile;
-  /** City 提供的受限 Town 模型与 Service 路由；执行时由 Town 验证来源绑定。 */
-  readonly town?: BlockTown;
+  /** City 提供的受限 Downtown 模型与 Service 路由；执行时由 Downtown 验证来源绑定。 */
+  readonly downtown?: BlockDowntown;
   /** Block Runtime 所需的 City 内部事实源访问能力。 */
   readonly runtime_access: Pick<
     CityRuntimeAccess,

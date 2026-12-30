@@ -15,7 +15,7 @@ async function model_operation<T>(run: () => Promise<T>): Promise<T> {
 }
 
 export class ModelRequests {
-  constructor(private readonly models: ResourceHost['city']['town']['models']) {}
+  constructor(private readonly models: ResourceHost['city']['downtown']['models']) {}
 
   async resolve(model: ModelReference, binding_id?: string) {
     require_resource_value(is_model_reference(model), 'town_model_required');

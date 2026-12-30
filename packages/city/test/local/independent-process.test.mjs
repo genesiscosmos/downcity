@@ -1,3 +1,5 @@
+import { local_status, ensure_local_city, shutdown_local_city } from '../../bin/local/index.js';
+import { CityClient } from '../../../client/bin/index.js';
 /** 验证真正的启动方退出后，第二个进程能重新连接原实例；只使用临时目录。 */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -11,34 +13,34 @@ import { City } from '../../bin/index.js';
 
 test('local City survives launcher exit and accepts a new connection', async () => {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'dc-life-')));
-  const city = new City({ endpoint: root });
+  const city_client = new CityClient({ endpoint: root });
   try {
     const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
-      import { City } from './bin/index.js';
-      const city = new City();
-      try {
-        await city.start();
-        console.log(JSON.stringify({ launcher: process.pid, status: await city.status() }));
-      } finally { await city.close(); }
+      import { ensure_local_city, local_status, local_endpoint } from './bin/local/index.js';
+      const root = local_endpoint();
+      await ensure_local_city(root);
+      console.log(JSON.stringify({ launcher: process.pid, status: await local_status(root) }));
     `], { cwd: new URL('../../', import.meta.url), env: { ...process.env, DC_PLATFORM_ROOT: root }, timeout: 40000 });
     const { launcher, status } = JSON.parse(stdout.trim().split('\n').at(-1));
     assert.equal(status.state, 'ready');
     assert.notEqual(status.pid, launcher);
-    await city.start(async () => { throw new Error('Unexpected replacement process'); });
-    assert.deepEqual(await city.status(), status);
+    const city = await city_client.city();
+    assert.deepEqual(await local_status(root), status);
     assert.deepEqual(await city.workspaces.catalog(), []);
     assert.deepEqual(await city.agents.import_candidates(), []);
     await assert.rejects(city.agents.import_existing([]), /Expected Agent IDs/);
-    assert.deepEqual(await city.town.local.list(), { items: [], partial: false });
-    await assert.rejects(city.town.local.save({ channels: [] }), /local_downtown_invalid_config/);
-    await assert.rejects(city.town.local.remove('missing', 1), /local_downtown_conflict/);
+    const { deployment, ...imports } = await city.model_imports.local.list();
+    assert.deepEqual(imports, { items: [], partial: false, issues: [] });
+    assert.match(deployment.downtown_id, /^local:/);
+    await assert.rejects(city.model_imports.local.save({ channels: [] }), /local_downtown_invalid_config/);
+    await assert.rejects(city.model_imports.local.remove('missing', 1), /local_downtown_conflict/);
     const catalog = await city.blocks.builtin_catalog();
     assert.ok(catalog.some(entry => entry.block.name === 'interaction' && entry.status === 'ready'));
     await assert.rejects(city.blocks.invoke('not-registered', 'workspace.snapshot'));
-    assert.deepEqual(await city.town.recent_models(), []);
-    const peer = new City({ endpoint: root });
+    assert.deepEqual(await city.model_imports.recent_models(), []);
+    const peer_client = new CityClient({ endpoint: root });
     try {
-      await peer.start(async () => { throw new Error('Unexpected replacement process'); });
+      const peer = await peer_client.city();
       await check_source_renderer(root, city, peer);
       // 客户端的文件访问依据必须跟随另一条连接的登记和撤销，不依赖窗口刷新。
       const directory = await mkdtemp(path.join(root, 'project-'));
@@ -86,26 +88,26 @@ test('local City survives launcher exit and accepts a new connection', async () 
 
       const town_notice = Promise.withResolvers();
       const stop_town = await peer.watch(town_notice.resolve, town_notice.reject);
-      const connections = city.town.connections;
+      const connections = city.model_imports.connections;
       const { downtown_id: id, revision } = await connections.add({ url: 'https://example.invalid', name: 'Example' });
       const town_deadline = setTimeout(() => town_notice.reject(new Error('Missing Town notification')), 5000);
       try {
         assert.deepEqual(await town_notice.promise, { event: 'resource', change: { kind: 'town', id, operation: 'created', revision: String(revision) } });
       } finally { clearTimeout(town_deadline); stop_town(); }
-      const current = async () => (await peer.town.connections.list({ include_removed: true })).find(item => item.downtown_id === id);
+      const current = async () => (await peer.model_imports.connections.list({ include_removed: true })).find(item => item.downtown_id === id);
       assert.deepEqual(await connections.accounts(id), []);
       await assert.rejects(connections.select_account(id, 'missing', revision), { code: 'validation_error' });
       await assert.rejects(connections.logout(id, revision + 1), { code: 'dependency_conflict' });
       assert.equal((await current()).revision, revision);
       await connections.remove(id, revision);
-      await assert.rejects(peer.town.connections.current(id), { code: 'resource_not_found' });
-      await assert.rejects(peer.town.connections.providers(id), { code: 'resource_not_found' });
-      await assert.rejects(peer.town.connections.resources(id, 'credits'), { code: 'resource_not_found' });
-      await assert.rejects(peer.town.connections.login(id, 'email'), { code: 'resource_not_found' });
-      await assert.rejects(peer.town.connections.login_result('missing'), { code: 'resource_not_found' });
-      await assert.rejects(peer.town.connections.continue_login('missing', {}), { code: 'resource_not_found' });
-      await peer.town.connections.cancel_login('missing');
-      await peer.town.connections.cancel_logins('test-window');
+      await assert.rejects(peer.model_imports.connections.current(id), { code: 'resource_not_found' });
+      await assert.rejects(peer.model_imports.connections.providers(id), { code: 'resource_not_found' });
+      await assert.rejects(peer.model_imports.connections.resources(id, 'credits'), { code: 'resource_not_found' });
+      await assert.rejects(peer.model_imports.connections.login(id, 'email'), { code: 'resource_not_found' });
+      await assert.rejects(peer.model_imports.connections.login_result('missing'), { code: 'resource_not_found' });
+      await assert.rejects(peer.model_imports.connections.continue_login('missing', {}), { code: 'resource_not_found' });
+      await peer.model_imports.connections.cancel_login('missing');
+      await peer.model_imports.connections.cancel_logins('test-window');
       await assert.rejects(connections.accounts(id));
       await assert.rejects(connections.rename(id, 'Stale', revision), { code: 'dependency_conflict' });
       await connections.rename(id, 'Renamed', (await current()).revision);
@@ -123,14 +125,14 @@ test('local City survives launcher exit and accepts a new connection', async () 
       assert.equal(agent.summary.agent_id, agent.id);
       assert.equal('instruction' in agent.summary, false);
       assert.equal(await peer.agents.exists(agent.id), true);
-      assert.ok(Array.isArray((await peer.town.models.list({ refresh: true })).items));
-      assert.ok(Array.isArray((await peer.town.services.list()).items));
-      await assert.rejects(peer.town.change_model({ purpose: "chat" }, null));
-      await assert.rejects(peer.town.change_model({ purpose: "chat", selection: undefined }, undefined));
+      assert.ok(Array.isArray((await peer.downtown.ai.list({ refresh: true })).items));
+      assert.ok(Array.isArray((await peer.downtown.services.list()).items));
+      await assert.rejects(peer.model_imports.change_model({ purpose: "chat" }, null));
+      await assert.rejects(peer.model_imports.change_model({ purpose: "chat", selection: undefined }, undefined));
       for (const scope of [null, agent.id]) {
-        const before = await city.town.get_model_set(scope);
-        await peer.town.change_model({ purpose: 'chat', selection: undefined }, scope);
-        assert.deepEqual(await city.town.get_model_set(scope), before);
+        const before = await city.model_imports.get_model_set(scope);
+        await peer.model_imports.change_model({ purpose: 'chat', selection: undefined }, scope);
+        assert.deepEqual(await city.model_imports.get_model_set(scope), before);
       }
       const scope = { name: 'Temporary', all_agents: false, agent_ids: [agent.id], expires_at: null };
       const issued = await city.config.tokens.create(scope);
@@ -203,13 +205,12 @@ test('local City survives launcher exit and accepts a new connection', async () 
       assert.equal((await peer.agents.deletion.result(agent.id, operation_id)).operation?.operation_id, operation_id);
       assert.equal(await peer.agents.exists(agent.id), false);
       assert.equal(await peer.agents.get(agent.id), null);
-    } finally { await peer.close(); }
+    } finally { await peer_client.close(); }
   } finally {
-    await city.stop();
-    await city.close();
-    const probe = new City({ endpoint: root });
-    try { assert.equal((await probe.status()).state, 'offline'); }
-    finally { await probe.close(); }
+    await city_client.close();
+    const active = await local_status(root);
+    if (active.state === 'ready') await shutdown_local_city(root, active.instance_id);
+    assert.equal((await local_status(root)).state, 'offline');
     await rm(root, { recursive: true, force: true });
   }
 });

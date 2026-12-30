@@ -113,3 +113,15 @@ export async function stop_local_city(root_path: string, existing?: LocalHostCli
     }
   } finally { if (!existing) await client?.close(); }
 }
+
+/** 显式本机管理入口；普通 CityClient 永远不调用启动器。 */
+export async function ensure_local_city(root_path: string, launcher?: (root_path: string) => Promise<void>) {
+  const connection = await connect_local_city(root_path, launcher);
+  await connection.close();
+}
+
+/** 只停止调用者已核对的实例，防止停止同一根目录下的后继宿主。 */
+export async function shutdown_local_city(root_path: string, expected_instance: string) {
+  if (!expected_instance) throw new Error('Expected City instance identity');
+  await stop_local_city(root_path, undefined, expected_instance);
+}

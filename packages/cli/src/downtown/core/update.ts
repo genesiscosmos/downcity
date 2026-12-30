@@ -8,10 +8,9 @@
  */
 
 import { existsSync, readFileSync } from "node:fs";
-import { chmod, cp, lstat, mkdir, readFile, rm, symlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import os from "node:os";
 
 const CLI_PACKAGE_NAME = "downcity";
 
@@ -25,15 +24,8 @@ export async function updateCli(cwd = process.cwd()): Promise<{
   const workspaceRoot = findDowncityWorkspaceRoot(cwd);
 
   if (workspaceRoot) {
-    await run(resolve_command_name("pnpm"), ["-C", "packages/cli", "build"], workspaceRoot);
-    const deploy_dir = path.join(os.tmpdir(), `downcity-cli-deploy-${Date.now()}`);
-    await run(
-      resolve_command_name("pnpm"),
-      ["--filter", CLI_PACKAGE_NAME, "deploy", "--legacy", deploy_dir],
-      workspaceRoot,
-    );
-    await installCliDeployGlobally(deploy_dir, workspaceRoot);
-    await rm(deploy_dir, { recursive: true, force: true });
+    // 复用仓库的依赖构建和四个入口安装规则，避免自更新再次绑定已移除的入口。
+    await run(resolve_command_name("pnpm"), ["build:cli"], workspaceRoot);
     return {
       mode: "workspace",
       version: await readInstalledCliVersion(),
@@ -52,76 +44,14 @@ export async function updateCli(cwd = process.cwd()): Promise<{
  */
 export async function readInstalledCliVersion(): Promise<string> {
   try {
-    const global_paths = await resolveGlobalCliPaths(process.cwd());
-    const package_json = JSON.parse(await readFile(path.join(global_paths.package_dir, "package.json"), "utf8")) as {
+    const modules = (await capture(resolve_command_name("npm"), ["root", "-g"], process.cwd())).trim();
+    const package_json = JSON.parse(await readFile(path.join(modules, CLI_PACKAGE_NAME, "package.json"), "utf8")) as {
       version?: string;
     };
     return String(package_json.version ?? "unknown");
   } catch {
     return "unknown";
   }
-}
-
-/**
- * 将 pnpm deploy 的 CLI 产物安装到全局 CLI 位置。
- */
-async function installCliDeployGlobally(deploy_dir: string, cwd: string): Promise<void> {
-  const global_paths = await resolveGlobalCliPaths(cwd);
-
-  // 关键点（中文）：绕开 npm install -g 本地目录，避免 npm 11 Arborist 对本地包的崩溃。
-  await mkdir(global_paths.global_modules, { recursive: true });
-  await mkdir(global_paths.global_bin, { recursive: true });
-  await rm(global_paths.package_dir, { recursive: true, force: true });
-  await cp(deploy_dir, global_paths.package_dir, { recursive: true, force: true });
-  await chmod(global_paths.city_entry, 0o755);
-  await chmod(global_paths.city_entry, 0o755);
-
-  await recreateSymlink(global_paths.city_bin, "../lib/node_modules/downcity/bin/city/index.js");
-  await recreateSymlink(global_paths.city_bin, "../lib/node_modules/downcity/bin/city/index.js");
-}
-
-/**
- * 解析 npm 全局目录下的 CLI 安装位置。
- */
-async function resolveGlobalCliPaths(cwd: string): Promise<{
-  npm_prefix: string;
-  global_modules: string;
-  global_bin: string;
- package_dir: string;
- city_entry: string;
- city_bin: string;
-}> {
-  const npm_prefix = (await capture(resolve_command_name("npm"), ["prefix", "-g"], cwd)).trim();
-  const global_modules = path.join(npm_prefix, "lib", "node_modules");
-  const global_bin = path.join(npm_prefix, "bin");
-  const package_dir = path.join(global_modules, "downcity");
-
-  return {
-    npm_prefix,
-    global_modules,
-    global_bin,
-   package_dir,
-   city_entry: path.join(package_dir, "bin", "city", "index.js"),
-   city_bin: path.join(global_bin, "city"),
- };
-}
-
-/**
- * 重新创建全局命令链接。
- */
-async function recreateSymlink(link_path: string, target_path: string): Promise<void> {
-  try {
-    const stat = await lstat(link_path);
-    if (stat.isDirectory()) {
-      await rm(link_path, { recursive: true, force: true });
-    } else {
-      await rm(link_path, { force: true });
-    }
-  } catch {
-    // 链接不存在是正常路径。
-  }
-
-  await symlink(target_path, link_path);
 }
 
 /**

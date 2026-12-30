@@ -1,9 +1,9 @@
 /**
- * City：Workspace、Town 与统一 transport 的资源容器。
+ * City：Workspace、Downtown 与统一 transport 的资源容器。
  *
  * City 不创建 Agent 或 Session。应用创建 Agent 后通过 `city.agents.add(agent)` 加入
  * 当前容器；City 持有 Block 唯一实例、配置投影与生命周期，并管理 Agent 集合、
- * Workspace/Town 资源和统一 transport。
+ * Workspace/Downtown 资源和统一 transport。
  */
 
 import { LocalStorageProvider } from "../../workspace/storage/LocalStorageProvider.js";
@@ -11,7 +11,7 @@ import { SubscriptionRuntime } from "../../hooks/SubscriptionRuntime.js";
 import { CityClock } from "../../clock/Clock.js";
 import { Agent, Group } from "@downcity/agent";
 import { create_city_user } from "../block/CityLocalUser.js";
-import { Town } from "@/town/Town.js";
+import type { DowntownRuntime } from "../types/DowntownRuntime.js";
 import { create_shell_completion_handler } from "./ShellCompletionBridge.js";
 import { CityBlockRuntime } from "@/city/block/CityBlockRuntime.js";
 import { AiBlock } from "@/city/block/builtin/AiBlock.js";
@@ -110,8 +110,8 @@ export class CityCore implements CityRuntime {
   /** 同一 Workspace 的切换队列，不阻塞其他 Workspace。 */
   private readonly workspace_transitions = new Map<string, Promise<WorkspaceRuntime>>();
 
-  /** City 的多 Downtown 连接与统一资源路由入口。 */
-  readonly town: Town;
+  /** 宿主注入的模型与服务能力，不持有连接管理权。 */
+  readonly downtown: DowntownRuntime;
 
   /** 宿主提供的按需 Workspace 创建能力。 */
   private readonly resolve_workspace?: CityRuntimeOptions["resolve_workspace"];
@@ -149,16 +149,16 @@ export class CityCore implements CityRuntime {
     this.model_defaults = read_model_overrides(models);
   }
 
-  /** 优先使用宿主工厂，默认沿用 Town 的执行能力检查和来源授权。 */
+  /** 优先使用宿主工厂，默认沿用 Downtown 的执行能力检查和来源授权。 */
   decision_client(selection: PurposeModel<'decision'>): DecisionModel {
     if (this.create_decision_client) return this.create_decision_client(selection);
     const model = parse_model_source(selection.source);
-    return { decision: (input, signal) => this.town.models.decision({ model, binding_id: selection.binding_id, input: { ...input }, signal }) };
+    return { decision: (input, signal) => this.downtown.models.decision({ model, binding_id: selection.binding_id, input: { ...input }, signal }) };
   }
 
-  /** 未注入独立对话解析器的 Agent 使用 City 的 Town。 */
+  /** 未注入独立对话解析器的 Agent 使用 City 的 Downtown。 */
   chat_client(selection: PurposeModel<'chat'>) {
-    return this.town.models.client(parse_model_source(selection.source), { binding_id: selection.binding_id });
+    return this.downtown.models.client(parse_model_source(selection.source), { binding_id: selection.binding_id });
   }
 
   /** 调用项目内的非交互读取，重验实例、项目和调用权限，不伪造会话审批。 */
@@ -198,7 +198,7 @@ export class CityCore implements CityRuntime {
   private readonly workspace_binding: CityOptions["workspace_binding"];
   private readonly open_sessions: import("../types/CityEnvironment.js").CityPersistence["sessions"];
 
-  constructor(options: CityOptions = {}) {
+  constructor(options: CityOptions, downtown: DowntownRuntime) {
     this.create_decision_client = options.decision_client;
     this.model_defaults = read_model_overrides(options.models ?? {});
     this.window_policy = read_context_window(options.context_window);
@@ -207,7 +207,7 @@ export class CityCore implements CityRuntime {
     this.city_id = options.city_id ?? `city_${globalThis.crypto.randomUUID()}`;
     if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u.test(this.city_id)) throw new TypeError("Invalid city_id");
     this.storage = options.storage || new MemoryStorageProvider();
-    this.town = new Town(this.city_id, options.town);
+    this.downtown = downtown;
     this.runtime_access = Object.freeze({
       get_agent: (agent_id) => this.get_agent(agent_id),
       list_agents: () => this.list_agents(),
@@ -250,7 +250,7 @@ export class CityCore implements CityRuntime {
       city_id: this.city_id,
       storage: this.storage,
       user: options.persistence?.user ?? create_city_user(this.storage),
-      town: this.town,
+      downtown: { ai: this.downtown.models, services: this.downtown.services },
       runtime_access: this.runtime_access,
       ...(options.block_host ? { host: options.block_host } : {}),
     });
@@ -396,7 +396,7 @@ export class CityCore implements CityRuntime {
       read_action: this.read_project_action.bind(this),
       blocks: () => this.blocks.snapshots(),
       groups: () => this.groups.list(),
-      services: async () => (await this.town.services.list()).items,
+      services: async () => (await this.downtown.services.list()).items,
       create_agent: identity => this.register_agent(identity),
     });
     this.rpc_transport = new CityRPC(this.runtime_access, runtime_options.rpc);
@@ -745,8 +745,8 @@ export class CityCore implements CityRuntime {
         // Session 停止后再清理 Block；失败实例依然可能需要 Workspace 和 Storage。
         results.push(...await Promise.allSettled([this.block_runtime.dispose()]));
         assert_settled();
-        // Town 只释放 City 自己的注册视图，Downtown 客户端仍由宿主最终 dispose。
-        results.push(...await Promise.allSettled([this.town.close()]));
+        // 只释放 City 自己的注册视图，Downtown 客户端仍由宿主最终 dispose。
+        results.push(...await Promise.allSettled([this.downtown.close()]));
         assert_settled();
         results.push(...await Promise.allSettled([...this.workspaces_by_id.values()].map(async (workspace) => {
           await workspace.dispose();

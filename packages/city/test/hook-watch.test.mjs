@@ -1,4 +1,5 @@
 /** 通过一个非内置、无日志的 Block 验证观察、串行与跨规则调度；不连接外部服务。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -37,7 +38,7 @@ test("Block 来源按声明绑定，同规则有序、其他规则并行，模�
   const model = new MockModelClient({ id: "local", generate: async () => ({ text: "ok" }) });
   const agent = new Agent({ id: "host", model });
   const storage = new LocalStorageProvider(root);
-  const city = new City({ name: "store", agents: [agent], storage,
+  const city = new City({ downtown: fixture_downtown(), name: "store", agents: [agent], storage,
     workspaces: [new Workspace({ id: "demo", path: root })], blocks: [inventory],
     runtime: { program_executor: async ({ data }) => {
       calls.push(data.id);
@@ -120,7 +121,7 @@ test("替换和停用共享程序须核对当前固定版本的引用", async t 
   const root = await mkdtemp(join(tmpdir(), "hook-impact-"));
   const owner = new Agent({ id: "owner" });
   const other = new Agent({ id: "other" });
-  const city = new City({ name: "shared", agents: [owner, other], workspaces: [new Workspace({ id: "demo", path: root })],
+  const city = new City({ downtown: fixture_downtown(), name: "shared", agents: [owner, other], workspaces: [new Workspace({ id: "demo", path: root })],
     storage: new LocalStorageProvider(root) }).host;
   t.after(async () => { await city.close(); await rm(root, { recursive: true, force: true }); });
   await city.blocks.settled();

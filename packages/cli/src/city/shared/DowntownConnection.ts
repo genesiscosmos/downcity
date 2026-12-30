@@ -8,6 +8,7 @@
  * - CLI 命令装配统一放在 `src/command/DowntownCommand.ts`，本模块只保留状态与登录流程。
  */
 
+import { tui_login_terminal } from '../tui/LoginTerminal.js';
 import { revoke_saved_user_session } from "./DowntownUserCredentials.js";
 import { emitCliBlock, emitCliList } from "@/shared/CliReporter.js";
 import { printResult } from "@/city/utils/cli/CliOutput.js";
@@ -296,6 +297,7 @@ export async function run_downtown_login_command(params: {
   const state = read_downcity_config();
   const downtown_url = resolve_selected_downtown_url(state);
   const session = await perform_downtown_user_login({
+    terminal: tui_login_terminal,
     downtown_url,
   });
   if (!session) {

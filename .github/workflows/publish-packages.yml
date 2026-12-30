@@ -48,6 +48,12 @@ jobs:
           rg --version
       - name: Install standalone workspace
         run: pnpm install --frozen-lockfile
+      - name: Verify native CLI with the runner Go toolchain
+        working-directory: go
+        run: |
+          go version
+          go test ./...
+          go vet ./...
       - name: Check release tools and lockfile
         run: pnpm release:check
       - name: Build, typecheck and audit all packages

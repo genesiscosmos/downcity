@@ -1,5 +1,6 @@
 /** Agent 首页回归：使用编译后的页面和真实列表组件，隔离终端与持久化。 */
 import { DowntownAccount } from "@downcity/downtown";
+import { CityClient } from "@downcity/client";
 import { LocalHostClient } from "@downcity/city/local";
 import { prepare_agent_chat } from "../bin/city/agent/setup/FirstChat.js";
 import { select_chat_entry } from "../bin/city/resources/ChatEntrySelection.js";
@@ -107,7 +108,7 @@ test("窄屏帮助页滚到底后能立即向上滚动一行", () => {
 /** 用已连接的模拟宿主验证真正的 ResourceClient 与 Town 目录调用，禁止外部请求。 */
 function mock_host(ctx, dispatch) {
   const calls = [];
-  ctx.mock.method(LocalHostClient, "connect", async () => ({
+  const host = async () => ({
     state: { owner: "desktop", instance_id: "demo", rpc_host: "127.0.0.1", rpc_port: 15314 },
     capabilities: [],
     async call(method, input) {
@@ -115,6 +116,16 @@ function mock_host(ctx, dispatch) {
       return dispatch(method, input);
     },
     async close() {},
+  });
+  ctx.mock.method(LocalHostClient, "inspect", host);
+  ctx.mock.method(LocalHostClient, "connect", host);
+  ctx.mock.method(CityClient.prototype, "city", async () => ({
+    mode: "local",
+    agents: { ref: agent => ({ sessions: { async create(options) {
+      const input = { agent, ...options };
+      calls.push(["session.create", input]);
+      return (await dispatch("session.create", input)).session;
+    } } }) },
   }));
   return calls;
 }
@@ -126,6 +137,7 @@ const models = ["A", "B"].map((source_name) => ({
 
 test("首次保存后取消启动：只创建一次，返回原 Agent，无 Session 或隐式连接", async (ctx) => {
   const { actions, screens, runtime } = setup_home(ctx, "zh");
+  const inspect = ctx.mock.method(LocalHostClient, "inspect", async () => null);
   const connect = ctx.mock.method(LocalHostClient, "connect", async () => null);
   ctx.mock.method(runtime, "text", async () => "Ada");
   actions.push("create", "start", undefined, undefined);
@@ -136,7 +148,8 @@ test("首次保存后取消启动：只创建一次，返回原 Agent，无 Sess
   const result = await new ResourceClient().call("agent.list");
   assert.equal(result.data.total, 1);
   assert.equal(result.data.items[0].model, null);
-  assert.equal(connect.mock.callCount(), 5);
+  assert.equal(inspect.mock.callCount(), 1);
+  assert.equal(connect.mock.callCount(), 4);
 });
 
 test("首次聊天显式选择同名模型的来源并新建私有 Chat，不登记项目或自动发送", async (ctx) => {
@@ -155,7 +168,7 @@ test("首次聊天显式选择同名模型的来源并新建私有 Chat，不登
   assert.equal(entry.workspace_id, "agent-main:ada");
   assert.deepEqual(calls.map(([method]) => method), ["agent.get", "town.models", "agent.update", "session.create"]);
   assert.deepEqual(calls[2][1], { id: "ada", model: models[1].model, if_revision: "original" });
-  assert.deepEqual(calls[3][1], { agent: "ada", type: "chat", kind: "cli" });
+  assert.deepEqual(calls[3][1], { agent: "ada", type: "chat", kind: "cli", workspace_id: undefined });
 });
 
 test("模型目录为空：确认保存用户输入的来源后刷新，取消选模型不改 Agent", async (ctx) => {

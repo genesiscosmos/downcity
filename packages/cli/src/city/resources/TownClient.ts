@@ -1,5 +1,5 @@
-/** CLI Town 管理客户端：在线固定 owner；离线取得独占租约后使用临时 Town，不启动 City。 */
-import { Town, read_city_host_state } from "@downcity/city";
+/** CLI 管理客户端：在线固定 owner；离线在独占租约下复用宿主的服务绑定。 */
+import { read_city_host_state } from "@downcity/city";
 import { LocalHostClient, ResourceError, RootLease, resolve_resource_root, create_local_data, LocalTownHost } from "@downcity/city/local";
 
 /** 单个操作范围内固定 owner 实例；读取响应分块期间不重新发现或隐式重发。 */
@@ -13,15 +13,13 @@ export async function with_cli_town<T>(root: string | undefined, operation: (cal
   const lease = RootLease.acquire_write(root_path);
   let data: ReturnType<typeof create_local_data> | undefined;
   let host: LocalTownHost | undefined;
-  let town: Town | undefined;
+  let binding: Awaited<ReturnType<LocalTownHost["open"]>> | undefined;
   try {
     if (await read_city_host_state(root_path)) throw new ResourceError("host_unreachable", "City became active; retry through its owner", 5);
     data = create_local_data(root_path);
     data.town_connections.migrate();
     host = new LocalTownHost(data);
-    town = new Town("cli_management", host.options);
-    host.attach(town);
-    await host.local?.restore();
+    binding = await host.open();
     const dispatcher = host;
     return await operation(async (method, input = {}, signal) => {
       signal?.throwIfAborted();
@@ -38,7 +36,7 @@ export async function with_cli_town<T>(root: string | undefined, operation: (cal
     });
   } finally {
     try { await host?.close_responses(); }
-    finally { try { await town?.close(); } finally { try { await host?.dispose(); } finally { data?.database.close(); lease.release(); } } }
+    finally { try { await binding?.close(); } finally { try { await host?.dispose(); } finally { data?.database.close(); lease.release(); } } }
   }
 }
 

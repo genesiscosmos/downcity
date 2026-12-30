@@ -1,4 +1,5 @@
 /** 跨层会话窗口策略。用真实 Session 和本地模型流验证普通请求、摘要与本地配置。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -28,7 +29,7 @@ function model_client(id, on_request = () => {}) {
 }
 
 test("最近的显式策略生效，独立选模、新旧会话和其他 Agent 各自继承", async () => {
-  const city = new City({ name: "test", context_window: 272_000 }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", context_window: 272_000 }).host;
   try {
     const agent = city.agents.add(new Agent({ id: "writer", model: model_client("default"), resolve_model: ({ id }) => model_client(id) }));
     const other = city.agents.add(new Agent({ id: "reader", model: model_client("default") }));
@@ -70,7 +71,7 @@ test("最近的显式策略生效，独立选模、新旧会话和其他 Agent �
 });
 
 test("当前 Turn 保留 1M 快照，City 降至 272K 后下一轮先压缩 600K 历史", async () => {
-  const city = new City({ name: "test" }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test" }).host;
   const calls = [];
   const model = model_client("default", call => {
     calls.push(JSON.stringify(call.messages));
@@ -96,7 +97,7 @@ test("本地 City 与 Agent 分开保存，窗口更新不解析模型或覆盖�
   const root = await mkdtemp(path.join(os.tmpdir(), "city-session-window-"));
   const store = new ResourceStore(root, true, false);
   const settings = new LocalSettingRepository(store.database);
-  const city = new City({ name: "test" }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test" }).host;
   const changes = [];
   const service = new ResourceService({ root_path: root, agents: store.agents, coordinator: new ResourceCoordinator(),
     immutable: false, workspaces: store.workspaces, agent_references: async () => [],

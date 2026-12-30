@@ -1,4 +1,5 @@
 /** 在无网络的临时 City 中验证 Agent 删除先收口真实会话，再移除自有存储。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -26,7 +27,7 @@ test("deletion stops both active Sessions with Blocks loaded and preserves a sam
   const agent = new Agent({ id: "target", model });
   const workspace = new Workspace({ id: "shared", path: root, data_root_path: path.join(root, "workspace_runtime") });
   const messenger = new MessengerBlock();
-  const city = new City({ block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), block_host: { channel_instances: new WeakSet([messenger]) }, name: "test", storage: new LocalStorageProvider(root), agents: [agent], workspaces: [workspace] }).host;
   let service;
   try {
     await city.blocks.add(new TaskBlock());

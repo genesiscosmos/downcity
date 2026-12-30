@@ -34,7 +34,7 @@ export async function apply_session_settings(host: NonNullable<ResourceDependenc
       const current = session.models.get('chat');
       const binding_id = config.source === '@agent' ? agent.model?.binding_id
         : current?.source === format_model_source(reference) ? current.binding_id : undefined;
-      const entry = await host.city.town.models.resolve(reference, { binding_id });
+      const entry = await host.city.downtown.models.resolve(reference, { binding_id });
       if (binding_id !== undefined && entry.binding_id !== binding_id) throw new ResourceError('dependency_conflict', 'Model account changed', 4);
       require_resource_value(supports_model_purpose('chat', entry.modalities), 'Model unavailable');
       const effort = config.params?.reasoning_effort;

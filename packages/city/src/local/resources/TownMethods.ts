@@ -1,7 +1,7 @@
 /** Town 本机管理协议。仅声明可传输的路径和位置参数，不导入宿主或持有连接。 */
 import { named_methods } from '../../city/transport/MethodBinding.js';
 import type { ArgumentNames } from './DirectoryQueries.js';
-import type { Town } from '../../town/Town.js';
+import type { DowntownRuntime } from '../../city/types/DowntownRuntime.js';
 
 /** 目录查询允许按来源过滤；服务调用和流操作要求明确的来源。 */
 export const town_models = 'town.models';
@@ -9,8 +9,8 @@ export const town_services = 'town.services';
 export const town_calls = ['town.service', 'town.openapi', 'town.call.open', 'town.call.next', 'town.call.cancel'] as const;
 export const town_capabilities = [town_models, town_services, ...town_calls] as const;
 export const discovery = {
-  [town_models]: (town: Town, refresh: boolean) => town.models.list({ refresh }),
-  [town_services]: (town: Town) => town.services.list(),
+  [town_models]: (town: Pick<DowntownRuntime, 'models'>, refresh: boolean) => town.models.list({ refresh }),
+  [town_services]: (town: Pick<DowntownRuntime, 'services'>) => town.services.list(),
 };
 
 /** 连接变更在宿主执行版本检查。SDK 不返回宿主内部使用的连接快照。 */

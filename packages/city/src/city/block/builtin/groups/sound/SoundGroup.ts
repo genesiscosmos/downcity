@@ -3,7 +3,7 @@
  *
  * 关键点（中文）
  * - 三个动作：`sound.models`、`sound.asr`、`sound.tts`；读模型是 read，转写与合成是 write。
- * - 语音 AI 通过 BlockContext.city.town 按结构化模型引用路由；本地音频读取以当前 Workspace 为根。
+ * - 语音 AI 通过 BlockContext.city.downtown 按结构化模型引用路由；本地音频读取以当前 Workspace 为根。
  * - `tts` 只返回已落盘的本地音频路径，不注入 Agent 消息。
  * - `asr` 同时服务模型调用与其它 block 的程序化调用（例如 chat 入站音频自动转写），
  *   因此不再需要单独的非模型侧动作或 `invoke` 入口。
@@ -12,7 +12,7 @@ import { downtown_model_schema } from "../../model-reference.js";
 import { same_model, type DowntownModelReference } from "@downcity/type";
 import { public_ai_models, select_ai_model } from "../../AiModels.js";
 import { z } from "zod";
-import { create_action, type BlockContext, type BlockJsonValue, type BlockTown } from "@/block/index.js";
+import { create_action, type BlockContext, type BlockJsonValue, type BlockDowntown } from "@/block/index.js";
 import type { TownModelEntry, TownModelList } from "@/index.js";
 import type {
   SoundAsrResult,
@@ -29,12 +29,12 @@ import {
 import { localize_sound_result } from "./runtime/SoundResultStorage.js";
 import { action_result, CityActionError } from "../../ActionResult.js";
 
-/** 语音动作仅使用 Town，不能隐式切换 Downtown 或账户。 */
-function require_sound_models(context: BlockContext): BlockTown["models"] {
-  if (!context.city.town) {
-    throw new CityActionError({ code: "unsupported_action", message: "sound actions require City Town model routing." });
+/** 语音动作仅使用 Downtown，不能隐式切换 Downtown 或账户。 */
+function require_sound_models(context: BlockContext): BlockDowntown["ai"] {
+  if (!context.city.downtown) {
+    throw new CityActionError({ code: "unsupported_action", message: "sound actions require City Downtown model routing." });
   }
-  return context.city.town.models;
+  return context.city.downtown.ai;
 }
 
 /** 只读取实际支持语音能力的模型，保留每个来源失败状态。 */

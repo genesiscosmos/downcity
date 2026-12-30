@@ -93,8 +93,9 @@ test("Agent 和工作区列表保留完整 ID；空目录与筛选无结果的�
 
 test("已确认的宿主仅返回公开摘要；详细模式显示能力且释放客户端", async (ctx) => {
   let closed = false;
-  ctx.mock.method(LocalHostClient, "connect", async () => ({
+  ctx.mock.method(LocalHostClient, "inspect", async () => ({
     state: { pid: 123, owner: "desktop", instance_id: "example", started_at: "2026-01-01T00:00:00Z", rpc_host: "::1", rpc_port: 15314, management_endpoint: "internal-only" },
+    runtime: { version: "fixture", protocol: 2, session: 1, interaction: 2, compatible: true, build_differs: false },
     capabilities: ["agent.list"], close: async () => { closed = true; },
   }));
   const result = await read_host_status("/example", new AbortController().signal);

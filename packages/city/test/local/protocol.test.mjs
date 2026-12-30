@@ -1,3 +1,4 @@
+import { CityClient } from '../../../client/bin/index.js';
 /** 协议在业务请求之前判定；诊断和构建差异不应造成误启动或自动重放。 */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -44,8 +45,8 @@ test('missing WebSocket contract rejects before sending any RPC', async () => {
   let calls = 0;
   server.on('connection', peer => peer.on('message', () => calls++));
   await once(server, 'listening');
-  const city = new City({ endpoint: `http://127.0.0.1:${server.address().port}` });
-  try { await assert.rejects(city.start(), { code: 'protocol_incompatible' }); }
+  const city = new CityClient({ endpoint: `http://127.0.0.1:${server.address().port}` });
+  try { await assert.rejects(city.city(), { code: 'protocol_incompatible' }); }
   finally { await city.close(); await new Promise(resolve => server.close(resolve)); }
   assert.equal(calls, 0);
 });

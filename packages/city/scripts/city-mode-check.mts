@@ -1,22 +1,17 @@
-/** Compile-only consumer contract for ownership and dynamic endpoint narrowing. */
-import { City } from '../bin/index.js';
-declare const endpoint: string;
-const owner = new City({ name: 'embedded' });
-owner.host;
-owner.models;
-const local = new City({ endpoint: '/tmp/example' });
-local.watch;
-local.stop;
-// @ts-expect-error A connection does not own the host.
-local.host;
-const remote = new City({ endpoint: 'https://example.com' });
-// @ts-expect-error A remote client cannot shut down the host.
-remote.stop();
-// @ts-expect-error Local management is unavailable remotely.
-remote.watch;
-// @ts-expect-error Model registration belongs to the owner.
-remote.models;
-const target = new City({ endpoint });
-// @ts-expect-error An arbitrary string is not necessarily a directory.
-target.stop();
-if (target.mode === 'local') target.stop();
+/** Ownership is determined by the constructor, never by endpoint inference. */
+import { City, type CityAPI } from '../bin/index.js';
+import type { Downtown } from '@downcity/downtown';
+declare const downtown: Downtown;
+const owner: CityAPI = new City({ downtown });
+new City({ name: 'embedded', downtown }).models;
+owner.downtown.ai.list();
+// @ts-expect-error A City always has one injected Downtown.
+new City();
+// @ts-expect-error An owner cannot select a second service target.
+new City({ downtown, town: {} });
+// @ts-expect-error A business view cannot dispose of shared services.
+owner.downtown.dispose();
+// @ts-expect-error Only CityClient accepts endpoints.
+new City({ downtown, endpoint: '/tmp/example' });
+// @ts-expect-error Business interfaces cannot stop their owner.
+owner.stop();

@@ -44,34 +44,26 @@ export function registerBlocksCommand(program: Command): void {
     .helpOption("--help", helpText())
     .action(() => block.outputHelp());
 
-  local_catalog(block_options(block.command("list")), 'block.list', options =>
-    run_block_command(options, async () => ({ blocks: await new BlockManagement(options.root).list() })));
+  local_catalog(block_options(block.command("list")), 'block.list', list_blocks);
 
   block_options(block.command("install <source>"), true)
     .option("--ref <ref>", "Git branch, tag or commit")
-    .action(async (source: string, options: BlockCommandOptions) => await run_block_command(options, async () => ({ block: await new BlockManagement(options.root).install(source, options.ref, options.operationId ?? randomUUID()) })));
+    .action(install_block);
 
   for (const method of ["update", "reload", "uninstall"] as const) {
     block_options(block.command(`${method} <block_id>`), true)
-      .action(async (block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
-        const manager = new BlockManagement(options.root);
-        const operation_id = options.operationId ?? randomUUID();
-        return { block: method === "uninstall" ? await manager.uninstall(block_id, operation_id) : await manager.refresh(block_id, operation_id, method === "update") };
-      }));
+    .action(change_block.bind(null, method));
   }
 
   block_options(block.command("inspect <block_id>"))
-    .action(async (block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => ({ block: await new BlockManagement(options.root).inspect(block_id), inspected: true })));
+    .action(inspect_block);
 
   for (const method of ["definitions", "connections"] as const) {
     block_options(block.command(method))
       .action(async (options: BlockCommandOptions) => await run_block_command(options, async () => await new BlockManagement(options.root).code.call(`block.${method}`)));
   }
   block_options(block.command("operation <operation_id>"))
-    .action(async (operation_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
-      const operation = await new BlockManagement(options.root).code.call("block.operation", { operation_id }) as ReturnType<BlockSourceManager["operation"]>;
-      return operation ? { operation_id: operation.operation_id, block_id: operation.block_id, block: operation.result ? code_block_view(operation.result) : null } : { operation_id, found: false };
-    }));
+    .action(read_operation);
 
   register_block_configuration(block);
   register_action_command(block);
@@ -87,7 +79,11 @@ function register_action_command(block: Command): void {
     .option("--token <token>", t({ zh: "Agent Bearer Token", en: "Agent Bearer token" }))
     .option("--json", t({ zh: "以 JSON 输出", en: "output as JSON" }))
     .helpOption("--help", helpText())
-    .action(async (
+    .action(invoke_block);
+}
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const invoke_block = async (
       block_id: string,
       action_name: string,
       agent_id: string | undefined,
@@ -142,5 +138,26 @@ function register_action_command(block: Command): void {
           ...(!remote.success || result?.error ? { error: result?.error ?? remote.error } : {}),
         },
       });
-    }));
-}
+    });
+
+/** 共享执行入口，参数已由调用端解析；交互和资源校验只执行一次。 */
+export const inspect_block = async (block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => ({ block: await new BlockManagement(options.root).inspect(block_id), inspected: true }));
+
+/** 共享的 Block 管理操作。 */
+export const read_operation = async (operation_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
+      const operation = await new BlockManagement(options.root).code.call("block.operation", { operation_id }) as ReturnType<BlockSourceManager["operation"]>;
+      return operation ? { operation_id: operation.operation_id, block_id: operation.block_id, block: operation.result ? code_block_view(operation.result) : null } : { operation_id, found: false };
+    });
+
+/** 共享的 Block 管理操作。 */
+export const change_block = async (method: 'update' | 'reload' | 'uninstall', block_id: string, options: BlockCommandOptions) => await run_block_command(options, async () => {
+        const manager = new BlockManagement(options.root);
+        const operation_id = options.operationId ?? randomUUID();
+        return { block: method === "uninstall" ? await manager.uninstall(block_id, operation_id) : await manager.refresh(block_id, operation_id, method === "update") };
+      });
+
+/** 共享的 Block 管理操作。 */
+export const install_block = async (source: string, options: BlockCommandOptions) => await run_block_command(options, async () => ({ block: await new BlockManagement(options.root).install(source, options.ref, options.operationId ?? randomUUID()) }));
+
+/** 通过管理目录列出内建和自定义 Block。 */
+export const list_blocks = (options: BlockCommandOptions) => run_block_command(options, async () => ({ blocks: await new BlockManagement(options.root).list() }));

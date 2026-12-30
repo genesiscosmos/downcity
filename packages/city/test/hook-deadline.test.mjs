@@ -1,4 +1,5 @@
 /** 使用持久 Session 和本地规则库跨 City 重启；仅替换时钟和模型。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -40,7 +41,7 @@ test("重启继续当天讨论，截止缺项留在原 Session；编辑与暂停
       return { text: prompts.length === 1 ? "waiting-for-review" : "review missing" };
     } });
     const agent = new Agent({ id: "host", model });
-    city = new City({ name: "daily", agents: [agent], workspaces: [new Workspace({ id: "demo", path: root })],
+    city = new City({ downtown: fixture_downtown(), name: "daily", agents: [agent], workspaces: [new Workspace({ id: "demo", path: root })],
       storage: new LocalStorageProvider(root) }).host;
     await city.blocks.settled();
     await agent.hooks.list();

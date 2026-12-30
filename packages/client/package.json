@@ -1,0 +1,33 @@
+{
+  "name": "@downcity/client",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Connect to a running Downcity instance from Node.js",
+  "downcity": { "buildDependencies": ["@downcity/city", "@downcity/downtown"] },
+  "files": [
+    "bin"
+  ],
+  "types": "./bin/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./bin/index.d.ts",
+      "import": "./bin/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@downcity/agent": "workspace:^",
+    "@downcity/type": "workspace:*",
+    "ws": "^8.21.0",
+    "zod": "^4.4.3",
+    "@types/node": "^25.9.1"
+  },
+  "devDependencies": {
+    "@downcity/city": "workspace:^",
+    "tsup": "^8.5.1",
+    "typescript": "^6.0.3",
+    "@downcity/downtown": "workspace:^"
+  }
+}

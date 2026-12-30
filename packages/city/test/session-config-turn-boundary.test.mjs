@@ -7,6 +7,7 @@
  * - config 与 steer 在同一个 Session step 检查点提交，并继续使用同一个 turn id。
  */
 
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import test from "node:test";
 import {
   add_test_block,
@@ -135,7 +136,7 @@ test("Agent instruction changes preserve the active Turn and apply next Turn", a
     model,
     instruction: ["instruction:old"],
   });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   await add_test_block(city, runtime_block);
   city.agents.add(agent);
 
@@ -213,7 +214,7 @@ test("system previews read the current Block registry without changing Turn base
     model: new MockModelClient({ modelId: "fixed-block-system-model" }),
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   city.agents.add(agent);
   const runtime_block = create_block({
     name: "runtime-system",
@@ -268,7 +269,7 @@ test("system previews read the current Block registry without changing Turn base
 test("restored Sessions ignore residual system text and use current instructions", async () => {
   const agent_path = await fs.mkdtemp(path.join(os.tmpdir(), "downcity-current-system-"));
   const workspace = new Workspace({ id: "test_workspace", path: agent_path });
-  const city = new City({ name: "test", storage: new LocalStorageProvider(path.join(agent_path, "city-data")), workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", storage: new LocalStorageProvider(path.join(agent_path, "city-data")), workspaces: [workspace] }).host;
   const model = new MockModelClient({ modelId: "current-system-model" });
   const first_agent = new Agent({ id: "current_system_agent", model, instruction: ["instruction:old"] });
   city.agents.add(first_agent);
@@ -347,7 +348,7 @@ test("Agent model changes preserve every Step of the active Turn and apply next 
     session_composer: new ModelBoundaryComposer(),
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   await add_test_block(city, runtime_block);
   city.agents.add(agent);
 
@@ -446,7 +447,7 @@ test("running session approval mode changes stay queued until the maintenance ch
     model,
   });
   const workspace = new Workspace({ id: "test_workspace", path: agent_path, data_root_path: path.join(agent_path, "data") });
-  const city = new City({ name: "test", workspaces: [workspace] }).host;
+  const city = new City({ downtown: fixture_downtown(), name: "test", workspaces: [workspace] }).host;
   await add_test_block(city, runtime_block);
   city.agents.add(agent);
 
@@ -639,6 +640,7 @@ test("restored Session rebinds the same model without emitting a configuration M
     data_root_path: path.join(agent_path, "workspace-data"),
   });
   const city = new City({
+    downtown: fixture_downtown(),
     name: "test",
     storage: new LocalStorageProvider(path.join(agent_path, "city-data")),
     workspaces: [workspace],

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Downtown } from "@downcity/downtown";
 import { is_model_reference, same_model } from "@downcity/type";
-import { Town, create_downtown_id, normalize_downtown_url } from "../bin/index.js";
+import { ModelSources } from "../bin/local/runtime/ModelSources.js";
+import { create_downtown_id, normalize_downtown_url } from "../bin/index.js";
 
 const call = { messages: [] };
 
@@ -41,7 +42,7 @@ test("同名模型在两个 Downtown 隔离，传输层只收到原始 ID", asyn
   const requests = [];
   const first = source("https://first.example", requests);
   const second = source("https://second.example", requests);
-  const town = new Town("test");
+  const town = new ModelSources("test", "imports");
   town.add("first", first, { auth_scope_id: "account-a" });
   town.add("second", second, { auth_scope_id: "account-b" });
   try {
@@ -65,7 +66,7 @@ test("同地址更换账号使旧模型句柄失效，换地址必须新登记",
   const requests = [];
   const first = source("https://first.example", requests);
   const another = source("https://another.example", requests);
-  const town = new Town("test");
+  const town = new ModelSources("test", "imports");
   town.add("first", first, { auth_scope_id: "account-a" });
   const old = town.models.client({ downtown: "first", id: "same:model/名称" });
   try {
@@ -77,7 +78,7 @@ test("同地址更换账号使旧模型句柄失效，换地址必须新登记",
 });
 
 test("直接模型保留原始身份；取消流释放门禁，重新登记要求确认新绑定", async () => {
-  const town = new Town("test");
+  const town = new ModelSources("test", "imports");
   const client = { id: "local/original", stream: async () => new ReadableStream() };
   const reference = town.models.register({ source_id: "extension-model", client });
   assert.deepEqual(reference, { client: "extension-model", id: "local/original" });

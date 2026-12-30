@@ -1,35 +1,39 @@
 # @downcity/city
 
-在 Node.js 中，`name` 创建由应用持有的 City，`endpoint` 连接另一座 City。无参构造默认使用 `DC_PLATFORM_ROOT` 指定的本机目录，未设置时使用 `~/.downcity`。
+`@downcity/city` 用于创建实例。宿主通过 `new City({ downtown })` 注入一个 Downtown，调用 `await city.start()` 启动，结束时调用 `await city.stop()`。宿主负责管理 Downtown 的生命周期。
+
+安装 `@downcity/client` 连接运行中的 City。`new CityClient()` 使用 `DC_PLATFORM_ROOT` 或 `~/.downcity`。指定目录用 `new CityClient({ endpoint: "./data" })`，远程用 `new CityClient({ endpoint, token })`，其中 `endpoint` 为 HTTP(S) 地址。
 
 ```ts
-import { City } from "@downcity/city";
+import { CityClient, type CityAPI } from "@downcity/client";
 
-const city = new City({ endpoint: "~/.downcity" });
-await city.start();
+const list_agents = (city: CityAPI) => city.agents.list();
+const client = new CityClient();
 try {
-  console.log(await city.agents.list());
+  const city = await client.city();
+  console.log(await list_agents(city));
 } finally {
-  await city.close();
+  await client.close();
 }
 ```
 
-本地 `start()` 复用经过身份校验的宿主。离线时，SDK 启动独立进程，默认只开放当前用户的管理通道。`status()` 可以在启动前查询。`close()` 释放连接，`stop()` 请求支持停止操作的实例退出。
+`CityAPI` 可接收真实实例或代理。重复调用 `client.city()` 复用连接。`client.close()` 释放连接与订阅，宿主继续执行已受理的任务。本机离线时，打开 Desktop 或执行 `downcity on` 启动。
 
 ## 在当前进程中运行并通过 HTTP 连接
 
 ```ts
+import { CityClient } from "@downcity/client";
 import { Agent, City } from "@downcity/city";
 
-const owner = new City({ name: "research", agents: [new Agent({ id: "alice" })] });
+const owner = new City({ downtown, name: "research", agents: [new Agent({ id: "alice" })] });
 await owner.start();
-const reader = new City({ endpoint: "http://127.0.0.1:5314" });
+const client = new CityClient({ endpoint: "http://127.0.0.1:5314" });
 try {
   await owner.http({ host: "127.0.0.1", port: 5314 });
-  await reader.start();
+  const reader = await client.city();
   console.log(await reader.agents.get("alice"));
 } finally {
-  await reader.close();
+  await client.close();
   await owner.close();
 }
 ```

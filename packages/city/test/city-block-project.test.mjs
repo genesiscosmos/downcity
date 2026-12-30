@@ -1,4 +1,5 @@
 /** 真实 Worker 和临时存储验证同一工程的加载、审批、恢复与安全边界。 */
+import { fixture_downtown } from "./helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,7 +26,7 @@ async function fixture(t) {
     await city?.close();
     const storage = new LocalStorageProvider(root);
     await prepare?.(storage);
-    city = new City({ name: "fixture", storage });
+    city = new City({ downtown: fixture_downtown(), name: "fixture", storage });
     await city.start();
     return city;
   };

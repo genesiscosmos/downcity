@@ -7,7 +7,7 @@
  * - Config 与 Storage 均由 City 按当前 Block 绑定，Block 不能越过自身命名空间。
  */
 
-import type { BlockTown } from "@/block/types/BlockTown.js";
+import type { BlockDowntown } from "@/block/types/BlockDowntown.js";
 import type { ModelSetConfig, SessionDescriptor, SessionUserContent } from "@downcity/type";
 import type { WorkspaceShell } from "@downcity/type/workspace";
 import type { FileSystem } from "@downcity/type";
@@ -248,8 +248,8 @@ export interface BlockCityHandle {
     /** 列出当前 City 可见的 Workspace 句柄。 */
     list(): readonly BlockWorkspaceHandle[];
   };
-  /** City 的受限 Town 模型与 Service 路由；不暴露连接或身份管理。 */
-  readonly town?: BlockTown;
+  /** City 的受限 Downtown 模型与 Service 路由；不暴露连接或身份管理。 */
+  readonly downtown?: BlockDowntown;
   /** 仅内置 AI 动作使用。读取当前调用的有效配置，null 禁用，undefined 未配置。 */
   resolve_ai_model?<P extends "image" | "asr" | "tts">(purpose: P): ModelSetConfig[P];
   /** 当前调用绑定的 City Block 端口。 */

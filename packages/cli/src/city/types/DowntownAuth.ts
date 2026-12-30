@@ -73,3 +73,13 @@ export interface VerifyResult {
    */
   error?: string;
 }
+
+/** SDK 登录流程只请求指定的终端输入；凭据不作为登录结果返回。 */
+export interface LoginTerminal {
+  /** 从当前连接实际启用的方式中选择，取消时返回 null。 */
+  choose: (choices: AuthOption[]) => Promise<DowntownAuthMethod | null>;
+  /** 按步骤采集输入，密码与邮件校验码必须隐藏回显。 */
+  read: (field: 'email' | 'password' | 'verification') => Promise<string>;
+  /** 浏览器已打开，仅提示用户完成授权，不传递登录链接与令牌。 */
+  browser: () => void;
+}

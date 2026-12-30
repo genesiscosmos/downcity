@@ -1,4 +1,4 @@
-/** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Town 授权。 */
+/** Task 运行授权快照：创建会话前保存模型，恢复时固定快照，逐次请求校验 Downtown 授权。 */
 import { decode_utf8 } from "@downcity/type/workspace";
 import { z } from "zod";
 import { is_model_reference, SESSION_KIND_TASK } from "@downcity/type";
@@ -36,14 +36,14 @@ export function register_task_execution_profile(host: BlockLifecycleContext): vo
       if (!run_id) throw new Error("Task Session requires a run authorization key");
       const record = authorization_schema.parse(JSON.parse(decode_utf8(await host.storage.files.read_file(`run-authorizations/${z.uuid().parse(run_id)}.json`))));
       if (record.agent_id !== context.agent_id || record.workspace_id !== context.workspace_id || context.kind !== SESSION_KIND_TASK) throw new Error("Task execution authorization is outside its Agent or Workspace");
-      if (!host.town) throw new Error("Task execution requires Town model authorization");
-      const model = host.town.models.client(record.model, { binding_id: record.binding_id });
+      if (!host.downtown) throw new Error("Task execution requires Downtown model authorization");
+      const model = host.downtown.ai.client(record.model, { binding_id: record.binding_id });
       return { model };
     },
   });
 }
 
-/** 在 prompt 前保存会话授权；每次请求检查本轮实际模型和当前 Town 授权。 */
+/** 在 prompt 前保存会话授权；每次请求检查本轮实际模型和当前 Downtown 授权。 */
 export async function authorize_task_session(storage: BlockStorage, task: TaskDefinitionV1, session_id: string): Promise<void> {
   const baseline = require_task_model(task);
   const record = authorization_schema.parse({ agent_id: task.agent_id, workspace_id: task.workspace_id, task_id: task.taskId, ...baseline });
@@ -60,5 +60,5 @@ export async function assert_task_execution(
   const current = host();
   const record = authorization_schema.parse(JSON.parse(decode_utf8(await current.storage.files.read_file(authorization_path(context.session.id)))));
   if (record.agent_id !== context.agent.id || record.workspace_id !== context.workspace?.id) throw new Error("Task execution authorization is outside its Agent or Workspace");
-  assert_execution_model(record, value, current.town);
+  assert_execution_model(record, value, current.downtown);
 }

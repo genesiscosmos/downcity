@@ -1,4 +1,5 @@
 /** 真实 SQLite 和 City，模拟平台入站，验证各规则独立消费同一接收日志。 */
+import { fixture_downtown } from "../../../city/test/helpers/FixtureDowntown.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,6 +23,7 @@ test("两个 Agent 独立观察，不复制回复路由，按游标恢复未通�
     owner = new Agent({ id: "ada", model });
     observer = new Agent({ id: "ben" });
     city = new City({
+    downtown: fixture_downtown(),
       block_host: { channel_instances },
       name: "test", storage: new LocalStorageProvider(root), agents: [owner, observer],
       workspaces: [new Workspace({ id: "demo", path: root })],
