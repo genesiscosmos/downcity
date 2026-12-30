@@ -1,6 +1,6 @@
 /** 本机模型请求。客户端只提交文本与模型引用，服务商配置和账号凭据留在 City。 */
 import { is_model_reference, supports_model_purpose, type ModelReference } from '@downcity/type';
-import type { AIDecisionRequest } from '@downcity/downtown';
+import type { AIDecisionRequest, AIDecisionResult } from '@downcity/downtown/contracts';
 import type { ResourceHost } from './types.js';
 import { require_resource_value } from './ResourceError.js';
 
@@ -54,7 +54,7 @@ export class ModelRequests {
     });
   }
 
-  async decision(model: ModelReference, input: AIDecisionRequest) {
+  async decision(model: ModelReference, input: AIDecisionRequest): Promise<AIDecisionResult> {
     require_resource_value(is_model_reference(model), 'town_model_required');
     require_resource_value(input?.state && Array.isArray(input.questions), 'Invalid decision request');
     return model_operation(async () => {

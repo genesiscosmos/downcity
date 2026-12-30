@@ -109,3 +109,5 @@ export {
   resolve_runtime_timezone,
 } from "./types/time/Time.js";
 export type { DecisionInput, DecisionResult, DecisionModel } from "./types/model/DecisionModel.js";
+
+export { ResourceError } from './ResourceError.js';

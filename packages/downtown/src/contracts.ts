@@ -5,4 +5,5 @@ export type {
 } from "./pact/user/types.js";
 export type { ServiceCatalogSummary, ServiceCatalogDetail } from "./types/ServiceCatalog.js";
 export type { ServiceRequestOptions } from "./types/ServiceRequest.js";
+export type { AIDecisionRequest, AIDecisionResult } from "./types/AIContracts.js";
 export type { FetchResponseLike } from "./pact/http.js";
