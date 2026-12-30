@@ -1,11 +1,25 @@
-/** 只连接已运行的 City。共享业务实现由构建器打入产物，发布包不引用宿主入口。 */
-import { LocalAccess, RemoteAccess, type CityAPI } from '../../city/bin/city/CityAccess.js';
-import { LocalHostClient } from '../../city/bin/local/resources/LocalHostClient.js';
-import { ResourceError } from '../../city/bin/local/resources/ResourceError.js';
-import { local_endpoint } from '../../city/bin/local/process/Endpoint.js';
-import { RemoteCity } from '../../city/bin/remote/RemoteCity.js';
+/** Client 管理连接和代理，业务视图与宿主共用同一份源码。 */
+import { CityAccess, LocalHostClient, RemoteCity, local_endpoint, type CityChange } from '../../city/src/client.js';
+import { ResourceError } from '@downcity/type';
 
-export { ResourceError, type CityAPI };
+export { ResourceError };
+/** 只暴露业务操作，不包括宿主和连接的生命周期。 */
+export type CityAPI = Pick<CityAccess, keyof CityAccess>;
+
+/** 本机观察能力只能从本机连接取得。 */
+class LocalAccess extends CityAccess {
+  readonly mode = 'local';
+  readonly model_imports = this.local_models();
+  /** 监听本机资源和会话目录。断线不重放；重新订阅后应重新读取当前目录。 */
+  async watch(changes: (change: CityChange) => void | Promise<void>, on_close: (error: Error) => void, desktop = false): Promise<() => void> {
+    return this.local_management().watch({ desktop }, { changes, on_close });
+  }
+}
+
+/** 远端视图没有本机观察或进程管理入口。 */
+class RemoteAccess extends CityAccess {
+  readonly mode = 'remote';
+}
 
 /** 一个客户端固定连接一个目标，切换目标需新建客户端。 */
 export interface CityClientOptions {
@@ -55,9 +69,11 @@ export class CityClient {
     const { signal } = this.#lifetime;
     const check = () => signal.throwIfAborted();
     if (this.#remote) {
-      await this.#remote.agents.list();
+      const city = new RemoteAccess(this.#remote, signal, check);
+      // 升级响应校验版本；首次目录请求核验身份，不枚举业务数据或缓存授权。
+      await city.capabilities();
       check();
-      return new RemoteAccess(this.#remote, signal, check);
+      return city;
     }
     const local = await LocalHostClient.connect({ root_path: this.#root });
     if (!local) throw new ResourceError('host_offline', 'Start City before connecting', 5);

@@ -234,10 +234,19 @@ func (c *Client) Restore(ctx context.Context, r SessionRef, version string) (jso
 
 // SessionCommand 重新绑定当前工作区和用途，不信任调用者提供的执行地址。
 func (c *Client) SessionCommand(ctx context.Context, r SessionRef, method string, args map[string]any) (json.RawMessage, error) {
-	switch method {
-	case "send", "send_files", "receipt", "read_file", "fork", "stop", "retry":
-	default:
+	fields, known := session_commands[method]
+	if !known {
 		return nil, errors.New("unknown session command")
+	}
+	for key := range args {
+		if _, ok := fields[key]; !ok {
+			return nil, errors.New("unexpected session argument: " + key)
+		}
+	}
+	for key, required := range fields {
+		if required && args[key] == nil {
+			return nil, errors.New("missing session argument: " + key)
+		}
 	}
 	raw, err := c.Session(ctx, r)
 	if err != nil {
@@ -265,12 +274,7 @@ func (c *Client) SessionCommand(ctx context.Context, r SessionRef, method string
 	result, err := c.call(ctx, "session", string(id), method, args)
 	// 公开回执只确认受理状态，与 CityAPI 一样保留空结果位。
 	if err == nil && method == "receipt" {
-		var receipt map[string]json.RawMessage
-		if json.Unmarshal(result, &receipt) != nil || receipt == nil {
-			return nil, errors.New("invalid session receipt")
-		}
-		receipt["result"] = json.RawMessage("null")
-		return json.Marshal(receipt)
+		return public_receipt(result)
 	}
 	if err == nil || method != "send" && method != "send_files" {
 		return result, err
@@ -297,4 +301,38 @@ func (c *Client) Session(ctx context.Context, r SessionRef) (json.RawMessage, er
 		return extract(raw, "session")
 	}
 	return c.session_http(ctx, r, "sessions", "get", "session", url.Values{"type": {r.Type}}, nil)
+}
+
+// 公开回执只保留协议中的状态和地址；完成内容需单独读取会话。
+func public_receipt(raw json.RawMessage) (json.RawMessage, error) {
+	var receipt map[string]json.RawMessage
+	if json.Unmarshal(raw, &receipt) != nil {
+		return nil, errors.New("invalid session receipt")
+	}
+	var address map[string]json.RawMessage
+	if json.Unmarshal(receipt["session_address"], &address) != nil {
+		return nil, errors.New("invalid session receipt address")
+	}
+	projected := map[string]string{}
+	for _, field := range address_fields {
+		var value string
+		if json.Unmarshal(address[field], &value) != nil || value == "" {
+			return nil, errors.New("invalid session address field")
+		}
+		projected[field] = value
+	}
+	out := map[string]any{"result": nil, "session_address": projected}
+	for _, field := range receipt_fields {
+		var value any
+		if json.Unmarshal(receipt[field], &value) != nil {
+			return nil, errors.New("missing session receipt field")
+		}
+		switch value.(type) {
+		case bool, string, nil:
+			out[field] = value
+		default:
+			return nil, errors.New("invalid session receipt field")
+		}
+	}
+	return json.Marshal(out)
 }

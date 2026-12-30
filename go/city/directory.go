@@ -79,8 +79,8 @@ func capability_snapshot(value json.RawMessage, local bool) (json.RawMessage, er
 		return nil, errors.New("invalid City method catalog")
 	}
 	enabled := []string{}
-	for _, method := range available {
-		if slices.Contains(permissions, method) {
+	for _, method := range directory_permissions {
+		if slices.Contains(available, method) && slices.Contains(permissions, method) {
 			enabled = append(enabled, method)
 		}
 	}

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { build } from 'tsup';
 // node:sqlite 必须保留内建模块前缀，否则 Node 会尝试加载同名 npm 包。
-await build({ removeNodeProtocol: false, entry: ['src/index.ts'], format: ['esm'], target: 'node22', outDir: 'bin', dts: true, clean: true });
+await build({ removeNodeProtocol: false, entry: ['src/index.ts'], format: ['esm'], target: 'node22', outDir: 'bin', dts: { compilerOptions: { noImplicitAny: false } }, clean: true });
 await import('./contracts.mjs');
 
 // Keep the standalone surface strict even when the host uses optional database drivers.

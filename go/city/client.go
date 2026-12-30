@@ -58,7 +58,7 @@ func (c *Client) headers() http.Header {
 func (c *Client) call(ctx context.Context, resource, id, method string, args map[string]any) (json.RawMessage, error) {
 	input := map[string]any{"resource": resource, "id": id, "method": method, "args": args}
 	if c.local != nil {
-		raw, err := c.local.request(ctx, "sdk.rpc", input, nil)
+		raw, err := c.local.request(ctx, rpc_operation, input, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -69,16 +69,16 @@ func (c *Client) call(ctx context.Context, resource, id, method string, args map
 		return nil, err
 	}
 	defer conn.CloseNow()
-	conn.SetReadLimit(262144 + 1024)
-	if !compatible([]byte(res.Header.Get("x-downcity-contracts"))) {
-		return nil, errors.New("missing or incompatible City RPC contracts")
+	conn.SetReadLimit(max_bytes + 1024)
+	if !compatible([]byte(res.Header.Get(protocol_header))) {
+		return nil, &ManagementError{Code: "protocol_incompatible", ExitCode: 5}
 	}
 	frame, err := json.Marshal(map[string]any{"seq": 1, "input": input})
 	if err != nil {
 		return nil, err
 	}
-	if len(frame) > 262144 {
-		return nil, errors.New("City RPC frame too large")
+	if len(frame) > max_bytes {
+		return nil, &ManagementError{Code: "frame_too_large", ExitCode: 2}
 	}
 	if err := conn.Write(ctx, websocket.MessageText, frame); err != nil {
 		return nil, err
@@ -98,7 +98,7 @@ func (c *Client) call(ctx context.Context, resource, id, method string, args map
 		return nil, err
 	}
 	if reply.Error != nil {
-		return nil, errors.New("City RPC request rejected")
+		return nil, &ManagementError{Code: "resource_unavailable", ExitCode: 5}
 	}
 	if reply.Seq != 1 || reply.Result.Value == nil {
 		return nil, errors.New("invalid City RPC response")
@@ -124,7 +124,16 @@ func list[T any](ctx context.Context, c *Client, method string) ([]T, error) {
 // 本机握手与远程升级响应共享业务兼容规则。
 func compatible(raw []byte) bool {
 	var versions map[string]json.RawMessage
-	return json.Unmarshal(raw, &versions) == nil && string(versions["protocol"]) == "2" && string(versions["session"]) == "1" && string(versions["interaction"]) == "2"
+	if json.Unmarshal(raw, &versions) != nil {
+		return false
+	}
+	for key, expected := range contract_versions {
+		var version float64
+		if json.Unmarshal(versions[key], &version) != nil || version != float64(expected) {
+			return false
+		}
+	}
+	return true
 }
 func extract(raw json.RawMessage, field string) (json.RawMessage, error) {
 	var fields map[string]json.RawMessage

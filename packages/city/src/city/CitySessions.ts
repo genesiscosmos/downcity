@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { Agent, AgentSession, RemoteAgentSession } from '@downcity/agent';
 import { method_proxy } from './transport/MethodBinding.js';
 import { command_names } from './rpc/SessionMethods.js';
-import type { SessionCommands } from './rpc/Resources.js';
+import { public_receipt, type SessionCommands } from './rpc/Resources.js';
 import { project, session_client } from './rpc/Registry.js';
 import { RemoteSession } from '../remote/RemoteSession.js';
 import { RemoteAgentCore } from '../remote/RemoteAgentCore.js';
@@ -182,7 +182,7 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
         signal.throwIfAborted();
         if (!request_id.trim()) throw new TypeError('request_id is required');
         if (local) return managed_call(local, 'session.receipt', { ...address, request_id });
-        if (commands) return { ...await commands.receipt(request_id), result: null };
+        if (commands) return public_receipt(await commands.receipt(request_id));
         throw new ResourceError('capability_missing', 'Session receipt unavailable', 5);
       },
       async watch(subscriber, on_close) {

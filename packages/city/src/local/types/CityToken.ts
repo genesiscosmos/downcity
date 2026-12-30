@@ -1,5 +1,6 @@
 /** City 访问凭据：Agent 范围和 City 级业务权限独立，均不授予本机管理权。 */
-export const city_token_permissions = ['agents.create', 'blocks.list', 'workspaces.list', 'groups.list', 'town.services.catalog'] as const;
+import { city_token_permissions } from '../../city/rpc/Wire.js';
+export { city_token_permissions };
 /** 仅允许宿主已实现的公开操作。 */
 export type CityTokenPermission = typeof city_token_permissions[number];
 

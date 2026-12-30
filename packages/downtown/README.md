@@ -68,10 +68,13 @@ downtown.use(new AccountsService({ local_login: true }));
 downtown.use(new AIService()); // 在 ready 前注册模型渠道。
 await downtown.ready();
 // 完成账户登录后即可通过 user 访问业务。
-const city = new City();
-city.town.add("local", downtown);
-await city.close();
-await downtown.dispose();
+const city = new City({ downtown });
+try {
+  await city.start();
+  // 使用 city.agents 等业务接口。
+} finally {
+  try { await city.stop(); } finally { await downtown.dispose(); }
+}
 ~~~
 
 `database` 与 `url` 互斥，无需额外的 mode 参数。本地请求直接进入运行时，不监听端口、不回落到网络。不默认注册 Service；EnvService、账户、AI、队列和媒体存储由宿主显式装配。数据库通过 Downtown 持有并释放；City 只借用，关闭 City 不会释放 Downtown。

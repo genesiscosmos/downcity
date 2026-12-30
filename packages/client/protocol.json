@@ -1,0 +1,7 @@
+{
+  "max_bytes": 262144,
+  "protocol_header": "x-downcity-contracts",
+  "rpc_operation": "sdk.rpc",
+  "versions": { "protocol": 2, "session": 1, "interaction": 2 },
+  "permissions": ["agents.create", "blocks.list", "workspaces.list", "groups.list", "town.services.catalog"]
+}

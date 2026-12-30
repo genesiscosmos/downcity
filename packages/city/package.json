@@ -16,18 +16,22 @@
   "imports": {
     "#http-listener": {
       "workerd": "./bin/city/transport/UnavailableListeners.js",
+      "downcity-source": "./src/city/transport/http/NodeHttpAdapter.ts",
       "default": "./bin/city/transport/http/NodeHttpAdapter.js"
     },
     "#rpc-listener": {
       "workerd": "./bin/city/transport/UnavailableListeners.js",
+      "downcity-source": "./src/city/transport/rpc/RpcServer.ts",
       "default": "./bin/city/transport/rpc/RpcServer.js"
     },
     "#media-http": {
       "workerd": "./bin/http/WorkerMediaHttp.js",
+      "downcity-source": "./src/http/OutboundHttp.ts",
       "default": "./bin/http/OutboundHttp.js"
     },
     "#context-engine": {
       "workerd": "./bin/city/block/builtin/runtime/engine/UnavailableEngine.js",
+      "downcity-source": "./src/city/block/builtin/runtime/engine/LocalEngine.ts",
       "default": "./bin/city/block/builtin/runtime/engine/LocalEngine.js"
     }
   },
@@ -101,7 +105,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "node scripts/generate-rpc.mjs && node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/city-mode-check.mts && node scripts/build-host.mjs && node scripts/verify-block-consumer.mjs",
+    "build": "node scripts/generate-rpc.mjs && node ../../scripts/clean-package.mjs && tsc && tsc-alias -f && node scripts/rewrite-build-aliases.mjs && node scripts/verify-build-aliases.mjs && node scripts/verify-application-sdk.mjs && node scripts/check-protocol.mjs && tsc --ignoreConfig --noEmit --strict --skipLibCheck --target es2022 --module nodenext scripts/city-mode-check.mts && node scripts/build-host.mjs && node scripts/verify-block-consumer.mjs",
     "migrate:block-config-v2": "node scripts/migrate-block-config-v2.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs test/local/*.test.mjs",

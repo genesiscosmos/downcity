@@ -218,6 +218,10 @@ const receipt = z.object({
   execution_state: z.enum(['completed', 'not_found', 'running', 'interrupted']),
   session_address: z.object({ agent_id: key, type: z.enum(['chat', 'work']), session_id: key }),
 });
+/** 公开回执按协议投影，消息正文仅从已授权的会话历史读取。 */
+export function public_receipt(value: unknown) {
+  return { ...receipt.parse(value), result: null };
+}
 const branch = z.object({
   id: key, type: z.enum(['chat', 'work']), kind: key, workspace_id: key, message_count: z.number().int().nonnegative(),
 });

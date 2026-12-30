@@ -42,7 +42,10 @@ test('project creation, archive and record scope checks use current grants', asy
     await assert.rejects(remote.downtown.services.catalog());
     await local.config.tokens.update(token_id, { ...config, permissions: [...config.permissions, 'groups.list', 'town.services.catalog'] });
     assert.deepEqual(await remote.groups.list(), [{ id: group.group_id, name: 'Team' }]);
-    assert.deepEqual(await remote.downtown.services.catalog(), []);
+    // 授权后只返回当前宿主已安装服务的公开摘要，不能包含来源凭据或绑定信息。
+    const { items } = await local.downtown.services.list();
+    assert.deepEqual(await remote.downtown.services.catalog(), items.map(({ downtown_id, id, name, description }) =>
+      ({ downtown_id, id, name, description: description ?? null })));
     assert.equal((await local.groups.list()).length, 2);
     const sessions = remote.agents.ref('alice').sessions;
     const input = { type: 'work', workspace_id };

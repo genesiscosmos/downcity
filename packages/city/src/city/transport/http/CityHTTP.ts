@@ -101,7 +101,9 @@ export class CityHTTP {
       return bind_resources({
         session_commands: !!this.runtime_options.sessions,
         access: () => {
-          if (!this.runtime_options.describe_access) throw Error('Capabilities unavailable');
+          this.runtime_options.authenticate_directory?.(request);
+          // 仅按 Agent 授权的嵌入式宿主没有目录授权；不根据可见 Agent 推断权限。
+          if (!this.runtime_options.describe_access) return { permissions: [], workspaces: [], records: [] };
           return this.runtime_options.describe_access(request);
         },
         groups: !catalog || !directory ? undefined : async () => {

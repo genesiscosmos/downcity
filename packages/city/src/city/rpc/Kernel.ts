@@ -4,6 +4,9 @@ import { named_methods, type AsyncKey } from '../transport/MethodBinding.js';
 import { manifest } from './Manifest.js';
 import type { Resources } from './Resources.js';
 
+export { max_bytes, rpc_operation } from './Wire.js';
+import { max_bytes } from './Wire.js';
+
 /** 仅标识响应超限，避免依据业务异常文案判断失败阶段。 */
 export class RpcResultTooLarge extends Error {}
 
@@ -21,8 +24,6 @@ export const rpc_request = z.strictObject({
 });
 /** 所有传输均以同一种资源调用为输入。 */
 export type Call = (input: z.infer<typeof rpc_request>) => Promise<unknown>;
-export const rpc_operation = 'sdk.rpc';
-export const max_bytes = 262144;
 
 /** 只关联受信方法本身，不修改实现，也不在运行时枚举原型链。 */
 const projections = new WeakMap<object, z.ZodType>();

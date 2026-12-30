@@ -255,20 +255,5 @@ export class CityAccess {
   readonly blocks = block_client(this.#access);
 }
 
-/** 本机观察能力只能从本机连接取得。 */
-export class LocalAccess extends CityAccess {
-  readonly mode = 'local';
-  readonly model_imports = this.local_models();
-  /** 监听本机资源和会话目录。断线不重放；重新订阅后应重新读取当前目录。 */
-  async watch(changes: (change: import('../local/resources/types/ResourceChange.js').CityChange) => void | Promise<void>, on_close: (error: Error) => void, desktop = false): Promise<() => void> {
-    return this.local_management().watch({ desktop }, { changes, on_close });
-  }
-}
-
-/** 远端视图没有本机观察或进程管理入口。 */
-export class RemoteAccess extends CityAccess {
-  readonly mode = 'remote';
-}
-
 /** 公共业务契约直接来自业务实现，不包括宿主或连接生命周期。 */
 export type CityAPI = Pick<CityAccess, keyof CityAccess>;

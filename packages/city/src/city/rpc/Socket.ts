@@ -7,7 +7,7 @@ import { max_bytes, type Call } from './Kernel.js';
 
 import { contracts, compatible, incompatible_runtime } from './Protocol.js';
 
-const protocol_header = 'x-downcity-contracts';
+import { protocol_header } from './Wire.js';
 const path = '/rpc';
 const max_pending = 64;
 const sequence = z.number().int().positive();

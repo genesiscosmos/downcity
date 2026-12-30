@@ -40,8 +40,9 @@ test('拒绝歧义来源、非法地址和本机凭据', () => {
 
 test('HTTP 客户端读取自建实例的授权目录，断开后创建者仍可访问', async t => {
   let allowed = true;
+  let agent_checks = 0;
   const owner = fixture_owner(t, { name: 'demo', agents: [new Agent({ id: 'alice' })], runtime: {
-    http: { authorize_agent: ({ request }) => allowed && request.headers.get('authorization') === 'Bearer test' },
+    http: { authorize_agent: ({ request }) => { agent_checks++; return allowed && request.headers.get('authorization') === 'Bearer test'; } },
   } });
   t.after(() => owner.close());
   assert.equal(owner.name, 'demo');
@@ -53,7 +54,9 @@ test('HTTP 客户端读取自建实例的授权目录，断开后创建者仍可
   const guest_client = new CityClient({ endpoint });
   t.after(() => Promise.all([reader_client.close(), guest_client.close()]));
   const [reader, guest] = await Promise.all([reader_client.city(), guest_client.city()]);
+  assert.equal(agent_checks, 0); // 连接不遍历 Agent。
   assert.deepEqual(await guest.agents.list(), []);
+  assert.ok(agent_checks > 0);
   assert.deepEqual(await reader.agents.list(), await owner.agents.list());
   assert.equal((await reader.agents.get('alice')).id, 'alice');
   assert.equal(await reader.agents.get('unknown'), null);

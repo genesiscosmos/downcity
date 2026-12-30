@@ -4,7 +4,8 @@ import { ResourceError } from '../../local/resources/ResourceError.js';
 import { version, build_id } from './Build.js';
 
 /** 公开连接只传兼容信息，不发布本机构建、进程和管理能力。 */
-export const contracts = Object.freeze({ protocol: 2, session: 1, interaction: 2 });
+import { contracts } from './Wire.js';
+export { contracts };
 export const runtime_identity = Object.freeze({ version, build_id, ...contracts });
 const revision = z.number().int().positive();
 const contract_schema = z.object({ protocol: revision, session: revision, interaction: revision });
