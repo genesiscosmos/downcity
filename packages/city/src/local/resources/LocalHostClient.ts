@@ -6,7 +6,8 @@
 import { session_contract } from '../../city/transport/SessionContract.js';
 import { read_city_host_state, type CityHostState } from "../../city/host/CityHostRegistry.js";
 import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport, LocalWatch } from "../types/LocalHostClient.js";
-import { request_management, MANAGEMENT_VERSION } from "./ManagementChannel.js";
+import { request_management } from "./ManagementClient.js";
+import { MANAGEMENT_VERSION } from "./ManagementWire.js";
 import { get_root_identity, resolve_resource_root } from "./RootIdentity.js";
 import { ResourceError } from "./ResourceError.js";
 
@@ -46,6 +47,7 @@ export class LocalHostClient {
     const identity = get_root_identity(root_path);
     if (discovered.root_identity !== identity) throw new ResourceError("host_identity_mismatch", "Discovered City belongs to another data root", 5);
     if (discovered.management_version !== MANAGEMENT_VERSION) throw new ResourceError('management_incompatible', 'City management protocol incompatible. Update City or the SDK.', 5);
+    if (discovered.state === 'stopping') throw new ResourceError('runtime_closing', 'City is stopping', 5, true);
     if (discovered.state !== "ready" || !discovered.management_endpoint) throw new ResourceError("host_unreachable", "Current City host has no accessible ready management channel", 5);
     const response = await transport.request(discovered, root_path, "handshake", {}, options.handshake_timeout_ms ?? 5000, options.abort_signal);
     if (options.abort_signal?.aborted) throw new ResourceError("cancelled", "Client cancelled during host handshake", 130);

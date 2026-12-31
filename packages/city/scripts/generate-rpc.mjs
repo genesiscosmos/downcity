@@ -1,28 +1,31 @@
 /** 从公开资源的 TypeScript 签名生成固定调用表。无法可靠编码的形状在构建时拒绝。 */
 import ts from 'typescript';
+import { go_rpc } from './go-rpc.mjs';
+import { rpc_signature } from './rpc-contract.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../src/city/rpc/', import.meta.url));
 // 客户端定义跨语言版本和目录顺序；可调用方法仍只由宿主显式注册。
-const { versions, permissions, max_bytes, protocol_header, rpc_operation } = JSON.parse(readFileSync(new URL('../../client/protocol.json', import.meta.url), 'utf8'));
-if (!Number.isSafeInteger(max_bytes) || max_bytes <= 0 || !/^[a-z-]+$/.test(protocol_header) || !/^[a-z.]+$/.test(rpc_operation)
+const { versions, permissions, max_bytes, max_pending, protocol_header, rpc_operation } = JSON.parse(readFileSync(new URL('../../client/protocol.json', import.meta.url), 'utf8'));
+if (!Number.isSafeInteger(max_pending) || max_pending < 1 || !Number.isSafeInteger(max_bytes) || max_bytes <= 0 || !/^[a-z-]+$/.test(protocol_header) || !/^[a-z.]+$/.test(rpc_operation)
     || !['protocol', 'session', 'interaction'].every(key => Number.isSafeInteger(versions[key]) && versions[key] > 0)
     || Object.keys(versions).length !== 3 || !permissions.length || new Set(permissions).size !== permissions.length
     || !permissions.every(name => /^[a-z]+(?:\.[a-z]+)+$/.test(name))) throw Error('Invalid City protocol');
 function emit(path, text) {
   if (existsSync(path) && readFileSync(path, 'utf8') === text) return;
-  if (process.argv.includes('--check')) throw Error(`Stale ${path}. Run node scripts/generate-rpc.mjs.`);
+  if (process.argv.includes('--check') || process.env.GITHUB_ACTIONS === 'true') throw Error(`Stale ${path}. Run node scripts/generate-rpc.mjs.`);
   writeFileSync(path, text);
 }
 emit(root + 'Wire.ts', `/** 由 scripts/generate-rpc.mjs 从 Client 协议生成，请勿手改。 */
 export const max_bytes = ${max_bytes};
+export const max_pending = ${max_pending};
 export const protocol_header = '${protocol_header}';
 export const rpc_operation = '${rpc_operation}';
 export const contracts = Object.freeze(${JSON.stringify(versions)});
 export const city_token_permissions = ${JSON.stringify(permissions)} as const;
 `);
-const session_commands = [];
+const contract = Object.create(null);
 let receipt_type;
 const program = ts.createProgram([root + 'Resources.ts'], {
   module: ts.ModuleKind.NodeNext, target: ts.ScriptTarget.ES2022, strict: true, skipLibCheck: true,
@@ -38,21 +41,30 @@ function name_of(symbol) {
   if (!/^[a-z][a-z0-9_]*$/.test(name) || name === 'then' || name in Object.prototype) throw Error(`Invalid RPC name: ${name}`);
   return name;
 }
-function schema(type) {
-  if (type.aliasSymbol?.name === 'RpcJson') return 'z.json()';
-  if (type.flags === ts.TypeFlags.String) return 'z.string()';
-  if (type.flags === ts.TypeFlags.Number) return 'z.number()';
-  if (type.flags & ts.TypeFlags.Boolean) return 'z.boolean()';
-  if (checker.isArrayType(type)) return `z.array(${schema(checker.getTypeArguments(type)[0])})`;
-  // 只支持显式声明的扁平字符串记录，不推断索引签名或递归对象。
-  if (type.symbol?.declarations?.some(ts.isTypeLiteralNode)) {
-    const fields = checker.getPropertiesOfType(type);
-    if (fields.length && !checker.getIndexInfosOfType(type).length && fields.every(field =>
-      ts.isPropertySignature(field.valueDeclaration) && checker.getTypeOfSymbol(field).flags === ts.TypeFlags.String)) {
-      return `z.strictObject({ ${fields.map(field => `${name_of(field)}: z.string()`).join(', ')} })`;
+// TypeScript 与 Go 共同消费公开签名。输入保持严格对象，不接受任意宿主对象。
+function input_schema(shape, root = false) {
+  let schema;
+  if (shape.nullable || shape.values) throw Error('Unsupported RPC argument variant');
+  switch (shape.type) {
+    case 'string': case 'number': case 'boolean': case 'json':
+      schema = `z.${shape.type}()`;
+      break;
+    case 'array':
+      schema = `z.array(${input_schema(shape.items)})`;
+      break;
+    case 'object': {
+      const fields = Object.entries(shape.fields).map(([name, field]) => {
+        if (name in Object.prototype || (!root && (field.type !== 'string' || field.optional))) {
+          throw Error(`Unsupported RPC field: ${name}`);
+        }
+        return `${name}: ${input_schema(field)}`;
+      });
+      schema = `z.strictObject({ ${fields.join(', ')} })`;
+      break;
     }
+    default: throw Error(`Unsupported RPC argument: ${shape.type}`);
   }
-  throw Error(`Unsupported RPC argument: ${checker.typeToString(type)}`);
+  return shape.optional ? `${schema}.optional()` : schema;
 }
 for (const resource of checker.getTypeAtLocation(registry).getProperties()) {
   const kind = name_of(resource);
@@ -70,19 +82,12 @@ for (const resource of checker.getTypeAtLocation(registry).getProperties()) {
     if (decorators.length !== 1 || !ts.isCallExpression(declaration) || declaration.expression.getText(source) !== 'rpc' || declaration.arguments.length !== 1) {
       throw Error(`Expected @rpc(output) on ${kind}.${method}`);
     }
-    const fields = node.parameters.map((param) => {
-      if (!ts.isIdentifier(param.name) || param.dotDotDotToken) throw Error(`Unsupported RPC signature: ${method}`);
-      const optional = param.questionToken || param.initializer;
-      const base = checker.getTypeAtLocation(param);
-      const actual = optional && base.isUnion() && base.types.length === 2 && base.types.some(t => t.flags === ts.TypeFlags.Undefined) ? base.types.find(t => t.flags !== ts.TypeFlags.Undefined) : base;
-      if (param.name.text in Object.prototype) throw Error(`Invalid RPC parameter: ${param.name.text}`);
-      return `${param.name.text}: ${schema(actual)}${optional ? '.optional()' : ''}`;
-    });
-    if (kind === 'session') {
-      const required = node.parameters.map(param => `"${param.name.text}": ${!param.questionToken && !param.initializer}`);
-      session_commands.push(`"${method}": {${required.join(', ')}}`);
+    if (node.parameters.some(param => !ts.isIdentifier(param.name) || param.dotDotDotToken)) {
+      throw Error(`Unsupported RPC signature: ${kind}.${method}`);
     }
-    lines.push(`    ${method}: z.strictObject({ ${fields.join(', ')} }),`);
+    const signature = rpc_signature(checker, node, checker.getPromisedTypeOfPromise(calls[0].getReturnType()));
+    contract[`${kind}.${method}`] = signature;
+    lines.push(`    ${method}: ${input_schema(signature.input, true)},`);
   }
   lines.push('  },');
 }
@@ -123,7 +128,7 @@ for (const file of ['SessionRoutes', 'InteractionsRoutes', 'PromptBlockRoutes', 
 const text = [...lines, '] as const;', ''].join('\n');
 emit(root + 'Manifest.ts', text);
 
-// Go 仅使用公开会话命令；不把归档、管理操作或任意路径扩展为可调用入口。
+// Go 调用绑定仅包含显式注册的资源，不将 HTTP 路径扩展成任意执行入口。
 // 从公开回执返回类型派生允许传出的字段。新增嵌套对象必须先定义明确的投影。
 function scalar_fields(type, exclude) {
   const fields = type.getProperties().filter(field => field.name !== exclude);
@@ -143,14 +148,16 @@ emit(new URL('../../../go/city/protocol_generated.go', import.meta.url), `// Cod
 package city
 
 const max_bytes = ${max_bytes}
+const max_pending = ${max_pending}
 const protocol_header = "${protocol_header}"
 const rpc_operation = "${rpc_operation}"
 
 var contract_versions = map[string]int{${revisions}}
 var directory_permissions = []string{${quoted(permissions)}}
 
-// 每个参数的布尔值表示是否必填，未声明的参数一律拒绝。
-var session_commands = map[string]map[string]bool{${session_commands.join(', ')}}
 var receipt_fields = []string{${quoted(scalar_fields(receipt_type, 'session_address'))}}
 var address_fields = []string{${quoted(scalar_fields(address_type))}}
 `);
+
+emit(new URL('../../../go/city/rpc_contract.json', import.meta.url), JSON.stringify(contract, null, 2) + '\n');
+emit(new URL('../../../go/city/rpc_generated.go', import.meta.url), go_rpc(contract));

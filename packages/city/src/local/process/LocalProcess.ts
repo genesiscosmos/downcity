@@ -10,7 +10,12 @@ import { resolve_resource_root, RootLease } from '../resources/RootLease.js';
 
 /** 只在写租约空闲时确认离线，避免将正在启动的目标误报成离线。 */
 export async function local_status(root_path: string): Promise<CityStatus> {
-  const client = await LocalHostClient.inspect({ root_path });
+  let client: LocalHostClient | null;
+  try { client = await LocalHostClient.inspect({ root_path }); }
+  catch (error) {
+    if (error instanceof ResourceError && error.code === 'runtime_closing') return { state: 'stopping' };
+    throw error;
+  }
   if (client) {
     const { pid, instance_id } = client.state;
     await client.close();
@@ -105,10 +110,13 @@ export async function stop_local_city(root_path: string, existing?: LocalHostCli
     if (!client || (expected_instance !== undefined && expected_instance !== client.state.instance_id)) {
       throw new ResourceError('host_identity_mismatch', 'City changed before shutdown. Check city status.', 5);
     }
-    await client.call('city.stop');
+    const reply = await client.call('city.stop');
+    if (!reply || typeof reply !== 'object' || !('accepted' in reply) || reply.accepted !== true) {
+      throw new ResourceError('host_unreachable', 'City did not confirm shutdown', 5);
+    }
     const deadline = Date.now() + 15000;
     while ((await read_city_host_state(root_path))?.instance_id === client.state.instance_id) {
-      if (Date.now() >= deadline) throw new Error('Timed out waiting for City shutdown');
+      if (Date.now() >= deadline) throw new ResourceError('operation_timeout', 'Timed out waiting for City shutdown', 7);
       await delay(50);
     }
   } finally { if (!existing) await client?.close(); }

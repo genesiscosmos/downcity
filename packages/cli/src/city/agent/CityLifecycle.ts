@@ -5,7 +5,7 @@ import { start_daemon_process } from "@/city/process/daemon/Manager.js";
 import type { CityDaemonOptions } from "@/city/process/daemon/Types.js";
 import { emitCliBlock } from "@/shared/CliReporter.js";
 import { CliError } from "@/shared/CliError.js";
-import { local_endpoint, local_status, ensure_local_city, shutdown_local_city } from "@downcity/city/local";
+import { local_endpoint, local_status, ensure_local_city, shutdown_local_city, ResourceError } from "@downcity/city/local";
 
 /** 网关协调只返回已核验的实例状态；前台进程直接接管运行时。 */
 export async function ensure_gateway(options: CityDaemonOptions) {
@@ -42,6 +42,7 @@ export async function restart_gateway(options: CityDaemonOptions) {
   daemon_endpoint(options);
   const root = local_endpoint();
   const status = await local_status(root);
+  if (status.state === 'stopping') throw new ResourceError('runtime_closing', 'City is stopping', 5, true);
   if (status.state === 'starting') throw new Error('City is starting');
   if (status.state === 'ready') {
     if (!status.instance_id) throw new Error('Missing City identity');

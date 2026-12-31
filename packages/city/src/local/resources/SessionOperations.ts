@@ -25,7 +25,8 @@ export type SessionOperation = typeof common[number] | typeof online[number] | t
 export function bind_session_operations(sessions: SessionResources, connected: boolean) {
   const methods = connected ? [...new Set([...common, ...online, ...control_names])] : common;
   return methods.map(method => [
-    `session.${method}`, (input: Record<string, unknown>) => sessions[method](input),
+    `session.${method}`, (input: Record<string, unknown>, signal?: AbortSignal) =>
+      method === 'send' ? sessions.send(input, 'local', signal) : sessions[method](input),
   ] as const);
 }
 

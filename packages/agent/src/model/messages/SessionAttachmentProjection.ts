@@ -4,7 +4,7 @@
  */
 import { open, stat, realpath, constants } from "node:fs/promises";
 import path from "node:path";
-import { automatic_image_type, is_automatic_image_header } from "./AutomaticImage.js";
+import { parse_automatic_image, is_automatic_image_header } from "./AutomaticImage.js";
 import type { ModelContent, SessionUserFilePart } from "@downcity/type";
 import { max_explicit_media_bytes, max_request_media_bytes, file_read_version } from "@downcity/type/workspace";
 
@@ -78,9 +78,10 @@ export async function project_session_attachment(
           if (size !== size_bytes || file_read_version(await file.stat()) !== expected_version) reference.status = "media_changed_read_again";
           else if (size > max_explicit_media_bytes || size > remaining_media_bytes) reference.status = "media_too_large";
           else {
-            const payload = bytes.subarray(0, size);
-            const media_type = explicit_media ? part.media_type : automatic_image_type(payload);
-            if (media_type) {
+            const source = bytes.subarray(0, size);
+            const media = explicit_media ? { media_type: part.media_type, payload: source } : parse_automatic_image(source);
+            if (media) {
+              const { media_type, payload } = media;
               reference.content_delivery = explicit_media ? "explicit_media" : "automatic_image";
               reference.media_type = media_type;
               reference.instruction = "Image or document content is included in this request; use the path for further inspection if needed.";

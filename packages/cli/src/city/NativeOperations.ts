@@ -1,8 +1,8 @@
 /**
  * Go 客户端的一次性本机操作入口。独立管道接收固定操作和结构化参数，
- * stdin 留给授权、交互与文件输入；不注册 Commander 或解析命令行。
+ * stdin 留给授权、交互与文件输入；命令解析由 Go 负责。
  */
-import { local_status, resolve_resource_root } from '@downcity/city/local';
+import { local_status, resolve_resource_root, ResourceError } from '@downcity/city/local';
 import { createInterface } from 'node:readline';
 import { read_request } from '../shared/OperationPipe.js';
 import { ensure_gateway, restart_gateway } from './agent/CityLifecycle.js';
@@ -28,8 +28,14 @@ async function execute_operation() {
       return;
     }
     case 'on': case 'restart': {
-      const status = await (operation === 'on' ? ensure_gateway(options) : restart_gateway(options));
-      if (status) process.stdout.write(JSON.stringify(status));
+      try {
+        const status = await (operation === 'on' ? ensure_gateway(options) : restart_gateway(options));
+        if (status) process.stdout.write(JSON.stringify(status));
+      } catch (error) {
+        // 仅传递稳定类别，终端不展示宿主异常正文、路径或请求数据。
+        if (error instanceof ResourceError && !options.foreground) process.stdout.write(JSON.stringify({ error: error.code }));
+        throw error;
+      }
       return;
     }
     case 'imports login': {

@@ -88,12 +88,7 @@ func resource_command(method string, opts map[string]any) int {
 	if err == nil {
 		code = 1
 		category = "transport_error"
-		switch method {
-		case "agent.list", "workspace.list", "status":
-			result, err = directory_resource(root, method, input, timeout)
-		default:
-			result, err = call_resource(root, method, input, timeout)
-		}
+		result, err = owner_resource(root, method, input, timeout)
 	}
 	var failure any
 	if err != nil {
@@ -113,7 +108,11 @@ func resource_command(method string, opts map[string]any) int {
 		}
 		failure = map[string]any{"code": category, "message": err.Error(), "retryable": retry, "details": details}
 		if opts["json"] != true {
-			fmt.Fprint(os.Stderr, err)
+			if method == "status" {
+				fmt.Fprint(os.Stderr, lifecycle_error(err))
+			} else {
+				fmt.Fprint(os.Stderr, err)
+			}
 			for key, value := range details {
 				fmt.Fprintf(os.Stderr, " (%s: %q)", key, value)
 			}

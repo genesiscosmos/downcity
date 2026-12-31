@@ -135,7 +135,11 @@ test("上传前整批检查首次建包和已存在版本冲突", async () => {
 test("全部 public packages 发布计划以 CLI 收尾并保留源版本", () => {
   const graph = resolve_publish_layers(process.cwd());
   const plan = build_publish_plan();
-  assert.equal(plan.length, graph.package_count + 1);
+  const cli = select_publish_packages(plan, 'downcity');
+  assert.equal(plan.length, graph.package_count + 7);
+  assert.equal(cli.length, 7);
+  assert.deepEqual(cli, plan.slice(-7));
+  assert.ok(cli.slice(0, -1).every(item => item.name.startsWith('@downcity/cli-') && item.version === cli.at(-1).version));
   assert.equal(plan.at(-1).name, "downcity");
   for (const item of plan) assert.equal(item.version, read_package_manifest(item.path).version);
 });

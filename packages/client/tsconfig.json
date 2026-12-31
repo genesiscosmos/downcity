@@ -1,8 +1,7 @@
 {
   "compilerOptions": {
     "ignoreDeprecations": "6.0", "target": "ES2022", "module": "NodeNext", "strict": true,
-    "paths": { "@/*": ["../city/src/*"] },
-    "customConditions": ["downcity-source"],
+    "lib": ["ES2022"], "customConditions": ["downcity-client-build"],
     "resolveJsonModule": true, "skipLibCheck": true, "types": ["node"], "noEmit": true
   },
   "include": ["src"]

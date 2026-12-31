@@ -1,39 +1,6 @@
-/**
- * 运行时工具模块。
- *
- * 提供 CLI 参数解析、URL 规范化等基础设施。
- */
-
-// ============================================================
-// 常量
-// ============================================================
-
+/** Downtown 本机连接默认值与 URL 规范化。命令参数由 Go 入口解析。 */
 export const DEFAULT_HOST = "127.0.0.1";
 export const DEFAULT_PORT = 43127;
-// ============================================================
-// CLI 参数解析
-// ============================================================
-
-export function parseArgs(argv: string[]) {
-  const positionals: string[] = [];
-  const options: Record<string, string | boolean> = {};
-
-  for (let index = 0; index < argv.length; index += 1) {
-    const token = argv[index];
-    if (!token.startsWith("--")) { positionals.push(token); continue; }
-
-    const key = token.slice(2).replace(/-([a-z])/g, (_, l: string) => l.toUpperCase());
-    const next = argv[index + 1];
-    if (!next || next.startsWith("--")) { options[key] = true; continue; }
-    options[key] = next;
-    index += 1;
-  }
-  return { command: positionals[0] ?? "", options };
-}
-
-// ============================================================
-// URL 规范化
-// ============================================================
 
 export function normalizeBaseUrl(baseUrl: string): string {
   const raw = String(baseUrl).trim();

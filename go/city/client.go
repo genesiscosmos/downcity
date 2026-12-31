@@ -1,19 +1,20 @@
-// Package city 通过 City 公开 RPC 操作目录和会话。每次查询独占连接，
-// 调用方用 context 控制握手和读写期限，失败后不自动重试。
+// Package city 通过公开 RPC 操作目录、项目、记录和会话。远程调用复用连接，失败不重放。
 package city
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/coder/websocket"
-	"github.com/coder/websocket/wsjson"
 	"net/http"
 	"net/url"
 )
 
-// Client 只保存连接配置，不持有后台资源。
+// Client 固定连接一个目标，远程调用结束后应调用 Close。
 type Client struct {
+	// remote 按需共享一条经过协议校验的连接，不跨客户端复用身份。
+	remote *remote_socket
+	// http_client 在握手与流式 API 间共用禁止重定向的传输策略。
+	http_client *http.Client
 	// local 非空时固定为本机管理连接，不使用网络地址。
 	local *host
 	// endpoint 是校验后的完整 RPC 地址。
@@ -40,11 +41,9 @@ func New(endpoint, token string) (*Client, error) {
 		return nil, errors.New("unsupported City URL scheme")
 	}
 	u.Path = "/rpc"
-	return &Client{endpoint: u.String(), token: token}, nil
+	lifetime, cancel := context.WithCancel(context.Background())
+	return &Client{endpoint: u.String(), token: token, http_client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}, remote: &remote_socket{lifetime: lifetime, cancel: cancel}}, nil
 }
-
-// HTTP 与 WebSocket 均禁止重定向，防止目标身份改变。
-var transport = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func (c *Client) headers() http.Header {
 	h := http.Header{}
@@ -54,71 +53,37 @@ func (c *Client) headers() http.Header {
 	return h
 }
 
-// call 对应 Socket.ts 的单次请求。任何错误均交给调用方处理。
+// call 只负责统一信封，具体资源的地址和方法由生成的绑定决定。
 func (c *Client) call(ctx context.Context, resource, id, method string, args map[string]any) (json.RawMessage, error) {
+	key := resource + "." + method
+	if err := check_args(key, args); err != nil {
+		return nil, err
+	}
+	value, err := c.request_value(ctx, resource, id, method, args)
+	if err == nil && !rpc_contract[key].Output.valid(value) {
+		return nil, errors.New("invalid City RPC result: " + key)
+	}
+	return value, err
+}
+
+func (c *Client) request_value(ctx context.Context, resource, id, method string, args map[string]any) (json.RawMessage, error) {
 	input := map[string]any{"resource": resource, "id": id, "method": method, "args": args}
 	if c.local != nil {
 		raw, err := c.local.request(ctx, rpc_operation, input, nil)
 		if err != nil {
 			return nil, err
 		}
-		return extract(raw, "value")
+		var envelope map[string]json.RawMessage
+		if json.Unmarshal(raw, &envelope) != nil || envelope == nil {
+			return nil, errors.New("invalid City RPC response")
+		}
+		return envelope["value"], nil
 	}
-	conn, res, err := websocket.Dial(ctx, c.endpoint, &websocket.DialOptions{HTTPClient: transport, HTTPHeader: c.headers()})
+	data, err := json.Marshal(input)
 	if err != nil {
 		return nil, err
 	}
-	defer conn.CloseNow()
-	conn.SetReadLimit(max_bytes + 1024)
-	if !compatible([]byte(res.Header.Get(protocol_header))) {
-		return nil, &ManagementError{Code: "protocol_incompatible", ExitCode: 5}
-	}
-	frame, err := json.Marshal(map[string]any{"seq": 1, "input": input})
-	if err != nil {
-		return nil, err
-	}
-	if len(frame) > max_bytes {
-		return nil, &ManagementError{Code: "frame_too_large", ExitCode: 2}
-	}
-	if err := conn.Write(ctx, websocket.MessageText, frame); err != nil {
-		return nil, err
-	}
-	var reply struct {
-		// Seq 必须与本次唯一请求匹配。
-		Seq int `json:"seq"`
-		// Error 表示服务端拒绝请求，不回显未经信任的错误原文。
-		Error *string `json:"error"`
-		// Result 是内核校验后的返回信封。
-		Result struct {
-			// Value 是业务结果，允许为空值。
-			Value json.RawMessage `json:"value"`
-		} `json:"result"`
-	}
-	if err := wsjson.Read(ctx, conn, &reply); err != nil {
-		return nil, err
-	}
-	if reply.Error != nil {
-		return nil, &ManagementError{Code: "resource_unavailable", ExitCode: 5}
-	}
-	if reply.Seq != 1 || reply.Result.Value == nil {
-		return nil, errors.New("invalid City RPC response")
-	}
-	return reply.Result.Value, nil
-}
-
-func list[T any](ctx context.Context, c *Client, method string) ([]T, error) {
-	value, err := c.call(ctx, "directory", "city", method, map[string]any{})
-	if err != nil {
-		return nil, err
-	}
-	if string(value) == "null" {
-		return nil, errors.New("City directory unavailable")
-	}
-	var items []T
-	if err := json.Unmarshal(value, &items); err != nil {
-		return nil, err
-	}
-	return items, nil
+	return c.exchange(ctx, data)
 }
 
 // 本机握手与远程升级响应共享业务兼容规则。

@@ -32,7 +32,8 @@ export function resolve_shell_geometry(input: ShellGeometryInput): ShellGeometry
   const scale = input.scale;
   const row_width = Math.max(0, input.row_width);
   const available_width = Math.max(0, row_width - SHELL_WORKSPACE_PADDING * 2 * scale);
-  const main_target = SHELL_MAIN_VIEW_MIN_WIDTH * scale;
+  const reserve = input.main_reserve ?? 0;
+  const main_target = (SHELL_MAIN_VIEW_MIN_WIDTH + (Number.isFinite(reserve) ? Math.max(0, reserve) : 0)) * scale;
   const sidebar_target = SHELL_SIDEBAR_MIN_WIDTH * scale;
   const baybar_target = (SHELL_BAYBAR_MIN_WIDTH + SHELL_WORKSPACE_PADDING) * scale;
   const restore_gap = 48 * scale;

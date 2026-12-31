@@ -1,7 +1,7 @@
 /** Downtown 本机运行时：接收 Go 校验后的项目、实例与管理操作。项目锁、数据库恢复确认及管理工作区仍由 Downtown 持有。 */
 import { run_terminal_operation } from './tui/NativeTerminal.js';
 import { resolveCliLocale, setCliLocale } from '../shared/CliLocale.js';
-import { runDowntownApp } from "@/downtown/app.js";
+import { run_dashboard } from "@/downtown/app.js";
 import { readPersistedCliLocale } from "@/downtown/core/session.js";
 import { setCliVerbosity } from "@/shared/CliReporter.js";
 import { deploy_downtown_project } from "@/downtown/deploy/commands/deploy.js";
@@ -21,7 +21,7 @@ async function run_operation(request: string): Promise<void> {
   setCliLocale(locale === 'zh' || locale === 'en' ? locale : resolveCliLocale({ argv: [], persisted_locale: readPersistedCliLocale() }));
   if (verbosity === 'quiet' || verbosity === 'verbose') setCliVerbosity(verbosity);
   switch (operation) {
-    case 'dashboard': return runDowntownApp([]);
+    case 'dashboard': return run_dashboard();
     case 'manage': {
       const server = await resolve_downtown_target(options);
       if (server) await open_downtown_server_workspace(server.base_url);

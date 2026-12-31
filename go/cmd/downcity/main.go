@@ -38,7 +38,7 @@ func help_text(command string) string {
 	var out strings.Builder
 	fmt.Fprintln(&out, "downcity <command> [--json]")
 	if command == "" {
-		fmt.Fprintln(&out, localize("本机或远程 City。宿主管理需要 Node.js。", "Local City or DOWNCITY_URL. Host management requires Node.js."))
+		fmt.Fprintln(&out, localize("本机或远程 City。启动本机 City 和离线访问需要 Node.js。", "Local City or DOWNCITY_URL. Starting a local City and offline access require Node.js."))
 		fmt.Fprintln(&out, "  --lang zh|en    -q, --quiet    --verbose    -v, --version")
 	}
 	names := []string{}
@@ -360,6 +360,7 @@ func main() {
 		if err == nil {
 			code = 1
 			data, err = run(c, o)
+			c.Close()
 		}
 	}
 	var managed_error *city.ManagementError

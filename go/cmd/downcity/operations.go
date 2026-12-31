@@ -250,7 +250,15 @@ func invoke_owner(name string, pos []string, opts map[string]any) int {
 	wait := cmd.Wait()
 	if wait != nil {
 		if opts["foreground"] != true {
-			fmt.Fprintln(os.Stderr, localize("无法确认 City 状态，请运行 city status", "Could not confirm City state; run city status"))
+			var failure struct {
+				// Code 只用于查找固定文案，不直接展示子进程输出。
+				Code string `json:"error"`
+			}
+			message := localize("无法确认 City 状态，请运行 city status", "Could not confirm City state; run city status")
+			if json.Unmarshal(response.Bytes(), &failure) == nil && lifecycle_message(failure.Code) != "" {
+				message = lifecycle_message(failure.Code)
+			}
+			fmt.Fprintln(os.Stderr, message)
 		}
 		if code := cmd.ProcessState.ExitCode(); code > 0 {
 			return code
@@ -270,12 +278,26 @@ func package_entry(component, module string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// npm 的 .bin 是符号链接；从真实二进制所在目录定位同包模块。
+	// 直接安装的 .bin 可能是符号链接，先定位实际安装目录。
 	exe, err = filepath.EvalSymlinks(exe)
 	if err != nil {
 		return "", err
 	}
 	dir := filepath.Dir(exe)
+	// npm 可将平台依赖提升到任意层级；由主包告知运行时目录，拒绝跨版本调用。
+	if bin := os.Getenv("DOWNCITY_CLI_RUNTIME_BIN"); bin != "" {
+		var manifest struct {
+			// Name 仅接受提供本机服务的 downcity 主包。
+			Name string `json:"name"`
+			// Version 须与编译进当前程序的 CLI 版本一致。
+			Version string `json:"version"`
+		}
+		raw, read_err := os.ReadFile(filepath.Join(bin, "..", "package.json"))
+		if !filepath.IsAbs(bin) || filepath.Base(bin) != "bin" || read_err != nil || json.Unmarshal(raw, &manifest) != nil || manifest.Name != "downcity" || manifest.Version != version {
+			return "", errors.New("Downcity runtime package does not match the CLI")
+		}
+		dir = bin
+	}
 	// 安装包的原生入口与 city/ 同处 bin；源码构建在 go/dist。
 	entry := filepath.Join(dir, component, module)
 	if filepath.Base(dir) == "dist" && filepath.Base(filepath.Dir(dir)) == "go" {

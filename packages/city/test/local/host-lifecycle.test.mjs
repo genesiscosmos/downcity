@@ -33,8 +33,12 @@ test('装配失败释放写租约，重试成功后只有宿主拥有关闭权',
   runtime = await start_local_host(options);
   const connection = new CityClient({ endpoint: root });
   const client = await connection.city();
+  // Desktop 启动先订阅目录，再读取资源。关闭后旧视图不能重新订阅。
+  const unsubscribe = await client.watch(() => {}, () => {}, true);
   assert.deepEqual(await client.agents.list(), []);
+  unsubscribe();
   await connection.close();
+  await assert.rejects(client.watch(() => {}, () => {}, true), { code: 'client_closed' });
   const state = await read_city_host_state(root);
   assert.equal(state.pid, process.pid);
   assert.equal(state.http_port, undefined);

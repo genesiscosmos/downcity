@@ -85,23 +85,21 @@ export function create_local_agent_model(config: LocalAgentConfig, downtown: Pic
 /** HTTP/RPC/工作 resolver 透传已确认身份；明确选择模型时捕获当前来源。 */
 export async function resolve_local_agent_model(model: ModelReference, downtown: Pick<DowntownRuntime, "models">, reasoning_effort?: string, binding_id?: string): Promise<ModelClient> {
   if (!model) throw new Error("model is required");
-  return create_bound_model(model, downtown, reasoning_effort, binding_id);
+  const captured = await downtown.models.resolve(model, { binding_id, modality: 'stream' });
+  return create_bound_model(model, downtown, reasoning_effort, captured.binding_id);
 }
 
-/** Downtown 句柄先捕获身份，执行解析目录只补元数据，绝不追随换号后的身份。 */
+/** 恢复配置不依赖登录或目录。每次执行解析后固定本次授权，已指定账号时严格匹配。 */
 function create_bound_model(model: ModelReference, downtown: Pick<DowntownRuntime, "models">, reasoning_effort?: string, binding_id?: string): ModelClient {
   const model_id = model.id;
-  const captured = downtown.models.client(model, { binding_id });
   return new LocalDeferredModelClient(model_id, async () => {
-    const catalog = await downtown.models.list();
-    const entry = catalog.items.find((item) => same_model(item.model, model));
-    if (!entry) throw new Error("town_model_source_unavailable");
-    const resolved = downtown.models.client(model, { binding_id: captured.binding_id });
+    const entry = await downtown.models.resolve(model, { binding_id, modality: 'stream' });
+    const resolved = downtown.models.client(model, { binding_id: entry.binding_id });
     const reasoning = entry.reasoning;
     return { ...resolved, name: entry.name, context_window: entry.context_window,
       stream: (call, signal) => resolved.stream(reasoning_effort && reasoning?.efforts.some((effort) => effort.id === reasoning_effort)
         ? { ...call, reasoning: call.reasoning ?? { enabled: true, effort: reasoning_effort } } : call, signal) };
-  }, captured.binding_id, model);
+  }, binding_id, model);
 }
 
 /** 创建 默认交互 Tool。 */
@@ -152,7 +150,7 @@ class LocalDeferredModelClient extends DeferredModelClient {
   /** 覆写 SDK 的永久缓存；每次执行按当前 City 绑定解析完整客户端。 */
   override async resolve(): Promise<ModelClient> {
     const model = await this.resolve_model();
-    if (model.id !== this.id || !same_model(model.model_reference, this.model_reference) || model.binding_id !== this.binding_id || model === this || typeof model.stream !== "function") {
+    if (model.id !== this.id || !same_model(model.model_reference, this.model_reference) || (this.binding_id !== undefined && model.binding_id !== this.binding_id) || model === this || typeof model.stream !== "function") {
       throw new Error(`Resolved model does not implement the selected ModelClient: ${this.id}`);
     }
     this.selected_model = model;

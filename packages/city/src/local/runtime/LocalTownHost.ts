@@ -130,7 +130,7 @@ export class LocalTownHost {
       await this.local.restore();
       const { runtime, get } = open_binding(city_id, desktop.client, options, {
         name: 'Desktop', auth_scope_id: this.deployment_id, durable: true,
-      });
+      }, desktop.model_routes);
       this.service_bridge = new TownServiceDispatcher({ ...runtime, get }, this.deployment_id);
       return runtime;
     }

@@ -56,16 +56,34 @@ func (c *Client) open_session(ctx context.Context, r SessionRef, resource, metho
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	res, err := transport.Do(req)
+	if c.remote.lifetime.Err() != nil {
+		return nil, ErrClientClosed
+	}
+	request_ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(c.remote.lifetime, cancel)
+	release := func() { stop(); cancel() }
+	res, err := c.http_client.Do(req.WithContext(request_ctx))
 	if err != nil {
+		release()
 		return nil, err
 	}
 	if res.StatusCode/100 != 2 {
 		res.Body.Close()
+		release()
 		return nil, fmt.Errorf("City RPC HTTP %d", res.StatusCode)
 	}
-	return res.Body, nil
+	return &session_stream{res.Body, release}, nil
 }
+
+// 在读取结束后解除与客户端生命周期的关联，避免累积订阅回调。
+type session_stream struct {
+	// ReadCloser 是最终交给调用者的 HTTP 响应流。
+	io.ReadCloser
+	// release 解除客户端关闭监听并取消请求。
+	release func()
+}
+
+func (stream *session_stream) Close() error { defer stream.release(); return stream.ReadCloser.Close() }
 
 // WatchSession 逐行传递已就绪的事件流，调用方取消上下文时关闭连接。
 func (c *Client) WatchSession(ctx context.Context, r SessionRef, emit func(json.RawMessage) error) error {
@@ -203,7 +221,7 @@ func (c *Client) CreateTypedSession(ctx context.Context, r SessionRef, workspace
 		if r.Type != "work" {
 			return nil, errors.New("--workspace requires --type work")
 		}
-		return c.call(ctx, "project", workspace, "create_work", map[string]any{"agent_id": r.Agent, "kind": kind})
+		return rpc_json(c.ProjectCreateWork(ctx, workspace, r.Agent, kind))
 	}
 	return c.session_http(ctx, r, "sessions", "create", "session", nil, map[string]string{"type": r.Type, "kind": kind})
 }
@@ -234,19 +252,8 @@ func (c *Client) Restore(ctx context.Context, r SessionRef, version string) (jso
 
 // SessionCommand 重新绑定当前工作区和用途，不信任调用者提供的执行地址。
 func (c *Client) SessionCommand(ctx context.Context, r SessionRef, method string, args map[string]any) (json.RawMessage, error) {
-	fields, known := session_commands[method]
-	if !known {
-		return nil, errors.New("unknown session command")
-	}
-	for key := range args {
-		if _, ok := fields[key]; !ok {
-			return nil, errors.New("unexpected session argument: " + key)
-		}
-	}
-	for key, required := range fields {
-		if required && args[key] == nil {
-			return nil, errors.New("missing session argument: " + key)
-		}
+	if err := check_args("session."+method, args); err != nil {
+		return nil, err
 	}
 	raw, err := c.Session(ctx, r)
 	if err != nil {

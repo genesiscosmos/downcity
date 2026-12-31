@@ -2,7 +2,7 @@
  * 按稳定 ID 惰性恢复模型客户端。
  *
  * 浏览和句柄恢复不解析模型；执行输入组装显式等待完整客户端，让 Composer、
- * 请求预算和实际请求共享同一份模型元信息。解析成功复用实例，失败允许后续重试。
+ * 请求预算和实际请求共享同一份模型元信息。复用固定身份的实例，失败允许后续重试。
  */
 import { same_model } from "@downcity/type";
 import type { ModelReference, ModelCall, ModelClient, ModelStreamEvent } from "@downcity/type";
@@ -13,7 +13,7 @@ export class DeferredModelClient implements ModelClient {
   readonly id: string;
   /** 已保存的结构化 Downtown 模型引用。 */
   readonly model_reference?: ModelReference;
-  /** 已保存的非秘密授权来源；缺省也必须精确匹配，不能在解析时补成当前身份。 */
+  /** 已保存的非秘密授权来源。缺省时仅在本次执行中使用解析出的授权。 */
   readonly binding_id?: string;
   /** 宿主提供的模型解析函数，只在执行需要完整客户端时调用。 */
   private readonly resolve_client: () => Promise<ModelClient>;
@@ -42,6 +42,8 @@ export class DeferredModelClient implements ModelClient {
       if (this.binding_id !== undefined && client.binding_id !== this.binding_id) {
         throw Object.assign(new Error(`Session model authorization requires explicit selection: ${this.id}`), { code: "session_model_binding_changed" });
       }
+      // 未绑定配置只共享在途解析，避免推理参数等外层包装把首次账号永久缓存。
+      if (this.binding_id === undefined && client.binding_id !== undefined) this.pending_client = undefined;
       this.resolved_client = client;
       return client;
     }).catch((error) => { this.pending_client = undefined; throw error; });

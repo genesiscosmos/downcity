@@ -1,6 +1,6 @@
-/** Client 管理连接和代理，业务视图与宿主共用同一份源码。 */
+/** Client 管理连接和生命周期，通过已编译的 SDK 契约构造业务引用。 */
+import { CityAccess, LocalHostClient, RemoteCity, local_endpoint, type CityChange } from '@downcity/city/client-sdk';
 import { connected_access } from './ConnectedAccess.js';
-import { CityAccess, LocalHostClient, RemoteCity, local_endpoint, type CityChange } from '../../city/src/client.js';
 import { ResourceError } from '@downcity/type';
 
 export { ResourceError };
@@ -68,19 +68,18 @@ export class CityClient {
 
   async #connect(): Promise<LocalCity | RemoteCityConnection> {
     const { signal } = this.#lifetime;
-    const check = () => signal.throwIfAborted();
     if (this.#remote) {
-      const city = new RemoteAccess(connected_access({ remote: this.#remote }, signal, check));
+      const city = new RemoteAccess(connected_access({ remote: this.#remote }, signal));
       // 升级响应校验版本；首次目录请求核验身份，不枚举业务数据或缓存授权。
       await city.capabilities();
-      check();
+      signal.throwIfAborted();
       return city;
     }
     const local = await LocalHostClient.connect({ root_path: this.#root });
     if (!local) throw new ResourceError('host_offline', 'Start City before connecting', 5);
     this.#local = local;
-    check();
-    return new LocalAccess(connected_access({ local }, signal, check));
+    signal.throwIfAborted();
+    return new LocalAccess(connected_access({ local }, signal));
   }
 
   close(): Promise<void> { return this.#closing ??= this.#release(); }

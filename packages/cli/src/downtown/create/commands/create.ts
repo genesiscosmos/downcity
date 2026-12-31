@@ -33,7 +33,7 @@ import {
 } from "@/downtown/deploy/config/DowntownProjectConfigReader.js";
 import type { DowntownTemplateFile } from "@/downtown/types/DowntownTemplate.js";
 
-/** Commander 传入的 create 选项。 */
+/** Go CLI 传入的 create 选项。 */
 export interface DowntownCreateCommandOptions {
   /** 通过 --path 指定的项目目录，与位置参数互斥。 */
   path?: string;

@@ -6,6 +6,8 @@ export interface ShellGeometryInput {
   row_width: number;
   /** 根字号相对于 16px 的密度比例。 */
   scale: number;
+  /** 主区内部常驻工具或导航的额外预留宽度（设计像素），不包含正文下限。 */
+  main_reserve?: number;
   /** Sidebar 业务区域的用户宽度偏好（设计像素）。 */
   sidebar_preference: number;
   /** BayBar 用户宽度偏好（设计像素）。 */

@@ -3,9 +3,27 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { build } from 'tsup';
-// 保留 Node 内建模块前缀，发布检查同时拦截宿主专用模块。
-await build({ removeNodeProtocol: false, entry: ['src/index.ts'], format: ['esm'], target: 'node22', outDir: 'bin', dts: { compilerOptions: { noImplicitAny: false } }, clean: true });
-await import('./contracts.mjs');
+import { declarations, build_contract } from './contracts.mjs';
+// 在裁剪未用代码之前检查依赖图，不能靠最终产物恰好移除监听器来维持边界。
+const sdk_boundary = {
+  name: 'client-sdk-boundary',
+  setup(builder) {
+    builder.onLoad({ filter: /[.][cm]?[jt]sx?$/ }, ({ path }) => {
+      const file = path.replaceAll('\\', '/');
+      if (/\/city\/src\/|\/(ManagementChannel|RootLease|CityCore|OwnerAccess|ResourceService)\.[jt]s$/.test(file)) {
+        throw new Error(`Unexpected client dependency: ${file}`);
+      }
+    });
+  },
+};
+await build({
+  removeNodeProtocol: false, entry: ['src/index.ts'], format: ['esm'], target: 'node22',
+  outDir: 'bin', clean: true, esbuildPlugins: [sdk_boundary],
+  noExternal: ['@downcity/city/client-sdk'],
+  esbuildOptions(options) { options.conditions = ['downcity-client-build']; },
+  dts: { compilerOptions: { paths: declarations('@downcity/city/client-sdk') } },
+});
+await build_contract();
 
 // Keep the standalone surface strict even when the host uses optional database drivers.
 for (const path of ['bin/index.js', 'bin/index.d.ts']) {

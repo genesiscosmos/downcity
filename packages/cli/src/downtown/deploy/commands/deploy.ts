@@ -15,7 +15,7 @@ import { deploy_local_downtown } from "@/downtown/deploy/runtime/LocalDowntownDe
 import { resolve_downtown_deploy_source } from "@/downtown/deploy/config/DowntownDeployTargetResolver.js";
 import { confirm, isCancel } from "@/downtown/tui/Prompts.js";
 
-/** Commander 传入的原始 deploy 选项。 */
+/** Go CLI 传入的原始 deploy 选项。 */
 export interface DowntownDeployCommandOptions {
   /** 是否只执行 dry-run。 */
   dryRun?: boolean;

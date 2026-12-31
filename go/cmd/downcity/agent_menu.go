@@ -33,7 +33,7 @@ func menu_ask(reader *bufio.Reader, prompt string) string {
 	return strings.TrimSpace(line)
 }
 func menu_agents() ([]city.Agent, error) {
-	reply, err := directory_resource("", "agent.list", map[string]any{}, 15000)
+	reply, err := owner_resource("", "agent.list", map[string]any{}, 15000)
 	if err != nil {
 		return nil, err
 	}

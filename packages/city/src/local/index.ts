@@ -60,7 +60,9 @@ export type { BlockSourceCatalog, BlockSourceHostOptions } from "./types/BlockSo
 export { RootLease, resolve_resource_root, get_root_identity, resource_root_exists } from "./resources/RootLease.js";
 export { prepare_session_storage, assert_session_storage_ready, SESSION_STORAGE_MARKER } from "./resources/SessionStorageReadiness.js";
 export { ResourceError, as_resource_error } from "./resources/ResourceError.js";
-export { ManagementChannel, request_management, MANAGEMENT_VERSION } from "./resources/ManagementChannel.js";
+export { ManagementChannel } from "./resources/ManagementChannel.js";
+export { request_management } from "./resources/ManagementClient.js";
+export { MANAGEMENT_VERSION } from "./resources/ManagementWire.js";
 export type { ResourceDispatcher } from "./resources/ManagementChannel.js";
 export { validate_resource_input } from "./resources/ResourceInput.js";
 export { ChatInbox, type ChatSubmission } from './resources/ChatInbox.js';

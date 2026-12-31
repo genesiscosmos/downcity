@@ -45,7 +45,7 @@ export class BlockManagement {
   }
 
   async list(): Promise<ManagedBlock[]> {
-    // 注册 Commander 命令时不加载所有内建 Block。
+    // 仅执行需要内建 Block 的操作时加载注册表。
     const { create_cli_builtin_block_registrations } = await import("../../runtime/AgentAssembly.js");
     const builtin: ManagedBlock[] = create_cli_builtin_block_registrations().map(({ block }) => ({ block_id: block.name, kind: "builtin", title: block.title || block.name, description: block.description, source: "builtin", status: "builtin" }));
     const custom = (await this.code.call("block.list") as BlockSourceResult[]).map(code_block_view);

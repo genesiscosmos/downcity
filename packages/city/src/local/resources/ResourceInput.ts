@@ -1,4 +1,5 @@
 /** 不依赖仓储的资源参数预检，在获取写租约或创建 root 之前完成。 */
+import { archive_paths } from './ArchiveMethods.js';
 import { is_model_reference } from '@downcity/type';
 import { has_session_answer_identity, is_agent_session_prompt_input_empty } from '@downcity/agent';
 import { require_agent_id, require_workspace_id, require_resource_value } from "./ResourceError.js";
@@ -43,7 +44,7 @@ export function validate_resource_input(method: string, input: Record<string, un
     require_resource_value(input.initialize_dependencies === undefined || typeof input.initialize_dependencies === "boolean", "initialize_dependencies must be a boolean");
     require_resource_value(input.initialize_dependencies !== true || input.source !== undefined, "Dependency initialization requires an SSH Workspace");
   }
-  if (method.startsWith("session.")) {
+  if (method.startsWith("session.") && !archive_paths.has(method)) {
     if (method !== "session.create" || input.type === "chat" || input.agent !== undefined) require_agent_id(input.agent);
     require_resource_value(input.type === undefined || input.type === "work" || input.type === "chat", "type must be chat or work");
     if (method === "session.default_chat") require_resource_value(input.create === undefined || typeof input.create === "boolean", "create must be a boolean");

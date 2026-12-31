@@ -2,6 +2,7 @@
  * @file npm release identity, manifest topology and GitHub OIDC execution boundary.
  * Package manifests define the entire release; no version mutation or token fallback is allowed.
  */
+import { platform_package, platforms } from '../../go/targets.mjs';
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -26,7 +27,9 @@ export function build_publish_plan(root_path = workspace_root) {
   const cli = read_package_manifest(cli_path, root_path);
   assert.equal(cli.name, "downcity");
   assert.notEqual(cli.private, true);
-  return [...graph.layers.flat(), { name: cli.name, path: cli_path, version: cli.version }];
+  // 六个二进制归档与主包共用源码目录和版本；无需在工作区安装尚未发布的包。
+  const binaries = platforms.map(target => ({ name: platform_package(target), path: cli_path, version: cli.version }));
+  return [...graph.layers.flat(), ...binaries, { name: cli.name, path: cli_path, version: cli.version }];
 }
 
 /** 显式包名按依赖拓扑筛选；空输入发布全部，拒绝拼写错误、重复和空项。 */
@@ -37,7 +40,11 @@ export function select_publish_packages(plan, selection = "") {
   assert.ok(names.every(Boolean), "Release package selection contains an empty name");
   assert.equal(new Set(names).size, names.length, "Release package selection contains duplicates");
   for (const name of names) assert.ok(plan.some((item) => item.name === name), `Unknown release package: ${name}`);
-  return plan.filter((item) => names.includes(item.name));
+  const selected = new Set(names);
+  if (selected.has('downcity')) {
+    for (const target of platforms) selected.add(platform_package(target));
+  }
+  return plan.filter(item => selected.has(item.name));
 }
 
 /** 将产物中的发布范围绑定到 workflow 输入；不能在 publish 阶段扩大范围。 */

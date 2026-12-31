@@ -4,6 +4,9 @@ import type { CityTarget } from './ResourceAccess.js';
 import type { CityCore } from './runtime/CityCore.js';
 import { direct_directory, direct_records, project } from './rpc/Registry.js';
 import { Project, project_file_limit } from './rpc/Resources.js';
+import { bind_directory } from './DirectoryAccess.js';
+import { actor_sessions } from './ActorSessions.js';
+import { actor_reference } from './SessionReference.js';
 import { city_sessions } from './CitySessions.js';
 
 export function owner_access(host: () => CityCore, signal: AbortSignal, check: () => void): CityTarget {
@@ -16,7 +19,7 @@ export function owner_access(host: () => CityCore, signal: AbortSignal, check: (
     create_agent: async input => host().register_agent(input),
   });
   return {
-    check, directory,
+    check, ...bind_directory(directory, 'owner'),
     downtown: () => host().downtown,
     async resolve(binding) {
       check();
@@ -27,12 +30,27 @@ export function owner_access(host: () => CityCore, signal: AbortSignal, check: (
       check();
       return host().sdk_records(id);
     }),
-    sessions: id => city_sessions(id, () => {
-      check();
-      const agent = host().agents.get(id);
-      if (!agent) throw new ResourceError('resource_not_found', 'Agent is unavailable', 3);
-      return agent;
-    }, signal, { host: host() }),
+    sessions: id => {
+      const resolve = () => {
+        check();
+        const agent = host().agents.get(id);
+        if (!agent) throw new ResourceError('resource_not_found', 'Agent is unavailable', 3);
+        return agent;
+      };
+      const reference = actor_reference(id, signal);
+      return city_sessions(signal, {
+        ...actor_sessions(signal, resolve, reference, async (session_id, type, _, paging) =>
+          (await resolve().sessions.read(session_id, type)).messages(paging)),
+        restore: (session_id, archived_at, type) => resolve().sessions.restore(session_id, { archived_at, type }),
+        async create(type, kind, workspace_id) {
+          const agent = resolve();
+          const workspace = workspace_id === undefined ? undefined : host().workspaces.get(workspace_id);
+          if (workspace_id !== undefined && !workspace) throw new ResourceError('workspace_missing', 'Workspace not found', 4);
+          const session = await agent.sessions.create({ type, kind, workspace: workspace ?? undefined });
+          return reference(session);
+        },
+      });
+    },
     project: id => project.direct(id, async address => {
       check();
       return new Project(address, {

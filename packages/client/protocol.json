@@ -1,5 +1,6 @@
 {
   "max_bytes": 262144,
+  "max_pending": 64,
   "protocol_header": "x-downcity-contracts",
   "rpc_operation": "sdk.rpc",
   "versions": { "protocol": 2, "session": 1, "interaction": 2 },

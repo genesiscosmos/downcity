@@ -34,13 +34,20 @@ function read_width(key: string, fallback: number): number {
 }
 
 /** 集中分配 Sidebar、Mainview 与 BayBar 的宽度、开关意图及自动隐藏。 */
-export function use_shell_layout(baybar_requested: boolean, storage_key: string) {
+export function use_shell_layout(baybar_requested: boolean, storage_key: string, options: {
+  /** 无本地宽度偏好时使用的 Sidebar 初始宽度，单位为设计像素。 */
+  sidebar_default_width?: number;
+  /** 主区内常驻内容在正文之外需要的宽度，随展开状态更新，单位为设计像素。 */
+  main_reserve?: number;
+} = {}) {
+  const { sidebar_default_width = SHELL_SIDEBAR_DEFAULT_WIDTH } = options;
   const left_key = `${storage_key}.sidebar_width`;
   const right_key = `${storage_key}.baybar_width`;
   const measurement = use_shell_measurement();
   const [sidebar_requested, set_sidebar_requested] = useState(true);
   const [preferences, set_preferences] = useState(() => ({
-    left: read_width(left_key, SHELL_SIDEBAR_DEFAULT_WIDTH),
+    left: read_width(left_key, Number.isFinite(sidebar_default_width) && sidebar_default_width > 0
+      ? sidebar_default_width : SHELL_SIDEBAR_DEFAULT_WIDTH),
     right: read_width(right_key, SHELL_BAYBAR_DEFAULT_WIDTH),
   }));
   const [priority_side, set_priority_side] = useState<"left" | "right">("right");
@@ -49,6 +56,7 @@ export function use_shell_layout(baybar_requested: boolean, storage_key: string)
   const snapshot_valid = resize_snapshot?.row_width === measurement.row_width && resize_snapshot.scale === measurement.scale;
   const geometry_input = {
     ...measurement,
+    main_reserve: options.main_reserve,
     sidebar_preference: snapshot_valid && resize_snapshot.side === "right" && resize_snapshot.other_width > 0 ? Math.max(0, resize_snapshot.other_width / measurement.scale) : preferences.left,
     baybar_preference: snapshot_valid && resize_snapshot.side === "left" && resize_snapshot.other_width > 0 ? Math.max(0, resize_snapshot.other_width / measurement.scale - SHELL_WORKSPACE_PADDING) : preferences.right,
     sidebar_requested,

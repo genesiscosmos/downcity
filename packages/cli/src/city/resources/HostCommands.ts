@@ -29,9 +29,26 @@ export async function run_root_lifecycle(root: string | undefined, operation: ()
  * 不透传管理通道描述，也不把读取异常或启动中的宿主误报为离线。
  */
 export async function read_host_status(root_path: string, abort_signal: AbortSignal) {
-  const client = await LocalHostClient.inspect({ root_path, abort_signal });
+  let client: LocalHostClient | null;
+  try { client = await LocalHostClient.inspect({ root_path, abort_signal }); }
+  catch (error) {
+    if (!(error instanceof ResourceError && error.code === 'runtime_closing')) throw error;
+    return {
+      data: { state: 'stopping' as const },
+      meta: { root_path, host: null, source: 'local', observed_at: new Date().toISOString() },
+    };
+  }
   if (!client) {
-    const lease = RootLease.acquire_read(root_path);
+    let lease: RootLease;
+    try { lease = RootLease.acquire_read(root_path); }
+    catch (error) {
+      // 尚未登记的写租约也可能是离线维护，不能断言已有可连接的宿主。
+      if (!(error instanceof ResourceError && error.code === 'host_unreachable')) throw error;
+      return {
+        data: { state: 'starting' as const },
+        meta: { root_path, host: null, source: 'local', observed_at: new Date().toISOString() },
+      };
+    }
     try {
       // 发现和取得只读租约之间可能有新宿主接管目录。
       if (await read_city_host_state(root_path)) {

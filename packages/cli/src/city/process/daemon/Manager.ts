@@ -20,7 +20,8 @@ import {
 } from "@/city/process/daemon/Types.js";
 import { signalDetachedProcess } from "@/city/process/registry/ProcessSweep.js";
 
-const READY_TIMEOUT_MS = 15_000;
+// 与独立宿主的就绪期限一致，给目录刷新和会话恢复预留时间。
+const READY_TIMEOUT_MS = 30_000;
 const RPC_TIMEOUT_MS = 800;
 
 /** City daemon pid 文件路径。 */

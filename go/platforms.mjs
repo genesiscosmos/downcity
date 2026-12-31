@@ -2,12 +2,7 @@
 import { join } from 'node:path';
 import { build_cli } from './build.mjs';
 
-export const systems = new Map([['darwin', 'darwin'], ['linux', 'linux'], ['win32', 'windows']]);
-export const cpus = new Map([['x64', 'amd64'], ['arm64', 'arm64']]);
-export const platforms = [...systems.keys()].flatMap(os => [...cpus.keys()].map(cpu => `${os}-${cpu}`));
-export function binary_name(target) {
-  return `downcity-${target}${target.startsWith('win32-') ? '.exe' : ''}`;
-}
+import { platforms, systems, cpus, binary_name } from './targets.mjs';
 
 if (import.meta.main) {
   const bin = join(import.meta.dirname, '../packages/cli/bin');

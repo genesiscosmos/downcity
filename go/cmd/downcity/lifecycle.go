@@ -11,6 +11,31 @@ import (
 	"time"
 )
 
+// 仅解释已知生命周期错误，未知错误保留调用方原有的安全提示。
+func lifecycle_message(code string) string {
+	switch code {
+	case "resource_busy":
+		return localize("City 仍有请求在处理，未关闭。请稍后重试", "City still has active requests and remains running. Retry shortly.")
+	case "runtime_closing":
+		return localize("City 正在关闭，请稍后重试", "City is stopping. Retry shortly.")
+	case "host_unreachable":
+		return localize("无法连接已登记的 City 管理通道，尚未确认进程退出", "City management channel unavailable. Host exit is unconfirmed.")
+	case "operation_timeout":
+		return localize("等待 City 完成操作超时，请运行 city status", "City operation timed out. Run city status.")
+	}
+	return ""
+}
+
+func lifecycle_error(err error) string {
+	var problem *city.ManagementError
+	if errors.As(err, &problem) {
+		if message := lifecycle_message(problem.Code); message != "" {
+			return message
+		}
+	}
+	return err.Error()
+}
+
 func lifecycle(name string, opts map[string]any) int {
 	path, _ := opts["root"].(string)
 	root, err := data_root(path)
@@ -31,7 +56,7 @@ func lifecycle(name string, opts map[string]any) int {
 		return invoke_owner("confirm_offline", []string{}, opts)
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprintln(os.Stderr, lifecycle_error(err))
 		return 5
 	}
 	if name == "on" {
@@ -42,7 +67,7 @@ func lifecycle(name string, opts map[string]any) int {
 	stop_ctx, release := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer release()
 	if err := client.StopLocal(stop_ctx); err != nil {
-		fmt.Fprintln(os.Stderr, "Could not confirm City shutdown:", err)
+		fmt.Fprintln(os.Stderr, "Could not confirm City shutdown:", lifecycle_error(err))
 		return 5
 	}
 	fmt.Println("City stopped")

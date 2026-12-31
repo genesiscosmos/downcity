@@ -19,6 +19,7 @@ export function open_binding(
   city_id: string, downtown: Downtown,
   options: Pick<TownOptions, 'image_jobs' | 'read_external_image_job' | 'on_model_success'> = {},
   identity: TownRegistrationOptions = {},
+  model_routes?: ConstructorParameters<typeof TownModels>[2],
 ) {
   // 远端客户端默认以 URL 为 id；存储和模型引用沿用端点的稳定、不透明标识。
   const id = downtown.mode === 'remote' && downtown.id === downtown.url
@@ -29,7 +30,7 @@ export function open_binding(
     list: leases.list.bind(leases), require: leases.require.bind(leases),
     assert_current: leases.assert_current.bind(leases), acquire: leases.acquire.bind(leases),
   });
-  const models = new TownModels(source, options);
+  const models = new TownModels(source, options, model_routes);
   const runtime = Object.freeze({
     models,
     services: new DowntownServices(leases),

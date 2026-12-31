@@ -1,0 +1,712 @@
+{
+  "directory.capabilities": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "values": [
+              "agents.create",
+              "blocks.list",
+              "workspaces.list",
+              "groups.list",
+              "town.services.catalog"
+            ]
+          }
+        },
+        "workspaces": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "records_write": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "block": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string"
+              }
+            }
+          },
+          "optional": true
+        },
+        "session_methods": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "available_methods": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "values": [
+              "agents.create",
+              "blocks.list",
+              "workspaces.list",
+              "groups.list",
+              "town.services.catalog"
+            ]
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  "directory.list_groups": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "directory.list_services": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "downtown_id": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      }
+    }
+  },
+  "directory.create_agent": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "description": {
+          "type": "string"
+        },
+        "role": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "directory.list_blocks": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "values": [
+              "builtin",
+              "local",
+              "git",
+              "project",
+              "host"
+            ]
+          },
+          "execution": {
+            "type": "string",
+            "values": [
+              "host",
+              "worker"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "values": [
+              "error",
+              "initializing",
+              "ready",
+              "disposing",
+              "cleanup_failed"
+            ]
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "registered_at": {
+            "type": "number"
+          },
+          "updated_at": {
+            "type": "number"
+          }
+        }
+      },
+      "nullable": true
+    }
+  },
+  "directory.list_agents": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "description": {
+            "type": "string"
+          },
+          "role": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "directory.get_agent": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "description": {
+          "type": "string"
+        },
+        "role": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "optional": true
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "nullable": true
+    }
+  },
+  "directory.list_workspaces": {
+    "input": {
+      "type": "object",
+      "fields": {}
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "name": {
+            "type": "string",
+            "optional": true
+          },
+          "id": {
+            "type": "string"
+          }
+        }
+      },
+      "nullable": true
+    }
+  },
+  "session.send": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "message": {
+          "type": "string"
+        },
+        "request_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "request_id": {
+          "type": "string"
+        },
+        "turn_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "session.send_files": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "text": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "name": {
+                "type": "string"
+              },
+              "content_base64": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "request_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "request_id": {
+          "type": "string"
+        },
+        "turn_id": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "session.read_file": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "message_id": {
+          "type": "string"
+        },
+        "part_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "name": {
+          "type": "string"
+        },
+        "content_base64": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "session.stop": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "turn_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "turn_id": {
+          "type": "string",
+          "optional": true
+        },
+        "stopped": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "values": [
+            "stopped",
+            "idle"
+          ]
+        },
+        "cancelled_queued_prompts": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "session.retry": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "message_id": {
+          "type": "string"
+        },
+        "error_part_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "optional": true
+        },
+        "result": {
+          "type": "object",
+          "fields": {
+            "turn_id": {
+              "type": "string"
+            },
+            "success": {
+              "type": "boolean"
+            }
+          },
+          "optional": true
+        }
+      }
+    }
+  },
+  "session.receipt": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "request_id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "accepted": {
+          "type": "boolean"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "turn_id": {
+          "type": "string",
+          "nullable": true
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "execution_state": {
+          "type": "string",
+          "values": [
+            "completed",
+            "not_found",
+            "running",
+            "interrupted"
+          ]
+        },
+        "session_address": {
+          "type": "object",
+          "fields": {
+            "agent_id": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "values": [
+                "work",
+                "chat"
+              ]
+            },
+            "session_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "session.fork": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "message_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "optional": true
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "values": [
+            "work",
+            "chat"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "type": "string"
+        },
+        "message_count": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "project.read_file": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "relative_path": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "string"
+    }
+  },
+  "project.read_action": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "agent": {
+          "type": "string"
+        },
+        "block": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "payload": {
+          "type": "json"
+        }
+      }
+    },
+    "output": {
+      "type": "json"
+    }
+  },
+  "project.create_work": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "agent_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "values": [
+            "work"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "workspace_id": {
+          "type": "string"
+        },
+        "message_count": {
+          "type": "number"
+        }
+      }
+    }
+  },
+  "records.set": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "value": {
+          "type": "json"
+        }
+      }
+    },
+    "output": {
+      "type": "boolean"
+    }
+  },
+  "records.get": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "table": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "output": {
+      "type": "json",
+      "optional": true
+    }
+  },
+  "records.list": {
+    "input": {
+      "type": "object",
+      "fields": {
+        "table": {
+          "type": "string"
+        },
+        "after": {
+          "type": "string",
+          "optional": true
+        },
+        "limit": {
+          "type": "number",
+          "optional": true
+        }
+      }
+    },
+    "output": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "fields": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "json"
+          }
+        }
+      }
+    }
+  }
+}

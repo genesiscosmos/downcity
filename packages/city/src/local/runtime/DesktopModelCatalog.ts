@@ -6,7 +6,8 @@ import type { AIModelDefinition } from '@downcity/downtown';
 import type { TownModelEntry } from '../../town/types/TownModels.js';
 import type { MigratedLocalChannel, MigratedTownChannel } from './ChannelMigration.js';
 import type { CredentialStore } from './LocalCredentials.js';
-import { ImportedTownChannel, type TownUpstream } from './ImportedTownModel.js';
+import type { ImportedModelRoute } from '../../town/types/TownModelCatalog.js';
+import { imported_town_model_id, ImportedTownChannel, type TownUpstream } from './ImportedTownModel.js';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
@@ -20,9 +21,11 @@ export async function desktop_model_catalog(
   ensure_network_ready: () => Promise<void>,
   upstream: TownUpstream,
   entries: readonly TownModelEntry[],
+  required: readonly string[] = [],
 ) {
   const models: AIModelDefinition[] = [];
   // 仅记录本次真正发布的模型归属，供 Desktop 定位配置。禁止按名称或上游 ID 反推。
+  const routes = new Map<string, ImportedModelRoute>();
   const owners = new Map<string, string>();
   const unavailable: string[] = [];
   for (const channel of channels) {
@@ -30,7 +33,7 @@ export async function desktop_model_catalog(
       if (!channel.enabled) continue;
       // 密钥锁定、地址无效只隔离该渠道。身份冲突仍在完整目录上检查。
       try {
-        const definitions = await local_models({ channels: [channel], enabled: true }, store, ensure_network_ready);
+        const definitions = await local_models({ channels: [channel], enabled: true }, store, ensure_network_ready, required.includes(channel.id));
         for (const model of definitions) owners.set(model.id, channel.id);
         models.push(...definitions);
       }
@@ -43,12 +46,17 @@ export async function desktop_model_catalog(
     for (const item of items) {
       if (item.binding_id !== first.binding_id) throw Error('town_catalog_mixed_accounts');
       const model = new ImportedTownChannel(upstream, item).definition();
-      owners.set(model.id, channel.id);
+      const id = imported_town_model_id(item.source_id, item.id);
+      const route = { id, execution_id: model.id, binding_id: item.binding_id };
+      // 两种 ID 指向同一份快照。目录从执行 ID 投影，调用从稳定 ID 反查。
+      routes.set(model.id, route);
+      routes.set(id, route);
+      owners.set(id, channel.id);
       models.push(model);
     }
   }
   if (new Set(models.map(model => model.id)).size !== models.length) throw Error('desktop_duplicate_model');
-  return { models, unavailable, owners };
+  return { models, unavailable, owners, routes };
 }
 
 /**
@@ -59,6 +67,9 @@ export class DesktopDowntown {
   private runtime?: Awaited<ReturnType<typeof open_local_runtime>>;
   private pending = Promise.resolve();
   private closed = false;
+  private routes = new Map<string, ImportedModelRoute>();
+  /** 只发布已经由本机 AIService 接受的授权快照。 */
+  readonly model_routes = () => this.routes;
   constructor(
     private readonly root: string,
     private readonly downtown_id: string,
@@ -83,7 +94,7 @@ export class DesktopDowntown {
       if (this.closed) throw Error('desktop_downtown_closed');
       const remote = snapshot.some(channel => channel.protocol === 'town');
       const catalog = remote ? await this.upstream.list({ refresh: true }) : { items: [], sources: [] };
-      const { models, unavailable, owners } = await desktop_model_catalog(snapshot, this.store, this.ensure_network_ready, this.upstream, catalog.items);
+      const { models, unavailable, owners, routes } = await desktop_model_catalog(snapshot, this.store, this.ensure_network_ready, this.upstream, catalog.items, required);
       if (required.some(id => unavailable.includes(id))) throw Error('local_downtown_key_required');
       if (this.closed) throw Error('desktop_downtown_closed');
       if (!this.runtime) {
@@ -92,12 +103,14 @@ export class DesktopDowntown {
         try {
           if (this.closed) throw Error('desktop_downtown_closed');
           this.runtime = runtime;
+          this.routes = routes;
         } catch (error) {
           await runtime.dispose();
           throw error;
         }
       } else {
         await this.runtime.ai.renew({ models });
+        this.routes = routes;
         // 刷新空目录也必须使旧模型过期；不借助某个可能刚被删除的模型触发刷新。
         await this.invalidate();
       }

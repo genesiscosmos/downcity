@@ -28,6 +28,8 @@ type screen_item struct {
 
 // terminal_screen 是一个不可执行的展示请求，输入模式由固定枚举决定。
 type terminal_screen struct {
+	// Servers 只在 Downtown 首页帧中提供本次选择所用的登记快照。
+	Servers []downtown_entry `json:"servers"`
 	// ID 在本次连接内逐一递增，避免回答串到下一页。
 	ID int `json:"id"`
 	// Locale 是当前操作选择的语言，可在管理界面中途切换。
@@ -66,6 +68,7 @@ func serve_terminal(channel io.ReadWriter, body []byte) error {
 	}
 	defer clear_loading()
 	id := 0
+	focus := ""
 	for frames.Scan() {
 		id++
 		var screen terminal_screen
@@ -75,7 +78,13 @@ func serve_terminal(channel io.ReadWriter, body []byte) error {
 		cli_language = screen.Locale
 		clear_loading()
 		var answer any
-		if screen.Kind == "loading" {
+		if screen.Kind == "dashboard" {
+			value, err := dashboard(screen.Servers, &focus)
+			if err != nil {
+				return err
+			}
+			answer = value
+		} else if screen.Kind == "loading" {
 			if screen.Title != "" {
 				fmt.Print(line_text(screen.Title), " …")
 				loading = true

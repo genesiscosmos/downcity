@@ -7,6 +7,7 @@ import type { LLMModelIconProps } from "../../types/model-controls";
 
 /** 模型族要求分隔符边界，名称后允许直接接数字版本（如 qwen3、glm5）。 */
 const model_family_rules = [
+  ["typesafe", /(?:^|[^a-z0-9])jev(?=$|[^a-z0-9]|\d)/i],
   ["openai", /(?:^|[^a-z0-9])(?:(?:gpt|chatgpt)(?=$|[^a-z0-9]|\d)|o[134](?=$|[^a-z0-9]))/i],
   ["claude", /(?:^|[^a-z0-9])claude(?=$|[^a-z0-9]|\d)/i],
   ["gemini", /(?:^|[^a-z0-9])(?:gemini|nano[\s_-]+banana)(?=$|[^a-z0-9]|\d)/i],
@@ -21,6 +22,7 @@ const model_family_rules = [
 
 /** 提供商品牌只在没有模型族线索时使用，避免兼容通道覆盖模型归属。 */
 const provider_brand_rules = [
+  ["typesafe", /(?:^|[^a-z0-9])typesafe(?=$|[^a-z0-9])/i],
   ["claude", /(?:^|[^a-z0-9])anthropic(?=$|[^a-z0-9])/i],
   ["kimi", /(?:^|[^a-z0-9])moonshot(?=$|[^a-z0-9])/i],
   ["zai", /(?:^|[^a-z0-9])(?:zhipu|zai|z\.ai)(?=$|[^a-z0-9])/i],
@@ -53,6 +55,7 @@ export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "si
   const brand = resolve_model_brand(model_id, model_name, tags);
   const icon_class = `${size_class} shrink-0`;
   if (brand === "openai") return <TbBrandOpenai className={icon_class} aria-label="OpenAI" />;
+  if (brand === "typesafe") return <TypeSafeIcon class_name={icon_class} />;
   if (brand === "claude") return <ClaudeIcon class_name={size_class} />;
   if (brand === "gemini") return <SiGooglegemini className={`${icon_class} dc-chat-model-gemini`} aria-label="Gemini" />;
   if (brand === "deepseek") return <SiDeepseek className={`${icon_class} dc-chat-model-deepseek`} aria-label="DeepSeek" />;
@@ -63,6 +66,15 @@ export function LLMModelIcon({ model_id, model_name, tags = [], size_class = "si
   if (brand === "minimax") return <SiMinimax className={icon_class} aria-label="MiniMax" />;
   if (brand === "bytedance") return <SiBytedance className={icon_class} aria-label="ByteDance" />;
   return <span className={`${size_class} flex shrink-0 items-center justify-center dc-chat-muted-text`}><TbSparkles className="size-full" /></span>;
+}
+
+/** Jev 使用 TypeSafe 品牌图标，来源：https://models.dev/logos/typesafe.svg */
+function TypeSafeIcon({ class_name }: { /** 图标尺寸与布局样式。 */ class_name: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={class_name} aria-label="TypeSafe" fill="currentColor">
+      <path transform="translate(3.757 0)" d="M12.756 2.928V7.067L16.486 9.487 16.487 18.652 8.244 24 3.732 21.073V16.82L0 14.399V5.35L0.355 5.118 8.244 0Z M5.94 20.65L8.242 22.144 14.275 18.227 11.975 16.735Z M9.022 10.332V14.4L5.29 16.822V19.216L11.197 15.383V8.921Z M12.756 15.384L14.928 16.794V10.332L12.756 8.922Z M2.21 13.976L4.511 15.47 6.812 13.976 4.512 12.485Z M1.559 6.193V12.544L3.731 11.134V7.066L7.464 4.643V2.36L1.56 6.193Z M5.291 11.132L7.463 12.542V10.332L5.292 8.921V11.132Z M5.94 7.487L8.244 8.981 10.544 7.488 8.244 5.994Z M9.024 4.643L11.196 6.054V3.774L9.024 2.359Z" />
+    </svg>
+  );
 }
 
 /** Claude 品牌图标。 */

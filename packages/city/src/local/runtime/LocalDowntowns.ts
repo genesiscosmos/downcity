@@ -167,7 +167,7 @@ export class LocalDowntowns {
     }
     const runtime = this.runtime;
     if (!runtime || runtime.client.id !== id) throw Error('downtown_binding_conflict');
-    const models = await local_models(config, this.store, this.ensure_network_ready);
+    const models = await local_models(config, this.store, this.ensure_network_ready, true);
     this.persist(next);
     try {
       await runtime.ai.renew({ models });

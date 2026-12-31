@@ -7,7 +7,7 @@
  * - 保持纯函数输出，方便测试并保证非 TTY 场景仍可读。
  */
 
-import { visibleWidth } from "@earendil-works/pi-tui";
+import visible_width from "string-width";
 import chalk, { Chalk as ChalkConstructor } from "chalk";
 import type {
   CliRenderOptions,
@@ -133,7 +133,7 @@ function resolveFactLabelWidth(facts: CliReportFact[]): number {
   return facts.reduce((maxWidth, item) => {
     return Math.max(
       maxWidth,
-      visibleWidth(normalizeFactLabel(item.label)),
+      visible_width(normalizeFactLabel(item.label)),
     );
   }, FACT_LABEL_MIN_WIDTH);
 }
@@ -157,7 +157,7 @@ function formatFactLines(
   const labelWidth = resolveFactLabelWidth(facts);
   return facts.map((item) => {
     const text = normalizeFactLabel(item.label);
-    const label = text + " ".repeat(labelWidth - visibleWidth(text));
+    const label = text + " ".repeat(labelWidth - visible_width(text));
     const value = formatFactValue(item.value, options);
     return `${indent}${palette.dim(label)}  ${value}`;
   });
@@ -182,7 +182,7 @@ function formatHeadingLine(params: {
   const headlineWidth = resolveCliWidth();
   const spacing = Math.max(
     2,
-    headlineWidth - visibleWidth(params.title) - visibleWidth(plainSummary),
+    headlineWidth - visible_width(params.title) - visible_width(plainSummary),
   );
   return `${renderedTitle}${" ".repeat(spacing)}${tonePalette.status(plainSummary)}`;
 }
@@ -260,9 +260,9 @@ function formatCliListItem(
     })}`,
   ];
   if (item.detail) {
-    const gap = Math.max(2, title_width - visibleWidth(item.title) + 2);
+    const gap = Math.max(2, title_width - visible_width(item.title) + 2);
     const detail = resolveChalk(options).dim(item.detail);
-    if (visibleWidth(lines[0]) + gap + visibleWidth(detail) <= (process.stdout.columns || 100)) {
+    if (visible_width(lines[0]) + gap + visible_width(detail) <= (process.stdout.columns || 100)) {
       lines[0] += " ".repeat(gap) + detail;
     } else {
       lines.push(`    ${detail}`);
@@ -294,7 +294,7 @@ export function formatCliList(
   // 极长名称独占一行，避免把所有短行的详情挤到屏幕外。
   const limit = Math.floor((process.stdout.columns || 100) * 0.55);
   const title_width = list.items.reduce((max, item) => {
-    const width = item.detail ? visibleWidth(item.title) : 0;
+    const width = item.detail ? visible_width(item.title) : 0;
     return width <= limit ? Math.max(max, width) : max;
   }, 0);
   for (const item of list.items) {

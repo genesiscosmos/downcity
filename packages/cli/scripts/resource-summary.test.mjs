@@ -6,12 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath as file_url_to_path } from "node:url";
-import { visibleWidth } from "@earendil-works/pi-tui";
-import { LocalHostClient } from "@downcity/city/local";
-import { setCliLocale } from "../bin/shared/CliLocale.js";
-import { setCliVerbosity } from "../bin/shared/CliReporter.js";
+import { LocalHostClient, ManagementChannel, RootLease, ensure_local_city, local_status, shutdown_local_city } from "@downcity/city/local";
 import { read_host_status } from "../bin/city/resources/HostCommands.js";
-import { format_host_status, format_resource_list } from "../bin/city/resources/ResourceSummary.js";
 
 const cli = file_url_to_path(new URL("../bin/downcity.js", import.meta.url));
 
@@ -61,6 +57,54 @@ test("status 区分离线、无法确认和用法错误；查询不初始化目�
   assert.equal(fs.existsSync(path.join(home, "runtimes")), false);
 });
 
+test('启动持有写租约但尚未登记时，状态查询提示稍后重试', ctx => {
+  const { root, run, json } = fixture(ctx);
+  const lease = RootLease.acquire_write(root);
+  try {
+    assert.deepEqual(json(['status']).data, { state: 'starting' });
+    assert.match(run(['status']).stdout, /starting or data directory busy/);
+  } finally { lease.release(); }
+});
+
+test('停机中的宿主只显示阶段，旧版宿主丢失管理入口时不泄露路径或自动重启', async ctx => {
+  const { root, run, json } = fixture(ctx);
+  const lease = RootLease.acquire_write(root);
+  const channel = await ManagementChannel.publish(root, { owner: 'city', instance_id: crypto.randomUUID() }, {
+    dispatch: async () => assert.fail('不应提交业务请求'),
+  });
+  try {
+    await channel.close();
+    assert.deepEqual(json(['status']).data, { state: 'stopping' });
+    assert.match(run(['restart'], 5).stderr, /stopping/);
+    const file = path.join(root, 'runtimes', 'city', 'host.json');
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.writeFileSync(file, JSON.stringify({ ...state, state: 'ready' }));
+    assert.equal(json(['status'], 5).error.code, 'host_unreachable');
+    for (const command of ['status', 'restart']) {
+      const message = run([command], 5).stderr;
+      assert.match(message, /management channel unavailable/);
+      assert.doesNotMatch(message, /lstat|\.sock/);
+    }
+  } finally { await channel.unpublish(); lease.release(); }
+});
+
+test('独立宿主重启后重新握手，保留宿主类型并切换实例', async ctx => {
+  const { root, run, json } = fixture(ctx);
+  try {
+    await ensure_local_city(root);
+    const before = json(['status']).data;
+    run(['restart']);
+    const after = json(['status']).data;
+    assert.equal(after.state, 'ready');
+    assert.equal(after.owner, 'city');
+    assert.notEqual(after.instance_id, before.instance_id);
+    assert.notEqual(after.pid, before.pid);
+  } finally {
+    const status = await local_status(root);
+    if (status.state === 'ready') await shutdown_local_city(root, status.instance_id);
+  }
+});
+
 test("Agent 和工作区列表保留完整 ID；空目录与筛选无结果的提示不同", (ctx) => {
   const { home, root, run, json } = fixture(ctx);
   assert.match(run(["agent", "list"]).stdout, /city agent create --help/);
@@ -102,29 +146,8 @@ test("已确认的宿主仅返回公开摘要；详细模式显示能力且释�
   assert.equal(closed, true);
   assert.doesNotMatch(JSON.stringify(result), /internal-only/);
   assert.equal(result.meta.source, "host");
-  const output = format_host_status(result.data, "/example", false);
-  assert.match(output, /Desktop\s+ready/);
-  assert.match(output, /rpc:\/\/\[::1\]:15314/);
-  assert.doesNotMatch(output, /agent.list/);
-  setCliVerbosity("verbose");
-  ctx.after(() => setCliVerbosity("normal"));
-  assert.match(format_host_status(result.data, "/example", false), /agent.list/);
-});
-
-test("中英文名称按终端列对齐；SSH 路径、数据缺失与阻塞状态不丢失", (ctx) => {
-  setCliLocale("zh");
-  ctx.after(() => setCliLocale("en"));
-  const items = [
-    { name: "中文", agent_id: "a", runtime_state: "loaded", model: { id: "demo", client: "one" } },
-    { name: "b", agent_id: "b", data_missing: true },
-  ];
-  const lines = format_resource_list("agent.list", { items }, {}).split("\n");
-  assert.equal(visibleWidth(lines[1].split("已加载")[0]), visibleWidth(lines[2].split("数据缺失")[0]));
-  assert.doesNotMatch(lines[2], /未设置模型/);
-  const remote = { source: { kind: "ssh", host: "dev" }, workspace_id: "proj", name: "项目\n标题", registered: true, runtime_state: "blocked", workspace_path: "/work/项目", path_state: "remote" };
-  const output = format_resource_list("workspace.list", { items: [remote] }, {});
-  assert.match(output, /项目 标题 · proj · 已阻塞/);
-  assert.match(output, /SSH · dev:\/work\/项目/);
+  assert.deepEqual(result.data.rpc, { host: '::1', port: 15314 });
+  assert.deepEqual(result.data.capabilities, ['agent.list']);
 });
 
 test("根帮助与实际命令树一致；帮助和轻量查询不加载宿主或内建 Block", (ctx) => {

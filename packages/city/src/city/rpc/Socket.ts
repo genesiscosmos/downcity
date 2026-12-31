@@ -7,9 +7,8 @@ import { max_bytes, type Call } from './Kernel.js';
 
 import { contracts, compatible, incompatible_runtime } from './Protocol.js';
 
-import { protocol_header } from './Wire.js';
+import { max_pending, protocol_header } from './Wire.js';
 const path = '/rpc';
-const max_pending = 64;
 const sequence = z.number().int().positive();
 const frame = z.strictObject({ seq: sequence, input: z.unknown() });
 const reply = z.strictObject({ seq: sequence, result: z.unknown().optional(), error: z.string().optional() });

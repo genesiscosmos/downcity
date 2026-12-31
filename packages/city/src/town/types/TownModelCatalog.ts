@@ -4,6 +4,16 @@
  */
 import type { TownModelEntry } from "./TownModels.js";
 
+/** 宿主导入模型的稳定引用与单个授权下的执行目标。 */
+export interface ImportedModelRoute {
+  /** 配置和模型目录使用的稳定 ID。 */
+  id: string;
+  /** 服务端实际执行的账号限定 ID。 */
+  execution_id: string;
+  /** 当前渠道授权。 */
+  binding_id: string;
+}
+
 /** 同一来源共享的一次目录读取；持有来源租约直到网络读取真正结束。 */
 export interface TownModelCatalogRequest {
   /** 仅在最后一个等待者取消时中止底层目录请求，不借用任一调用方的信号。 */
@@ -18,6 +28,8 @@ export interface TownModelCatalogRequest {
 export interface TownModelCatalogState {
   /** 防御性核对授权主体；与连接对象身份共同界定缓存归属。 */
   auth_scope_id: string;
+  /** 路由表整体替换时，旧的在途读取不能被新目录复用。 */
+  routes?: ReadonlyMap<string, ImportedModelRoute>;
   /** 最近一次成功读取的完整目录，不向调用方直接暴露可变引用。 */
   items: TownModelEntry[];
   /** 基于单调时钟的到期时间；零表示没有可使用的快照。 */

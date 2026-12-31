@@ -1,5 +1,5 @@
 /**
- * Desktop 本地 Downtown 的远端模型适配器。原账号、连接、模型共同确定目录身份。
+ * Desktop 本地 Downtown 的远端模型适配器。配置引用只依赖连接和模型，内部执行 ID 额外限定账号。
  * 目录和迁移共用同一映射；不解析模型 ID，也不复制账号凭据。渠道仅负责调用适配。
  */
 import { createHash } from 'node:crypto';
@@ -7,9 +7,9 @@ import { AIChannel, type AIChannelActionInput, type AIChannelModel } from '@down
 import type { TownModels } from '../../town/TownModels.js';
 import type { TownModelEntry } from '../../town/types/TownModels.js';
 
-/** 使用固定长度的不透明 ID；同一上游账号重新导入时继续匹配旧选择。 */
-export function imported_town_model_id(connection: string, scope: string, model: string): string {
-  const identity = [connection, scope, model];
+/** 不带账号时生成稳定引用，带账号时保留原执行 ID，防止刷新期间旧请求切换授权。 */
+export function imported_town_model_id(connection: string, model: string, scope?: string): string {
+  const identity = scope === undefined ? [connection, model] : [connection, scope, model];
   if (!identity.every(item => typeof item === 'string' && item && item.trim() === item)) throw Error('invalid_town_model_identity');
   return `town-${createHash('sha256').update(JSON.stringify(identity)).digest('hex')}`;
 }
@@ -26,7 +26,7 @@ export class ImportedTownChannel extends AIChannel {
     }
     const model = { downtown: entry.source_id, id: entry.id };
     const binding_id = entry.binding_id;
-    const local_id = imported_town_model_id(model.downtown, binding_id, model.id);
+    const local_id = imported_town_model_id(model.downtown, model.id, binding_id);
     function verify(actual: AIChannelModel) {
       if (actual.id !== local_id || actual.upstream_model !== model.id) throw Error('town_model_identity_mismatch');
     }
@@ -70,8 +70,8 @@ export class ImportedTownChannel extends AIChannel {
 
   /** 远端执行并计费，本地仅登记目录，不装配第二套扣费规则。 */
   definition() {
-    const { source_id, binding_id, id, name, context_window, description } = this.entry;
-    return this.model({ id: imported_town_model_id(source_id, binding_id, id), upstream_model: id,
-      name, context_window, description });
+    const { source_id, binding_id, id, name, context_window, description, reasoning } = this.entry;
+    return this.model({ id: imported_town_model_id(source_id, id, binding_id), upstream_model: id,
+      name, context_window, description, reasoning });
   }
 }

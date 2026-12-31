@@ -43,7 +43,7 @@ func (page workspace_page) local_id(path string) (string, error) {
 }
 
 func block_workspace(target string, interactive bool) (string, error) {
-	reply, err := directory_resource("", "workspace.list", map[string]any{}, 0)
+	reply, err := owner_resource("", "workspace.list", map[string]any{}, 0)
 	if err != nil {
 		return "", err
 	}

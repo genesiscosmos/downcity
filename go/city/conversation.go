@@ -47,13 +47,26 @@ func (c *Client) SubmitLocal(ctx context.Context, target Conversation, message, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, wait+15*time.Second)
 	defer cancel()
+	return c.submit_message(ctx, input)
+}
+
+// 普通命令与交互聊天共用同一条提交路径；回执查询只携带会话地址和本次请求号。
+func (c *Client) submit_message(ctx context.Context, input map[string]any) (json.RawMessage, error) {
+	request_id, _ := input["request_id"].(string)
+	if request_id == "" {
+		return nil, errors.New("request ID required")
+	}
 	result, err := c.local.request(ctx, "session.send", input, nil)
 	if err == nil {
 		return result, nil
 	}
 	return recover_submission(ctx, request_id, err, func(check context.Context) (json.RawMessage, error) {
-		address := target.Ref.address()
-		address["request_id"] = request_id
+		address := map[string]any{"request_id": request_id}
+		for _, key := range []string{"agent", "type", "session_id"} {
+			if value, ok := input[key]; ok {
+				address[key] = value
+			}
+		}
 		return c.local.request(check, "session.receipt", address, nil)
 	})
 }

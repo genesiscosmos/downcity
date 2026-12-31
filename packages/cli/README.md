@@ -7,6 +7,8 @@ npm install -g downcity
 downcity -v
 ```
 
+npm 会为 macOS、Linux 或 Windows 的 x64 / arm64 选择同版本的预编译 Go 程序。四个命令共用 Go CLI，无需安装 Go。请保留可选依赖；缺少平台包时，运行 `npm install -g downcity --include=optional`。项目内安装用 `npm install downcity`，再用 `npx city status`。Node.js 负责 npm 入口、本机 City 运行时及 Downtown 管理业务。
+
 先按[快速开始](https://downcity.ai/start/)连接模型并创建项目会话。运行 `city status` 检查宿主，仅在无 CLI 或 Desktop 宿主时运行 `city on`。模型、基础设施与付费服务可能分别产生费用；工具审批由操作和会话策略决定，并非所有写入都会暂停确认。
 
 安装后会得到 `city` / `downcity` 与 `downtown` / `town` 两组命令。`town` 与 `downtown` 共用入口，所有子命令和选项一致，`town deploy` 等价于 `downtown deploy`：
@@ -179,16 +181,9 @@ city agent chat reviewer --type chat --new-session
 city token create --name local --agents reviewer --never-expires
 ```
 
-`city` 和 `city agent` 打开 Agent 列表。选择 Agent 后，选择 Chat 日常对话或 Work 项目工作；Work 先显式选择 Workspace，再进入 Session 列表选择或新建，Chat 直接进入其 Session 列表，使用 Agent 私有的 `agent-main` Workspace。
+`city agent` 打开本机 Agent 菜单。`city agent chat <agent_id>` 连接运行中的本机 City。Chat 使用 Agent 私有工作区。新建 Work 会话时，用 `--type work --workspace <workspace_id>` 指定已登记的工作区。
 
-`city agent chat <agent_id> --type chat|work` 沿用指定类型。TTY 未传 `--session-id` 或 `--new-session` 时展示对应 Session 列表；Work 未显式指定 Workspace 时展示选择器。非 TTY 必须传 `--session-id` 或 `--new-session`，Work 新建需显式 Workspace，Chat 新建无需 Workspace。`/new` 与 `/session` 限定当前类型和 Workspace。
-
-CLI 从本地产品配置装配的 Agent 默认启用 `ask_user` Tool。使用
-`city agent chat <agent_id>` 交互时，模型可以在缺少关键信息时显示文本、单选或多选问题；
-回答会通过 Session Interaction 提交，并在同一轮模型执行中继续处理。
-私密问题使用 `type: "secret"` 与 snake_case `name`；本地 Session 使用遮蔽输入和专用提交方法，
-提交前确认私密值数量、名称及覆盖同名值。明文只保存在当前 Session 内存中，释放或重启后丢失。
-缺少专用私密提交接口的远程传输会拒绝收集私密表单，请使用 Desktop 或本地 Session。
+在终端选择或新建会话后，按行输入消息，输入 `/exit` 或 `/quit` 退出。脚本调用用 `--session-id` 或 `--new-session` 指定会话，并通过 `-m` 或 `--message-file` 提交消息。需要审批、选择或填写私密表单时，请在支持这些交互的 Desktop 中处理，不要把凭据作为聊天消息发送。
 
 Agent 定义保存在 `~/.downcity/agents/<agent_id>/agent.json` 和 `SOUL.md`；创建独立于项目登记，不初始化项目资产。`downcity.db` 保存 Workspace、Token 和平台状态，内置和单包 Block 使用 `blocks/<block_id>/config.toml`，代码来源保留独立版本化配置。Session 属于 Agent，地址包含 Agent/category/Session ID。项目登记缺失时历史仍可读，执行拒绝。默认配置更新作用于新 Session，保留已有快照与覆盖。
 

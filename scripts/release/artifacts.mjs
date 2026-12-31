@@ -2,10 +2,12 @@
  * @file Pack, audit and revalidate the exact npm artifacts passed between release jobs.
  * Builds run only during preparation; publishing never rebuilds or executes package lifecycles.
  */
+import { binary_name, platform_dependencies, platform_package, platforms } from '../../go/targets.mjs';
+import { rewrite_manifest_dependencies } from '../rewrite-workspace-dependencies.mjs';
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync, copyFileSync, lstatSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { dependency_fields, repository_url, workspace_root } from "./plan.mjs";
@@ -68,12 +70,24 @@ export function audit_tarball(tarball_path, item, plan) {
     for (const module of ['shared/LaunchNative', 'shared/OperationPipe', 'city/NativeOperations', 'city/NativeResources', 'city/NativeTownStream', 'city/process/daemon/Host', 'downtown/index', 'downtown/tui/NativeTerminal']) {
       assert.ok(files.includes(`package/bin/${module}.js`), `Missing CLI runtime: ${module}`);
     }
-    const modes = new Map(execFileSync('tar', ['-tvzf', tarball_path], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })
-      .trim().split('\n').map(line => [line.trim().split(/\s+/).at(-1), line.slice(0, 10)]));
-    for (const os of ['darwin', 'linux', 'win32']) for (const arch of ['arm64', 'x64']) {
-      const binary = `package/bin/downcity-${os}-${arch}${os === 'win32' ? '.exe' : ''}`;
-      assert.ok(files.includes(binary), `Missing native CLI: ${binary}`);
-      if (os !== 'win32') assert.equal(modes.get(binary)?.[3], 'x', `Native CLI cannot execute: ${binary}`);
+    assert.ok(!files.some(name => name.startsWith('package/bin/downcity-')), 'Unexpected bundled platform binary');
+    assert.deepEqual(manifest.optionalDependencies, platform_dependencies(item.version));
+    for (const name of Object.keys(manifest.optionalDependencies)) {
+      assert.ok(plan.some(entry => entry.name === name && entry.version === item.version), `Missing CLI release: ${name}`);
+    }
+  } else if (item.path === 'packages/cli') {
+    const target = platforms.find(value => platform_package(value) === item.name);
+    assert.ok(target, `Unknown native CLI package: ${item.name}`);
+    const [os, cpu] = target.split('-');
+    const binary = `bin/${binary_name(target)}`;
+    assert.deepEqual(manifest.os, [os]);
+    assert.deepEqual(manifest.cpu, [cpu]);
+    assert.equal(manifest.main, binary);
+    assert.deepEqual([...files].sort(), [`package/${binary}`, 'package/package.json']);
+    assert.ok(!manifest.scripts && !manifest.bin && !dependency_fields.some(field => manifest[field]));
+    if (os !== 'win32') {
+      const mode = execFileSync('tar', ['-tvzf', tarball_path, `package/${binary}`], { encoding: 'utf8' });
+      assert.equal(mode[3], 'x', `Native CLI cannot execute: ${binary}`);
     }
   }
   const bins = typeof manifest.bin === "string" ? [manifest.bin] : Object.values(manifest.bin ?? {});
@@ -88,6 +102,37 @@ export function audit_tarball(tarball_path, item, plan) {
   return { manifest, integrity: "sha512-" + createHash("sha512").update(bytes).digest("base64"), bytes: bytes.length, file_count: files.length };
 }
 
+/** 将同一次构建拆成主包与纯二进制包；仅在暂存目录生成 npm 清单。 */
+function pack_cli(item, plan, source, package_dir, pack_dir) {
+  const stage = path.join(pack_dir, 'stage');
+  mkdirSync(path.join(stage, 'bin'), { recursive: true });
+  let manifest;
+  if (item.name === 'downcity') {
+    manifest = source;
+    rewrite_manifest_dependencies(manifest, new Map(plan.map(entry => [entry.name, entry.version])));
+    delete manifest.scripts;
+    delete manifest.devDependencies;
+    copyFileSync(path.join(package_dir, 'README.md'), path.join(stage, 'README.md'));
+    cpSync(path.join(package_dir, 'bin'), path.join(stage, 'bin'), {
+      recursive: true, filter: file => !path.basename(file).startsWith('downcity-'),
+    });
+  } else {
+    const target = platforms.find(value => platform_package(value) === item.name);
+    assert.ok(target, `Unknown CLI target: ${item.name}`);
+    const [os, cpu] = target.split('-');
+    const binary = `bin/${binary_name(target)}`;
+    manifest = {
+      name: item.name, version: source.version, repository: source.repository, license: source.license,
+      os: [os], cpu: [cpu], main: binary, files: [binary], publishConfig: { access: 'public' },
+    };
+    copyFileSync(path.join(package_dir, binary), path.join(stage, binary));
+  }
+  writeFileSync(path.join(stage, 'package.json'), JSON.stringify(manifest, null, 2) + '\n');
+  execFileSync('npm', ['pack', '--ignore-scripts', '--pack-destination', '..', '--cache', '../cache', '--loglevel=error'], {
+    cwd: stage, shell: process.platform === 'win32', stdio: ['ignore', 'ignore', 'inherit'],
+  });
+}
+
 /** Pack once with pnpm workspace rewriting, preserve source formatting and retain the audited bytes. */
 export function pack_package(item, plan, output_dir, root_path = workspace_root) {
   const package_dir = path.join(root_path, item.path);
@@ -96,7 +141,8 @@ export function pack_package(item, plan, output_dir, root_path = workspace_root)
   const pack_dir = mkdtempSync(path.join(tmpdir(), "downcity-release-pack-"));
   try {
     // prepare 已完成构建和类型检查。只让 pnpm 在归档内解析 workspace 版本，避免 npm 钩子二次构建或改写源码。
-    execFileSync("pnpm", ["--config.ignore-scripts=true", "pack", "--json", "--pack-destination", pack_dir], {
+    if (item.path === 'packages/cli') pack_cli(item, plan, JSON.parse(source_text), package_dir, pack_dir);
+    else execFileSync("pnpm", ["--config.ignore-scripts=true", "pack", "--json", "--pack-destination", pack_dir], {
       cwd: package_dir, stdio: ["ignore", "ignore", "inherit"],
     });
     const names = readdirSync(pack_dir).filter((name) => name.endsWith(".tgz"));

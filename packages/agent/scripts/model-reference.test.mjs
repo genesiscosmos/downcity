@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DeferredModelClient } from "../bin/index.js";
+import { with_model_effort } from "../bin/model/ConfiguredModel.js";
+import { resolve_model_client } from "../bin/model/DeferredModelClient.js";
 import { SessionExecutionProfiles } from "../bin/agent/SessionExecutionProfiles.js";
 
 const reference = { downtown: "first", id: "shared" };
@@ -33,4 +35,15 @@ test("后台执行配置只持有能力与限制，不持有模型定义或模�
   assert.equal("default_model" in resolved_context, false);
   const restored = await profiles.resolve(selection, context, JSON.parse(JSON.stringify(first.reference)));
   assert.deepEqual(restored.reference, first.reference);
+});
+
+test("未绑定的会话叠加推理参数后仍按每次执行解析授权", async () => {
+  let account = "first";
+  const source = new DeferredModelClient(model.id, async () => ({ ...model, binding_id: account }), undefined, reference);
+  const selected = with_model_effort(source, "high");
+  const first = await resolve_model_client(selected);
+  account = "second";
+  assert.equal((await resolve_model_client(selected)).binding_id, "second");
+  assert.equal(selected.binding_id, undefined);
+  assert.equal(first.binding_id, "first");
 });

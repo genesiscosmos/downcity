@@ -1,0 +1,18 @@
+[
+  {"key":"directory.create_agent","args":{"id":"ada","name":"Ada","description":""},"value":{"id":"ada","name":"Ada","description":"","role":["developer"]}},
+  {"key":"directory.get_agent","args":{"id":"unknown"},"value":null},
+  {"key":"directory.list_workspaces","args":{},"value":[]},
+  {"key":"directory.list_workspaces","args":{},"value":null},
+  {"key":"session.send_files","args":{"text":"hello","request_id":"r1","files":[{"name":"hi.txt","content_base64":"aGk="}]},"value":{"turn_id":"t1","request_id":"r1"}},
+  {"key":"session.stop","args":{"turn_id":"t1"},"value":{"reason":"idle","stopped":false,"cancelled_queued_prompts":0}},
+  {"key":"session.fork","args":{"message_id":"m1"},"value":{"id":"s2","type":"chat","kind":"cli","workspace_id":"main","message_count":1}},
+  {"key":"project.create_work","args":{"agent_id":"ada","kind":"cli"},"value":{"id":"s1","type":"work","kind":"cli","workspace_id":"work","message_count":0}},
+  {"key":"records.get","args":{"table":"notes","id":"x"}},
+  {"key":"records.get","args":{"table":"notes","id":"x"},"value":null},
+  {"key":"records.list","args":{"table":"notes","limit":2},"value":[{"key":"x","value":{"active":true}}]},
+  {"key":"records.set","args":{"table":"notes","id":"x","value":null},"value":true},
+  {"key":"session.send_files","args":{"text":"a","request_id":"r2","files":[{"name":"a.txt"}]},"invalid_input":true},
+  {"key":"directory.create_agent","args":{"id":"ada","name":"Ada","description":"","extra":true},"invalid_input":true},
+  {"key":"session.stop","args":{"turn_id":"t1"},"value":{"reason":"unknown","stopped":false,"cancelled_queued_prompts":0},"invalid_output":true},
+  {"key":"directory.list_agents","args":{},"value":[{"name":"Ada"}],"invalid_output":true}
+]

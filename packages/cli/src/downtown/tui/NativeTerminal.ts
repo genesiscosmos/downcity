@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createInterface } from 'node:readline';
 import { open_terminal_channel } from '@/shared/OperationPipe.js';
 import { getCliLocale } from '@/shared/CliLocale.js';
+import type { ServerProfile } from '../types/DowntownRegistry.js';
 import { CliError } from '@/shared/CliError.js';
 import type { admin_tui_table_input, admin_tui_select_option } from '../types/AdminTui.js';
 
@@ -83,4 +84,15 @@ export async function with_loading<T>(title: string, task: () => Promise<T>): Pr
   await display({ kind: 'loading', title });
   try { return await task(); }
   finally { await display({ kind: 'loading', title: '' }); }
+}
+
+/** 只投影非敏感字段；回复是精确快照下标或预定义操作，凭据、配置快照和实际连接地址留在运行时。 */
+export function select_dashboard(servers: readonly ServerProfile[]): Promise<unknown> {
+  return display({ kind: 'dashboard', servers: servers.map(server => {
+    const url = new URL(server.base_url);
+    return {
+      name: server.name, url: url.origin + url.pathname, status: server.status, target: server.target,
+      project_dir: server.project_dir, log_path: server.log_path, admin_id: server.admin_id, port: server.port,
+    };
+  }) });
 }

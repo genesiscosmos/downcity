@@ -10,7 +10,8 @@ import { LocalRemote } from '../runtime/LocalRemote.js';
 import { SessionShells } from './SessionShells.js';
 import { ModelRequests } from './ModelRequests.js';
 import { DesktopEvents } from './DesktopEvents.js';
-import { desktop_events, desktop_preferences, model_requests, shell_queries, remote_settings, local_downtowns, login_operations, account_views, source_blocks, builtin_blocks, model_settings, bind_agents, model_queries } from './DirectoryQueries.js';
+import { bind_archives } from './ArchiveMethods.js';
+import { token_commands, environment_editor, desktop_events, desktop_preferences, model_requests, shell_queries, remote_settings, local_downtowns, login_operations, account_views, source_blocks, builtin_blocks, model_settings, bind_agents, model_queries } from './DirectoryQueries.js';
 import { bind_groups, group_sessions } from './GroupMethods.js';
 import { bind_workspaces } from './WorkspaceMethods.js';
 import { bind_session_operations, session_commands } from './SessionOperations.js';
@@ -52,7 +53,7 @@ export class ResourceService implements ResourceDispatcher {
   private readonly registry: ResourceRegistry;
   /** 支持的完整操作名，不允许任意函数路径访问。 */
   private readonly directory: DirectorySource;
-  private readonly special_methods = ["agent.avatar", "agent.create", "agent.update", "agent.delete", "agent.deletion.execute", "config.token.list", "config.token.get", "config.token.create", "config.token.update", "config.token.regenerate", "config.token.remove", "config.block.get", "config.block.set", "config.env.get", "config.env.set", "config.env.delete"];
+  private readonly special_methods = [...token_commands.paths, "config.token.get", "config.block.get", "config.block.set", "config.env.get", "config.env.set", "config.env.delete"];
   /** 当前宿主实际装配的方法；不代表调用者已经获得授权。 */
   get available_methods(): readonly string[] { return this.registry.available_methods; }
   /** 旧管理接口也读取同一份目录。 */
@@ -60,7 +61,7 @@ export class ResourceService implements ResourceDispatcher {
 
   constructor(private readonly dependencies: ResourceDependencies) {
     this.desktop = dependencies.desktop ?? new DesktopEvents();
-    if (dependencies.host) this.special_methods.push(rpc_operation, "city.watch", "session.clean_archives", "session.archives", "session.archive_messages", "session.restore_archive", "session.clean_selection", "config.env.read", "config.env.replace", "city.blocks", session_contract.events.ipc, ...project_methods.map(key => `city.blocks.${key}`));
+    if (dependencies.host) this.special_methods.push(rpc_operation, "city.watch", ...environment_editor.paths, "city.blocks", session_contract.events.ipc, ...project_methods.map(key => `city.blocks.${key}`));
     if (dependencies.block_sources) this.special_methods.push(...dependencies.block_sources.service.capabilities);
     this.groups = new GroupResources(dependencies);
     this.group_sessions = new GroupSessionResources(dependencies);
@@ -104,6 +105,7 @@ export class ResourceService implements ResourceDispatcher {
     this.registry = new ResourceRegistry(this.special_methods, [
       ...bind_town(dependencies.town),
       ...bind_session_operations(this.sessions, !!host),
+      ...(host ? bind_archives(new SessionArchives(dependencies)) : []),
       ...(host ? desktop_events.bind(this.desktop) : []),
       ...(host ? desktop_preferences.bind(host.settings) : []),
       ...(host ? model_requests.bind(new ModelRequests(host.city.downtown.models)) : []),
@@ -277,23 +279,10 @@ export class ResourceService implements ResourceDispatcher {
       return city.manage_project(method.slice("city.blocks.".length), input);
     }
     if (method.startsWith("block.") && this.dependencies.block_sources) return await this.dependencies.block_sources.service.dispatch(method, input);
-    if (method.startsWith('session.')) {
-      const archives = new SessionArchives(this.dependencies);
-      switch (method) {
-        case 'session.archives': return archives.list();
-        case 'session.archive_messages': return archives.messages(input.entry, input.before);
-        case 'session.restore_archive': return archives.restore(input.entry);
-        case 'session.clean_selection':
-          require_resource_value(Array.isArray(input.entries), 'Archive selection required');
-          return archives.clean(input.entries);
-        case 'session.clean_archives': return archives.clean(undefined);
-      }
-    }
     validate_resource_input(method, input);
     if (method.startsWith('group.session.')) return this.group_sessions.dispatch(method.slice('group.session.'.length), input);
     if (method.startsWith("config.")) return await this.config.call(method, input);
     const target = (): string => { require_resource_value(typeof input.id === "string", "A complete resource ID is required"); return input.id; };
-    const revision = typeof input.if_revision === "string" ? input.if_revision : undefined;
     try {
       const query = this.registry.get(method);
       if (query && method.startsWith('downtown.')) {
@@ -313,14 +302,7 @@ export class ResourceService implements ResourceDispatcher {
         }
       }
       if (query) return await query(input, signal);
-      switch (method) {
-        case "agent.avatar": return await this.agents.set_avatar(target(), input);
-        case "agent.create": return await this.agents.create(input);
-        case "agent.update": return await this.agents.update(target(), input);
-        case "agent.delete":
-        case "agent.deletion.execute": return await this.agents.delete(target(), revision, typeof input.operation_id === "string" ? input.operation_id : undefined, typeof input.if_incarnation === "string" ? input.if_incarnation : undefined);
-        default: throw new ResourceError("capability_missing", `Unsupported resource operation: ${method}`, 5);
-      }
+      throw new ResourceError('capability_missing', `Unsupported resource operation: ${method}`, 5);
     } catch (error) {
       if (error instanceof ResourceError) throw error;
       if (error instanceof Error && "code" in error) {

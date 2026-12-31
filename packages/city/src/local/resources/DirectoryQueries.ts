@@ -22,6 +22,7 @@ export function directory<T>() {
     const methods = named_methods<T>()(definitions);
     const path = (name: string) => `${prefix}.${name}`;
     return {
+      paths: methods.names.map(path),
       proxy: (call: Call) => methods.proxy((name, fields) => {
         const input = codec ? codec.encode(name, fields) : fields;
         validate_resource_input(path(name), input);
@@ -63,10 +64,33 @@ export const environment_editor = directory<{
   replace(raw: string, if_raw: string): Promise<string>;
 }>()('config.env', { read: [], replace: ['raw', 'if_raw'] });
 
+/** 管理写入采用单个输入对象，线上保持与 CLI 相同的扁平字段；预检先验证 ID 和版本。 */
+type AgentWrite = {
+  [K in 'create' | 'update' | 'avatar' | 'delete']: (input: Record<string, unknown>) =>
+    ReturnType<AgentResources[K extends 'avatar' ? 'set_avatar' : K]>;
+};
+export const agent_writes = directory<AgentWrite>()('agent', {
+  create: ['input'], update: ['input'], avatar: ['input'], delete: ['input'],
+}, {
+  encode: (_, fields) => fields.input as Record<string, unknown>,
+  decode: (_, input) => ({ input }),
+});
+
 /** 预检已验证 Agent ID。列表保留完整筛选参数，删除状态仅查询持久化结果。 */
 export function bind_agents(agents: AgentResources): import('./ResourceRegistry.js').Binding[] {
+  const remove = (input: Record<string, unknown>) => agents.delete(String(input.id),
+    typeof input.if_revision === 'string' ? input.if_revision : undefined,
+    typeof input.operation_id === 'string' ? input.operation_id : undefined,
+    typeof input.if_incarnation === 'string' ? input.if_incarnation : undefined);
   return [
     ...agent_queries.bind(agents),
+    ...agent_writes.bind({
+      create: input => agents.create(input),
+      update: input => agents.update(String(input.id), input),
+      avatar: input => agents.set_avatar(String(input.id), input),
+      delete: remove,
+    }),
+    ['agent.deletion.execute', remove],
     ['agent.list', async input => agents.list(input)],
     ['agent.get', input => agents.get(String(input.id), input.include_instruction === true)],
     ...deletion_queries.bind({

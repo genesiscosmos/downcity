@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strings"
@@ -13,6 +14,10 @@ import (
 )
 
 func summary(method string, data json.RawMessage, input map[string]any) bool {
+	return write_summary(os.Stdout, method, data, input)
+}
+
+func write_summary(out io.Writer, method string, data json.RawMessage, input map[string]any) bool {
 	if verbosity == "verbose" {
 		return false
 	}
@@ -21,14 +26,22 @@ func summary(method string, data json.RawMessage, input map[string]any) bool {
 		return false
 	}
 	if method == "status" && page["state"] == "offline" {
-		fmt.Println(localize("City 离线 · city on", "City offline · city on"))
+		fmt.Fprintln(out, localize("City 离线 · city on", "City offline · city on"))
+		return true
+	}
+	if method == "status" && page["state"] == "starting" {
+		fmt.Fprintln(out, localize("City 正在启动或数据目录被占用，请稍后重试", "City starting or data directory busy. Retry shortly."))
+		return true
+	}
+	if method == "status" && page["state"] == "stopping" {
+		fmt.Fprintln(out, localize("City 正在关闭", "City stopping"))
 		return true
 	}
 	if method == "status" && page["state"] == "ready" {
 		owner := map[string]string{"cli": "CLI", "desktop": "Desktop", "city": "City"}[fmt.Sprint(page["owner"])]
-		fmt.Printf("%s  %s  PID %v\n", owner, localize("已就绪", "ready"), page["pid"])
+		fmt.Fprintf(out, "%s  %s  PID %v\n", owner, localize("已就绪", "ready"), page["pid"])
 		if rpc, ok := page["rpc"].(map[string]any); ok {
-			fmt.Println("rpc://" + net.JoinHostPort(terminal_text(fmt.Sprint(rpc["host"])), fmt.Sprint(rpc["port"])))
+			fmt.Fprintln(out, "rpc://"+net.JoinHostPort(terminal_text(fmt.Sprint(rpc["host"])), fmt.Sprint(rpc["port"])))
 		}
 		return true
 	}
@@ -44,27 +57,43 @@ func summary(method string, data json.RawMessage, input map[string]any) bool {
 		filtered := input["query"] != nil || input["loaded"] == true || input["unloaded"] == true
 		switch {
 		case agent && filtered:
-			fmt.Println(localize("没有匹配的 Agent", "No matching agents"))
+			fmt.Fprintln(out, localize("没有匹配的 Agent", "No matching agents"))
 		case filtered:
-			fmt.Println(localize("没有匹配的工作区", "No matching workspaces"))
+			fmt.Fprintln(out, localize("没有匹配的工作区", "No matching workspaces"))
 		case agent:
-			fmt.Println(localize("暂无 Agent", "No agents"), "· city agent create --help")
+			fmt.Fprintln(out, localize("暂无 Agent", "No agents"), "· city agent create --help")
 		default:
-			fmt.Println(localize("暂无工作区", "No workspaces"), "· city workspace register --help")
+			fmt.Fprintln(out, localize("暂无工作区", "No workspaces"), "· city workspace register --help")
 		}
 		return true
 	}
-	for _, row := range rows {
+	// 名称可能包含换行和宽字符；列表中每个对象只占一行，按显示列对齐。
+	labels := make([]string, len(rows))
+	widths := make([]int, len(rows))
+	widest := 0
+	for i, row := range rows {
 		item, _ := row.(map[string]any)
 		text := func(key string) string { v, _ := item[key].(string); return terminal_text(v) }
 		id := text("agent_id")
 		if !agent {
 			id = text("workspace_id")
 		}
-		name := text("name")
+		name := strings.Join(strings.Fields(text("name")), " ")
 		if name != "" && name != id {
 			id = name + " · " + id
 		}
+		labels[i] = id
+		for _, r := range id {
+			widths[i] += rune_columns(r)
+		}
+		if widths[i] <= 48 {
+			widest = max(widest, widths[i])
+		}
+	}
+	for i, row := range rows {
+		item, _ := row.(map[string]any)
+		id := labels[i]
+		text := func(key string) string { v, _ := item[key].(string); return terminal_text(v) }
 		if !agent {
 			if item["runtime_state"] == "blocked" {
 				id += " · " + localize("已阻塞", "Blocked")
@@ -76,7 +105,7 @@ func summary(method string, data json.RawMessage, input map[string]any) bool {
 			if source, ok := item["source"].(map[string]any); ok && source["kind"] == "ssh" {
 				path = "SSH · " + terminal_text(fmt.Sprint(source["host"])) + ":" + path
 			}
-			fmt.Println(id, " ", path)
+			fmt.Fprintln(out, id, " ", path)
 			continue
 		}
 		state := text("runtime_state")
@@ -96,7 +125,7 @@ func summary(method string, data json.RawMessage, input map[string]any) bool {
 		} else {
 			state += " · " + localize("未设置模型", "No model set")
 		}
-		fmt.Println(id, " ", state)
+		fmt.Fprintln(out, id+strings.Repeat(" ", max(0, widest-widths[i])), " ", state)
 	}
 	return true
 }

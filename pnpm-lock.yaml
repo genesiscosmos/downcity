@@ -192,33 +192,18 @@ importers:
       '@downcity/type':
         specifier: workspace:*
         version: link:../type
-      '@downcity/workspace-ssh':
-        specifier: workspace:*
-        version: link:../implementations/workspaces/ssh
-      '@earendil-works/pi-tui':
-        specifier: ^0.74.2
-        version: 0.74.2
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.0.3
       chalk:
         specifier: ^5.6.2
         version: 5.6.2
-      cli-highlight:
-        specifier: ^2.1.11
-        version: 2.1.11
       dotenv:
         specifier: ^17.4.2
         version: 17.4.2
-      drizzle-orm:
-        specifier: ^0.45.2
-        version: 0.45.2(@cloudflare/workers-types@4.20260530.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@7.6.13)(better-sqlite3@13.0.3)(bun-types@1.4.5)(kysely@0.29.2)(postgres@3.4.9)(sql.js@1.14.1)
       esbuild:
         specifier: ^0.28.0
         version: 0.28.0
-      execa:
-        specifier: ^9.6.1
-        version: 9.6.1
       fast-glob:
         specifier: ^3.3.3
         version: 3.3.3
@@ -228,46 +213,28 @@ importers:
       hono:
         specifier: ^4.12.23
         version: 4.12.23
-      js-yaml:
-        specifier: ^4.1.1
-        version: 4.1.1
-      nanoid:
-        specifier: ^5.1.11
-        version: 5.1.11
-      node-cron:
-        specifier: ^4.2.1
-        version: 4.2.1
       ora:
         specifier: ^9.4.0
         version: 9.4.0
       smol-toml:
         specifier: ^1.7.1
         version: 1.7.1
+      string-width:
+        specifier: ^8.2.1
+        version: 8.2.1
       ws:
         specifier: ^8.21.0
         version: 8.21.0
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
     devDependencies:
-      commander:
-        specifier: ^15.0.0
-        version: 15.0.0
       '@types/better-sqlite3':
         specifier: ^7.6.13
         version: 7.6.13
       '@types/fs-extra':
         specifier: ^11.0.4
         version: 11.0.4
-      '@types/js-yaml':
-        specifier: ^4.0.9
-        version: 4.0.9
       '@types/node':
         specifier: ^25.9.1
         version: 25.9.1
-      '@types/node-cron':
-        specifier: ^3.0.11
-        version: 3.0.11
       '@types/ws':
         specifier: ^8.18.1
         version: 8.18.1

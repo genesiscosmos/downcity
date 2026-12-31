@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"os/signal"
 	"time"
 )
 
@@ -66,21 +67,39 @@ func local_resource(root, method string, input, out any) error {
 }
 
 // 只在发现阶段确认没有本机宿主时才让 SDK 获取离线租约。握手后固定实例，任何错误都不切换数据来源。
-func directory_resource(root, method string, input map[string]any, timeout_ms int64) (resource_reply, error) {
+func owner_resource(root, method string, input map[string]any, timeout_ms int64) (resource_reply, error) {
 	var reply resource_reply
 	root, err := data_root(root)
 	if err != nil {
 		return reply, err
 	}
-	if timeout_ms == 0 {
-		timeout_ms = 30000
+	// 模型字符串必须由本机 SDK 解析成绑定引用，在任何写请求发出前确定路径。
+	if (method == "agent.create" || method == "agent.update") && input["model"] != nil {
+		return call_resource(root, method, input, timeout_ms)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout_ms)*time.Millisecond)
-	defer cancel()
-	discovery, stop := context.WithTimeout(ctx, 5*time.Second)
+	if timeout_ms == 0 {
+		switch {
+		case method == "session.send":
+			timeout_ms = 305000
+		case method == "workspace.initialize" || method == "workspace.register" && input["initialize_dependencies"] == true:
+			timeout_ms = 365000
+		default:
+			timeout_ms = 30000
+		}
+	}
+	parent, interrupt := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer interrupt()
+	duration := time.Duration(timeout_ms) * time.Millisecond
+	discovery, stop := context.WithTimeout(parent, min(duration, 5*time.Second))
 	client, err := city.Local(discovery, root)
 	stop()
-	if errors.Is(err, city.ErrNoHost) || errors.Is(err, city.ErrPlatform) {
+	if parent.Err() != nil {
+		return reply, &city.ManagementError{Code: "cancelled", ExitCode: 130}
+	}
+	// 仅状态查询可由 SDK 复核登记进程和根租约，写操作绝不转交或重放。
+	var discovery_error *city.ManagementError
+	check_status := method == "status" && errors.As(err, &discovery_error) && (discovery_error.Code == "runtime_closing" || discovery_error.Code == "host_unreachable")
+	if check_status || errors.Is(err, city.ErrNoHost) || errors.Is(err, city.ErrPlatform) {
 		return call_resource(root, method, input, timeout_ms)
 	}
 	if err != nil {
@@ -93,7 +112,17 @@ func directory_resource(root, method string, input map[string]any, timeout_ms in
 	if method == "status" {
 		reply.Data, err = json.Marshal(status)
 	} else {
+		ctx, cancel := context.WithTimeout(parent, duration)
+		defer cancel()
 		reply.Data, err = client.Manage(ctx, method, input)
+		var problem *city.ManagementError
+		if err != nil && !errors.As(err, &problem) {
+			if parent.Err() != nil {
+				err = &city.ManagementError{Code: "cancelled", ExitCode: 130}
+			} else if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				err = &city.ManagementError{Code: "timeout", ExitCode: 7}
+			}
+		}
 	}
 	reply.Meta, _ = json.Marshal(map[string]any{"root_path": root, "source": "host", "host": map[string]any{"owner": status["owner"], "instance_id": status["instance_id"]}, "observed_at": time.Now().UTC()})
 	return reply, err

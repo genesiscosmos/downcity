@@ -11,19 +11,24 @@ import { open_local_key, type StoredLocalDowntown } from "./local_downtown_confi
 const protocols = { completions: CompletionsChannel, responses: ResponseChannel, anthropic: AnthropicChannel, gemini: GeminiChannel };
 
 /** 构造完整的新一代定义，旧请求仍持有其原始渠道。HTTP 回环仅走 SDK 的 Node 直连。 */
-export async function local_models(config: Pick<StoredLocalDowntown, "channels" | "enabled">, store: import('./LocalCredentials.js').CredentialStore, ensure_network_ready: () => Promise<void>): Promise<AIModelDefinition[]> {
+export async function local_models(config: Pick<StoredLocalDowntown, "channels" | "enabled">, store: import('./LocalCredentials.js').CredentialStore, ensure_network_ready: () => Promise<void>, validate_key = false): Promise<AIModelDefinition[]> {
   const definitions: AIModelDefinition[] = [];
   for (const item of config.channels) {
     const Channel = protocols[item.protocol];
-    const key = config.enabled ? await open_local_key(store, item) : undefined;
+    // 恢复目录不触发系统钥匙串交互。保存时预检，执行时并发共享读取，失败后允许重试。
+    let key: Promise<string> | undefined;
+    const read_key = () => key ??= open_local_key(store, item).catch(error => { key = undefined; throw error; });
+    if (config.enabled && validate_key) await read_key();
     const channel = new Channel({
       id: item.id, base_url: item.base_url, allow_loopback_http: true,
       api_key: async input => {
-        if (!key) throw new Error("local_downtown_disabled");
+        if (!config.enabled) throw new Error("local_downtown_disabled");
+        input.abort_signal?.throwIfAborted();
+        const value = await read_key();
         input.abort_signal?.throwIfAborted();
         await ensure_network_ready();
         input.abort_signal?.throwIfAborted();
-        return key;
+        return value;
       },
     });
     definitions.push(...item.models.map(model => channel.model({ ...model })));

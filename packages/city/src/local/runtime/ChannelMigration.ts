@@ -37,7 +37,7 @@ export function prepare_channel_migration(target: string, snapshot: unknown, con
   const local = new Map<string, Map<string, string>>();
   const channel_ids = new Set<string>();
   const remote = new Set<string>();
-  // 仅完整的执行引用可证明模型使用，登记记录和无绑定的最近项不算。
+  // 执行配置即表示使用该渠道，最近项和账号登记不算。
   const referenced = new Set<string>();
   const model_ids = new Set<string>();
   const extensions = new Set<string>();
@@ -73,25 +73,25 @@ export function prepare_channel_migration(target: string, snapshot: unknown, con
     const { downtown, id } = value;
     if (extensions.has(downtown)) return { downtown, id };
     if (remote.has(downtown)) {
-      // 当前登录账号并不能证明旧选择使用了该账号。
-      if (!binding) throw Error('channel_migration_missing_account');
       referenced.add(downtown);
-      return { downtown: target, id: imported_town_model_id(downtown, binding, id) };
+      return { downtown: target, id: imported_town_model_id(downtown, id) };
     }
-    if (!local.get(downtown)?.has(id)) throw Error('channel_migration_unknown_model');
+    // 已删除的来源或模型保留原地址，避免同名模型接管，也不阻塞其他配置启动。
+    if (!local.get(downtown)?.has(id)) return { downtown, id };
     if (binding != null && binding !== downtown) throw Error('channel_migration_binding_mismatch');
     return { downtown: target, id };
   }
 
-  /** 外层绑定属于本机 Downtown，远端账号约束由导入模型的身份及执行时校验共同保证。 */
+  /** 仅重定位本地已有的绑定。远端保留原账号约束，未绑定的选择跟随渠道授权。 */
   function selection(source: string, binding_id?: string | null) {
     if (source === '@agent') {
       if (binding_id != null) throw Error('channel_migration_invalid_inheritance');
       return { source, binding_id };
     }
-    const next = reference(parse_model_source(source), binding_id);
-    return { source: format_model_source(next),
-      binding_id: 'downtown' in next && next.downtown === target ? target : binding_id };
+    const original = parse_model_source(source);
+    const next = reference(original, binding_id);
+    const moved_local = 'downtown' in original && local.has(original.downtown) && 'downtown' in next && next.downtown === target;
+    return { source: format_model_source(next), binding_id: moved_local && binding_id ? target : binding_id };
   }
 
   function models(input: unknown) {

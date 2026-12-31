@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -54,6 +55,22 @@ type host struct {
 	Runtime json.RawMessage `json:"runtime"`
 }
 
+// DataRoot 按显式目录、DC_PLATFORM_ROOT、用户主目录的顺序解析本机数据根。
+// CLI 与 Desktop 共用相同的查找规则；此处不创建目录或启动宿主。
+func DataRoot(root string) (string, error) {
+	if root == "" {
+		root = strings.TrimSpace(os.Getenv("DC_PLATFORM_ROOT"))
+	}
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		root = filepath.Join(home, ".downcity")
+	}
+	return filepath.Abs(root)
+}
+
 // Local 只读取指定根的宿主登记，握手前检查端点归属。
 func Local(ctx context.Context, root string) (*Client, error) {
 	base, err := filepath.EvalSymlinks(root)
@@ -76,10 +93,19 @@ func Local(ctx context.Context, root string) (*Client, error) {
 		return nil, err
 	}
 	var h host
-	if json.Unmarshal(data, &h) != nil || h.Version != 1 || h.PID < 1 || len(h.Instance) < 8 || h.Started == "" || !slices.Contains([]string{"cli", "city", "desktop"}, h.Owner) || h.Root != fmt.Sprintf("%x", sha256.Sum256([]byte(base))) || h.State != "ready" {
+	if json.Unmarshal(data, &h) != nil || h.Version != 1 || h.PID < 1 || len(h.Instance) < 8 || h.Started == "" || !slices.Contains([]string{"cli", "city", "desktop"}, h.Owner) || h.Root != fmt.Sprintf("%x", sha256.Sum256([]byte(base))) {
+		return nil, errors.New("invalid or unavailable City host")
+	}
+	if h.State == "stopping" {
+		return nil, &ManagementError{Code: "runtime_closing", ExitCode: 5, Retryable: true}
+	}
+	if h.State != "ready" {
 		return nil, errors.New("invalid or unavailable City host")
 	}
 	if err := verify_endpoint(&h, base); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, &ManagementError{Code: "host_unreachable", ExitCode: 5, Retryable: true}
+		}
 		return nil, err
 	}
 	raw, err := h.request(ctx, "handshake", map[string]any{}, nil)
@@ -115,7 +141,10 @@ func (h *host) request(ctx context.Context, method string, input any, emit func(
 	}
 	conn, err := h.dial_endpoint(ctx)
 	if err != nil {
-		return nil, err
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &ManagementError{Code: "host_unreachable", ExitCode: 5, Retryable: true}
 	}
 	defer conn.Close()
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
@@ -204,7 +233,13 @@ func (c *Client) Manage(ctx context.Context, method string, input map[string]any
 		return nil, errors.New("local management requires a local City")
 	}
 	switch method {
-	case "agent.list", "workspace.list", "model_imports.connections.add", "model_imports.connections.list", "model_imports.connections.whoami", "model_imports.connections.logout", "model_imports.connections.remove", "model_imports.connections.restore", "model_imports.connections.accounts", "model_imports.connections.rename", "downtown.models", "downtown.services", "agent.get", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.result", "workspace.get", "workspace.update", "workspace.remove", "workspace.register", "workspace.initialize", "block.definitions", "block.connections", "block.operation", "block.add", "block.update", "block.reload", "block.remove", "config.token.list":
+	case "session.send":
+		return c.submit_message(ctx, input)
+	case "group.list", "agent.list", "agent.get", "agent.create", "agent.update", "agent.delete", "agent.deletion.inspect", "agent.deletion.result",
+		"workspace.list", "workspace.get", "workspace.update", "workspace.remove", "workspace.register", "workspace.initialize",
+		"session.list", "session.history", "session.get", "session.receipt", "session.create", "session.archive", "session.stop",
+		"model_imports.connections.add", "model_imports.connections.list", "model_imports.connections.whoami", "model_imports.connections.logout", "model_imports.connections.remove", "model_imports.connections.restore", "model_imports.connections.accounts", "model_imports.connections.rename", "downtown.models", "downtown.services",
+		"block.definitions", "block.connections", "block.operation", "block.add", "block.update", "block.reload", "block.remove", "config.token.list":
 		return c.local.request(ctx, method, input, nil)
 	}
 	return nil, errors.New("unsupported management method")

@@ -573,15 +573,15 @@ export class SessionResources {
   }
 
   /** 接收与完成分开，no_wait 关闭客户端后由宿主持有执行。 */
-  async send(input: Record<string, unknown>, user_id = 'local') {
+  async send(input: Record<string, unknown>, user_id = 'local', signal?: AbortSignal) {
     const message = input.message;
     require_session_message(message);
     return this.send_query(input, user_id, typeof message === 'string' ? message : message.query,
-      typeof message === 'string' ? undefined : message);
+      typeof message === 'string' ? undefined : message, signal);
   }
 
   /** 文本和附件共享地址校验、请求身份、宿主提交和回执生命周期。 */
-  private async send_query(input: Record<string, unknown>, user_id: string, query: Parameters<SessionResources['submit']>[2], saved?: import('./ChatInbox.js').ChatSubmission) {
+  private async send_query(input: Record<string, unknown>, user_id: string, query: Parameters<SessionResources['submit']>[2], saved?: import('./ChatInbox.js').ChatSubmission, signal?: AbortSignal) {
     const agent_id = this.agent_id(input);
     const type = this.type(input);
     const session_id = this.session_id(input);
@@ -601,8 +601,13 @@ export class SessionResources {
     const timeout_ms = integer_option(input.wait_timeout_ms, 300_000, 1, Number.MAX_SAFE_INTEGER);
     let timer: ReturnType<typeof setTimeout> | undefined;
     let interval: ReturnType<typeof setInterval> | undefined;
+    // 接收事务已提交。停机只结束回执等待，绝不重新提交或丢弃请求身份。
+    let stop_waiting: () => void = () => {};
     try {
       const interrupted = new Promise<never>((_resolve, reject) => {
+        stop_waiting = () => reject(new ResourceError('runtime_closing', 'City stopped waiting for the accepted turn', 5, false, data));
+        if (signal?.aborted) return stop_waiting();
+        signal?.addEventListener('abort', stop_waiting, { once: true });
         timer = setTimeout(() => reject(new ResourceError("operation_timeout", "Turn wait timed out; execution continues in the host", 7, false, data)), timeout_ms);
         let checking = false;
         interval = setInterval(() => {
@@ -617,7 +622,11 @@ export class SessionResources {
       const completed = { ...data, completed: true, result };
       if (!result.success) throw new ResourceError("turn_failed", result.error ?? "Turn failed or was stopped", 8, false, completed);
       return completed;
-    } finally { clearTimeout(timer); clearInterval(interval); }
+    } finally {
+      signal?.removeEventListener('abort', stop_waiting);
+      clearTimeout(timer);
+      clearInterval(interval);
+    }
   }
 
   /** 断线恢复只读事实；与输入接收串行，避免把尚在接收中的请求误判未接收。 */

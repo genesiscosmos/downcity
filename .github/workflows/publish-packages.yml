@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: 'Comma-separated exact npm package names; leave empty for all'
+        description: 'Comma-separated npm package names; downcity includes all six native CLI packages; leave empty for all'
         type: string
         required: false
         default: ''

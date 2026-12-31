@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build_publish_plan, read_package_manifest, read_source_identity, repository_name, select_publish_packages, workspace_root } from "./release/plan.mjs";
+import { verify_cli } from './release/verify-cli.mjs';
 import { pack_package, validate_artifacts } from "./release/artifacts.mjs";
 
 /** Prepare all packages in manifest order, checking types before any tarball becomes publishable. */
@@ -19,7 +20,9 @@ export function prepare_packages(output_dir) {
   const plan = build_publish_plan();
   const selected = select_publish_packages(plan, process.env.NPM_RELEASE_PACKAGES ?? "");
   console.log(`PUBLICATION SCOPE: ${selected.map((item) => item.name).join(", ")}`);
+  // 平台包由同一份 CLI build 交叉编译，仍逐包独立审计。
   for (const item of plan) {
+    if (item.path === 'packages/cli' && item.name !== 'downcity') continue;
     const manifest = read_package_manifest(item.path);
     assert.match(item.version, /^\d+\.\d+\.\d+$/, "latest releases require stable package versions");
     assert.ok(manifest.scripts?.build && manifest.scripts?.typecheck, `${item.name}: build and typecheck scripts are required`);
@@ -45,6 +48,7 @@ export function prepare_packages(output_dir) {
   if (process.env.GITHUB_ACTIONS === "true") assert.deepEqual(read_source_identity(), source, "Source changed during preparation");
   writeFileSync(path.join(output_dir, "release.json"), JSON.stringify(release, null, 2) + "\n");
   validate_artifacts(release, output_dir);
+  verify_cli(release.packages, output_dir);
   console.log(`Prepared ${release.packages.length} audited packages in ${output_dir}`);
   return release;
 }

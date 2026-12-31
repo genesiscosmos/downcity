@@ -6,6 +6,7 @@
  * 该脚本在 `prepack` 阶段临时改写当前包的依赖版本，并在 `postpack` 阶段恢复原文件。
  */
 
+import { platform_dependencies } from '../go/targets.mjs';
 import fs from "node:fs";
 import path from "node:path";
 
@@ -157,8 +158,13 @@ function resolve_publish_range(dependency_name, workspace_range, versions) {
  * @param {Map<string, string>} versions workspace 版本映射。
  * @returns {boolean} 是否发生改写。
  */
-function rewrite_manifest_dependencies(manifest, versions) {
+export function rewrite_manifest_dependencies(manifest, versions) {
   let changed = false;
+  // 本地源码和私有单平台包使用同目录的程序；只有 npm 主包需要按平台下载。
+  if (manifest.name === 'downcity' && !manifest.private) {
+    manifest.optionalDependencies = { ...manifest.optionalDependencies, ...platform_dependencies(manifest.version) };
+    changed = true;
+  }
 
   for (const field_name of DEPENDENCY_FIELDS) {
     const dependencies = manifest[field_name];
@@ -235,13 +241,15 @@ function restore_manifest(manifest_path) {
   fs.unlinkSync(backup_path);
 }
 
-const [mode, manifest_argument = "./package.json"] = process.argv.slice(2);
-const manifest_path = path.resolve(manifest_argument);
+if (import.meta.main) {
+  const [mode, manifest_argument = "./package.json"] = process.argv.slice(2);
+  const manifest_path = path.resolve(manifest_argument);
 
-if (mode === "prepare") {
-  prepare_manifest(manifest_path);
-} else if (mode === "restore") {
-  restore_manifest(manifest_path);
-} else {
-  throw new Error("Usage: node scripts/rewrite-workspace-dependencies.mjs prepare|restore ./package.json");
+  if (mode === "prepare") {
+    prepare_manifest(manifest_path);
+  } else if (mode === "restore") {
+    restore_manifest(manifest_path);
+  } else {
+    throw new Error("Usage: node scripts/rewrite-workspace-dependencies.mjs prepare|restore ./package.json");
+  }
 }

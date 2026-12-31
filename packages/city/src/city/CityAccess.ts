@@ -1,19 +1,16 @@
 /** 宿主与连接共享的业务视图。仅绑定已选目标，不负责创建执行核心、启动进程或释放连接。 */
-import { agent_main_workspace_owner } from '../workspace/WorkspaceIdentity.js';
-import type { ArchiveAddress, SessionArchives } from '../local/resources/SessionArchives.js';
+import { archive_proxy } from '../local/resources/ArchiveMethods.js';
 import { desktop_events, desktop_preferences, remote_settings, agent_queries, deletion_queries, token_commands, environment_editor } from '../local/resources/DirectoryQueries.js';
 import { group_client } from './GroupClient.js';
 import { downtown_client, local_model_client } from './DowntownClient.js';
 import { workspace_client } from './WorkspaceClient.js';
 import type { CityTarget, ResourceBinding } from './ResourceAccess.js';
 import { block_client } from './BlockClient.js';
-import { city_token_permissions } from '../local/types/CityToken.js';
-import { capability_snapshot, local_directory_methods, type RecordReader } from './rpc/Resources.js';
+import { type RecordReader } from './rpc/Resources.js';
 import type { CityAgent, CityAgentInput } from './types/CitySession.js';
 import type { RemoteCityAgentInfo } from '../types/remote/RemoteCity.js';
 import { ResourceError, require_agent_id } from '../local/resources/ResourceError.js';
 import type { AgentResources } from '../local/resources/AgentResources.js';
-import { describe_agent } from './CityDirectory.js';
 
 /** 资源引用与发起调用的宿主或客户端具有相同的有效期。 */
 export class CityAccess {
@@ -29,14 +26,7 @@ export class CityAccess {
   /** 返回当前授权的展示快照，每次重新查询。管理身份只来自本机通道，不能由远程结果声明。 */
   async capabilities() {
     this.#target.check();
-    if (this.#target.remote_capabilities) return capability_snapshot(false, await this.#target.remote_capabilities());
-    return capability_snapshot(!!this.#target.local, {
-      session_methods: [...this.#target.local?.session_methods ?? []],
-      available_methods: local_directory_methods(this.#target.local?.available_methods),
-      permissions: [...city_token_permissions],
-      workspaces: (await this.workspaces.list()).map(item => item.id).filter(id => agent_main_workspace_owner(id) === undefined),
-      records: [],
-    });
+    return this.#target.capabilities(() => this.workspaces.list());
   }
 
   /** 领域客户端仅在实际调用时解析连接，注册阶段不读取宿主。 */
@@ -87,28 +77,24 @@ export class CityAccess {
     },
     create: async (input: CityAgentInput): Promise<CityAgent> => {
       this.#target.check();
-      const { id, name, description = '', ...settings } = input;
-      if (!name.trim()) throw new TypeError('Agent name is required');
-      if (this.#target.local) {
-        const { agent, summary } = await this.#target.local.call('agent.create', { ...input }, { timeout_ms: 130000 }) as Awaited<ReturnType<AgentResources['create']>>;
-        return { ...this.agent_reference(describe_agent({ ...agent, id: agent.agent_id })), summary };
-      }
-      require_agent_id(id);
-      if (Object.keys(settings).length) throw new ResourceError('capability_missing', 'Agent settings require a local connection', 5);
-      return this.agent_reference(await this.#directory.create_agent(id, name, description));
+      if (!input.name.trim()) throw new TypeError('Agent name is required');
+      const { info, summary } = await this.#target.create_agent(input);
+      const agent = this.agent_reference(info);
+      return summary === undefined ? agent : { ...agent, summary };
     },
     update: async (id: string, input: Partial<Omit<CityAgentInput, 'id' | 'definition_id'>> & {
       /** 编辑时读取的定义版本，防止覆盖其他客户端的变更。 */
       if_revision?: string;
     }) => {
-      const result = await this.local_management().call('agent.update', { ...input, id }, { timeout_ms: 130000 }) as Awaited<ReturnType<AgentResources['update']>>;
+      this.#target.check();
+      const result = await this.#target.writes.update({ ...input, id });
       return { ...result.summary, revision: result.saved_revision };
     },
     set_avatar: async (id: string, image: Uint8Array | 'generate' | 'remove'): ReturnType<AgentResources['set_avatar']> => {
-      const local = this.local_management();
+      this.#target.check();
       if (typeof image !== 'string' && image.byteLength > 2 * 1024 * 1024) throw new RangeError('Agent avatar must be 2 MiB or smaller');
       const input = typeof image === 'string' ? { id, action: image } : { id, action: 'upload', content: Buffer.from(image).toString('base64') };
-      return local.call('agent.avatar', input) as ReturnType<AgentResources['set_avatar']>;
+      return this.#target.writes.avatar(input);
     },
     remove: async (id: string, options: {
       /** 确认删除时的配置版本。 */
@@ -117,27 +103,18 @@ export class CityAccess {
       if_incarnation?: string;
       /** 同一删除操作重试时复用的 UUID v4。 */
       operation_id?: string;
-    } = {}): ReturnType<AgentResources['delete']> =>
-      this.local_management().call('agent.delete', { ...options, id }, { timeout_ms: 130000 }) as ReturnType<AgentResources['delete']>,
+    } = {}): ReturnType<AgentResources['delete']> => {
+      this.#target.check();
+      return this.#target.writes.delete({ ...options, id });
+    },
   };
 
   /** 本机归档管理，清理仅针对用户确认过的归档版本。 */
-  readonly archives = {
-    list: () => this.local_management().call('session.archives', {}) as ReturnType<SessionArchives['list']>,
-    messages: (entry: ArchiveAddress, before?: string) => this.local_management().call('session.archive_messages', { entry, before }) as ReturnType<SessionArchives['messages']>,
-    restore: (entry: ArchiveAddress) => this.local_management().call('session.restore_archive', { entry }) as ReturnType<SessionArchives['restore']>,
-    clean: (entries: readonly ArchiveAddress[]) => this.local_management().call('session.clean_selection', { entries }, { timeout_ms: 130000 }) as ReturnType<SessionArchives['clean']>,
-  };
+  readonly #archive = archive_proxy(this.#access.query, this.#access.request);
+  readonly archives = this.#archive.archives;
 
   /** 清空本机所有 Agent 和 Group 的归档，返回删除数量和失败的所有者数量。 */
-  async clean_session_archives() {
-    return await this.local_management().call('session.clean_archives', {}, { timeout_ms: 130000 }) as {
-      /** 所有成功操作实际移除的会话数量。 */
-      removed_count: number;
-      /** 不可用或清理失败的所有者数量。 */
-      failed_count: number;
-    };
-  }
+  clean_session_archives() { return this.#archive.clean_session_archives(); }
 
   /** 本机群组定义与会话摘要。每个客户端独立维护当前选中的会话。 */
   readonly groups = group_client(this.#access);
@@ -148,8 +125,7 @@ export class CityAccess {
 
   protected local_management() {
     this.#target.check();
-    if (!this.#target.local) throw new ResourceError('capability_missing', 'Local City management requires a local connection', 5);
-    return this.#target.local;
+    return this.#target.management();
   }
 
   /** 绑定本 City 的业务视图；每次调用都需验证 City 生命周期。 */

@@ -125,6 +125,18 @@ export async function register_city_host(state: CityHostState, root_path_input?:
   }
 }
 
+/** 仅由持有根写租约的宿主调用。原子替换登记，避免读者看到半份 JSON。 */
+export async function mark_city_host_stopping(instance_id: string, root_path: string): Promise<void> {
+  const file = get_city_host_state_path(root_path);
+  const current = await read_city_host_state(root_path);
+  if (current?.instance_id !== instance_id || current.pid !== process.pid) return;
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    await fs.writeFile(temporary, JSON.stringify({ ...current, state: 'stopping' }), { flag: 'wx', mode: 0o600 });
+    await fs.rename(temporary, file);
+  } finally { await fs.rm(temporary, { force: true }); }
+}
+
 /** 只删除仍属于当前实例的宿主状态。 */
 export async function unregister_city_host(instance_id: string, root_path_input?: string): Promise<void> {
   const file_path = get_city_host_state_path(root_path_input);

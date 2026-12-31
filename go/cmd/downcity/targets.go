@@ -36,19 +36,11 @@ var target_name = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$`)
 var digest = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 func valid_name(s string) bool { return target_name.MatchString(s) && !strings.EqualFold(s, "local") }
+
 func data_root(root string) (string, error) {
-	if root == "" {
-		root = strings.TrimSpace(os.Getenv("DC_PLATFORM_ROOT"))
-	}
-	if root == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return "", err
-		}
-		root = filepath.Join(home, ".downcity")
-	}
-	return filepath.Abs(root)
+	return city.DataRoot(root)
 }
+
 func read_targets(path string) (targets, error) {
 	var t targets
 	raw, err := os.ReadFile(path)
@@ -189,6 +181,7 @@ func target_command(path string, t targets, o options) (any, error) {
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
+			defer client.Close()
 			if _, err := client.Agents(ctx); err != nil {
 				return nil, err
 			}

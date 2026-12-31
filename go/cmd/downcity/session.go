@@ -51,49 +51,68 @@ func session(ctx context.Context, c *city.Client, o options) (any, error) {
 		return c.Archive(ctx, r)
 	case "restore":
 		return c.Restore(ctx, r, v["archived-at"])
-	}
-	args := map[string]any{}
-	for _, k := range []string{"message-id", "turn-id", "error-part-id", "request-id", "part-id", "title"} {
-		if s := v[k]; s != "" {
-			args[strings.ReplaceAll(k, "-", "_")] = s
+	case "stop":
+		return c.SessionStop(ctx, r, v["turn-id"])
+	case "retry":
+		return c.SessionRetry(ctx, r, v["message-id"], v["error-part-id"])
+	case "fork":
+		var title *string
+		if name := v["title"]; name != "" {
+			title = &name
 		}
-	}
-	if method == "send" {
-		if len(o.files) > 0 {
-			files, err := attachments(o.files)
-			if err != nil {
-				return nil, err
-			}
-			args["files"] = files
-			args["text"] = v["message"]
-			method = "send_files"
-		} else {
-			args["message"] = v["message"]
-		}
-		if args["request_id"] == nil {
-			args["request_id"] = new_id()
-		}
-	}
-	value, err := c.SessionCommand(ctx, r, method, args)
-	if err != nil && o.name == "session send" {
-		var failure *city.ManagementError
-		if errors.As(err, &failure) && failure.ExitCode == 8 {
+		return c.SessionFork(ctx, r, v["message-id"], title)
+	case "read_file":
+		file, err := c.SessionReadFile(ctx, r, v["message-id"], v["part-id"])
+		if err != nil {
 			return nil, err
 		}
-		return nil, fmt.Errorf("submission unconfirmed; check session receipt with --request-id %q before retrying: %w", args["request_id"], err)
+		return save_file(v["output"], file.ContentBase64)
+	case "receipt":
+		receipt, err := c.SessionReceipt(ctx, r, v["request-id"])
+		if err != nil {
+			return nil, err
+		}
+		return struct {
+			// SessionReceiptResult 保留服务端公开的受理状态和地址。
+			city.SessionReceiptResult
+			// Result 与 CityAPI 一致，回执不得携带会话正文。
+			Result json.RawMessage `json:"result"`
+		}{SessionReceiptResult: receipt}, nil
+	case "send":
+		request_id := v["request-id"]
+		if request_id == "" {
+			request_id = new_id()
+		}
+		var value any
+		var err error
+		if len(o.files) > 0 {
+			files, read_err := attachments(o.files)
+			if read_err != nil {
+				return nil, read_err
+			}
+			value, err = c.SessionSendFiles(ctx, r, v["message"], files, request_id)
+		} else {
+			value, err = c.SessionSend(ctx, r, v["message"], request_id)
+		}
+		if err != nil {
+			var failure *city.ManagementError
+			if errors.As(err, &failure) && failure.ExitCode == 8 {
+				return nil, err
+			}
+			return nil, fmt.Errorf("submission unconfirmed; check session receipt with --request-id %q before retrying: %w", request_id, err)
+		}
+		return value, nil
+	default:
+		return nil, errors.New("unknown session command")
 	}
-	if err != nil || method != "read_file" {
-		return value, err
-	}
-	return save_file(v["output"], value)
 }
 
-func attachments(paths []string) ([]map[string]string, error) {
+func attachments(paths []string) ([]city.SessionSendFilesFilesItem, error) {
 	if len(paths) > 8 {
 		return nil, errors.New("maximum 8 attachments")
 	}
 	remaining := file_limit
-	var result []map[string]string
+	var result []city.SessionSendFilesFilesItem
 	for _, path := range paths {
 		info, err := os.Lstat(path)
 		if err != nil {
@@ -115,18 +134,14 @@ func attachments(paths []string) ([]map[string]string, error) {
 			return nil, errors.New("attachment size changed")
 		}
 		remaining -= len(data)
-		result = append(result, map[string]string{"name": filepath.Base(path), "content_base64": base64.StdEncoding.EncodeToString(data)})
+		result = append(result, city.SessionSendFilesFilesItem{Name: filepath.Base(path), ContentBase64: base64.StdEncoding.EncodeToString(data)})
 	}
 	return result, nil
 }
 
 // 目标必须由用户明确指定；绝不使用响应中的路径或覆盖已有文件。
-func save_file(path string, value json.RawMessage) (any, error) {
-	var file map[string]string
-	if err := json.Unmarshal(value, &file); err != nil {
-		return nil, err
-	}
-	data, err := base64.StdEncoding.Strict().DecodeString(file["content_base64"])
+func save_file(path, content string) (any, error) {
+	data, err := base64.StdEncoding.Strict().DecodeString(content)
 	if err != nil || len(data) == 0 || len(data) > file_limit {
 		return nil, errors.New("invalid attachment")
 	}

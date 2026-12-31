@@ -44,11 +44,12 @@ export class RootLease {
     fs.mkdirSync(path.dirname(lease_path), { recursive: true, mode: 0o700 });
     const database = new DatabaseSync(lease_path);
     try {
-      database.exec("PRAGMA busy_timeout = 0;");
+      // 先取得写租约再检查日志模式，避免两个首次启动者同时读元数据、随后都无法升级锁。
+      // 短暂等待仅覆盖建库和提交期间的竞争；持续持有的租约仍返回 host_unreachable。
+      database.exec("PRAGMA busy_timeout = 100; BEGIN EXCLUSIVE;");
       // 此文件从不启用 WAL，EXCLUSIVE 与只读连接的 SHARED 必须互斥。
       const mode = database.prepare("PRAGMA journal_mode;").get();
       if (mode?.journal_mode !== "delete") throw new ResourceError("coordination_required", "Root coordination database must use DELETE journal mode", 5);
-      database.exec("BEGIN EXCLUSIVE;");
       database.exec("CREATE TABLE IF NOT EXISTS root_identity (version INTEGER NOT NULL, identity TEXT NOT NULL);");
       const row = database.prepare("SELECT version, identity FROM root_identity;").get();
       const identity = get_root_identity(root_path);
@@ -77,6 +78,10 @@ export class RootLease {
     const database = new DatabaseSync(lease_path, { readOnly: true });
     try {
       database.exec("PRAGMA busy_timeout = 0; BEGIN;");
+      // 首次创建文件和提交身份表并非原子操作。空库与尚未创建协调库一样，不授权离线读取。
+      if (!database.prepare("SELECT 1 FROM sqlite_schema LIMIT 1;").get()) {
+        throw new ResourceError("coordination_required", "Root coordination is not initialized", 5);
+      }
       const row = database.prepare("SELECT version, identity FROM root_identity;").get();
       RootLease.validate_identity(row, get_root_identity(root_path));
       return new RootLease(database);

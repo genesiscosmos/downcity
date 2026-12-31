@@ -16,7 +16,7 @@ import { ExecutionLease, TownError, lease_stream } from "./ExecutionLease.js";
 import { TownImageJobs } from "./TownImageJobs.js";
 import type { TownExecutionOptions, TownOptions, TownSourceStatus } from "./types/Town.js";
 import type { TownDirectModelRegistration, TownModelEntry, TownModelList, TownModelListOptions, TownModelResolveOptions, TownModelRequest, TownDecisionInput, TownImageInput, TownTtsInput, TownAsrInput } from "./types/TownModels.js";
-import type { TownModelCatalogRequest, TownModelCatalogState } from "./types/TownModelCatalog.js";
+import type { ImportedModelRoute, TownModelCatalogRequest, TownModelCatalogState } from "./types/TownModelCatalog.js";
 
 /** 短期复用模型能力；授权与连接门禁仍在每次执行时实时核对。 */
 const catalog_ttl_ms = 30_000;
@@ -38,7 +38,8 @@ export class TownModels {
   private catalogs = new WeakMap<TownConnectionState, TownModelCatalogState>();
   private readonly jobs: TownImageJobs;
 
-  constructor(private readonly connections: ExecutionSource, private readonly options: TownOptions = {}) {
+  constructor(private readonly connections: ExecutionSource, private readonly options: TownOptions = {},
+    private readonly model_routes?: () => ReadonlyMap<string, ImportedModelRoute>) {
     const timeout = options.catalog_timeout_ms;
     if (timeout !== undefined && (!Number.isInteger(timeout) || timeout < 1 || timeout > 2147483647)) throw RangeError('invalid_catalog_timeout');
     this.jobs = new TownImageJobs(connections, options);
@@ -67,6 +68,14 @@ export class TownModels {
     return { items: items.filter((entry) => !options.modality || entry.modalities.includes(options.modality)), sources: results.map((result) => result.source) };
   }
 
+  /** 只信任宿主的导入快照，普通来源始终由连接本身决定授权。 */
+  private route(state: TownConnectionState, id: string, binding_id?: string) {
+    const route = this.model_routes?.().get(id);
+    const current = route?.binding_id ?? state.source.auth_scope_id;
+    if (binding_id !== undefined && binding_id !== current) throw new TownError("town_model_identity_confirmation_required");
+    return { binding_id: current, execution_id: route?.execution_id ?? id };
+  }
+
   /** 精确解析选定来源的模型；目录复用不放宽身份、能力或注册代次校验。 */
   async resolve(model: ModelReference, options: TownModelResolveOptions = {}): Promise<TownModelEntry> {
     options.signal?.throwIfAborted();
@@ -82,7 +91,7 @@ export class TownModels {
       } finally { release(); }
     }
     const state = this.connections.require(model.downtown);
-    if (options.binding_id !== undefined && options.binding_id !== state.source.auth_scope_id) throw new TownError("town_model_identity_confirmation_required");
+    const route = this.route(state, model.id, options.binding_id);
     const release = this.connections.acquire(state);
     try {
       const entries = await this.read_source(state, options.signal, options.refresh);
@@ -90,6 +99,7 @@ export class TownModels {
       this.connections.assert_current(state);
       const entry = entries.find(item => same_model(item.model, model));
       if (!entry) throw new TownError("town_model_not_found");
+      if (entry.binding_id !== route.binding_id) throw new TownError("town_model_identity_confirmation_required");
       if (options.modality && !entry.modalities.includes(options.modality)) throw new TownError("town_model_capability_unavailable");
       return { ...structuredClone(entry), source_name: state.source.name };
     } finally { release(); }
@@ -100,12 +110,12 @@ export class TownModels {
     if (!is_model_reference(model)) throw new TownError("town_model_required");
     const reference = Object.freeze({ ...model });
     const direct = "client" in reference ? this.require_direct(reference) : undefined;
-    const source_binding = direct?.binding_id ?? this.connections.require((reference as { downtown: string }).downtown).source.auth_scope_id;
-    const binding_id = options.binding_id ?? source_binding;
-    if (binding_id !== source_binding) throw new TownError("town_model_identity_confirmation_required");
-    const catalog = "downtown" in reference ? this.catalogs.get(this.connections.require(reference.downtown)) : undefined;
-    const metadata = catalog && catalog.auth_scope_id === binding_id && catalog.expires_at > performance.now()
-      ? catalog.items.find(entry => entry.id === reference.id) : undefined;
+    const state = "downtown" in reference ? this.connections.require(reference.downtown) : undefined;
+    const binding_id = direct?.binding_id ?? this.route(state!, reference.id).binding_id;
+    if (options.binding_id !== undefined && options.binding_id !== binding_id) throw new TownError("town_model_identity_confirmation_required");
+    const catalog = state && this.catalogs.get(state);
+    const metadata = catalog && catalog.expires_at > performance.now()
+      ? catalog.items.find(entry => entry.id === reference.id && entry.binding_id === binding_id) : undefined;
     return Object.freeze({
       id: reference.id, model_reference: reference, binding_id,
       name: metadata?.name ?? direct?.registration.client.name,
@@ -203,16 +213,17 @@ export class TownModels {
     if (!is_model_reference(model)) throw new TownError("town_model_required");
     if (!("downtown" in model)) throw new TownError("town_model_capability_unavailable");
     const state = this.connections.require(model.downtown);
-    if (binding_id !== undefined && binding_id !== state.source.auth_scope_id) throw new TownError("town_model_identity_confirmation_required");
+    const route = this.route(state, model.id, binding_id);
     const release = this.connections.acquire(state);
     try {
       const entries = await this.read_source(state, signal);
       const entry = entries.find((item) => same_model(item.model, model));
       if (!entry) throw new TownError("town_model_not_found");
+      if (entry.binding_id !== route.binding_id) throw new TownError("town_model_identity_confirmation_required");
       if (!entry.modalities.includes(modality)) throw new TownError("town_model_capability_unavailable");
       signal?.throwIfAborted();
       this.connections.assert_current(state);
-      const result = await operation(state, model.id, release);
+      const result = await operation(state, route.execution_id, release);
       if (!streaming) release();
       return result;
     } catch (error) { release(); throw error; }
@@ -223,8 +234,9 @@ export class TownModels {
     signal?.throwIfAborted();
     this.connections.assert_current(state);
     let catalog = this.catalogs.get(state);
-    if (!catalog || catalog.auth_scope_id !== state.source.auth_scope_id) {
-      catalog = { auth_scope_id: state.source.auth_scope_id, items: [], expires_at: 0 };
+    const routes = this.model_routes?.();
+    if (!catalog || catalog.auth_scope_id !== state.source.auth_scope_id || catalog.routes !== routes) {
+      catalog = { routes, auth_scope_id: state.source.auth_scope_id, items: [], expires_at: 0 };
       this.catalogs.set(state, catalog);
     }
     if (!refresh && catalog.expires_at > performance.now()) return catalog.items;
@@ -237,7 +249,7 @@ export class TownModels {
       current_catalog.expires_at = 0;
       const request: TownModelCatalogRequest = {
         controller, waiters: 0,
-        promise: Promise.resolve().then(() => this.fetch_source(state, controller.signal)).then(items => {
+        promise: Promise.resolve().then(() => this.fetch_source(state, controller.signal, routes)).then(items => {
           controller.signal.throwIfAborted();
           this.connections.assert_current(state);
           current_catalog.items = items;
@@ -280,21 +292,24 @@ export class TownModels {
   }
 
   /** 仅成功且仍属于当前连接的完整目录可以发布到短期缓存。 */
-  private async fetch_source(state: TownConnectionState, signal: AbortSignal): Promise<TownModelEntry[]> {
+  private async fetch_source(state: TownConnectionState, signal: AbortSignal, routes: TownModelCatalogState["routes"]): Promise<TownModelEntry[]> {
     signal.throwIfAborted();
     const response = await state.user.service("ai").request("models", { method: "GET", signal });
     const body = await response.json() as { /** 远端目录原始条目。 */ items: CityModelDescriptor[] };
     this.connections.assert_current(state);
+    if (routes !== this.model_routes?.()) throw new TownError("town_connection_changed");
     if (!Array.isArray(body.items)) throw new TownError("town_invalid_model_catalog");
     const seen = new Set<string>();
     const entries = body.items.map((descriptor) => {
       // 当前单服务模型协议会 trim 请求 ID；不接受会因此改变语义的目录项。
       if (typeof descriptor.id !== "string" || descriptor.id !== descriptor.id.trim() || !descriptor.id || !Array.isArray(descriptor.modalities)) throw new TownError("town_invalid_model_catalog");
-      if (seen.has(descriptor.id)) throw new TownError("town_duplicate_model_id");
-      seen.add(descriptor.id);
+      const route = routes?.get(descriptor.id);
+      const id = route?.id ?? descriptor.id;
+      if (seen.has(id)) throw new TownError("town_duplicate_model_id");
+      seen.add(id);
       const entry: TownModelEntry = {
-        ...descriptor, model: { downtown: state.source.downtown_id, id: descriptor.id }, source_kind: "downtown", source_id: state.source.downtown_id,
-        source_name: state.source.name, binding_id: state.source.auth_scope_id, durable: state.source.durable,
+        ...descriptor, id, model: { downtown: state.source.downtown_id, id }, source_kind: "downtown", source_id: state.source.downtown_id,
+        source_name: state.source.name, binding_id: route?.binding_id ?? state.source.auth_scope_id, durable: state.source.durable,
       };
       return entry;
     });

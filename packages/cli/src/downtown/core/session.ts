@@ -8,6 +8,7 @@
  * - registry 不保存当前操作目标，每次操作由调用方显式指定或交互选择。
  */
 
+import { statSync } from "node:fs";
 import {
   ensure_local_settings_schema,
   get_local_database_path,
@@ -466,23 +467,25 @@ function deriveServerName(baseUrl: string): string {
   }
 }
 
-/** Downtown 管理态只依赖平台设置；连接在同步读写结束后立即关闭。 */
-function with_local_settings<TResult>(handler: (settings: LocalSettingRepository) => TResult): TResult {
-  const database = new LocalDatabase({ filename: get_local_database_path(resolve_local_root_path()) });
+/** 读取偏好不能在尚未初始化的 City 数据根创建数据库或执行迁移。 */
+function readStoredConfig(): Record<string, unknown> | undefined {
+  const filename = get_local_database_path(resolve_local_root_path());
+  if (!statSync(filename, { throwIfNoEntry: false })) return undefined;
+  const database = new LocalDatabase({ filename, read_only: true });
   try {
-    ensure_local_settings_schema(database);
-    return handler(new LocalSettingRepository(database));
+    return new LocalSettingRepository(database).get<Record<string, unknown>>(DOWNTOWN_CONFIG_KEY) ?? undefined;
   } finally {
     database.close();
   }
 }
 
-function readStoredConfig(): Record<string, unknown> | undefined {
-  return with_local_settings((settings) =>
-    settings.get<Record<string, unknown>>(DOWNTOWN_CONFIG_KEY) ?? undefined
-  );
-}
-
+/** 只有明确保存配置才初始化平台设置表。 */
 function writeStoredConfig(config: ClientConfig): void {
-  with_local_settings((settings) => settings.set(DOWNTOWN_CONFIG_KEY, config));
+  const database = new LocalDatabase({ filename: get_local_database_path(resolve_local_root_path()) });
+  try {
+    ensure_local_settings_schema(database);
+    new LocalSettingRepository(database).set(DOWNTOWN_CONFIG_KEY, config);
+  } finally {
+    database.close();
+  }
 }
