@@ -25,7 +25,8 @@
     }
   },
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@downcity/agent": "workspace:^",
