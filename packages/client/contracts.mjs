@@ -15,7 +15,11 @@ const result = ts.transform(source, [context => {
       const type = checker.getTypeAtLocation(node);
       const members = type.getProperties().map(prop => checker.getPropertyOfType(checker.getTypeAtLocation(node.typeArguments[0]), prop.name)?.valueDeclaration);
       if (members.length && members.every(m => m && m.getSourceFile() === source && (ts.isMethodDeclaration(m) || ts.isMethodSignature(m) || ts.isPropertySignature(m)))) {
-        return ts.factory.createTypeLiteralNode(members.map(m => ts.isPropertySignature(m) ? m : ts.factory.createMethodSignature(undefined, m.name, m.questionToken, m.typeParameters, m.parameters, m.type)));
+        // 索引属性也需展开；方法参数沿用原节点，不能在签名遍历期间递归打开新的词法作用域。
+        return ts.factory.createTypeLiteralNode(members.map(m => ts.isPropertySignature(m)
+          ? ts.factory.updatePropertySignature(m, m.modifiers, m.name, m.questionToken,
+              m.type && ts.isIndexedAccessTypeNode(m.type) ? visit(m.type) : m.type)
+          : ts.factory.createMethodSignature(undefined, m.name, m.questionToken, m.typeParameters, m.parameters, m.type)));
       }
     }
     if (ts.isIndexedAccessTypeNode(node) && /^(CityCore|AgentResources|SessionResources|SessionArchives)\[/.test(node.getText())) {

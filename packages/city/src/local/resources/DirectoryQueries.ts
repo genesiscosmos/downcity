@@ -1,12 +1,11 @@
 /** 本机目录公开查询。客户端、握手能力与宿主分派共用声明，调用前仍经过资源预检。 */
-import { type AsyncKey, named_methods } from '../../city/transport/MethodBinding.js';
+import { type ArgumentNames, type AsyncKey, named_methods } from '../../city/transport/MethodBinding.js';
 import type { TownAccountViews } from './TownAccountViews.js';
 import type { BuiltinBlocks } from './BuiltinBlocks.js';
 import type { AgentResources } from './AgentResources.js';
 import { validate_resource_input } from './ResourceInput.js';
 
-/** 本机查询的字段个数必须匹配资源方法的参数个数。 */
-export type ArgumentNames<F> = F extends (...args: infer A) => unknown ? readonly string[] & { /** 由原生方法约束的位置参数个数。 */ length: A['length'] } : never;
+export type { ArgumentNames } from '../../city/transport/MethodBinding.js';
 export type Call = (path: string, input: Record<string, unknown>) => Promise<unknown>;
 
 /** 管理通道只接受完整的已注册操作名，不能按客户端传来的属性路径遍历服务。 */
@@ -37,14 +36,43 @@ export function directory<T>() {
 export const agent_queries = directory<AgentResources>()('agent', {
   catalog: [], exists: ['id'], definition: ['id'], import_candidates: [], import_existing: ['agent_ids'],
 });
+/** SDK 仅能查询删除状态；执行仍由宿主事务单独处理。 */
+export const deletion_queries = directory<{
+  /** 按 Agent ID 检查删除影响。 */
+  inspect: AgentResources['deletion']['inspect'];
+  /** 只查询与该 Agent 匹配的幂等操作结果。 */
+  result: AgentResources['deletion']['operation_result'];
+}>()('agent.deletion', { inspect: ['id'], result: ['id', 'operation_id'] });
+
+/** 按实际仓库签名推导请求与结果，管理通道异步返回，删除只返回标识。 */
+type TokenRepository = import('../repositories/CityTokenRepository.js').CityTokenRepository;
+type TokenCommands = {
+  /** 限定可从 SDK 发起的签发、轮换和目录操作。 */
+  [K in 'list' | 'create' | 'update' | 'regenerate' | 'remove']: (...args: Parameters<TokenRepository[K]>) =>
+    Promise<K extends 'remove' ? { /** 已撤销的标识，绝不返回原令牌。 */ deleted: string } : ReturnType<TokenRepository[K]>>;
+};
+export const token_commands = directory<TokenCommands>()('config.token', {
+  list: [], create: ['config'], update: ['token_id', 'config'], regenerate: ['token_id'], remove: ['token_id'],
+});
+
+/** 只允许本机编辑器读取和按原文条件替换。 */
+export const environment_editor = directory<{
+  /** 获取当前内容作为编辑基准。 */
+  read(): Promise<string>;
+  /** 仅当原文未变化时写入并返回保存结果。 */
+  replace(raw: string, if_raw: string): Promise<string>;
+}>()('config.env', { read: [], replace: ['raw', 'if_raw'] });
+
 /** 预检已验证 Agent ID。列表保留完整筛选参数，删除状态仅查询持久化结果。 */
 export function bind_agents(agents: AgentResources): import('./ResourceRegistry.js').Binding[] {
   return [
     ...agent_queries.bind(agents),
     ['agent.list', async input => agents.list(input)],
     ['agent.get', input => agents.get(String(input.id), input.include_instruction === true)],
-    ['agent.deletion.inspect', input => agents.deletion.inspect(String(input.id))],
-    ['agent.deletion.result', input => agents.deletion.operation_result(String(input.id), String(input.operation_id ?? ''))],
+    ...deletion_queries.bind({
+      inspect: id => agents.deletion.inspect(String(id)),
+      result: (id, operation_id) => agents.deletion.operation_result(String(id), String(operation_id ?? '')),
+    }),
   ];
 }
 

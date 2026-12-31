@@ -7,7 +7,7 @@ import { session_contract } from '../../city/transport/SessionContract.js';
 import { read_city_host_state, type CityHostState } from "../../city/host/CityHostRegistry.js";
 import type { LocalHostClientOptions, LocalHostCallOptions, LocalHostSelection, LocalHostTransport, LocalWatch } from "../types/LocalHostClient.js";
 import { request_management, MANAGEMENT_VERSION } from "./ManagementChannel.js";
-import { get_root_identity, resolve_resource_root } from "./RootLease.js";
+import { get_root_identity, resolve_resource_root } from "./RootIdentity.js";
 import { ResourceError } from "./ResourceError.js";
 
 import { incompatible_runtime, inspect_runtime } from '../../city/rpc/Protocol.js';

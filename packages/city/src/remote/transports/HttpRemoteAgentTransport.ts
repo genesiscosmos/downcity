@@ -6,6 +6,7 @@
  * - 不处理 RemoteSession 的 turn lifecycle，避免 transport 与 actor 逻辑混在一起。
  */
 
+import { archive_reader } from '../../city/rpc/ArchiveViews.js';
 import { session_contract } from "../../city/transport/SessionContract.js";
 import { SESSION_TYPE_WORK } from "@downcity/type";
 import type { SessionModelRetryHttpPayload } from "@/types/remote/SessionModelRetry.js";
@@ -53,6 +54,9 @@ type SdkEventsReadyFrame = {
   type: "sdk-events-ready";
 };
 
+/** 归档方法全部由固定清单安装，公开类型直接来自同一份清单。 */
+export interface HttpRemoteAgentTransport extends ReturnType<typeof archive_reader> {}
+
 /**
  * downcity HTTP gateway transport。
  */
@@ -65,6 +69,7 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
   constructor(url: string, token?: string, private readonly send: (url: string | URL, init?: RequestInit) => Promise<Response> = fetch) {
     this.base_url = url.replace(/\/+$/, "");
     this.token = String(token || "").trim();
+    Object.assign(this, archive_reader((id, suffix) => this.archived_read(id, suffix)));
   }
 
   private headers(input?: Record<string, string>): Headers {
@@ -318,32 +323,6 @@ export class HttpRemoteAgentTransport implements RemoteAgentTransport {
     return payload.page;
   }
 
-  async archived_snapshot(session_id: string): Promise<import("@downcity/agent").SessionArchivedSnapshot> {
-    return await this.archived_read(session_id, "");
-  }
-  /** 只读归档中的单个 Part，沿用绑定的 Agent。 */
-  async archived_part(session_id: string, part_id: string, message_id?: string): Promise<import("@downcity/type").SessionMessage["parts"][number]> {
-    const query = new URLSearchParams({ part_id });
-    if (message_id !== undefined) query.set("message_id", message_id);
-    return await this.archived_read(session_id, `/part?${query}`);
-  }
-  async archived_messages(session_id: string, input?: import("@downcity/agent").SessionReadMessagesInput): Promise<SessionMessagePage> {
-    const query = new URLSearchParams();
-    if (input?.limit !== undefined) query.set("limit", String(input.limit));
-    if (input?.before_sequence !== undefined) query.set("before_sequence", String(input.before_sequence));
-    if (input?.detail) query.set("detail", input.detail);
-    return await this.archived_read(session_id, `/messages?${query}`);
-  }
-  async archived_configuration(session_id: string): Promise<import("@downcity/agent").SessionReadConfiguration> {
-    return await this.archived_read(session_id, "/configuration");
-  }
-  /** 通过已有精确归档权限边界读取实际计量与版本。 */
-  async archived_context_usage(session_id: string): Promise<import("@downcity/type").SessionContextUsageState> {
-    return await this.archived_read(session_id, "/context-usage");
-  }
-  async archived_interactions(session_id: string): Promise<SessionInteractionRequest[]> {
-    return await this.archived_read(session_id, "/interactions");
-  }
   async restore_archive(session_id: string, archived_at: number, type: 'chat' | 'work'): Promise<string[]> {
     return this.archived_read(session_id, `/restore?${new URLSearchParams({ type, archived_at: String(archived_at) })}`, 'POST');
   }

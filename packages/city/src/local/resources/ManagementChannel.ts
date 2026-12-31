@@ -21,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { register_city_host, unregister_city_host, type CityHostState } from "../../city/host/CityHostRegistry.js";
 import { as_resource_error, ResourceError } from "./ResourceError.js";
 import { create_windows_management_key, read_windows_management_key, encode_management_frame, decode_management_frame } from "./WindowsManagementAuth.js";
-import { get_root_identity } from "./RootLease.js";
+import { get_root_identity } from "./RootIdentity.js";
 
 /** 本机管理协议版本；不兼容的客户端拒绝执行。 */
 export const MANAGEMENT_VERSION = 1;

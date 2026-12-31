@@ -3,6 +3,8 @@
  * 调用方负责协议校验、资源定位和授权，绑定不缓存资源或连接身份。
  */
 export type AsyncKey<T> = { [K in keyof T]-?: T[K] extends (...args: never[]) => Promise<unknown> ? K : never }[keyof T] & string;
+/** 具名调用的字段个数必须匹配资源方法的参数个数。 */
+export type ArgumentNames<F> = F extends (...args: infer A) => unknown ? readonly string[] & { /** 由原生方法约束的位置参数个数。 */ length: A['length'] } : never;
 type Fields = Record<string, unknown>;
 type MethodParams = readonly string[] | { /** 声明顺序与位置参数一致的具名字段。 */ fields: Fields };
 

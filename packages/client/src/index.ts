@@ -1,4 +1,5 @@
 /** Client 管理连接和代理，业务视图与宿主共用同一份源码。 */
+import { connected_access } from './ConnectedAccess.js';
 import { CityAccess, LocalHostClient, RemoteCity, local_endpoint, type CityChange } from '../../city/src/client.js';
 import { ResourceError } from '@downcity/type';
 
@@ -69,7 +70,7 @@ export class CityClient {
     const { signal } = this.#lifetime;
     const check = () => signal.throwIfAborted();
     if (this.#remote) {
-      const city = new RemoteAccess(this.#remote, signal, check);
+      const city = new RemoteAccess(connected_access({ remote: this.#remote }, signal, check));
       // 升级响应校验版本；首次目录请求核验身份，不枚举业务数据或缓存授权。
       await city.capabilities();
       check();
@@ -79,7 +80,7 @@ export class CityClient {
     if (!local) throw new ResourceError('host_offline', 'Start City before connecting', 5);
     this.#local = local;
     check();
-    return new LocalAccess(local, signal, check);
+    return new LocalAccess(connected_access({ local }, signal, check));
   }
 
   close(): Promise<void> { return this.#closing ??= this.#release(); }

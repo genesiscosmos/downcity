@@ -2,6 +2,7 @@
  * 注册本机 Session 命令。能力通告和分派由相同的受信清单生成；网络可见性由公开资源另行限定。
  * 仅绑定单个输入对象的方法，订阅、私有宿主辅助函数和事件流不参与反射。
  */
+import { session_queries, session_edits } from '../../city/transport/SessionMethods.js';
 import { control_names } from '../../city/transport/SessionControl.js';
 import { SessionCommands, type SessionAddress } from '../../city/rpc/Resources.js';
 import { validate_resource_input } from './ResourceInput.js';
@@ -13,8 +14,8 @@ type Operation = {
 
 const common = ['create', 'list', 'get', 'history', 'receipt', 'send', ...control_names.filter(name => name === 'retry_model_step' || name === 'stop'), 'archive'] as const satisfies readonly Operation[];
 const online = [
-  'archive_checked', 'submit_private_question', 'catalog', 'workspace_activity', 'record',
-  'tool_detail', 'default_chat', 'compact', 'settings', 'set_settings', 'rename', 'remove', 'fork', 'rewrite', 'pending', 'enqueue',
+  'archive_checked', 'submit_private_question', ...session_queries, ...session_edits.names,
+  'default_chat', 'settings', 'fork', 'rewrite', 'pending',
 ] as const satisfies readonly Operation[];
 
 /** 管理通道会话调用的返回值仅从已经绑定的宿主操作推导。 */

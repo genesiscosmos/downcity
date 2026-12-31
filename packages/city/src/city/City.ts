@@ -1,6 +1,7 @@
 /** 应用自持有的 City。执行核心仅在本进程创建；访问已有实例请使用 CityClient。 */
 import { Downtown } from '@downcity/downtown';
 import { bind_downtown } from './runtime/BoundDowntown.js';
+import { owner_access } from './OwnerAccess.js';
 import { CityAccess } from './CityAccess.js';
 import { CityCore } from './runtime/CityCore.js';
 import type { CityCreateOptions, CityStatus } from './types/CityOptions.js';
@@ -18,10 +19,10 @@ export class City extends CityAccess {
 
   constructor(options: CityCreateOptions) {
     const lifetime = new AbortController();
-    super(() => this.host, lifetime.signal, () => {
+    super(owner_access(() => this.host, lifetime.signal, () => {
       this.assert_open();
       if (!this.#ready) throw new Error('Call city.start() first');
-    });
+    }));
     if (!options || !(options.downtown instanceof Downtown) || 'town' in options || 'downtowns' in options) {
       throw new TypeError('City requires exactly one Downtown');
     }

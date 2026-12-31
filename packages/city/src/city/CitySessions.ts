@@ -5,6 +5,7 @@ import { session_control } from './transport/SessionControl.js';
 import { session_contract } from './transport/SessionContract.js';
 import { randomUUID } from 'node:crypto';
 import type { Agent, AgentSession, RemoteAgentSession } from '@downcity/agent';
+import { session_queries, session_edits } from './transport/SessionMethods.js';
 import { method_proxy } from './transport/MethodBinding.js';
 import { command_names } from './rpc/SessionMethods.js';
 import { public_receipt, type SessionCommands } from './rpc/Resources.js';
@@ -78,14 +79,17 @@ function session_refs(agent_id: string, signal: AbortSignal,
 
 /** 只捕获所属连接，关闭时释放订阅，绝不停止远端任务。 */
 export function city_sessions(agent_id: string, resolve: () => SessionSource,
-  signal: AbortSignal, rpc: import('./rpc/Kernel.js').Call, host?: CityCore): CityAgent['sessions'] {
+  signal: AbortSignal, target: { /** 进程内直接访问工作区。 */ host: CityCore } |
+    { /** 连接仅通过已认证的公开资源调用。 */ rpc: import('./rpc/Kernel.js').Call }): CityAgent['sessions'] {
+  const host = 'host' in target ? target.host : undefined;
+  const rpc = 'rpc' in target ? target.rpc : undefined;
 
-  function read_session<K extends 'catalog' | 'workspace_activity' | 'record' | 'tool_detail'>(method: K, input: object) {
+  const queries = method_proxy<CityAgent['sessions']>()(session_queries, async (method, [input]) => {
     signal.throwIfAborted();
     const local = resolve();
     if (!('call' in local)) throw new ResourceError('capability_missing', 'Session browsing requires a local City connection', 5);
-    return managed_call(local, `session.${method}`, { ...input, agent: agent_id });
-  }
+    return managed_call(local, `session.${method}`, { ...(input as object), agent: agent_id });
+  });
 
   function committed(source: SessionSource, info: import('@downcity/agent').AgentSessionInfo) {
     return reference(source, info, source instanceof RemoteAgentCore ? source.committed_session(info) : undefined);
@@ -101,11 +105,11 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
     const workspace_id = info.workspace_id ?? (actor instanceof RemoteSession ? actor.get('workspace_id') : undefined);
     const address = { agent: agent_id, type, session_id: id, expected_workspace_id: workspace_id, expected_kind: kind };
     // Handles produced by the persistent owner share one command surface over either IPC or WebSocket.
-    const commands = !host && workspace_id ? session_client({ ...address, expected_workspace_id: workspace_id }, input => {
+    const commands = rpc && workspace_id ? session_client({ ...address, expected_workspace_id: workspace_id }, input => {
       signal.throwIfAborted();
       return rpc(input);
     }) : undefined;
-    function call<K extends 'compact' | 'rename' | 'remove' | 'settings' | 'set_settings' | 'rewrite' | 'enqueue'>(method: K, fields: object = {}) {
+    function call<K extends typeof session_edits.names[number] | 'settings' | 'rewrite'>(method: K, fields: object = {}) {
       signal.throwIfAborted();
       const client = require_local();
       const input = { ...fields, ...address };
@@ -122,10 +126,7 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
       })),
       id, type, kind, workspace_id,
       settings: options => call('settings', { for_execution: options?.for_execution }),
-      compact: () => call('compact'),
-      set_settings: settings => call('set_settings', { settings }),
-      rename: title => call('rename', { title }),
-      remove: () => call('remove'),
+      ...session_edits.proxy(call),
       async fork(message_id, title) {
         signal.throwIfAborted();
         if (!commands) throw new ResourceError('capability_missing', 'Session commands unavailable', 5);
@@ -145,7 +146,6 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
         if (!local) throw new ResourceError('capability_missing', 'Chat queue requires a local City connection', 5);
         return managed_call(local, 'session.pending', address);
       },
-      enqueue: async (message, request_id, draft) => call('enqueue', { message, request_id, draft }),
       async send(message, request_id: string = randomUUID()) {
         signal.throwIfAborted();
         if (!request_id.trim()) throw new TypeError('request_id is required');
@@ -205,10 +205,7 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
 
   return {
     ref: session_refs(agent_id, signal, resolve),
-    catalog: async input => read_session('catalog', input),
-    workspace_activity: async () => read_session('workspace_activity', {}),
-    record: async input => read_session('record', input),
-    tool_detail: async input => read_session('tool_detail', input),
+    ...queries,
     async default_chat({ create = false } = {}) {
       signal.throwIfAborted();
       const local = resolve();
@@ -220,7 +217,7 @@ export function city_sessions(agent_id: string, resolve: () => SessionSource,
       signal.throwIfAborted();
       const source = resolve();
       if (type === 'chat' && workspace_id !== undefined) throw new TypeError('Chat uses the Agent private Workspace');
-      if (!host && workspace_id !== undefined && !('call' in source && workspace_id === get_agent_main_workspace_id(agent_id))) {
+      if (rpc && workspace_id !== undefined && !('call' in source && workspace_id === get_agent_main_workspace_id(agent_id))) {
         if (type !== 'work') throw new TypeError('Projects require Work Sessions');
         const info = await project.proxy(workspace_id, rpc).create_work(agent_id, kind);
         if (info.workspace_id !== workspace_id || info.kind !== kind) throw Error('Session address conflict');
